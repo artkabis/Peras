@@ -95,6 +95,30 @@
       a {
         color: var(--peras);
       }
+      .wins .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+        gap: 0.75rem;
+        margin: 0.75rem 0;
+      }
+      .wins .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 0.85rem 1rem;
+      }
+      .wins .card h3 {
+        font-size: 0.95rem;
+        margin: 0 0 0.35rem;
+        color: var(--peras);
+      }
+      .wins .card p {
+        margin: 0.25rem 0;
+      }
+      .wins .card .limit {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
       .scene {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -314,6 +338,11 @@
     <main>
       <h1 id="title"></h1>
       <p class="lead" id="lead"></p>
+      <section class="wins" id="wins" aria-labelledby="wins-title">
+        <h2 id="wins-title"></h2>
+        <div class="cards" id="wins-cards"></div>
+        <p class="muted" id="wins-note"></p>
+      </section>
 
       <section class="scene" aria-live="off">
         <figure>

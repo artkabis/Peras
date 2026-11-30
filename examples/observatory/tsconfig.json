@@ -20,5 +20,5 @@
     "allowJs": true,
     "checkJs": true
   },
-  "include": ["src", "test", "e2e", "public/isolate.js", "vite.config.ts"]
+  "include": ["src", "test", "e2e", "public/isolate.js", "why.mts", "vite.config.ts"]
 }

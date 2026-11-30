@@ -4,6 +4,29 @@ _English version: [README.md](README.md), qui fait foi._
 
 Peras est un langage web à la syntaxe TypeScript et à la rigueur de Rust. Les modules `.peras` sont compilés en WebAssembly avec une mémoire exacte, sans ramasse-miettes ; les modules `.apeiron` sont compilés en JavaScript, disciplinés par le compilateur.
 
+## Pourquoi Peras
+
+Là où il est meilleur aujourd’hui, mesuré, chaque chiffre lu dans son fichier de résultats et montré avec le rival face auquel il est mesuré et sa limite. Là où il ne l’est pas encore, l’[observatoire](docs/fr/observatory.md) le montre à côté, et la [page](docs/fr/why.md) dit pour qui Peras est fait aujourd’hui.
+
+<!-- why:start: generated from the results files by `node examples/observatory/why.mts`; do not edit by hand -->
+
+<!-- prettier-ignore-start -->
+
+| Peras | Mesuré | Face à quoi, et sa limite |
+| --- | --- | --- |
+| **Calcule avec moins de temps processeur** | le zoom du jardin, **8,5 fois moins** de temps processeur | face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, 0,95 de son temps ([résultats](bench/candle/RESULTS.md)) |
+| **Bat le JavaScript écrit par un expert** | un hachage **5,4 fois plus rapide**, une image en gris **3,9 fois** | sous Chromium, face au JavaScript le plus rapide mesuré ; derrière lui sur les appels, 1,49 fois son temps ([résultats](bench/browser/RESULTS.md)) |
+| **Lit un flux et anime plus vite** | un flux CSV **4,0 fois plus rapide**, 1 500 000 particules **6,0 fois** | face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, 2,3 et 1,4 fois ([résultats](bench/stream/RESULTS.md), [résultats](bench/demo/RESULTS.md)) |
+| **Tient moins de mémoire sur les données** | un tableau de bord sur 4 000 000 lignes, **0,23 de la mémoire** à son pic, **2,52 fois la vitesse** | face au TypeScript écrit simplement ; le TypeScript optimisé à la main est 3,6 fois plus rapide, et Peras livre 12,9 fois les octets ([résultats](bench/data/RESULTS.md)) |
+| **Utilise tous les cœurs en deux lignes** | une image pleine sur quatre cœurs, **1,5 fois plus rapide** que TypeScript, avec `parallel for` | face à TypeScript sur un fil ; TypeScript réparti à la main entre des Web Workers, environ 25 lignes, reste 1,17 fois plus rapide ([résultats](bench/frame/PARALLEL.md)) |
+| **Arrête les bogues que TypeScript laisse passer** | sur 17 bogues d’applications web, **1 silencieux** là où TypeScript en laisse 8 ; écouteurs et minuteurs oubliés arrêtés à la compilation | face à TypeScript à son plus strict avec typescript-eslint ; arrêtés à la compilation 9 contre 7, à l’exécution 6 contre 1 ([résultats](bench/web-bugs/RESULTS.md)) |
+
+<!-- prettier-ignore-end -->
+
+<!-- why:end -->
+
+En une phrase : Peras est aujourd’hui le choix pour le code où le calcul est critique, les images, la simulation, les données et tous les cœurs, et pour les applications où une fuite ou une valeur du mauvais type coûte cher ; pour une interface ordinaire, TypeScript est plus rapide pour l’instant.
+
 ![Avant et après, zoomé 8 et 64 fois dans le même coin du jardin d’Apeiron. À gauche, l’image stockée, un AVIF de 9,5 Ko, agrandie : des pavés de couleur, puis un aplat vert. À droite, le programme Peras de 5,7 Ko, dessinant la même fenêtre à ce zoom : des fleurs nettes, leurs pétales et leurs cœurs, et de plus petites entre elles](docs/assets/garden-before-after.fr.webp)
 
 _**Avant, après.** Le même coin du jardin d’Apeiron, zoomé 8 puis 64 fois. À gauche, ce que donne une image stockée : le plus petit AVIF de la scène entière qui paraît juste en pleine taille, 9,5 Ko, agrandi ; zoomé 64 fois, 16 de ses pixels remplissent le cadre, et il ne reste rien. À droite, ce que donne le programme Peras, 5,7 Ko : il dessine la fenêtre à ce zoom, et plus on regarde de près, plus il fait de fleurs. Même le PNG sans perte, 471 Ko, n’a que 16 pixels de large à ×64 ; pour égaler le programme là, une image stockée demanderait quelque 41,5 Mo ([décision 0013](docs/fr/decisions/0013-garden-of-apeiron.md), mesuré sous un protocole enregistré avant toute mesure ; `node scripts/garden-showcase.mjs` refait cette image, ses nombres calculés à partir des fichiers)._

@@ -4,6 +4,29 @@ _Version française : [README.fr.md](README.fr.md)_
 
 Peras is a web language with TypeScript syntax and Rust-grade rigour. `.peras` modules compile to WebAssembly with exact, garbage-collector-free memory; `.apeiron` modules compile to JavaScript, disciplined by the compiler.
 
+## Why Peras
+
+Where it is better today, measured, each figure read from its results file and shown with the rival it is measured against and its limit. Where it is not better yet, the [observatory](docs/en/observatory.md) shows it beside these, and the [page](docs/en/why.md) tells for whom Peras is today.
+
+<!-- why:start: generated from the results files by `node examples/observatory/why.mts`; do not edit by hand -->
+
+<!-- prettier-ignore-start -->
+
+| Peras | Measured | Against what, and its limit |
+| --- | --- | --- |
+| **Computes with less processor time** | the garden's zoom, **8.5 times less** processor time | against TypeScript as usually written; against TypeScript tuned by hand, 0.95 of its time ([results](bench/candle/RESULTS.md)) |
+| **Beats JavaScript written by an expert** | hashing **5.4 times faster**, an image in grey **3.9 times** | in Chromium, against the fastest JavaScript measured; behind it on calls, 1.49 times its time ([results](bench/browser/RESULTS.md)) |
+| **Streams and animates faster** | a CSV stream **4.0 times faster**, 1,500,000 particles **6.0 times** | against TypeScript as usually written; against TypeScript tuned by hand, 2.3 and 1.4 times ([results](bench/stream/RESULTS.md), [results](bench/demo/RESULTS.md)) |
+| **Holds less memory on data** | a dashboard over 4,000,000 rows, **0.23 of the memory** at its peak, **2.52 times the speed** | against TypeScript written plainly; TypeScript optimized by hand is 3.6 times faster, and Peras ships 12.9 times the bytes ([results](bench/data/RESULTS.md)) |
+| **Uses every core in two lines** | a full frame on four cores, **1.5 times faster** than TypeScript, with `parallel for` | against TypeScript on one thread; TypeScript split between Web Workers by hand, about 25 lines, is 1.17 times faster still ([results](bench/frame/PARALLEL.md)) |
+| **Stops the bugs TypeScript lets through** | of 17 bugs of web applications, **1 silent** where TypeScript leaves 8; listeners and timers left running stopped at compile time | against TypeScript at its strictest with typescript-eslint; stopped at compile time 9 against 7, at run time 6 against 1 ([results](bench/web-bugs/RESULTS.md)) |
+
+<!-- prettier-ignore-end -->
+
+<!-- why:end -->
+
+In one sentence: Peras is today the choice for code where computation is critical, images, simulation, data and every core, and for applications where a leak or a value of the wrong type costs dear; for an ordinary interface, TypeScript is faster for now.
+
 ![Before and after, zoomed 8 and 64 times into the same corner of the garden of Apeiron. Left, the stored image, an AVIF of 9.5 KB, enlarged: blocks of colour, then a flat green. Right, the Peras program of 5.7 KB, drawing the same window at that zoom: sharp flowers, their petals and hearts, and smaller ones between them](docs/assets/garden-before-after.webp)
 
 _**Before, after.** The same corner of the garden of Apeiron, zoomed 8 then 64 times. Left, what a stored image gives: the smallest AVIF of the whole scene that looks right at full size, 9.5 KB, enlarged; zoomed 64 times, 16 pixels of it fill the frame, and nothing is left. Right, what the Peras program gives, 5.7 KB: it draws the window at that zoom, and the closer you look, the more flowers it makes. Even the lossless PNG, 471 KB, has only 16 pixels across at ×64; to match the program there, a stored image would need some 41.5 MB ([decision 0013](docs/en/decisions/0013-garden-of-apeiron.md), measured under a protocol registered before any measure; `node scripts/garden-showcase.mjs` makes this image again, its numbers computed from the files)._

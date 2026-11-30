@@ -17,6 +17,10 @@ This protocol was written before the page was, and before any measure it makes.
 
 The first page drew on its map only decisions 0046 and 0047, where Peras is slower in five rows of six, and left out every figure where it is faster; the owner saw it at once. The map now also reads the stream (`bench/stream/RESULTS.md`, decision 0015's H1 and H2 at 100,000 rows), the candle (`bench/candle/RESULTS.md`), the demo of 1,500,000 particles (`bench/demo/RESULTS.md`, a frame's median time) and the kernels in Chromium (`bench/browser/RESULTS.md`, Peras against the fastest JavaScript), in two groups: against TypeScript as it is usually written, and against TypeScript tuned by hand. A ratio within 0.95 to 1.05 is drawn as equal, the noise an A/A control measures. Decision 0046's A3 is left out, as decision 0047's row carries it as its figure before.
 
+## Where Peras wins, at the top (added on 2026-11-30)
+
+Asked by the owner on 2026-11-30, so that a developer or a company sees at once why Peras is worth a look. Above the scenes, a card for each win, from `examples/observatory/src/wins.ts`, which reads the results files when the page is built: the figure, the rival it is measured against, and its limit, the same table as the READMEs' and the page [Why Peras](why.md), which a test keeps equal to the results. It shows no figure of its own and measures nothing; where Peras does not win yet stays on the map below.
+
 ## A second scene, on several cores (registered on 2026-11-26, before it was built)
 
 Asked by the owner on 2026-11-25, after finding F228 measured P2's floor on four cores. Registered before the scene is built and before any figure it shows.

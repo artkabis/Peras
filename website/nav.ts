@@ -12,6 +12,7 @@ export const sections: Section[] = [
   {
     title: { en: "Guide", fr: "Guide" },
     pages: [
+      "why",
       "guide/overview",
       "guide/introduction",
       "guide/getting-started",
