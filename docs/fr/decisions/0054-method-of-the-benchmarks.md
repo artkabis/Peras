@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0054-method-of-the-benchmarks.md](../../en/decisions/0054-method-of-the-benchmarks.md)._
 
-_Statut : choisie par le propriétaire le 2026-11-30, ses sept choix écrits avec leurs preuves pour qu’ils puissent être étudiés et jugés plus tard ; à construire avant les mesures des décisions 0052 et 0053. Une décision sur la façon dont le projet mesure, non sur le compilateur : rien de ceci ne change un module._
+_Statut : choisie par le propriétaire le 2026-11-30, ses sept choix écrits avec leurs preuves, et un huitième, C8, la règle du propriétaire du 2026-11-30 selon laquelle seule compte une mesure qui remplit la grille, pour qu’ils puissent être étudiés et jugés plus tard ; à construire avant les mesures des décisions 0052 et 0053. Une décision sur la façon dont le projet mesure, non sur le compilateur : rien de ceci ne change un module._
 
 ## Pourquoi cette décision existe
 
@@ -85,6 +85,29 @@ Chaque choix dit ce qu’il est, le fait auquel il répond, ce qui a été pesé
 - **Appliqué par** : `scripts/check-dependencies.mjs`, dans `pnpm run check`, qui échoue sur une dépendance de `package.json`, des importeurs du fichier de verrouillage, ou un outil installé par un workflow, que la liste ne nomme pas.
 - **Jugé par** : la vérification en place, et aucune dépendance trouvée plus tard qu’elle ait manquée.
 
+### C8. Seule compte une mesure qui remplit la grille
+
+- **Quoi** : le propriétaire, le 2026-11-30 : seules la qualité des bancs et une méthode scientifique au niveau des pairs et de l’état de l’art comptent pour les décisions du projet. Une mesure ne compte pour un verdict que si elle remplit chaque ligne de G1 à G8 ci-dessous ; une affirmation publique demande aussi G9 et G10. Une mesure qui manque une ligne est rapportée, avec la ligne qu’elle manque, et son verdict est « non montré », jamais « tient » ni « réfuté » (constat M001).
+
+| Ligne | La mesure…                                                                                                                              | Repose sur                                                                                                                                                             |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1    | a un protocole enregistré avant elle, à un commit nommé, ses critères et ses seuils écrits alors                                        | le préenregistrement (Nosek, Ebersole, DeHaven et Mellor, _The Preregistration Revolution_, PNAS 115(11), 2018) ; constat M003                                         |
+| G2    | a été faite par un script commité, dont les entrées sont commitées, à un commit nommé, le temps brut de chaque tour gardé               | C1 ; Collberg et Proebsting, 2016                                                                                                                                      |
+| G3    | nomme la construction de chaque version et la passe explicitement                                                                       | constat M029                                                                                                                                                           |
+| G4    | consigne la machine, les moteurs et leurs versions, les compilateurs et leurs options                                                   | Hoefler et Belli, 2015                                                                                                                                                 |
+| G5    | a un contrôle A/A dans ses propres tours, et son plus petit effet détectable d’après au moins trois séries A/A                          | C2 ; Georges, Buytaert et Eeckhout, 2007 ; Kalibera et Jones, 2013 ; constat M042                                                                                      |
+| G6    | donne chaque ratio sur lequel elle tranche avec son intervalle à 95 %, et ne tranche que quand l’intervalle est d’un seul côté du seuil | C2 ; Hoefler et Belli, 2015 ; Efron, 1979                                                                                                                              |
+| G7    | alterne l’ordre de ses versions, dit comment elles sont chauffées, et ne fait rien tourner d’autre pendant ce temps                     | Mytkowicz, Diwan, Hauswirth et Sweeney, 2009 ; Barrett, Bolz-Tereick, Killick, Mount et Tratt, _Virtual Machine Warmup Blows Hot and Cold_, OOPSLA 2017 ; constat M032 |
+| G8    | vérifie que chaque version donne le même résultat avant que tout temps soit pris                                                        | la pratique du projet depuis la décision 0013                                                                                                                          |
+| G9    | montre en entier la version de chaque concurrent, telle qu’on l’écrit d’habitude et, là où il en existe une, écrite pour la vitesse     | Hoefler et Belli, 2015 ; constat M050                                                                                                                                  |
+| G10   | a été refaite, au moins une fois sur un autre processeur ou moteur (C5), et son verdict y tient ou il est dit qu’il n’y tient pas       | la reproduction que demande l’évaluation des artefacts (ACM, _Artifact Review and Badging_) ; constat M048                                                             |
+
+- **Répond à** : des verdicts rendus sur des médianes sans intervalles (décision 0051), sur des tours non gardés (0049, 0051), sur un plancher d’une autre session (M048), et une affirmation publique tirée de huit noyaux (M050).
+- **Pesé contre** : juger chaque mesure sur la lecture des auteurs, comme avant, ce qui a laissé passer chaque défaut ci-dessus.
+- **Appliqué par** : `scripts/check-protocols.mjs`, dans `pnpm run check`, qui échoue sur une décision dont l’enregistrement rend un verdict sans une ligne de la grille remplie pour sa mesure : chaque ligne un lien, vers le commit du protocole, le script, le JSON, les séries A/A, l’intervalle ; la grille est un tableau que remplit l’enregistrement de chaque décision.
+- **Appliqué au passé** : chaque décision du dépôt qui rend un verdict mesuré est notée selon G1 à G8, dans un tableau de l’enregistrement de cette décision ; un verdict dont la mesure manque une ligne y est dit « non montré », l’enregistrement de la décision elle-même inchangé, et une affirmation des README qui repose sur lui est corrigée (C3).
+- **Jugé par** : chaque verdict rendu après cette décision avec sa grille remplie ; la notation du passé faite, et combien de verdicts elle a fait passer à « non montré ».
+
 ## Sur quoi repose chaque choix
 
 Trois sortes d’appuis, dits à part : ce que montrent des travaux publiés ; ce que le dépôt fait déjà ; ce qui a été mesuré pour cette décision. Les références ci-dessous n’ont pas été vérifiées auprès de leurs éditeurs dans cette session, dont le réseau ne pouvait les atteindre : chacune est à vérifier avant d’être citée ailleurs, comme le demande [la page de la recherche](../research.md), et à y déplacer une fois vérifiée.
@@ -129,7 +152,7 @@ Ce que cela montre :
 ## Dans quel ordre
 
 1. **Tout de suite, avec cette décision** : l’affirmation du README corrigée à ce qui est mesuré (M050) ; les constats M049 et M050 consignés.
-2. **Avant les mesures de 0052 et 0053** : C1, C2 et C7, puisque ces décisions produiraient sinon des chiffres du genre que celle-ci corrige.
+2. **Avant les mesures de 0052 et 0053** : C1, C2, C7 et la vérification de C8, et la notation du passé de C8, puisque ces décisions produiraient sinon des chiffres du genre que celle-ci corrige.
 3. **Ensuite** : C4, C3, C5 et C6, dans cet ordre, chacun dans son propre commit, chacun sous les vérifications du projet.
 
 ## Comment cette décision sera jugée
@@ -141,7 +164,8 @@ Le 2027-01-31, ou dès que les décisions 0052 et 0053 ont leurs verdicts, au pr
 - chiffres des README dans le registre : 100 %, aucun de plus de 30 jours sans une issue ouverte ;
 - verdicts de 0052 et 0053 donnés avec leurs intervalles ;
 - dépendances hors de la liste : aucune, ou chacune sous une exception écrite ;
-- les cinq programmes extérieurs mesurés.
+- les cinq programmes extérieurs mesurés ;
+- chaque verdict rendu depuis avec sa grille de G1 à G10 remplie, et les décisions passées notées.
 
 Un compte qui n’est pas atteint est dit tel, avec pourquoi, dans l’enregistrement de cette décision ; un choix qui coûte plus qu’il ne donne est rouvert par une décision à lui.
 

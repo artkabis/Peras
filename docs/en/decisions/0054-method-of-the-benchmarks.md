@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0054-method-of-the-benchmarks.md](../../fr/decisions/0054-method-of-the-benchmarks.md)._
 
-_Status: chosen by the owner on 2026-11-30, its seven choices written with their evidence so that they can be studied and judged later; to be built before the measures of decisions 0052 and 0053. A decision on how the project measures, not on the compiler: none of it changes a module._
+_Status: chosen by the owner on 2026-11-30, its seven choices written with their evidence, and an eighth, C8, the owner's rule of 2026-11-30 that only a measure meeting the grid counts, so that they can be studied and judged later; to be built before the measures of decisions 0052 and 0053. A decision on how the project measures, not on the compiler: none of it changes a module._
 
 ## Why this decision exists
 
@@ -85,6 +85,29 @@ Each choice says what it is, the fact it answers, what was weighed against it, h
 - **Enforced by**: `scripts/check-dependencies.mjs`, in `pnpm run check`, failing on a dependency of `package.json`, of the lockfile's importers, or a tool installed by a workflow, that the list does not name.
 - **Judged by**: the check in place, and no dependency found later that it missed.
 
+### C8. Only a measure that meets the grid counts
+
+- **What**: the owner, on 2026-11-30: only the quality of the benchmarks and a scientific method at the level of peers and of the state of the art count for the project's decisions. A measure counts toward a verdict only if it meets every line G1 to G8 below; a public claim needs G9 and G10 too. A measure that misses a line is reported, with the line it misses, and its verdict is "not shown", never "holds" nor "refuted" (finding M001).
+
+| Line | The measure…                                                                                                               | Rests on                                                                                                                                                               |
+| ---- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1   | has a protocol registered before it, at a named commit, its criteria and thresholds written then                           | preregistration (Nosek, Ebersole, DeHaven and Mellor, _The Preregistration Revolution_, PNAS 115(11), 2018); finding M003                                              |
+| G2   | was made by a committed script, whose inputs are committed, at a named commit, every round's raw time kept                 | C1; Collberg and Proebsting, 2016                                                                                                                                      |
+| G3   | names the build of every version and passes it explicitly                                                                  | finding M029                                                                                                                                                           |
+| G4   | records the machine, the engines and their versions, the compilers and their options                                       | Hoefler and Belli, 2015                                                                                                                                                |
+| G5   | has an A/A control in its own rounds, and its smallest detectable effect from at least three A/A runs                      | C2; Georges, Buytaert and Eeckhout, 2007; Kalibera and Jones, 2013; finding M042                                                                                       |
+| G6   | gives every ratio it decides on with its 95 % interval, and decides only when the interval is on one side of the threshold | C2; Hoefler and Belli, 2015; Efron, 1979                                                                                                                               |
+| G7   | alternates the order of its versions, says how they are warmed up, and runs nothing else meanwhile                         | Mytkowicz, Diwan, Hauswirth and Sweeney, 2009; Barrett, Bolz-Tereick, Killick, Mount and Tratt, _Virtual Machine Warmup Blows Hot and Cold_, OOPSLA 2017; finding M032 |
+| G8   | checks that every version gives the same result before any time is taken                                                   | the project's practice since decision 0013                                                                                                                             |
+| G9   | shows every competitor's version in full, as usually written and, where one exists, as written for speed                   | Hoefler and Belli, 2015; finding M050                                                                                                                                  |
+| G10  | has been run again, at least once on another processor or engine (C5), and its verdict holds there or is said not to       | the reproduction asked by artifact evaluation (ACM, _Artifact Review and Badging_); finding M048                                                                       |
+
+- **Answers**: verdicts made on medians without intervals (decision 0051), on rounds not kept (0049, 0051), on a floor from another session (M048), and a public claim from eight kernels (M050).
+- **Weighed against**: judging each measure by the authors' reading, as before, which let every flaw above through.
+- **Enforced by**: `scripts/check-protocols.mjs`, in `pnpm run check`, failing on a decision whose record states a verdict without a line of the grid filled for its measure: each line a link, to the protocol's commit, the script, the JSON, the A/A runs, the interval; the grid is a table each decision's record fills.
+- **Applied to the past**: every decision of the repository that states a measured verdict is graded against G1 to G8, in a table of this decision's record; a verdict whose measure misses a line is said to be "not shown" there, the decision's own record unchanged, and a claim of the READMEs resting on it is corrected (C3).
+- **Judged by**: every verdict given after this decision with its grid filled; the grading of the past done, and how many verdicts it moved to "not shown".
+
 ## What each choice rests on
 
 Three kinds of ground, said apart: what published work shows; what the repository already does; what was measured for this decision. The references below were not checked against their publishers' records in this session, whose network could not reach them: each is to be checked before it is quoted elsewhere, as [the research page](../research.md) asks, and moved there once checked.
@@ -129,7 +152,7 @@ What it shows:
 ## In what order
 
 1. **At once, with this decision**: the README's claim corrected to what is measured (M050); findings M049 and M050 recorded.
-2. **Before the measures of 0052 and 0053**: C1, C2 and C7, since those decisions would otherwise produce figures of the kind this one corrects.
+2. **Before the measures of 0052 and 0053**: C1, C2, C7 and C8's check, and C8's grading of the past, since those decisions would otherwise produce figures of the kind this one corrects.
 3. **Then**: C4, C3, C5 and C6, in that order, each in its own commit, each under the checks of the project.
 
 ## How this decision will be judged
@@ -141,7 +164,8 @@ On 2027-01-31, or once decisions 0052 and 0053 have their verdicts, whichever co
 - figures of the READMEs in the register: 100 %, none older than 30 days without an open issue;
 - verdicts of 0052 and 0053 given with their intervals;
 - dependencies outside the list: none, or each under a written exception;
-- the five external programs measured.
+- the five external programs measured;
+- every verdict given since with its grid G1 to G10 filled, and the past decisions graded.
 
 A count that falls short is said so, with why, in this decision's record; a choice that costs more than it gives is reopened by a decision of its own.
 
