@@ -43,12 +43,10 @@ use crate::{BinOp, Const, Expr, ExprKind, FnId, Function, Local, LocalId, Module
 
 /// Runs every optimization pass on a module.
 pub fn optimize(module: &mut Module) {
-    // Which functions a counted loop may call and stay quiet (decision 0049).
-    let calls = crate::bounds::quiet_calls(&module.functions);
     for (index, function) in module.functions.iter_mut().enumerate() {
         let id = FnId(u32::try_from(index).unwrap_or(u32::MAX));
         // It only removes checks, never a release: it applies to every function.
-        crate::bounds::eliminate_bounds_checks_with(function, &calls);
+        crate::bounds::eliminate_bounds_checks(function);
         // It only reuses the answer of a map lookup, an `i32`: it applies
         // to every function too.
         crate::lookups::reuse_lookups(function);

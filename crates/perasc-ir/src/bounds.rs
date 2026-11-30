@@ -42,7 +42,7 @@
 //! The pass never moves, adds or removes a release, so unlike the passes of
 //! [`crate::opt`] it applies to functions that use the heap.
 
-use crate::{BinOp, BufOp, BufStmt, Const, Expr, ExprKind, FnId, Function, LocalId, Stmt, Ty};
+use crate::{BinOp, BufOp, BufStmt, Const, Expr, ExprKind, Function, LocalId, Stmt, Ty};
 
 /// What holds in a region: indices within their bound, and buffers at least
 /// that long.
@@ -52,19 +52,6 @@ struct Facts {
     ranges: Vec<(LocalId, Expr)>,
     /// `len(buffer) >= bound`.
     lengths: Vec<(LocalId, Expr)>,
-    /// Decision 0049, b2: `index < len(buffer)` proven for an index that is
-    /// not a local, by a guard before the loop.
-    exprs: Vec<(Expr, LocalId)>,
-}
-
-/// What the pass knows of the module and of the function (decision 0049).
-struct Cx<'a> {
-    /// The functions a quiet body may call, by index: none under b0.
-    calls: &'a [bool],
-    /// b2: the locals every assignment of which is `e & m`, with `m`.
-    masked: Vec<(LocalId, i64)>,
-    /// b2 is on.
-    indices: bool,
 }
 
 impl Facts {
@@ -81,243 +68,13 @@ impl Facts {
 }
 
 /// Removes the bounds checks that counted loops prove, versioning a loop when
-/// the proof needs a guard; a quiet body may call the functions `calls`
-/// marks (decision 0049, see [`quiet_calls`]).
-pub fn eliminate_bounds_checks_with(function: &mut Function, calls: &[bool]) {
-    let option = perasc_check::proto_bounds();
-    let indices = matches!(option.as_str(), "b2" | "b3" | "b4");
-    let cx = Cx {
-        calls,
-        masked: if indices {
-            masked(function)
-        } else {
-            Vec::new()
-        },
-        indices,
-    };
+/// the proof needs a guard.
+pub fn eliminate_bounds_checks(function: &mut Function) {
     let body = std::mem::take(&mut function.body);
-    function.body = block(body, &Facts::default(), &cx);
+    function.body = block(body, &Facts::default());
 }
 
-/// Decision 0049: the functions a quiet body may call. Under b1 and b4,
-/// those that change nothing (decision 0031's `pure_functions`); under b1l
-/// and b3, those that change no length: with every function they call,
-/// they grow, truncate, append to, release and move no buffer, make none,
-/// write no module variable and call no function value, though they may
-/// write an element. None under b0 and b2.
-#[must_use]
-pub fn quiet_calls(functions: &[Function]) -> Vec<bool> {
-    match perasc_check::proto_bounds().as_str() {
-        "b1" | "b4" => crate::lower::parallel::pure_functions(functions),
-        "b1l" | "b3" => keep_lengths(functions),
-        _ => vec![false; functions.len()],
-    }
-}
-
-fn keep_lengths(functions: &[Function]) -> Vec<bool> {
-    let mut callees: Vec<Vec<usize>> = Vec::with_capacity(functions.len());
-    let mut keeps: Vec<bool> = Vec::with_capacity(functions.len());
-    for f in functions {
-        let mut calls = Vec::new();
-        let mut alone = true;
-        visit(&f.body, &mut |stmt| match stmt {
-            Stmt::Buf(BufStmt::Set(_) | BufStmt::CheckIndex | BufStmt::CheckOverflow, _) => {}
-            Stmt::Buf(..)
-            | Stmt::Release(_)
-            | Stmt::SetGlobal(..)
-            | Stmt::CallManyIndirect { .. } => alone = false,
-            Stmt::CallMany { callee, .. } => calls.push(callee.0 as usize),
-            _ => {}
-        });
-        crate::each_expr(&f.body, &mut |e| match &e.kind {
-            ExprKind::Call(id, _) => calls.push(id.0 as usize),
-            ExprKind::CallIndirect(..)
-            | ExprKind::Move(_)
-            | ExprKind::Alloc(_)
-            | ExprKind::Env(..) => alone = false,
-            _ => {}
-        });
-        callees.push(calls);
-        keeps.push(alone);
-    }
-    loop {
-        let mut changed = false;
-        for (i, calls) in callees.iter().enumerate() {
-            if keeps[i]
-                && calls
-                    .iter()
-                    .any(|&c| !keeps.get(c).copied().unwrap_or(false))
-            {
-                keeps[i] = false;
-                changed = true;
-            }
-        }
-        if !changed {
-            return keeps;
-        }
-    }
-}
-
-/// Calls `f` on every statement of `stmts`, nested ones included.
-fn visit(stmts: &[Stmt], f: &mut impl FnMut(&Stmt)) {
-    for stmt in stmts {
-        f(stmt);
-        match stmt {
-            Stmt::If {
-                then, otherwise, ..
-            } => {
-                visit(then, f);
-                visit(otherwise, f);
-            }
-            Stmt::Loop { body, step, .. } => {
-                visit(body, f);
-                visit(step, f);
-            }
-            Stmt::Block(body) => visit(body, f),
-            _ => {}
-        }
-    }
-}
-
-/// b2: the `i32` locals, parameters apart, that every assignment sets to
-/// `e & m` with `m` a constant of zero or more: always within `0..=m`, a
-/// local starting at zero.
-fn masked(function: &Function) -> Vec<(LocalId, i64)> {
-    let params: Vec<LocalId> = (0..function.param_count).map(LocalId).collect();
-    let mut seen: Vec<(LocalId, Option<i64>)> = Vec::new();
-    let mut note = |l: LocalId, m: Option<i64>| match seen.iter_mut().find(|(x, _)| *x == l) {
-        Some((_, old)) => *old = old.zip(m).map(|(a, b)| a.max(b)),
-        None => seen.push((l, m)),
-    };
-    visit(&function.body, &mut |stmt| match stmt {
-        Stmt::Set(l, e) => note(*l, mask_of(e)),
-        Stmt::CallMany { targets, .. } | Stmt::CallManyIndirect { targets, .. } => {
-            for t in targets {
-                note(*t, None);
-            }
-        }
-        _ => {}
-    });
-    seen.into_iter()
-        .filter(|(l, _)| !params.contains(l))
-        .filter_map(|(l, m)| m.map(|m| (l, m)))
-        .collect()
-}
-
-fn mask_of(e: &Expr) -> Option<i64> {
-    if e.ty != Ty::I32 {
-        return None;
-    }
-    match &e.kind {
-        ExprKind::Binary(BinOp::BitAnd, a, b) => match (&a.kind, &b.kind) {
-            (_, ExprKind::Const(Const::Int(m))) | (ExprKind::Const(Const::Int(m)), _)
-                if *m >= 0 =>
-            {
-                Some(*m)
-            }
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-/// b2: the largest value of an index made of a masked local, times and plus
-/// constants of zero or more; none when it could be negative or overflow.
-fn largest(e: &Expr, cx: &Cx<'_>) -> Option<i64> {
-    let at_most = |v: i64| (v <= i64::from(i32::MAX)).then_some(v);
-    match &e.kind {
-        ExprKind::Local(l) => cx.masked.iter().find(|(m, _)| m == l).map(|(_, v)| *v),
-        ExprKind::Binary(BinOp::Mul, a, b) => match (&a.kind, &b.kind) {
-            (_, ExprKind::Const(Const::Int(k))) if *k >= 0 => at_most(largest(a, cx)? * k),
-            (ExprKind::Const(Const::Int(k)), _) if *k >= 0 => at_most(largest(b, cx)? * k),
-            _ => None,
-        },
-        ExprKind::Binary(BinOp::Add, a, b) => match (&a.kind, &b.kind) {
-            (_, ExprKind::Const(Const::Int(k))) if *k >= 0 => at_most(largest(a, cx)? + k),
-            (ExprKind::Const(Const::Int(k)), _) if *k >= 0 => at_most(largest(b, cx)? + k),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-/// b2: `base` when `e` is `base + index` or `index + base`, `base` a local.
-fn base_of(sum: &Expr, index: LocalId) -> Option<LocalId> {
-    match &sum.kind {
-        ExprKind::Binary(BinOp::Add, lhs, rhs) => match (&lhs.kind, &rhs.kind) {
-            (ExprKind::Local(base), ExprKind::Local(other))
-                if *other == index && *base != index =>
-            {
-                Some(*base)
-            }
-            (ExprKind::Local(other), ExprKind::Local(base))
-                if *other == index && *base != index =>
-            {
-                Some(*base)
-            }
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-/// b2: the checks in `stmts` whose index is not a local and that a guard
-/// before the loop can prove, with that guard.
-fn bounded_checks(
-    stmts: &[Stmt],
-    index: LocalId,
-    bound: &Expr,
-    cx: &Cx<'_>,
-) -> Vec<(Expr, LocalId, Expr)> {
-    let mut out: Vec<(Expr, LocalId, Expr)> = Vec::new();
-    visit(stmts, &mut |stmt| {
-        if let Stmt::Buf(BufStmt::CheckIndex, args) = stmt
-            && let [i, len] = args.as_slice()
-            && !matches!(i.kind, ExprKind::Local(_))
-            && let Some(buffer) = len_of(len)
-            && !out.iter().any(|(e, b, _)| e == i && *b == buffer)
-        {
-            let int = |v: i64| Expr {
-                kind: ExprKind::Const(Const::Int(v)),
-                ty: Ty::I32,
-            };
-            let local = |l: LocalId| Expr {
-                kind: ExprKind::Local(l),
-                ty: Ty::I32,
-            };
-            let guard = if let Some(top) = largest(i, cx) {
-                // 0 <= i <= top: len(buffer) > top.
-                Some(binary(BinOp::Gt, len.clone(), int(top), Ty::Bool))
-            } else if let Some(base) = base_of(i, index)
-                && !assigns(stmts, base)
-            {
-                // base >= 0, bound >= 0, bound <= len, base <= len - bound:
-                // base + i < len, and nothing overflows.
-                let all = [
-                    binary(BinOp::Ge, local(base), int(0), Ty::Bool),
-                    binary(BinOp::Ge, bound.clone(), int(0), Ty::Bool),
-                    binary(BinOp::Le, bound.clone(), len.clone(), Ty::Bool),
-                    binary(
-                        BinOp::Le,
-                        local(base),
-                        binary(BinOp::Sub, len.clone(), bound.clone(), Ty::I32),
-                        Ty::Bool,
-                    ),
-                ];
-                all.into_iter()
-                    .reduce(|a, b| binary(BinOp::And, a, b, Ty::Bool))
-            } else {
-                None
-            };
-            if let Some(g) = guard {
-                out.push((i.clone(), buffer, g));
-            }
-        }
-    });
-    out
-}
-
-fn block(stmts: Vec<Stmt>, facts: &Facts, cx: &Cx<'_>) -> Vec<Stmt> {
+fn block(stmts: Vec<Stmt>, facts: &Facts) -> Vec<Stmt> {
     let mut out: Vec<Stmt> = Vec::with_capacity(stmts.len());
     for stmt in stmts {
         match stmt {
@@ -328,17 +85,11 @@ fn block(stmts: Vec<Stmt>, facts: &Facts, cx: &Cx<'_>) -> Vec<Stmt> {
                 {
                     continue;
                 }
-                if let [index, len] = args.as_slice()
-                    && let Some(buffer) = len_of(len)
-                    && facts.exprs.iter().any(|(e, b)| e == index && *b == buffer)
-                {
-                    continue;
-                }
                 out.push(Stmt::Buf(BufStmt::CheckIndex, args));
             }
             Stmt::Loop { cond, body, step } => {
                 let start = out.last().and_then(start_of);
-                out.push(counted_loop(cond, body, step, start, facts, cx));
+                out.push(counted_loop(cond, body, step, start, facts));
             }
             Stmt::If {
                 cond,
@@ -346,10 +97,10 @@ fn block(stmts: Vec<Stmt>, facts: &Facts, cx: &Cx<'_>) -> Vec<Stmt> {
                 otherwise,
             } => out.push(Stmt::If {
                 cond,
-                then: block(then, facts, cx),
-                otherwise: block(otherwise, facts, cx),
+                then: block(then, facts),
+                otherwise: block(otherwise, facts),
             }),
-            Stmt::Block(body) => out.push(Stmt::Block(block(body, facts, cx))),
+            Stmt::Block(body) => out.push(Stmt::Block(block(body, facts))),
             other => out.push(other),
         }
     }
@@ -363,7 +114,6 @@ fn counted_loop(
     step: Vec<Stmt>,
     start: Option<(LocalId, Option<LocalId>)>,
     facts: &Facts,
-    cx: &Cx<'_>,
 ) -> Stmt {
     // A start that is a local must be at least zero, and stay as it is.
     let from = start.and_then(|(_, from)| from);
@@ -374,7 +124,7 @@ fn counted_loop(
         // Not counted: what encloses it still holds inside.
         return Stmt::Loop {
             cond,
-            body: block(body, facts, cx),
+            body: block(body, facts),
             step,
         };
     };
@@ -383,19 +133,10 @@ fn counted_loop(
     let mut checked: Vec<(LocalId, Expr)> = Vec::new();
     checks_of(&body, index, &mut checked);
     let buffers: Vec<LocalId> = checked.iter().map(|(c, _)| *c).collect();
-    // b2: the checks of other indices a guard proves, on buffers kept as
-    // they are, as the loop's own.
-    let bounded = if cx.indices {
-        bounded_checks(&body, index, &bound, cx)
-    } else {
-        Vec::new()
-    };
-    let mut held = buffers.clone();
-    held.extend(bounded.iter().map(|(_, b, _)| *b));
-    if !quiet(&body, index, &bound, &held, cx) {
+    if !quiet(&body, index, &bound, &buffers) {
         return Stmt::Loop {
             cond,
-            body: block(body, facts, cx),
+            body: block(body, facts),
             step,
         };
     }
@@ -409,12 +150,9 @@ fn counted_loop(
     inner
         .lengths
         .extend(buffers.iter().map(|&c| (c, bound.clone())));
-    inner
-        .exprs
-        .extend(bounded.iter().map(|(e, b, _)| (e.clone(), *b)));
     let fast = Stmt::Loop {
         cond: cond.clone(),
-        body: block(body.clone(), &inner, cx),
+        body: block(body.clone(), &inner),
         step: step.clone(),
     };
     let zero = Expr {
@@ -435,7 +173,6 @@ fn counted_loop(
                 .iter()
                 .map(|len| binary(BinOp::Ge, (*len).clone(), bound.clone(), Ty::Bool)),
         )
-        .chain(bounded.iter().map(|(_, _, g)| g.clone()))
         .reduce(|a, b| binary(BinOp::And, a, b, Ty::Bool))
     else {
         return fast;
@@ -534,19 +271,18 @@ fn checks_of(stmts: &[Stmt], index: LocalId, out: &mut Vec<(LocalId, Expr)>) {
 
 /// Whether the body keeps every length, the bound and the checked buffers as
 /// they are (see the module's documentation).
-fn quiet(stmts: &[Stmt], index: LocalId, bound: &Expr, checked: &[LocalId], cx: &Cx<'_>) -> bool {
+fn quiet(stmts: &[Stmt], index: LocalId, bound: &Expr, checked: &[LocalId]) -> bool {
     let mut held = vec![index];
     held.extend_from_slice(checked);
     match &bound.kind {
         ExprKind::Local(l) => held.push(*l),
         _ => held.extend(len_of(bound)),
     }
-    stmts.iter().all(|s| quiet_stmt(s, &held, cx.calls))
+    stmts.iter().all(|s| quiet_stmt(s, &held))
 }
 
-fn quiet_stmt(stmt: &Stmt, held: &[LocalId], calls: &[bool]) -> bool {
-    let quiet_expr = |e: &Expr| quiet_expr(e, calls);
-    let all = |stmts: &[Stmt]| stmts.iter().all(|s| quiet_stmt(s, held, calls));
+fn quiet_stmt(stmt: &Stmt, held: &[LocalId]) -> bool {
+    let all = |stmts: &[Stmt]| stmts.iter().all(|s| quiet_stmt(s, held));
     match stmt {
         Stmt::Set(local, value) => !held.contains(local) && quiet_expr(value),
         Stmt::Expr(e) => quiet_expr(e),
@@ -568,32 +304,17 @@ fn quiet_stmt(stmt: &Stmt, held: &[LocalId], calls: &[bool]) -> bool {
                 BufStmt::Set(_) | BufStmt::CheckIndex | BufStmt::CheckOverflow
             ) && args.iter().all(quiet_expr)
         }
-        // Decision 0049: a call to a function that keeps lengths, its
-        // results set in locals the loop does not hold.
-        Stmt::CallMany {
-            targets,
-            callee,
-            args,
-        } => {
-            allowed(*callee, calls)
-                && !targets.iter().any(|t| held.contains(t))
-                && args.iter().all(quiet_expr)
-        }
         // A module variable written may be a bound: kept as written.
-        Stmt::Release(_) | Stmt::CallManyIndirect { .. } | Stmt::SetGlobal(..) => false,
+        Stmt::Release(_)
+        | Stmt::CallMany { .. }
+        | Stmt::CallManyIndirect { .. }
+        | Stmt::SetGlobal(..) => false,
     }
 }
 
-fn allowed(callee: FnId, calls: &[bool]) -> bool {
-    calls.get(callee.0 as usize).copied().unwrap_or(false)
-}
-
-/// Whether evaluating `e` moves nothing and calls nothing but what `calls`
-/// allows (decision 0049).
-fn quiet_expr(e: &Expr, calls: &[bool]) -> bool {
-    let quiet_expr = |e: &Expr| quiet_expr(e, calls);
+/// Whether evaluating `e` calls nothing and moves nothing.
+fn quiet_expr(e: &Expr) -> bool {
     match &e.kind {
-        ExprKind::Call(id, args) if allowed(*id, calls) => args.iter().all(quiet_expr),
         ExprKind::Const(_) | ExprKind::Local(_) | ExprKind::Borrow(_) | ExprKind::Global(_) => true,
         ExprKind::Call(..) | ExprKind::CallIndirect(..) | ExprKind::Move(_) => false,
         ExprKind::Unary(_, x)

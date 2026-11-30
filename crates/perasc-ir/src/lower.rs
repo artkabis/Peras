@@ -13,7 +13,7 @@ mod heap;
 mod ints;
 mod maps;
 mod matching;
-pub(crate) mod parallel;
+mod parallel;
 mod parts;
 mod shared;
 mod values;

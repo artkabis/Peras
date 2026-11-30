@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0049-checks-out-of-hot-loops.md](../../en/decisions/0049-checks-out-of-hot-loops.md)._
 
-_Statut : protocole enregistré le 2026-11-30, avant tout prototype, comme le demande la règle du projet, après que le constat F229 a mesuré son plancher. Demandée par le propriétaire le 2026-11-30, après F229 : l’écart de P2 à Rust sur un fil tient à ses vérifications et à ses appels, les vérifications d’abord. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’est installé._
+_Statut : protocole enregistré le 2026-11-30, avant tout prototype, comme le demande la règle du projet, après que le constat F229 a mesuré son plancher ; options mesurées à `6e6d424` ; proposition : b0 reste, aucune option ne tenant les critères enregistrés ; le propriétaire a choisi b0 le 2026-11-30, et les options ont quitté le compilateur. Demandée par le propriétaire le 2026-11-30, après F229 : l’écart de P2 à Rust sur un fil tient à ses vérifications et à ses appels, les vérifications d’abord. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’est installé._
 
 ## Contexte
 
@@ -58,4 +58,38 @@ Derrière `PERAS_PROTO_BOUNDS` (`perasc_check::proto_bounds`), b0 par défaut : 
 
 Exactitude : toute la suite de `perasc-ir` et de `perasc-driver` passe sous b0, b3 et b4, et les tests de l’optimiseur sous les six ; le test différentiel passe sous b0 et b3 avec 300 graines. Mutations (constat M015) : la garde de b2 rendue `len >= largest` fait échouer `bounded_indices_are_guarded_once_and_trap_the_same`, le test différentiel passant, aucun programme généré n’atteignant une fin ; une troncature prise pour garder les longueurs passait chaque test, celui d’un appel qui retire un élément comptant les vérifications, qu’une boucle versionnée garde dans sa copie telle qu’écrite : le test compte maintenant aussi les boucles, et échoue (constat M027).
 
-_À venir : les mesures, la proposition._
+### La mesure (2026-11-30)
+
+À `6e6d424`, un script de cette session, non gardé dans le dépôt puisque les options quittent le compilateur avec lui : chaque programme construit pour la production (`--allocator tlsf`) sous b0, b0 de nouveau, b1l et b3, 21 tours dans un seul processus, l’ordre alterné à chaque tour, le rapport à b0 pris tour par tour ; le temps CPU par `process.cpuUsage` sur les exécutions de chaque version ; chaque version donne le résultat de b0 deux fois sur une même instance. Intel Xeon à 2,30 GHz, 4 cœurs, Node 24.22.1. `check-regression` sous chaque option d’abord : sous les cinq, A3 (`particles-f3`), le jardin et les noyaux de `bench/browser` se construisent identiques à ceux de b0, leur rapport est donc 1,000 (constat M037) ; b1, b2 et b4 laissent aussi le module de P2 identique, et ne peuvent tenir le critère sur P2 ou A3. Seules b1l et b3 ont été chronométrées, sur P2 et sur chaque module qu’elles font grossir (constat M038).
+
+| Programme                            |   b0 de nouveau (A/A) |                   b1l |                        b3 | octets bruts, b0 → b3 |
+| ------------------------------------ | --------------------: | --------------------: | ------------------------: | --------------------- |
+| **P2**, `plasma-f3`                  | 1,004 (0,814 à 1,083) | 1,010 (0,796 à 1,124) | **0,985** (0,789 à 1,314) | 7 022 → 7 726         |
+| `plasma-f0`                          |                 0,999 |                 0,999 |                     1,021 | 6 736 → 7 694         |
+| `plasma-f1`                          |                 1,001 |                 0,977 |                     0,978 | 6 745 → 7 497         |
+| `plasma-f2`                          |                 1,000 |                 1,001 |                     0,994 | 7 126 → 7 830         |
+| `canvas-f3`                          |                 1,002 |                 0,981 |                     0,940 | 5 312 → 6 113         |
+| `plasma-rows`                        |                 1,000 |                 0,942 |                     0,928 | 5 481 → 6 329         |
+| l’étang, tel qu’écrit                |                 1,019 |                 1,021 |                     1,012 | 14 647 → 14 972       |
+| l’étang                              |                 1,018 |                 1,019 |                     1,011 | 14 652 → 14 977       |
+| `pond-bands`                         |                 1,014 |                 1,015 |                     1,008 | 17 219 → 25 960       |
+| W1 de la décision 0032               |                 1,011 |                 1,011 |                     1,000 | 14 989 → 20 384       |
+| `blur-rows`                          |                 1,011 |                 1,011 |                     1,001 | 4 844 → 5 510         |
+| `garden-pixels`                      |                 1,006 |                 1,002 |                     0,999 | 6 233 → 6 444         |
+| `garden-rows`                        |                 1,003 |                 1,024 |                     1,024 | 6 291 → 6 780         |
+| la scène du pool de la décision 0044 |                 1,018 |                 0,972 |                     0,960 | 5 412 → 5 555         |
+
+La mémoire à la fin est la même sous chaque option pour chaque programme. Le CPU de P2 par exécution : 419,3 ms sous b0 de nouveau, 421,8 sous b1l, 417,8 sous b3, un cœur tenu occupé tout le temps sous chacune. Le compilateur, par `check-regression` : 0,993 fois son temps sous b1l, 0,988 sous b3, son binaire le même, la passe y étant quelle que soit l’option.
+
+### Proposition
+
+Selon les critères enregistrés, **aucune option n’est retenue, et b0 reste** :
+
+- **b3** donne chaque résultat le même et chaque arrêt, passe le test différentiel et y échoue quand elle est cassée, mais prend 0,985 du temps de b0 sur P2, là où 0,95 était demandé, le contrôle A/A à 1,004 ; A3 est identique. Elle fait grossir 27 modules, de 2 à 51 %, et ne mesure plus rapides que `plasma-rows` (0,928) et `canvas-f3` (0,940), toutes deux dans des étendues qui atteignent 1,098 et 1,088 : quatorze modules grossissent sans gain, ce que le constat M038 interdit.
+- **b1l** prend 1,010 sur P2 ; **b1**, **b2** et **b4** laissent P2 et A3 identiques et ne peuvent tenir le critère.
+
+Pourquoi le plancher disait 0,89 et la mesure 0,985 est une erreur de méthode, consignée comme constat M046 : F229 a ajouté les vérifications de Peras à Rust avec `read_volatile` sur l’en-tête de chaque tableau, pour que Rust relise la longueur et l’adresse à chaque accès comme le fait le module de Peras ; mais V8 garde lui-même ces lectures hors de la boucle dans le module de Peras, ce que `bounds.rs` avait mesuré et écrit. Le modèle payait un coût que Peras ne paie pas : les vérifications qui restent sont une comparaison et une branche que le processeur prédit, et elles coûtent environ 1,5 % à P2. Ce que F229 a mesuré en retirant tient : les appels coûtent 0,927 du temps de Peras, le levier sur un fil, une décision à part. Une fois que le propriétaire a décidé, les options et `PERAS_PROTO_BOUNDS` quittent le compilateur, leur code gardé dans git à `6e6d424`, les tests qu’une mutation passait (M027) et l’extension du test différentiel gardés.
+
+### Décision (2026-11-30)
+
+Le propriétaire a choisi **b0**. Les options quittent le compilateur : `PERAS_PROTO_BOUNDS`, `quiet_calls`, `keep_lengths`, `masked` et `bounded_checks`, et les deux tests qu’elles seules atteignaient, leur code gardé dans git à `6e6d424` ; le test qui compte maintenant les boucles (M027) et l’extension du test différentiel restent. `check-regression` face au commit d’avant : sur 309 modules, chacun identique ; le compilateur plus petit de 15 136 octets, ce que les options avaient ajouté, et à 0,963 fois son temps (0,924 à 1,127).
