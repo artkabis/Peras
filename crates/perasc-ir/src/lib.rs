@@ -21,6 +21,7 @@ mod lookups;
 mod lower;
 mod opt;
 mod own;
+mod putback;
 pub mod text;
 mod verify;
 
@@ -906,6 +907,10 @@ pub enum RuntimeFn {
     MapValueF,
     /// `(map, entry, slot) -> borrowed`: [`Self::MapValue`] for a buffer, lent.
     MapValueH,
+    /// `(map, entry, slot) -> owned`: [`Self::MapValueH`] taken: the slot
+    /// still names the buffer, which a store replaces before any read
+    /// (decision 0050, `crate::putback`).
+    MapTakeH,
     /// `(map, key: i64) -> bool`: removes an integer key, whether it was there.
     MapDeleteI,
     /// `(map, key) -> bool`: removes a string key, lent; the map's own copy
@@ -972,7 +977,7 @@ pub enum RuntimeFn {
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 61] = [
+    pub const ALL: [Self; 62] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1009,6 +1014,7 @@ impl RuntimeFn {
         Self::MapValue,
         Self::MapValueF,
         Self::MapValueH,
+        Self::MapTakeH,
         Self::MapDeleteI,
         Self::MapDeleteS,
         Self::MapClear,
@@ -1092,6 +1098,7 @@ impl RuntimeFn {
             Self::MapValue => "map_value",
             Self::MapValueF => "map_value_f",
             Self::MapValueH => "map_value_h",
+            Self::MapTakeH => "map_take_h",
             Self::MapDeleteI => "map_delete_i",
             Self::MapDeleteS => "map_delete_s",
             Self::MapClear => "map_clear",
@@ -1144,7 +1151,8 @@ impl RuntimeFn {
             | Self::ArrSortIndex
             | Self::MapValue
             | Self::MapValueF
-            | Self::MapValueH => &[Ty::I32, Ty::I32],
+            | Self::MapValueH
+            | Self::MapTakeH => &[Ty::I32, Ty::I32],
             Self::Trim
             | Self::FmtIntLen
             | Self::FmtUintLen

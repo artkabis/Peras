@@ -50,6 +50,8 @@ pub fn optimize(module: &mut Module) {
         // It only reuses the answer of a map lookup, an `i32`: it applies
         // to every function too.
         crate::lookups::reuse_lookups(function);
+        // Decision 0050: a value taken from a map and put back, never copied.
+        crate::putback::put_back(function);
         // No other pass is proven yet to keep releases exact, nor written for several
         // results: such code is left as written, and the verifiers check it.
         if function.uses_heap() || function.uses_many() {

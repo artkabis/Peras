@@ -2528,6 +2528,11 @@
   (func (export "map_value_h") (param $m i32) (param $e i32) (param $slot i32) (result i32)
     (i32.load (call $map_at (local.get $m) (local.get $e) (local.get $slot))))
 
+  ;; The buffer of a slot, taken: the slot still names it until a store
+  ;; replaces it, before the map is read again (decision 0050).
+  (func (export "map_take_h") (param $m i32) (param $e i32) (param $slot i32) (result i32)
+    (i32.load (call $map_at (local.get $m) (local.get $e) (local.get $slot))))
+
   ;; The first live entry from `e` on, or -1 past the last: `for…of` walks
   ;; the entries in insertion order, stepping over removed ones. The loop
   ;; cannot change the map, so the entries stay where they are.

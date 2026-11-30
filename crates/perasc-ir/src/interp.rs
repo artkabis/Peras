@@ -832,7 +832,7 @@ impl Machine<'_> {
         Ok(match (f, &live.key) {
             (F::MapKeyI, MapKey::Int(n)) => Value::I64(*n),
             (F::MapKeyS, MapKey::Text(_)) => Value::Handle(live.handle.ok_or(Trap::Unreachable)?),
-            (F::MapValue | F::MapValueF | F::MapValueH, _) => {
+            (F::MapValue | F::MapValueF | F::MapValueH | F::MapTakeH, _) => {
                 live.slots.get(slot).copied().ok_or(Trap::Unchecked)?
             }
             _ => return Err(Trap::Unreachable),
@@ -936,7 +936,7 @@ impl Machine<'_> {
                 *live.slots.get_mut(slot).ok_or(Trap::Unchecked)? = stored;
                 Value::Void
             }
-            F::MapValue | F::MapValueF | F::MapValueH | F::MapKeyI | F::MapKeyS => {
+            F::MapValue | F::MapValueF | F::MapValueH | F::MapTakeH | F::MapKeyI | F::MapKeyS => {
                 let slot = if matches!(f, F::MapKeyI | F::MapKeyS) {
                     0
                 } else {
