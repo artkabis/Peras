@@ -302,6 +302,20 @@ pub fn import_cycle(span: Span, path: &str) -> Diagnostic {
     errors::import_cycle(span, path)
 }
 
+/// Decision 0049's prototype: which checks a counted loop removes. `b0`,
+/// today's; `b1`, a call to a function that changes nothing keeps a body
+/// quiet; `b1l`, a call to one that changes no length; `b2`, indices bounded
+/// by a mask times a constant or by an invariant base plus the index; `b3`,
+/// b1l and b2; `b4`, b1 and b2. Read from `PERAS_PROTO_BOUNDS`, for the
+/// measure only.
+#[must_use]
+pub fn proto_bounds() -> String {
+    std::env::var("PERAS_PROTO_BOUNDS")
+        .ok()
+        .filter(|v| matches!(v.as_str(), "b1" | "b1l" | "b2" | "b3" | "b4"))
+        .unwrap_or_else(|| "b0".to_owned())
+}
+
 /// What a closure does with a string, an array, a map, a set or a function
 /// value it captures (decision 0027): `auto`, option F, copied into its
 /// environment unless the closure cannot escape, then lent. The other

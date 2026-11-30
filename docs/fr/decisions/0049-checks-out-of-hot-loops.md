@@ -47,4 +47,15 @@ La garde d’une boucle versionnée coûte une branche avant elle et double son 
 
 ## Enregistrement
 
-_À venir : les prototypes, les mesures, la proposition._
+### Écarts au protocole, avant toute mesure (2026-11-30)
+
+- **Une option ajoutée, b1l.** La lecture de l’IR optimisée de P2, une fois b1 construite, a montré sa boucle du pixel appelant `setPixel`, qui écrit un élément de l’image : pas une fonction qui ne change rien, donc b1 laisse la boucle telle quelle. Ce dont la passe a besoin est plus étroit que la pureté : qu’aucune longueur ne change. b1l laisse un appel garder un corps calme quand sa fonction, avec chaque fonction qu’elle appelle, n’agrandit, ne tronque, ne complète, ne libère et ne déplace aucun tampon, n’en crée aucun, n’écrit aucune variable de module et n’appelle aucune valeur de fonction, même si elle écrit un élément (`keep_lengths` dans `crates/perasc-ir/src/bounds.rs`). b3 est maintenant b1l et b2, et **b4**, b1 et b2, est mesurée à côté (constat M043). Les critères ne changent pas.
+- **Les arrêts sont vérifiés par les tests de l’optimiseur, pas par le test différentiel.** L’oracle du test différentiel est l’interpréteur, qui échoue sur un programme qui s’arrête ; son générateur reçoit des boucles qui appellent de petites fonctions, l’une écrivant un élément, et indexent par un masque fois une constante et par une base invariante plus l’indice, avec des gardes qui échouent et des boucles exécutées telles qu’écrites, jamais au-delà d’une fin. Les arrêts au même élément après les mêmes écritures sont vérifiés par `bounded_indices_are_guarded_once_and_trap_the_same` et `a_call_that_keeps_lengths_keeps_a_body_quiet` dans `crates/perasc-ir/src/opt_tests.rs`, qui comparent chaque résultat et chaque arrêt du programme tel qu’écrit et optimisé, sous les options qui les construisent.
+
+### Les prototypes (2026-11-30)
+
+Derrière `PERAS_PROTO_BOUNDS` (`perasc_check::proto_bounds`), b0 par défaut : `quiet_calls` donne à la passe les fonctions qu’un corps calme peut appeler, aucune sous b0 et b2 ; `masked` trouve les variables locales `i32` dont chaque affectation est `e & m` ; `bounded_checks` donne, pour chaque vérification d’un indice qui n’est pas une variable locale, la garde qui la prouve, `len > largest` pour un indice fait d’une variable masquée fois et plus des constantes, `base >= 0 && bound >= 0 && bound <= len && base <= len - bound` pour une base plus l’indice, pour que rien ne déborde. Sur le `Plasma.draw` de P2, b1l versionne la boucle du pixel et b3 laisse sa copie rapide sans aucune vérification : sept vérifications avant, onze après, toutes dans les boucles telles qu’écrites.
+
+Exactitude : toute la suite de `perasc-ir` et de `perasc-driver` passe sous b0, b3 et b4, et les tests de l’optimiseur sous les six ; le test différentiel passe sous b0 et b3 avec 300 graines. Mutations (constat M015) : la garde de b2 rendue `len >= largest` fait échouer `bounded_indices_are_guarded_once_and_trap_the_same`, le test différentiel passant, aucun programme généré n’atteignant une fin ; une troncature prise pour garder les longueurs passait chaque test, celui d’un appel qui retire un élément comptant les vérifications, qu’une boucle versionnée garde dans sa copie telle qu’écrite : le test compte maintenant aussi les boucles, et échoue (constat M027).
+
+_À venir : les mesures, la proposition._

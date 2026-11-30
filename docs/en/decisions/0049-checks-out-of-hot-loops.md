@@ -47,4 +47,15 @@ The guard of a versioned loop costs a branch before it and doubles its code; a p
 
 ## Record
 
-_To come: the prototypes, the measures, the proposal._
+### Departures from the protocol, before any measure (2026-11-30)
+
+- **An option added, b1l.** Reading P2's optimized IR once b1 was built showed its pixel loop calling `setPixel`, which writes an element of the frame: not a function that changes nothing, so b1 leaves the loop as it is. What the pass needs is narrower than purity: that no length changes. b1l lets a call keep a body quiet when its function, with every function it calls, grows, truncates, appends to, releases and moves no buffer, makes none, writes no module variable and calls no function value, though it may write an element (`keep_lengths` in `crates/perasc-ir/src/bounds.rs`). b3 is now b1l and b2, and **b4**, b1 and b2, is measured beside it (finding M043). The criteria are unchanged.
+- **Traps are checked by the optimizer's tests, not by the differential test.** The differential test's oracle is the interpreter, which fails on a program that traps; its generator gains loops that call small functions, one writing an element, and index by a mask times a constant and by an invariant base plus the index, with guards that fail and loops run as written, never past an end. Traps at the same element after the same writes are checked by `bounded_indices_are_guarded_once_and_trap_the_same` and `a_call_that_keeps_lengths_keeps_a_body_quiet` in `crates/perasc-ir/src/opt_tests.rs`, which compare every result and every trap of the program as written and optimized, under the options that build them.
+
+### The prototypes (2026-11-30)
+
+Behind `PERAS_PROTO_BOUNDS` (`perasc_check::proto_bounds`), b0 by default: `quiet_calls` gives the pass the functions a quiet body may call, none under b0 and b2; `masked` finds the `i32` locals every assignment of which is `e & m`; `bounded_checks` gives, for each check of an index that is not a local, the guard that proves it, `len > largest` for an index made of a masked local times and plus constants, `base >= 0 && bound >= 0 && bound <= len && base <= len - bound` for a base plus the index, so that nothing overflows. On P2's `Plasma.draw`, b1l versions the pixel loop and b3 leaves its fast copy with no check: seven checks before, eleven after, all in the loops as written.
+
+Correctness: the whole suite of `perasc-ir` and `perasc-driver` passes under b0, b3 and b4, and the optimizer's tests under all six; the differential test passes under b0 and b3 with 300 seeds. Mutations (finding M015): b2's guard made `len >= largest` fails `bounded_indices_are_guarded_once_and_trap_the_same`, the differential test passing, as no generated program reaches an end; a truncation taken as keeping lengths passed every test, as the test of a call that pops counted the checks, which a versioned loop keeps in its copy as written: the test now also counts the loops, and fails (finding M027).
+
+_To come: the measures, the proposal._
