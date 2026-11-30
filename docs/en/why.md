@@ -10,14 +10,18 @@ Peras is TypeScript's syntax compiled with a rigour TypeScript does not have: mo
 
 <!-- prettier-ignore-start -->
 
-| Peras | Measured | Against what, and its limit |
-| --- | --- | --- |
-| **Computes with less processor time** | the garden's zoom, **8.5 times less** processor time | against TypeScript as usually written; against TypeScript tuned by hand, 0.95 of its time ([results](../../bench/candle/RESULTS.md)) |
-| **Beats JavaScript written by an expert** | hashing **5.4 times faster**, an image in grey **3.9 times** | in Chromium, against the fastest JavaScript measured; behind it on calls, 1.49 times its time ([results](../../bench/browser/RESULTS.md)) |
-| **Streams and animates faster** | a CSV stream **4.0 times faster**, 1,500,000 particles **6.0 times** | against TypeScript as usually written; against TypeScript tuned by hand, 2.3 and 1.4 times ([results](../../bench/stream/RESULTS.md), [results](../../bench/demo/RESULTS.md)) |
-| **Holds less memory on data** | a dashboard over 4,000,000 rows, **0.23 of the memory** at its peak, **2.52 times the speed** | against TypeScript written plainly; TypeScript optimized by hand is 3.6 times faster, and Peras ships 12.9 times the bytes ([results](../../bench/data/RESULTS.md)) |
-| **Uses every core in two lines** | a full frame on four cores, **1.5 times faster** than TypeScript, with `parallel for` | against TypeScript on one thread; TypeScript split between Web Workers by hand, about 25 lines, is 1.17 times faster still ([results](../../bench/frame/PARALLEL.md)) |
-| **Stops the bugs TypeScript lets through** | of 17 bugs of web applications, **1 silent** where TypeScript leaves 8; listeners and timers left running stopped at compile time | against TypeScript at its strictest with typescript-eslint; stopped at compile time 9 against 7, at run time 6 against 1 ([results](../../bench/web-bugs/RESULTS.md)) |
+- **Computes with less processor time**: the garden's zoom, **8.5 times less** processor time.  
+  _Against TypeScript as usually written; against TypeScript tuned by hand, 0.95 of its time_ ([results](../../bench/candle/RESULTS.md)).
+- **Beats JavaScript written by an expert**: hashing **5.4 times faster**, an image in grey **3.9 times**.  
+  _In Chromium, against the fastest JavaScript measured; behind it on calls, 1.49 times its time_ ([results](../../bench/browser/RESULTS.md)).
+- **Streams and animates faster**: a CSV stream **4.0 times faster**, 1,500,000 particles **6.0 times**.  
+  _Against TypeScript as usually written; against TypeScript tuned by hand, 2.3 and 1.4 times_ ([results](../../bench/stream/RESULTS.md), [results](../../bench/demo/RESULTS.md)).
+- **Holds less memory on data**: a dashboard over 4,000,000 rows, **0.23 of the memory** at its peak, **2.52 times the speed**.  
+  _Against TypeScript written plainly; TypeScript optimized by hand is 3.6 times faster, and Peras ships 12.9 times the bytes_ ([results](../../bench/data/RESULTS.md)).
+- **Uses every core in two lines**: a full frame on four cores, **1.5 times faster** than TypeScript, with `parallel for`.  
+  _Against TypeScript on one thread; TypeScript split between Web Workers by hand, about 25 lines, is 1.17 times faster still_ ([results](../../bench/frame/PARALLEL.md)).
+- **Stops the bugs TypeScript lets through**: of 17 bugs of web applications, **1 silent** where TypeScript leaves 8; listeners and timers left running stopped at compile time.  
+  _Against TypeScript at its strictest with typescript-eslint; stopped at compile time 9 against 7, at run time 6 against 1_ ([results](../../bench/web-bugs/RESULTS.md)).
 
 <!-- prettier-ignore-end -->
 

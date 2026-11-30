@@ -166,18 +166,20 @@ export function wins(files: Files): Win[] {
   return out;
 }
 
-/** The table of the wins in Markdown, its links relative to `base` (`""` at the root, `"../../"` from docs/<lang>/). */
+/**
+ * The wins in Markdown, a list that stays readable on a narrow screen, where
+ * a table of three columns does not; links relative to `base` (`""` at the
+ * root, `"../../"` from docs/<lang>/).
+ */
 export function table(list: readonly Win[], lang: Lang, base: string): string {
-  const head =
-    lang === "en"
-      ? "| Peras | Measured | Against what, and its limit |\n| --- | --- | --- |"
-      : "| Peras | Mesuré | Face à quoi, et sa limite |\n| --- | --- | --- |";
   const word = lang === "en" ? "results" : "résultats";
-  const rows = list.map((w) => {
-    const links = w.sources.map((s) => `[${word}](${base}${s})`).join(", ");
-    return `| **${w.what[lang]}** | ${w.figure[lang]} | ${w.limit[lang]} (${links}) |`;
-  });
-  return [head, ...rows].join("\n");
+  return list
+    .map((w) => {
+      const links = w.sources.map((s) => `[${word}](${base}${s})`).join(", ");
+      const limit = w.limit[lang].charAt(0).toUpperCase() + w.limit[lang].slice(1);
+      return `- **${w.what[lang]}**${lang === "fr" ? " :" : ":"} ${w.figure[lang]}.  \n  _${limit}_ (${links}).`;
+    })
+    .join("\n");
 }
 
 export const START =
