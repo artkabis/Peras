@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0053-among-webassembly-languages.md](../../fr/decisions/0053-among-webassembly-languages.md)._
 
-_Status: protocol registered on 2026-11-30, before any measure and before any source is read. Asked by the owner on 2026-11-30: where Peras stands against Rust with wasm-bindgen, AssemblyScript, C++ with Emscripten and MoonBit, the choices a team weighs before writing a module for the web. The owner chose the rule as it is first, and the other ways if it does not decide: step 1 below, then step 2. A study, not a change of the compiler._
+_Status: protocol registered on 2026-11-30, before any measure and before any source is read; departures recorded the same day, before any measure: AssemblyScript found in the repository (finding M049), its dependency left to the owner, and the bridges calibrated by Rust. Asked by the owner on 2026-11-30: where Peras stands against Rust with wasm-bindgen, AssemblyScript, C++ with Emscripten and MoonBit, the choices a team weighs before writing a module for the web. The owner chose the rule as it is first, and the other ways if it does not decide: step 1 below, then step 2. A study, not a change of the compiler._
 
 ## Context
 
@@ -56,5 +56,12 @@ The programs of step 2 are those of step 1 measured with Rust: the rival then ha
 The programs are few and chosen by the project, as are the Rust versions; a rival's experts may write better ones, and every version is shown in full so that it can be bettered. Through a bridge, a verdict rests on a figure measured elsewhere, years ago for S1, by a rival's own team for S2. Speed is that of V8 in Node and Chromium; Firefox and Safari are not run. Ease is counted on programs written by people who know Peras best. And no figure here says whether a team would choose Peras: only what it would find if it compared.
 
 ## Record
+
+### Departures from the protocol, before any measure (2026-11-30)
+
+- **AssemblyScript is in the repository, and was measured before this protocol was written.** `package.json` has had `assemblyscript` 0.28.20 as a development dependency since 2026-11-10 (commit `9873c79`), and `scripts/bench-browser.mjs` builds `bench/browser/assemblyscript/kernels.ts` beside Peras and Rust: on the eight kernels, in Chromium, AssemblyScript takes 1.00 to 7.39 times Peras's time, Rust 0.98 to 1.70; AssemblyScript ships 6.1 KiB gzipped, Peras 8.8, Rust 16.1 (`bench/browser/RESULTS.md`, an older compiler). The context above says it can only be cited: a misreading of the repository (finding M049). The rule of 2026-11-17 forbids the dependency, which is older than it: **the owner decides**. Kept as a written exception, AssemblyScript is measured in step 1 as Rust is, in two versions, as usually written (`bench/browser`'s) and written for speed (`unchecked` accesses, `StaticArray`), so that a gap of 3 to 7 is not credited to a version its users would not ship. Removed, it is cited through a bridge, as registered. Until the owner decides, nothing of AssemblyScript is measured.
+- **A bridge is calibrated by Rust.** A source is used as a bridge only if it also publishes Rust against the same reference. Rust's ratio to the reference is measured here on the same program; the bridge's error is the factor between that ratio and the published one. A bridge whose Rust ratio is not found here within a factor 1.25 is not used. Through a bridge, Peras is ahead or behind a rival only when the factor between their ratios exceeds both 1.25 and the bridge's error; else undetermined. This replaces the bridge's thresholds above.
+- **The progress is measured, not extended.** Peras against Rust, and against AssemblyScript if it stays, at successive commits of the compiler, by `scripts/bench-history.mjs`: a trend is reported with its figures, never extended into a claim of what Peras will beat.
+- **Running a rival's published `.wasm`**, a module a rival compiled and published, in the same V8 as Peras, with no toolchain installed: proposed to the owner, not decided; not done until decided.
 
 _To come: the sources read, the programs, the runs, the verdicts._

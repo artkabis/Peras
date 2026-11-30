@@ -35,6 +35,7 @@ Each line is a finding of [docs/en/findings.md](docs/en/findings.md).
 - **Register the protocol before any measure**, and test its definitions against a first version before registering: two rules that disagree are found by code, not by reading (M003).
 - **A value that could not be measured makes a verdict undetermined**, never a hypothesis that holds (M001).
 - **Check every competitor against the rules of the project** before naming it in a protocol (M004).
+- **Search the repository for a competitor before saying it cannot be measured** (M049): `package.json`, the lockfile, `scripts/` and `bench/`; decision 0053 called AssemblyScript citable only, while `scripts/bench-browser.mjs` had measured it since 2026-11-10.
 - **Count alike**: what is left out of one version's count is left out of every version's (M006).
 - **Name the build of every version a protocol measures**, and pass it explicitly: decision 0029 compared a debug managed module with TypeScript, 4.04 times its time where production gives 2.62 (M029).
 - **Compare runs by their ratios, never by their milliseconds**: a new session may get another processor; read the machine in each `results.json` (M016).
