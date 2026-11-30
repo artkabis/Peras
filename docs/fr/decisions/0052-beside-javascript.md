@@ -115,6 +115,37 @@ Les chiffres sont sous chaque version, avec leurs intervalles ; la légende dit 
 
 **Construite par** `examples/mnemosyne/`, la page, et `scripts/bench-mnemosyne.mjs`, sa mesure, avec un `--check` exécuté dans la CI (décision 0054, C4) ; les deux commités avant la première série (G2).
 
+#### La spécification visuelle de L3, choisie par le propriétaire (2026-11-30)
+
+Avant que la page soit écrite, le propriétaire a choisi :
+
+- **L’or et le noir des tablettes.** Une feuille d’or sur un fond noir, les deux seules matières : l’or des tablettes éclairées et des chiffres, le noir de la grotte et de l’eau du Léthé, et aucune troisième couleur que la flamme de la lampe. En jetons de couleur de la page, définis une fois ; le texte tracé en or sur noir à un contraste d’au moins 4,5 pour 1 (WCAG 2.2, critère 1.4.3), vérifié par un test de la page, pour que l’or reste une lecture et non seulement un ornement.
+- **La vraie conversation, lisible quand elle est éclairée.** Une tablette éclairée porte le texte du message généré qu’elle figure, lisible ; une tablette dans le Léthé est une feuille plus sombre sans lettres. Dans A et B chaque tablette est éclairée, comme chaque message est dans la page ; dans C, D et E seulement la bande que tient la fenêtre.
+- **Deux lieux.** Une page à elle, `examples/mnemosyne/`, où le visiteur fait le parcours sur sa machine ; et une troisième scène de l’observatoire (`examples/observatory`), qui rejoue les chiffres enregistrés par `scripts/bench-mnemosyne.mjs` et renvoie à la page.
+- **L’exergue** : le passage des deux sources de la tablette de Petelia, en grec, avec une traduction du projet lui-même, pour qu’aucune traduction publiée ne soit reproduite.
+
+**La règle qui empêche l’image de changer la mesure.** La page mesurée est la page nue de chaque version, un champ et son historique, sans grotte : une image dessinée à côté prendrait le fil principal que mesurent les sondes. La grotte est dessinée après, d’après les chiffres enregistrés de la série : chaque tablette éclairée aux instants où son message était dans la page, chaque pierre à l’instant et de la taille de sa longue tâche, la lampe allumée à l’instant mesuré, la bougie et l’eau d’après les chiffres. Le temps du rejeu est celui de la série, montré sur une échelle dessous, pour que l’image se lise face aux chiffres.
+
+**Mouvement et accès.** Sous `prefers-reduced-motion`, l’eau ne tremble pas et les pierres ne tombent pas : chacune est montrée comme une marque sur l’échelle du temps. Chaque chiffre est écrit en texte sous sa grotte, pour que rien ne soit dit par l’image seule.
+
+**Typographie.** Une police à empattements qui a le grec, sous licence libre et servie avec la page, choisie quand la page est écrite et nommée dans son enregistrement ; le code dans la police à chasse fixe qu’utilise déjà le site.
+
+**L’exergue.** La tablette de Petelia, ses vers des deux sources, comme l’édite Bernabé, _Poetae Epici Graeci II, Orphicorum fragmenta_ (OF 476) ; le grec ci-dessous est donné de mémoire dans cette session, qui ne pouvait atteindre l’édition, et doit être collationné sur elle, vers par vers, avant que la page soit publiée :
+
+> Εὑρήσεις δ᾽ Ἀΐδαο δόμων ἐπ᾽ ἀριστερὰ κρήνην,\
+> πὰρ δ᾽ αὐτῆι λευκὴν ἑστηκυῖαν κυπάρισσον·\
+> ταύτης τῆς κρήνης μηδὲ σχεδὸν ἐμπελάσειας.\
+> εὑρήσεις δ᾽ ἑτέραν, τῆς Μνημοσύνης ἀπὸ λίμνης\
+> ψυχρὸν ὕδωρ προρέον· φύλακες δ᾽ ἐπίπροσθεν ἔασιν.\
+> εἰπεῖν· Γῆς παῖς εἰμι καὶ Οὐρανοῦ ἀστερόεντος.
+
+> Tu trouveras, à gauche de la demeure d’Hadès, une source,\
+> et près d’elle, debout, un cyprès blanc :\
+> de cette source, ne t’approche pas même un peu.\
+> Tu en trouveras une autre : du lac de Mémoire,\
+> une eau froide qui s’écoule ; des gardiens se tiennent devant.\
+> Dis : Je suis enfant de la Terre et du Ciel étoilé.
+
 _À venir : le script et les programmes, les séries, les verdicts._
 
 Les définitions ont été testées avant que ceci soit enregistré (constat M003), sur un premier L1 de 600 images dans un processus Node, l’état de C prêté par deux `__perasHeap.array("f64", 10000)` : A et C donnent le même total, chaque image est chronométrée autour de son appel, les entrées `gc` arrivent pour A et aucune pour C, et les blocs vivants après les appels se lisent. Ses temps ne sont pas rapportés : cette série n’est pas la mesure.

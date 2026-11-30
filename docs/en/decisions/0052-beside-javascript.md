@@ -115,6 +115,37 @@ The figures stand beneath each version, with their intervals; the legend says wh
 
 **Built by** `examples/mnemosyne/`, the page, and `scripts/bench-mnemosyne.mjs`, its measure, with a `--check` run in the CI (decision 0054, C4); both committed before the first run (G2).
 
+#### L3's visual specification, chosen by the owner (2026-11-30)
+
+Before the page is written, the owner chose:
+
+- **The gold and the black of the tablets.** A leaf of gold on a black ground, the only two materials: the gold of the lit tablets and of the figures, the black of the cave and of Lethe's water, and no third colour but the lamp's flame. As colour tokens of the page, defined once; text drawn in gold on black at a contrast of at least 4.5 to 1 (WCAG 2.2, criterion 1.4.3), checked by a test of the page, so that the gold stays a reading and not only an ornament.
+- **The real conversation, readable when it is lit.** A lit tablet carries the text of the generated message it stands for, legible; a tablet in Lethe is a darker leaf with no letters. In A and B every tablet is lit, as every message is in the page; in C, D and E only the band the window holds.
+- **Two homes.** A page of its own, `examples/mnemosyne/`, where the visitor runs the journey on their machine; and a third scene of the observatory (`examples/observatory`), which replays the figures recorded by `scripts/bench-mnemosyne.mjs` and links to the page.
+- **The epigraph**: the passage of the two springs on the tablet of Petelia, in Greek, with a translation of the project's own, so that no published translation is reproduced.
+
+**The rule that keeps the image from changing the measure.** The page that is measured is the plain page of each version, a field and its history, with no cave in it: an image drawn beside it would take the main thread the probes measure. The cave is drawn afterwards, from the run's recorded figures: each tablet lit for the moments its message was in the page, each stone at the instant and of the size of its long task, the lamp lit at the measured instant, the candle and the water from the figures. The replay's frame of time is the run's, shown on a scale beneath, so that the image can be read against the figures.
+
+**Motion and access.** Under `prefers-reduced-motion`, the water does not tremble and the stones do not fall: each is shown as a mark on the scale of time. Every figure is written as text beneath its cave, so that nothing is said by the image alone.
+
+**Typography.** A serif with Greek, under a free licence and served with the page, chosen when the page is written and named in its record; code in the monospace face the site already uses.
+
+**The epigraph.** The tablet of Petelia, its lines of the two springs, as edited in Bernabé, _Poetae Epici Graeci II, Orphicorum fragmenta_ (OF 476); the Greek below is given from memory in this session, which could not reach the edition, and is to be checked against it, line by line, before the page is published:
+
+> Εὑρήσεις δ᾽ Ἀΐδαο δόμων ἐπ᾽ ἀριστερὰ κρήνην,\
+> πὰρ δ᾽ αὐτῆι λευκὴν ἑστηκυῖαν κυπάρισσον·\
+> ταύτης τῆς κρήνης μηδὲ σχεδὸν ἐμπελάσειας.\
+> εὑρήσεις δ᾽ ἑτέραν, τῆς Μνημοσύνης ἀπὸ λίμνης\
+> ψυχρὸν ὕδωρ προρέον· φύλακες δ᾽ ἐπίπροσθεν ἔασιν.\
+> εἰπεῖν· Γῆς παῖς εἰμι καὶ Οὐρανοῦ ἀστερόεντος.
+
+> You will find, to the left of the house of Hades, a spring,\
+> and beside it, standing, a white cypress:\
+> to this spring do not come near at all.\
+> You will find another: from the lake of Memory\
+> cold water flowing; and guardians stand before it.\
+> Say: I am a child of Earth and of starry Heaven.
+
 _To come: the script and the programs, the runs, the verdicts._
 
 The definitions were tested before this was registered (finding M003), on a first L1 of 600 frames in one Node process, C's state lent by two `__perasHeap.array("f64", 10000)`: A and C give the same total, every frame is timed around its call, the `gc` entries arrive for A and none for C, and the blocks alive after the calls can be read. Its times are not reported: that run is not the measure.
