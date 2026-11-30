@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0052-beside-javascript.md](../../fr/decisions/0052-beside-javascript.md)._
 
-_Status: protocol registered on 2026-11-30, before any measure, as the rule of the project asks; its definitions tested on a first version (finding M003). Asked by the owner on 2026-11-30, after decision 0051: where Peras is of real use on the web beside JavaScript. A study, not a change of the compiler: nothing lands, and the verdicts say where an advantage is shown, where it is not, and where it is undetermined._
+_Status: protocol registered on 2026-11-30, before any measure, as the rule of the project asks; its definitions tested on a first version (finding M003); a third scene of latency, L3, the spring of Mnemosyne, added the same day before any measure. Asked by the owner on 2026-11-30, after decision 0051: where Peras is of real use on the web beside JavaScript. A study, not a change of the compiler: nothing lands, and the verdicts say where an advantage is shown, where it is not, and where it is undetermined._
 
 ## Context
 
@@ -64,6 +64,56 @@ What the verdicts say together, said now: a hypothesis that holds is an advantag
 One machine and its processor, Node and Chromium: Firefox and Safari, whose collectors differ, are not run. The collector's pauses are seen in Node only; in Chromium, only their effect on the frames. The programs are the project's own, chosen by its authors; JavaScript written for speed is written by them too, and a better one may exist: B is shown in full, so that it can be bettered. A minute and an hour of frames run back to back say nothing of a page idle between frames, where a collector may work unseen. The number of threads is set through `navigator.hardwareConcurrency`, which the loader reads; a page that does not let it be set is not measured.
 
 ## Record
+
+### A scene added before any measure: L3, the spring of Mnemosyne (2026-11-30)
+
+Asked by the owner on 2026-11-30: a long conversation with a model, Gemini, Claude or another, opens after minutes of a white page in Chromium; could Peras let the user act sooner, by loading only what the viewport shows, or by loading the rest with more sense. The cause in a given application is not known here (finding M001): the model reading its whole context again is the server's time, and no page changes it; the transfer is the network's; what a page can change is what it does with the history once it has it. This scene measures that part, and only it. Registered before it is built, under decision 0054's grid; the owner asked that it keep the project's references and its manner, the science at its heart, and that it show by beauty and poetry without taking anything from the rigour.
+
+**The image.** On the gold tablets of the Orphics (the tablet of Petelia, fourth century BC, in the British Museum), the soul is told to pass by the first spring it meets and to drink from the lake of Mnemosyne, memory, the mother of the Muses; the first, later writers call Lethe, forgetting. A conversation is a memory; a page that holds all of it at once drowns in it; a page that keeps in the light only what the eye reads, and lets the rest rest in Lethe until the gaze returns, is the one that can answer. Peras is the limit set on the unlimited: here, the viewport set on the history.
+
+**The conversation.** One conversation, the same for every version, generated from a seed by the garden's hash (`lowbias32`, Wellons, 2018): messages of paragraphs, lists, tables and code blocks, of the lengths a long working session has; at 500, 5,000 and 20,000 messages. Its text is Markdown of a subset of CommonMark (CommonMark Spec 0.31.2) stated in the scene's specification: paragraphs, emphasis, inline code, fenced code, lists, tables. Every version turns a message into the same HTML, byte for byte, checked by a SHA-256 of every message's HTML before any time is taken (G8).
+
+**The versions**, each changing one thing from the one before it (finding M043):
+
+- **A, all at once**: every message parsed and put into the page on the main thread, as a page first written does.
+- **B, the page lets the browser forget**: A, with `content-visibility: auto` on each message (CSS Containment Module Level 2): every message in the page, those out of view neither laid out nor painted.
+- **C, a window on the memory**: only the messages in view and a margin of one screen above and below are in the page; each is parsed when it enters; the rest is a height. JavaScript on the main thread.
+- **D, the reading moved aside**: C, the parsing done in a Web Worker in JavaScript, the HTML handed back.
+- **E, the same reading in Peras**: D, the worker's parser an owned Peras module, built for production.
+
+C against A and B measures the window; D against C, the worker; E against D, the language alone.
+
+**The same journey for each**, in a fresh page isolated from other origins, in Chromium (`/opt/pw-browsers/chromium`): open the conversation at its last message, as a chat opens; type a word in the field; scroll to the first message over ten seconds and back. Measured by the page and through the Chrome DevTools Protocol, which Playwright reaches:
+
+1. **the time to a usable field**: from the navigation's start to the first frame that shows a typed character in the field, the last message drawn above it;
+2. **the main thread's long tasks** (W3C Long Tasks API, a task of 50 ms or more): their number and their sum, while opening and while scrolling;
+3. **the main thread's busy time**: the `TaskDuration`, `ScriptDuration` and `LayoutDuration` of `Performance.getMetrics`;
+4. **the frames late while scrolling**: frames whose interval exceeds 16.7 ms, by `requestAnimationFrame`;
+5. **memory**: the JavaScript heap used, the module's memory for E, and the nodes in the page.
+
+**What each image shows, one probe each, and never a verdict**:
+
+- the history is a column of tablets; those in the page are lit, those in Lethe are a darker water, so that the window is seen;
+- a lamp is lit at the instant the field is usable: its delay is probe 1;
+- each long task falls into the spring as a stone, its size its duration: probe 2;
+- a candle under each version burns as its main thread's busy time, the observatory's candle: probe 3;
+- the water's surface trembles at each late frame: probe 4;
+- the spring's level is the memory held: probe 5.
+
+The figures stand beneath each version, with their intervals; the legend says which image is which probe. The images are drawn from the figures of the run, after it; nothing in them is chosen to please.
+
+**The mathematics.** Beside each figure at each size, how it grows: for each version and probe, the exponent `k` of `t ≈ c · n^k` over the three sizes, by least squares on the logarithms, with its 95 % interval by resampling the rounds. A page that holds everything should grow about linearly, `k` near 1; a window should not grow, `k` near 0. The rounds, the A/A control and the smallest detectable effect follow decision 0054's C2: at least three A/A runs of A, and enough rounds that the largest half-width is at most half the distance to each threshold.
+
+**The hypotheses, registered now**, numbered after 0052's:
+
+- **H9, the window.** At 5,000 messages, C's time to a usable field is at most 0.50 of A's, its interval below 0.50; and its exponent's interval is below 0.2, where A's is above 0.8.
+- **H10, the reading aside.** While scrolling at 5,000 messages, D's sum of long tasks is at most 0.50 of C's.
+- **H11, the language.** E's time to parse the conversation in its worker is at most 0.90 of D's; E's time to a usable field and its long tasks are reported against D's with their intervals, judged only if outside them.
+- **The prior, said now so that it can be found wrong**: most of the gain is expected from C, the window, which any language can write; E is expected to differ from D only in the worker's time, which the user does not wait for. If the measure says otherwise, the record says so.
+
+**What it cannot show, said now**: the model's own time to read a long context, on the server, which is often the larger part of the wait; the network; Gemini's or any other product's page, whose code is not ours; formulas, whose renderer would be a dependency; Firefox and Safari, until decision 0054's C5; a user's real machine. A scene written by the project's authors, every version shown in full so that it can be bettered.
+
+**Built by** `examples/mnemosyne/`, the page, and `scripts/bench-mnemosyne.mjs`, its measure, with a `--check` run in the CI (decision 0054, C4); both committed before the first run (G2).
 
 _To come: the script and the programs, the runs, the verdicts._
 

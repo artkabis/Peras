@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0052-beside-javascript.md](../../en/decisions/0052-beside-javascript.md)._
 
-_Statut : protocole enregistré le 2026-11-30, avant toute mesure, comme le demande la règle du projet ; ses définitions testées sur une première version (constat M003). Demandée par le propriétaire le 2026-11-30, après la décision 0051 : où Peras est d’une vraie utilité sur le web à côté de JavaScript. Une étude, non un changement du compilateur : rien n’est installé, et les verdicts disent où un avantage est montré, où il ne l’est pas, et où il est indéterminé._
+_Statut : protocole enregistré le 2026-11-30, avant toute mesure, comme le demande la règle du projet ; ses définitions testées sur une première version (constat M003) ; une troisième scène de latence, L3, la source de Mnémosyne, ajoutée le même jour avant toute mesure. Demandée par le propriétaire le 2026-11-30, après la décision 0051 : où Peras est d’une vraie utilité sur le web à côté de JavaScript. Une étude, non un changement du compilateur : rien n’est installé, et les verdicts disent où un avantage est montré, où il ne l’est pas, et où il est indéterminé._
 
 ## Contexte
 
@@ -64,6 +64,56 @@ Ce que les verdicts disent ensemble, dit maintenant : une hypothèse qui tient e
 Une machine et son processeur, Node et Chromium : Firefox et Safari, dont les ramasse-miettes diffèrent, ne sont pas exécutés. Les pauses du ramasse-miettes ne se voient que sous Node ; dans Chromium, seulement leur effet sur les images. Les programmes sont ceux du projet, choisis par ses auteurs ; le JavaScript écrit pour la vitesse est écrit par eux aussi, et un meilleur peut exister : B est montré en entier, pour qu’on puisse le battre. Une minute et une heure d’images exécutées d’affilée ne disent rien d’une page oisive entre deux images, où un ramasse-miettes peut travailler sans qu’on le voie. Le nombre de fils est fixé par `navigator.hardwareConcurrency`, que lit le chargeur ; une page qui ne laisse pas le fixer n’est pas mesurée.
 
 ## Enregistrement
+
+### Une scène ajoutée avant toute mesure : L3, la source de Mnémosyne (2026-11-30)
+
+Demandée par le propriétaire le 2026-11-30 : une longue conversation avec un modèle, Gemini, Claude ou un autre, s’ouvre après des minutes de page blanche dans Chromium ; Peras permettrait-il à l’utilisateur d’agir plus tôt, en ne chargeant que ce que montre la fenêtre, ou en chargeant le reste avec plus d’intelligence. La cause dans une application donnée n’est pas connue ici (constat M001) : le modèle qui relit tout son contexte est le temps du serveur, et aucune page n’y change rien ; le transfert est celui du réseau ; ce qu’une page peut changer, c’est ce qu’elle fait de l’historique une fois qu’elle l’a. Cette scène mesure cette part, et elle seule. Enregistrée avant d’être construite, sous la grille de la décision 0054 ; le propriétaire a demandé qu’elle garde les références du projet et sa manière, la science en son cœur, et qu’elle montre par la beauté et la poésie sans rien ôter à la rigueur.
+
+**L’image.** Sur les tablettes d’or des orphiques (la tablette de Petelia, IVe siècle av. J.-C., au British Museum), il est dit à l’âme de passer la première source qu’elle rencontre et de boire au lac de Mnémosyne, la mémoire, mère des Muses ; la première, des auteurs plus tardifs la nomment Léthé, l’oubli. Une conversation est une mémoire ; une page qui la tient tout entière à la fois s’y noie ; une page qui ne garde dans la lumière que ce que lit l’œil, et laisse le reste reposer dans le Léthé jusqu’à ce que le regard y revienne, est celle qui peut répondre. Peras est la limite posée sur l’illimité : ici, la fenêtre posée sur l’historique.
+
+**La conversation.** Une conversation, la même pour chaque version, générée d’une graine par le hachage du jardin (`lowbias32`, Wellons, 2018) : des messages de paragraphes, de listes, de tableaux et de blocs de code, des longueurs qu’a une longue séance de travail ; à 500, 5 000 et 20 000 messages. Son texte est du Markdown d’un sous-ensemble de CommonMark (CommonMark Spec 0.31.2) énoncé dans la spécification de la scène : paragraphes, emphase, code en ligne, blocs de code, listes, tableaux. Chaque version fait d’un message le même HTML, octet pour octet, vérifié par un SHA-256 du HTML de chaque message avant que tout temps soit pris (G8).
+
+**Les versions**, chacune changeant une chose par rapport à la précédente (constat M043) :
+
+- **A, tout à la fois** : chaque message analysé et mis dans la page sur le fil principal, comme le fait une page écrite d’abord.
+- **B, la page laisse le navigateur oublier** : A, avec `content-visibility: auto` sur chaque message (CSS Containment Module Level 2) : chaque message dans la page, ceux hors de vue ni mis en page ni peints.
+- **C, une fenêtre sur la mémoire** : seuls les messages en vue et une marge d’un écran au-dessus et au-dessous sont dans la page ; chacun est analysé quand il entre ; le reste est une hauteur. JavaScript sur le fil principal.
+- **D, la lecture mise à l’écart** : C, l’analyse faite dans un Web Worker en JavaScript, le HTML rendu.
+- **E, la même lecture en Peras** : D, l’analyseur du worker un module Peras owned, construit pour la production.
+
+C face à A et B mesure la fenêtre ; D face à C, le worker ; E face à D, le langage seul.
+
+**Le même parcours pour chacune**, dans une page neuve isolée des autres origines, dans Chromium (`/opt/pw-browsers/chromium`) : ouvrir la conversation à son dernier message, comme s’ouvre une discussion ; taper un mot dans le champ ; défiler jusqu’au premier message en dix secondes et revenir. Mesuré par la page et par le Chrome DevTools Protocol, que Playwright atteint :
+
+1. **le temps jusqu’à un champ utilisable** : du début de la navigation à la première image qui montre un caractère tapé dans le champ, le dernier message dessiné au-dessus ;
+2. **les longues tâches du fil principal** (W3C Long Tasks API, une tâche de 50 ms ou plus) : leur nombre et leur somme, à l’ouverture et pendant le défilement ;
+3. **le temps occupé du fil principal** : les `TaskDuration`, `ScriptDuration` et `LayoutDuration` de `Performance.getMetrics` ;
+4. **les images en retard pendant le défilement** : les images dont l’intervalle dépasse 16,7 ms, par `requestAnimationFrame` ;
+5. **la mémoire** : le tas JavaScript utilisé, la mémoire du module pour E, et les nœuds de la page.
+
+**Ce que montre chaque image, une sonde chacune, et jamais un verdict** :
+
+- l’historique est une colonne de tablettes ; celles qui sont dans la page sont éclairées, celles qui sont dans le Léthé sont une eau plus sombre, pour qu’on voie la fenêtre ;
+- une lampe s’allume à l’instant où le champ est utilisable : son délai est la sonde 1 ;
+- chaque longue tâche tombe dans la source comme une pierre, sa taille sa durée : la sonde 2 ;
+- une bougie sous chaque version brûle comme le temps occupé de son fil principal, la bougie de l’observatoire : la sonde 3 ;
+- la surface de l’eau tremble à chaque image en retard : la sonde 4 ;
+- le niveau de la source est la mémoire tenue : la sonde 5.
+
+Les chiffres sont sous chaque version, avec leurs intervalles ; la légende dit quelle image est quelle sonde. Les images sont tirées des chiffres de la série, après elle ; rien en elles n’est choisi pour plaire.
+
+**Les mathématiques.** À côté de chaque chiffre à chaque taille, comment il grandit : pour chaque version et chaque sonde, l’exposant `k` de `t ≈ c · n^k` sur les trois tailles, par moindres carrés sur les logarithmes, avec son intervalle à 95 % par rééchantillonnage des tours. Une page qui tient tout devrait grandir à peu près linéairement, `k` près de 1 ; une fenêtre ne devrait pas grandir, `k` près de 0. Les tours, le contrôle A/A et le plus petit effet détectable suivent le C2 de la décision 0054 : au moins trois séries A/A de A, et assez de tours pour que la plus grande demi-largeur vaille au plus la moitié de la distance à chaque seuil.
+
+**Les hypothèses, enregistrées maintenant**, numérotées après celles de 0052 :
+
+- **H9, la fenêtre.** À 5 000 messages, le temps de C jusqu’à un champ utilisable vaut au plus 0,50 de celui de A, son intervalle sous 0,50 ; et l’intervalle de son exposant est sous 0,2, là où celui de A est au-dessus de 0,8.
+- **H10, la lecture à l’écart.** Pendant le défilement à 5 000 messages, la somme des longues tâches de D vaut au plus 0,50 de celle de C.
+- **H11, le langage.** Le temps de E pour analyser la conversation dans son worker vaut au plus 0,90 de celui de D ; le temps de E jusqu’à un champ utilisable et ses longues tâches sont rapportés face à ceux de D avec leurs intervalles, jugés seulement s’ils en sortent.
+- **L’attente, dite maintenant pour qu’on puisse la trouver fausse** : l’essentiel du gain est attendu de C, la fenêtre, que tout langage peut écrire ; E ne devrait différer de D que par le temps du worker, que l’utilisateur n’attend pas. Si la mesure dit autre chose, l’enregistrement le dit.
+
+**Ce qu’elle ne peut pas montrer, dit maintenant** : le temps du modèle lui-même pour lire un long contexte, sur le serveur, qui est souvent la plus grande part de l’attente ; le réseau ; la page de Gemini ou de tout autre produit, dont le code n’est pas le nôtre ; les formules, dont le moteur de rendu serait une dépendance ; Firefox et Safari, jusqu’au C5 de la décision 0054 ; la vraie machine d’un utilisateur. Une scène écrite par les auteurs du projet, chaque version montrée en entier pour qu’on puisse la battre.
+
+**Construite par** `examples/mnemosyne/`, la page, et `scripts/bench-mnemosyne.mjs`, sa mesure, avec un `--check` exécuté dans la CI (décision 0054, C4) ; les deux commités avant la première série (G2).
 
 _À venir : le script et les programmes, les séries, les verdicts._
 
