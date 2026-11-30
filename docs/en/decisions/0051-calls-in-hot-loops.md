@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0051-calls-in-hot-loops.md](../../fr/decisions/0051-calls-in-hot-loops.md)._
 
-_Status: protocol registered on 2026-11-30, before any prototype, as the rule of the project asks, its floor already measured by removal from Peras (findings M041, M046). Asked by the owner on 2026-11-30: the calls of finding F229, after decision 0049 measured the checks. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-11-30, before any prototype, as the rule of the project asks, its floor already measured by removal from Peras (findings M041, M046); prototypes built on 2026-11-30, two options added before any measure. Asked by the owner on 2026-11-30: the calls of finding F229, after decision 0049 measured the checks. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -46,4 +46,24 @@ The floor, 0.927, leaves a margin of 0.023 under the criterion: an option that i
 
 ## Record
 
-_To come: the prototypes, the measures, the proposal._
+### Departures from the protocol, before any measure (2026-11-30)
+
+- **"40 nodes" is now defined, and two options added, c1u and c2u.** The protocol did not say what a node is: it is what [`crate::inline::size`](../../../crates/perasc-ir/src/inline.rs) counts, each statement and each expression one, the count the compiler already bounds recursion unrolling with. Read with it on P2 before any measure (finding M003): `channel` is 36 nodes, `word` 14, `setPixel` with `word` inlined 35, `byteAt` 22, and `rgba` with its four `channel` inlined 149. So under c1 `rgba` is no leaf, and P2's pixel loop keeps its call to `rgba` and the four calls to `channel` in it: five of its six calls stay, where the protocol said that one that keeps a call may not pass. Under c2, `rgba` is no leaf either, but its own calls to `channel` are inlined in its body: one call a pixel stays. **c1u** and **c2u** are c1 and c2 without the bound, every call of P2's loop inlined. The criteria are unchanged; the rule that chooses between options kept reads: the one that grows least code, c1 before c2 and a bound before none, unless another takes at most 0.95 of its time on P2.
+- **An argument that cannot change takes its parameter's place.** "Each argument evaluated once, in order, into a local of its own": a constant, or a local that is no target of the call, takes the place of a parameter the leaf never assigns, and a lent buffer the place of its parameter, since only a parameter may be `borrowed` (the verifier's rule); evaluated later, they give the same value and do nothing. Every other argument goes into a local of its own.
+- **A call inside an expression is inlined only where it is safe to compute it first**: when everything the statement evaluates before it is simple (no call, no division, no read of memory or of a module variable) and the call is always evaluated, not on the right of `&&` or `||`, nor in the condition of a loop. Otherwise it stays a call, as under decision 0036's i1.
+- **Traps are checked by the optimizer's tests, not by the differential test**, as decision 0049 found: its oracle, the interpreter, fails on a program that traps. Its generator gains small functions that can trap (a division, an index) with arguments that do not; every trap, by an index and by a division, is checked by `leaves_inlined_keep_every_result_and_every_trap` in `crates/perasc-ir/src/opt_tests.rs`, which compares every result and every trap of the program as written and optimized.
+- **The inlining runs first in `optimize`**, and the passes after it see the copies: a loop whose calls are all gone may now be quiet for decision 0049's `bounds`, which then removes the check of the loop's own index. That is what the compiler does with the option, not a second change: decision 0049 measured what those checks cost P2, 0.985 of its time with more of them removed.
+
+### The prototypes (2026-11-30)
+
+Behind `PERAS_PROTO_INLINE` (`perasc_check::proto_inline`), c0 by default, in [`crates/perasc-ir/src/leaves.rs`](../../../crates/perasc-ir/src/leaves.rs). A leaf is a function whose locals and results are numbers or booleans, its buffers lent parameters, whose body has no loop, release, function value or buffer made, writes a lent buffer only by `buf.set` with its checks, and has no call left once its own calls to leaves are inlined; a function that calls itself, or one that calls it, is none. A copy sets each argument that is not put in its parameter's place into a local of its own, in order, sets to zero a local the leaf may read before it writes it (none in the repository: lowering assigns a variable where it is declared), turns each `return` into the call's targets and, but for the last statement, a `leave` of a block around the copy.
+
+On P2's `Plasma.draw`, c1 inlines `setPixel` and `word` and leaves the call to `rgba`; c2 does the same and inlines the four `channel` into `rgba`; c1u and c2u leave the pixel loop with no call. On A3 (`particles-f3`), 16 calls in the module under c0, 10 under c1, 7 under c2, 9 under c1u.
+
+Correctness:
+
+- **The differential test**, its generator extended (`duo`, which returns early and divides; `spread`, which reads and writes a lent buffer and gives two results; `twin`, which calls `duo` and `inc`; `flip`, a structure given back; `once`, which calls them out of any loop; and two statements that call them in loops, with arguments that call `bumped`, whose order counts): passed with `PERAS_DIFFERENTIAL_SEEDS=2000` under c0, c1, c2, c1u and c2u.
+- **Mutations** (finding M015), each under c1, c2 and c1u: every argument put in its parameter's place fails the differential test; a `return` that does not leave the copy fails it; a call computed before its statement when what comes before is not simple fails it. Two passed it (finding M027): the reset of a local read before written, and a target taking a parameter's place. No program reaches either: lowering assigns a variable where it is declared, and writes the results of a call into temporaries before it copies them to the variables. Two tests now build such IR by hand from a compiled program, and fail under each mutation: `a_leaf_copied_in_a_loop_reads_its_variables_as_zero_again`, which takes a leaf's first assignment out, and `a_leaf_whose_targets_are_its_arguments_reads_them_before_it_writes_them`, which merges `t1, t2 = flip(a, b); a = t1; b = t2` into `a, b = flip(a, b)`.
+- **The whole suite** passes under c0; the suites of `perasc-ir` and `perasc-driver` under each option, but for `values_that_could_change_stay_in_their_loop`, which checks c0's shape: a call to `g(n)`, which gives `n`, stays in its loop; each option inlines it, as it should.
+
+_To come: the measures, the proposal._

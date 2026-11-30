@@ -62,7 +62,7 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0045: two statements more that narrow an option through
     // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
     let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
-    let choices = if depth == 0 { 64 } else { 65 } + 2 * usize::from(narrows);
+    let choices = if depth == 0 { 66 } else { 67 } + 2 * usize::from(narrows);
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
@@ -189,6 +189,12 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
         52 => "let row: Array<i32> = []; for (let j = 0; j < 20; j++) { row.push(j + i % 3); } const base = (i % 3) * 5; for (let j = 0; j < 5; j++) { poke(&row, j, row[base + j] + mixed(j, acc % 7)); } acc += row[0] + row[4];".to_owned(),
         53 => "let few: Array<i32> = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; for (let j = 0; j < 6; j++) { const c = (j + i) & 7; if (c < 4) { acc += few[c * 2 + 1] + inc(j); } } const lo = i % 3 - 1; for (let j = 0; j < 4; j++) { if (lo + j >= 0) { acc += few[lo + j]; } }".to_owned(),
         c @ 54..=63 => put_back_case(c),
+        // Decision 0051: calls in a loop to small functions that give
+        // several results, return early, divide, read and write a lent
+        // buffer and call each other, their arguments with effects whose
+        // order counts; and calls out of any loop, in `once`.
+        64 => "let cells: Array<i32> = [1, 2, 3, 4, 5, 6]; for (let j = 0; j < 4; j++) { const d = duo(bumped(i + j), bumped(j)); const e = spread(&cells, (d.lo + j) % 6, d.hi - acc % 9); const t = twin(acc % 13, j); acc += e.lo * 2 + e.hi + t.hi - t.lo; } acc += cells[i % 6]; let w = duo(i, acc % 7); for (let j = 0; j < 3; j++) { w = flip(w); acc += w.lo * 3 + w.hi; }".to_owned(),
+        65 => "acc += once(i) % 97; const d = duo(i % 4, acc % 11); for (let j = 0; j < 3; j++) { const t = twin(bumped(j), d.hi + j); if (t.lo > d.lo) { acc += t.lo; } else { acc += twin(j, t.hi).hi; } }".to_owned(),
         // The map changed between: looked up again.
         23 => format!(
             "let p = pairs.get({k}).unwrapOr(Pair(\"r\", 0)); pairs.delete(\"a\"); p.count += 3; pairs.set({}, p);",
@@ -226,6 +232,45 @@ fn put_back_case(c: usize) -> String {
         _ => String::new(),
     }
 }
+
+/// Decision 0051: small functions that give several results, return early,
+/// divide, read and write a lent buffer and call each other; `once` calls
+/// them out of any loop.
+const LEAVES: &str = r"struct Duo {
+  lo: i32;
+  hi: i32;
+}
+
+fn duo(a: i32, b: i32): Duo {
+  if (a > b) {
+    return Duo(b, a);
+  }
+  return Duo(a, b + a / (b % 5 + 6));
+}
+
+fn spread(xs: inout Array<i32>, k: i32, v: i32): Duo {
+  const old = xs[k];
+  xs[k] = old + v % 50;
+  return Duo(old, xs[k]);
+}
+
+fn twin(a: i32, b: i32): Duo {
+  const d = duo(a, b);
+  return Duo(d.hi - d.lo, inc(d.lo));
+}
+
+fn flip(p: Duo): Duo {
+  return Duo(p.hi + 1, p.lo);
+}
+
+fn once(i: i32): i32 {
+  const d = duo(i, bumped(i));
+  let cells: Array<i32> = [3, 1, 4];
+  const s = spread(&cells, i % 3, d.hi);
+  return d.lo + s.hi + twin(i, 2).lo + cells[0];
+}
+
+";
 
 fn program(seed: u64) -> String {
     let mut r = XorShift(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
@@ -292,7 +337,7 @@ fn twice(x: i32): i32 {{
   return inc(x) + inc(x * 2);
 }}
 
-fn pickFn(i: i32): (i32) => i32 {{
+{LEAVES}fn pickFn(i: i32): (i32) => i32 {{
   if (i % 2 == 0) {{
     return inc;
   }}
