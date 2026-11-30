@@ -39,7 +39,7 @@ Chaque choix dit ce qu’il est, le fait auquel il répond, ce qui a été pesé
 
 ### C2. Un verdict dit ce que sa méthode peut détecter
 
-- **Quoi** : chaque ratio sur lequel une décision tranche est donné avec un intervalle à 95 % de sa médiane, par rééchantillonnage de ses tours (un bootstrap de 10 000 tirages, écrit dans le script, sans paquet) ; chaque protocole dit, d’après son contrôle A/A, le plus petit effet que ses tours peuvent distinguer du bruit. Un verdict tient ou est réfuté seulement quand l’intervalle est d’un seul côté du seuil ; sinon il est indéterminé (constat M001).
+- **Quoi** : chaque ratio sur lequel une décision tranche est donné avec un intervalle à 95 % de sa médiane, par rééchantillonnage de ses tours (un bootstrap de 10 000 tirages, écrit dans le script, sans paquet) ; chaque protocole dit, d’après au moins trois séries A/A à son nombre de tours, le plus petit effet qu’elles peuvent distinguer du bruit, la plus grande de leurs demi-largeurs, et prend assez de tours pour qu’il vaille au plus la moitié de la distance de 1 à son seuil (mesuré plus bas : une série ne suffit pas). Un verdict tient ou est réfuté seulement quand l’intervalle est d’un seul côté du seuil ; sinon il est indéterminé (constat M001).
 - **Répond à** : des médianes et des extrêmes seulement ; un seuil de 0,95 dans la dispersion de P2 ; 26 pages sur 47 sans contrôle A/A.
 - **Pesé contre** : plus de tours seulement, qui resserrent la dispersion mais ne disent rien de ce qui reste ; un test de significativité, qui dit si, non combien.
 - **Appliqué par** : un module partagé, `scripts/stats.mjs`, utilisé par chaque script qui compare ; un protocole sans son plus petit effet détectable n’est pas enregistré.
@@ -85,6 +85,47 @@ Chaque choix dit ce qu’il est, le fait auquel il répond, ce qui a été pesé
 - **Appliqué par** : `scripts/check-dependencies.mjs`, dans `pnpm run check`, qui échoue sur une dépendance de `package.json`, des importeurs du fichier de verrouillage, ou un outil installé par un workflow, que la liste ne nomme pas.
 - **Jugé par** : la vérification en place, et aucune dépendance trouvée plus tard qu’elle ait manquée.
 
+## Sur quoi repose chaque choix
+
+Trois sortes d’appuis, dits à part : ce que montrent des travaux publiés ; ce que le dépôt fait déjà ; ce qui a été mesuré pour cette décision. Les références ci-dessous n’ont pas été vérifiées auprès de leurs éditeurs dans cette session, dont le réseau ne pouvait les atteindre : chacune est à vérifier avant d’être citée ailleurs, comme le demande [la page de la recherche](../research.md), et à y déplacer une fois vérifiée.
+
+### Travaux publiés
+
+- **C1, des mesures qui peuvent être refaites.** Collberg et Proebsting, _Repeatability in Computer Systems Research_, Communications of the ACM 59(3), 2016 : des articles qu’ils ont examinés, une large part venait sans code qui puisse être construit, et donc avec des résultats que personne ne pouvait vérifier. Vitek et Kalibera, _Repeatability, Reproducibility, and Rigor in Systems Research_, EMSOFT 2011 : ils soutiennent que les résultats de la recherche en systèmes sont rarement refaits, et qu’un résultat qui ne peut l’être ne devrait pas être cru.
+- **C2, des intervalles.** Georges, Buytaert et Eeckhout, _Statistically Rigorous Java Performance Evaluation_, OOPSLA 2007 : une moyenne ou une meilleure série sans intervalle menait à des conclusions qui changeaient avec la méthode ; ils donnent des intervalles à la place. Kalibera et Jones, _Rigorous Benchmarking in Reasonable Time_, ISMM 2013 (déjà sur la page de la recherche) : combien de répétitions demande un intervalle. Hoefler et Belli, _Scientific Benchmarking of Parallel Computing Systems_, SC 2015 : des règles pour rapporter, parmi elles les médianes et les intervalles non paramétriques. Efron, _Bootstrap Methods: Another Look at the Jackknife_, Annals of Statistics 7(1), 1979 : le bootstrap lui-même.
+- **C5, d’autres processeurs et moteurs.** Mytkowicz, Diwan, Hauswirth et Sweeney, ASPLOS 2009 (déjà sur la page de la recherche) : un changement d’installation d’apparence anodine biaise les résultats, et le biais diffère d’une machine à l’autre. Jangda, Powers, Berger et Guha, _Not So Fast: Analyzing the Performance of WebAssembly vs. Native Code_, USENIX ATC 2019 : le coût de WebAssembly face au code natif différait entre Chrome et Firefox.
+- **C6, des programmes que le projet n’a pas choisis.** Le Computer Language Benchmarks Game publie la définition et la taille de chaque problème, et des programmes dans de nombreux langages : un lecteur peut mettre un chiffre en regard de quelque chose de connu. Ses programmes sont natifs, non WebAssembly : seules ses définitions sont reprises, non ses temps.
+- **C3 et C7** ne reposent sur aucun article : sur les constats M049 et M050 de ce dépôt.
+
+### Ce que le dépôt fait déjà
+
+- **Les 95 % et les 10 000 tirages de C2** sont ceux de la décision 0015 : `scripts/bench-stream.mjs` donne des intervalles à 95 % par un bootstrap hiérarchique de 10 000 tirages, graine 15. C2 étend à chaque comparaison ce qu’une décision a fait.
+- **Le contrôle A/A de C2** est celui du constat M042, présent dans 21 pages sur 47.
+- **Le `--check` de C4** est ce que 26 scripts exécutent déjà dans la CI.
+
+### Mesuré pour cette décision
+
+`scripts/aa-control.mjs`, commité avant la série (constat M002), construit P2 (`plasma-f3`) et le jardin deux fois chacun, même compilateur et même source, et les chronomètre face à eux-mêmes ; les tours bruts dans [`bench/method/aa-21.json`](../../../bench/method/aa-21.json) et [`bench/method/aa-63.json`](../../../bench/method/aa-63.json).
+
+| Série          | Commit    | Tours | P2 : médiane (étendue), intervalle à 95 %, demi-largeur | Le jardin : médiane (étendue), intervalle à 95 %, demi-largeur |
+| -------------- | --------- | ----: | ------------------------------------------------------- | -------------------------------------------------------------- |
+| préliminaire 1 | `e848b5e` |    21 | 1,004 (0,856 à 1,239), 0,967 à 1,033, **0,033**         | 1,002 (0,929 à 1,062), 0,983 à 1,009, 0,013                    |
+| préliminaire 2 | `e848b5e` |    63 | 0,997 (0,883 à 1,119), 0,987 à 1,002, 0,007             | 1,004 (0,933 à 1,064), 0,997 à 1,009, 0,006                    |
+| 1              | `c326c41` |    21 | 1,001 (0,864 à 1,149), 0,993 à 1,004, **0,006**         | 0,995 (0,962 à 1,086), 0,982 à 1,013, 0,015                    |
+| 2              | `c326c41` |    63 | 1,000 (0,833 à 1,154), 0,991 à 1,010, 0,009             | 0,998 (0,953 à 1,064), 0,991 à 1,000, 0,004                    |
+
+Les deux séries préliminaires ont été faites par une première version du script, gardée telle qu’elle était dans [`bench/method/preliminary/`](../../../bench/method/preliminary/), avant qu’il soit commité : les mêmes constructions, tours et bootstrap ; elles sont gardées avec ce défaut, faites avant un commit (constat M002), et les deux séries d’après sont la mesure. Intel Xeon à 2,10 GHz, 4 cœurs, Node 24.22.3.
+
+Ce que cela montre :
+
+- **Une seule série A/A ne mesure pas le plus petit effet détectable : sa propre largeur varie.** Sur P2 en 21 tours, la demi-largeur valait 0,033 dans une série et 0,006 dans la suivante, un facteur cinq ; en 63 tours, 0,007 et 0,009. Le jardin, en 21 tours, 0,013 et 0,015 ; en 63, 0,006 et 0,004. Plus de tours resserrent l’intervalle et, tout autant, stabilisent sa largeur.
+- **D’où la règle de C2, telle que mesurée** : le plus petit effet détectable d’un protocole est la plus grande demi-largeur d’au moins trois séries A/A à son nombre de tours, non d’une seule ; et il prend assez de tours pour qu’elle vaille au plus la moitié de la distance de 1 à son seuil. Pour P2 à 0,95 (une distance de 0,05), 21 tours ont donné une fois 0,033, plus que 0,025 : pas assez pour promettre un verdict ; 63 tours ont donné au plus 0,009 deux fois : assez, une troisième série pour le confirmer. Le jardin à 0,95 pourrait rester à 21 tours, à 0,015.
+- **Ce que cela dit de la décision 0051**, dit maintenant et sans changer son enregistrement : ses tours n’ont pas été gardés (C1), aussi leur intervalle ne peut-il être calculé. Avec une demi-largeur de P2 en 21 tours entre 0,006 et 0,033, le 0,966 de c2 avait un intervalle qui pouvait atteindre 0,95 ou non : son verdict a pu être indéterminé plutôt que réfuté. Aucune option n’aurait été gardée de toute façon, puisqu’en garder une demandait que son critère tienne ; mais l’enregistrement aurait dit « non montré » là où il dit « non ».
+
+### Les paramètres qui sont provisoires
+
+- **Les 10 % du job hebdomadaire (C3)** et **ses 30 jours** sont fixés avant toute série hebdomadaire : le bruit des machines de la CI n’est pas encore mesuré. Ses quatre premières séries portent un contrôle A/A ; le seuil devient le plus grand de 10 % et du double de leur demi-largeur, et l’enregistrement dit lequel. Les 30 jours valent environ deux décisions au rythme de novembre (56 commits sur `crates/` en 20 jours) ; ils sont jugés avec le reste le 2027-01-31.
+
 ## Dans quel ordre
 
 1. **Tout de suite, avec cette décision** : l’affirmation du README corrigée à ce qui est mesuré (M050) ; les constats M049 et M050 consignés.
@@ -109,5 +150,7 @@ Un compte qui n’est pas atteint est dit tel, avec pourquoi, dans l’enregistr
 Elle rend les chiffres traçables et leurs limites explicites ; elle ne fait pas d’une machine plusieurs, ni des auteurs du projet des juges neutres. Des intervalles de 21 tours sur une machine partagée restent larges : certains verdicts seront indéterminés qu’une meilleure machine trancherait. Une série hebdomadaire sur les machines de la CI est bruyante aussi : elle détecte une dérive de 10 % ou plus, non moins.
 
 ## Enregistrement
+
+- **2026-11-30, les preuves** : la section « Sur quoi repose chaque choix » ajoutée, ses séries A/A faites par `scripts/aa-control.mjs` à `c326c41` ; la règle de C2 précisée par elles.
 
 _À venir : chaque choix à mesure qu’il est installé, avec son commit._

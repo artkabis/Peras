@@ -39,7 +39,7 @@ Each choice says what it is, the fact it answers, what was weighed against it, h
 
 ### C2. A verdict says what its method can detect
 
-- **What**: every ratio a decision decides on is given with a 95 % interval of its median, by resampling its rounds (a bootstrap of 10,000 draws, written in the script, no package); every protocol states, from its A/A control, the smallest effect its rounds can tell from noise. A verdict holds or is refuted only when the interval is on one side of the threshold; otherwise it is undetermined (finding M001).
+- **What**: every ratio a decision decides on is given with a 95 % interval of its median, by resampling its rounds (a bootstrap of 10,000 draws, written in the script, no package); every protocol states, from at least three A/A runs at its number of rounds, the smallest effect they can tell from noise, the largest of their half-widths, and takes enough rounds that it is at most half the distance from 1 to its threshold (measured below: one run is not enough). A verdict holds or is refuted only when the interval is on one side of the threshold; otherwise it is undetermined (finding M001).
 - **Answers**: medians and extremes only; a threshold of 0.95 inside P2's spread; 26 pages of 47 with no A/A control.
 - **Weighed against**: more rounds alone, which narrow the spread but say nothing of what remains; a test of significance, which says whether, not how much.
 - **Enforced by**: a shared module, `scripts/stats.mjs`, used by every script that compares; a protocol without its smallest detectable effect is not registered.
@@ -85,6 +85,47 @@ Each choice says what it is, the fact it answers, what was weighed against it, h
 - **Enforced by**: `scripts/check-dependencies.mjs`, in `pnpm run check`, failing on a dependency of `package.json`, of the lockfile's importers, or a tool installed by a workflow, that the list does not name.
 - **Judged by**: the check in place, and no dependency found later that it missed.
 
+## What each choice rests on
+
+Three kinds of ground, said apart: what published work shows; what the repository already does; what was measured for this decision. The references below were not checked against their publishers' records in this session, whose network could not reach them: each is to be checked before it is quoted elsewhere, as [the research page](../research.md) asks, and moved there once checked.
+
+### Published work
+
+- **C1, measures that can be run again.** Collberg and Proebsting, _Repeatability in Computer Systems Research_, Communications of the ACM 59(3), 2016: of the papers they examined, a large share came with no code that could be built, and so with results no one could check. Vitek and Kalibera, _Repeatability, Reproducibility, and Rigor in Systems Research_, EMSOFT 2011: they argue that results of systems research are rarely repeated, and that a result which cannot be repeated should not be trusted.
+- **C2, intervals.** Georges, Buytaert and Eeckhout, _Statistically Rigorous Java Performance Evaluation_, OOPSLA 2007: a mean or a best run without an interval led to conclusions that changed with the method; they give intervals instead. Kalibera and Jones, _Rigorous Benchmarking in Reasonable Time_, ISMM 2013 (already on the research page): how many repetitions an interval needs. Hoefler and Belli, _Scientific Benchmarking of Parallel Computing Systems_, SC 2015: rules for reporting, medians and non-parametric intervals among them. Efron, _Bootstrap Methods: Another Look at the Jackknife_, Annals of Statistics 7(1), 1979: the bootstrap itself.
+- **C5, other processors and engines.** Mytkowicz, Diwan, Hauswirth and Sweeney, ASPLOS 2009 (already on the research page): a harmless-looking change of setup biases results, and the bias differs across machines. Jangda, Powers, Berger and Guha, _Not So Fast: Analyzing the Performance of WebAssembly vs. Native Code_, USENIX ATC 2019: WebAssembly's cost against native code differed between Chrome and Firefox.
+- **C6, programs not chosen by the project.** The Computer Language Benchmarks Game publishes each problem's definition and size, and programs in many languages: a reader can set a figure against something known. Its programs are native, not WebAssembly, so only its definitions are taken, not its timings.
+- **C3 and C7** rest on no paper: on findings M049 and M050 of this repository.
+
+### What the repository already does
+
+- **C2's 95 % and 10,000 resamples** are decision 0015's: `scripts/bench-stream.mjs` gives 95 % intervals by a hierarchical bootstrap of 10,000 resamples, seed 15. C2 extends to every comparison what one decision did.
+- **C2's A/A control** is finding M042's, present in 21 of 47 pages.
+- **C4's `--check`** is what 26 scripts already run in the CI.
+
+### Measured for this decision
+
+`scripts/aa-control.mjs`, committed before the run (finding M002), builds P2 (`plasma-f3`) and the garden twice each, the same compiler and source, and times them against themselves; raw rounds in [`bench/method/aa-21.json`](../../../bench/method/aa-21.json) and [`bench/method/aa-63.json`](../../../bench/method/aa-63.json).
+
+| Run           | Commit    | Rounds | P2: median (range), 95 % interval, half-width     | The garden: median (range), 95 % interval, half-width |
+| ------------- | --------- | -----: | ------------------------------------------------- | ----------------------------------------------------- |
+| preliminary 1 | `e848b5e` |     21 | 1.004 (0.856 to 1.239), 0.967 to 1.033, **0.033** | 1.002 (0.929 to 1.062), 0.983 to 1.009, 0.013         |
+| preliminary 2 | `e848b5e` |     63 | 0.997 (0.883 to 1.119), 0.987 to 1.002, 0.007     | 1.004 (0.933 to 1.064), 0.997 to 1.009, 0.006         |
+| 1             | `c326c41` |     21 | 1.001 (0.864 to 1.149), 0.993 to 1.004, **0.006** | 0.995 (0.962 to 1.086), 0.982 to 1.013, 0.015         |
+| 2             | `c326c41` |     63 | 1.000 (0.833 to 1.154), 0.991 to 1.010, 0.009     | 0.998 (0.953 to 1.064), 0.991 to 1.000, 0.004         |
+
+The two preliminary runs were made by a first version of the script, kept as it was in [`bench/method/preliminary/`](../../../bench/method/preliminary/), before it was committed: the same builds, rounds and bootstrap; they are kept with that flaw, run before a commit (finding M002), and the two runs after it are the measure. Intel Xeon at 2.10 GHz, 4 cores, Node 24.22.3.
+
+What it shows:
+
+- **One A/A run does not measure the smallest detectable effect: its own width varies.** On P2 in 21 rounds, the half-width was 0.033 in one run and 0.006 in the next, a factor of five; in 63 rounds, 0.007 and 0.009. The garden, in 21 rounds, 0.013 and 0.015; in 63, 0.006 and 0.004. More rounds narrow the interval and, as much, steady its width.
+- **So C2's rule, as measured**: a protocol's smallest detectable effect is the largest half-width of at least three A/A runs at its number of rounds, not of one; and it takes enough rounds that this is at most half the distance from 1 to its threshold. For P2 at 0.95 (a distance of 0.05), 21 rounds gave once 0.033, more than 0.025: not enough to promise a verdict; 63 rounds gave at most 0.009 twice: enough, a third run to confirm. The garden at 0.95 could stay at 21 rounds, at 0.015.
+- **What it says of decision 0051**, said now and not changing its record: its rounds were not kept (C1), so their interval cannot be computed. With P2's half-width in 21 rounds between 0.006 and 0.033, c2's 0.966 had an interval that may or may not have reached 0.95: its verdict may have been undetermined rather than refuted. No option would have been kept either way, as keeping one needed its criterion to hold; but the record would have said "not shown" where it says "no".
+
+### The parameters that are provisional
+
+- **The weekly job's 10 % (C3)** and **its 30 days** are set before any weekly run: the CI's machines' noise is not measured yet. Its first four runs carry an A/A control; the threshold becomes the larger of 10 % and twice their half-width, and the record says which. The 30 days are about two decisions at November's pace (56 commits to `crates/` in 20 days); they are judged with the rest on 2027-01-31.
+
 ## In what order
 
 1. **At once, with this decision**: the README's claim corrected to what is measured (M050); findings M049 and M050 recorded.
@@ -109,5 +150,7 @@ A count that falls short is said so, with why, in this decision's record; a choi
 It makes figures traceable and their limits explicit; it does not make one machine many, nor the project's authors neutral. Intervals from 21 rounds on a shared machine stay wide: some verdicts will be undetermined that a better machine would decide. A weekly run on the CI's machines is noisy too: it detects drift of 10 % or more, not less.
 
 ## Record
+
+- **2026-11-30, the evidence**: the section "What each choice rests on" added, its A/A runs made by `scripts/aa-control.mjs` at `c326c41`; C2's rule made precise by them.
 
 _To come: each choice as it lands, with its commit._
