@@ -146,6 +146,8 @@ Before the page is written, the owner chose:
 > cold water flowing; and guardians stand before it.\
 > Say: I am a child of Earth and of starry Heaven.
 
+- **2026-11-30, steps 1 and 2 of L3**: the conversation and the subset of Markdown stated in [the spring of Mnemosyne](../mnemosyne.md), its renderer written in TypeScript and in Peras, the same HTML byte for byte on 22 cases written by hand and 3,000 messages of the conversation, held by `examples/mnemosyne/test` and `examples/mnemosyne/e2e`.
+
 _To come: the script and the programs, the runs, the verdicts._
 
 The definitions were tested before this was registered (finding M003), on a first L1 of 600 frames in one Node process, C's state lent by two `__perasHeap.array("f64", 10000)`: A and C give the same total, every frame is timed around its call, the `gc` entries arrive for A and none for C, and the blocks alive after the calls can be read. Its times are not reported: that run is not the measure.

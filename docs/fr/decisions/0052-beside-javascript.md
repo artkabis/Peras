@@ -146,6 +146,8 @@ Avant que la page soit écrite, le propriétaire a choisi :
 > une eau froide qui s’écoule ; des gardiens se tiennent devant.\
 > Dis : Je suis enfant de la Terre et du Ciel étoilé.
 
+- **2026-11-30, étapes 1 et 2 de L3** : la conversation et le sous-ensemble de Markdown énoncés dans [la source de Mnémosyne](../mnemosyne.md), son analyseur écrit en TypeScript et en Peras, le même HTML octet pour octet sur 22 cas écrits à la main et 3 000 messages de la conversation, tenu par `examples/mnemosyne/test` et `examples/mnemosyne/e2e`.
+
 _À venir : le script et les programmes, les séries, les verdicts._
 
 Les définitions ont été testées avant que ceci soit enregistré (constat M003), sur un premier L1 de 600 images dans un processus Node, l’état de C prêté par deux `__perasHeap.array("f64", 10000)` : A et C donnent le même total, chaque image est chronométrée autour de son appel, les entrées `gc` arrivent pour A et aucune pour C, et les blocs vivants après les appels se lisent. Ses temps ne sont pas rapportés : cette série n’est pas la mesure.

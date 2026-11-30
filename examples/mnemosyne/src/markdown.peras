@@ -1,0 +1,185 @@
+// The Markdown of the spring of Mnemosyne (decision 0052, L3), in Peras: the
+// same statement as markdown.ts (docs/en/mnemosyne.md), written again, which
+// must give the same HTML byte for byte. Only splits on ASCII markers,
+// prefixes and trims: no string is indexed, JavaScript counting UTF-16 units
+// where Peras counts bytes.
+
+fn escape(s: String): String {
+  return s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\"", "&quot;");
+}
+
+// `**` pairs in escaped text; a marker left without its pair is text.
+fn strong(s: String): String {
+  const parts = s.split("**");
+  const n = parts.length;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    if (i > 0) {
+      if (n % 2 == 0 && i == n - 1) {
+        out += "**";
+      } else if (i % 2 == 1) {
+        out += "<strong>";
+      } else {
+        out += "</strong>";
+      }
+    }
+    out += parts[i];
+  }
+  return out;
+}
+
+// Code spans between backticks, then strong text in what is between them.
+fn inline(s: String): String {
+  const parts = s.split("`");
+  const n = parts.length;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    if (n % 2 == 0 && i == n - 1) {
+      out += strong(escape(`\`${parts[i]}`));
+    } else if (i % 2 == 1) {
+      out += `<code>${escape(parts[i])}</code>`;
+    } else {
+      out += strong(escape(parts[i]));
+    }
+  }
+  return out;
+}
+
+// `1. `, `12. `: digits in their canonical form, then a dot and a space.
+fn ordered(line: String): bool {
+  const at = line.indexOf(". ");
+  if (at <= 0) {
+    return false;
+  }
+  const prefix = line.slice(0, at);
+  const n = prefix.parseI32();
+  if (n.isNone()) {
+    return false;
+  }
+  return n >= 0 && `${n}` == prefix;
+}
+
+fn cells(line: String): Array<String> {
+  const parts = line.split("|");
+  let last = parts.length;
+  if (line.trim().endsWith("|")) {
+    last = parts.length - 1;
+  }
+  let out: Array<String> = [];
+  for (let i = 1; i < last; i++) {
+    out.push(parts[i].trim());
+  }
+  return out;
+}
+
+fn separator(line: String): bool {
+  const cs = cells(line);
+  if (cs.length == 0) {
+    return false;
+  }
+  for (const c of cs) {
+    if (c.length == 0 || c.replaceAll("-", "").replaceAll(":", "").trim().length != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// One message's Markdown as HTML.
+export fn render(text: String): String {
+  const lines = text.split("\n");
+  const n = lines.length;
+  let out = "";
+  let para = "";
+  let i = 0;
+  while (i < n) {
+    const bare = lines[i].trim();
+    if (lines[i].startsWith("```")) {
+      if (para.length > 0) {
+        out += `<p>${inline(para)}</p>`;
+        para = "";
+      }
+      const lang = lines[i].slice(3, lines[i].length).trim();
+      let body = "";
+      let first = true;
+      i += 1;
+      while (i < n && lines[i].trim() != "```") {
+        if (!first) {
+          body += "\n";
+        }
+        body += lines[i];
+        first = false;
+        i += 1;
+      }
+      i += 1;
+      let cls = "";
+      if (lang.length > 0) {
+        cls = ` class="language-${escape(lang)}"`;
+      }
+      out += `<pre><code${cls}>${escape(body)}</code></pre>`;
+    } else if (lines[i].startsWith("|") && i + 1 < n && separator(lines[i + 1])) {
+      if (para.length > 0) {
+        out += `<p>${inline(para)}</p>`;
+        para = "";
+      }
+      let html = "<table><thead><tr>";
+      for (const c of cells(lines[i])) {
+        html += `<th>${inline(c)}</th>`;
+      }
+      html += "</tr></thead><tbody>";
+      i += 2;
+      while (i < n && lines[i].startsWith("|")) {
+        html += "<tr>";
+        for (const c of cells(lines[i])) {
+          html += `<td>${inline(c)}</td>`;
+        }
+        html += "</tr>";
+        i += 1;
+      }
+      out += `${html}</tbody></table>`;
+    } else if (lines[i].startsWith("- ")) {
+      if (para.length > 0) {
+        out += `<p>${inline(para)}</p>`;
+        para = "";
+      }
+      let html = "<ul>";
+      while (i < n && lines[i].startsWith("- ")) {
+        html += `<li>${inline(lines[i].slice(2, lines[i].length).trim())}</li>`;
+        i += 1;
+      }
+      out += `${html}</ul>`;
+    } else if (ordered(lines[i])) {
+      if (para.length > 0) {
+        out += `<p>${inline(para)}</p>`;
+        para = "";
+      }
+      let html = "<ol>";
+      while (i < n && ordered(lines[i])) {
+        const at = lines[i].indexOf(". ");
+        html += `<li>${inline(lines[i].slice(at + 2, lines[i].length).trim())}</li>`;
+        i += 1;
+      }
+      out += `${html}</ol>`;
+    } else if (bare.length == 0) {
+      if (para.length > 0) {
+        out += `<p>${inline(para)}</p>`;
+        para = "";
+      }
+      i += 1;
+    } else {
+      if (para.length > 0) {
+        para += " ";
+      }
+      para += bare;
+      i += 1;
+    }
+  }
+  if (para.length > 0) {
+    out += `<p>${inline(para)}</p>`;
+  }
+  return out;
+}
