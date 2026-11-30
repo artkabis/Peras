@@ -102,6 +102,10 @@ On ingesting data, a sales dashboard computed from a CSV of up to 4 million rows
 
 _**The fireflies.** Ten thousand fireflies on a pond, moving as the workload moves them, each as bright as the neighbours it gathers that frame, from 2 to 43. Each frame the grid is built again, and each firefly gathers the indices of its neighbours, reads them, then forgets them; one at a time, seen through a lens four times larger, does it in threads of light: ten thousand short lists made and released each frame, the temporaries an arena is meant to release at once ([decision 0043](docs/en/decisions/0043-arenas.md)). Measured under a protocol registered before any measure, every option in one process, 21 rounds: an arena written by hand, a1, draws a frame in 0.938 times today's time, and one that grows to fit, a1b, in 0.929; but a1b holds 2.23 times the memory, above the 1.10 allowed, a1 costs a small program five times its memory, and the arena placed by the compiler, a2, is 1.19 times slower. No option met the criteria, and today's allocator stays ([results](bench/arena/RESULTS.md); `node scripts/fireflies-showcase.mjs` draws it again, after checking that its fireflies give what the workload gives, bit for bit; only their twinkle is an ornament)._
 
+### Copies no read sees: a value taken from a map and put back
+
+`let list = grid.get(key).unwrapOr([]); list.push(i); grid.set(key, list);` copied the list at the `get` and released the old one at the `set`, where TypeScript changes it in place (finding F125). Where nothing names the map or the key between and nothing leaves, the compiler now takes the value and puts it back, with nothing copied nor released, and what a user writes does not change. Measured under a protocol registered before any prototype, 21 rounds in one process: decision 0047's particle scene in **0.705** of its time before, its A/A control at 0.985, and its other versions in 0.72 to 0.78; the sales dashboard in 0.940, inside its noise. A method `m.take(k)`, the other option, was slower, 1.21 and 1.13 times, and was not kept ([decision 0050](docs/en/decisions/0050-taken-and-put-back.md), [results](bench/putback/RESULTS.md)).
+
 ## Status
 
 - Version 0.0.1, in phases 6 and 7 of the [roadmap](docs/en/reference/roadmap.md), performance and tooling; of phase 5 only packages remain ([changelog](CHANGELOG.md), [what is compiled today](docs/en/reference/status.md)).
@@ -111,7 +115,9 @@ _**The fireflies.** Ten thousand fireflies on a pond, moving as the workload mov
 - `.apeiron` modules compile to JavaScript, with `async` and `await`, and call `.peras` modules ([managed modules](docs/en/guide/managed.md)), with a typed part of the browser: the DOM, events, `fetch`, timers and storage ([browser reference](docs/en/reference/browser.md)), and JSON read into a typed value or written from one.
 - Tests are written in Peras, in `test` blocks run by Vitest; `perasc fmt` formats every file alike; `perasc serve` answers an editor's queries, for the language server and the VS Code extension, which are separate ([editors](docs/en/guide/editors.md)).
 - Arenas and pools were measured and not kept: their safety costs more than the rules allow ([decisions 0043](docs/en/decisions/0043-arenas.md) and [0044](docs/en/decisions/0044-pools.md)).
-- Next: [decision 0050](docs/en/decisions/0050-taken-and-put-back.md) landed, a value read from a map and set again at the same key taken rather than copied, A3 at 0.705 of its time; then the fragmentation of a long run (finding M045) and the calls in hot loops (finding F229); what to build is measured again from programs written as their users write them, then the `@frame` rule.
+- A value read from a map and set again at the same key is taken rather than copied ([decision 0050](docs/en/decisions/0050-taken-and-put-back.md)).
+- An hour of a scene, 216,000 frames, leaves TLSF's memory and speed where they were after ten seconds ([the run](bench/arena/LONG.md), finding M045).
+- Next: the calls in hot loops (finding F229); what to build is measured again from programs written as their users write them, then the `@frame` rule.
 
 ## Pillars
 
