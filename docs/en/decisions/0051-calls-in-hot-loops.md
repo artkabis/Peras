@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0051-calls-in-hot-loops.md](../../fr/decisions/0051-calls-in-hot-loops.md)._
 
-_Status: protocol registered on 2026-11-30, before any prototype, as the rule of the project asks, its floor already measured by removal from Peras (findings M041, M046); prototypes built on 2026-11-30, two options added before any measure; options measured at `bd7dab1`; proposal: c0 stays, no option meeting the criteria registered. Asked by the owner on 2026-11-30: the calls of finding F229, after decision 0049 measured the checks. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-11-30, before any prototype, as the rule of the project asks, its floor already measured by removal from Peras (findings M041, M046); prototypes built on 2026-11-30, two options added before any measure; options measured at `bd7dab1`; proposal: c0 stays, no option meeting the criteria registered; the owner chose c0 on 2026-11-30, and the options left the compiler. Asked by the owner on 2026-11-30: the calls of finding F229, after decision 0049 measured the checks. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -56,7 +56,7 @@ The floor, 0.927, leaves a margin of 0.023 under the criterion: an option that i
 
 ### The prototypes (2026-11-30)
 
-Behind `PERAS_PROTO_INLINE` (`perasc_check::proto_inline`), c0 by default, in [`crates/perasc-ir/src/leaves.rs`](../../../crates/perasc-ir/src/leaves.rs). A leaf is a function whose locals and results are numbers or booleans, its buffers lent parameters, whose body has no loop, release, function value or buffer made, writes a lent buffer only by `buf.set` with its checks, and has no call left once its own calls to leaves are inlined; a function that calls itself, or one that calls it, is none. A copy sets each argument that is not put in its parameter's place into a local of its own, in order, sets to zero a local the leaf may read before it writes it (none in the repository: lowering assigns a variable where it is declared), turns each `return` into the call's targets and, but for the last statement, a `leave` of a block around the copy.
+Behind `PERAS_PROTO_INLINE` (`perasc_check::proto_inline`), c0 by default, in `crates/perasc-ir/src/leaves.rs` (in git at `bd7dab1`). A leaf is a function whose locals and results are numbers or booleans, its buffers lent parameters, whose body has no loop, release, function value or buffer made, writes a lent buffer only by `buf.set` with its checks, and has no call left once its own calls to leaves are inlined; a function that calls itself, or one that calls it, is none. A copy sets each argument that is not put in its parameter's place into a local of its own, in order, sets to zero a local the leaf may read before it writes it (none in the repository: lowering assigns a variable where it is declared), turns each `return` into the call's targets and, but for the last statement, a `leave` of a block around the copy.
 
 On P2's `Plasma.draw`, c1 inlines `setPixel` and `word` and leaves the call to `rgba`; c2 does the same and inlines the four `channel` into `rgba`; c1u and c2u leave the pixel loop with no call. On A3 (`particles-f3`), 16 calls in the module under c0, 10 under c1, 7 under c2, 9 under c1u.
 
@@ -96,3 +96,9 @@ By the criteria registered, **no option is kept, and c0 stays**:
 - **Every option makes modules larger**, 53 to 73 builds, and none was measured faster but the garden under c1 and c2.
 
 Once the owner decides, the options and `PERAS_PROTO_INLINE` leave the compiler, their code kept in git at `bd7dab1`, the three tests that only they reach with them; the differential test's extension and the floor stay.
+
+### Decision (2026-11-30)
+
+The owner chose **c0**, the reference, and said what it means: a stagnation. On one thread, P2 and A3 gain nothing that this decision could show, and the floor written by hand, 0.969 on this machine, says that no inlining of their calls could. The options leave the compiler: `PERAS_PROTO_INLINE`, `perasc_check::proto_inline`, `crates/perasc-ir/src/leaves.rs`, and the three tests that only they reached, their code kept in git at `bd7dab1`; the differential test's extension and the floor, `bench/frame/plasma-floor.peras`, stay. `check-regression` against the commit before, `bdfb739`: of 311 modules, every one identical; the compiler 33,944 bytes smaller, what the options had added, and 0.990 times its time (0.938 to 1.088).
+
+What does not stagnate is recorded apart: the garden's credible gain under c1 and c2 (finding F230), a lead for a decision of its own, registered with the garden and the pond as its programs and the rounds decision 0054 asks; and what this decision taught of method (findings M048, and decision 0054's C1 and C2, by which its own verdict on c2 may have been "not shown" rather than "no").

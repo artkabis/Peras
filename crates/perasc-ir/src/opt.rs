@@ -43,8 +43,6 @@ use crate::{BinOp, Const, Expr, ExprKind, FnId, Function, Local, LocalId, Module
 
 /// Runs every optimization pass on a module.
 pub fn optimize(module: &mut Module) {
-    // Decision 0051's prototypes, before the passes that read the bodies.
-    crate::leaves::inline_leaves(module);
     for (index, function) in module.functions.iter_mut().enumerate() {
         let id = FnId(u32::try_from(index).unwrap_or(u32::MAX));
         // It only removes checks, never a release: it applies to every function.

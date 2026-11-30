@@ -16,7 +16,6 @@ mod inline;
 /// computed without any backend.
 #[doc(hidden)]
 pub mod interp;
-mod leaves;
 mod licm;
 mod lookups;
 mod lower;
