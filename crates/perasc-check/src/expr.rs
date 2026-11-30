@@ -753,10 +753,7 @@ impl Checker<'_> {
                         )
                     }
                     Ty::Map(..) | Ty::Set(_) => {
-                        matches!(
-                            self.name(name.symbol),
-                            "set" | "add" | "delete" | "clear" | "take"
-                        )
+                        matches!(self.name(name.symbol), "set" | "add" | "delete" | "clear")
                     }
                     _ => false,
                 };

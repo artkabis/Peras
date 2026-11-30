@@ -62,16 +62,10 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0045: two statements more that narrow an option through
     // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
     let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
-    // Decision 0050's t2: three statements more that take a value from a
-    // map, while the option is built.
-    let takes = perasc_check::proto_putback() == "t2";
-    let choices =
-        if depth == 0 { 64 } else { 65 } + 2 * usize::from(narrows) + 3 * usize::from(takes);
+    let choices = if depth == 0 { 64 } else { 65 } + 2 * usize::from(narrows);
     let k = key(r);
     let v = value(r);
-    let first_take = choices - 2 * usize::from(narrows) - 3;
     let line = match r.below(choices) {
-        c if takes && c >= first_take && c < first_take + 3 => take_case(c - first_take, &k),
         c if narrows && c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
         c if narrows && c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),
@@ -229,16 +223,6 @@ fn put_back_case(c: usize) -> String {
         61 => "let kk = `q${i % 2}`; let t = texts.get(kk).unwrapOr(\"g\"); kk += \"h\"; t += \"i\"; if (t.length > 8) { t = \"\"; } texts.set(kk, t);".to_owned(),
         62 => "const key = `w${i % 3}`; let t = texts.get(key).unwrapOr(\"j\"); names.set(i % 4, t); texts.set(key, \"k\");".to_owned(),
         63 => "let l = lists.get(i % 3).unwrapOr([4]); for (let j = 0; j < 3; j++) { if (j == acc % 3) { break; } l.push(j); } if (l.length > 20) { l = [7]; } lists.set(i % 3, l);".to_owned(),
-        _ => String::new(),
-    }
-}
-
-/// Decision 0050's t2: a value taken from a map with `take`, put back or not.
-fn take_case(c: usize, k: &str) -> String {
-    match c {
-        0 => "let l = lists.take(i % 5).unwrapOr([8]); l.push(i); if (l.length > 9) { l = [1]; } lists.set(i % 5, l);".to_owned(),
-        1 => "const key = `y${i % 3}`; let t = texts.take(key).unwrapOr(\"m\"); t += \"n\"; if (t.length > 7) { t = \"\"; } texts.set(key, t); acc += texts.take(\"y9\").unwrapOr(\"\").length;".to_owned(),
-        2 => format!("let p = pairs.take({k}).unwrapOr(Pair(\"t\", 1)); p.count += 1; acc += p.count + p.name.length + pairs.size;"),
         _ => String::new(),
     }
 }

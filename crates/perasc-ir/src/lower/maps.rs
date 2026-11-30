@@ -330,7 +330,7 @@ impl Lowering<'_> {
                 }
                 Vec::new()
             }
-            ("has" | "get" | "delete" | "take", [k]) => {
+            ("has" | "get" | "delete", [k]) => {
                 let k = self.map_key(state, *k, &table, false);
                 let mut operands = [handle];
                 state.keep_before(mark, &mut operands);
@@ -345,10 +345,6 @@ impl Lowering<'_> {
                 );
                 if method == "has" {
                     return vec![super::binary(BinOp::Ge, found, int(0, Ty::I32))];
-                }
-                // Decision 0050's t2: the value moved out, the entry removed.
-                if method == "take" {
-                    return Self::map_take(state, &handle, found, &table.slots, mode);
                 }
                 Self::map_get(state, &handle, found, &table.slots, mode)
             }
@@ -508,61 +504,6 @@ impl Lowering<'_> {
                 otherwise: Vec::new(),
             });
         }
-        Self::fresh(state, out, mode)
-    }
-
-    /// `m.take(k)` (decision 0050, t2): [`Self::map_get`] with each buffer
-    /// taken rather than copied, then the entry removed without releasing
-    /// them.
-    fn map_take(
-        state: &mut FnState,
-        handle: &Expr,
-        found: Expr,
-        slots: &[Ty],
-        mode: Mode,
-    ) -> Vec<Expr> {
-        let entry = state.temp(Ty::I32);
-        state.pre.push(Stmt::Set(entry, found));
-        let entry = super::local_expr(state, entry);
-        let some = state.temp(Ty::Bool);
-        state.pre.push(Stmt::Set(
-            some,
-            super::binary(BinOp::Ge, entry.clone(), int(0, Ty::I32)),
-        ));
-        let mut out = vec![super::local_expr(state, some)];
-        let mut then = Vec::new();
-        for (slot, &ty) in slots.iter().enumerate() {
-            if ty == Ty::Owned {
-                let value = state.owned_temp(Expr {
-                    kind: ExprKind::Buf(BufOp::New(Elem::U8), vec![int(0, Ty::I32)]),
-                    ty: Ty::Owned,
-                });
-                then.push(release_stmt(value));
-                let at = int(i64::try_from(slot).unwrap_or(0), Ty::I32);
-                then.push(Stmt::Set(
-                    value,
-                    runtime(F::MapTakeH, vec![handle.clone(), entry.clone(), at]),
-                ));
-                out.push(Expr {
-                    kind: ExprKind::Local(value),
-                    ty: Ty::Owned,
-                });
-            } else {
-                let value = state.temp(ty);
-                state.pre.push(Stmt::Set(value, super::zero(ty)));
-                then.push(Stmt::Set(value, read(handle, &entry, slot, ty)));
-                out.push(super::local_expr(state, value));
-            }
-        }
-        then.push(Stmt::Expr(runtime(
-            F::MapForgetAt,
-            vec![handle.clone(), entry],
-        )));
-        state.pre.push(Stmt::If {
-            cond: super::local_expr(state, some),
-            then,
-            otherwise: Vec::new(),
-        });
         Self::fresh(state, out, mode)
     }
 

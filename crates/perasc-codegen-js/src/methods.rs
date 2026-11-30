@@ -141,8 +141,6 @@ impl Module<'_> {
                 "copy" => Some(format!("structuredClone({me})")),
                 "set" => Some(format!("{me}.set({}, {})", arg(0), arg(1))),
                 "get" | "has" | "delete" => Some(format!("{me}.{name}({})", arg(0))),
-                // Decision 0050's t2: the value, the key removed.
-                "take" => Some(format!("{}({me}, {})", self.helper("$mapTake"), arg(0))),
                 "clear" => Some(format!("{me}.clear()")),
                 _ => None,
             },

@@ -136,11 +136,6 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         "const $cmpNum = (a, b) => a < b ? -1 : a > b ? 1 : a === b ? (Object.is(a, -0) ? 0 : 1) - (Object.is(b, -0) ? 0 : 1) : (a !== a ? 1 : 0) - (b !== b ? 1 : 0);",
     ),
     (
-        "$mapTake",
-        &[],
-        "const $mapTake = (m, k) => { const v = m.get(k); m.delete(k); return v; };",
-    ),
-    (
         "$sortStr",
         &[],
         "const $sortStr = (xs, f, desc) => { const n = xs.length, s = desc ? -1 : 1; let wide = false; for (let i = 0; i < n && !wide; i++) { const k = f(xs[i]); for (let j = 0; j < k.length; j++) if (k.charCodeAt(j) >= 0xd800) { wide = true; break; } } if (!wide) { xs.sort((a, b) => { const x = f(a), y = f(b); return s * (x < y ? -1 : x > y ? 1 : 0); }); return; } const fix = (u) => (u >= 0xe000 ? u - 0x800 : u >= 0xd800 ? u + 0x2000 : u); const cmp = (a, b) => { const m = Math.min(a.length, b.length); for (let i = 0; i < m; i++) { const x = a.charCodeAt(i), y = b.charCodeAt(i); if (x !== y) return fix(x) - fix(y); } return a.length - b.length; }; const d = new Array(n); for (let i = 0; i < n; i++) d[i] = { k: f(xs[i]), v: xs[i] }; d.sort((p, q) => s * cmp(p.k, q.k)); for (let i = 0; i < n; i++) xs[i] = d[i].v; };",

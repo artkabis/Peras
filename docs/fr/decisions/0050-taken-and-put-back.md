@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0050-taken-and-put-back.md](../../en/decisions/0050-taken-and-put-back.md)._
 
-_Statut : protocole enregistré le 2026-11-30, avant tout prototype, comme le demande la règle du projet, après que son plancher a été mesuré (constat M041) en retirant de Peras (constat M046). Demandée par le propriétaire le 2026-11-30 : les copies qu’aucune lecture ne voit plus, le constat F125, la décision suivante. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’est installé._
+_Statut : t1 choisie par le propriétaire le 2026-11-30 ; protocole enregistré le 2026-11-30, avant tout prototype, comme le demande la règle du projet, après que son plancher a été mesuré (constat M041) en retirant de Peras (constat M046). Demandée par le propriétaire le 2026-11-30 : les copies qu’aucune lecture ne voit plus, le constat F125, la décision suivante. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’est installé._
 
 ## Contexte
 
@@ -81,3 +81,7 @@ Au commit `74a8bff`, toutes les vérifications ayant d'abord passé ; `node scri
 **t1.** Elle remplit chaque critère : A3 à 0,705 du temps de t0, le contrôle A/A à 0,985 ; le tableau de bord à 0,940, dans son bruit ; P2, le jardin et chaque noyau construits identiques ; chaque module plus grand mesuré plus rapide ; le compilateur sous 1,05 mesuré de nouveau ; chaque résultat le même, le test différentiel passé, et échoué une fois cassé.
 
 **t2 n'est pas retenue** : plus lente que t0 sur les deux programmes (1,207 et 1,128) et plus grande en mémoire sur A3, une entrée retirée n'étant pas réutilisée, et elle demande d'apprendre une méthode. Si le propriétaire choisit t1, la méthode de t2, sa fonction de runtime et ses programmes quittent le compilateur, leur code gardé dans git à `74a8bff` ; `PERAS_PROTO_PUTBACK` disparaît, t1 devenant ce que fait chaque build.
+
+### Décision, 2026-11-30
+
+**t1**, choisie par le propriétaire. La passe est ce que fait chaque build ; `PERAS_PROTO_PUTBACK` disparaît. t2, sa méthode, `map_forget_at` et ses programmes ont quitté le compilateur, leur code gardé dans git à `557fe57` ; `scripts/bench-putback.mjs` chronomètre désormais A3 et le tableau de bord tels que construits, chacun face à un contrôle A/A, `bench/putback/RESULTS.md` gardant les trois options telles que mesurées. Le constat F125 est corrigé pour une table ; le constat M047 consigne le piège qu'a attrapé le test différentiel.

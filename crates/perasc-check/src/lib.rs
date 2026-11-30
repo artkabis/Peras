@@ -400,19 +400,6 @@ pub fn proto(variable: &str) -> String {
         .unwrap_or_else(|| chosen.to_owned())
 }
 
-/// The option of decision 0050 a build follows while the decision is open:
-/// `t0`, nothing, unless `PERAS_PROTO_PUTBACK` names `t1`, a value taken
-/// from a map and put back by the compiler, or `t2`, a method `m.take(k)`.
-#[must_use]
-pub fn proto_putback() -> &'static str {
-    static OPTION: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
-    OPTION.get_or_init(|| match std::env::var("PERAS_PROTO_PUTBACK").as_deref() {
-        Ok("t1") => "t1",
-        Ok("t2") => "t2",
-        _ => "t0",
-    })
-}
-
 /// Whether an option is narrowed through `!`, `&&`, `||`, `else` and
 /// `while`: decision 0045's n2, chosen; `PERAS_PROTO_NARROW=n0` builds the
 /// compiler before it, for `scripts/bench-narrow.mjs` only. Read once.

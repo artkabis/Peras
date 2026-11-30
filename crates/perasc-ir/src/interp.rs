@@ -873,25 +873,6 @@ impl Machine<'_> {
         Ok(found.is_some())
     }
 
-    /// Removes entry `at`, its string key released, its value's buffers not
-    /// (decision 0050, t2).
-    fn map_forget_at(&mut self, table: u32, at: usize) -> Result<(), Trap> {
-        let map = self.maps.get_mut(&table).ok_or(Trap::UseAfterRelease)?;
-        let gone = map
-            .entries
-            .get_mut(at)
-            .and_then(Option::take)
-            .ok_or(Trap::Unchecked)?;
-        if let Some(h) = gone.handle {
-            self.free(h)?;
-        }
-        self.heap
-            .get_mut(&table)
-            .ok_or(Trap::UseAfterRelease)?
-            .pop();
-        Ok(())
-    }
-
     /// The functions of the runtime on maps (decision 0005); `None` for
     /// another function. A string key given to the map is the map's: kept,
     /// or released when the key was there already, as the runtime does.
@@ -978,11 +959,6 @@ impl Machine<'_> {
             F::MapDeleteI | F::MapDeleteS => {
                 let wanted = key(self, operand(1)?)?;
                 Value::Bool(self.map_delete(block()?, &wanted)?)
-            }
-            // Decision 0050's t2: the entry removed, its value taken.
-            F::MapForgetAt => {
-                self.map_forget_at(block()?, index(1)?)?;
-                Value::Void
             }
             F::MapClear => {
                 let table = block()?;

@@ -1,26 +1,21 @@
-// Decision 0050: a value taken from a map and put back. t0 is the build
-// today; t1, the compiler taking the value and putting it back, is built with
-// PERAS_PROTO_PUTBACK=t1; t2, a method `m.take(k)`, with PERAS_PROTO_PUTBACK=t2
-// and the programs written with it (particles-take.peras, dashboard-take.peras).
-// Every module is a production build (`--allocator tlsf`, finding M029).
+// Decision 0050: a value taken from a map and put back. t1, chosen, is the
+// build's: where a value is read from a map and set again at the same key,
+// the compiler takes it rather than copy it. t0 (the copy) and t2 (a method
+// `m.take(k)`) were measured at commit 557fe57 and removed once not chosen:
+// their figures are in the decision. Production builds (`--allocator tlsf`,
+// finding M029).
 //
-// 1. Results: every version of A3 gives TypeScript's frame, every version of
-//    the dashboard t0's summary; under t2, bench/putback/take.peras gives
-//    take.ts's text, a loop's order included, as an owned module and as a
-//    managed one.
+// 1. Results: A3 gives TypeScript's frame; the dashboard, as before.
 // 2. Speed: A3 at 300 frames (bench/frame/particles-f3.peras, against
 //    bench/next/particles.ts) and the dashboard at 1,000,000 rows
-//    (bench/data/dashboard.peras), every version in one process, the order
-//    alternating round by round; each version's time over t0's in the same
-//    round, its median and range; t0 built twice, the A/A control (M042).
-// 3. CPU load: the processor time over the wall time of each version's runs.
-// 4. Memory and bytes: each module's memory after its runs, its WebAssembly,
-//    raw and gzipped; every module of the repository is compared by
-//    scripts/check-regression.mjs.
+//    (bench/data/dashboard.peras), each built twice, the A/A control
+//    (M042), in one process, the order alternating round by round.
+// 3. CPU load, memory and bytes, as the decision measured them.
 //
 // Usage: node scripts/bench-putback.mjs [--check] [--rounds N]
 //        --check: one round, 30 frames and 20,000 rows, results checked,
-//        nothing written. Writes bench/putback/RESULTS.md otherwise.
+//        nothing written. Writes bench/putback/CURRENT.md otherwise:
+//        RESULTS.md keeps the three options as the decision measured them.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
@@ -52,16 +47,16 @@ mkdirSync(work, { recursive: true });
 /** @typedef {{ __perasHeap: { memory(): number } } & Record<string, (x: unknown) => unknown>} Loaded */
 
 /**
- * Builds a source under an option and loads it, the module's memory exposed.
- * @param {string} source @param {string} option @param {string} as
+ * Builds a source and loads it, the module's memory exposed.
+ * @param {string} source @param {string} as
  * @returns {Promise<{ module: Loaded, raw: number, gzip: number }>}
  */
-async function build(source, option, as) {
+async function build(source, as) {
   const out = join(work, as);
   const r = spawnSync(
     perasc,
     ["build", source, "--allocator", "tlsf", "--out", out, "--color", "never"],
-    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_PUTBACK: option } },
+    { encoding: "utf8" },
   );
   if (r.status !== 0) throw new Error(`${as}: ${r.stderr}`);
   const name =
@@ -85,12 +80,10 @@ async function build(source, option, as) {
 let failed = false;
 const frame = join(root, "bench", "frame");
 const data = join(root, "bench", "data");
-/** @type {[string, string, string][]} */
+/** @type {[string, string][]} */
 const versions = [
-  ["t0", "t0", "f3"],
-  ["t0 again", "t0", "f3"],
-  ["t1", "t1", "f3"],
-  ["t2", "t2", "take"],
+  ["t1", "a"],
+  ["t1 again", "b"],
 ];
 
 /** @param {number[]} xs */
@@ -121,7 +114,7 @@ function measure(built, work1) {
   }
   return names.map((name) => {
     const own = wall[name] ?? [];
-    const ratios = own.map((x, i) => x / (wall.t0?.[i] ?? Number.NaN));
+    const ratios = own.map((x, i) => x / (wall.t1?.[i] ?? Number.NaN));
     const b = built[name];
     const total = own.reduce((a, x) => a + x, 0);
     return `| ${name} | ${median(own).toFixed(1)} ms | ${median(ratios).toFixed(3)} (${Math.min(...ratios).toFixed(3)} to ${Math.max(...ratios).toFixed(3)}) | ${((cpu[name] ?? 0) / total).toFixed(2)} | ${String((b?.module.__perasHeap.memory() ?? 0) / 1024)} KiB | ${String(b?.raw)} (${String(b?.gzip)}) |`;
@@ -129,50 +122,9 @@ function measure(built, work1) {
 }
 
 const header = [
-  "| Version | Median | / t0, median (range) | CPU / wall | Memory | Bytes (gzip) |",
+  "| Version | Median | / t1, median (range) | CPU / wall | Memory | Bytes (gzip) |",
   "| --- | --- | --- | --- | --- | --- |",
 ];
-
-/** A TypeScript file as a module. @param {string} file @param {string} as */
-async function transpiled(file, as) {
-  const out = join(work, as);
-  writeFileSync(
-    out,
-    ts.transpileModule(readFileSync(file, "utf8"), {
-      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-    }).outputText,
-  );
-  /** @type {unknown} */
-  const loaded = await import(pathToFileURL(out).href);
-  return /** @type {{ run(n: number): string }} */ (loaded);
-}
-
-// `take`, in both modes, against TypeScript.
-{
-  const dir = join(root, "bench", "putback");
-  const expected = (await transpiled(join(dir, "take.ts"), "take-ts.mjs")).run(23);
-  const managed = join(work, "take.apeiron");
-  writeFileSync(managed, readFileSync(join(dir, "take.peras")));
-  /** @type {[string, string][]} */
-  const builds = [
-    [join(dir, "take.peras"), "take-owned"],
-    [managed, "take-managed"],
-  ];
-  for (const [source, as] of builds) {
-    const out = join(work, as);
-    const r = spawnSync(perasc, ["build", source, "--out", out, "--color", "never"], {
-      encoding: "utf8",
-      env: { ...process.env, PERAS_PROTO_PUTBACK: "t2" },
-    });
-    if (r.status !== 0) throw new Error(`${as}: ${r.stderr}`);
-    /** @type {unknown} */
-    const loaded = await import(pathToFileURL(join(out, "take.js")).href);
-    if (/** @type {{ run(n: number): string }} */ (loaded).run(23) !== expected) {
-      console.error(`take, ${as}: not TypeScript's text`);
-      failed = true;
-    }
-  }
-}
 
 // A3.
 const tsOut = join(work, "particles.mjs");
@@ -188,9 +140,8 @@ const reference = /** @type {{ run(n: number): string }} */ (referenceModule);
 const want = reference.run(FRAMES);
 /** @type {Record<string, { module: Loaded, raw: number, gzip: number }>} */
 const a3 = {};
-for (const [name, option, source] of versions) {
-  const file = source === "f3" ? "particles-f3.peras" : "particles-take.peras";
-  a3[name] = await build(join(frame, file), option, `a3-${name.replace(" ", "-")}`);
+for (const [name, as] of versions) {
+  a3[name] = await build(join(frame, "particles-f3.peras"), `a3-${as}`);
   const run = a3[name].module.run;
   if (run === undefined || run(FRAMES) !== want || run(FRAMES) !== want) {
     console.error(`A3, ${name}: not TypeScript's frame`);
@@ -212,20 +163,19 @@ const canonical = (summary) =>
 /** @type {Record<string, { module: Loaded, raw: number, gzip: number }>} */
 const dash = {};
 let summary = "";
-for (const [name, option, source] of versions) {
-  const file = source === "f3" ? "dashboard.peras" : "dashboard-take.peras";
-  dash[name] = await build(join(data, file), option, `dash-${name.replace(" ", "-")}`);
+for (const [name, as] of versions) {
+  dash[name] = await build(join(data, "dashboard.peras"), `dash-${as}`);
   const got = canonical(dash[name].module.summarize?.(text));
-  if (name === "t0") summary = got;
+  if (name === "t1") summary = got;
   if (got !== summary) {
-    console.error(`dashboard, ${name}: not t0's summary`);
+    console.error(`dashboard, ${name}: not the first build's summary`);
     failed = true;
   }
 }
 const dashRows = measure(dash, (m) => m.summarize?.(text));
 
 const lines = [
-  "# 0050: measured",
+  "# 0050: measured today",
   "",
   `Generated by \`node scripts/bench-putback.mjs\`. ${cpus()[0]?.model ?? ""}, ${String(cpus().length)} cores; Node ${process.version}; ${String(ROUNDS)} rounds in one process, the order alternating; production builds.`,
   "",
@@ -234,7 +184,7 @@ const lines = [
   ...header,
   ...a3Rows,
   "",
-  `## The dashboard, ${ROWS.toLocaleString("en-US")} rows, every version t0's summary`,
+  `## The dashboard, ${ROWS.toLocaleString("en-US")} rows, both builds the same summary`,
   "",
   ...header,
   ...dashRows,
@@ -243,5 +193,5 @@ console.log(lines.join("\n"));
 if (failed) process.exit(1);
 if (!check) {
   mkdirSync(join(root, "bench", "putback"), { recursive: true });
-  writeFileSync(join(root, "bench", "putback", "RESULTS.md"), `${lines.join("\n")}\n`);
+  writeFileSync(join(root, "bench", "putback", "CURRENT.md"), `${lines.join("\n")}\n`);
 }

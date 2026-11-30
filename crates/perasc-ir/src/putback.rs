@@ -1,4 +1,4 @@
-//! A value taken from a map and put back (decision 0050, option t1): in
+//! A value taken from a map and put back (decision 0050, t1, chosen): in
 //! `let v = m.get(k).unwrapOr(d); …; m.set(k, w);`, the value the `get` finds
 //! is taken rather than copied, and the `set` of the same key, which would
 //! have released it, gives the entry it found instead.
@@ -34,17 +34,9 @@
 
 use crate::{BufOp, Expr, ExprKind, LocalId, RuntimeFn, Stmt, Ty};
 
-/// Whether decision 0050's t1 is built: `PERAS_PROTO_PUTBACK=t1`, for the
-/// measure only while the decision is open.
-fn on() -> bool {
-    perasc_check::proto_putback() == "t1"
-}
-
 /// Takes and puts back every value it can in a function's body.
 pub(crate) fn put_back(function: &mut crate::Function) {
-    if on() {
-        rewrite(&mut function.body);
-    }
+    rewrite(&mut function.body);
 }
 
 fn rewrite(stmts: &mut [Stmt]) {

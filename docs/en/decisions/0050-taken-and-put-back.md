@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0050-taken-and-put-back.md](../../fr/decisions/0050-taken-and-put-back.md)._
 
-_Status: protocol registered on 2026-11-30, before any prototype, as the rule of the project asks, after its floor was measured (finding M041) by removal from Peras (finding M046). Asked by the owner on 2026-11-30: the copies a later read never sees, finding F125, the next decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: t1 chosen by the owner on 2026-11-30; protocol registered on 2026-11-30, before any prototype, as the rule of the project asks, after its floor was measured (finding M041) by removal from Peras (finding M046). Asked by the owner on 2026-11-30: the copies a later read never sees, finding F125, the next decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -81,3 +81,7 @@ At commit `74a8bff`, every check passed first; `node scripts/bench-putback.mjs`,
 **t1.** It meets every criterion: A3 at 0.705 of t0's time, the A/A control at 0.985; the dashboard at 0.940, inside its noise; P2, the garden and every kernel built identical; each module larger measured faster; the compiler within 1.05 when measured again; every result the same, the differential test passed and failed when broken.
 
 **t2 is not kept**: slower than t0 on both programs (1.207 and 1.128) and larger in memory on A3, as a removed entry is not reused, and it asks a user to learn a method. If the owner chooses t1, t2's method, its runtime function and its programs leave the compiler, their code kept in git at `74a8bff`; `PERAS_PROTO_PUTBACK` goes, t1 becoming what every build does.
+
+### Decision, 2026-11-30
+
+**t1**, chosen by the owner. The pass is what every build does; `PERAS_PROTO_PUTBACK` is gone. t2, its method, `map_forget_at` and its programs left the compiler, their code kept in git at `557fe57`; `scripts/bench-putback.mjs` now times A3 and the dashboard as built, each against an A/A control, `bench/putback/RESULTS.md` keeping the three options as measured. Finding F125 is fixed for a map; finding M047 records the trap the differential test caught.
