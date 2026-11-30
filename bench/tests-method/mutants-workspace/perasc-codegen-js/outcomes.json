@@ -1,0 +1,1043 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 26.572520333,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-js@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.603826624,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-js@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:131:21: replace || with && in generate",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "generate",
+            "return_type": "-> Result<String, Vec<Diagnostic>>",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 131,
+              "column": 21
+            },
+            "end": {
+              "line": 131,
+              "column": 23
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_131_col_21.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_131_col_21.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 300.670072166,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 405.842620497,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:85:63: replace <= with > in Options::locate",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Options::locate",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 81,
+                "column": 5
+              },
+              "end": {
+                "line": 88,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 85,
+              "column": 63
+            },
+            "end": {
+              "line": 85,
+              "column": 65
+            }
+          },
+          "replacement": ">",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_85_col_63.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_85_col_63.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 293.764375894,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 424.784965046,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:130:56: replace == with != in generate",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "generate",
+            "return_type": "-> Result<String, Vec<Diagnostic>>",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 130,
+              "column": 56
+            },
+            "end": {
+              "line": 130,
+              "column": 58
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_130_col_56.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_130_col_56.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 301.767625,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 421.028445907,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:137:29: delete ! in generate",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "generate",
+            "return_type": "-> Result<String, Vec<Diagnostic>>",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 137,
+              "column": 29
+            },
+            "end": {
+              "line": 137,
+              "column": 30
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_137_col_29.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_137_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 23.113382964,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 337.181847236,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:418:13: delete field args from struct Function expression in Module<'a>::function",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::function",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 416,
+                "column": 5
+              },
+              "end": {
+                "line": 444,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 418,
+              "column": 13
+            },
+            "end": {
+              "line": 418,
+              "column": 18
+            }
+          },
+          "replacement": "",
+          "genre": "StructField"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_418_col_13.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_418_col_13.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.95797593,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:131:61: replace == with != in generate",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "generate",
+            "return_type": "-> Result<String, Vec<Diagnostic>>",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 131,
+              "column": 61
+            },
+            "end": {
+              "line": 131,
+              "column": 63
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_131_col_61.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_131_col_61.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 16.899186234,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 358.670189678,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:349:37: replace match guard id.0 >= decls.len() with false in Module<'a>::items",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::items",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 315,
+                "column": 5
+              },
+              "end": {
+                "line": 391,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 349,
+              "column": 37
+            },
+            "end": {
+              "line": 349,
+              "column": 56
+            }
+          },
+          "replacement": "false",
+          "genre": "MatchArmGuard"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_349_col_37.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_349_col_37.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 24.968326232,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 344.813046662,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:419:13: delete field depth from struct Function expression in Module<'a>::function",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::function",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 416,
+                "column": 5
+              },
+              "end": {
+                "line": 444,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 419,
+              "column": 13
+            },
+            "end": {
+              "line": 419,
+              "column": 22
+            }
+          },
+          "replacement": "",
+          "genre": "StructField"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_419_col_13.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_419_col_13.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 14.879989991,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 274.072923521,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:428:39: replace && with || in Module<'a>::function",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::function",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 416,
+                "column": 5
+              },
+              "end": {
+                "line": 444,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 428,
+              "column": 39
+            },
+            "end": {
+              "line": 428,
+              "column": 41
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_428_col_39.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_428_col_39.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 19.931003292,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 294.168552196,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:474:32: replace -= with += in Module<'a>::stmts",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::stmts",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 451,
+                "column": 5
+              },
+              "end": {
+                "line": 482,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 474,
+              "column": 32
+            },
+            "end": {
+              "line": 474,
+              "column": 34
+            }
+          },
+          "replacement": "+=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_474_col_32.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_474_col_32.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 18.438387338,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 294.96229573,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:474:32: replace -= with /= in Module<'a>::stmts",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::stmts",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 451,
+                "column": 5
+              },
+              "end": {
+                "line": 482,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 474,
+              "column": 32
+            },
+            "end": {
+              "line": 474,
+              "column": 34
+            }
+          },
+          "replacement": "/=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_474_col_32_001.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_474_col_32_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 16.35705265,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 293.833393454,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:478:32: replace -= with += in Module<'a>::stmts",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::stmts",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 451,
+                "column": 5
+              },
+              "end": {
+                "line": 482,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 478,
+              "column": 32
+            },
+            "end": {
+              "line": 478,
+              "column": 34
+            }
+          },
+          "replacement": "+=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_478_col_32.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_478_col_32.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 16.485950375,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 269.01708144,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:478:32: replace -= with /= in Module<'a>::stmts",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::stmts",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 451,
+                "column": 5
+              },
+              "end": {
+                "line": 482,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 478,
+              "column": 32
+            },
+            "end": {
+              "line": 478,
+              "column": 34
+            }
+          },
+          "replacement": "/=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_478_col_32_001.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_478_col_32_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 16.04417651,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 272.017740917,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:543:28: replace -= with += in Module<'a>::apart",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::apart",
+            "return_type": "-> (T, Vec<String>)",
+            "span": {
+              "start": {
+                "line": 537,
+                "column": 5
+              },
+              "end": {
+                "line": 546,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 543,
+              "column": 28
+            },
+            "end": {
+              "line": 543,
+              "column": 30
+            }
+          },
+          "replacement": "+=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_543_col_28.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_543_col_28.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 11.792347895,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 241.582057452,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:543:28: replace -= with /= in Module<'a>::apart",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::apart",
+            "return_type": "-> (T, Vec<String>)",
+            "span": {
+              "start": {
+                "line": 537,
+                "column": 5
+              },
+              "end": {
+                "line": 546,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 543,
+              "column": 28
+            },
+            "end": {
+              "line": 543,
+              "column": 30
+            }
+          },
+          "replacement": "/=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_543_col_28_001.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_543_col_28_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 21.565857652,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 227.962349961,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-js/src/lib.rs:461:16: delete ! in Module<'a>::stmts",
+          "package": "perasc-codegen-js",
+          "file": "crates/perasc-codegen-js/src/lib.rs",
+          "function": {
+            "function_name": "Module<'a>::stmts",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 451,
+                "column": 5
+              },
+              "end": {
+                "line": 482,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 461,
+              "column": 16
+            },
+            "end": {
+              "line": 461,
+              "column": 17
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "Timeout",
+      "log_path": "log/crates__perasc-codegen-js__src__lib.rs_line_461_col_16.log",
+      "diff_path": "diff/crates__perasc-codegen-js__src__lib.rs_line_461_col_16.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 23.884042965,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1200.022738233,
+          "process_status": "Timeout",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 16,
+  "missed": 14,
+  "caught": 0,
+  "timeout": 1,
+  "unviable": 1,
+  "success": 0,
+  "start_time": "2026-11-30T21:30:16.531739148Z",
+  "end_time": "2026-11-30T22:10:14.070969065Z",
+  "cargo_mutants_version": "27.1.0"
+}
