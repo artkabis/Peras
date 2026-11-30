@@ -1,0 +1,4937 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 16.624358999000002,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.152729108,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:27:5: replace val_type -> Option<ValType> with None",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "val_type",
+            "return_type": "-> Option<ValType>",
+            "span": {
+              "start": {
+                "line": 25,
+                "column": 1
+              },
+              "end": {
+                "line": 35,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 27,
+              "column": 5
+            },
+            "end": {
+              "line": 34,
+              "column": 6
+            }
+          },
+          "replacement": "None",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_27_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_27_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.469484305,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:27:5: replace val_type -> Option<ValType> with Some(Default::default())",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "val_type",
+            "return_type": "-> Option<ValType>",
+            "span": {
+              "start": {
+                "line": 25,
+                "column": 1
+              },
+              "end": {
+                "line": 35,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 27,
+              "column": 5
+            },
+            "end": {
+              "line": 34,
+              "column": 6
+            }
+          },
+          "replacement": "Some(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_27_col_5_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_27_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.405969165,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:100:9: replace Host<'_>::indirect_type -> u32 with 0",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::indirect_type",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 97,
+                "column": 5
+              },
+              "end": {
+                "line": 111,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 100,
+              "column": 9
+            },
+            "end": {
+              "line": 110,
+              "column": 67
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_100_col_9.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_100_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.353956513,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:100:9: replace Host<'_>::indirect_type -> u32 with 1",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::indirect_type",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 97,
+                "column": 5
+              },
+              "end": {
+                "line": 111,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 100,
+              "column": 9
+            },
+            "end": {
+              "line": 110,
+              "column": 67
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_100_col_9_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_100_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.355478627,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:108:45: replace && with || in Host<'_>::indirect_type",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::indirect_type",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 97,
+                "column": 5
+              },
+              "end": {
+                "line": 111,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 108,
+              "column": 45
+            },
+            "end": {
+              "line": 108,
+              "column": 47
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_108_col_45.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_108_col_45.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.063237874,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.251984772,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:110:29: replace + with - in Host<'_>::indirect_type",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::indirect_type",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 97,
+                "column": 5
+              },
+              "end": {
+                "line": 111,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 110,
+              "column": 29
+            },
+            "end": {
+              "line": 110,
+              "column": 30
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_110_col_29.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_110_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.62245299,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.251922766,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:110:29: replace + with * in Host<'_>::indirect_type",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::indirect_type",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 97,
+                "column": 5
+              },
+              "end": {
+                "line": 111,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 110,
+              "column": 29
+            },
+            "end": {
+              "line": 110,
+              "column": 30
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_110_col_29_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_110_col_29_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.676363494,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.412168598,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:115:9: replace Host<'_>::table_position -> i32 with 0",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::table_position",
+            "return_type": "-> i32",
+            "span": {
+              "start": {
+                "line": 113,
+                "column": 5
+              },
+              "end": {
+                "line": 120,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 115,
+              "column": 9
+            },
+            "end": {
+              "line": 119,
+              "column": 26
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_115_col_9.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_115_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.662882606,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:115:9: replace Host<'_>::table_position -> i32 with 1",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::table_position",
+            "return_type": "-> i32",
+            "span": {
+              "start": {
+                "line": 113,
+                "column": 5
+              },
+              "end": {
+                "line": 120,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 115,
+              "column": 9
+            },
+            "end": {
+              "line": 119,
+              "column": 26
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_115_col_9_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_115_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.66272321,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:115:9: replace Host<'_>::table_position -> i32 with -1",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::table_position",
+            "return_type": "-> i32",
+            "span": {
+              "start": {
+                "line": 113,
+                "column": 5
+              },
+              "end": {
+                "line": 120,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 115,
+              "column": 9
+            },
+            "end": {
+              "line": 119,
+              "column": 26
+            }
+          },
+          "replacement": "-1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_115_col_9_002.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_115_col_9_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.55633504,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:117:30: replace == with != in Host<'_>::table_position",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::table_position",
+            "return_type": "-> i32",
+            "span": {
+              "start": {
+                "line": 113,
+                "column": 5
+              },
+              "end": {
+                "line": 120,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 117,
+              "column": 30
+            },
+            "end": {
+              "line": 117,
+              "column": 32
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_117_col_30.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_117_col_30.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.269712184,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.301521247,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:123:9: replace Host<'_>::index -> u32 with 0",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::index",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 122,
+                "column": 5
+              },
+              "end": {
+                "line": 125,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 123,
+              "column": 9
+            },
+            "end": {
+              "line": 124,
+              "column": 58
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_123_col_9.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_123_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.708000091,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:123:9: replace Host<'_>::index -> u32 with 1",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::index",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 122,
+                "column": 5
+              },
+              "end": {
+                "line": 125,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 123,
+              "column": 9
+            },
+            "end": {
+              "line": 124,
+              "column": 58
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_123_col_9_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_123_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.608389473,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:123:57: replace == with != in Host<'_>::index",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::index",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 122,
+                "column": 5
+              },
+              "end": {
+                "line": 125,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 123,
+              "column": 57
+            },
+            "end": {
+              "line": 123,
+              "column": 59
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_123_col_57.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_123_col_57.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.318932587,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.252951175,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:124:20: replace + with - in Host<'_>::index",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::index",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 122,
+                "column": 5
+              },
+              "end": {
+                "line": 125,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 124,
+              "column": 20
+            },
+            "end": {
+              "line": 124,
+              "column": 21
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_124_col_20.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_124_col_20.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.368191262,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.252947964,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:124:20: replace + with * in Host<'_>::index",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::index",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 122,
+                "column": 5
+              },
+              "end": {
+                "line": 125,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 124,
+              "column": 20
+            },
+            "end": {
+              "line": 124,
+              "column": 21
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_124_col_20_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_124_col_20_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.311401408,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.253906775,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:129:9: replace Host<'_>::runtime_index -> u32 with 0",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::runtime_index",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 127,
+                "column": 5
+              },
+              "end": {
+                "line": 131,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 129,
+              "column": 9
+            },
+            "end": {
+              "line": 130,
+              "column": 61
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_129_col_9.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_129_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.721980512,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:129:9: replace Host<'_>::runtime_index -> u32 with 1",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::runtime_index",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 127,
+                "column": 5
+              },
+              "end": {
+                "line": 131,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 129,
+              "column": 9
+            },
+            "end": {
+              "line": 130,
+              "column": 61
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_129_col_9_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_129_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.505454679,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:129:60: replace == with != in Host<'_>::runtime_index",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::runtime_index",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 127,
+                "column": 5
+              },
+              "end": {
+                "line": 131,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 129,
+              "column": 60
+            },
+            "end": {
+              "line": 129,
+              "column": 62
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_129_col_60.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_129_col_60.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.123741921,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.257049238,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:130:23: replace + with - in Host<'_>::runtime_index",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::runtime_index",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 127,
+                "column": 5
+              },
+              "end": {
+                "line": 131,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 130,
+              "column": 23
+            },
+            "end": {
+              "line": 130,
+              "column": 24
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_130_col_23.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_130_col_23.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.217272589,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.255355111,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:130:23: replace + with * in Host<'_>::runtime_index",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::runtime_index",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 127,
+                "column": 5
+              },
+              "end": {
+                "line": 131,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 130,
+              "column": 23
+            },
+            "end": {
+              "line": 130,
+              "column": 24
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_130_col_23_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_130_col_23_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.819495001,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.205645289,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:149:5: replace compile -> Vec<u8> with vec![]",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile",
+            "return_type": "-> Vec<u8>",
+            "span": {
+              "start": {
+                "line": 146,
+                "column": 1
+              },
+              "end": {
+                "line": 150,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 149,
+              "column": 5
+            },
+            "end": {
+              "line": 149,
+              "column": 32
+            }
+          },
+          "replacement": "vec![]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_149_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_149_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.502024181,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:149:5: replace compile -> Vec<u8> with vec![0]",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile",
+            "return_type": "-> Vec<u8>",
+            "span": {
+              "start": {
+                "line": 146,
+                "column": 1
+              },
+              "end": {
+                "line": 150,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 149,
+              "column": 5
+            },
+            "end": {
+              "line": 149,
+              "column": 32
+            }
+          },
+          "replacement": "vec![0]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_149_col_5_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_149_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.014071624,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:149:5: replace compile -> Vec<u8> with vec![1]",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile",
+            "return_type": "-> Vec<u8>",
+            "span": {
+              "start": {
+                "line": 146,
+                "column": 1
+              },
+              "end": {
+                "line": 150,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 149,
+              "column": 5
+            },
+            "end": {
+              "line": 149,
+              "column": 32
+            }
+          },
+          "replacement": "vec![1]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_149_col_5_002.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_149_col_5_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.357263416,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:155:5: replace compile_module -> Compiled with Default::default()",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_module",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 152,
+                "column": 1
+              },
+              "end": {
+                "line": 156,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 155,
+              "column": 5
+            },
+            "end": {
+              "line": 155,
+              "column": 30
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_155_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_155_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.456804191,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:176:5: replace heap_imports_into -> u32 with 0",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "heap_imports_into",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 167,
+                "column": 1
+              },
+              "end": {
+                "line": 234,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 176,
+              "column": 5
+            },
+            "end": {
+              "line": 233,
+              "column": 47
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_176_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_176_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.612606325,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:176:5: replace heap_imports_into -> u32 with 1",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "heap_imports_into",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 167,
+                "column": 1
+              },
+              "end": {
+                "line": 234,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 176,
+              "column": 5
+            },
+            "end": {
+              "line": 233,
+              "column": 47
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_176_col_5_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_176_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.557303118,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:108:35: replace == with != in Host<'_>::indirect_type",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::indirect_type",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 97,
+                "column": 5
+              },
+              "end": {
+                "line": 111,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 108,
+              "column": 35
+            },
+            "end": {
+              "line": 108,
+              "column": 37
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_108_col_35.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_108_col_35.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 32.85005716,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.204933853,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:204:68: replace == with != in heap_imports_into",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "heap_imports_into",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 167,
+                "column": 1
+              },
+              "end": {
+                "line": 234,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 204,
+              "column": 68
+            },
+            "end": {
+              "line": 204,
+              "column": 70
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_204_col_68.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_204_col_68.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.113529943,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151768824,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:208:28: replace - with + in heap_imports_into",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "heap_imports_into",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 167,
+                "column": 1
+              },
+              "end": {
+                "line": 234,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 208,
+              "column": 28
+            },
+            "end": {
+              "line": 208,
+              "column": 29
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_208_col_28.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_208_col_28.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.062139403,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.154760027,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:208:28: replace - with / in heap_imports_into",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "heap_imports_into",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 167,
+                "column": 1
+              },
+              "end": {
+                "line": 234,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 208,
+              "column": 28
+            },
+            "end": {
+              "line": 208,
+              "column": 29
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_208_col_28_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_208_col_28_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.871465884,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151283615,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:245:5: replace math_imports_into with ()",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "math_imports_into",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 236,
+                "column": 1
+              },
+              "end": {
+                "line": 253,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 245,
+              "column": 5
+            },
+            "end": {
+              "line": 252,
+              "column": 6
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_245_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_245_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.511752643,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:108:61: replace == with != in Host<'_>::indirect_type",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "Host<'_>::indirect_type",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 97,
+                "column": 5
+              },
+              "end": {
+                "line": 111,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 108,
+              "column": 61
+            },
+            "end": {
+              "line": 108,
+              "column": 63
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_108_col_61.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_108_col_61.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.624741752,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.20498536,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:250:24: replace + with * in math_imports_into",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "math_imports_into",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 236,
+                "column": 1
+              },
+              "end": {
+                "line": 253,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 250,
+              "column": 24
+            },
+            "end": {
+              "line": 250,
+              "column": 25
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_250_col_24_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_250_col_24_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.971408386,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.158103593,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:264:5: replace compile_for -> Compiled with Default::default()",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_for",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 255,
+                "column": 1
+              },
+              "end": {
+                "line": 265,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 264,
+              "column": 5
+            },
+            "end": {
+              "line": 264,
+              "column": 38
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_264_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_264_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253298124,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:250:24: replace + with - in math_imports_into",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "math_imports_into",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 236,
+                "column": 1
+              },
+              "end": {
+                "line": 253,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 250,
+              "column": 24
+            },
+            "end": {
+              "line": 250,
+              "column": 25
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_250_col_24.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_250_col_24.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.132522743,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.204156425,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:276:5: replace dispatchers_into -> Vec<Option<u32>> with vec![]",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "dispatchers_into",
+            "return_type": "-> Vec<Option<u32>>",
+            "span": {
+              "start": {
+                "line": 267,
+                "column": 1
+              },
+              "end": {
+                "line": 295,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 276,
+              "column": 5
+            },
+            "end": {
+              "line": 294,
+              "column": 13
+            }
+          },
+          "replacement": "vec![]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_276_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_276_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.452189977,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:276:5: replace dispatchers_into -> Vec<Option<u32>> with vec![None]",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "dispatchers_into",
+            "return_type": "-> Vec<Option<u32>>",
+            "span": {
+              "start": {
+                "line": 267,
+                "column": 1
+              },
+              "end": {
+                "line": 295,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 276,
+              "column": 5
+            },
+            "end": {
+              "line": 294,
+              "column": 13
+            }
+          },
+          "replacement": "vec![None]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_276_col_5_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_276_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.456998338,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:276:5: replace dispatchers_into -> Vec<Option<u32>> with vec![Some(0)]",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "dispatchers_into",
+            "return_type": "-> Vec<Option<u32>>",
+            "span": {
+              "start": {
+                "line": 267,
+                "column": 1
+              },
+              "end": {
+                "line": 295,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 276,
+              "column": 5
+            },
+            "end": {
+              "line": 294,
+              "column": 13
+            }
+          },
+          "replacement": "vec![Some(0)]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_276_col_5_002.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_276_col_5_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.457368814,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:276:5: replace dispatchers_into -> Vec<Option<u32>> with vec![Some(1)]",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "dispatchers_into",
+            "return_type": "-> Vec<Option<u32>>",
+            "span": {
+              "start": {
+                "line": 267,
+                "column": 1
+              },
+              "end": {
+                "line": 295,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 276,
+              "column": 5
+            },
+            "end": {
+              "line": 294,
+              "column": 13
+            }
+          },
+          "replacement": "vec![Some(1)]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_276_col_5_003.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_276_col_5_003.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.407000412,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:288:45: replace + with * in dispatchers_into",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "dispatchers_into",
+            "return_type": "-> Vec<Option<u32>>",
+            "span": {
+              "start": {
+                "line": 267,
+                "column": 1
+              },
+              "end": {
+                "line": 295,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 288,
+              "column": 45
+            },
+            "end": {
+              "line": 288,
+              "column": 46
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_288_col_45_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_288_col_45_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.108206547,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151481172,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:288:45: replace + with - in dispatchers_into",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "dispatchers_into",
+            "return_type": "-> Vec<Option<u32>>",
+            "span": {
+              "start": {
+                "line": 267,
+                "column": 1
+              },
+              "end": {
+                "line": 295,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 288,
+              "column": 45
+            },
+            "end": {
+              "line": 288,
+              "column": 46
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_288_col_45.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_288_col_45.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.114743521,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.201801672,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:291:39: replace + with - in dispatchers_into",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "dispatchers_into",
+            "return_type": "-> Vec<Option<u32>>",
+            "span": {
+              "start": {
+                "line": 267,
+                "column": 1
+              },
+              "end": {
+                "line": 295,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 291,
+              "column": 39
+            },
+            "end": {
+              "line": 291,
+              "column": 40
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_291_col_39.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_291_col_39.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.016169529,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151424435,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:300:5: replace jobs -> Vec<u32> with vec![]",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "jobs",
+            "return_type": "-> Vec<u32>",
+            "span": {
+              "start": {
+                "line": 297,
+                "column": 1
+              },
+              "end": {
+                "line": 307,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 300,
+              "column": 5
+            },
+            "end": {
+              "line": 306,
+              "column": 19
+            }
+          },
+          "replacement": "vec![]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_300_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_300_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.458467995,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:300:5: replace jobs -> Vec<u32> with vec![0]",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "jobs",
+            "return_type": "-> Vec<u32>",
+            "span": {
+              "start": {
+                "line": 297,
+                "column": 1
+              },
+              "end": {
+                "line": 307,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 300,
+              "column": 5
+            },
+            "end": {
+              "line": 306,
+              "column": 19
+            }
+          },
+          "replacement": "vec![0]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_300_col_5_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_300_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.516004202,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:300:5: replace jobs -> Vec<u32> with vec![1]",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "jobs",
+            "return_type": "-> Vec<u32>",
+            "span": {
+              "start": {
+                "line": 297,
+                "column": 1
+              },
+              "end": {
+                "line": 307,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 300,
+              "column": 5
+            },
+            "end": {
+              "line": 306,
+              "column": 19
+            }
+          },
+          "replacement": "vec![1]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_300_col_5_002.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_300_col_5_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.410488769,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:314:5: replace data_section -> Option<(u32, DataSection)> with None",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 314,
+              "column": 5
+            },
+            "end": {
+              "line": 364,
+              "column": 24
+            }
+          },
+          "replacement": "None",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_314_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_314_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.356678097,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:291:39: replace + with * in dispatchers_into",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "dispatchers_into",
+            "return_type": "-> Vec<Option<u32>>",
+            "span": {
+              "start": {
+                "line": 267,
+                "column": 1
+              },
+              "end": {
+                "line": 295,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 291,
+              "column": 39
+            },
+            "end": {
+              "line": 291,
+              "column": 40
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_291_col_39_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_291_col_39_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.963461064,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.153649638,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:314:5: replace data_section -> Option<(u32, DataSection)> with Some((0, Default::default()))",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 314,
+              "column": 5
+            },
+            "end": {
+              "line": 364,
+              "column": 24
+            }
+          },
+          "replacement": "Some((0, Default::default()))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_314_col_5_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_314_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.351963132,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:314:5: replace data_section -> Option<(u32, DataSection)> with Some((1, Default::default()))",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 314,
+              "column": 5
+            },
+            "end": {
+              "line": 364,
+              "column": 24
+            }
+          },
+          "replacement": "Some((1, Default::default()))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_314_col_5_002.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_314_col_5_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.4061749,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:321:65: replace + with - in data_section",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 321,
+              "column": 65
+            },
+            "end": {
+              "line": 321,
+              "column": 66
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_321_col_65.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_321_col_65.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.112889318,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151574988,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:321:65: replace + with * in data_section",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 321,
+              "column": 65
+            },
+            "end": {
+              "line": 321,
+              "column": 66
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_321_col_65_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_321_col_65_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.062590493,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151687745,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:321:49: replace + with - in data_section",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 321,
+              "column": 49
+            },
+            "end": {
+              "line": 321,
+              "column": 50
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_321_col_49.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_321_col_49.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.968546972,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.152675631,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:321:49: replace + with * in data_section",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 321,
+              "column": 49
+            },
+            "end": {
+              "line": 321,
+              "column": 50
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_321_col_49_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_321_col_49_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.058093387,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.158228068,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:322:14: replace == with != in data_section",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 322,
+              "column": 14
+            },
+            "end": {
+              "line": 322,
+              "column": 16
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_322_col_14.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_322_col_14.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.063049611,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151349647,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:337:35: replace + with - in data_section",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 337,
+              "column": 35
+            },
+            "end": {
+              "line": 337,
+              "column": 36
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_337_col_35.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_337_col_35.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.126097525,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.201856877,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:337:43: replace | with & in data_section",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 337,
+              "column": 43
+            },
+            "end": {
+              "line": 337,
+              "column": 44
+            }
+          },
+          "replacement": "&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_337_col_43.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_337_col_43.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.961205008,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.202121476,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:337:35: replace + with * in data_section",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 337,
+              "column": 35
+            },
+            "end": {
+              "line": 337,
+              "column": 36
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_337_col_35_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_337_col_35_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.060366935,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.202738355,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:337:43: replace | with ^ in data_section",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 337,
+              "column": 43
+            },
+            "end": {
+              "line": 337,
+              "column": 44
+            }
+          },
+          "replacement": "^",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_337_col_43_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_337_col_43_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.012943578,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.153142447,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:369:5: replace globals_section -> GlobalSection with Default::default()",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "globals_section",
+            "return_type": "-> GlobalSection",
+            "span": {
+              "start": {
+                "line": 367,
+                "column": 1
+              },
+              "end": {
+                "line": 391,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 369,
+              "column": 5
+            },
+            "end": {
+              "line": 390,
+              "column": 12
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_369_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_369_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.508531562,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:400:5: replace compile_with -> Compiled with Default::default()",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 400,
+              "column": 5
+            },
+            "end": {
+              "line": 505,
+              "column": 6
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_400_col_5.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_400_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.55412623,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:351:56: replace == with != in data_section",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "data_section",
+            "return_type": "-> Option<(u32, DataSection)>",
+            "span": {
+              "start": {
+                "line": 309,
+                "column": 1
+              },
+              "end": {
+                "line": 365,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 351,
+              "column": 56
+            },
+            "end": {
+              "line": 351,
+              "column": 58
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_351_col_56.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_351_col_56.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.163787975,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.15156252,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:406:27: replace && with || in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 406,
+              "column": 27
+            },
+            "end": {
+              "line": 406,
+              "column": 29
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_406_col_27.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_406_col_27.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.1065049,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.206656134,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:411:23: replace + with - in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 411,
+              "column": 23
+            },
+            "end": {
+              "line": 411,
+              "column": 24
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_411_col_23.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_411_col_23.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.060193734,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.201384252,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:411:23: replace + with * in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 411,
+              "column": 23
+            },
+            "end": {
+              "line": 411,
+              "column": 24
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_411_col_23_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_411_col_23_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.065841317,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.15769622,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:417:46: replace + with - in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 417,
+              "column": 46
+            },
+            "end": {
+              "line": 417,
+              "column": 47
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_417_col_46.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_417_col_46.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.063567005,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.204486285,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:417:46: replace + with * in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 417,
+              "column": 46
+            },
+            "end": {
+              "line": 417,
+              "column": 47
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_417_col_46_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_417_col_46_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.058496532,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.155419248,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:417:31: replace + with - in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 417,
+              "column": 31
+            },
+            "end": {
+              "line": 417,
+              "column": 32
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_417_col_31.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_417_col_31.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.016231521,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151679469,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:417:31: replace + with * in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 417,
+              "column": 31
+            },
+            "end": {
+              "line": 417,
+              "column": 32
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_417_col_31_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_417_col_31_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.01547733,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.254004892,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:423:8: delete ! in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 423,
+              "column": 8
+            },
+            "end": {
+              "line": 423,
+              "column": 9
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_423_col_8.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_423_col_8.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.164817445,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.205243531,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:426:32: replace + with - in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 426,
+              "column": 32
+            },
+            "end": {
+              "line": 426,
+              "column": 33
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_426_col_32.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_426_col_32.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.909765982,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.15556309,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:426:32: replace + with * in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 426,
+              "column": 32
+            },
+            "end": {
+              "line": 426,
+              "column": 33
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_426_col_32_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_426_col_32_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.116045456,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.201857623,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:431:34: replace + with - in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 431,
+              "column": 34
+            },
+            "end": {
+              "line": 431,
+              "column": 35
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_431_col_34.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_431_col_34.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.058641811,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151506371,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:431:34: replace + with * in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 431,
+              "column": 34
+            },
+            "end": {
+              "line": 431,
+              "column": 35
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_431_col_34_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_431_col_34_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.957623123,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151556403,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:433:33: replace + with * in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 433,
+              "column": 33
+            },
+            "end": {
+              "line": 433,
+              "column": 34
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_433_col_33_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_433_col_33_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.9596836,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151333234,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:433:33: replace + with - in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 433,
+              "column": 33
+            },
+            "end": {
+              "line": 433,
+              "column": 34
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_433_col_33.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_433_col_33.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.118261052,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.156063468,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:443:37: replace + with - in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 443,
+              "column": 37
+            },
+            "end": {
+              "line": 443,
+              "column": 38
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_443_col_37.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_443_col_37.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.05960662,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.20430517,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:443:37: replace + with * in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 443,
+              "column": 37
+            },
+            "end": {
+              "line": 443,
+              "column": 38
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_443_col_37_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_443_col_37_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.005493425,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151540729,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:450:30: replace + with - in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 450,
+              "column": 30
+            },
+            "end": {
+              "line": 450,
+              "column": 31
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_450_col_30.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_450_col_30.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.965341801,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.201568583,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:450:30: replace + with * in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 450,
+              "column": 30
+            },
+            "end": {
+              "line": 450,
+              "column": 31
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_450_col_30_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_450_col_30_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.058556996,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.210667938,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:454:37: replace + with - in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 454,
+              "column": 37
+            },
+            "end": {
+              "line": 454,
+              "column": 38
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_454_col_37.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_454_col_37.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.858085538,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.151860672,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-codegen-wasm/src/lib.rs:454:37: replace + with * in compile_with",
+          "package": "perasc-codegen-wasm",
+          "file": "crates/perasc-codegen-wasm/src/lib.rs",
+          "function": {
+            "function_name": "compile_with",
+            "return_type": "-> Compiled",
+            "span": {
+              "start": {
+                "line": 393,
+                "column": 1
+              },
+              "end": {
+                "line": 506,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 454,
+              "column": 37
+            },
+            "end": {
+              "line": 454,
+              "column": 38
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__perasc-codegen-wasm__src__lib.rs_line_454_col_37_001.log",
+      "diff_path": "diff/crates__perasc-codegen-wasm__src__lib.rs_line_454_col_37_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.87286136,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.202298179,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-codegen-wasm@0.0.1"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 82,
+  "missed": 48,
+  "caught": 3,
+  "timeout": 0,
+  "unviable": 31,
+  "success": 0,
+  "start_time": "2026-11-30T19:57:56.786709584Z",
+  "end_time": "2026-11-30T19:59:15.332139832Z",
+  "cargo_mutants_version": "27.1.0"
+}

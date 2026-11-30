@@ -1,0 +1,1260 @@
+{
+  "data": [
+    {
+      "files": [
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/browser.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 15, "covered": 14, "percent": 93.33333333333333 },
+            "instantiations": { "count": 30, "covered": 16, "percent": 53.333333333333336 },
+            "lines": { "count": 164, "covered": 151, "percent": 92.07317073170732 },
+            "regions": {
+              "count": 276,
+              "covered": 263,
+              "notcovered": 13,
+              "percent": 95.28985507246377
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/builtins.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 11, "covered": 11, "percent": 100.0 },
+            "instantiations": { "count": 22, "covered": 19, "percent": 86.36363636363636 },
+            "lines": { "count": 197, "covered": 181, "percent": 91.87817258883248 },
+            "regions": {
+              "count": 377,
+              "covered": 340,
+              "notcovered": 37,
+              "percent": 90.18567639257294
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/errors.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 77, "covered": 74, "percent": 96.10389610389612 },
+            "instantiations": { "count": 158, "covered": 104, "percent": 65.82278481012658 },
+            "lines": { "count": 990, "covered": 955, "percent": 96.46464646464646 },
+            "regions": {
+              "count": 1308,
+              "covered": 1259,
+              "notcovered": 49,
+              "percent": 96.25382262996942
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/expr.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 82, "covered": 78, "percent": 95.1219512195122 },
+            "instantiations": { "count": 164, "covered": 134, "percent": 81.70731707317071 },
+            "lines": { "count": 1060, "covered": 949, "percent": 89.52830188679245 },
+            "regions": {
+              "count": 2390,
+              "covered": 2091,
+              "notcovered": 299,
+              "percent": 87.48953974895397
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/foreign.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 9, "covered": 9, "percent": 100.0 },
+            "instantiations": { "count": 18, "covered": 9, "percent": 50.0 },
+            "lines": { "count": 98, "covered": 96, "percent": 97.95918367346938 },
+            "regions": { "count": 200, "covered": 189, "notcovered": 11, "percent": 94.5 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/generics.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 102, "covered": 92, "percent": 90.19607843137256 },
+            "instantiations": { "count": 204, "covered": 110, "percent": 53.92156862745098 },
+            "lines": { "count": 645, "covered": 580, "percent": 89.92248062015504 },
+            "regions": {
+              "count": 1391,
+              "covered": 1206,
+              "notcovered": 185,
+              "percent": 86.70021567217829
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/host.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 7, "covered": 7, "percent": 100.0 },
+            "instantiations": { "count": 14, "covered": 9, "percent": 64.28571428571429 },
+            "lines": { "count": 114, "covered": 94, "percent": 82.45614035087718 },
+            "regions": {
+              "count": 265,
+              "covered": 203,
+              "notcovered": 62,
+              "percent": 76.60377358490567
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/lib.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 151, "covered": 144, "percent": 95.36423841059604 },
+            "instantiations": { "count": 302, "covered": 237, "percent": 78.47682119205298 },
+            "lines": { "count": 1267, "covered": 1213, "percent": 95.7379636937648 },
+            "regions": {
+              "count": 2460,
+              "covered": 2297,
+              "notcovered": 163,
+              "percent": 93.37398373983739
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/matching.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 37, "covered": 37, "percent": 100.0 },
+            "instantiations": { "count": 74, "covered": 64, "percent": 86.48648648648648 },
+            "lines": { "count": 357, "covered": 316, "percent": 88.515406162465 },
+            "regions": {
+              "count": 722,
+              "covered": 630,
+              "notcovered": 92,
+              "percent": 87.25761772853186
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/methods.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 64, "covered": 60, "percent": 93.75 },
+            "instantiations": { "count": 128, "covered": 71, "percent": 55.46875 },
+            "lines": { "count": 740, "covered": 628, "percent": 84.86486486486487 },
+            "regions": {
+              "count": 1306,
+              "covered": 1089,
+              "notcovered": 217,
+              "percent": 83.3843797856049
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/owner.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 95, "covered": 95, "percent": 100.0 },
+            "instantiations": { "count": 190, "covered": 150, "percent": 78.94736842105263 },
+            "lines": { "count": 956, "covered": 898, "percent": 93.93305439330544 },
+            "regions": {
+              "count": 2012,
+              "covered": 1851,
+              "notcovered": 161,
+              "percent": 91.99801192842942
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/resources.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 26, "covered": 26, "percent": 100.0 },
+            "instantiations": { "count": 52, "covered": 26, "percent": 50.0 },
+            "lines": { "count": 380, "covered": 358, "percent": 94.21052631578948 },
+            "regions": {
+              "count": 754,
+              "covered": 692,
+              "notcovered": 62,
+              "percent": 91.77718832891246
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/scope.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 25, "covered": 25, "percent": 100.0 },
+            "instantiations": { "count": 74, "covered": 68, "percent": 91.8918918918919 },
+            "lines": { "count": 123, "covered": 122, "percent": 99.1869918699187 },
+            "regions": {
+              "count": 209,
+              "covered": 207,
+              "notcovered": 2,
+              "percent": 99.04306220095694
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/stdlib.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 9, "covered": 9, "percent": 100.0 },
+            "instantiations": { "count": 18, "covered": 10, "percent": 55.55555555555556 },
+            "lines": { "count": 186, "covered": 178, "percent": 95.6989247311828 },
+            "regions": {
+              "count": 452,
+              "covered": 431,
+              "notcovered": 21,
+              "percent": 95.35398230088495
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/stmt.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 47, "covered": 44, "percent": 93.61702127659576 },
+            "instantiations": { "count": 94, "covered": 83, "percent": 88.29787234042554 },
+            "lines": { "count": 530, "covered": 458, "percent": 86.41509433962264 },
+            "regions": {
+              "count": 1056,
+              "covered": 899,
+              "notcovered": 157,
+              "percent": 85.13257575757575
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/time.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 6, "covered": 5, "percent": 83.33333333333334 },
+            "instantiations": { "count": 12, "covered": 9, "percent": 75.0 },
+            "lines": { "count": 139, "covered": 105, "percent": 75.53956834532374 },
+            "regions": {
+              "count": 297,
+              "covered": 203,
+              "notcovered": 94,
+              "percent": 68.35016835016835
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-check/src/ty.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 18, "covered": 18, "percent": 100.0 },
+            "instantiations": { "count": 36, "covered": 31, "percent": 86.11111111111111 },
+            "lines": { "count": 128, "covered": 117, "percent": 91.40625 },
+            "regions": {
+              "count": 198,
+              "covered": 179,
+              "notcovered": 19,
+              "percent": 90.40404040404042
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-js/src/bounds.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 18, "covered": 8, "percent": 44.44444444444444 },
+            "instantiations": { "count": 36, "covered": 9, "percent": 25.0 },
+            "lines": { "count": 131, "covered": 82, "percent": 62.59541984732826 },
+            "regions": {
+              "count": 323,
+              "covered": 187,
+              "notcovered": 136,
+              "percent": 57.89473684210527
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-js/src/browser.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 13, "covered": 11, "percent": 84.61538461538461 },
+            "instantiations": { "count": 26, "covered": 22, "percent": 84.61538461538461 },
+            "lines": { "count": 105, "covered": 101, "percent": 96.1904761904762 },
+            "regions": {
+              "count": 191,
+              "covered": 178,
+              "notcovered": 13,
+              "percent": 93.19371727748691
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-js/src/dts.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 12, "covered": 0, "percent": 0.0 },
+            "instantiations": { "count": 24, "covered": 0, "percent": 0.0 },
+            "lines": { "count": 123, "covered": 0, "percent": 0.0 },
+            "regions": { "count": 260, "covered": 0, "notcovered": 260, "percent": 0.0 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-js/src/expr.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 44, "covered": 39, "percent": 88.63636363636364 },
+            "instantiations": { "count": 88, "covered": 62, "percent": 70.45454545454545 },
+            "lines": { "count": 569, "covered": 514, "percent": 90.33391915641477 },
+            "regions": {
+              "count": 1317,
+              "covered": 1177,
+              "notcovered": 140,
+              "percent": 89.36977980258163
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-js/src/foreign.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 14, "covered": 13, "percent": 92.85714285714286 },
+            "instantiations": { "count": 28, "covered": 26, "percent": 92.85714285714286 },
+            "lines": { "count": 154, "covered": 131, "percent": 85.06493506493507 },
+            "regions": {
+              "count": 295,
+              "covered": 244,
+              "notcovered": 51,
+              "percent": 82.71186440677965
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-js/src/lib.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 59, "covered": 51, "percent": 86.4406779661017 },
+            "instantiations": { "count": 132, "covered": 98, "percent": 74.24242424242425 },
+            "lines": { "count": 404, "covered": 370, "percent": 91.58415841584159 },
+            "regions": {
+              "count": 672,
+              "covered": 618,
+              "notcovered": 54,
+              "percent": 91.96428571428571
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-js/src/methods.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 23, "covered": 21, "percent": 91.30434782608695 },
+            "instantiations": { "count": 46, "covered": 27, "percent": 58.69565217391305 },
+            "lines": { "count": 320, "covered": 264, "percent": 82.5 },
+            "regions": {
+              "count": 679,
+              "covered": 582,
+              "notcovered": 97,
+              "percent": 85.71428571428571
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-js/src/runtime.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 7, "covered": 7, "percent": 100.0 },
+            "instantiations": { "count": 14, "covered": 14, "percent": 100.0 },
+            "lines": { "count": 40, "covered": 40, "percent": 100.0 },
+            "regions": { "count": 67, "covered": 67, "notcovered": 0, "percent": 100.0 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-js/src/shared.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 8, "covered": 6, "percent": 75.0 },
+            "instantiations": { "count": 16, "covered": 8, "percent": 50.0 },
+            "lines": { "count": 35, "covered": 26, "percent": 74.28571428571429 },
+            "regions": {
+              "count": 70,
+              "covered": 43,
+              "notcovered": 27,
+              "percent": 61.42857142857143
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-js/src/stmt.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 30, "covered": 26, "percent": 86.66666666666667 },
+            "instantiations": { "count": 60, "covered": 49, "percent": 81.66666666666667 },
+            "lines": { "count": 393, "covered": 326, "percent": 82.95165394402035 },
+            "regions": {
+              "count": 845,
+              "covered": 714,
+              "notcovered": 131,
+              "percent": 84.49704142011835
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-rs/src/lib.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 34, "covered": 23, "percent": 67.64705882352942 },
+            "instantiations": { "count": 68, "covered": 23, "percent": 33.82352941176471 },
+            "lines": { "count": 381, "covered": 265, "percent": 69.5538057742782 },
+            "regions": {
+              "count": 731,
+              "covered": 515,
+              "notcovered": 216,
+              "percent": 70.4514363885089
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-wasm/src/lib.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 182, "covered": 124, "percent": 68.13186813186813 },
+            "instantiations": { "count": 364, "covered": 176, "percent": 48.35164835164835 },
+            "lines": { "count": 2249, "covered": 1571, "percent": 69.85326811916407 },
+            "regions": {
+              "count": 3972,
+              "covered": 2724,
+              "notcovered": 1248,
+              "percent": 68.58006042296071
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-codegen-wasm/src/simd.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 54, "covered": 51, "percent": 94.44444444444444 },
+            "instantiations": { "count": 110, "covered": 68, "percent": 61.81818181818181 },
+            "lines": { "count": 553, "covered": 500, "percent": 90.41591320072332 },
+            "regions": {
+              "count": 1178,
+              "covered": 1069,
+              "notcovered": 109,
+              "percent": 90.74702886247877
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-diag/src/codes.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 9, "covered": 9, "percent": 100.0 },
+            "instantiations": { "count": 14, "covered": 14, "percent": 100.0 },
+            "lines": { "count": 45, "covered": 44, "percent": 97.77777777777777 },
+            "regions": { "count": 93, "covered": 91, "notcovered": 2, "percent": 97.84946236559139 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-diag/src/i18n.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 15, "covered": 14, "percent": 93.33333333333333 },
+            "instantiations": { "count": 26, "covered": 23, "percent": 88.46153846153845 },
+            "lines": { "count": 84, "covered": 78, "percent": 92.85714285714286 },
+            "regions": {
+              "count": 170,
+              "covered": 159,
+              "notcovered": 11,
+              "percent": 93.52941176470588
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-diag/src/json.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 7, "covered": 7, "percent": 100.0 },
+            "instantiations": { "count": 14, "covered": 7, "percent": 50.0 },
+            "lines": { "count": 54, "covered": 54, "percent": 100.0 },
+            "regions": { "count": 70, "covered": 70, "notcovered": 0, "percent": 100.0 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-diag/src/lib.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 14, "covered": 14, "percent": 100.0 },
+            "instantiations": { "count": 31, "covered": 27, "percent": 87.09677419354838 },
+            "lines": { "count": 57, "covered": 57, "percent": 100.0 },
+            "regions": { "count": 84, "covered": 84, "notcovered": 0, "percent": 100.0 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-diag/src/messages.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 19, "covered": 19, "percent": 100.0 },
+            "instantiations": { "count": 31, "covered": 27, "percent": 87.09677419354838 },
+            "lines": { "count": 72, "covered": 72, "percent": 100.0 },
+            "regions": {
+              "count": 116,
+              "covered": 115,
+              "notcovered": 1,
+              "percent": 99.13793103448276
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-diag/src/render.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 31, "covered": 31, "percent": 100.0 },
+            "instantiations": { "count": 53, "covered": 52, "percent": 98.11320754716981 },
+            "lines": { "count": 312, "covered": 312, "percent": 100.0 },
+            "regions": {
+              "count": 574,
+              "covered": 568,
+              "notcovered": 6,
+              "percent": 98.95470383275261
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-diag/src/snapshot.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 6, "covered": 6, "percent": 100.0 },
+            "instantiations": { "count": 12, "covered": 6, "percent": 50.0 },
+            "lines": { "count": 56, "covered": 56, "percent": 100.0 },
+            "regions": { "count": 99, "covered": 99, "notcovered": 0, "percent": 100.0 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-diag/src/source.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 15, "covered": 14, "percent": 93.33333333333333 },
+            "instantiations": { "count": 28, "covered": 25, "percent": 89.28571428571429 },
+            "lines": { "count": 83, "covered": 78, "percent": 93.97590361445783 },
+            "regions": {
+              "count": 158,
+              "covered": 146,
+              "notcovered": 12,
+              "percent": 92.40506329113924
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-driver/src/lib.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 69, "covered": 49, "percent": 71.01449275362319 },
+            "instantiations": { "count": 136, "covered": 56, "percent": 41.17647058823529 },
+            "lines": { "count": 589, "covered": 419, "percent": 71.13752122241087 },
+            "regions": {
+              "count": 925,
+              "covered": 649,
+              "notcovered": 276,
+              "percent": 70.16216216216216
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/bounds.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 31, "covered": 31, "percent": 100.0 },
+            "instantiations": { "count": 62, "covered": 60, "percent": 96.7741935483871 },
+            "lines": { "count": 250, "covered": 243, "percent": 97.2 },
+            "regions": {
+              "count": 460,
+              "covered": 434,
+              "notcovered": 26,
+              "percent": 94.34782608695652
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/inline.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 30, "covered": 22, "percent": 73.33333333333333 },
+            "instantiations": { "count": 60, "covered": 42, "percent": 70.0 },
+            "lines": { "count": 288, "covered": 230, "percent": 79.86111111111111 },
+            "regions": {
+              "count": 614,
+              "covered": 451,
+              "notcovered": 163,
+              "percent": 73.45276872964169
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/interp.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 118, "covered": 112, "percent": 94.91525423728814 },
+            "instantiations": { "count": 235, "covered": 198, "percent": 84.25531914893617 },
+            "lines": { "count": 1264, "covered": 1056, "percent": 83.54430379746834 },
+            "regions": {
+              "count": 2987,
+              "covered": 2321,
+              "notcovered": 666,
+              "percent": 77.70338131904921
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lib.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 79, "covered": 70, "percent": 88.60759493670885 },
+            "instantiations": { "count": 201, "covered": 137, "percent": 68.1592039800995 },
+            "lines": { "count": 795, "covered": 631, "percent": 79.37106918238995 },
+            "regions": {
+              "count": 1220,
+              "covered": 995,
+              "notcovered": 225,
+              "percent": 81.55737704918032
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/licm.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 23, "covered": 17, "percent": 73.91304347826086 },
+            "instantiations": { "count": 46, "covered": 33, "percent": 71.73913043478261 },
+            "lines": { "count": 233, "covered": 182, "percent": 78.11158798283262 },
+            "regions": {
+              "count": 493,
+              "covered": 366,
+              "notcovered": 127,
+              "percent": 74.2393509127789
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lookups.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 32, "covered": 28, "percent": 87.5 },
+            "instantiations": { "count": 64, "covered": 46, "percent": 71.875 },
+            "lines": { "count": 373, "covered": 331, "percent": 88.73994638069706 },
+            "regions": {
+              "count": 651,
+              "covered": 562,
+              "notcovered": 89,
+              "percent": 86.32872503840245
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 137, "covered": 121, "percent": 88.32116788321169 },
+            "instantiations": { "count": 274, "covered": 233, "percent": 85.03649635036497 },
+            "lines": { "count": 1821, "covered": 1547, "percent": 84.95332235035694 },
+            "regions": {
+              "count": 3708,
+              "covered": 3130,
+              "notcovered": 578,
+              "percent": 84.4120819848975
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/fnvalues.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 51, "covered": 44, "percent": 86.27450980392157 },
+            "instantiations": { "count": 102, "covered": 65, "percent": 63.725490196078425 },
+            "lines": { "count": 524, "covered": 423, "percent": 80.72519083969466 },
+            "regions": {
+              "count": 923,
+              "covered": 762,
+              "notcovered": 161,
+              "percent": 82.55687973997834
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/format.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 13, "covered": 13, "percent": 100.0 },
+            "instantiations": { "count": 26, "covered": 25, "percent": 96.15384615384616 },
+            "lines": { "count": 237, "covered": 225, "percent": 94.93670886075948 },
+            "regions": {
+              "count": 387,
+              "covered": 359,
+              "notcovered": 28,
+              "percent": 92.76485788113695
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/functional.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 44, "covered": 43, "percent": 97.72727272727273 },
+            "instantiations": { "count": 88, "covered": 83, "percent": 94.31818181818183 },
+            "lines": { "count": 682, "covered": 669, "percent": 98.09384164222874 },
+            "regions": {
+              "count": 1317,
+              "covered": 1281,
+              "notcovered": 36,
+              "percent": 97.26651480637814
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/heap.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 106, "covered": 101, "percent": 95.28301886792453 },
+            "instantiations": { "count": 224, "covered": 200, "percent": 89.28571428571429 },
+            "lines": { "count": 1150, "covered": 1087, "percent": 94.52173913043478 },
+            "regions": {
+              "count": 2140,
+              "covered": 2030,
+              "notcovered": 110,
+              "percent": 94.85981308411215
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/ints.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 21, "covered": 21, "percent": 100.0 },
+            "instantiations": { "count": 42, "covered": 33, "percent": 78.57142857142857 },
+            "lines": { "count": 209, "covered": 206, "percent": 98.56459330143541 },
+            "regions": {
+              "count": 401,
+              "covered": 396,
+              "notcovered": 5,
+              "percent": 98.75311720698254
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/maps.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 33, "covered": 32, "percent": 96.96969696969698 },
+            "instantiations": { "count": 66, "covered": 64, "percent": 96.96969696969698 },
+            "lines": { "count": 444, "covered": 419, "percent": 94.36936936936937 },
+            "regions": {
+              "count": 927,
+              "covered": 868,
+              "notcovered": 59,
+              "percent": 93.6353829557713
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/matching.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 29, "covered": 28, "percent": 96.55172413793105 },
+            "instantiations": { "count": 58, "covered": 56, "percent": 96.55172413793105 },
+            "lines": { "count": 257, "covered": 243, "percent": 94.55252918287935 },
+            "regions": {
+              "count": 523,
+              "covered": 491,
+              "notcovered": 32,
+              "percent": 93.88145315487571
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/parallel.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 50, "covered": 47, "percent": 94.0 },
+            "instantiations": { "count": 102, "covered": 94, "percent": 92.15686274509804 },
+            "lines": { "count": 501, "covered": 467, "percent": 93.21357285429141 },
+            "regions": {
+              "count": 868,
+              "covered": 781,
+              "notcovered": 87,
+              "percent": 89.97695852534562
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/parts.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 8, "covered": 8, "percent": 100.0 },
+            "instantiations": { "count": 16, "covered": 16, "percent": 100.0 },
+            "lines": { "count": 82, "covered": 80, "percent": 97.5609756097561 },
+            "regions": {
+              "count": 145,
+              "covered": 142,
+              "notcovered": 3,
+              "percent": 97.93103448275862
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/shared.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 21, "covered": 10, "percent": 47.61904761904761 },
+            "instantiations": { "count": 42, "covered": 13, "percent": 30.952380952380953 },
+            "lines": { "count": 318, "covered": 120, "percent": 37.735849056603776 },
+            "regions": {
+              "count": 616,
+              "covered": 207,
+              "notcovered": 409,
+              "percent": 33.603896103896105
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/lower/values.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 102, "covered": 94, "percent": 92.15686274509804 },
+            "instantiations": { "count": 204, "covered": 176, "percent": 86.27450980392157 },
+            "lines": { "count": 1237, "covered": 1066, "percent": 86.17623282134196 },
+            "regions": {
+              "count": 2456,
+              "covered": 2109,
+              "notcovered": 347,
+              "percent": 85.87133550488599
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/opt.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 34, "covered": 32, "percent": 94.11764705882352 },
+            "instantiations": { "count": 68, "covered": 59, "percent": 86.76470588235294 },
+            "lines": { "count": 359, "covered": 336, "percent": 93.59331476323118 },
+            "regions": {
+              "count": 699,
+              "covered": 624,
+              "notcovered": 75,
+              "percent": 89.27038626609442
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/own.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 26, "covered": 26, "percent": 100.0 },
+            "instantiations": { "count": 52, "covered": 51, "percent": 98.07692307692307 },
+            "lines": { "count": 301, "covered": 272, "percent": 90.36544850498339 },
+            "regions": {
+              "count": 542,
+              "covered": 473,
+              "notcovered": 69,
+              "percent": 87.26937269372695
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/putback.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 21, "covered": 21, "percent": 100.0 },
+            "instantiations": { "count": 42, "covered": 25, "percent": 59.523809523809526 },
+            "lines": { "count": 237, "covered": 216, "percent": 91.13924050632912 },
+            "regions": {
+              "count": 464,
+              "covered": 416,
+              "notcovered": 48,
+              "percent": 89.65517241379311
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/text.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 33, "covered": 33, "percent": 100.0 },
+            "instantiations": { "count": 62, "covered": 51, "percent": 82.25806451612904 },
+            "lines": { "count": 357, "covered": 347, "percent": 97.19887955182072 },
+            "regions": {
+              "count": 753,
+              "covered": 736,
+              "notcovered": 17,
+              "percent": 97.74236387782204
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-ir/src/verify.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 39, "covered": 38, "percent": 97.43589743589743 },
+            "instantiations": { "count": 78, "covered": 69, "percent": 88.46153846153845 },
+            "lines": { "count": 593, "covered": 457, "percent": 77.06576728499157 },
+            "regions": {
+              "count": 1163,
+              "covered": 920,
+              "notcovered": 243,
+              "percent": 79.10576096302665
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-runtime/src/lib.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 3, "covered": 2, "percent": 66.66666666666666 },
+            "instantiations": { "count": 6, "covered": 2, "percent": 33.33333333333333 },
+            "lines": { "count": 21, "covered": 17, "percent": 80.95238095238095 },
+            "regions": { "count": 22, "covered": 17, "notcovered": 5, "percent": 77.27272727272727 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-runtime/src/link.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 27, "covered": 19, "percent": 70.37037037037037 },
+            "instantiations": { "count": 56, "covered": 19, "percent": 33.92857142857143 },
+            "lines": { "count": 268, "covered": 227, "percent": 84.70149253731343 },
+            "regions": {
+              "count": 520,
+              "covered": 406,
+              "notcovered": 114,
+              "percent": 78.07692307692308
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-runtime/src/prune.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 26, "covered": 12, "percent": 46.15384615384615 },
+            "instantiations": { "count": 52, "covered": 12, "percent": 23.076923076923077 },
+            "lines": { "count": 175, "covered": 149, "percent": 85.14285714285714 },
+            "regions": {
+              "count": 289,
+              "covered": 220,
+              "notcovered": 69,
+              "percent": 76.12456747404845
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-runtime/src/threads.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 6, "covered": 5, "percent": 83.33333333333334 },
+            "instantiations": { "count": 12, "covered": 5, "percent": 41.66666666666667 },
+            "lines": { "count": 74, "covered": 59, "percent": 79.72972972972973 },
+            "regions": {
+              "count": 115,
+              "covered": 81,
+              "notcovered": 34,
+              "percent": 70.43478260869566
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/ast.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 50, "covered": 42, "percent": 84.0 },
+            "instantiations": { "count": 100, "covered": 69, "percent": 69.0 },
+            "lines": { "count": 462, "covered": 393, "percent": 85.06493506493507 },
+            "regions": {
+              "count": 954,
+              "covered": 799,
+              "notcovered": 155,
+              "percent": 83.75262054507337
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/format.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 7, "covered": 7, "percent": 100.0 },
+            "instantiations": { "count": 14, "covered": 13, "percent": 92.85714285714286 },
+            "lines": { "count": 99, "covered": 98, "percent": 98.989898989899 },
+            "regions": {
+              "count": 151,
+              "covered": 150,
+              "notcovered": 1,
+              "percent": 99.33774834437085
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/format/width.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 42, "covered": 41, "percent": 97.61904761904762 },
+            "instantiations": { "count": 84, "covered": 80, "percent": 95.23809523809523 },
+            "lines": { "count": 515, "covered": 502, "percent": 97.47572815533981 },
+            "regions": {
+              "count": 992,
+              "covered": 953,
+              "notcovered": 39,
+              "percent": 96.06854838709677
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/lexer.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 83, "covered": 81, "percent": 97.59036144578313 },
+            "instantiations": { "count": 220, "covered": 187, "percent": 85.0 },
+            "lines": { "count": 912, "covered": 876, "percent": 96.05263157894736 },
+            "regions": {
+              "count": 1424,
+              "covered": 1373,
+              "notcovered": 51,
+              "percent": 96.4185393258427
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/lib.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 3, "covered": 3, "percent": 100.0 },
+            "instantiations": { "count": 4, "covered": 4, "percent": 100.0 },
+            "lines": { "count": 17, "covered": 17, "percent": 100.0 },
+            "regions": { "count": 31, "covered": 30, "notcovered": 1, "percent": 96.7741935483871 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/parser.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 67, "covered": 66, "percent": 98.50746268656717 },
+            "instantiations": { "count": 134, "covered": 120, "percent": 89.55223880597015 },
+            "lines": { "count": 1003, "covered": 881, "percent": 87.83649052841476 },
+            "regions": {
+              "count": 1718,
+              "covered": 1522,
+              "notcovered": 196,
+              "percent": 88.59138533178114
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/parser/control.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 16, "covered": 16, "percent": 100.0 },
+            "instantiations": { "count": 32, "covered": 31, "percent": 96.875 },
+            "lines": { "count": 187, "covered": 172, "percent": 91.97860962566845 },
+            "regions": {
+              "count": 339,
+              "covered": 309,
+              "notcovered": 30,
+              "percent": 91.1504424778761
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/parser/errors.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 32, "covered": 31, "percent": 96.875 },
+            "instantiations": { "count": 66, "covered": 64, "percent": 96.96969696969698 },
+            "lines": { "count": 399, "covered": 389, "percent": 97.4937343358396 },
+            "regions": {
+              "count": 425,
+              "covered": 413,
+              "notcovered": 12,
+              "percent": 97.17647058823529
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/parser/expr.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 24, "covered": 24, "percent": 100.0 },
+            "instantiations": { "count": 48, "covered": 43, "percent": 89.58333333333334 },
+            "lines": { "count": 544, "covered": 516, "percent": 94.85294117647058 },
+            "regions": {
+              "count": 1173,
+              "covered": 1123,
+              "notcovered": 50,
+              "percent": 95.73742540494459
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/testing.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 21, "covered": 12, "percent": 57.14285714285714 },
+            "instantiations": { "count": 42, "covered": 20, "percent": 47.61904761904761 },
+            "lines": { "count": 229, "covered": 125, "percent": 54.58515283842795 },
+            "regions": {
+              "count": 416,
+              "covered": 211,
+              "notcovered": 205,
+              "percent": 50.72115384615385
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc-syntax/src/token.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 2, "covered": 2, "percent": 100.0 },
+            "instantiations": { "count": 4, "covered": 4, "percent": 100.0 },
+            "lines": { "count": 11, "covered": 10, "percent": 90.9090909090909 },
+            "regions": { "count": 17, "covered": 16, "notcovered": 1, "percent": 94.11764705882352 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc/src/build.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 17, "covered": 11, "percent": 64.70588235294117 },
+            "instantiations": { "count": 17, "covered": 11, "percent": 64.70588235294117 },
+            "lines": { "count": 258, "covered": 131, "percent": 50.775193798449614 },
+            "regions": {
+              "count": 491,
+              "covered": 226,
+              "notcovered": 265,
+              "percent": 46.02851323828921
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc/src/fmt.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 1, "covered": 1, "percent": 100.0 },
+            "instantiations": { "count": 1, "covered": 1, "percent": 100.0 },
+            "lines": { "count": 44, "covered": 27, "percent": 61.36363636363637 },
+            "regions": { "count": 86, "covered": 43, "notcovered": 43, "percent": 50.0 }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc/src/main.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 24, "covered": 20, "percent": 83.33333333333334 },
+            "instantiations": { "count": 33, "covered": 29, "percent": 87.87878787878788 },
+            "lines": { "count": 295, "covered": 255, "percent": 86.4406779661017 },
+            "regions": {
+              "count": 514,
+              "covered": 421,
+              "notcovered": 93,
+              "percent": 81.90661478599222
+            }
+          }
+        },
+        {
+          "filename": "/home/user/Peras/crates/perasc/src/query.rs",
+          "summary": {
+            "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0.0 },
+            "functions": { "count": 70, "covered": 0, "percent": 0.0 },
+            "instantiations": { "count": 70, "covered": 0, "percent": 0.0 },
+            "lines": { "count": 489, "covered": 0, "percent": 0.0 },
+            "regions": { "count": 983, "covered": 0, "notcovered": 983, "percent": 0.0 }
+          }
+        }
+      ],
+      "totals": {
+        "branches": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0 },
+        "functions": { "count": 3066, "covered": 2678, "percent": 87.34507501630789 },
+        "instantiations": { "count": 6156, "covered": 4512, "percent": 73.2943469785575 },
+        "lines": { "count": 33397, "covered": 28456, "percent": 85.20525795730155 },
+        "mcdc": { "count": 0, "covered": 0, "notcovered": 0, "percent": 0 },
+        "regions": {
+          "count": 63679,
+          "covered": 53295,
+          "notcovered": 10384,
+          "percent": 83.69321126273968
+        }
+      }
+    }
+  ],
+  "type": "llvm.coverage.json.export",
+  "version": "3.1.0",
+  "cargo_llvm_cov": { "version": "0.9.2", "manifest_path": "/home/user/Peras/Cargo.toml" }
+}

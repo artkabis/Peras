@@ -1,0 +1,96 @@
+crates/perasc-ir/src/lib.rs:58:9: replace Ty::name -> &'static str with ""
+crates/perasc-ir/src/lib.rs:73:9: replace Ty::is_handle -> bool with false
+crates/perasc-ir/src/lib.rs:73:9: replace Ty::is_handle -> bool with true
+crates/perasc-ir/src/lib.rs:79:9: replace Ty::is_int -> bool with true
+crates/perasc-ir/src/lib.rs:58:9: replace Ty::name -> &'static str with "xyzzy"
+crates/perasc-ir/src/lib.rs:79:9: replace Ty::is_int -> bool with false
+crates/perasc-ir/src/lib.rs:85:9: replace Ty::is_float -> bool with true
+crates/perasc-ir/src/lib.rs:85:9: replace Ty::is_float -> bool with false
+crates/perasc-ir/src/lib.rs:373:9: replace Function::results -> Vec<Ty> with vec![]
+crates/perasc-ir/src/lib.rs:373:21: replace == with != in Function::results
+crates/perasc-ir/src/lib.rs:385:9: replace Function::uses_many -> bool with true
+crates/perasc-ir/src/lib.rs:396:9: delete ! in Function::uses_many
+crates/perasc-ir/src/lib.rs:402:9: replace Function::uses_heap -> bool with true
+crates/perasc-ir/src/lib.rs:402:30: replace || with && in Function::uses_heap
+crates/perasc-ir/src/lib.rs:402:9: replace Function::uses_heap -> bool with false
+crates/perasc-ir/src/lib.rs:424:9: replace Function::params -> impl Iterator<Item =&Local> with ::std::iter::empty()
+crates/perasc-ir/src/lib.rs:679:13: delete match arm Ty::I32 in Elem::of
+crates/perasc-ir/src/lib.rs:680:13: delete match arm Ty::I64 in Elem::of
+crates/perasc-ir/src/lib.rs:681:13: delete match arm Ty::F32 in Elem::of
+crates/perasc-ir/src/lib.rs:682:13: delete match arm Ty::F64 in Elem::of
+crates/perasc-ir/src/lib.rs:683:13: delete match arm Ty::Bool in Elem::of
+crates/perasc-ir/src/lib.rs:684:13: delete match arm Ty::Owned in Elem::of
+crates/perasc-ir/src/lib.rs:708:9: replace Elem::sort_kind -> i64 with -1
+crates/perasc-ir/src/lib.rs:735:9: replace Elem::name -> &'static str with ""
+crates/perasc-ir/src/lib.rs:735:9: replace Elem::name -> &'static str with "xyzzy"
+crates/perasc-ir/src/lib.rs:1048:9: replace RuntimeFn::name -> &'static str with ""
+crates/perasc-ir/src/lib.rs:1048:9: replace RuntimeFn::name -> &'static str with "xyzzy"
+crates/perasc-ir/src/lib.rs:1119:13: delete match arm Self::FmtInt | Self::FmtIntLen | Self::FmtUint | Self::FmtUintLen in RuntimeFn::receiver
+crates/perasc-ir/src/lib.rs:1120:13: delete match arm Self::FmtBool in RuntimeFn::receiver
+crates/perasc-ir/src/lib.rs:1121:13: delete match arm Self::FmtFloat | Self::FloatRem in RuntimeFn::receiver
+crates/perasc-ir/src/lib.rs:1122:13: delete match arm Self::MapNew | Self::SharedUnique | Self::SharedUniqueSlot | Self::SharedUniqueElem in RuntimeFn::receiver
+crates/perasc-ir/src/lib.rs:1219:13: delete match arm Self::ParseInt | Self::MapValue | Self::MapKeyI in RuntimeFn::result
+crates/perasc-ir/src/lib.rs:1198:13: delete match arm Self::IndexOf | Self::NextPart | Self::NextChar | Self::ArrIndexOfStr | Self::MapFindI | Self::MapFindS | Self::MapNext | Self::MapPutI | Self::MapPutS | Self::MapPutSLent | Self::MapPutAtI | Self::MapPutAtS | Self::MapPutAtSLent | Self::FmtIntLen | Self::FmtUintLen in RuntimeFn::result
+crates/perasc-ir/src/lib.rs:1213:13: delete match arm Self::StartsWith | Self::EndsWith | Self::IsInt | Self::MapDeleteI | Self::MapDeleteS | Self::BufEqual in RuntimeFn::result
+crates/perasc-ir/src/lib.rs:1222:13: delete match arm Self::ArrReverse | Self::ArrSort | Self::ArrPermute | Self::ArrKeep | Self::MapStore | Self::MapStoreF | Self::MapStoreH | Self::MapClear | Self::FmtIntAppend | Self::FmtUintAppend | Self::SharedUniqueSlot | Self::SharedUniqueElem in RuntimeFn::result
+crates/perasc-ir/src/lib.rs:1221:13: delete match arm Self::MapValueF | Self::ParseFloat | Self::FloatRem in RuntimeFn::result
+crates/perasc-ir/src/lib.rs:1220:13: delete match arm Self::MapKeyS | Self::MapValueH in RuntimeFn::result
+crates/perasc-ir/src/lib.rs:1241:9: replace RuntimeFn::on_shared -> bool with true
+crates/perasc-ir/src/lib.rs:1283:9: replace BufOp::name -> String with String::new()
+crates/perasc-ir/src/lib.rs:1283:9: replace BufOp::name -> String with "xyzzy".into()
+crates/perasc-ir/src/lib.rs:1300:9: replace BufStmt::name -> String with String::new()
+crates/perasc-ir/src/lib.rs:1300:9: replace BufStmt::name -> String with "xyzzy".into()
+crates/perasc-ir/src/lib.rs:1428:9: replace BinOp::is_comparison -> bool with true
+crates/perasc-ir/src/lib.rs:1428:9: replace BinOp::is_comparison -> bool with false
+crates/perasc-ir/src/lib.rs:1394:9: replace BinOp::symbol -> &'static str with ""
+crates/perasc-ir/src/lib.rs:1394:9: replace BinOp::symbol -> &'static str with "xyzzy"
+crates/perasc-ir/src/lib.rs:1476:9: replace MathOp::name -> &'static str with ""
+crates/perasc-ir/src/lib.rs:1476:9: replace MathOp::name -> &'static str with "xyzzy"
+crates/perasc-ir/src/lib.rs:1885:46: replace + with - in write_stmts
+crates/perasc-ir/src/lib.rs:1885:46: replace + with * in write_stmts
+crates/perasc-ir/src/lib.rs:1886:20: delete ! in write_stmts
+crates/perasc-ir/src/lib.rs:1894:46: replace + with - in write_stmts
+crates/perasc-ir/src/lib.rs:1894:46: replace + with * in write_stmts
+crates/perasc-ir/src/lib.rs:1895:20: delete ! in write_stmts
+crates/perasc-ir/src/lib.rs:1897:50: replace + with - in write_stmts
+crates/perasc-ir/src/lib.rs:1897:50: replace + with * in write_stmts
+crates/perasc-ir/src/bounds.rs:61:16: replace == with != in Facts::proves
+crates/perasc-ir/src/bounds.rs:66:45: replace == with != in Facts::long_enough
+crates/perasc-ir/src/bounds.rs:66:60: replace == with != in Facts::long_enough
+crates/perasc-ir/src/bounds.rs:121:41: delete ! in counted_loop
+crates/perasc-ir/src/bounds.rs:136:8: delete ! in counted_loop
+crates/perasc-ir/src/bounds.rs:145:49: replace && with || in counted_loop
+crates/perasc-ir/src/bounds.rs:145:26: delete ! in counted_loop
+crates/perasc-ir/src/bounds.rs:145:52: delete ! in counted_loop
+crates/perasc-ir/src/bounds.rs:200:26: replace || with && in counted
+crates/perasc-ir/src/bounds.rs:200:35: replace != with == in counted
+crates/perasc-ir/src/bounds.rs:200:15: replace != with == in counted
+crates/perasc-ir/src/bounds.rs:213:9: delete match arm ExprKind::Local(l) in counted
+crates/perasc-ir/src/bounds.rs:213:31: delete ! in counted
+crates/perasc-ir/src/bounds.rs:214:44: delete ! in counted
+crates/perasc-ir/src/bounds.rs:216:14: replace == with != in counted
+crates/perasc-ir/src/bounds.rs:216:53: delete ! in counted
+crates/perasc-ir/src/bounds.rs:230:14: replace match guard *k >= 0 with true in start_of
+crates/perasc-ir/src/bounds.rs:230:14: replace match guard *k >= 0 with false in start_of
+crates/perasc-ir/src/bounds.rs:230:17: replace >= with < in start_of
+crates/perasc-ir/src/bounds.rs:237:14: replace match guard local != from with false in start_of
+crates/perasc-ir/src/bounds.rs:237:20: replace != with == in start_of
+crates/perasc-ir/src/bounds.rs:247:13: delete match arm Stmt::Buf(BufStmt::CheckIndex, args) in checks_of
+crates/perasc-ir/src/bounds.rs:249:31: replace == with != in checks_of
+crates/perasc-ir/src/bounds.rs:251:24: delete ! in checks_of
+crates/perasc-ir/src/bounds.rs:251:52: replace == with != in checks_of
+crates/perasc-ir/src/bounds.rs:287:36: delete ! in quiet_stmt
+crates/perasc-ir/src/bounds.rs:305:15: replace && with || in quiet_stmt
+crates/perasc-ir/src/bounds.rs:332:31: replace == with != in assigns
+crates/perasc-ir/src/bounds.rs:349:13: delete match arm [Expr{kind:ExprKind::Local(b) | ExprKind::Borrow(b), ..},] in len_of
+crates/perasc-ir/src/bounds.rs:362:15: replace == with != in is_len_of
+crates/perasc-ir/src/inline.rs:39:12: replace == with != in unroll_recursion
+crates/perasc-ir/src/inline.rs:59:27: replace == with != in unroll_recursion
+crates/perasc-ir/src/inline.rs:59:47: replace > with < in unroll_recursion
+crates/perasc-ir/src/inline.rs:59:60: replace * with + in unroll_recursion
+crates/perasc-ir/src/inline.rs:59:60: replace * with / in unroll_recursion
+crates/perasc-ir/src/inline.rs:91:24: replace match guard hoistable(e, self.id) with true in Inliner<'_>::stmts
+crates/perasc-ir/src/inline.rs:91:24: replace match guard hoistable(e, self.id) with false in Inliner<'_>::stmts
+crates/perasc-ir/src/inline.rs:139:51: replace + with * in Inliner<'_>::inline
+crates/perasc-ir/src/inline.rs:153:21: replace += with -= in Inliner<'_>::inline
+crates/perasc-ir/src/inline.rs:153:21: replace += with *= in Inliner<'_>::inline

@@ -1,0 +1,73 @@
+crates/perasc-ir/src/lib.rs:198:9: replace IntKind::ty -> Ty with Default::default()
+crates/perasc-ir/src/lib.rs:266:9: replace Shape::scalars -> Vec<Ty> with vec![Default::default()]
+crates/perasc-ir/src/lib.rs:373:9: replace Function::results -> Vec<Ty> with vec![Default::default()]
+crates/perasc-ir/src/lib.rs:386:13: replace Function::uses_many::any -> bool with true
+crates/perasc-ir/src/lib.rs:386:13: replace Function::uses_many::any -> bool with false
+crates/perasc-ir/src/lib.rs:409:13: replace Function::checks_overflow::checks -> bool with true
+crates/perasc-ir/src/lib.rs:409:13: replace Function::checks_overflow::checks -> bool with false
+crates/perasc-ir/src/lib.rs:424:9: replace Function::params -> impl Iterator<Item =&Local> with ::std::iter::once(Box::leak(Box::new(Default::default())))
+crates/perasc-ir/src/lib.rs:665:9: replace Elem::ty -> Ty with Default::default()
+crates/perasc-ir/src/lib.rs:678:9: replace Elem::of -> Option<Self> with None
+crates/perasc-ir/src/lib.rs:678:9: replace Elem::of -> Option<Self> with Some(Default::default())
+crates/perasc-ir/src/lib.rs:692:9: replace Elem::of_int -> Self with Default::default()
+crates/perasc-ir/src/lib.rs:726:9: replace Elem::stored -> Ty with Default::default()
+crates/perasc-ir/src/lib.rs:1118:9: replace RuntimeFn::receiver -> Ty with Default::default()
+crates/perasc-ir/src/lib.rs:1132:9: replace RuntimeFn::operands -> &'static[Ty] with Vec::leak(Vec::new())
+crates/perasc-ir/src/lib.rs:1132:9: replace RuntimeFn::operands -> &'static[Ty] with Vec::leak(vec![Default::default()])
+crates/perasc-ir/src/lib.rs:1197:9: replace RuntimeFn::result -> Ty with Default::default()
+crates/perasc-ir/src/lib.rs:1495:9: replace MathOp::host -> Option<HostMath> with Some(Default::default())
+crates/perasc-ir/src/lib.rs:1552:9: replace Module::host_math -> Vec<HostMath> with vec![Default::default()]
+crates/perasc-ir/src/lib.rs:1576:9: replace Module::fn_table -> Vec<FnId> with vec![Default::default()]
+crates/perasc-ir/src/lib.rs:1591:9: replace Module::static_envs -> Vec<(u32, Option<FnId>)> with vec![(0, Some(Default::default()))]
+crates/perasc-ir/src/lib.rs:1591:9: replace Module::static_envs -> Vec<(u32, Option<FnId>)> with vec![(1, Some(Default::default()))]
+crates/perasc-ir/src/lib.rs:1635:9: replace Module::indirect_signatures -> Vec<(Vec<Ty>, Vec<Ty>)> with vec![(vec![], vec![Default::default()])]
+crates/perasc-ir/src/lib.rs:1635:9: replace Module::indirect_signatures -> Vec<(Vec<Ty>, Vec<Ty>)> with vec![(vec![Default::default()], vec![])]
+crates/perasc-ir/src/lib.rs:1635:9: replace Module::indirect_signatures -> Vec<(Vec<Ty>, Vec<Ty>)> with vec![(vec![Default::default()], vec![Default::default()])]
+crates/perasc-ir/src/lib.rs:1636:13: replace Module::indirect_signatures::stmts with ()
+crates/perasc-ir/src/lib.rs:1704:9: replace Module::runtime_fns -> Vec<RuntimeFn> with vec![Default::default()]
+crates/perasc-ir/src/lib.rs:1708:21: replace && with || in Module::runtime_fns
+crates/perasc-ir/src/lib.rs:1723:5: replace each_expr with ()
+crates/perasc-ir/src/lib.rs:1769:5: replace each_in with ()
+crates/perasc-ir/src/lib.rs:1802:5: replace each_stmt with ()
+crates/perasc-ir/src/lib.rs:1827:9: replace <impl fmt::Display for Module>::fmt -> fmt::Result with Ok(Default::default())
+crates/perasc-ir/src/lib.rs:1867:5: replace write_stmts with ()
+crates/perasc-ir/src/lib.rs:1964:5: replace expr -> String with String::new()
+crates/perasc-ir/src/lib.rs:1964:5: replace expr -> String with "xyzzy".into()
+crates/perasc-ir/src/bounds.rs:60:9: replace Facts::proves -> bool with true
+crates/perasc-ir/src/bounds.rs:60:9: replace Facts::proves -> bool with false
+crates/perasc-ir/src/bounds.rs:66:9: replace Facts::long_enough -> bool with true
+crates/perasc-ir/src/bounds.rs:66:9: replace Facts::long_enough -> bool with false
+crates/perasc-ir/src/bounds.rs:73:5: replace eliminate_bounds_checks with ()
+crates/perasc-ir/src/bounds.rs:78:5: replace block -> Vec<Stmt> with vec![Default::default()]
+crates/perasc-ir/src/bounds.rs:78:5: replace block -> Vec<Stmt> with vec![]
+crates/perasc-ir/src/bounds.rs:84:21: replace && with || in block
+crates/perasc-ir/src/bounds.rs:83:21: replace && with || in block
+crates/perasc-ir/src/bounds.rs:119:5: replace counted_loop -> Stmt with Default::default()
+crates/perasc-ir/src/bounds.rs:194:5: replace counted -> Option<(LocalId, Expr)> with None
+crates/perasc-ir/src/bounds.rs:194:5: replace counted -> Option<(LocalId, Expr)> with Some((Default::default(), Default::default()))
+crates/perasc-ir/src/bounds.rs:223:5: replace start_of -> Option<(LocalId, Option<LocalId>)> with None
+crates/perasc-ir/src/bounds.rs:223:5: replace start_of -> Option<(LocalId, Option<LocalId>)> with Some((Default::default(), None))
+crates/perasc-ir/src/bounds.rs:223:5: replace start_of -> Option<(LocalId, Option<LocalId>)> with Some((Default::default(), Some(Default::default())))
+crates/perasc-ir/src/bounds.rs:245:5: replace checks_of with ()
+crates/perasc-ir/src/bounds.rs:251:21: replace && with || in checks_of
+crates/perasc-ir/src/bounds.rs:250:21: replace && with || in checks_of
+crates/perasc-ir/src/bounds.rs:249:21: replace && with || in checks_of
+crates/perasc-ir/src/bounds.rs:275:5: replace quiet -> bool with true
+crates/perasc-ir/src/bounds.rs:275:5: replace quiet -> bool with false
+crates/perasc-ir/src/bounds.rs:285:5: replace quiet_stmt -> bool with true
+crates/perasc-ir/src/bounds.rs:285:5: replace quiet_stmt -> bool with false
+crates/perasc-ir/src/bounds.rs:317:5: replace quiet_expr -> bool with true
+crates/perasc-ir/src/bounds.rs:317:5: replace quiet_expr -> bool with false
+crates/perasc-ir/src/bounds.rs:331:5: replace assigns -> bool with true
+crates/perasc-ir/src/bounds.rs:331:5: replace assigns -> bool with false
+crates/perasc-ir/src/bounds.rs:347:5: replace len_of -> Option<LocalId> with None
+crates/perasc-ir/src/bounds.rs:347:5: replace len_of -> Option<LocalId> with Some(Default::default())
+crates/perasc-ir/src/bounds.rs:348:9: delete match arm ExprKind::Buf(BufOp::Len, args) in len_of
+crates/perasc-ir/src/bounds.rs:362:5: replace is_len_of -> bool with true
+crates/perasc-ir/src/bounds.rs:362:5: replace is_len_of -> bool with false
+crates/perasc-ir/src/bounds.rs:366:5: replace binary -> Expr with Default::default()
+crates/perasc-ir/src/inline.rs:38:5: replace unroll_recursion with ()
+crates/perasc-ir/src/inline.rs:87:9: replace Inliner<'_>::stmts -> Vec<Stmt> with vec![]
+crates/perasc-ir/src/inline.rs:87:9: replace Inliner<'_>::stmts -> Vec<Stmt> with vec![Default::default()]
+crates/perasc-ir/src/inline.rs:118:9: replace Inliner<'_>::inline with ()
+crates/perasc-ir/src/inline.rs:166:9: replace Copy::stmts -> Vec<Stmt> with vec![]

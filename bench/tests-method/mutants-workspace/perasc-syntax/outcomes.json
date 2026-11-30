@@ -1,0 +1,938 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 31.207304863,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=perasc-syntax@0.0.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.355871695,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=perasc-syntax@0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/ast.rs:112:9: replace Ast::functions -> Vec<&FnDecl> with vec![]",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/ast.rs",
+          "function": {
+            "function_name": "Ast::functions",
+            "return_type": "-> Vec<&FnDecl>",
+            "span": {
+              "start": {
+                "line": 108,
+                "column": 5
+              },
+              "end": {
+                "line": 121,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 112,
+              "column": 9
+            },
+            "end": {
+              "line": 120,
+              "column": 12
+            }
+          },
+          "replacement": "vec![]",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__perasc-syntax__src__ast.rs_line_112_col_9.log",
+      "diff_path": "diff/crates__perasc-syntax__src__ast.rs_line_112_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 244.842032085,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.033939955,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/ast.rs:116:17: delete match arm ItemKind::Impl(decl) in Ast::functions",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/ast.rs",
+          "function": {
+            "function_name": "Ast::functions",
+            "return_type": "-> Vec<&FnDecl>",
+            "span": {
+              "start": {
+                "line": 108,
+                "column": 5
+              },
+              "end": {
+                "line": 121,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 116,
+              "column": 17
+            },
+            "end": {
+              "line": 116,
+              "column": 73
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__perasc-syntax__src__ast.rs_line_116_col_17.log",
+      "diff_path": "diff/crates__perasc-syntax__src__ast.rs_line_116_col_17.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 302.775922115,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.843703895,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/ast.rs:115:17: delete match arm ItemKind::Fn(decl) in Ast::functions",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/ast.rs",
+          "function": {
+            "function_name": "Ast::functions",
+            "return_type": "-> Vec<&FnDecl>",
+            "span": {
+              "start": {
+                "line": 108,
+                "column": 5
+              },
+              "end": {
+                "line": 121,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 115,
+              "column": 17
+            },
+            "end": {
+              "line": 115,
+              "column": 54
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__perasc-syntax__src__ast.rs_line_115_col_17.log",
+      "diff_path": "diff/crates__perasc-syntax__src__ast.rs_line_115_col_17.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 313.999882286,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.183987013,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/ast.rs:373:9: replace FnDecl::has_self -> bool with true",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/ast.rs",
+          "function": {
+            "function_name": "FnDecl::has_self",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 370,
+                "column": 5
+              },
+              "end": {
+                "line": 374,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 373,
+              "column": 9
+            },
+            "end": {
+              "line": 373,
+              "column": 81
+            }
+          },
+          "replacement": "true",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__perasc-syntax__src__ast.rs_line_373_col_9.log",
+      "diff_path": "diff/crates__perasc-syntax__src__ast.rs_line_373_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 91.522572909,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.046115529,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/ast.rs:373:9: replace FnDecl::has_self -> bool with false",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/ast.rs",
+          "function": {
+            "function_name": "FnDecl::has_self",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 370,
+                "column": 5
+              },
+              "end": {
+                "line": 374,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 373,
+              "column": 9
+            },
+            "end": {
+              "line": 373,
+              "column": 81
+            }
+          },
+          "replacement": "false",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__perasc-syntax__src__ast.rs_line_373_col_9_001.log",
+      "diff_path": "diff/crates__perasc-syntax__src__ast.rs_line_373_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 81.769271378,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 3.181044337,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/format.rs:98:15: replace += with -= in gap_of",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/format.rs",
+          "function": {
+            "function_name": "gap_of",
+            "return_type": "-> (Vec<Comment<'_>>, usize)",
+            "span": {
+              "start": {
+                "line": 88,
+                "column": 1
+              },
+              "end": {
+                "line": 122,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 98,
+              "column": 15
+            },
+            "end": {
+              "line": 98,
+              "column": 17
+            }
+          },
+          "replacement": "-=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__perasc-syntax__src__format.rs_line_98_col_15.log",
+      "diff_path": "diff/crates__perasc-syntax__src__format.rs_line_98_col_15.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 70.382719372,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.482414146,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/ast.rs:373:32: replace && with || in FnDecl::has_self",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/ast.rs",
+          "function": {
+            "function_name": "FnDecl::has_self",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 370,
+                "column": 5
+              },
+              "end": {
+                "line": 374,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 373,
+              "column": 32
+            },
+            "end": {
+              "line": 373,
+              "column": 34
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-syntax__src__ast.rs_line_373_col_32.log",
+      "diff_path": "diff/crates__perasc-syntax__src__ast.rs_line_373_col_32.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 57.222168063,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 355.148274454,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/format.rs:109:29: replace + with * in gap_of",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/format.rs",
+          "function": {
+            "function_name": "gap_of",
+            "return_type": "-> (Vec<Comment<'_>>, usize)",
+            "span": {
+              "start": {
+                "line": 88,
+                "column": 1
+              },
+              "end": {
+                "line": 122,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 109,
+              "column": 29
+            },
+            "end": {
+              "line": 109,
+              "column": 30
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-syntax__src__format.rs_line_109_col_29.log",
+      "diff_path": "diff/crates__perasc-syntax__src__format.rs_line_109_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 41.458888037,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 349.35586583,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/format.rs:109:71: replace + with * in gap_of",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/format.rs",
+          "function": {
+            "function_name": "gap_of",
+            "return_type": "-> (Vec<Comment<'_>>, usize)",
+            "span": {
+              "start": {
+                "line": 88,
+                "column": 1
+              },
+              "end": {
+                "line": 122,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 109,
+              "column": 71
+            },
+            "end": {
+              "line": 109,
+              "column": 72
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-syntax__src__format.rs_line_109_col_71.log",
+      "diff_path": "diff/crates__perasc-syntax__src__format.rs_line_109_col_71.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 16.952188791,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 316.850298165,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/format.rs:182:18: replace != with == in space",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/format.rs",
+          "function": {
+            "function_name": "space",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 146,
+                "column": 1
+              },
+              "end": {
+                "line": 194,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 182,
+              "column": 18
+            },
+            "end": {
+              "line": 182,
+              "column": 20
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-syntax__src__format.rs_line_182_col_18.log",
+      "diff_path": "diff/crates__perasc-syntax__src__format.rs_line_182_col_18.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 18.666836156,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 354.47125213,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/format.rs:98:15: replace += with *= in gap_of",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/format.rs",
+          "function": {
+            "function_name": "gap_of",
+            "return_type": "-> (Vec<Comment<'_>>, usize)",
+            "span": {
+              "start": {
+                "line": 88,
+                "column": 1
+              },
+              "end": {
+                "line": 122,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 98,
+              "column": 15
+            },
+            "end": {
+              "line": 98,
+              "column": 17
+            }
+          },
+          "replacement": "*=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "Timeout",
+      "log_path": "log/crates__perasc-syntax__src__format.rs_line_98_col_15_001.log",
+      "diff_path": "diff/crates__perasc-syntax__src__format.rs_line_98_col_15_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 46.216478351,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1200.02947023,
+          "process_status": "Timeout",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/format.rs:184:52: delete ! in space",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/format.rs",
+          "function": {
+            "function_name": "space",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 146,
+                "column": 1
+              },
+              "end": {
+                "line": 194,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 184,
+              "column": 52
+            },
+            "end": {
+              "line": 184,
+              "column": 53
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-syntax__src__format.rs_line_184_col_52.log",
+      "diff_path": "diff/crates__perasc-syntax__src__format.rs_line_184_col_52.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 20.755137678,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 344.494251734,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/lexer.rs:58:21: replace > with >= in lex_bounded",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/lexer.rs",
+          "function": {
+            "function_name": "lex_bounded",
+            "return_type": "-> Lexed",
+            "span": {
+              "start": {
+                "line": 56,
+                "column": 1
+              },
+              "end": {
+                "line": 115,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 58,
+              "column": 21
+            },
+            "end": {
+              "line": 58,
+              "column": 22
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__perasc-syntax__src__lexer.rs_line_58_col_21.log",
+      "diff_path": "diff/crates__perasc-syntax__src__lexer.rs_line_58_col_21.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 17.177613073,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 269.724035503,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/perasc-syntax/src/format.rs:118:15: replace += with *= in gap_of",
+          "package": "perasc-syntax",
+          "file": "crates/perasc-syntax/src/format.rs",
+          "function": {
+            "function_name": "gap_of",
+            "return_type": "-> (Vec<Comment<'_>>, usize)",
+            "span": {
+              "start": {
+                "line": 88,
+                "column": 1
+              },
+              "end": {
+                "line": 122,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 118,
+              "column": 15
+            },
+            "end": {
+              "line": 118,
+              "column": 17
+            }
+          },
+          "replacement": "*=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "Timeout",
+      "log_path": "log/crates__perasc-syntax__src__format.rs_line_118_col_15.log",
+      "diff_path": "diff/crates__perasc-syntax__src__format.rs_line_118_col_15.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 21.61594571,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--workspace"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1200.033697057,
+          "process_status": "Timeout",
+          "argv": [
+            "/root/.rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--workspace"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 14,
+  "missed": 6,
+  "caught": 6,
+  "timeout": 2,
+  "unviable": 0,
+  "success": 0,
+  "start_time": "2026-11-30T20:55:47.483813396Z",
+  "end_time": "2026-11-30T21:30:16.342045817Z",
+  "cargo_mutants_version": "27.1.0"
+}

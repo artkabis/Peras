@@ -1,0 +1,14 @@
+crates/perasc-codegen-js/src/lib.rs:131:21: replace || with && in generate
+crates/perasc-codegen-js/src/lib.rs:85:63: replace <= with > in Options::locate
+crates/perasc-codegen-js/src/lib.rs:130:56: replace == with != in generate
+crates/perasc-codegen-js/src/lib.rs:137:29: delete ! in generate
+crates/perasc-codegen-js/src/lib.rs:131:61: replace == with != in generate
+crates/perasc-codegen-js/src/lib.rs:349:37: replace match guard id.0 >= decls.len() with false in Module<'a>::items
+crates/perasc-codegen-js/src/lib.rs:419:13: delete field depth from struct Function expression in Module<'a>::function
+crates/perasc-codegen-js/src/lib.rs:428:39: replace && with || in Module<'a>::function
+crates/perasc-codegen-js/src/lib.rs:474:32: replace -= with += in Module<'a>::stmts
+crates/perasc-codegen-js/src/lib.rs:474:32: replace -= with /= in Module<'a>::stmts
+crates/perasc-codegen-js/src/lib.rs:478:32: replace -= with += in Module<'a>::stmts
+crates/perasc-codegen-js/src/lib.rs:478:32: replace -= with /= in Module<'a>::stmts
+crates/perasc-codegen-js/src/lib.rs:543:28: replace -= with += in Module<'a>::apart
+crates/perasc-codegen-js/src/lib.rs:543:28: replace -= with /= in Module<'a>::apart

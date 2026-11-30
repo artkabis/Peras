@@ -1,0 +1,1 @@
+crates/perasc-codegen-js/src/lib.rs:418:13: delete field args from struct Function expression in Module<'a>::function

@@ -1,0 +1,6 @@
+crates/perasc-syntax/src/ast.rs:373:32: replace && with || in FnDecl::has_self
+crates/perasc-syntax/src/format.rs:109:29: replace + with * in gap_of
+crates/perasc-syntax/src/format.rs:109:71: replace + with * in gap_of
+crates/perasc-syntax/src/format.rs:182:18: replace != with == in space
+crates/perasc-syntax/src/format.rs:184:52: delete ! in space
+crates/perasc-syntax/src/lexer.rs:58:21: replace > with >= in lex_bounded

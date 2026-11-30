@@ -1,0 +1,3 @@
+crates/perasc-codegen-wasm/src/lib.rs:423:8: delete ! in compile_with
+crates/perasc-codegen-wasm/src/lib.rs:443:37: replace + with - in compile_with
+crates/perasc-codegen-wasm/src/lib.rs:454:37: replace + with * in compile_with

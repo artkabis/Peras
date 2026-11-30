@@ -1,0 +1,48 @@
+{
+  "commit": "dbdba5b",
+  "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores",
+  "node": "v24.22.3",
+  "total": 202.87841165899997,
+  "steps": [
+    {
+      "step": "cargo fmt",
+      "seconds": 0.9633319229999999,
+      "status": 0
+    },
+    {
+      "step": "cargo clippy",
+      "seconds": 0.27300407700000007,
+      "status": 0
+    },
+    {
+      "step": "fuzz fmt",
+      "seconds": 0.1232634700000001,
+      "status": 0
+    },
+    {
+      "step": "fuzz clippy",
+      "seconds": 0.1618997300000001,
+      "status": 0
+    },
+    {
+      "step": "cargo test",
+      "seconds": 183.758482658,
+      "status": 0
+    },
+    {
+      "step": "release build",
+      "seconds": 0.09025348600000144,
+      "status": 0
+    },
+    {
+      "step": "pnpm run docs",
+      "seconds": 4.871469066999998,
+      "status": 0
+    },
+    {
+      "step": "format:check",
+      "seconds": 12.636707247999992,
+      "status": 1
+    }
+  ]
+}

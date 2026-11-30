@@ -1,0 +1,11 @@
+crates/perasc-syntax/src/ast.rs:112:9: replace Ast::functions -> Vec<&FnDecl> with vec![]
+crates/perasc-syntax/src/ast.rs:115:17: delete match arm ItemKind::Fn(decl) in Ast::functions
+crates/perasc-syntax/src/ast.rs:116:17: delete match arm ItemKind::Impl(decl) in Ast::functions
+crates/perasc-syntax/src/ast.rs:373:9: replace FnDecl::has_self -> bool with true
+crates/perasc-syntax/src/ast.rs:373:32: replace && with || in FnDecl::has_self
+crates/perasc-syntax/src/ast.rs:373:9: replace FnDecl::has_self -> bool with false
+crates/perasc-syntax/src/format.rs:109:29: replace + with * in gap_of
+crates/perasc-syntax/src/format.rs:109:71: replace + with * in gap_of
+crates/perasc-syntax/src/format.rs:182:18: replace != with == in space
+crates/perasc-syntax/src/format.rs:184:52: delete ! in space
+crates/perasc-syntax/src/lexer.rs:58:21: replace > with >= in lex_bounded

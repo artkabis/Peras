@@ -1,0 +1,77 @@
+crates/perasc-check/src/lib.rs:41:5: replace stdlib_methods -> &'static[&'static str] with Vec::leak(Vec::new())
+crates/perasc-check/src/lib.rs:41:5: replace stdlib_methods -> &'static[&'static str] with Vec::leak(vec![""])
+crates/perasc-check/src/lib.rs:41:5: replace stdlib_methods -> &'static[&'static str] with Vec::leak(vec!["xyzzy"])
+crates/perasc-check/src/lib.rs:47:5: replace check -> Vec<Diagnostic> with vec![]
+crates/perasc-check/src/lib.rs:222:5: replace analyze -> Analysis with Default::default()
+crates/perasc-check/src/lib.rs:47:5: replace check -> Vec<Diagnostic> with vec![Default::default()]
+crates/perasc-check/src/lib.rs:302:5: replace import_cycle -> Diagnostic with Default::default()
+crates/perasc-check/src/lib.rs:392:5: replace proto -> String with String::new()
+crates/perasc-check/src/lib.rs:392:5: replace proto -> String with "xyzzy".into()
+crates/perasc-check/src/lib.rs:422:5: replace exports_of -> Option<Vec<ImportedFn>> with None
+crates/perasc-check/src/lib.rs:422:5: replace exports_of -> Option<Vec<ImportedFn>> with Some(vec![])
+crates/perasc-check/src/lib.rs:422:5: replace exports_of -> Option<Vec<ImportedFn>> with Some(vec![Default::default()])
+crates/perasc-check/src/lib.rs:430:5: replace module_exports -> Option<(Vec<ImportedFn>, ExportedTypes)> with None
+crates/perasc-check/src/lib.rs:430:5: replace module_exports -> Option<(Vec<ImportedFn>, ExportedTypes)> with Some((vec![], Default::default()))
+crates/perasc-check/src/lib.rs:430:5: replace module_exports -> Option<(Vec<ImportedFn>, ExportedTypes)> with Some((vec![Default::default()], Default::default()))
+crates/perasc-check/src/lib.rs:444:5: replace exported_types -> ExportedTypes with Default::default()
+crates/perasc-check/src/lib.rs:506:5: replace bound -> Vec<Bound> with vec![]
+crates/perasc-check/src/lib.rs:506:5: replace bound -> Vec<Bound> with vec![Default::default()]
+crates/perasc-check/src/lib.rs:530:5: replace analyze_with -> Analysis with Default::default()
+crates/perasc-check/src/lib.rs:686:9: replace TypeDef::arity -> usize with 0
+crates/perasc-check/src/lib.rs:686:9: replace TypeDef::arity -> usize with 1
+crates/perasc-check/src/lib.rs:689:13: delete match arm Self::Generic(_, count) in TypeDef::arity
+crates/perasc-check/src/lib.rs:912:9: replace Checker<'a>::report with ()
+crates/perasc-check/src/lib.rs:916:9: replace Checker<'a>::name -> &'a str with ""
+crates/perasc-check/src/lib.rs:916:9: replace Checker<'a>::name -> &'a str with "xyzzy"
+crates/perasc-check/src/lib.rs:920:9: replace Checker<'a>::slice -> &'a str with ""
+crates/perasc-check/src/lib.rs:920:9: replace Checker<'a>::slice -> &'a str with "xyzzy"
+crates/perasc-check/src/lib.rs:927:9: replace Checker<'a>::declare with ()
+crates/perasc-check/src/lib.rs:966:9: replace Checker<'a>::capture with ()
+crates/perasc-check/src/lib.rs:987:20: replace && with || in Checker<'a>::capture
+crates/perasc-check/src/lib.rs:994:9: replace Checker<'a>::pop_scope with ()
+crates/perasc-check/src/lib.rs:1012:9: replace Checker<'a>::module with ()
+crates/perasc-check/src/lib.rs:1038:17: delete match arm ItemKind::Struct(decl) in Checker<'a>::module
+crates/perasc-check/src/lib.rs:1039:17: delete match arm ItemKind::Enum(decl) in Checker<'a>::module
+crates/perasc-check/src/lib.rs:1040:17: delete match arm ItemKind::Alias(decl) in Checker<'a>::module
+crates/perasc-check/src/lib.rs:1041:17: delete match arm ItemKind::Extern(decl) in Checker<'a>::module
+crates/perasc-check/src/lib.rs:1076:17: delete match arm ItemKind::Enum(decl) in Checker<'a>::module
+crates/perasc-check/src/lib.rs:1075:17: delete match arm ItemKind::Struct(decl) in Checker<'a>::module
+crates/perasc-check/src/lib.rs:1096:17: delete match arm ItemKind::Impl(decl) in Checker<'a>::module
+crates/perasc-check/src/lib.rs:1107:17: delete match arm ItemKind::Import(decl) in Checker<'a>::module
+crates/perasc-check/src/lib.rs:1108:17: delete match arm ItemKind::Extern(decl) in Checker<'a>::module
+crates/perasc-check/src/lib.rs:1124:9: replace Checker<'a>::register_struct with ()
+crates/perasc-check/src/lib.rs:1150:9: replace Checker<'a>::register_enum with ()
+crates/perasc-check/src/lib.rs:1176:9: replace Checker<'a>::enum_variants with ()
+crates/perasc-check/src/lib.rs:1211:9: replace Checker<'a>::variants_of -> Option<Vec<(String, Vec<Ty>)>> with None
+crates/perasc-check/src/lib.rs:1211:9: replace Checker<'a>::variants_of -> Option<Vec<(String, Vec<Ty>)>> with Some(vec![])
+crates/perasc-check/src/lib.rs:1211:9: replace Checker<'a>::variants_of -> Option<Vec<(String, Vec<Ty>)>> with Some(vec![(String::new(), vec![Default::default()])])
+crates/perasc-check/src/lib.rs:1211:9: replace Checker<'a>::variants_of -> Option<Vec<(String, Vec<Ty>)>> with Some(vec![(String::new(), vec![])])
+crates/perasc-check/src/lib.rs:1211:9: replace Checker<'a>::variants_of -> Option<Vec<(String, Vec<Ty>)>> with Some(vec![("xyzzy".into(), vec![])])
+crates/perasc-check/src/lib.rs:1211:9: replace Checker<'a>::variants_of -> Option<Vec<(String, Vec<Ty>)>> with Some(vec![("xyzzy".into(), vec![Default::default()])])
+crates/perasc-check/src/lib.rs:1226:9: replace Checker<'a>::struct_fields with ()
+crates/perasc-check/src/lib.rs:1256:9: replace Checker<'a>::register_fn -> FnId with Default::default()
+crates/perasc-check/src/lib.rs:1266:21: replace match guard returns_value(&decl.body.stmts) with true in Checker<'a>::register_fn
+crates/perasc-check/src/lib.rs:1266:21: replace match guard returns_value(&decl.body.stmts) with false in Checker<'a>::register_fn
+crates/perasc-check/src/lib.rs:1305:9: replace Checker<'a>::global with ()
+crates/perasc-check/src/lib.rs:1309:13: replace && with || in Checker<'a>::global
+crates/perasc-check/src/lib.rs:1332:9: replace Checker<'a>::async_result -> Option<Ty> with None
+crates/perasc-check/src/lib.rs:1332:9: replace Checker<'a>::async_result -> Option<Ty> with Some(Default::default())
+crates/perasc-check/src/lib.rs:1356:9: replace Checker<'a>::managed_conventions with ()
+crates/perasc-check/src/lib.rs:1368:38: replace match guard shared with true in Checker<'a>::managed_conventions
+crates/perasc-check/src/lib.rs:1368:38: replace match guard shared with false in Checker<'a>::managed_conventions
+crates/perasc-check/src/lib.rs:1377:9: replace Checker<'a>::fn_body with ()
+crates/perasc-check/src/lib.rs:1456:9: replace Checker<'a>::exported_type -> Option<(bool, usize)> with None
+crates/perasc-check/src/lib.rs:1456:9: replace Checker<'a>::exported_type -> Option<(bool, usize)> with Some((true, 0))
+crates/perasc-check/src/lib.rs:1456:9: replace Checker<'a>::exported_type -> Option<(bool, usize)> with Some((false, 0))
+crates/perasc-check/src/lib.rs:1456:9: replace Checker<'a>::exported_type -> Option<(bool, usize)> with Some((true, 1))
+crates/perasc-check/src/lib.rs:1456:9: replace Checker<'a>::exported_type -> Option<(bool, usize)> with Some((false, 1))
+crates/perasc-check/src/lib.rs:1475:9: replace Checker<'a>::import_types with ()
+crates/perasc-check/src/lib.rs:1521:9: replace Checker<'a>::import_ty -> Option<Ty> with None
+crates/perasc-check/src/lib.rs:1521:9: replace Checker<'a>::import_ty -> Option<Ty> with Some(Default::default())
+crates/perasc-check/src/lib.rs:1538:9: replace Checker<'a>::home_of -> String with String::new()
+crates/perasc-check/src/lib.rs:1538:9: replace Checker<'a>::home_of -> String with "xyzzy".into()
+crates/perasc-check/src/lib.rs:1548:9: replace Checker<'a>::import_struct -> Option<Ty> with None
+crates/perasc-check/src/lib.rs:1548:9: replace Checker<'a>::import_struct -> Option<Ty> with Some(Default::default())
+crates/perasc-check/src/lib.rs:1580:9: replace Checker<'a>::import_enum -> Option<Ty> with None
+crates/perasc-check/src/lib.rs:1580:9: replace Checker<'a>::import_enum -> Option<Ty> with Some(Default::default())
+crates/perasc-check/src/lib.rs:1619:9: replace Checker<'a>::import with ()
