@@ -133,6 +133,8 @@ jobs:
       - name: Install the Chromium of the pinned Playwright
         run: node scripts/install-browser.mjs chromium
       - run: pnpm run e2e
+      - name: The spring of Mnemosyne's measure runs, the same HTML in both renderers
+        run: node scripts/bench-mnemosyne.mjs --check
       - name: The garden's playground builds for production
         run: pnpm --filter peras-example-garden build
       - name: The stream app builds for production

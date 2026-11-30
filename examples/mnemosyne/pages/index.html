@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>La source de Mnémosyne — page mesurée</title>
+    <style>
+      body {
+        margin: 0;
+        background: #0b0906;
+        color: #d8b265;
+        font:
+          15px/1.45 Georgia,
+          serif;
+      }
+      #history {
+        position: absolute;
+        inset: 0 0 72px 0;
+        overflow-y: auto;
+      }
+      .msg {
+        padding: 8px 16px;
+        border-bottom: 1px solid #3d2c10;
+      }
+      .msg pre {
+        background: #120d06;
+        padding: 6px;
+        overflow-x: auto;
+      }
+      .msg table {
+        border-collapse: collapse;
+      }
+      .msg td,
+      .msg th {
+        border: 1px solid #3d2c10;
+        padding: 2px 6px;
+      }
+      .cv {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 160px;
+      }
+      #field {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: 12px;
+        height: 48px;
+        background: #120d06;
+        color: #d8b265;
+        border: 1px solid #7a5418;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="history"></div>
+    <textarea id="field" autofocus aria-label="message"></textarea>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

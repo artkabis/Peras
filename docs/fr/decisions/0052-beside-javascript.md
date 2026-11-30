@@ -148,6 +148,13 @@ Avant que la page soit écrite, le propriétaire a choisi :
 
 - **2026-11-30, étapes 1 et 2 de L3** : la conversation et le sous-ensemble de Markdown énoncés dans [la source de Mnémosyne](../mnemosyne.md), son analyseur écrit en TypeScript et en Peras, le même HTML octet pour octet sur 22 cas écrits à la main et 3 000 messages de la conversation, tenu par `examples/mnemosyne/test` et `examples/mnemosyne/e2e`.
 
+- **2026-11-30, étape 3 de L3, et écarts avant toute mesure.** Les cinq versions sont écrites (`examples/mnemosyne/pages` : `all.ts` pour A et B, `window.ts` pour C, D et E, le HTML de D et E venu d’un worker, `worker-js.ts` et `worker-peras.ts`), et la mesure est `scripts/bench-mnemosyne.mjs`, son `--check` exécuté dans la CI. Écarts, chacun trouvé en essayant les définitions sur une première version (constat M003), avant la mesure :
+  - **la remontée à 5 000 messages seulement**, la taille de H10 : à trois tailles, vingt secondes par parcours pour six versions et 21 tours font plus d’une heure et demie pour cette seule sonde ; l’ouverture est mesurée à chaque taille ;
+  - **une image est en retard quand elle a été perdue**, son intervalle plus de 1,5 fois l’intervalle médian de la série : les 16,7 ms enregistrées comptaient la gigue de l’horloge d’affichage, des images de 16,8 ms, comme en retard ;
+  - **un parcours de chaque version d’abord, écarté** : la première page d’un navigateur neuf payait son démarrage à froid, A à 478 ms là où la même page a pris ensuite 183 ;
+  - **la touche est renvoyée jusqu’à ce que la page en ait pris une** : une envoyée quand la navigation commence, avant que le champ existe, était perdue ; le temps jusqu’à un champ utilisable est l’image qui suit à la fois la touche prise et l’historique peint ;
+  - **chaque version reçoit la conversation comme des données**, un JSON chargé et analysé sur le fil principal, comme une page reçoit un historique ; D et E la postent ensuite à leur worker, une copie que paie le fil principal.
+
 _À venir : le script et les programmes, les séries, les verdicts._
 
 Les définitions ont été testées avant que ceci soit enregistré (constat M003), sur un premier L1 de 600 images dans un processus Node, l’état de C prêté par deux `__perasHeap.array("f64", 10000)` : A et C donnent le même total, chaque image est chronométrée autour de son appel, les entrées `gc` arrivent pour A et aucune pour C, et les blocs vivants après les appels se lisent. Ses temps ne sont pas rapportés : cette série n’est pas la mesure.

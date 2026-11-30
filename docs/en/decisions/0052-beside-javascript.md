@@ -148,6 +148,13 @@ Before the page is written, the owner chose:
 
 - **2026-11-30, steps 1 and 2 of L3**: the conversation and the subset of Markdown stated in [the spring of Mnemosyne](../mnemosyne.md), its renderer written in TypeScript and in Peras, the same HTML byte for byte on 22 cases written by hand and 3,000 messages of the conversation, held by `examples/mnemosyne/test` and `examples/mnemosyne/e2e`.
 
+- **2026-11-30, step 3 of L3, and departures before any measure.** The five versions are written (`examples/mnemosyne/pages`: `all.ts` for A and B, `window.ts` for C, D and E, the HTML of D and E from a worker, `worker-js.ts` and `worker-peras.ts`), and the measure is `scripts/bench-mnemosyne.mjs`, its `--check` run in the CI. Departures, each found by trying the definitions on a first version (finding M003), before the measure:
+  - **the climb at 5,000 messages only**, H10's size: at three sizes, twenty seconds a journey in six versions and 21 rounds is more than an hour and a half for that probe alone; the opening is measured at every size;
+  - **a frame is late when it was dropped**, its interval more than 1.5 times the run's median interval: the registered 16.7 ms counted the display clock's jitter, frames of 16.8 ms, as late;
+  - **one journey of each version first, discarded**: a fresh browser's first page paid its cold start, A at 478 ms where the same page then took 183;
+  - **the key is sent again until the page has taken one**: one sent when the navigation commits, before the field exists, was lost; the time to a usable field is the frame after both the key has been taken and the history has been painted;
+  - **every version receives the conversation as data**, a JSON fetched and parsed on the main thread, as a page receives a history; D and E then post it to their worker, a copy the main thread pays.
+
 _To come: the script and the programs, the runs, the verdicts._
 
 The definitions were tested before this was registered (finding M003), on a first L1 of 600 frames in one Node process, C's state lent by two `__perasHeap.array("f64", 10000)`: A and C give the same total, every frame is timed around its call, the `gc` entries arrive for A and none for C, and the blocks alive after the calls can be read. Its times are not reported: that run is not the measure.
