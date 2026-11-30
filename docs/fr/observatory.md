@@ -17,6 +17,10 @@ Ce protocole a été écrit avant la page, et avant toute mesure qu’elle fait.
 
 La première page ne traçait sur sa carte que les décisions 0046 et 0047, où Peras est plus lent sur cinq lignes sur six, et laissait de côté chaque chiffre où il est plus rapide ; le propriétaire l’a vu aussitôt. La carte lit maintenant aussi le flux (`bench/stream/RESULTS.md`, H1 et H2 de la décision 0015 à 100 000 lignes), la bougie (`bench/candle/RESULTS.md`), la démo de 1 500 000 particules (`bench/demo/RESULTS.md`, le temps médian d’une image) et les noyaux sous Chromium (`bench/browser/RESULTS.md`, Peras face au JavaScript le plus rapide), en deux groupes : face au TypeScript tel qu’on l’écrit d’habitude, et face au TypeScript optimisé à la main. Un rapport entre 0,95 et 1,05 est tracé comme égal, le bruit que mesure un contrôle A/A. L’A3 de la décision 0046 est laissé de côté, la ligne de la décision 0047 le portant comme son chiffre d’avant.
 
+## Là où Peras gagne, en tête (ajouté le 2026-11-30)
+
+Demandé par le propriétaire le 2026-11-30, pour qu’un développeur ou une entreprise voie d’emblée pourquoi Peras mérite qu’on s’y arrête. Au-dessus des scènes, une carte par victoire, tirée de `examples/observatory/src/wins.ts`, qui lit les fichiers de résultats quand la page est construite : le chiffre, le rival face auquel il est mesuré, et sa limite, le même tableau que celui des README et de la page [Pourquoi Peras](why.md), qu’un test garde égal aux résultats. Elle ne montre aucun chiffre à elle et ne mesure rien ; là où Peras ne gagne pas encore reste sur la carte plus bas.
+
 ## Une seconde scène, sur plusieurs cœurs (enregistrée le 2026-11-26, avant d’être construite)
 
 Demandée par le propriétaire le 2026-11-25, après que le constat F228 a mesuré le plancher de P2 sur quatre cœurs. Enregistrée avant que la scène soit construite et avant tout chiffre qu’elle montre.

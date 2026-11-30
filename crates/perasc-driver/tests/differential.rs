@@ -62,7 +62,7 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0045: two statements more that narrow an option through
     // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
     let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
-    let choices = if depth == 0 { 51 } else { 52 } + 2 * usize::from(narrows);
+    let choices = if depth == 0 { 54 } else { 55 } + 2 * usize::from(narrows);
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
@@ -181,6 +181,13 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
         // one of two values, one branch or two.
         49 => "const lo = i % 9 - 4; const hi = acc % 11; acc += lo.min(hi) + lo.max(hi) + (acc % 50).clamp(lo, lo + 6); const fl = i.toF64() * 0.5 - 3.0; const g = fl.min(-0.0); const h = (0.0 * fl).max(-0.0); if (1.0 / h < 0.0) { acc += 2; } const nn = fl.max(0.0 / 0.0); if (nn != nn) { acc += 5; } acc += (fl.clamp(-1.5, 2.5) * 4.0).toI32() + (g * 2.0).toI32();".to_owned(),
         50 => "let pick = i; if (acc % 3 == 1) { pick = acc % 17; } let other = 0; if (i > 5) { other = i * 2; } else { other = acc % 13 - 4; } acc += pick + other; const ff = i.toF64(); let fv = ff * 0.5; if (ff > 3.0) { fv = -0.0; } if (1.0 / fv < 0.0) { acc += 1; } let tiny = fv; if (fv > ff) { tiny = ff; } acc += (tiny * 3.0).toI32();".to_owned(),
+        // Decision 0049: counted loops that call small functions, one that
+        // writes an element, and index by a mask times a constant and by an
+        // invariant base plus the index; the last one with guards that fail,
+        // its loop run as written.
+        51 => "let grid: Array<i32> = []; for (let j = 0; j < 12; j++) { grid.push(j * 3 + i % 4); } let got = 0; for (let j = 0; j < 6; j++) { const c = (acc + j * 7) & 3; got += grid[c * 3 + 2] + twice(j); } acc += got % 97;".to_owned(),
+        52 => "let row: Array<i32> = []; for (let j = 0; j < 20; j++) { row.push(j + i % 3); } const base = (i % 3) * 5; for (let j = 0; j < 5; j++) { poke(&row, j, row[base + j] + mixed(j, acc % 7)); } acc += row[0] + row[4];".to_owned(),
+        53 => "let few: Array<i32> = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; for (let j = 0; j < 6; j++) { const c = (j + i) & 7; if (c < 4) { acc += few[c * 2 + 1] + inc(j); } } const lo = i % 3 - 1; for (let j = 0; j < 4; j++) { if (lo + j >= 0) { acc += few[lo + j]; } }".to_owned(),
         // The map changed between: looked up again.
         23 => format!(
             "let p = pairs.get({k}).unwrapOr(Pair(\"r\", 0)); pairs.delete(\"a\"); p.count += 3; pairs.set({}, p);",
@@ -255,6 +262,10 @@ fn unit(h: i32): f64 {{
 
 fn mixed(a: i32, b: i32): i32 {{
   return a * 3 + b / 7 - a % 5;
+}}
+
+fn poke(xs: inout Array<i32>, k: i32, v: i32): void {{
+  xs[k] = v % 1000;
 }}
 
 fn twice(x: i32): i32 {{

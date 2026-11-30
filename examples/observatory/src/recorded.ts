@@ -314,3 +314,29 @@ export function cores(text: string): Measured[] {
   }
   return out;
 }
+
+/** The data at scale (bench/data/RESULTS.md, decision 0014): its verdicts' figures. */
+export interface Data {
+  /** Plain Peras's speed over plain TypeScript's at 4,000,000 rows. */
+  speed: number;
+  /** Optimized TypeScript's speed over plain Peras's at 4,000,000 rows. */
+  behindTuned: number;
+  /** Plain Peras's peak memory over plain TypeScript's. */
+  memory: number;
+  /** Plain Peras's bytes shipped over plain TypeScript's. */
+  bytes: number;
+}
+
+export function data(text: string): Data | undefined {
+  const speed = /C at [\d.]+ times A's speed at 1,000,000 rows, ([\d.]+) at 4,000,000/.exec(text);
+  const tuned = /C at [\d.]+ times B's speed at 1,000,000 rows, ([\d.]+) at 4,000,000/.exec(text);
+  const memory = /C's peak memory ([\d.]+) times A's/.exec(text);
+  const bytes = /C ships \d+ bytes, ([\d.]+) times A's/.exec(text);
+  if (speed === null || tuned === null || memory === null || bytes === null) return undefined;
+  return {
+    speed: Number(speed[1]),
+    behindTuned: 1 / Number(tuned[1]),
+    memory: Number(memory[1]),
+    bytes: Number(bytes[1]),
+  };
+}

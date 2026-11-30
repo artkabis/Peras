@@ -248,7 +248,7 @@ pub(super) fn refused(span: Span, reason: &str, name: &str) -> Diagnostic {
 /// they make, move and release no buffer, write no element, read and write
 /// no module variable, and call no function value. Found by a fixed point
 /// over the call graph, every function pure until shown otherwise.
-pub(super) fn pure_functions(functions: &[Function]) -> Vec<bool> {
+pub(crate) fn pure_functions(functions: &[Function]) -> Vec<bool> {
     let mut callees: Vec<BTreeSet<usize>> = Vec::with_capacity(functions.len());
     let mut pure: Vec<bool> = Vec::with_capacity(functions.len());
     for f in functions {

@@ -504,6 +504,45 @@ fn a_start_that_is_a_local_joins_the_guard() {
     );
 }
 
+/// Decision 0049, b2 (under `PERAS_PROTO_BOUNDS=b2`, `b3` or `b4`): an index
+/// bounded by a mask times a constant, and one that is an invariant base plus
+/// the index, are checked once before the loop; where the guard fails, the
+/// loop as written traps at the same element after the same writes.
+#[test]
+fn bounded_indices_are_guarded_once_and_trap_the_same() {
+    if !matches!(perasc_check::proto_bounds().as_str(), "b2" | "b3" | "b4") {
+        return;
+    }
+    let masked = "export fn f(n: i32, m: i32): i32 {\n  let xs: Array<i32> = [];\n  for (let k = 0; k < m; k++) xs.push(k + 1);\n  let total = 0;\n  for (let i = 0; i < n; i++) {\n    const c = (i * 5 + total) & 3;\n    total = total * 3 + xs[c * 2 + 1];\n    xs[c] = total % 11;\n  }\n  return total;\n}\n";
+    let (_, after) = same_results(masked, &pairs(0..=6, 0..=9));
+    // Guarded once, `len > 7`: the fast copy has no check, the other keeps both.
+    assert!(after.to_string().contains("if (i32.> (buf.len"), "{after}");
+    let based = "export fn f(n: i32, m: i32): i32 {\n  let xs: Array<i32> = [];\n  for (let k = 0; k < 8; k++) xs.push(k * 2);\n  let total = 0;\n  const base = m - 2;\n  for (let i = 0; i < n; i++) {\n    total = total * 3 + xs[base + i];\n    xs[base + i] = total % 5;\n  }\n  return total;\n}\n";
+    let (_, after) = same_results(based, &pairs(-1..=9, -1..=9));
+    assert!(
+        after.to_string().contains("(i32.<= %6 (i32.- (buf.len"),
+        "{after}"
+    );
+}
+
+/// Decision 0049, b1l (under `PERAS_PROTO_BOUNDS=b1l` or `b3`): a call to a
+/// function that writes an element but changes no length keeps a body quiet;
+/// one that pops does not.
+#[test]
+fn a_call_that_keeps_lengths_keeps_a_body_quiet() {
+    if !matches!(perasc_check::proto_bounds().as_str(), "b1l" | "b3") {
+        return;
+    }
+    let source = "fn put(xs: inout Array<i32>, i: i32, v: i32): void {\n  xs[i] = v;\n}\nexport fn f(n: i32, m: i32): i32 {\n  let xs: Array<i32> = [];\n  for (let k = 0; k < m; k++) xs.push(k);\n  let total = 0;\n  for (let i = 0; i < n; i++) {\n    total = total * 3 + xs[i];\n    put(&xs, i, total % 7);\n  }\n  return total;\n}\n";
+    let (_, after) = same_results(source, &pairs(0..=6, 0..=6));
+    assert!(
+        after
+            .to_string()
+            .contains("if (i32.>= (buf.len (borrow %3)) %0)"),
+        "{after}"
+    );
+}
+
 #[test]
 fn loops_that_change_a_length_assign_the_index_or_call_keep_their_checks() {
     for source in [
@@ -518,5 +557,9 @@ fn loops_that_change_a_length_assign_the_index_or_call_keep_their_checks() {
     ] {
         let (before, after) = same_results(source, &pairs(0..=5, 0..=6));
         assert_eq!(checks(&after), checks(&before), "{after}");
+        // Not versioned either: a fast copy beside the loop as written would
+        // keep the count of checks and lose them (decision 0049, M027).
+        let loops = |m: &Module| m.to_string().matches("loop while").count();
+        assert_eq!(loops(&after), loops(&before), "{after}");
     }
 }

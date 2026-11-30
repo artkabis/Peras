@@ -11,6 +11,8 @@ import {
   prepare as prepareRows,
 } from "../../../bench/frame/plasma-rows.peras";
 import parallelResults from "../../../bench/frame/PARALLEL.md?raw";
+import dataResults from "../../../bench/data/RESULTS.md?raw";
+import { wins } from "./wins.ts";
 import type { Job } from "./rows-worker.ts";
 import nextResults from "../../../bench/next/RESULTS.md?raw";
 import frameResults from "../../../bench/frame/RESULTS.md?raw";
@@ -66,6 +68,9 @@ const T = fr
       noisy: "contrôle hors de 0,95 à 1,05 : machine trop bruitée, le rapport ne décide rien",
       quiet: "contrôle dans 0,95 à 1,05",
       againName: "TypeScript, de nouveau (A/A)",
+      winsTitle: "Là où Peras gagne, mesuré",
+      winsNote:
+        "Chaque chiffre est lu dans un fichier de résultats du dépôt quand la page est construite, avec le rival face auquel il est mesuré et sa limite. Là où Peras ne gagne pas encore est plus bas, sur la carte.",
       coresTitle: "Sur plusieurs cœurs",
       coresLead:
         "La même image, sur tous les cœurs que la page peut utiliser : à gauche, TypeScript réparti à la main entre des Web Workers, comme un développeur l’écrirait ; à droite, Peras avec parallel for sur ses lignes, deux lignes changées. Les deux dessinent l’une après l’autre, jamais en même temps.",
@@ -134,6 +139,9 @@ const T = fr
       noisy: "control outside 0.95 to 1.05: the machine was too noisy, the ratio decides nothing",
       quiet: "control within 0.95 to 1.05",
       againName: "TypeScript, again (A/A)",
+      winsTitle: "Where Peras wins, measured",
+      winsNote:
+        "Each figure is read from a results file of the repository when the page is built, with the rival it is measured against and its limit. Where Peras does not win yet is further down, on the map.",
       coresTitle: "On several cores",
       coresLead:
         "The same frame, on every core the page may use: on the left, TypeScript split between Web Workers by hand, as a developer would write it; on the right, Peras with parallel for over its rows, two lines changed. They draw one after the other, never at once.",
@@ -190,6 +198,47 @@ text("measure-lead", T.measureLead);
 text("measure", T.measure);
 text("save", T.save);
 text("cores-title", T.coresTitle);
+text("wins-title", T.winsTitle);
+text("wins-note", T.winsNote);
+// --- Where Peras wins (src/wins.ts), read from the results files ------------
+{
+  const lang = fr ? "fr" : "en";
+  /** A paragraph whose **bold** and `code` parts are shown as such. */
+  const rich = (s: string, className?: string) => {
+    const p = document.createElement("p");
+    if (className !== undefined) p.className = className;
+    for (const part of s.split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
+      if (part.startsWith("**")) {
+        const b = document.createElement("strong");
+        b.textContent = part.slice(2, -2);
+        p.append(b);
+      } else if (part.startsWith("`")) {
+        const c = document.createElement("code");
+        c.textContent = part.slice(1, -1);
+        p.append(c);
+      } else p.append(part);
+    }
+    return p;
+  };
+  const cards = $("wins-cards");
+  for (const w of wins({
+    "bench/candle/RESULTS.md": candleResults,
+    "bench/browser/RESULTS.md": browserResults,
+    "bench/stream/RESULTS.md": streamResults,
+    "bench/demo/RESULTS.md": demoResults,
+    "bench/data/RESULTS.md": dataResults,
+    "bench/frame/PARALLEL.md": parallelResults,
+    "bench/web-bugs/RESULTS.md": bugResults,
+  })) {
+    const card = document.createElement("article");
+    card.className = "card";
+    const h = document.createElement("h3");
+    h.textContent = w.what[lang];
+    card.append(h, rich(w.figure[lang]), rich(w.limit[lang], "limit"));
+    cards.append(card);
+  }
+  document.body.dataset.wins = String(cards.childElementCount);
+}
 text("cores-lead", T.coresLead);
 text("ts-cores-who", T.tsCores);
 text("peras-cores-who", T.perasCores);

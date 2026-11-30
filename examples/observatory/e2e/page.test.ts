@@ -71,6 +71,7 @@ describe("the observatory", { timeout: 180_000 }, () => {
   });
 
   it("draws every recorded figure and every bug", async () => {
+    expect(await page.getAttribute("body", "data-wins")).toBe("6");
     expect(await page.locator("#map circle").count()).toBeGreaterThanOrEqual(6);
     expect(await page.locator("#bugs .cell").count()).toBe(34);
     expect(errors).toEqual([]);
