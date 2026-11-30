@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0049-checks-out-of-hot-loops.md](../../fr/decisions/0049-checks-out-of-hot-loops.md)._
 
-_Status: protocol registered on 2026-11-30, before any prototype, as the rule of the project asks, after finding F229 measured its floor; options measured at `6e6d424`; proposal: b0 stays, no option meeting the criteria registered; for the owner to decide. Asked by the owner on 2026-11-30, after F229: P2's gap to Rust on one thread is its checks and its calls, the checks first. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-11-30, before any prototype, as the rule of the project asks, after finding F229 measured its floor; options measured at `6e6d424`; proposal: b0 stays, no option meeting the criteria registered; the owner chose b0 on 2026-11-30, and the options left the compiler. Asked by the owner on 2026-11-30, after F229: P2's gap to Rust on one thread is its checks and its calls, the checks first. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -89,3 +89,7 @@ By the criteria registered, **no option is kept, and b0 stays**:
 - **b1l** takes 1.010 on P2; **b1**, **b2** and **b4** leave P2 and A3 identical and cannot meet the criterion.
 
 Why the floor said 0.89 and the measure 0.985 is an error of method, recorded as finding M046: F229 added Peras's checks to Rust with `read_volatile` on each array's header, so that Rust read the length and the address at every access as Peras's module does; but V8 keeps those reads out of the loop itself in Peras's module, which `bounds.rs` had measured and written down. The model paid a cost Peras does not pay: the checks that remain are a compare and a branch the processor predicts, and they cost P2 about 1.5 %. What F229 measured by removal stands: the calls cost 0.927 of Peras's time, the lever for one thread, a decision of its own. Once the owner decides, the options and `PERAS_PROTO_BOUNDS` leave the compiler, their code kept in git at `6e6d424`, the tests that a mutation passed (M027) and the differential test's extension kept.
+
+### Decision (2026-11-30)
+
+The owner chose **b0**. The options leave the compiler: `PERAS_PROTO_BOUNDS`, `quiet_calls`, `keep_lengths`, `masked` and `bounded_checks`, and the two tests that only they reached, their code kept in git at `6e6d424`; the test that now counts the loops (M027) and the differential test's extension stay. `check-regression` against the commit before: of 309 modules, every one identical; the compiler 15,136 bytes smaller, what the options had added, and 0.963 times its time (0.924 to 1.127).

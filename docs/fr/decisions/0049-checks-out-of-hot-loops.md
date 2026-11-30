@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0049-checks-out-of-hot-loops.md](../../en/decisions/0049-checks-out-of-hot-loops.md)._
 
-_Statut : protocole enregistré le 2026-11-30, avant tout prototype, comme le demande la règle du projet, après que le constat F229 a mesuré son plancher ; options mesurées à `6e6d424` ; proposition : b0 reste, aucune option ne tenant les critères enregistrés ; au propriétaire de décider. Demandée par le propriétaire le 2026-11-30, après F229 : l’écart de P2 à Rust sur un fil tient à ses vérifications et à ses appels, les vérifications d’abord. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’est installé._
+_Statut : protocole enregistré le 2026-11-30, avant tout prototype, comme le demande la règle du projet, après que le constat F229 a mesuré son plancher ; options mesurées à `6e6d424` ; proposition : b0 reste, aucune option ne tenant les critères enregistrés ; le propriétaire a choisi b0 le 2026-11-30, et les options ont quitté le compilateur. Demandée par le propriétaire le 2026-11-30, après F229 : l’écart de P2 à Rust sur un fil tient à ses vérifications et à ses appels, les vérifications d’abord. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’est installé._
 
 ## Contexte
 
@@ -89,3 +89,7 @@ Selon les critères enregistrés, **aucune option n’est retenue, et b0 reste**
 - **b1l** prend 1,010 sur P2 ; **b1**, **b2** et **b4** laissent P2 et A3 identiques et ne peuvent tenir le critère.
 
 Pourquoi le plancher disait 0,89 et la mesure 0,985 est une erreur de méthode, consignée comme constat M046 : F229 a ajouté les vérifications de Peras à Rust avec `read_volatile` sur l’en-tête de chaque tableau, pour que Rust relise la longueur et l’adresse à chaque accès comme le fait le module de Peras ; mais V8 garde lui-même ces lectures hors de la boucle dans le module de Peras, ce que `bounds.rs` avait mesuré et écrit. Le modèle payait un coût que Peras ne paie pas : les vérifications qui restent sont une comparaison et une branche que le processeur prédit, et elles coûtent environ 1,5 % à P2. Ce que F229 a mesuré en retirant tient : les appels coûtent 0,927 du temps de Peras, le levier sur un fil, une décision à part. Une fois que le propriétaire a décidé, les options et `PERAS_PROTO_BOUNDS` quittent le compilateur, leur code gardé dans git à `6e6d424`, les tests qu’une mutation passait (M027) et l’extension du test différentiel gardés.
+
+### Décision (2026-11-30)
+
+Le propriétaire a choisi **b0**. Les options quittent le compilateur : `PERAS_PROTO_BOUNDS`, `quiet_calls`, `keep_lengths`, `masked` et `bounded_checks`, et les deux tests qu’elles seules atteignaient, leur code gardé dans git à `6e6d424` ; le test qui compte maintenant les boucles (M027) et l’extension du test différentiel restent. `check-regression` face au commit d’avant : sur 309 modules, chacun identique ; le compilateur plus petit de 15 136 octets, ce que les options avaient ajouté, et à 0,963 fois son temps (0,924 à 1,127).
