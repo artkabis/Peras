@@ -4,8 +4,11 @@
 
 export interface Version {
   name: string;
-  /** Draws frame `f`. */
-  draw(f: number): void;
+  /**
+   * Draws frame `f`; a version on workers gives a promise, awaited before
+   * the next frame, and the others nothing, so that they are not slowed.
+   */
+  draw(f: number): unknown;
 }
 
 export interface Summary {
@@ -43,12 +46,20 @@ export async function measure(
 ): Promise<Rounds> {
   const times: Record<string, number[]> = Object.fromEntries(versions.map((v) => [v.name, []]));
   // One round to warm each version up, not kept.
-  for (const v of versions) for (let f = 0; f < frames; f++) v.draw(f);
+  for (const v of versions) {
+    for (let f = 0; f < frames; f++) {
+      const r = v.draw(f);
+      if (r instanceof Promise) await r;
+    }
+  }
   for (let round = 0; round < rounds; round++) {
     const order = round % 2 === 0 ? versions : [...versions].reverse();
     for (const v of order) {
       const t0 = now();
-      for (let f = 0; f < frames; f++) v.draw(round * frames + f);
+      for (let f = 0; f < frames; f++) {
+        const r = v.draw(round * frames + f);
+        if (r instanceof Promise) await r;
+      }
       times[v.name]?.push(now() - t0);
     }
     await progress(round + 1);

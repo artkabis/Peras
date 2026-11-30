@@ -45,6 +45,24 @@ describe("the observatory", { timeout: 180_000 }, () => {
     expect(await page.getAttribute("body", "data-same")).toBe("true");
   });
 
+  it("draws the same pixels on several cores, workers and parallel for", async () => {
+    expect(await page.getAttribute("body", "data-isolated")).toBe("true");
+    await page.waitForSelector("body[data-cores-same=true]", {
+      state: "attached",
+      timeout: 120_000,
+    });
+    expect(Number(await page.getAttribute("body", "data-cores-threads"))).toBeGreaterThan(1);
+  });
+
+  it("measures on several cores, with its control", async () => {
+    await page.click("#measure-cores");
+    await page.waitForSelector("body[data-measured-cores=true]", {
+      state: "attached",
+      timeout: 150_000,
+    });
+    expect(await page.locator("#measured-cores tr").count()).toBe(5);
+  });
+
   it("measures on the machine, with its control", async () => {
     await page.click("#measure");
     await page.waitForSelector("body[data-measured=true]", { state: "attached", timeout: 150_000 });

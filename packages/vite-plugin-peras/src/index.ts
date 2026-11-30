@@ -61,9 +61,16 @@ export interface PerasOptions {
    * Runs `parallel for` loops on several threads where the page is
    * cross-origin isolated, and on one thread elsewhere, with the same
    * results (decision 0007). The dev server then sends the two headers that
-   * isolate a page; in production, the server must send them. Default: `false`.
+   * isolate a page; in production, the server must send them. `true` builds
+   * every module so; a function chooses by the file's path, so that a page
+   * keeps its other modules as they are. Default: `false`.
    */
-  threads?: boolean;
+  threads?: boolean | ((file: string) => boolean);
+}
+
+/** Whether `file` is built with threads under `options`. */
+export function threadsFor(file: string, options: PerasOptions): boolean {
+  return typeof options.threads === "function" ? options.threads(file) : options.threads === true;
 }
 
 /** A compiled `.peras` module. */
@@ -210,7 +217,7 @@ async function perascBuild(
 export async function compile(file: string, options: PerasOptions = {}): Promise<Compiled> {
   const allocator = options.allocator === undefined ? [] : ["--allocator", options.allocator];
   const simd = options.simd === false ? ["--simd", "off"] : [];
-  const threads = options.threads === true ? ["--threads", "on"] : [];
+  const threads = threadsFor(file, options) ? ["--threads", "on"] : [];
   const out = await mkdtemp(join(tmpdir(), "peras-"));
   try {
     const inputs = await perascBuild(file, out, [...allocator, ...simd, ...threads], options);
@@ -325,7 +332,7 @@ export default function peras(options: PerasOptions = {}): Plugin {
     },
     // Threads need a cross-origin isolated page: the dev server isolates it.
     configureServer(server) {
-      if (options.threads !== true) return;
+      if (options.threads === undefined || options.threads === false) return;
       server.middlewares.use((_request, response, next) => {
         response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
         response.setHeader("Cross-Origin-Embedder-Policy", "require-corp");

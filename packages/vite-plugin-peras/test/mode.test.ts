@@ -7,6 +7,7 @@ import peras, {
   moduleCode,
   modeOf,
   splitLoader,
+  threadsFor,
 } from "../src/index.ts";
 
 describe("modeOf", () => {
@@ -113,5 +114,16 @@ describe("splitLoader", () => {
 
   it("refuses a loader without its markers", () => {
     expect(() => splitLoader(loader.replace(LOAD_MARKER, ""))).toThrow("does not understand");
+  });
+});
+
+describe("threadsFor", () => {
+  it("builds every module with threads, none, or those a function chooses", () => {
+    expect(threadsFor("/a/rows.peras", {})).toBe(false);
+    expect(threadsFor("/a/rows.peras", { threads: true })).toBe(true);
+    expect(threadsFor("/a/rows.peras", { threads: false })).toBe(false);
+    const some = { threads: (file: string) => file.endsWith("-rows.peras") };
+    expect(threadsFor("/a/plasma-rows.peras", some)).toBe(true);
+    expect(threadsFor("/a/canvas-f3.peras", some)).toBe(false);
   });
 });

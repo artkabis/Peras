@@ -165,6 +165,8 @@ jobs:
         run: node scripts/bench-numbers.mjs --check
       - name: Parallel loops give the bytes of one thread, every option (decision 0031)
         run: node scripts/bench-parallel.mjs --check
+      - name: P2 on several cores gives the bytes of one thread, workers and parallel for (finding F228)
+        run: node scripts/bench-frame-par.mjs --check
       - name: Shared values give JavaScript's results, and leak only where their option says (decision 0032)
         run: node scripts/bench-shared.mjs --check
       - name: Shared values in a managed module agree with the owned module, every option (decision 0033)

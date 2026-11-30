@@ -9,6 +9,25 @@
       content="TypeScript and Peras drawing the same frame side by side, measured on your machine, and every figure the repository has recorded, the good and the less good."
     />
     <link rel="icon" href="data:," />
+    <script>
+      // The second scene's threads need a page isolated from other origins;
+      // where the server does not isolate it, the page's own service worker
+      // (public/isolate.js) does, and the page reloads once.
+      if (!window.crossOriginIsolated && window.isSecureContext && "serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./isolate.js").then(
+          () => {
+            if (
+              navigator.serviceWorker.controller === null &&
+              !sessionStorage.getItem("isolating")
+            ) {
+              sessionStorage.setItem("isolating", "1");
+              navigator.serviceWorker.ready.then(() => location.reload());
+            }
+          },
+          () => {},
+        );
+      }
+    </script>
     <style>
       :root {
         color-scheme: dark;
@@ -341,6 +360,35 @@
         <span class="stats" id="progress"></span>
       </div>
       <div class="scroll"><table id="measured" hidden></table></div>
+
+      <h2 id="cores-title"></h2>
+      <p class="lead" id="cores-lead"></p>
+      <section class="scene" aria-live="off">
+        <figure>
+          <canvas id="ts-cores" width="640" height="400"></canvas>
+          <figcaption>
+            <span class="who ts" id="ts-cores-who"></span>
+            <span class="stats" id="ts-cores-stats"></span>
+          </figcaption>
+        </figure>
+        <figure>
+          <canvas id="peras-cores" width="640" height="400"></canvas>
+          <figcaption>
+            <span class="who peras" id="peras-cores-who"></span>
+            <span class="stats" id="peras-cores-stats"></span>
+          </figcaption>
+        </figure>
+      </section>
+      <div class="bar">
+        <span class="same" id="cores-same"></span>
+      </div>
+      <p class="muted" id="cores-note"></p>
+      <div class="bar">
+        <button class="primary" id="measure-cores"></button>
+        <button id="save-cores" disabled></button>
+        <span class="stats" id="progress-cores"></span>
+      </div>
+      <div class="scroll"><table id="measured-cores" hidden></table></div>
 
       <h2 id="map-title"></h2>
       <p class="muted" id="map-lead"></p>

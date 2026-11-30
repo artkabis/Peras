@@ -16,7 +16,9 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true
   },
-  "include": ["src", "test", "e2e", "vite.config.ts"]
+  "include": ["src", "test", "e2e", "public/isolate.js", "vite.config.ts"]
 }

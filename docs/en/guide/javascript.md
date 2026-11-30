@@ -105,7 +105,7 @@ WebAssembly SIMD is on by default. A module that uses it, in its loops or its ru
 
 ## Threads
 
-`perasc build --threads on`, or `threads: true` for Vite, runs the turns of each [`parallel for`](control-flow.md#parallel-for) loop on every core ([decision 0007](../decisions/0007-threads-over-shared-memory.md)). The module, its runtime and a pool of workers share one memory: no data is copied. The page calls the loop, gives a part of its turns to each worker, runs its own part, and waits for them.
+`perasc build --threads on`, or `threads: true` for Vite, runs the turns of each [`parallel for`](control-flow.md#parallel-for) loop on every core ([decision 0007](../decisions/0007-threads-over-shared-memory.md)). The module, its runtime and a pool of workers share one memory: no data is copied. The page calls the loop, gives a part of its turns to each worker, runs its own part, and waits for them. `threads` may also be a function of the file's path, `threads: (file) => file.endsWith("-rows.peras")`, which builds only those modules so: `--threads on` changes a module even with no `parallel for`, its memory then shared, and a page keeps its other modules as they are.
 
 Threads need a page that can share memory, served with two headers:
 
