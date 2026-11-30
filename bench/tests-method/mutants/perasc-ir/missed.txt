@@ -1,0 +1,125 @@
+crates/perasc-ir/src/lib.rs:266:9: replace Shape::scalars -> Vec<Ty> with vec![]
+crates/perasc-ir/src/lib.rs:306:9: replace Module::uses_heap -> bool with true
+crates/perasc-ir/src/lib.rs:306:9: replace Module::uses_heap -> bool with false
+crates/perasc-ir/src/lib.rs:307:13: replace && with || in Module::uses_heap
+crates/perasc-ir/src/lib.rs:306:60: delete ! in Module::uses_heap
+crates/perasc-ir/src/lib.rs:306:57: replace || with && in Module::uses_heap
+crates/perasc-ir/src/lib.rs:307:16: delete ! in Module::uses_heap
+crates/perasc-ir/src/lib.rs:314:9: replace Module::statics -> Vec<(u32, u32)> with vec![]
+crates/perasc-ir/src/lib.rs:314:9: replace Module::statics -> Vec<(u32, u32)> with vec![(0, 0)]
+crates/perasc-ir/src/lib.rs:314:9: replace Module::statics -> Vec<(u32, u32)> with vec![(0, 1)]
+crates/perasc-ir/src/lib.rs:314:9: replace Module::statics -> Vec<(u32, u32)> with vec![(1, 1)]
+crates/perasc-ir/src/lib.rs:314:9: replace Module::statics -> Vec<(u32, u32)> with vec![(1, 0)]
+crates/perasc-ir/src/lib.rs:331:9: replace Module::needs_runtime -> bool with true
+crates/perasc-ir/src/lib.rs:331:9: replace Module::needs_runtime -> bool with false
+crates/perasc-ir/src/lib.rs:334:13: replace || with && in Module::needs_runtime
+crates/perasc-ir/src/lib.rs:333:13: replace || with && in Module::needs_runtime
+crates/perasc-ir/src/lib.rs:342:9: replace Module::checks_bounds -> bool with false
+crates/perasc-ir/src/lib.rs:332:13: replace || with && in Module::needs_runtime
+crates/perasc-ir/src/lib.rs:342:9: replace Module::checks_bounds -> bool with true
+crates/perasc-ir/src/lib.rs:357:9: replace Module::calls_runtime -> bool with false
+crates/perasc-ir/src/lib.rs:357:9: replace Module::calls_runtime -> bool with true
+crates/perasc-ir/src/lib.rs:385:9: replace Function::uses_many -> bool with false
+crates/perasc-ir/src/lib.rs:387:17: delete match arm Stmt::ReturnMany(_) | Stmt::CallMany{..} in Function::uses_many::any
+crates/perasc-ir/src/lib.rs:388:17: delete match arm Stmt::If{then, otherwise, ..} in Function::uses_many::any
+crates/perasc-ir/src/lib.rs:391:17: delete match arm Stmt::Loop{body, step, ..} in Function::uses_many::any
+crates/perasc-ir/src/lib.rs:392:17: delete match arm Stmt::Block(body) in Function::uses_many::any
+crates/perasc-ir/src/lib.rs:390:32: replace || with && in Function::uses_many::any
+crates/perasc-ir/src/lib.rs:391:60: replace || with && in Function::uses_many::any
+crates/perasc-ir/src/lib.rs:396:31: replace || with && in Function::uses_many
+crates/perasc-ir/src/lib.rs:408:9: replace Function::checks_overflow -> bool with true
+crates/perasc-ir/src/lib.rs:408:9: replace Function::checks_overflow -> bool with false
+crates/perasc-ir/src/lib.rs:410:17: delete match arm Stmt::Buf(BufStmt::CheckOverflow, _) in Function::checks_overflow::checks
+crates/perasc-ir/src/lib.rs:414:17: delete match arm Stmt::Loop{body, step, ..} in Function::checks_overflow::checks
+crates/perasc-ir/src/lib.rs:411:17: delete match arm Stmt::If{then, otherwise, ..} in Function::checks_overflow::checks
+crates/perasc-ir/src/lib.rs:415:17: delete match arm Stmt::Block(body) in Function::checks_overflow::checks
+crates/perasc-ir/src/lib.rs:413:35: replace || with && in Function::checks_overflow::checks
+crates/perasc-ir/src/lib.rs:414:63: replace || with && in Function::checks_overflow::checks
+crates/perasc-ir/src/lib.rs:639:9: replace Elem::shape -> u32 with 0
+crates/perasc-ir/src/lib.rs:639:9: replace Elem::shape -> u32 with 1
+crates/perasc-ir/src/lib.rs:654:9: replace Elem::size -> u32 with 0
+crates/perasc-ir/src/lib.rs:654:9: replace Elem::size -> u32 with 1
+crates/perasc-ir/src/lib.rs:708:9: replace Elem::sort_kind -> i64 with 0
+crates/perasc-ir/src/lib.rs:708:9: replace Elem::sort_kind -> i64 with 1
+crates/perasc-ir/src/lib.rs:716:27: replace | with & in Elem::sort_kind
+crates/perasc-ir/src/lib.rs:716:27: replace | with ^ in Elem::sort_kind
+crates/perasc-ir/src/lib.rs:718:29: replace | with & in Elem::sort_kind
+crates/perasc-ir/src/lib.rs:718:29: replace | with ^ in Elem::sort_kind
+crates/perasc-ir/src/lib.rs:1241:9: replace RuntimeFn::on_shared -> bool with false
+crates/perasc-ir/src/lib.rs:1250:9: replace RuntimeFn::position -> u32 with 0
+crates/perasc-ir/src/lib.rs:1250:9: replace RuntimeFn::position -> u32 with 1
+crates/perasc-ir/src/lib.rs:1252:30: replace == with != in RuntimeFn::position
+crates/perasc-ir/src/lib.rs:1495:9: replace MathOp::host -> Option<HostMath> with None
+crates/perasc-ir/src/lib.rs:1496:13: delete match arm Self::Exp in MathOp::host
+crates/perasc-ir/src/lib.rs:1497:13: delete match arm Self::Log in MathOp::host
+crates/perasc-ir/src/lib.rs:1498:13: delete match arm Self::Sin in MathOp::host
+crates/perasc-ir/src/lib.rs:1499:13: delete match arm Self::Cos in MathOp::host
+crates/perasc-ir/src/lib.rs:1500:13: delete match arm Self::Tan in MathOp::host
+crates/perasc-ir/src/lib.rs:1530:9: replace HostMath::name -> &'static str with ""
+crates/perasc-ir/src/lib.rs:1530:9: replace HostMath::name -> &'static str with "xyzzy"
+crates/perasc-ir/src/lib.rs:1544:9: replace HostMath::binary -> bool with true
+crates/perasc-ir/src/lib.rs:1544:9: replace HostMath::binary -> bool with false
+crates/perasc-ir/src/lib.rs:1552:9: replace Module::host_math -> Vec<HostMath> with vec![]
+crates/perasc-ir/src/lib.rs:1555:17: delete match arm ExprKind::Math(op, _) in Module::host_math
+crates/perasc-ir/src/lib.rs:1560:17: delete match arm ExprKind::Binary(BinOp::Pow, ..) in Module::host_math
+crates/perasc-ir/src/lib.rs:1563:17: delete match arm ExprKind::Binary(BinOp::Atan2, ..) in Module::host_math
+crates/perasc-ir/src/lib.rs:1591:9: replace Module::static_envs -> Vec<(u32, Option<FnId>)> with vec![]
+crates/perasc-ir/src/lib.rs:1576:9: replace Module::fn_table -> Vec<FnId> with vec![]
+crates/perasc-ir/src/lib.rs:1591:9: replace Module::static_envs -> Vec<(u32, Option<FnId>)> with vec![(0, None)]
+crates/perasc-ir/src/lib.rs:1591:9: replace Module::static_envs -> Vec<(u32, Option<FnId>)> with vec![(1, None)]
+crates/perasc-ir/src/lib.rs:1594:17: delete match arm ExprKind::Env(EnvOp::Static(id, at), _) in Module::static_envs
+crates/perasc-ir/src/lib.rs:1597:17: delete match arm ExprKind::Env(EnvOp::Zero, _) in Module::static_envs
+crates/perasc-ir/src/lib.rs:1612:9: replace Module::static_envs_only -> bool with false
+crates/perasc-ir/src/lib.rs:1615:17: delete match arm ExprKind::Env(EnvOp::Static(..) | EnvOp::Zero, _) | ExprKind::Buf(BufOp::Clone, _) in Module::static_envs_only
+crates/perasc-ir/src/lib.rs:1612:9: replace Module::static_envs_only -> bool with true
+crates/perasc-ir/src/lib.rs:1617:17: delete match arm ExprKind::Env(..) | ExprKind::Buf(..) | ExprKind::Alloc(_) in Module::static_envs_only
+crates/perasc-ir/src/lib.rs:1622:21: replace || with && in Module::static_envs_only
+crates/perasc-ir/src/lib.rs:1635:9: replace Module::indirect_signatures -> Vec<(Vec<Ty>, Vec<Ty>)> with vec![]
+crates/perasc-ir/src/lib.rs:1635:9: replace Module::indirect_signatures -> Vec<(Vec<Ty>, Vec<Ty>)> with vec![(vec![], vec![])]
+crates/perasc-ir/src/lib.rs:1659:21: delete match arm Stmt::If{then, otherwise, ..} in Module::indirect_signatures::stmts
+crates/perasc-ir/src/lib.rs:1638:21: delete match arm Stmt::CallManyIndirect{targets, args, ..} in Module::indirect_signatures::stmts
+crates/perasc-ir/src/lib.rs:1669:21: delete match arm Stmt::Block(body) in Module::indirect_signatures::stmts
+crates/perasc-ir/src/lib.rs:1665:21: delete match arm Stmt::Loop{body, step, ..} in Module::indirect_signatures::stmts
+crates/perasc-ir/src/lib.rs:1655:28: delete ! in Module::indirect_signatures::stmts
+crates/perasc-ir/src/lib.rs:1678:43: replace == with != in Module::indirect_signatures
+crates/perasc-ir/src/lib.rs:1690:24: delete ! in Module::indirect_signatures
+crates/perasc-ir/src/lib.rs:1704:9: replace Module::runtime_fns -> Vec<RuntimeFn> with vec![]
+crates/perasc-ir/src/lib.rs:1805:13: delete match arm Stmt::If{then, otherwise, ..} in each_stmt
+crates/perasc-ir/src/lib.rs:1708:24: delete ! in Module::runtime_fns
+crates/perasc-ir/src/lib.rs:1811:13: delete match arm Stmt::Loop{body, step, ..} in each_stmt
+crates/perasc-ir/src/lib.rs:1815:13: delete match arm Stmt::Block(body) in each_stmt
+crates/perasc-ir/src/lib.rs:1888:55: replace + with - in write_stmts
+crates/perasc-ir/src/lib.rs:1888:55: replace + with * in write_stmts
+crates/perasc-ir/src/lib.rs:1902:46: replace + with - in write_stmts
+crates/perasc-ir/src/lib.rs:1902:46: replace + with * in write_stmts
+crates/perasc-ir/src/bounds.rs:61:25: replace && with || in Facts::proves
+crates/perasc-ir/src/bounds.rs:61:54: replace || with && in Facts::proves
+crates/perasc-ir/src/bounds.rs:66:55: replace && with || in Facts::long_enough
+crates/perasc-ir/src/bounds.rs:212:9: delete match arm ExprKind::Const(Const::Int(_)) in counted
+crates/perasc-ir/src/bounds.rs:216:50: replace && with || in counted
+crates/perasc-ir/src/bounds.rs:216:37: replace && with || in counted
+crates/perasc-ir/src/bounds.rs:216:23: replace && with || in counted
+crates/perasc-ir/src/bounds.rs:237:14: replace match guard local != from with true in start_of
+crates/perasc-ir/src/bounds.rs:256:13: delete match arm Stmt::If{then, otherwise, ..} in checks_of
+crates/perasc-ir/src/bounds.rs:262:13: delete match arm Stmt::Loop{body, step, ..} in checks_of
+crates/perasc-ir/src/bounds.rs:266:13: delete match arm Stmt::Block(body) in checks_of
+crates/perasc-ir/src/bounds.rs:278:9: delete match arm ExprKind::Local(l) in quiet
+crates/perasc-ir/src/bounds.rs:287:58: replace && with || in quiet_stmt
+crates/perasc-ir/src/bounds.rs:293:44: replace && with || in quiet_stmt
+crates/perasc-ir/src/bounds.rs:293:31: replace && with || in quiet_stmt
+crates/perasc-ir/src/bounds.rs:295:63: replace && with || in quiet_stmt
+crates/perasc-ir/src/bounds.rs:295:50: replace && with || in quiet_stmt
+crates/perasc-ir/src/bounds.rs:332:9: delete match arm Stmt::Set(l, _) in assigns
+crates/perasc-ir/src/bounds.rs:324:52: replace && with || in quiet_expr
+crates/perasc-ir/src/bounds.rs:333:9: delete match arm Stmt::CallMany{targets, ..} | Stmt::CallManyIndirect{targets, ..} in assigns
+crates/perasc-ir/src/bounds.rs:339:9: delete match arm Stmt::Loop{body, step, ..} in assigns
+crates/perasc-ir/src/bounds.rs:336:9: delete match arm Stmt::If{then, otherwise, ..} in assigns
+crates/perasc-ir/src/bounds.rs:340:9: delete match arm Stmt::Block(body) in assigns
+crates/perasc-ir/src/bounds.rs:339:63: replace || with && in assigns
+crates/perasc-ir/src/bounds.rs:338:35: replace || with && in assigns
+crates/perasc-ir/src/inline.rs:39:24: replace || with && in unroll_recursion
+crates/perasc-ir/src/inline.rs:59:32: replace || with && in unroll_recursion
+crates/perasc-ir/src/inline.rs:59:47: replace > with == in unroll_recursion
+crates/perasc-ir/src/inline.rs:59:47: replace > with >= in unroll_recursion
+crates/perasc-ir/src/inline.rs:139:51: replace + with - in Inliner<'_>::inline
+crates/perasc-ir/src/inline.rs:148:24: replace == with != in Inliner<'_>::inline

@@ -1,0 +1,56 @@
+crates/perasc-syntax/src/lib.rs:37:9: replace Mode::from_path -> Option<Self> with None
+crates/perasc-syntax/src/lib.rs:37:9: replace Mode::from_path -> Option<Self> with Some(Default::default())
+crates/perasc-syntax/src/ast.rs:38:9: replace Interner::lookup -> Option<Symbol> with None
+crates/perasc-syntax/src/ast.rs:38:9: replace Interner::lookup -> Option<Symbol> with Some(Default::default())
+crates/perasc-syntax/src/ast.rs:44:9: replace Interner::name -> &str with ""
+crates/perasc-syntax/src/ast.rs:44:9: replace Interner::name -> &str with "xyzzy"
+crates/perasc-syntax/src/ast.rs:78:9: replace Ast::alloc -> ExprId with Default::default()
+crates/perasc-syntax/src/ast.rs:86:9: replace Ast::expr -> &Expr with Box::leak(Box::new(Default::default()))
+crates/perasc-syntax/src/ast.rs:99:9: replace Ast::name -> &str with ""
+crates/perasc-syntax/src/ast.rs:99:9: replace Ast::name -> &str with "xyzzy"
+crates/perasc-syntax/src/ast.rs:105:9: replace Ast::interner_symbol -> Option<Symbol> with None
+crates/perasc-syntax/src/ast.rs:105:9: replace Ast::interner_symbol -> Option<Symbol> with Some(Default::default())
+crates/perasc-syntax/src/ast.rs:112:9: replace Ast::functions -> Vec<&FnDecl> with vec![Box::leak(Box::new(Default::default()))]
+crates/perasc-syntax/src/ast.rs:26:9: replace Interner::intern -> Symbol with Default::default()
+crates/perasc-syntax/src/ast.rs:809:9: replace Ast::dump -> String with String::new()
+crates/perasc-syntax/src/ast.rs:809:9: replace Ast::dump -> String with "xyzzy".into()
+crates/perasc-syntax/src/ast.rs:905:9: replace Ast::generics -> String with String::new()
+crates/perasc-syntax/src/ast.rs:905:9: replace Ast::generics -> String with "xyzzy".into()
+crates/perasc-syntax/src/ast.rs:925:9: replace Ast::pattern -> String with String::new()
+crates/perasc-syntax/src/ast.rs:925:9: replace Ast::pattern -> String with "xyzzy".into()
+crates/perasc-syntax/src/ast.rs:949:9: replace Ast::dump_fn with ()
+crates/perasc-syntax/src/ast.rs:978:9: replace Ast::param -> String with String::new()
+crates/perasc-syntax/src/ast.rs:978:9: replace Ast::param -> String with "xyzzy".into()
+crates/perasc-syntax/src/ast.rs:994:9: replace Ast::dump_extern with ()
+crates/perasc-syntax/src/ast.rs:1016:9: replace Ast::ty -> String with String::new()
+crates/perasc-syntax/src/ast.rs:1016:9: replace Ast::ty -> String with "xyzzy".into()
+crates/perasc-syntax/src/ast.rs:1035:9: replace Ast::local -> String with String::new()
+crates/perasc-syntax/src/ast.rs:1035:9: replace Ast::local -> String with "xyzzy".into()
+crates/perasc-syntax/src/ast.rs:1049:9: replace Ast::dump_stmt with ()
+crates/perasc-syntax/src/ast.rs:1126:9: replace Ast::stmt -> String with String::new()
+crates/perasc-syntax/src/ast.rs:1126:9: replace Ast::stmt -> String with "xyzzy".into()
+crates/perasc-syntax/src/ast.rs:1163:9: replace Ast::sexpr -> String with String::new()
+crates/perasc-syntax/src/ast.rs:1163:9: replace Ast::sexpr -> String with "xyzzy".into()
+crates/perasc-syntax/src/format.rs:26:5: replace format -> Result<String, Vec<Diagnostic>> with Ok(String::new())
+crates/perasc-syntax/src/format.rs:26:5: replace format -> Result<String, Vec<Diagnostic>> with Ok("xyzzy".into())
+crates/perasc-syntax/src/format.rs:69:5: replace items -> Vec<Item<'a>> with vec![]
+crates/perasc-syntax/src/format.rs:69:5: replace items -> Vec<Item<'a>> with vec![Default::default()]
+crates/perasc-syntax/src/format.rs:91:5: replace gap_of -> (Vec<Comment<'_>>, usize) with (vec![], 0)
+crates/perasc-syntax/src/format.rs:91:5: replace gap_of -> (Vec<Comment<'_>>, usize) with (vec![], 1)
+crates/perasc-syntax/src/format.rs:91:5: replace gap_of -> (Vec<Comment<'_>>, usize) with (vec![Default::default()], 0)
+crates/perasc-syntax/src/format.rs:91:5: replace gap_of -> (Vec<Comment<'_>>, usize) with (vec![Default::default()], 1)
+crates/perasc-syntax/src/format.rs:126:5: replace unary_after -> bool with true
+crates/perasc-syntax/src/format.rs:126:5: replace unary_after -> bool with false
+crates/perasc-syntax/src/format.rs:150:5: replace space -> bool with true
+crates/perasc-syntax/src/format.rs:150:5: replace space -> bool with false
+crates/perasc-syntax/src/lexer.rs:26:5: replace lex -> Lexed with Default::default()
+crates/perasc-syntax/src/lexer.rs:33:5: replace string_value -> String with String::new()
+crates/perasc-syntax/src/lexer.rs:33:5: replace string_value -> String with "xyzzy".into()
+crates/perasc-syntax/src/lexer.rs:48:5: replace template_value -> String with String::new()
+crates/perasc-syntax/src/lexer.rs:48:5: replace template_value -> String with "xyzzy".into()
+crates/perasc-syntax/src/lexer.rs:58:5: replace lex_bounded -> Lexed with Default::default()
+crates/perasc-syntax/src/lexer.rs:119:5: replace offset -> u32 with 0
+crates/perasc-syntax/src/lexer.rs:119:5: replace offset -> u32 with 1
+crates/perasc-syntax/src/lexer.rs:124:5: replace index -> usize with 0
+crates/perasc-syntax/src/lexer.rs:124:5: replace index -> usize with 1
+crates/perasc-syntax/src/lexer.rs:309:5: replace block_comment -> FilterResult<(), RawError> with Default::default()

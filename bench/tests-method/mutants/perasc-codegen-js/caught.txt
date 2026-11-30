@@ -1,0 +1,24 @@
+crates/perasc-codegen-js/src/lib.rs:118:8: delete ! in generate
+crates/perasc-codegen-js/src/lib.rs:322:16: replace += with -= in Module<'a>::items
+crates/perasc-codegen-js/src/lib.rs:160:12: delete ! in generate
+crates/perasc-codegen-js/src/lib.rs:322:16: replace += with *= in Module<'a>::items
+crates/perasc-codegen-js/src/lib.rs:323:19: replace == with != in Module<'a>::items
+crates/perasc-codegen-js/src/lib.rs:331:16: delete ! in Module<'a>::items
+crates/perasc-codegen-js/src/lib.rs:349:37: replace match guard id.0 >= decls.len() with true in Module<'a>::items
+crates/perasc-codegen-js/src/lib.rs:349:42: replace >= with < in Module<'a>::items
+crates/perasc-codegen-js/src/lib.rs:405:36: replace == with != in Module<'a>::function_and_instances
+crates/perasc-codegen-js/src/lib.rs:381:17: delete match arm ItemKind::Fn(decl) in Module<'a>::items
+crates/perasc-codegen-js/src/lib.rs:382:17: delete match arm ItemKind::Impl(decl) in Module<'a>::items
+crates/perasc-codegen-js/src/lib.rs:472:32: replace += with -= in Module<'a>::stmts
+crates/perasc-codegen-js/src/lib.rs:472:32: replace += with *= in Module<'a>::stmts
+crates/perasc-codegen-js/src/lib.rs:473:36: replace + with - in Module<'a>::stmts
+crates/perasc-codegen-js/src/lib.rs:473:36: replace + with * in Module<'a>::stmts
+crates/perasc-codegen-js/src/lib.rs:476:32: replace += with -= in Module<'a>::stmts
+crates/perasc-codegen-js/src/lib.rs:476:32: replace += with *= in Module<'a>::stmts
+crates/perasc-codegen-js/src/lib.rs:490:12: replace += with -= in Module<'a>::declare
+crates/perasc-codegen-js/src/lib.rs:490:12: replace += with *= in Module<'a>::declare
+crates/perasc-codegen-js/src/lib.rs:491:26: replace == with != in Module<'a>::declare
+crates/perasc-codegen-js/src/lib.rs:525:28: replace += with -= in Module<'a>::temp
+crates/perasc-codegen-js/src/lib.rs:525:28: replace += with *= in Module<'a>::temp
+crates/perasc-codegen-js/src/lib.rs:541:28: replace += with -= in Module<'a>::apart
+crates/perasc-codegen-js/src/lib.rs:541:28: replace += with *= in Module<'a>::apart
