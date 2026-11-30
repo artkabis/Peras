@@ -573,3 +573,146 @@ fn programs_split_in_two_files_compute_what_one_file_computes() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The kinds of IR an IR holds: each statement, expression and operator by
+/// its variant's name, counted.
+fn kinds(module: &perasc_ir::Module, out: &mut std::collections::BTreeMap<String, u64>) {
+    fn name(debug: &str) -> String {
+        let end = debug.find(['(', ' ', '{']).unwrap_or(debug.len());
+        debug.get(..end).unwrap_or("").to_owned()
+    }
+    /// Numbers in an operator, a size or an index, read as one kind.
+    fn shape(debug: &str) -> String {
+        let mut out = String::with_capacity(debug.len());
+        let mut in_number = false;
+        for c in debug.chars() {
+            if c.is_ascii_digit() {
+                if !in_number {
+                    out.push('n');
+                }
+                in_number = true;
+            } else {
+                in_number = false;
+                out.push(c);
+            }
+        }
+        out
+    }
+    fn stmts(list: &[perasc_ir::Stmt], out: &mut std::collections::BTreeMap<String, u64>) {
+        use perasc_ir::Stmt;
+        for stmt in list {
+            let key = match stmt {
+                Stmt::Buf(op, _) => format!("stmt Buf {}", shape(&format!("{op:?}"))),
+                other => format!("stmt {}", name(&format!("{other:?}"))),
+            };
+            *out.entry(key).or_default() += 1;
+            match stmt {
+                Stmt::If {
+                    then, otherwise, ..
+                } => {
+                    stmts(then, out);
+                    stmts(otherwise, out);
+                }
+                Stmt::Loop { body, step, .. } => {
+                    stmts(body, out);
+                    stmts(step, out);
+                }
+                Stmt::Block(body) => stmts(body, out),
+                _ => {}
+            }
+        }
+    }
+    for f in &module.functions {
+        stmts(&f.body, out);
+        perasc_ir::each_expr(&f.body, &mut |e| {
+            use perasc_ir::ExprKind;
+            let key = match &e.kind {
+                ExprKind::Binary(op, ..) => format!("expr Binary {op:?}"),
+                ExprKind::Unary(op, _) => format!("expr Unary {op:?}"),
+                ExprKind::Math(op, _) => format!("expr Math {op:?}"),
+                ExprKind::Buf(op, _) => format!("expr Buf {}", shape(&format!("{op:?}"))),
+                ExprKind::Env(op, _) => format!("expr Env {}", name(&format!("{op:?}"))),
+                other => format!("expr {}", name(&format!("{other:?}"))),
+            };
+            *out.entry(key).or_default() += 1;
+        });
+    }
+}
+
+/// Decision 0055's measure of the generator's reach: the kinds of IR the
+/// programs of `PERAS_DIFFERENTIAL_SEEDS` seeds hold, as written and
+/// optimized, against those every module of the repository holds; written
+/// as JSON to `PERAS_REACH_OUT`. Run on demand, not by the suite.
+#[test]
+#[ignore = "a measure, run on demand: decision 0055"]
+fn generator_reach() {
+    let seeds = std::env::var("PERAS_DIFFERENTIAL_SEEDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(2000_u64);
+    let mut generated = std::collections::BTreeMap::new();
+    for seed in 0..seeds {
+        let source = program(seed);
+        let written = perasc_driver::compile_ir(&source)
+            .unwrap_or_else(|e| unreachable!("seed {seed}: {e:?}"));
+        let mut optimized = written.clone();
+        perasc_ir::optimize(&mut optimized);
+        kinds(&written, &mut generated);
+        kinds(&optimized, &mut generated);
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let listed = std::process::Command::new("git")
+        .args(["ls-files", "bench/**/*.peras", "examples/**/*.peras"])
+        .current_dir(&root)
+        .output()
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    let mut repository = std::collections::BTreeMap::new();
+    let mut modules = 0_u64;
+    for file in String::from_utf8_lossy(&listed.stdout).lines() {
+        let path = root.join(file);
+        let Ok(source) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        if let Ok((written, _)) = perasc_driver::compile_graph_ir(&path, &source, true) {
+            modules += 1;
+            let mut optimized = written.clone();
+            perasc_ir::optimize(&mut optimized);
+            kinds(&written, &mut repository);
+            kinds(&optimized, &mut repository);
+        }
+    }
+    let missed: Vec<&String> = repository
+        .keys()
+        .filter(|k| !generated.contains_key(*k))
+        .collect();
+    let only_generated: Vec<&String> = generated
+        .keys()
+        .filter(|k| !repository.contains_key(*k))
+        .collect();
+    let quote = |items: &[&String]| {
+        items
+            .iter()
+            .map(|k| format!("\"{k}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let counts = |m: &std::collections::BTreeMap<String, u64>| {
+        m.iter()
+            .map(|(k, v)| format!("\"{k}\": {v}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let json = format!(
+        "{{\"seeds\": {seeds}, \"modules\": {modules}, \"kinds_in_repository\": {}, \"kinds_generated\": {}, \"repository_kinds_reached\": {}, \"missed\": [{}], \"only_generated\": [{}], \"generated\": {{{}}}, \"repository\": {{{}}}}}\n",
+        repository.len(),
+        generated.len(),
+        repository.len() - missed.len(),
+        quote(&missed),
+        quote(&only_generated),
+        counts(&generated),
+        counts(&repository),
+    );
+    if let Ok(out) = std::env::var("PERAS_REACH_OUT") {
+        std::fs::write(out, json).unwrap_or_else(|e| unreachable!("{e}"));
+    }
+}
