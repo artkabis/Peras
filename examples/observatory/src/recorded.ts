@@ -276,3 +276,41 @@ export function kernels(text: string): Measured[] {
   }
   return out;
 }
+
+/**
+ * P2 on several cores (bench/frame/PARALLEL.md, finding F228): Peras with
+ * `parallel for` against TypeScript on one thread, as it is usually written,
+ * and against TypeScript split between workers by hand, tuned.
+ */
+export function cores(text: string): Measured[] {
+  const rows: Record<string, string[]> = {};
+  for (const line of text.split("\n")) {
+    const c = cells(line);
+    // Version, threads, ms a frame, / TypeScript, / its workers, CPU / wall.
+    if (c.length === 6) rows[c[0] ?? ""] = c;
+  }
+  const par = rows["Peras, parallel for"];
+  if (par === undefined) return [];
+  const source = "bench/frame/PARALLEL.md";
+  const usual = ratio(par[3] ?? "");
+  const tuned = ratio(par[4] ?? "");
+  const again = ratio(rows["TypeScript again"]?.[3] ?? "");
+  const out: Measured[] = [];
+  if (usual !== undefined) {
+    out.push({
+      label: "P2, parallel for · F228",
+      peras: usual,
+      ...(again === undefined ? {} : { control: again }),
+      source,
+    });
+  }
+  if (tuned !== undefined) {
+    out.push({
+      label: "P2, parallel for, against workers · F228",
+      peras: tuned,
+      source,
+      against: "tuned",
+    });
+  }
+  return out;
+}

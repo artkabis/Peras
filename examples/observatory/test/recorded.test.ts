@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { applications, bugs, frames, machine, ratio, tally } from "../src/recorded.ts";
+import { applications, bugs, cores, frames, machine, ratio, tally } from "../src/recorded.ts";
 
 // The page reads the repository's results files as the benchmarks write
 // them: read here from the same files, so that a change of their format
@@ -67,5 +67,16 @@ describe("the strengths recorded", () => {
   it("writes a power of two as it is written", async () => {
     const { bugs } = await import("../src/recorded.ts");
     expect(bugs(read("bench/web-bugs/RESULTS.md")).some((b) => b.name.endsWith("2⁵³"))).toBe(true);
+  });
+});
+
+describe("the cores recorded", () => {
+  it("reads Peras's parallel for against both TypeScripts, with the control", () => {
+    const [usual, tuned] = cores(read("bench/frame/PARALLEL.md"));
+    expect(usual?.against).toBeUndefined();
+    expect(usual?.control?.median).toBeGreaterThan(0.5);
+    expect(tuned?.against).toBe("tuned");
+    expect(tuned?.peras.median).toBeGreaterThan(usual?.peras.median ?? 0);
+    expect(cores("")).toEqual([]);
   });
 });

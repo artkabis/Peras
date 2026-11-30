@@ -13,5 +13,8 @@ export default defineConfig({
   // The page imports the benchmarks' own files, outside this folder; the
   // declarations the plugin writes stay out of bench/ (dts: false), and the
   // page declares what it imports in src/frame.d.ts.
-  plugins: [peras({ perasc, dts: false })],
+  // The second scene's module alone is built with threads: --threads on
+  // changes a module even with no parallel for, and the first scene's stays
+  // as decision 0047 measured it.
+  plugins: [peras({ perasc, dts: false, threads: (file) => file.endsWith("plasma-rows.peras") })],
 });

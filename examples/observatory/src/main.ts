@@ -4,6 +4,14 @@
 // results files when the page is built.
 import { Plasma } from "../../../bench/frame/plasma.ts";
 import { __perasHeap, draw } from "../../../bench/frame/canvas-f3.peras";
+import { lines as rowLines, palette as rowPalette } from "../../../bench/frame/plasma-rows.ts";
+import {
+  __perasHeap as rowsHeap,
+  draw as drawRows,
+  prepare as prepareRows,
+} from "../../../bench/frame/plasma-rows.peras";
+import parallelResults from "../../../bench/frame/PARALLEL.md?raw";
+import type { Job } from "./rows-worker.ts";
 import nextResults from "../../../bench/next/RESULTS.md?raw";
 import frameResults from "../../../bench/frame/RESULTS.md?raw";
 import bugResults from "../../../bench/web-bugs/RESULTS.md?raw";
@@ -16,6 +24,7 @@ import {
   applications,
   bugs,
   candle,
+  cores,
   demo,
   frames,
   kernels,
@@ -57,6 +66,24 @@ const T = fr
       noisy: "contrôle hors de 0,95 à 1,05 : machine trop bruitée, le rapport ne décide rien",
       quiet: "contrôle dans 0,95 à 1,05",
       againName: "TypeScript, de nouveau (A/A)",
+      coresTitle: "Sur plusieurs cœurs",
+      coresLead:
+        "La même image, sur tous les cœurs que la page peut utiliser : à gauche, TypeScript réparti à la main entre des Web Workers, comme un développeur l’écrirait ; à droite, Peras avec parallel for sur ses lignes, deux lignes changées. Les deux dessinent l’une après l’autre, jamais en même temps.",
+      tsCores: "TypeScript, workers",
+      perasCores: "Peras, parallel for",
+      perCoreFrame: (ms: number, n: number) => `${ms.toFixed(2)} ms par image, ${String(n)} fils`,
+      coresSame: (n: number) =>
+        `mêmes pixels entre elles et avec la scène sur un fil, ${String(n)} vérifications`,
+      notIsolated:
+        "Cette page n’est pas isolée des autres origines ici : les fils ne peuvent pas partager la mémoire, et la scène ne montre pas un chiffre sur un fil comme un chiffre sur plusieurs.",
+      coresNote:
+        "Sur un fil, Peras reste derrière TypeScript sur cette image ; sur plusieurs cœurs, il le dépasse, mais pas TypeScript réparti à la main entre des workers. Vos cœurs sont les vôtres : un téléphone en donne à la page moins qu’il n’en a.",
+      measureCores: "Mesurer sur plusieurs cœurs",
+      coresLeadMeasure:
+        "TypeScript sur un fil, de nouveau (A/A), réparti entre des workers, et Peras avec parallel for ; 21 tours de 20 images, sans canvas.",
+      coresRatioWorkers: "Temps / TypeScript avec workers, médiane",
+      threads: "Fils",
+      oneThread: "TypeScript, un fil",
       mapTitle: "Tout ce qui a été mesuré, d’un seul regard",
       againstUsual: "Face au TypeScript tel qu’on l’écrit d’habitude",
       againstTuned: "Face au TypeScript optimisé à la main, ou écrit par un expert",
@@ -107,6 +134,24 @@ const T = fr
       noisy: "control outside 0.95 to 1.05: the machine was too noisy, the ratio decides nothing",
       quiet: "control within 0.95 to 1.05",
       againName: "TypeScript, again (A/A)",
+      coresTitle: "On several cores",
+      coresLead:
+        "The same frame, on every core the page may use: on the left, TypeScript split between Web Workers by hand, as a developer would write it; on the right, Peras with parallel for over its rows, two lines changed. They draw one after the other, never at once.",
+      tsCores: "TypeScript, workers",
+      perasCores: "Peras, parallel for",
+      perCoreFrame: (ms: number, n: number) => `${ms.toFixed(2)} ms a frame, ${String(n)} threads`,
+      coresSame: (n: number) =>
+        `the same pixels, with each other and with the one-thread scene, ${String(n)} checks`,
+      notIsolated:
+        "This page is not isolated from other origins here: threads cannot share memory, and the scene does not show a figure on one thread as one on several.",
+      coresNote:
+        "On one thread, Peras is behind TypeScript on this frame; on several cores it passes it, but not TypeScript split between workers by hand. Your cores are yours: a phone gives the page fewer than it has.",
+      measureCores: "Measure on several cores",
+      coresLeadMeasure:
+        "TypeScript on one thread, again (A/A), split between workers, and Peras with parallel for; 21 rounds of 20 frames, with no canvas.",
+      coresRatioWorkers: "Time / TypeScript with workers, median",
+      threads: "Threads",
+      oneThread: "TypeScript, one thread",
       mapTitle: "Everything measured, at one glance",
       againstUsual: "Against TypeScript as it is usually written",
       againstTuned: "Against TypeScript tuned by hand, or written by an expert",
@@ -144,6 +189,13 @@ text("measure-title", T.measureTitle);
 text("measure-lead", T.measureLead);
 text("measure", T.measure);
 text("save", T.save);
+text("cores-title", T.coresTitle);
+text("cores-lead", T.coresLead);
+text("ts-cores-who", T.tsCores);
+text("peras-cores-who", T.perasCores);
+text("measure-cores", T.measureCores);
+text("save-cores", T.save);
+text("cores-note", T.coresNote);
 text("map-title", T.mapTitle);
 text("map-lead", T.mapLead);
 text("bugs-title", T.bugsTitle);
@@ -184,12 +236,15 @@ const drawPeras = (f: number) => {
   perasCtx.putImageData(new ImageData(perasBytes(), W, H), 0, 0);
   return ms;
 };
+const next = () => {
+  void tick();
+};
 const keep = (xs: number[], x: number) => {
   xs.push(x);
   if (xs.length > 120) xs.shift();
 };
 
-function tick() {
+async function tick() {
   if (!running) return;
   const f = frameNo++;
   // The one that starts alternates frame by frame.
@@ -215,7 +270,8 @@ function tick() {
     checks++;
   }
   if (f % 10 === 0) show();
-  requestAnimationFrame(tick);
+  await coresFrame(f);
+  requestAnimationFrame(next);
 }
 
 function show() {
@@ -243,7 +299,256 @@ pause.textContent = T.pause;
 pause.addEventListener("click", () => {
   running = !running;
   pause.textContent = running ? T.pause : T.play;
-  if (running) requestAnimationFrame(tick);
+  if (running) requestAnimationFrame(next);
+});
+
+// --- The second scene, on several cores (docs/en/observatory.md) -----------
+
+/** TypeScript split between Web Workers by hand, over SharedArrayBuffers. */
+interface Split {
+  pixels: Uint8ClampedArray;
+  threads: number;
+  draw(t: number): Promise<void>;
+}
+function split(): Split {
+  const threads = navigator.hardwareConcurrency;
+  const buffers = {
+    pixels: new SharedArrayBuffer(W * H * 4),
+    palette: new SharedArrayBuffer(768),
+    columns: new SharedArrayBuffer(W * 8),
+    rows: new SharedArrayBuffer(H * 8),
+  };
+  rowPalette(new Uint8ClampedArray(buffers.palette));
+  const columns = new Float64Array(buffers.columns);
+  const rows = new Float64Array(buffers.rows);
+  const pool = Array.from(
+    { length: threads },
+    () => new Worker(new URL("./rows-worker.ts", import.meta.url), { type: "module" }),
+  );
+  const band = Math.ceil(H / threads);
+  return {
+    pixels: new Uint8ClampedArray(buffers.pixels),
+    threads,
+    draw: async (t) => {
+      rowLines(columns, rows, W, H, t);
+      await Promise.all(
+        pool.map(
+          (worker, k) =>
+            new Promise<void>((done) => {
+              worker.onmessage = () => {
+                done();
+              };
+              const job: Job = {
+                ...buffers,
+                width: W,
+                t,
+                top: k * band,
+                bottom: Math.min(H, (k + 1) * band) - 1,
+              };
+              worker.postMessage(job);
+            }),
+        ),
+      );
+    },
+  };
+}
+
+/** Peras with `parallel for`, its arrays in the module's shared memory. */
+const par = {
+  pixels: rowsHeap.array("u32", W * H),
+  palette: rowsHeap.array("f64", 768),
+  columns: rowsHeap.array("f64", W),
+  rows: rowsHeap.array("f64", H),
+};
+prepareRows(par.palette);
+const drawPar = (t: number) => {
+  drawRows(par.pixels, par.palette, par.columns, par.rows, W, H, t);
+};
+const parBytes = () => {
+  const v = par.pixels.view();
+  return new Uint8ClampedArray(v.buffer, v.byteOffset, v.byteLength);
+};
+const isolated = globalThis.crossOriginIsolated;
+const workers = isolated ? split() : undefined;
+const tsCoresCtx = ($("ts-cores") as HTMLCanvasElement).getContext("2d");
+const perasCoresCtx = ($("peras-cores") as HTMLCanvasElement).getContext("2d");
+// A canvas takes no view of shared memory: each frame is copied to be shown,
+// outside the time measured.
+const plainTs = new Uint8ClampedArray(W * H * 4);
+const plainPeras = new Uint8ClampedArray(W * H * 4);
+const coresRecent = { ts: [] as number[], peras: [] as number[] };
+let coresChecks = 0;
+let coresDiffer = false;
+if (!isolated) {
+  text("cores-same", T.notIsolated);
+  ($("measure-cores") as HTMLButtonElement).disabled = true;
+}
+document.body.dataset.isolated = String(isolated);
+
+async function coresFrame(f: number) {
+  if (workers === undefined || tsCoresCtx === null || perasCoresCtx === null) return;
+  const t = f * 0.05;
+  const timeTs = async () => {
+    const t0 = performance.now();
+    await workers.draw(t);
+    return performance.now() - t0;
+  };
+  const timePeras = () => {
+    const t0 = performance.now();
+    drawPar(t);
+    return performance.now() - t0;
+  };
+  let a: number;
+  let b: number;
+  if (f % 2 === 0) {
+    a = await timeTs();
+    b = timePeras();
+  } else {
+    b = timePeras();
+    a = await timeTs();
+  }
+  keep(coresRecent.ts, a);
+  keep(coresRecent.peras, b);
+  plainTs.set(workers.pixels);
+  plainPeras.set(parBytes());
+  tsCoresCtx.putImageData(new ImageData(plainTs, W, H), 0, 0);
+  perasCoresCtx.putImageData(new ImageData(plainPeras, W, H), 0, 0);
+  if (f % 30 === 0) {
+    // The one-thread scene drew the same frame just before.
+    const one = plasma.pixels;
+    let same = one.length === plainTs.length;
+    for (let i = 0; same && i < one.length; i++) {
+      if (plainTs[i] !== one[i] || plainPeras[i] !== one[i]) same = false;
+    }
+    if (!same) coresDiffer = true;
+    coresChecks++;
+  }
+  if (f % 10 === 0) {
+    text("ts-cores-stats", T.perCoreFrame(summary(coresRecent.ts).median, workers.threads));
+    text(
+      "peras-cores-stats",
+      T.perCoreFrame(summary(coresRecent.peras).median, rowsHeap.threads()),
+    );
+    const same = $("cores-same");
+    same.textContent = coresDiffer ? T.differ : T.coresSame(coresChecks);
+    same.className = `same ${coresDiffer ? "ko" : "ok"}`;
+    document.body.dataset.coresSame = String(!coresDiffer && coresChecks > 0);
+    document.body.dataset.coresThreads = String(rowsHeap.threads());
+  }
+}
+
+// --- The visitor's measure on several cores ---------------------------------
+
+let lastCores: Rounds | undefined;
+const coresButton = $("measure-cores") as HTMLButtonElement;
+const saveCores = $("save-cores") as HTMLButtonElement;
+coresButton.addEventListener("click", () => {
+  if (workers === undefined) return;
+  void (async () => {
+    const wasRunning = running;
+    running = false;
+    coresButton.disabled = true;
+    const one = new Plasma(W, H);
+    const again = new Plasma(W, H);
+    lastCores = await measure(
+      [
+        {
+          name: T.oneThread,
+          draw: (f) => {
+            one.draw(f * 0.05);
+          },
+        },
+        {
+          name: T.againName,
+          draw: (f) => {
+            again.draw(f * 0.05);
+          },
+        },
+        { name: T.tsCores, draw: (f) => workers.draw(f * 0.05) },
+        {
+          name: T.perasCores,
+          draw: (f) => {
+            drawPar(f * 0.05);
+          },
+        },
+      ],
+      21,
+      20,
+      () => performance.now(),
+      async (n) => {
+        text("progress-cores", T.round(n));
+        await new Promise((r) => setTimeout(r, 0));
+      },
+    );
+    const table = $("measured-cores") as HTMLTableElement;
+    table.hidden = false;
+    table.replaceChildren();
+    const head = table.insertRow();
+    for (const h of [T.version, T.threads, T.ratio, T.coresRatioWorkers, T.ms]) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      head.append(th);
+    }
+    const byWorkers = lastCores.times[T.tsCores] ?? [];
+    const threadsOf: Record<string, number> = {
+      [T.tsCores]: workers.threads,
+      [T.perasCores]: rowsHeap.threads(),
+    };
+    for (const [name, ratios] of Object.entries(lastCores.ratios)) {
+      const r = summary(ratios);
+      const times = lastCores.times[name] ?? [];
+      const w = summary(times.map((t, i) => t / (byWorkers[i] ?? Number.NaN)));
+      const ms = summary(times.map((t) => t / 20));
+      const row = table.insertRow();
+      row.insertCell().textContent = name;
+      for (const value of [
+        String(threadsOf[name] ?? 1),
+        `${r.median.toFixed(3)} (${r.low.toFixed(3)} – ${r.high.toFixed(3)})`,
+        w.median.toFixed(3),
+        ms.median.toFixed(2),
+      ]) {
+        const c = row.insertCell();
+        c.className = "n";
+        c.textContent = value;
+      }
+    }
+    const control = summary(lastCores.ratios[T.againName] ?? []).median;
+    text(
+      "progress-cores",
+      `${/(Chrome|Firefox|Safari)\/[\d.]+/.exec(navigator.userAgent)?.[0] ?? ""}, ${String(navigator.hardwareConcurrency)} · ${control >= 0.95 && control <= 1.05 ? T.quiet : T.noisy}`,
+    );
+    document.body.dataset.measuredCores = "true";
+    coresButton.disabled = false;
+    saveCores.disabled = false;
+    running = wasRunning;
+    if (running) requestAnimationFrame(next);
+  })();
+});
+saveCores.addEventListener("click", () => {
+  if (lastCores === undefined) return;
+  const blob = new Blob(
+    [
+      JSON.stringify(
+        {
+          protocol: "docs/en/observatory.md, the second scene",
+          browser: navigator.userAgent,
+          processors: navigator.hardwareConcurrency,
+          threads: { workers: workers?.threads ?? 1, peras: rowsHeap.threads() },
+          rounds: 21,
+          frames: 20,
+          ...lastCores,
+        },
+        null,
+        2,
+      ),
+    ],
+    { type: "application/json" },
+  );
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "peras-observatory-cores.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
 });
 
 // --- The visitor's measure --------------------------------------------------
@@ -316,7 +621,7 @@ button.addEventListener("click", () => {
     button.disabled = false;
     save.disabled = false;
     running = wasRunning;
-    if (running) requestAnimationFrame(tick);
+    if (running) requestAnimationFrame(next);
   })();
 });
 save.addEventListener("click", () => {
@@ -359,6 +664,7 @@ const recorded: Measured[] = [
     .filter((m) => !m.label.startsWith("A3"))
     .map((m) => ({ ...m, label: `${m.label} · 0046` })),
   ...kernels(browserResults),
+  ...cores(parallelResults),
 ];
 type Row = Measured | { heading: string };
 const rows: Row[] = [
@@ -516,4 +822,4 @@ mapChart();
 bugMatrix();
 show();
 document.body.dataset.ready = "true";
-requestAnimationFrame(tick);
+requestAnimationFrame(next);
