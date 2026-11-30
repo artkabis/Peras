@@ -58,3 +58,26 @@ Departures from the protocol, said before any measure:
 - **t1 is wider than registered** in one condition: `v` may be read after the `set`, which then stores a copy of it (`set(k, v.copy())`); the value the map held belongs to `v` and is released with it, as the take gave it away. The other conditions stand, and one more holds: every buffer copied in the branch where the key is found is stored again by the `set` that follows.
 - **t2's `take(k).unwrapOr(d)`** goes through an option, not through the step `get(k).unwrapOr(d)` takes without one (decision 0017): the prototype measures `take` as a user would get it from a first version.
 - **What the differential test found**, its generator extended with the ten cases the protocol names and three more under t2: a first t1 took a value whose string key was changed in place between, `k += "b"`, the condition being written as "not assigned" where a string changes through a loan (seed 49, as the test generated before its extension). The key's local must now not be named at all between. Then, with `PERAS_DIFFERENTIAL_SEEDS=2000`, t0, t1 and t2 pass; t1 broken on purpose four ways (that check of the key, the one of a statement that leaves, the one of the map named between, the release of the key given) and t2's `map_forget_at` without its count each fail it. The generated programs reach the take 59 times in 150 seeds.
+
+### The measure, 2026-11-30
+
+At commit `74a8bff`, every check passed first; `node scripts/bench-putback.mjs`, 21 rounds in one process, the order alternating, production builds ([results](../../../bench/putback/RESULTS.md)). Every version gives TypeScript's frame on A3 and t0's summary on the dashboard; `take` gives `take.ts`'s text in both modes.
+
+| Program                       | A/A (t0 again)         | t1 / t0                    | t2 / t0                |
+| ----------------------------- | ---------------------- | -------------------------- | ---------------------- |
+| A3, 300 frames                | 0.985 (0.968 to 0.998) | **0.705** (0.685 to 0.919) | 1.207 (1.162 to 1.777) |
+| The dashboard, 1,000,000 rows | 0.999 (0.819 to 1.182) | 0.940 (0.805 to 1.190)     | 1.128 (0.902 to 1.307) |
+
+- **CPU load**: 1.00 of the wall time for every version; nothing runs on another core.
+- **Memory**: t1 the same as t0 on both (640 KiB, 70,144 KiB); t2 704 KiB on A3, the entries it removes staying in the map's table until it grows.
+- **Bytes**: A3 12,111 under t0, 12,157 under t1, 12,292 under t2; the dashboard 15,857, 15,910 and 16,073.
+- **`check-regression` against `3b27ab5`**, under t1: 309 modules compared, 10 larger, none smaller; the larger ones are A3's versions and the dashboard, each built with both allocators: `bench/data/dashboard.peras` (+79 bytes), `bench/frame/particles-f1.peras`, `particles-f2.peras`, `particles-f3.peras` and `bench/next/particles.peras` (+46 each). Under t0, the 309 are identical.
+- **A3's other versions**, which t1 makes larger, timed by `bench/putback/others.mjs` with the same method, a departure from the protocol, which named A3 alone: `particles-f1` 0.722 of t0 (A/A 1.001), `particles-f2` 0.730 (1.005), `bench/next/particles` 0.780 (1.003).
+- **The compiler**: its time 1.057 of `3b27ab5`'s (0.932 to 1.218) under t1, then 1.029 (0.982 to 1.104) measured again, and 1.036 (0.999 to 1.076) under t0, whose code is the same with the pass off: the first figure is inside the noise the third shows (finding M042). Its size grows by 24,368 bytes, t1's pass and t2's method together.
+- **Ease**: under t1, nothing a user writes changes. Under t2, one line in each program, `take` for `get`, no error met; the notion learnt is a method that removes the key, and a loop over the map then sees the key last.
+
+### Proposal
+
+**t1.** It meets every criterion: A3 at 0.705 of t0's time, the A/A control at 0.985; the dashboard at 0.940, inside its noise; P2, the garden and every kernel built identical; each module larger measured faster; the compiler within 1.05 when measured again; every result the same, the differential test passed and failed when broken.
+
+**t2 is not kept**: slower than t0 on both programs (1.207 and 1.128) and larger in memory on A3, as a removed entry is not reused, and it asks a user to learn a method. If the owner chooses t1, t2's method, its runtime function and its programs leave the compiler, their code kept in git at `74a8bff`; `PERAS_PROTO_PUTBACK` goes, t1 becoming what every build does.

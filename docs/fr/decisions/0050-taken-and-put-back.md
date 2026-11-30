@@ -58,3 +58,26 @@ Les deux options sont construites, chacune derrière `PERAS_PROTO_PUTBACK`, `t0`
 - **t1 est plus large qu'enregistré** sur une condition : `v` peut être lu après le `set`, qui range alors une copie de lui (`set(k, v.copy())`) ; la valeur que tenait la table appartient à `v` et est libérée avec lui, puisque la prise la lui a donnée. Les autres conditions tiennent, et une de plus : chaque buffer copié dans la branche où la clé est trouvée est rangé de nouveau par le `set` qui suit.
 - **`take(k).unwrapOr(d)` de t2** passe par une option, non par le pas que `get(k).unwrapOr(d)` fait sans elle (décision 0017) : le prototype mesure `take` tel qu'une première version le donnerait.
 - **Ce qu'a trouvé le test différentiel**, son générateur étendu des dix cas que nomme le protocole et de trois de plus sous t2 : un premier t1 prenait une valeur dont la clé de chaîne était changée sur place entre les deux, `k += "b"`, la condition étant écrite « non affectée » là où une chaîne change par un prêt (graine 49, telle que le test la générait avant son extension). La variable de la clé ne doit plus du tout être nommée entre les deux. Puis, avec `PERAS_DIFFERENTIAL_SEEDS=2000`, t0, t1 et t2 passent ; t1 cassé exprès de quatre façons (cette vérification de la clé, celle d'une instruction qui sort, celle de la table nommée entre les deux, la libération de la clé donnée) et `map_forget_at` de t2 sans son compte le font chacun échouer. Les programmes générés atteignent la prise 59 fois sur 150 graines.
+
+### La mesure, 2026-11-30
+
+Au commit `74a8bff`, toutes les vérifications ayant d'abord passé ; `node scripts/bench-putback.mjs`, 21 tours dans un seul processus, l'ordre alterné, des builds de production ([résultats](../../../bench/putback/RESULTS.md)). Chaque version donne l'image de TypeScript sur A3 et le résumé de t0 sur le tableau de bord ; `take` donne le texte de `take.ts` dans les deux modes.
+
+| Programme                            | A/A (t0 bis)          | t1 / t0                   | t2 / t0               |
+| ------------------------------------ | --------------------- | ------------------------- | --------------------- |
+| A3, 300 images                       | 0,985 (0,968 à 0,998) | **0,705** (0,685 à 0,919) | 1,207 (1,162 à 1,777) |
+| Le tableau de bord, 1 000 000 lignes | 0,999 (0,819 à 1,182) | 0,940 (0,805 à 1,190)     | 1,128 (0,902 à 1,307) |
+
+- **Charge du processeur** : 1,00 du temps de mur pour chaque version ; rien ne tourne sur un autre cœur.
+- **Mémoire** : t1 la même que t0 sur les deux (640 Kio, 70 144 Kio) ; t2 704 Kio sur A3, les entrées qu'il retire restant dans la table jusqu'à ce qu'elle grandisse.
+- **Octets** : A3 12 111 sous t0, 12 157 sous t1, 12 292 sous t2 ; le tableau de bord 15 857, 15 910 et 16 073.
+- **`check-regression` face à `3b27ab5`**, sous t1 : 309 modules comparés, 10 plus grands, aucun plus petit ; les plus grands sont les versions d'A3 et le tableau de bord, chacun construit avec les deux allocateurs : `bench/data/dashboard.peras` (+79 octets), `bench/frame/particles-f1.peras`, `particles-f2.peras`, `particles-f3.peras` et `bench/next/particles.peras` (+46 chacun). Sous t0, les 309 sont identiques.
+- **Les autres versions d'A3**, que t1 agrandit, chronométrées par `bench/putback/others.mjs` avec la même méthode, un écart au protocole, qui ne nommait qu'A3 : `particles-f1` 0,722 de t0 (A/A 1,001), `particles-f2` 0,730 (1,005), `bench/next/particles` 0,780 (1,003).
+- **Le compilateur** : son temps 1,057 de celui de `3b27ab5` (0,932 à 1,218) sous t1, puis 1,029 (0,982 à 1,104) mesuré de nouveau, et 1,036 (0,999 à 1,076) sous t0, dont le code est le même passe éteinte : le premier chiffre est dans le bruit que montre le troisième (constat M042). Sa taille croît de 24 368 octets, la passe de t1 et la méthode de t2 ensemble.
+- **Facilité** : sous t1, rien de ce qu'écrit un utilisateur ne change. Sous t2, une ligne dans chaque programme, `take` pour `get`, aucune erreur rencontrée ; la notion apprise est une méthode qui retire la clé, et une boucle sur la table voit alors la clé en dernier.
+
+### Proposition
+
+**t1.** Elle remplit chaque critère : A3 à 0,705 du temps de t0, le contrôle A/A à 0,985 ; le tableau de bord à 0,940, dans son bruit ; P2, le jardin et chaque noyau construits identiques ; chaque module plus grand mesuré plus rapide ; le compilateur sous 1,05 mesuré de nouveau ; chaque résultat le même, le test différentiel passé, et échoué une fois cassé.
+
+**t2 n'est pas retenue** : plus lente que t0 sur les deux programmes (1,207 et 1,128) et plus grande en mémoire sur A3, une entrée retirée n'étant pas réutilisée, et elle demande d'apprendre une méthode. Si le propriétaire choisit t1, la méthode de t2, sa fonction de runtime et ses programmes quittent le compilateur, leur code gardé dans git à `74a8bff` ; `PERAS_PROTO_PUTBACK` disparaît, t1 devenant ce que fait chaque build.
