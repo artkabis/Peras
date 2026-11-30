@@ -62,10 +62,16 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0045: two statements more that narrow an option through
     // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
     let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
-    let choices = if depth == 0 { 54 } else { 55 } + 2 * usize::from(narrows);
+    // Decision 0050's t2: three statements more that take a value from a
+    // map, while the option is built.
+    let takes = perasc_check::proto_putback() == "t2";
+    let choices =
+        if depth == 0 { 64 } else { 65 } + 2 * usize::from(narrows) + 3 * usize::from(takes);
     let k = key(r);
     let v = value(r);
+    let first_take = choices - 2 * usize::from(narrows) - 3;
     let line = match r.below(choices) {
+        c if takes && c >= first_take && c < first_take + 3 => take_case(c - first_take, &k),
         c if narrows && c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
         c if narrows && c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),
@@ -188,6 +194,7 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
         51 => "let grid: Array<i32> = []; for (let j = 0; j < 12; j++) { grid.push(j * 3 + i % 4); } let got = 0; for (let j = 0; j < 6; j++) { const c = (acc + j * 7) & 3; got += grid[c * 3 + 2] + twice(j); } acc += got % 97;".to_owned(),
         52 => "let row: Array<i32> = []; for (let j = 0; j < 20; j++) { row.push(j + i % 3); } const base = (i % 3) * 5; for (let j = 0; j < 5; j++) { poke(&row, j, row[base + j] + mixed(j, acc % 7)); } acc += row[0] + row[4];".to_owned(),
         53 => "let few: Array<i32> = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; for (let j = 0; j < 6; j++) { const c = (j + i) & 7; if (c < 4) { acc += few[c * 2 + 1] + inc(j); } } const lo = i % 3 - 1; for (let j = 0; j < 4; j++) { if (lo + j >= 0) { acc += few[lo + j]; } }".to_owned(),
+        c @ 54..=63 => put_back_case(c),
         // The map changed between: looked up again.
         23 => format!(
             "let p = pairs.get({k}).unwrapOr(Pair(\"r\", 0)); pairs.delete(\"a\"); p.count += 3; pairs.set({}, p);",
@@ -205,6 +212,35 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     out.push_str(indent);
     out.push_str(&line);
     out.push('\n');
+}
+
+/// Decision 0050: a value taken from a map and put back, under the same key
+/// or another, with the map read, a loop left, the key changed or the value
+/// moved between, and the value read after.
+fn put_back_case(c: usize) -> String {
+    match c {
+        54 => "let l = lists.get(i % 5).unwrapOr([0]); l.push(i); lists.set(i % 5, l);".to_owned(),
+        55 => "let l = lists.get(i % 5).unwrapOr([1]); l.push(acc % 9); lists.set(i % 3, l);".to_owned(),
+        56 => "let l = lists.get(i % 4).unwrapOr([2]); acc += lists.size + lists.get(i % 2).unwrapOr([5, 6]).length; l.push(2); lists.set(i % 4, l);".to_owned(),
+        57 => "let l = lists.get(i % 6).unwrapOr([3]); if (acc % 5 == 1) { continue; } l.push(i); lists.set(i % 6, l);".to_owned(),
+        58 => "const key = `${k}${i % 3}`; let t = texts.get(key).unwrapOr(\"t\"); t += \"c\"; if (t.length > 12) { t = \"u\"; } texts.set(key, t);".to_owned(),
+        59 => "const key = `x${i % 4}`; let t = texts.get(key).unwrapOr(k.copy()); t += \"d\"; if (t.length > 9) { t = \"\"; } texts.set(key, t.copy()); acc += t.length;".to_owned(),
+        60 => "const pk = `p${i % 3}`; let p = pairs.get(pk).unwrapOr(Pair(pk.copy(), 0)); p.count += i; p.name += \"e\"; if (p.name.length > 10) { p.name = \"f\"; } pairs.set(pk, p);".to_owned(),
+        61 => "let kk = `q${i % 2}`; let t = texts.get(kk).unwrapOr(\"g\"); kk += \"h\"; t += \"i\"; if (t.length > 8) { t = \"\"; } texts.set(kk, t);".to_owned(),
+        62 => "const key = `w${i % 3}`; let t = texts.get(key).unwrapOr(\"j\"); names.set(i % 4, t); texts.set(key, \"k\");".to_owned(),
+        63 => "let l = lists.get(i % 3).unwrapOr([4]); for (let j = 0; j < 3; j++) { if (j == acc % 3) { break; } l.push(j); } if (l.length > 20) { l = [7]; } lists.set(i % 3, l);".to_owned(),
+        _ => String::new(),
+    }
+}
+
+/// Decision 0050's t2: a value taken from a map with `take`, put back or not.
+fn take_case(c: usize, k: &str) -> String {
+    match c {
+        0 => "let l = lists.take(i % 5).unwrapOr([8]); l.push(i); if (l.length > 9) { l = [1]; } lists.set(i % 5, l);".to_owned(),
+        1 => "const key = `y${i % 3}`; let t = texts.take(key).unwrapOr(\"m\"); t += \"n\"; if (t.length > 7) { t = \"\"; } texts.set(key, t); acc += texts.take(\"y9\").unwrapOr(\"\").length;".to_owned(),
+        2 => format!("let p = pairs.take({k}).unwrapOr(Pair(\"t\", 1)); p.count += 1; acc += p.count + p.name.length + pairs.size;"),
+        _ => String::new(),
+    }
 }
 
 fn program(seed: u64) -> String {
@@ -286,6 +322,8 @@ export fn f(n: i32): i32 {{
   let ids: Set<i32> = Set.new();
   let wide: Map<i64, i32> = Map.new();
   let names: Map<i32, String> = Map.new();
+  let lists: Map<i32, Array<i32>> = Map.new();
+  let texts: Map<String, String> = Map.new();
   let b8: u8 = 7;
   let h16: u16 = 0;
   let u: u32 = 4000000000;
@@ -307,6 +345,12 @@ export fn f(n: i32): i32 {{
   }}
   for (const x of ids) {{
     acc = (acc + x % 1000) % 100003;
+  }}
+  for (const e of lists) {{
+    acc = (acc + e.0 + e.1.length * 3 + e.1[e.1.length - 1]) % 100003;
+  }}
+  for (const e of texts) {{
+    acc = (acc + e.0.length + e.1.length * 5) % 100003;
   }}
   acc = (acc + b8.toI32() + h16.toI32() + (u % 1000).toI32() + (big % 1000).toI32() + s8.toI32() + w16.toI32() + ws.length) % 100003;
   return acc + tally % 1000 + m.size * 1000 + names.size * 100 + ids.size + wide.size * 10 + s.length + k.length;

@@ -832,7 +832,7 @@ impl Machine<'_> {
         Ok(match (f, &live.key) {
             (F::MapKeyI, MapKey::Int(n)) => Value::I64(*n),
             (F::MapKeyS, MapKey::Text(_)) => Value::Handle(live.handle.ok_or(Trap::Unreachable)?),
-            (F::MapValue | F::MapValueF | F::MapValueH, _) => {
+            (F::MapValue | F::MapValueF | F::MapValueH | F::MapTakeH, _) => {
                 live.slots.get(slot).copied().ok_or(Trap::Unchecked)?
             }
             _ => return Err(Trap::Unreachable),
@@ -871,6 +871,25 @@ impl Machine<'_> {
                 .pop();
         }
         Ok(found.is_some())
+    }
+
+    /// Removes entry `at`, its string key released, its value's buffers not
+    /// (decision 0050, t2).
+    fn map_forget_at(&mut self, table: u32, at: usize) -> Result<(), Trap> {
+        let map = self.maps.get_mut(&table).ok_or(Trap::UseAfterRelease)?;
+        let gone = map
+            .entries
+            .get_mut(at)
+            .and_then(Option::take)
+            .ok_or(Trap::Unchecked)?;
+        if let Some(h) = gone.handle {
+            self.free(h)?;
+        }
+        self.heap
+            .get_mut(&table)
+            .ok_or(Trap::UseAfterRelease)?
+            .pop();
+        Ok(())
     }
 
     /// The functions of the runtime on maps (decision 0005); `None` for
@@ -936,7 +955,7 @@ impl Machine<'_> {
                 *live.slots.get_mut(slot).ok_or(Trap::Unchecked)? = stored;
                 Value::Void
             }
-            F::MapValue | F::MapValueF | F::MapValueH | F::MapKeyI | F::MapKeyS => {
+            F::MapValue | F::MapValueF | F::MapValueH | F::MapTakeH | F::MapKeyI | F::MapKeyS => {
                 let slot = if matches!(f, F::MapKeyI | F::MapKeyS) {
                     0
                 } else {
@@ -959,6 +978,11 @@ impl Machine<'_> {
             F::MapDeleteI | F::MapDeleteS => {
                 let wanted = key(self, operand(1)?)?;
                 Value::Bool(self.map_delete(block()?, &wanted)?)
+            }
+            // Decision 0050's t2: the entry removed, its value taken.
+            F::MapForgetAt => {
+                self.map_forget_at(block()?, index(1)?)?;
+                Value::Void
             }
             F::MapClear => {
                 let table = block()?;

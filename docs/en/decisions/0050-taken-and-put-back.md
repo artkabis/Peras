@@ -46,4 +46,15 @@ The programs are the project's: a program that reads the map between the `get` a
 
 ## Record
 
-_To come: the prototypes, the measures, the proposal._
+### The prototypes, 2026-11-30
+
+Both options are built, each behind `PERAS_PROTO_PUTBACK`, `t0` the build's default while the decision is open; measured by `scripts/bench-putback.mjs`.
+
+- **t1**, `crates/perasc-ir/src/putback.rs`, a pass on the IR after the reuse of lookups (decision 0016): where a list of statements finds an entry, copies its buffers in the branch where it is found, then sets the same key with each of those buffers stored again, the copy becomes `map_take_h`, which gives the buffer the slot names, and the `set` gives the entry it found, `if e >= 0 { e2 = e } else { e2 = map_put… }`, releasing only the string key it was given. On A3 and the dashboard, the one copy of each is taken (their IR read under t1).
+- **t2**, `m.take(k)`: a method of `Map` in the checker, a change of the map as `delete` is; in an owned module, the entry found, each buffer taken, each scalar read, then `map_forget_at`, which removes the entry and releases its string key, not its value; in a managed module, `$mapTake`, `get` then `delete`. `bench/frame/particles-take.peras` and `bench/data/dashboard-take.peras` are A3 and the dashboard with one line changed, `take` written for `get`; `bench/putback/take.peras` and `take.ts` check what `take` gives and the order of a loop after it, in both modes, against TypeScript.
+
+Departures from the protocol, said before any measure:
+
+- **t1 is wider than registered** in one condition: `v` may be read after the `set`, which then stores a copy of it (`set(k, v.copy())`); the value the map held belongs to `v` and is released with it, as the take gave it away. The other conditions stand, and one more holds: every buffer copied in the branch where the key is found is stored again by the `set` that follows.
+- **t2's `take(k).unwrapOr(d)`** goes through an option, not through the step `get(k).unwrapOr(d)` takes without one (decision 0017): the prototype measures `take` as a user would get it from a first version.
+- **What the differential test found**, its generator extended with the ten cases the protocol names and three more under t2: a first t1 took a value whose string key was changed in place between, `k += "b"`, the condition being written as "not assigned" where a string changes through a loan (seed 49, as the test generated before its extension). The key's local must now not be named at all between. Then, with `PERAS_DIFFERENTIAL_SEEDS=2000`, t0, t1 and t2 pass; t1 broken on purpose four ways (that check of the key, the one of a statement that leaves, the one of the map named between, the release of the key given) and t2's `map_forget_at` without its count each fail it. The generated programs reach the take 59 times in 150 seeds.

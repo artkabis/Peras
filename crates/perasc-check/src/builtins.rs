@@ -175,6 +175,10 @@ fn collection_method(me: &Ty, name: &str) -> Option<Method> {
         Ty::Map(key, value) => match name {
             "set" => (vec![(**key).clone(), (**value).clone()], Ty::Void),
             "get" => (vec![(**key).clone()], Ty::Option(value.clone())),
+            // Decision 0050's t2, behind its option while the decision is open.
+            "take" if crate::proto_putback() == "t2" => {
+                (vec![(**key).clone()], Ty::Option(value.clone()))
+            }
             "has" | "delete" => (vec![(**key).clone()], Ty::Bool),
             "clear" => (Vec::new(), Ty::Void),
             "copy" => (Vec::new(), me.clone()),

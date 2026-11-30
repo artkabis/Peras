@@ -21,6 +21,7 @@ mod lookups;
 mod lower;
 mod opt;
 mod own;
+mod putback;
 pub mod text;
 mod verify;
 
@@ -906,6 +907,13 @@ pub enum RuntimeFn {
     MapValueF,
     /// `(map, entry, slot) -> borrowed`: [`Self::MapValue`] for a buffer, lent.
     MapValueH,
+    /// `(map, entry, slot) -> owned`: [`Self::MapValueH`] taken: the slot
+    /// still names the buffer, which a store replaces before any read
+    /// (decision 0050, t1, `crate::putback`).
+    MapTakeH,
+    /// `(map, entry)`: removes entry `entry`, its string key released, its
+    /// value's buffers not: each was taken (decision 0050, t2, `m.take(k)`).
+    MapForgetAt,
     /// `(map, key: i64) -> bool`: removes an integer key, whether it was there.
     MapDeleteI,
     /// `(map, key) -> bool`: removes a string key, lent; the map's own copy
@@ -972,7 +980,7 @@ pub enum RuntimeFn {
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 61] = [
+    pub const ALL: [Self; 63] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1009,6 +1017,8 @@ impl RuntimeFn {
         Self::MapValue,
         Self::MapValueF,
         Self::MapValueH,
+        Self::MapTakeH,
+        Self::MapForgetAt,
         Self::MapDeleteI,
         Self::MapDeleteS,
         Self::MapClear,
@@ -1092,6 +1102,8 @@ impl RuntimeFn {
             Self::MapValue => "map_value",
             Self::MapValueF => "map_value_f",
             Self::MapValueH => "map_value_h",
+            Self::MapTakeH => "map_take_h",
+            Self::MapForgetAt => "map_forget_at",
             Self::MapDeleteI => "map_delete_i",
             Self::MapDeleteS => "map_delete_s",
             Self::MapClear => "map_clear",
@@ -1144,7 +1156,8 @@ impl RuntimeFn {
             | Self::ArrSortIndex
             | Self::MapValue
             | Self::MapValueF
-            | Self::MapValueH => &[Ty::I32, Ty::I32],
+            | Self::MapValueH
+            | Self::MapTakeH => &[Ty::I32, Ty::I32],
             Self::Trim
             | Self::FmtIntLen
             | Self::FmtUintLen
@@ -1165,6 +1178,7 @@ impl RuntimeFn {
             | Self::MapNew
             | Self::MapNext
             | Self::MapKeyI
+            | Self::MapForgetAt
             | Self::MapKeyS => &[Ty::I32],
             Self::Replace | Self::ReplaceAll => &[Ty::Borrowed, Ty::Borrowed],
             Self::MapFindI
@@ -1218,6 +1232,7 @@ impl RuntimeFn {
             | Self::MapStore
             | Self::MapStoreF
             | Self::MapStoreH
+            | Self::MapForgetAt
             | Self::MapClear
             | Self::FmtIntAppend
             | Self::FmtUintAppend

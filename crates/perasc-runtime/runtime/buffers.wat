@@ -2528,6 +2528,11 @@
   (func (export "map_value_h") (param $m i32) (param $e i32) (param $slot i32) (result i32)
     (i32.load (call $map_at (local.get $m) (local.get $e) (local.get $slot))))
 
+  ;; The buffer of a slot, taken: the slot still names it until a store
+  ;; replaces it, before the map is read again (decision 0050, t1).
+  (func (export "map_take_h") (param $m i32) (param $e i32) (param $slot i32) (result i32)
+    (i32.load (call $map_at (local.get $m) (local.get $e) (local.get $slot))))
+
   ;; The first live entry from `e` on, or -1 past the last: `for…of` walks
   ;; the entries in insertion order, stepping over removed ones. The loop
   ;; cannot change the map, so the entries stay where they are.
@@ -2565,7 +2570,20 @@
     (call $map_release_values (i32.load offset=28 (local.get $m)) (local.get $entry))
     (i32.const 1))
 
-  (func (export "map_delete_i") (param $m i32) (param $key i64) (result i32)
+;; Removes entry `e`, its string key released and its value's buffers not:
+  ;; `m.take(k)` took them (decision 0050, t2).
+  (func (export "map_forget_at") (param $m i32) (param $e i32)
+    (local $entry i32) (local $key i64) (local $at i32)
+    (local.set $entry (call $map_entry (local.get $m) (local.get $e)))
+    (local.set $key (i64.load offset=8 (local.get $entry)))
+    (local.set $at (call $map_slot (local.get $m) (call $map_hash (local.get $m) (local.get $key)) (local.get $key)))
+    (i32.store offset=4 (local.get $entry) (i32.const 0))
+    (i32.store (local.get $at) (i32.const -1))
+    (i32.store (local.get $m) (i32.sub (i32.load (local.get $m)) (i32.const 1)))
+    (if (call $map_strings (local.get $m))
+      (then (call $buf_release (i32.wrap_i64 (local.get $key)) (i32.const 0)))))
+
+    (func (export "map_delete_i") (param $m i32) (param $key i64) (result i32)
     (call $map_delete (local.get $m) (local.get $key)))
 
   (func (export "map_delete_s") (param $m i32) (param $key i32) (result i32)

@@ -1008,6 +1008,7 @@ impl<'c, 'a> Owner<'c, 'a> {
                         | "add"
                         | "delete"
                         | "clear"
+                        | "take"
                 ) && let Some(root) = self.root(*base)
                 {
                     let span = self.checker.ast.expr(*base).span;
