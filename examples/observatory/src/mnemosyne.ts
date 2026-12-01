@@ -119,6 +119,8 @@ const T = {
     openingAt: (t: string, slow: number) =>
       `The opening — ${t} measured${slow > 1 ? ` (slowed ×${String(slow)})` : ""}`,
     climbAt: (t: string) => `The climb — ${t} s, in real time`,
+    climbFast: (t: string, k: number) =>
+      `The climb — ${t} s measured, shown ${String(k)} times as fast`,
     tag: (h: string, v: Verdict) => `${h} ${v === null ? "not shown" : v ? "held" : "not held"}`,
     h9: (ca: string, iv: string, eA: string, eC: string, why: boolean, lo: string) =>
       `At 5,000 messages, <b>the window (C) gives speech back in ${ca} of the time of holding everything (A)</b>, ${iv}, threshold 0.50. A’s time grows with the conversation, exponent ${eA}; C’s, ${eC}${why ? `: the clause on A’s growth, above 0.8, is not shown, its interval reaching down to ${lo}` : ""}.`,
@@ -187,6 +189,8 @@ const T = {
     openingAt: (t: string, slow: number) =>
       `L’ouverture — ${t} mesurées${slow > 1 ? ` (ralenti ×${String(slow)})` : ""}`,
     climbAt: (t: string) => `La remontée — ${t} s, en temps réel`,
+    climbFast: (t: string, k: number) =>
+      `La remontée — ${t} s mesurées, montrées ${String(k)} fois plus vite`,
     tag: (h: string, v: Verdict) =>
       `${h} ${v === null ? "non montrée" : v ? "tenue" : "non tenue"}`,
     h9: (ca: string, iv: string, eA: string, eC: string, why: boolean, lo: string) =>
@@ -239,7 +243,7 @@ const CSS = `
 .mn .mn-lamp{position:absolute;top:-8px;width:12px;height:19px;margin-left:-6px;border-radius:50% 50% 50% 50%/70% 70% 30% 30%;background:var(--gold-dim)}.mn .mn-lit .mn-lamp{background:var(--flame);box-shadow:0 0 18px 5px rgba(255,179,71,.55)}
 .mn .mn-read{position:absolute;top:4px;bottom:4px;width:2px;margin-left:-1px;background:var(--gold-light);opacity:0}.mn .mn-read.mn-on{opacity:1;box-shadow:0 0 8px rgba(216,178,101,.8)}
 .mn .mn-stone{position:absolute;bottom:5px;border-radius:45% 55% 50% 50%;background:radial-gradient(circle at 35% 30%,#a07a30,#2a1e0b 72%);transform:translateY(-34px);opacity:0;transition:transform .45s cubic-bezier(.5,0,.9,.6),opacity .15s}.mn .mn-stone.mn-fallen{transform:none;opacity:1}
-.mn .mn-band{position:absolute;bottom:0;height:3px;background:rgba(122,84,24,.8)}
+.mn .mn-band{position:absolute;bottom:0;height:3px;background:rgba(122,84,24,.8);opacity:0}.mn .mn-band.mn-shown{opacity:1}
 .mn .mn-fig{text-align:right;font-size:24px;color:var(--gold-high)}.mn .mn-fig small{display:block;font-size:11px;color:var(--gold-soft)}
 .mn .mn-axis{grid-column:2;position:relative;height:16px;font:11px Inter,sans-serif;color:var(--gold-soft)}.mn .mn-axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}.mn .mn-axis span:first-child{transform:none}
 .mn .mn-holds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(220px,2fr);gap:14px;align-items:end}.mn .mn-col{text-align:center}
@@ -502,7 +506,25 @@ interface Strip {
 }
 
 /** Builds the scene in `root` and plays it on demand. */
-export function mount(root: HTMLElement, fr: boolean, s: Scene = recorded): void {
+/**
+ * The replay drawn at a chosen instant, with no clock: what
+ * scripts/mnemosyne-showcase.mjs records, a frame at a time.
+ */
+export interface Replay {
+  /** The opening's duration as measured, in ms, and its slowing. */
+  span: number;
+  slow: number;
+  /** The climb's duration as measured, in ms. */
+  climb: number;
+  /** Draws the opening at `real` measured ms. */
+  opening(real: number): void;
+  /** Draws the climb at `real` measured ms, shown `speed` times as fast. */
+  climbing(real: number, speed: number): void;
+  /** Draws the end. */
+  end(): void;
+}
+
+export function mount(root: HTMLElement, fr: boolean, s: Scene = recorded): Replay {
   const t = fr ? T.fr : T.en;
   const locale = fr ? "fr-FR" : "en-GB";
   const nf = (x: number, d = 0) =>
@@ -742,6 +764,7 @@ export function mount(root: HTMLElement, fr: boolean, s: Scene = recorded): void
         if (!st.done && real >= st.at) {
           st.done = true;
           st.node.classList.add("mn-fallen");
+          st.node.previousElementSibling?.classList.add("mn-shown");
         }
       const c = cols[id];
       if (c === undefined) continue;
@@ -878,4 +901,20 @@ export function mount(root: HTMLElement, fr: boolean, s: Scene = recorded): void
   build();
   finish();
   clock.textContent = t.ready;
+  return {
+    span,
+    slow,
+    climb: tc,
+    opening(real) {
+      if (real <= 0) build();
+      drawOpening(real);
+      clock.textContent = t.openingAt(ms(Math.min(real, span)), slow);
+    },
+    climbing(real, speed) {
+      drawOpening(Infinity);
+      drawClimb(real);
+      clock.textContent = t.climbFast(nf(Math.min(real, tc) / 1000, 1), speed);
+    },
+    end: finish,
+  };
 }

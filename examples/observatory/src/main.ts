@@ -13,7 +13,7 @@ import {
 import parallelResults from "../../../bench/frame/PARALLEL.md?raw";
 import dataResults from "../../../bench/data/RESULTS.md?raw";
 import { wins } from "./wins.ts";
-import { mount as mountMnemosyne } from "./mnemosyne.ts";
+import { mount as mountMnemosyne, type Replay } from "./mnemosyne.ts";
 import type { Job } from "./rows-worker.ts";
 import nextResults from "../../../bench/next/RESULTS.md?raw";
 import frameResults from "../../../bench/frame/RESULTS.md?raw";
@@ -868,7 +868,9 @@ function bugMatrix() {
   text("bugs-tally", T.tally(tally(list, "typescript"), tally(list, "peras")));
 }
 
-mountMnemosyne($("mnemosyne"), fr);
+// The third scene; its replay, drawn at a chosen instant, is what
+// scripts/mnemosyne-showcase.mjs records for the READMEs.
+(globalThis as unknown as { __mnemosyne: Replay }).__mnemosyne = mountMnemosyne($("mnemosyne"), fr);
 mapChart();
 bugMatrix();
 show();
