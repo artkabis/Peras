@@ -21,6 +21,7 @@ perasc-codegen-js = { path = "crates/perasc-codegen-js" }
 perasc-codegen-wasm = { path = "crates/perasc-codegen-wasm" }
 perasc-driver = { path = "crates/perasc-driver" }
 perasc-runtime = { path = "crates/perasc-runtime" }
+perasc-mcp = { path = "crates/perasc-mcp" }
 
 # External crates. Latest stable releases, audited by cargo deny in CI.
 logos = "0.16.1"
