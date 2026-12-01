@@ -32,6 +32,10 @@ Asked by the owner on 2026-11-25, after finding F228 measured P2's floor on four
 
 What this scene cannot show, said now: the number of cores is the visitor's, and a phone gives the page fewer than it has; two versions on threads drawn one after the other share the cores with the page's own drawing; the TypeScript with workers is one way to write it, not the fastest that can be written.
 
+## A third scene, the spring of Mnemosyne (added on 2026-12-01)
+
+Decision 0052's L3, replayed from its recorded rounds, as the owner chose on 2026-11-30: five ways a page opens a long conversation with an AI, the median round of each, in the gold and black of the Orphic tablets. Its data, `bench/mnemosyne/scene.json`, is written by `scripts/bench-mnemosyne.mjs` at the end of each run (`scripts/mnemosyne-scene.mjs`); its sentences are computed from the rounds and their 95 % intervals (`src/mnemosyne.ts`, `verdicts`, tested in `test/mnemosyne.test.ts`), so that a new run changes what the page says. Image and sound follow the AudioContext's clock; the opening is slowed and says by how much, its scale in measured milliseconds; the climb is replayed in real time. The journey itself, which a visitor runs on their own machine, is `examples/mnemosyne`.
+
 ## What it cannot show, said now
 
 - The visitor's machine is not the repository's: their ratio is theirs, and the page says where the recorded one was measured. A browser that is not Chromium may compile WebAssembly and JavaScript differently.

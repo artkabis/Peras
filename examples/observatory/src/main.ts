@@ -13,6 +13,7 @@ import {
 import parallelResults from "../../../bench/frame/PARALLEL.md?raw";
 import dataResults from "../../../bench/data/RESULTS.md?raw";
 import { wins } from "./wins.ts";
+import { mount as mountMnemosyne } from "./mnemosyne.ts";
 import type { Job } from "./rows-worker.ts";
 import nextResults from "../../../bench/next/RESULTS.md?raw";
 import frameResults from "../../../bench/frame/RESULTS.md?raw";
@@ -867,6 +868,7 @@ function bugMatrix() {
   text("bugs-tally", T.tally(tally(list, "typescript"), tally(list, "peras")));
 }
 
+mountMnemosyne($("mnemosyne"), fr);
 mapChart();
 bugMatrix();
 show();

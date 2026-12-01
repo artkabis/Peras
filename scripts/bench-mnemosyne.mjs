@@ -22,7 +22,8 @@
 //   --out: the directory under bench/mnemosyne the results go to.
 //   --report: no measure; the figures again from a results.json.
 // Writes target/mnemosyne-run/results.json while it runs; at the end, the
-// results and RESULTS.md in bench/mnemosyne (or its --out directory).
+// results and RESULTS.md in bench/mnemosyne (or its --out directory), and
+// the observatory's scene.json (scripts/mnemosyne-scene.mjs).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -33,6 +34,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import ts from "typescript";
+import { scene } from "./mnemosyne-scene.mjs";
 import { bootstrapMedian, exponent, median, ratios } from "./stats.mjs";
 
 /** @typedef {{ version: string, size: number, painted: number, firstKey: number, usable: number, tasks: { start: number, duration: number }[], frames: number[], climbStart: number, windows: { at: number, first: number, last: number }[], workerMemory: number, workerParse: number, readable: number }} Probes */
@@ -299,6 +301,12 @@ server.close();
 
 // 4. The figures.
 report(record, check ? null : outDir);
+// The observatory's third scene replays the median rounds of this run.
+if (!check && arg("--out") === undefined)
+  writeFileSync(
+    join(outDir, "scene.json"),
+    `${JSON.stringify(scene(/** @type {import("./mnemosyne-scene.mjs").Full} */ (/** @type {unknown} */ (record))))}\n`,
+  );
 
 /**
  * The record kept in the repository: each round's figures, no list. The
