@@ -1,0 +1,267 @@
+// Decision 0056, the characters of a string: the floor of the options that
+// read bytes (finding M041), before any option is built. W1 to W3 in four
+// versions, in Node, in one process (finding M017):
+//   floor   bench/chars/floor.peras, over an Array<u8> of the text's UTF-8
+//           bytes, built for production: what s.byteAt(i) would compile to;
+//   s0      bench/chars/s0.peras, today's Peras, split("") and a table;
+//   ts      bench/chars/chars.ts, TypeScript written for speed (charCodeAt);
+//   usual   the same TypeScript as usually written (for…of, a regex).
+// 1. The same result: every version gives the same value on every text.
+// 2. The time: rounds alternating their order, floor and ts each timed
+//    against itself in the same rounds (A/A), three runs; each version over
+//    ts and over s0, round by round, the median and its 95 % interval.
+// The texts are drawn from a seed: W1 a CSV of printable ASCII, W2 French
+// and code mixed with letters outside ASCII and emoji, W3 the repository's
+// Peras source repeated. The floor's bytes are in the module's memory before
+// any time is taken; s0 is given a Uint8Array of UTF-8, copied into the
+// module at each call, as a String parameter takes it (decision 0020).
+//
+// Usage: node scripts/bench-chars.mjs [--check] [--bytes N] [--rounds N] [--runs N]
+//        --check: small texts, the same results checked, one round, nothing written.
+// Writes bench/chars/floor/results.json and RESULTS.md, unless --check.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpus } from "node:os";
+import { join } from "node:path";
+import { performance } from "node:perf_hooks";
+import { pathToFileURL } from "node:url";
+import { TextEncoder } from "node:util";
+import { bootstrapMedian, draws, median, ratios } from "./stats.mjs";
+
+const check = process.argv.includes("--check");
+/** @param {string} flag @param {number} fallback */
+const number = (flag, fallback) => {
+  const i = process.argv.indexOf(flag);
+  return i > 0 ? Number(process.argv[i + 1]) : fallback;
+};
+const BYTES = check ? 20_000 : number("--bytes", 1_000_000);
+const ROUNDS = check ? 1 : number("--rounds", 21);
+const RUNS = check ? 1 : number("--runs", 3);
+const root = join(import.meta.dirname, "..");
+const bench = join(root, "bench", "chars");
+const out = join(root, "target", "bench-chars");
+const perasc = join(root, "target", "release", "perasc");
+
+// The modules, built for production (finding M029).
+for (const name of ["floor", "s0"]) {
+  const built = spawnSync(
+    perasc,
+    [
+      "build",
+      join(bench, `${name}.peras`),
+      "--out",
+      join(out, name),
+      "--allocator",
+      "tlsf",
+      "--color",
+      "never",
+    ],
+    { encoding: "utf8" },
+  );
+  if (built.status !== 0) throw new Error(`perasc ${name}: ${built.stderr}`);
+}
+/** @param {string} file @returns {Promise<Record<string, unknown>>} */
+const load = async (file) => {
+  /** @type {unknown} */
+  const loaded = await import(pathToFileURL(file).href);
+  return /** @type {Record<string, unknown>} */ (loaded);
+};
+/** @typedef {(...args: unknown[]) => unknown} Fn */
+const floor = await load(join(out, "floor", "floor.js"));
+const s0 = await load(join(out, "s0", "s0.js"));
+const ts = await load(join(bench, "chars.ts"));
+/** @param {Record<string, unknown>} m @param {string} k @returns {Fn} */
+const fn = (m, k) => /** @type {Fn} */ (m[k]);
+const heap = /** @type {{ array: (kind: string, n: number) => { view: () => Uint8Array } }} */ (
+  floor.__perasHeap
+);
+
+// The texts, drawn from a seed.
+const draw = draws(56);
+/** @param {readonly string[]} xs */
+const pick = (xs) => xs[Math.floor(draw() * xs.length)] ?? "";
+const NAMES = ["alba", "brune", "cedre", "dune", "erable", "fjord", "givre", "houle"];
+const CITIES = ["Lyon", "Brest", "Arles", "Nancy", "Laval", "Dax", "Sens", "Vire"];
+let csv = "";
+for (let id = 1; csv.length < BYTES; id++)
+  csv += `${String(id)},${pick(NAMES)},${pick(CITIES)},${(draw() * 1e4).toFixed(2)}\n`;
+const WORDS = [
+  "été",
+  "forêt",
+  "garçon",
+  "naïve",
+  "cœur",
+  "œuvre",
+  "âme",
+  "noël",
+  "Éloïse",
+  "ÀÇÉÈ",
+  "maïs",
+  "ÿ",
+];
+const CODE = ["let x = 42;", "fn f(a: i32)", "xs[i] += 1", "{ return 0; }", "a == b"];
+const EMOJI = ["🌊", "✨", "🦉", "🌿", "☕"];
+let text = "";
+while (text.length < BYTES) {
+  const r = draw();
+  text +=
+    r < 0.5
+      ? pick(WORDS)
+      : r < 0.8
+        ? pick(CODE)
+        : r < 0.9
+          ? pick(EMOJI)
+          : String(Math.floor(draw() * 1000));
+  text += draw() < 0.1 ? "\n" : " ";
+}
+const sources = spawnSync("git", ["ls-files", "*.peras"], { cwd: root, encoding: "utf8" })
+  .stdout.split("\n")
+  .filter((f) => f !== "")
+  .map((f) => readFileSync(join(root, f), "utf8"))
+  .join("\n");
+let source = "";
+while (source.length < BYTES) source += sources;
+source = source.slice(0, BYTES);
+
+/** @type {{ name: string, text: string, floor: string, s0: string, ts: string, usual: string }[]} */
+const programs = [
+  { name: "W1, rows", text: csv, floor: "rows", s0: "rows", ts: "rowsFast", usual: "rowsUsual" },
+  {
+    name: "W2, classes",
+    text,
+    floor: "classes",
+    s0: "classes",
+    ts: "classesFast",
+    usual: "classesUsual",
+  },
+  {
+    name: "W3, tokens",
+    text: source,
+    floor: "tokens",
+    s0: "tokens",
+    ts: "tokensFast",
+    usual: "tokensUsual",
+  },
+];
+const encoder = new TextEncoder();
+/** @type {{ name: string, bytes: number, run: Record<string, () => unknown> }[]} */
+const cases = programs.map((p) => {
+  const utf8 = encoder.encode(p.text);
+  const lent = heap.array("u8", utf8.length);
+  lent.view().set(utf8);
+  return {
+    name: p.name,
+    bytes: utf8.length,
+    run: {
+      floor: () => fn(floor, p.floor)(lent, utf8.length),
+      "floor again": () => fn(floor, p.floor)(lent, utf8.length),
+      s0: () => fn(s0, p.s0)(utf8),
+      ts: () => fn(ts, p.ts)(p.text),
+      "ts again": () => fn(ts, p.ts)(p.text),
+      usual: () => fn(ts, p.usual)(p.text),
+    },
+  };
+});
+
+// 1. The same result.
+const lines = [
+  "# The characters of a string: the floor",
+  "",
+  `Generated by \`node scripts/bench-chars.mjs\`, for [decision 0056](../../../docs/en/decisions/0056-characters-of-a-string.md). ${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores; Node ${process.version}; the Peras modules built for production; ${String(ROUNDS)} rounds, ${String(RUNS)} runs.`,
+  "",
+  "## 1. The same result",
+  "",
+];
+for (const c of cases) {
+  const values = Object.fromEntries(
+    Object.entries(c.run).map(([k, f]) => [k, JSON.stringify(f())]),
+  );
+  const distinct = new Set(Object.values(values));
+  if (distinct.size !== 1)
+    throw new Error(`${c.name}: the versions differ: ${JSON.stringify(values)}`);
+  lines.push(`- ${c.name}, ${String(c.bytes)} bytes: every version gives ${values.floor ?? ""}.`);
+}
+lines.push("");
+
+// 2. The time.
+const VERSIONS = ["floor", "floor again", "s0", "ts", "ts again", "usual"];
+/** @type {Record<string, Record<string, number[]>>} program → version → ms */
+const times = Object.fromEntries(
+  cases.map((c) => [
+    c.name,
+    Object.fromEntries(VERSIONS.map((v) => [v, /** @type {number[]} */ ([])])),
+  ]),
+);
+/** @type {Record<string, number[]>} */
+const noise = { floor: [], ts: [] };
+for (let run = 0; run < RUNS; run++) {
+  /** @type {Record<string, Record<string, number[]>>} */
+  const local = Object.fromEntries(
+    cases.map((c) => [
+      c.name,
+      Object.fromEntries(VERSIONS.map((v) => [v, /** @type {number[]} */ ([])])),
+    ]),
+  );
+  // A warm-up of each version, discarded.
+  for (const c of cases) for (const v of VERSIONS) c.run[v]?.();
+  for (let round = 0; round < ROUNDS; round++) {
+    const order = round % 2 === 0 ? VERSIONS : [...VERSIONS].reverse();
+    for (const c of cases)
+      for (const v of order) {
+        const t0 = performance.now();
+        c.run[v]?.();
+        local[c.name]?.[v]?.push(performance.now() - t0);
+      }
+  }
+  for (const c of cases)
+    for (const v of VERSIONS) times[c.name]?.[v]?.push(...(local[c.name]?.[v] ?? []));
+  const w3 = local["W3, tokens"] ?? {};
+  noise.floor?.push(bootstrapMedian(ratios(w3["floor again"] ?? [], w3.floor ?? [])).halfWidth);
+  noise.ts?.push(bootstrapMedian(ratios(w3["ts again"] ?? [], w3.ts ?? [])).halfWidth);
+}
+/** @param {{ median: number, low: number, high: number }} c */
+const ci = (c) => `${c.median.toFixed(3)} (${c.low.toFixed(3)} to ${c.high.toFixed(3)})`;
+lines.push(
+  "## 2. The time",
+  "",
+  "Each version over TypeScript written for speed (`ts`) and over today's Peras (`s0`), round by round, the median of the ratios (95 % interval), the runs pooled; beneath, its median time.",
+  "",
+  "| Program | floor / ts | floor / s0 | s0 / ts | usual / ts | floor again / floor | ts again / ts |",
+  "| --- | --- | --- | --- | --- | --- | --- |",
+);
+/** @type {Record<string, unknown>} */
+const figures = {};
+for (const c of cases) {
+  const t = times[c.name] ?? {};
+  /** @param {string} a @param {string} b */
+  const r = (a, b) => bootstrapMedian(ratios(t[a] ?? [], t[b] ?? []));
+  const row = {
+    floorTs: r("floor", "ts"),
+    floorS0: r("floor", "s0"),
+    s0Ts: r("s0", "ts"),
+    usualTs: r("usual", "ts"),
+    aaFloor: r("floor again", "floor"),
+    aaTs: r("ts again", "ts"),
+    ms: Object.fromEntries(VERSIONS.map((v) => [v, median(t[v] ?? [])])),
+  };
+  figures[c.name] = row;
+  lines.push(
+    `| ${c.name} | ${ci(row.floorTs)} | ${ci(row.floorS0)} | ${ci(row.s0Ts)} | ${ci(row.usualTs)} | ${ci(row.aaFloor)} | ${ci(row.aaTs)} |`,
+    `| ms | ${(row.ms.floor ?? 0).toFixed(2)} | | ${(row.ms.s0 ?? 0).toFixed(2)} | ${(row.ms.usual ?? 0).toFixed(2)} | | ${(row.ms.ts ?? 0).toFixed(2)} |`,
+  );
+}
+lines.push(
+  "",
+  `The noise on W3, each run's half-width: floor against itself ${(noise.floor ?? []).map((x) => x.toFixed(3)).join(", ")}; ts against itself ${(noise.ts ?? []).map((x) => x.toFixed(3)).join(", ")}.`,
+  "",
+);
+console.log(lines.join("\n"));
+if (!check) {
+  const dir = join(bench, "floor");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "results.json"),
+    `${JSON.stringify({ figures, noise, bytes: BYTES, rounds: ROUNDS, runs: RUNS }, null, 2)}\n`,
+  );
+  writeFileSync(join(dir, "RESULTS.md"), `${lines.join("\n")}\n`);
+}

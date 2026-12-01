@@ -49,4 +49,8 @@ Four programs, chosen by the project; texts drawn by the project, though from ev
 
 ## Record
 
-_To come: the prototypes, the runs, the proposal._
+- **2026-12-01, the floor, registered before its measure** (finding M041). `bench/chars/floor.peras` writes W1 to W3 over an `Array<u8>` holding the text's UTF-8 bytes: the layout and the work `s.byteAt(i)` would compile to in an owned module, measured by removing from Peras (finding M046). Beside it, `bench/chars/s0.peras`, today's Peras (`split("")` and a table of the printable ASCII characters, a character's value being its place in it), and `bench/chars/chars.ts`, TypeScript written for speed (`charCodeAt`) and as usually written (`for…of`, a regular expression). `node scripts/bench-chars.mjs`: every version gives the same value on each text before any time is taken; then 21 rounds alternating their order, the floor and the TypeScript each timed against itself (A/A), three runs, in Node.
+  - **What it decides**: s1 and s2 cannot do better than the floor. If the floor takes more than 1.10 of the TypeScript's time written for speed, or more than 0.80 of s0's, on any of W1 to W3, its interval on the wrong side, neither is built, and the decision records the floor as their measure. s3, opaque indices, has another layout, and is not judged by it.
+  - **Departures from the registered programs, said now**: texts of about 1 MB, not 10 MB nor 1,000,000 rows, as s0 makes a string a character and the floor only compares; W1's CSV is printable ASCII, so that a code unit is a byte in the TypeScript; W2's letters outside ASCII are those of a fixed list, all between U+00C0 and U+024F, which s0's table holds; W4 is not part of the floor. The floor's bytes are in the module's memory before the time is taken; s0 is given the text as a `Uint8Array`, copied into the module at each call.
+
+_To come: the floor's measure._
