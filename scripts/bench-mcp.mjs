@@ -465,6 +465,79 @@ const halfWidths = Object.values(times).map((r) => {
 lines.push(
   `The noise, \`perasc serve\` against itself on the ${fileNames[1] ?? ""} file's hover, the largest half-width of the ${String(RUNS)} runs: ${Math.max(...halfWidths).toFixed(3)}.`,
   "",
+);
+
+// The second protocol (2026-12-01): against m0, and the time added in ms.
+/** @param {number[]} a @param {number[]} b */
+const minus = (a, b) => a.map((x, i) => x - (b[i] ?? Number.NaN));
+/** @param {{ median: number, low: number, high: number }} c @param {number} d */
+const ms3 = (c, d = 3) => `${c.median.toFixed(d)} (${c.low.toFixed(d)} to ${c.high.toFixed(d)})`;
+/** @type {Record<string, { kept: boolean, why: string[] }>} */
+const verdict = {
+  m1: { kept: same.m1 === asked.length, why: [] },
+  m2: { kept: same.m2 === asked.length, why: [] },
+};
+lines.push(
+  "## 3b. The second protocol's figures",
+  "",
+  "On `check`, each option's time over m0's (an agent's shell), round by round (95 %):",
+  "",
+  "| File | m1 / m0 | m2 / m0 |",
+  "| --- | --- | --- |",
+);
+for (const [fi, fname] of fileNames.entries()) {
+  const key = `${String(fi)}:diagnostics`;
+  const cells = ["m1", "m2"].map((o) => {
+    const r = bootstrapMedian(ratios(pooled(o, key), pooled("m0", key)));
+    figures[`${fname} check ${o} / m0`] = r;
+    if (!(r.high < 1)) {
+      const v = verdict[o];
+      if (v) {
+        v.kept = false;
+        v.why.push(`not faster than m0 on ${fname}`);
+      }
+    }
+    return ms3(r);
+  });
+  lines.push(`| ${fname} | ${cells.join(" | ")} |`);
+}
+lines.push(
+  "",
+  "The time each option adds to `perasc serve`'s, in ms, round by round (95 %), beside the noise, `perasc serve` against itself:",
+  "",
+);
+for (const [fi, fname] of fileNames.entries()) {
+  lines.push(
+    `### ${fname}, added ms`,
+    "",
+    "| Tool | noise | m1 | m2 |",
+    "| --- | --- | --- | --- |",
+  );
+  for (const kind of KINDS) {
+    const key = `${String(fi)}:${kind}`;
+    const base = pooled("serve", key);
+    const noise = bootstrapMedian(minus(pooled("serve again", key), base));
+    const cells = ["m1", "m2"].map((o) => {
+      const d = bootstrapMedian(minus(pooled(o, key), base));
+      figures[`${fname} ${kind} ${o} added ms`] = d;
+      if (d.high > Math.max(1, noise.high)) {
+        const v = verdict[o];
+        if (v) {
+          v.kept = false;
+          v.why.push(`adds up to ${d.high.toFixed(3)} ms to ${TOOL[kind] ?? kind} on ${fname}`);
+        }
+      }
+      return ms3(d);
+    });
+    lines.push(`| ${TOOL[kind] ?? kind} | ${ms3(noise)} | ${cells.join(" | ")} |`);
+  }
+  lines.push("");
+}
+const hover = (/** @type {string} */ o) =>
+  bootstrapMedian(minus(pooled(o, "1:hover"), pooled("serve", "1:hover")));
+lines.push(
+  `By criteria 1 to 3: m1 ${verdict.m1?.kept ? "kept" : `not kept (${verdict.m1?.why.join("; ") ?? ""})`}; m2 ${verdict.m2?.kept ? "kept" : `not kept (${verdict.m2?.why.join("; ") ?? ""})`}. A hover on the ${fileNames[1] ?? ""} file: m1 adds ${ms3(hover("m1"))} ms, m2 ${ms3(hover("m2"))} ms. Criterion 4 is read from \`check-regression\`.`,
+  "",
   "## 4. The cost",
   "",
   `- \`perasc\`: ${String(statSync(perasc).size)} bytes; \`perasc-mcp\`: ${String(statSync(adapter).size)} bytes.`,
@@ -479,7 +552,7 @@ if (!check) {
   mkdirSync(out, { recursive: true });
   writeFileSync(
     join(out, "results.json"),
-    `${JSON.stringify({ same, figures, memory, halfWidths, rounds: ROUNDS, runs: RUNS }, null, 2)}\n`,
+    `${JSON.stringify({ same, figures, memory, halfWidths, verdict, rounds: ROUNDS, runs: RUNS }, null, 2)}\n`,
   );
   writeFileSync(join(out, "RESULTS.md"), `${lines.join("\n")}\n`);
 }
