@@ -7,7 +7,6 @@
 
 mod build;
 mod fmt;
-mod mcp;
 mod query;
 
 use std::io::{self, IsTerminal, Write};
@@ -249,15 +248,8 @@ fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write, err_is_termina
         .and_then(|pair| pair.get(1))
         .and_then(|tag| Language::from_tag(tag));
     // `perasc serve` (decision 0042) speaks JSON on its standard streams.
-    // With --mcp, the same queries through the Model Context Protocol, for
-    // an agent (decision 0057).
     if args.first().map(String::as_str) == Some("serve") {
-        let served = if args.get(1).map(String::as_str) == Some("--mcp") {
-            mcp::serve(out)
-        } else {
-            query::serve(out)
-        };
-        return served.unwrap_or(USAGE_OR_IO);
+        return query::serve(out).unwrap_or(USAGE_OR_IO);
     }
     let options = match parse_args(args) {
         Ok(options) => options,

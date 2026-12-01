@@ -12,7 +12,6 @@ publish.workspace = true
 perasc-check.workspace = true
 perasc-diag.workspace = true
 perasc-driver.workspace = true
-perasc-mcp.workspace = true
 perasc-syntax.workspace = true
 serde_json.workspace = true
 

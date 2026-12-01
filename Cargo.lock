@@ -319,7 +319,6 @@ dependencies = [
  "perasc-check",
  "perasc-diag",
  "perasc-driver",
- "perasc-mcp",
  "perasc-syntax",
  "serde_json",
 ]
@@ -400,14 +399,6 @@ dependencies = [
  "perasc-codegen-js",
  "perasc-diag",
  "perasc-syntax",
-]
-
-[[package]]
-name = "perasc-mcp"
-version = "0.0.1"
-dependencies = [
- "perasc-diag",
- "serde_json",
 ]
 
 [[package]]

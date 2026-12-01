@@ -546,38 +546,36 @@ fn hover(opened: &Opened, i: usize) -> Value {
     json!({ "name": d.name, "what": d.what.name(), "type": ty })
 }
 
-/// The files opened, each kept with its analysis until it, or a file it
-/// imports, changes: what `perasc serve` answers from, and its MCP mode.
-#[derive(Default)]
-pub struct Server {
-    files: HashMap<String, Opened>,
-}
-
-impl Server {
-    /// The text held for `file`, when it is opened.
-    pub fn held(&self, file: &str) -> Option<&str> {
-        self.files.get(file).map(|o| o.source.as_str())
-    }
-
-    /// Answers one request of the protocol of `docs/en/reference/serve.md`;
-    /// `None` for `exit`.
-    pub fn handle(&mut self, request: &Value) -> Option<Value> {
-        let files = &mut self.files;
+/// `perasc serve`: a request a line, an answer a line, every file opened
+/// kept with its analysis until it, or a file it imports, changes.
+///
+/// # Errors
+///
+/// When standard input or output fails.
+pub fn serve(out: &mut dyn Write) -> io::Result<u8> {
+    let mut files: HashMap<String, Opened> = HashMap::new();
+    for line in io::stdin().lock().lines() {
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let request: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
+        let id = request.get("id").cloned().unwrap_or(Value::Null);
         let field = |k: &str| request.get(k).and_then(Value::as_str).map(str::to_owned);
         let file = field("file").unwrap_or_default();
-        Some(match field("method").as_deref() {
+        let result = match field("method").as_deref() {
             Some("open" | "change") => {
                 let text = field("text")
                     .unwrap_or_else(|| std::fs::read_to_string(&file).unwrap_or_default());
                 perasc_driver::set_open(Path::new(&file), Some(text.clone()));
                 files.insert(file.clone(), Opened::new(Path::new(&file), text));
-                reanalyse_importers(files, &file);
+                reanalyse_importers(&mut files, &file);
                 json!({ "ok": true })
             }
             Some("close") => {
                 files.remove(&file);
                 perasc_driver::set_open(Path::new(&file), None);
-                reanalyse_importers(files, &file);
+                reanalyse_importers(&mut files, &file);
                 json!({ "ok": true })
             }
             Some("query") => {
@@ -590,29 +588,8 @@ impl Server {
                     .get(&file)
                     .map_or(Value::Null, |o| answer_in(o, &kind, field("at").as_deref()))
             }
-            Some("exit") => return None,
+            Some("exit") => break,
             _ => json!({ "error": "unknown method" }),
-        })
-    }
-}
-
-/// `perasc serve`: a request a line, an answer a line, every file opened
-/// kept with its analysis until it, or a file it imports, changes.
-///
-/// # Errors
-///
-/// When standard input or output fails.
-pub fn serve(out: &mut dyn Write) -> io::Result<u8> {
-    let mut server = Server::default();
-    for line in io::stdin().lock().lines() {
-        let line = line?;
-        if line.trim().is_empty() {
-            continue;
-        }
-        let request: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
-        let id = request.get("id").cloned().unwrap_or(Value::Null);
-        let Some(result) = server.handle(&request) else {
-            break;
         };
         writeln!(out, "{}", json!({ "id": id, "result": result }))?;
         out.flush()?;
