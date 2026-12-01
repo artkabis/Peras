@@ -155,6 +155,13 @@ Before the page is written, the owner chose:
   - **the key is sent again until the page has taken one**: one sent when the navigation commits, before the field exists, was lost; the time to a usable field is the frame after both the key has been taken and the history has been painted;
   - **every version receives the conversation as data**, a JSON fetched and parsed on the main thread, as a page receives a history; D and E then post it to their worker, a copy the main thread pays.
 
-_To come: the script and the programs, the runs, the verdicts._
+- **2026-12-01, the first run of L3, flawed, and departures before the second.** The run of 21 rounds at `20743e4` is kept with its flaw in [`bench/mnemosyne/flawed-2026-11-30/`](../../../bench/mnemosyne/flawed-2026-11-30/RESULTS.md) and not read for a verdict: E's worker never received the conversation (findings M051 and F315), and E was timed on an empty page, 58 nodes at every size. Before the second run, at the commit that carries this entry:
+  - the worker adds its listener before anything is awaited, the renderer awaited inside it, in D and in E alike;
+  - **a probe added, the newest message readable**: the frame after its HTML is in the page. D and E place their window before their worker has sent any HTML, and the time to a usable field does not wait for it; both times are reported, and the opening's metrics (busy time, nodes, heap) are read once both are reached;
+  - **H11's quantity had no probe**, the worker's time to parse the conversation: it is added, the time spent in `render` over the whole conversation, on the worker's own clock;
+  - a journey whose page never shows its newest message, or whose worker never ends, fails the run instead of being timed;
+  - **said now, before the second run**: in the first run no version had a long task while climbing, so H10's ratio to C's sum would divide by zero; if C's sum is zero again, H10 is "not shown", whatever D's is.
+
+_To come: the second run, the verdicts._
 
 The definitions were tested before this was registered (finding M003), on a first L1 of 600 frames in one Node process, C's state lent by two `__perasHeap.array("f64", 10000)`: A and C give the same total, every frame is timed around its call, the `gc` entries arrive for A and none for C, and the blocks alive after the calls can be read. Its times are not reported: that run is not the measure.

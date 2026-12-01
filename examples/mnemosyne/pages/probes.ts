@@ -2,9 +2,13 @@
 // against the page's clock (navigation start at 0):
 //   usable   the first frame after both the field has taken a key and the
 //            history has been painted (probe 1);
+//   readable the first frame after the newest message's HTML is in the page:
+//            D and E place the window before their worker has sent it;
 //   tasks    every long task, 50 ms or more (W3C Long Tasks API, probe 2);
 //   frames   every frame's interval while the history is climbed (probe 4);
-//   windows  each change of the messages in the page, first and last index.
+//   windows  each change of the messages in the page, first and last index;
+//   workerParse  D's and E's time in the worker's `render`, the whole
+//            conversation, the worker's own clock (H11).
 // The busy time and the memory (probes 3 and 5) are read by the harness
 // through the DevTools Protocol. Nothing here walks the page: a version tells
 // the probes what it put there.
@@ -15,11 +19,13 @@ export interface Results {
   painted: number;
   firstKey: number;
   usable: number;
+  readable: number;
   tasks: { start: number; duration: number }[];
   frames: number[];
   climbStart: number;
   windows: { at: number; first: number; last: number }[];
   workerMemory: number;
+  workerParse: number;
 }
 
 const results: Results = {
@@ -28,11 +34,13 @@ const results: Results = {
   painted: -1,
   firstKey: -1,
   usable: -1,
+  readable: -1,
   tasks: [],
   frames: [],
   climbStart: -1,
   windows: [],
   workerMemory: 0,
+  workerParse: -1,
 };
 (globalThis as unknown as { __mn: Results }).__mn = results;
 
@@ -71,12 +79,27 @@ export function historyPlaced(version: string, size: number): void {
   });
 }
 
+let readablePending = false;
+/** The newest message's HTML is in the page. */
+export function lastReadable(): void {
+  if (results.readable >= 0 || readablePending) return;
+  readablePending = true;
+  twoFrames((t) => {
+    results.readable = t;
+  });
+}
+
 export function windowChanged(first: number, last: number): void {
   results.windows.push({ at: performance.now(), first, last });
 }
 
 export function workerMemory(bytes: number): void {
   results.workerMemory = Math.max(results.workerMemory, bytes);
+}
+
+/** The worker's time in `render` over the whole conversation (H11), in ms. */
+export function workerParse(ms: number): void {
+  results.workerParse = ms;
 }
 
 /** Climb to the first message over `ms`, then back down over `ms`, a frame at a time. */

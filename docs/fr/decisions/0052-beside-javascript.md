@@ -155,6 +155,13 @@ Avant que la page soit écrite, le propriétaire a choisi :
   - **la touche est renvoyée jusqu’à ce que la page en ait pris une** : une envoyée quand la navigation commence, avant que le champ existe, était perdue ; le temps jusqu’à un champ utilisable est l’image qui suit à la fois la touche prise et l’historique peint ;
   - **chaque version reçoit la conversation comme des données**, un JSON chargé et analysé sur le fil principal, comme une page reçoit un historique ; D et E la postent ensuite à leur worker, une copie que paie le fil principal.
 
-_À venir : le script et les programmes, les séries, les verdicts._
+- **2026-12-01, la première série de la L3, fautive, et les écarts avant la seconde.** La série de 21 tours à `20743e4` est gardée avec sa faute dans [`bench/mnemosyne/flawed-2026-11-30/`](../../../bench/mnemosyne/flawed-2026-11-30/RESULTS.md) et n’est pas lue pour un verdict : le worker de E n’a jamais reçu la conversation (constats M051 et F315), et E a été chronométré sur une page vide, 58 nœuds à chaque taille. Avant la seconde série, au commit qui porte cette entrée :
+  - le worker pose son écouteur avant d’attendre quoi que ce soit, l’analyseur attendu à l’intérieur, dans D comme dans E ;
+  - **une sonde ajoutée, le message le plus récent lisible** : l’image qui suit l’arrivée de son HTML dans la page. D et E posent leur fenêtre avant que leur worker ait envoyé le moindre HTML, et le temps jusqu’au champ utilisable ne l’attend pas ; les deux temps sont donnés, et les métriques de l’ouverture (temps occupé, nœuds, tas) sont lues une fois les deux atteints ;
+  - **la quantité de H11 n’avait pas de sonde**, le temps du worker pour analyser la conversation : elle est ajoutée, le temps passé dans `render` sur toute la conversation, à l’horloge du worker ;
+  - un parcours dont la page ne montre jamais son message le plus récent, ou dont le worker ne finit jamais, fait échouer la série au lieu d’être chronométré ;
+  - **dit maintenant, avant la seconde série** : dans la première, aucune version n’a eu de longue tâche pendant la remontée, et le rapport de H10 à la somme de C diviserait par zéro ; si la somme de C est encore nulle, H10 est « non montrée », quelle que soit celle de D.
+
+_À venir : la seconde série, les verdicts._
 
 Les définitions ont été testées avant que ceci soit enregistré (constat M003), sur un premier L1 de 600 images dans un processus Node, l’état de C prêté par deux `__perasHeap.array("f64", 10000)` : A et C donnent le même total, chaque image est chronométrée autour de son appel, les entrées `gc` arrivent pour A et aucune pour C, et les blocs vivants après les appels se lisent. Ses temps ne sont pas rapportés : cette série n’est pas la mesure.

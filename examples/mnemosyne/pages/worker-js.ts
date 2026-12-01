@@ -1,4 +1,4 @@
 import { render } from "../src/markdown.ts";
 import { serve } from "./worker.ts";
 
-serve(render, () => 0);
+serve(Promise.resolve({ render, memory: () => 0 }));

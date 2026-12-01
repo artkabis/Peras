@@ -16,9 +16,13 @@
 //    interval, and each probe's growth exponent over the sizes.
 //
 // Usage: node scripts/bench-mnemosyne.mjs [--check] [--rounds N]
+//          [--versions A,B,...] [--out DIR] [--report FILE]
 //   --check: 200 messages, one round, a climb of one second, nothing kept.
+//   --versions: the versions measured, "X again" an A/A control of X.
+//   --out: the directory under bench/mnemosyne the results go to.
+//   --report: no measure; the figures again from a results.json.
 // Writes target/mnemosyne-run/results.json while it runs; at the end, the
-// results and bench/mnemosyne/RESULTS.md.
+// results and RESULTS.md in bench/mnemosyne (or its --out directory).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -31,9 +35,10 @@ import { chromium } from "playwright";
 import ts from "typescript";
 import { bootstrapMedian, exponent, median, ratios } from "./stats.mjs";
 
-/** @typedef {{ version: string, size: number, painted: number, firstKey: number, usable: number, tasks: { start: number, duration: number }[], frames: number[], climbStart: number, windows: { at: number, first: number, last: number }[], workerMemory: number }} Probes */
+/** @typedef {{ version: string, size: number, painted: number, firstKey: number, usable: number, tasks: { start: number, duration: number }[], frames: number[], climbStart: number, windows: { at: number, first: number, last: number }[], workerMemory: number, workerParse: number, readable: number }} Probes */
 /** @typedef {{ __mn?: Probes, __mnClimb?: (ms: number) => Promise<void> }} Scope */
 /** @typedef {(text: string) => string} Render */
+/** @typedef {{ commit: string, machine: string, node: string, chromium: string, rounds: number, sizes: number[], climb: { size: number, ms: number }, digests: Record<number, string>, runs: Record<string, Record<string, unknown[]>> }} Run */
 
 const check = process.argv.includes("--check");
 const roundsAt = process.argv.indexOf("--rounds");
@@ -41,8 +46,21 @@ const ROUNDS = check ? 1 : Number(roundsAt > 0 ? process.argv[roundsAt + 1] : 21
 const SIZES = check ? [200] : [500, 5000, 20000];
 const CLIMB_SIZE = check ? 200 : 5000;
 const CLIMB_MS = check ? 1000 : 10000;
-const VERSIONS = ["A", "A again", "B", "C", "D", "E"];
+/** @param {string} flag */
+const arg = (flag) => {
+  const i = process.argv.indexOf(flag);
+  return i > 0 ? process.argv[i + 1] : undefined;
+};
+const VERSIONS = (arg("--versions") ?? "A,A again,B,C,D,E").split(",");
 const root = join(import.meta.dirname, "..");
+const outDir = join(root, "bench", "mnemosyne", arg("--out") ?? "");
+const reportFrom = arg("--report");
+if (reportFrom !== undefined) {
+  /** @type {unknown} */
+  const saved = JSON.parse(readFileSync(reportFrom, "utf8"));
+  report(/** @type {Run} */ (saved), outDir);
+  process.exit(0);
+}
 const app = join(root, "examples", "mnemosyne");
 const site = join(root, "target", "mnemosyne-site");
 const run = join(root, "target", "mnemosyne-run");
@@ -166,7 +184,7 @@ async function journey(version, n) {
   page.on("pageerror", (e) => errors.push(e.message));
   const cdp = await context.newCDPSession(page);
   await cdp.send("Performance.enable");
-  const v = version === "A again" ? "A" : version;
+  const v = version.replace(/ again$/, "");
   await page.goto(`http://127.0.0.1:${String(port)}/pages/index.html?v=${v}&n=${String(n)}`, {
     waitUntil: "commit",
   });
@@ -182,6 +200,19 @@ async function journey(version, n) {
     if (Date.now() > deadline)
       throw new Error(`${version} at ${String(n)}: no usable field; ${errors.join("; ")}`);
     if (state.key < 0) await page.keyboard.press("KeyM");
+    await sleep(20);
+  }
+  // The newest message readable, then, for D and E, the worker's whole
+  // reading, H11's quantity: a version that never shows its text fails here
+  // rather than being timed (finding F310).
+  for (;;) {
+    const state = await page.evaluate(() => {
+      const mn = /** @type {Scope} */ (/** @type {unknown} */ (globalThis)).__mn;
+      return { readable: mn?.readable ?? -1, parsed: mn?.workerParse ?? -1 };
+    });
+    if (state.readable >= 0 && (state.parsed >= 0 || !(v === "D" || v === "E"))) break;
+    if (Date.now() > deadline)
+      throw new Error(`${version} at ${String(n)}: no readable message or no worker's end`);
     await sleep(20);
   }
   const opened = await metrics(cdp);
@@ -201,6 +232,7 @@ async function journey(version, n) {
   const climbing = mn.climbStart >= 0 ? mn.tasks.filter((t) => t.start >= mn.climbStart) : [];
   return {
     usable: mn.usable,
+    readable: mn.readable,
     painted: mn.painted,
     firstKey: mn.firstKey,
     openingTasks: opening.length,
@@ -218,6 +250,7 @@ async function journey(version, n) {
     heap: opened.JSHeapUsedSize ?? 0,
     nodes: opened.Nodes ?? 0,
     workerMemory: mn.workerMemory,
+    workerParse: mn.workerParse,
     tasks: mn.tasks,
     windows: mn.windows,
     frameIntervals: mn.frames,
@@ -265,73 +298,105 @@ await browser.close();
 server.close();
 
 // 4. The figures.
-/** @param {number} n @param {string} v @param {string} key */
-const series = (n, v, key) =>
-  /** @type {Record<string, number>[]} */ (record.runs[String(n)]?.[v] ?? []).map((r) =>
-    Number(r[key]),
-  );
-const f = (/** @type {number} */ x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : "–");
-const ci = (/** @type {{ median: number, low: number, high: number }} */ c) =>
-  `${f(c.median)} (${f(c.low)} to ${f(c.high)})`;
-const lines = [
-  "# The spring of Mnemosyne: the measure",
-  "",
-  `Generated by \`node scripts/bench-mnemosyne.mjs\`, for [decision 0052](../../docs/en/decisions/0052-beside-javascript.md)'s L3, at \`${commit}\`. ${record.machine}; Node ${record.node}; Chromium ${record.chromium}; ${String(ROUNDS)} rounds, the order alternating; every round's raw probes in [results.json](results.json).`,
-  "",
-  `The same HTML in both renderers at every size (SHA-256 of the conversation's HTML at ${String(SIZES.at(-1))} messages: \`${(digests[SIZES.at(-1) ?? 0] ?? "").slice(0, 16)}…\`).`,
-  "",
-];
-for (const n of SIZES) {
-  lines.push(`## ${n.toLocaleString("en")} messages`, "");
-  lines.push(
-    "| Version | Time to a usable field, ms, median | / A, median (95 %) | Long tasks while opening, ms | In the page, nodes | Heap, MiB |",
-    "| --- | ---: | --- | ---: | ---: | ---: |",
-  );
-  for (const v of VERSIONS) {
-    const usable = series(n, v, "usable");
-    const r = bootstrapMedian(ratios(usable, series(n, "A", "usable")));
-    lines.push(
-      `| ${v} | ${f(median(usable), 0)} | ${v === "A" ? "1" : ci(r)} | ${f(median(series(n, v, "openingTaskMs")), 0)} | ${f(median(series(n, v, "nodes")), 0)} | ${f(median(series(n, v, "heap")) / 1048576, 1)} |`,
+report(record, check ? null : outDir);
+
+/**
+ * The tables of RESULTS.md, from a record; written to `dir` unless it is null.
+ * @param {Run} record
+ * @param {string | null} dir
+ */
+function report(record, dir) {
+  const sizes = record.sizes;
+  const versions = Object.keys(record.runs[String(sizes[0])] ?? {});
+  const ref = versions.includes("A") ? "A" : (versions[0] ?? "A");
+  /** @param {number} n @param {string} v @param {string} key */
+  const series = (n, v, key) =>
+    /** @type {Record<string, number>[]} */ (record.runs[String(n)]?.[v] ?? []).map((r) =>
+      Number(r[key]),
     );
-  }
-  lines.push("");
-}
-lines.push(
-  `## The climb, ${CLIMB_SIZE.toLocaleString("en")} messages, ${String(CLIMB_MS / 1000)} s up and back`,
-  "",
-);
-lines.push(
-  "| Version | Long tasks, ms, median | / C, median (95 %) | Frames late (> 16.7 ms) | Busy, ms |",
-  "| --- | ---: | --- | ---: | ---: |",
-);
-for (const v of VERSIONS) {
-  const t = series(CLIMB_SIZE, v, "climbTaskMs");
-  const r = bootstrapMedian(ratios(t, series(CLIMB_SIZE, "C", "climbTaskMs")));
-  lines.push(
-    `| ${v} | ${f(median(t), 0)} | ${ci(r)} | ${f(median(series(CLIMB_SIZE, v, "framesLate")), 0)} | ${f(median(series(CLIMB_SIZE, v, "busyClimb")), 0)} |`,
-  );
-}
-lines.push("");
-if (SIZES.length > 1) {
-  lines.push(
-    "## How the time to a usable field grows",
+  const f = (/** @type {number} */ x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : "–");
+  const ci = (/** @type {{ median: number, low: number, high: number }} */ c, d = 3) =>
+    `${f(c.median, d)} (${f(c.low, d)} to ${f(c.high, d)})`;
+  const lines = [
+    "# The spring of Mnemosyne: the measure",
     "",
-    "| Version | k of t ≈ c · n^k (95 %) |",
-    "| --- | --- |",
-  );
-  for (const v of VERSIONS) {
-    const e = exponent(
-      SIZES,
-      SIZES.map((n) => series(n, v, "usable")),
+    `Generated by \`node scripts/bench-mnemosyne.mjs\`, for [decision 0052](${dir !== null && dir !== join(root, "bench", "mnemosyne") ? "../" : ""}../../docs/en/decisions/0052-beside-javascript.md)'s L3, at \`${record.commit}\`. ${record.machine}; Node ${record.node}; Chromium ${record.chromium}; ${String(record.rounds)} rounds, the order alternating, one journey of each version first, discarded; every round's raw probes in [results.json](results.json). Each figure is a median with its 95 % interval, by a bootstrap of 10,000 resamples (\`scripts/stats.mjs\`); a ratio is taken round by round.`,
+    "",
+    `The same HTML in both renderers at every size (SHA-256 of the conversation's HTML at ${String(sizes.at(-1))} messages: \`${(record.digests[sizes.at(-1) ?? 0] ?? "").slice(0, 16)}…\`).`,
+    "",
+  ];
+  for (const n of sizes) {
+    lines.push(`## ${n.toLocaleString("en")} messages`, "");
+    lines.push(
+      `| Version | Time to a usable field, ms (95 %) | / ${ref}, round by round (95 %) | Newest message readable, ms (95 %) | Long tasks while opening, ms | In the page, nodes | Heap, MiB |`,
+      "| --- | --- | --- | --- | ---: | ---: | ---: |",
     );
-    lines.push(`| ${v} | ${f(e.k)} (${f(e.low)} to ${f(e.high)}) |`);
+    for (const v of versions) {
+      const usable = series(n, v, "usable");
+      const r = bootstrapMedian(ratios(usable, series(n, ref, "usable")));
+      lines.push(
+        `| ${v} | ${ci(bootstrapMedian(usable), 0)} | ${v === ref ? "1" : ci(r)} | ${ci(bootstrapMedian(series(n, v, "readable")), 0)} | ${f(median(series(n, v, "openingTaskMs")), 0)} | ${f(median(series(n, v, "nodes")), 0)} | ${f(median(series(n, v, "heap")) / 1048576, 1)} |`,
+      );
+    }
+    lines.push("");
   }
-  lines.push("");
-}
-console.log(lines.join("\n"));
-if (!check) {
-  const out = join(root, "bench", "mnemosyne");
-  mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "results.json"), `${JSON.stringify(record)}\n`);
-  writeFileSync(join(out, "RESULTS.md"), `${lines.join("\n")}\n`);
+  const C = record.climb.size;
+  if (versions.some((v) => series(C, v, "frames").some((x) => x > 0))) {
+    lines.push(
+      `## The climb, ${C.toLocaleString("en")} messages, ${String(record.climb.ms / 1000)} s up and back`,
+      "",
+      "| Version | Long tasks, ms (95 %) | Frames dropped, > 1.5 × the median interval (95 %) | Busy, ms (95 %) |",
+      "| --- | --- | --- | --- |",
+    );
+    for (const v of versions) {
+      lines.push(
+        `| ${v} | ${ci(bootstrapMedian(series(C, v, "climbTaskMs")), 0)} | ${ci(bootstrapMedian(series(C, v, "framesLate")), 0)} | ${ci(bootstrapMedian(series(C, v, "busyClimb")), 0)} |`,
+      );
+    }
+    lines.push("");
+  }
+  const workers = versions.filter((v) =>
+    series(sizes[0] ?? 0, v, "workerParse").some((x) => x >= 0),
+  );
+  if (workers.length > 0) {
+    lines.push(
+      "## The worker's reading, H11",
+      "",
+      "The time the worker spends in `render` over the whole conversation, on its own clock.",
+      "",
+      `| Size | ${workers.map((v) => `${v}, ms (95 %)`).join(" | ")} | E / D, round by round (95 %) |`,
+      `| ---: | ${workers.map(() => "---").join(" | ")} | --- |`,
+    );
+    for (const n of sizes) {
+      const ed = bootstrapMedian(
+        ratios(series(n, "E", "workerParse"), series(n, "D", "workerParse")),
+      );
+      lines.push(
+        `| ${n.toLocaleString("en")} | ${workers.map((v) => ci(bootstrapMedian(series(n, v, "workerParse")), 1)).join(" | ")} | ${ci(ed)} |`,
+      );
+    }
+    lines.push("");
+  }
+  if (sizes.length > 1) {
+    lines.push(
+      "## How the time to a usable field grows",
+      "",
+      "| Version | k of t ≈ c · n^k (95 %) |",
+      "| --- | --- |",
+    );
+    for (const v of versions) {
+      const e = exponent(
+        sizes,
+        sizes.map((n) => series(n, v, "usable")),
+      );
+      lines.push(`| ${v} | ${f(e.k)} (${f(e.low)} to ${f(e.high)}) |`);
+    }
+    lines.push("");
+  }
+  console.log(lines.join("\n"));
+  if (dir !== null) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "results.json"), `${JSON.stringify(record)}\n`);
+    writeFileSync(join(dir, "RESULTS.md"), `${lines.join("\n")}\n`);
+  }
 }

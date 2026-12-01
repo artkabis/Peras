@@ -5,7 +5,14 @@
 // the main thread when a message enters; D and E ask a worker, which parses
 // the whole conversation in the background, the newest first, and the page
 // shows a message as soon as its HTML has come back.
-import { climb, historyPlaced, loadConversation, watchField, windowChanged } from "./probes.ts";
+import {
+  climb,
+  historyPlaced,
+  lastReadable,
+  loadConversation,
+  watchField,
+  windowChanged,
+} from "./probes.ts";
 
 export interface Source {
   /** The HTML of message `i`, or undefined until it has come. */
@@ -51,7 +58,10 @@ export async function start(
     el.dataset.i = String(i);
     const html = src.html(i);
     if (html === undefined) el.style.height = `${String(heights[i] ?? ESTIMATE)}px`;
-    else el.innerHTML = html;
+    else {
+      el.innerHTML = html;
+      if (i === n - 1) lastReadable();
+    }
     return el;
   };
 
@@ -105,6 +115,7 @@ export async function start(
       el.style.height = "";
       el.innerHTML = html;
       heights[i] = el.getBoundingClientRect().height;
+      if (i === n - 1) lastReadable();
     }
   });
 

@@ -1,6 +1,6 @@
 // Where the HTML comes from: C parses on the main thread; D and E ask a worker.
 import { render } from "../src/markdown.ts";
-import { workerMemory } from "./probes.ts";
+import { workerMemory, workerParse } from "./probes.ts";
 import type { Source } from "./window.ts";
 
 export function mainThread(texts: string[]): Source {
@@ -27,8 +27,11 @@ export function worker(url: URL): (texts: string[]) => Source {
     const w = new Worker(url, { type: "module" });
     w.addEventListener(
       "message",
-      (e: MessageEvent<{ out: [number, string][]; memory: number }>) => {
+      (
+        e: MessageEvent<{ out: [number, string][]; memory: number; parse: number; done: boolean }>,
+      ) => {
         workerMemory(e.data.memory);
+        if (e.data.done) workerParse(e.data.parse);
         for (const [i, h] of e.data.out) {
           cache[i] = h;
           for (const l of listeners) l(i);
