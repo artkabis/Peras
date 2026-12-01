@@ -60,12 +60,15 @@ if (built.status !== 0) throw new Error("cargo build failed");
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 
-/** A process speaking a JSON message a line, its answers matched by id. @param {string} cmd @param {string[]} args */
-function process_(cmd, args) {
+/**
+ * A process speaking a JSON message a line, its answers matched by id.
+ * @param {string} cmd @param {string[]} args @param {Record<string, string>} [env]
+ */
+function process_(cmd, args, env = {}) {
   const child = spawn(cmd, args, {
     cwd: root,
     stdio: ["pipe", "pipe", "inherit"],
-    env: { ...process.env, PERASC: perasc },
+    env: { ...process.env, PERASC: perasc, ...env },
   });
   let next = 1;
   /** @type {Map<unknown, (v: Reply) => void>} */
@@ -116,9 +119,12 @@ function q2() {
   };
 }
 
-/** An MCP client of `cmd`, initialized. @param {string} cmd @param {string[]} args */
-async function mcp(cmd, args) {
-  const p = process_(cmd, args);
+/**
+ * An MCP client of `cmd`, initialized.
+ * @param {string} cmd @param {string[]} args @param {Record<string, string>} [env]
+ */
+async function mcp(cmd, args, env = {}) {
+  const p = process_(cmd, args, env);
   const init = await p.send({
     jsonrpc: "2.0",
     method: "initialize",
@@ -148,14 +154,47 @@ async function mcp(cmd, args) {
       const content = /** @type {{ answer?: unknown } | undefined} */ (
         reply.result?.structuredContent
       );
-      return content?.answer;
+      if (content !== undefined) return content.answer;
+      // Written once, as text (PERAS_PROTO_MCP=text): the value is its JSON.
+      const blocks = /** @type {{ text?: string }[] | undefined} */ (reply.result?.content);
+      const text = blocks?.[0]?.text ?? "null";
+      try {
+        /** @type {unknown} */
+        const value = JSON.parse(text);
+        return value;
+      } catch {
+        return text;
+      }
     },
     end: p.end,
   };
 }
 
-const m1 = () => mcp(perasc, ["serve", "--mcp"]);
-const m2 = () => mcp(adapter, []);
+const profile = process.argv.includes("--profile");
+const third = process.argv.indexOf("--m3");
+const m3mode = third > 0 ? (process.argv[third + 1] ?? "") : undefined;
+/** The MCP options of this run, each a way to start its server. @type {Record<string, () => ReturnType<typeof mcp>>} */
+const servers = profile
+  ? {
+      m1: () => mcp(perasc, ["serve", "--mcp"]),
+      "m1 text": () => mcp(perasc, ["serve", "--mcp"], { PERAS_PROTO_MCP: "text" }),
+      "m1 stat": () => mcp(perasc, ["serve", "--mcp"], { PERAS_PROTO_MCP: "stat" }),
+      "m1 both": () => mcp(perasc, ["serve", "--mcp"], { PERAS_PROTO_MCP: "both" }),
+    }
+  : {
+      m1: () => mcp(perasc, ["serve", "--mcp"]),
+      m2: () => mcp(adapter, []),
+      ...(m3mode === undefined
+        ? {}
+        : { m3: () => mcp(perasc, ["serve", "--mcp"], { PERAS_PROTO_MCP: m3mode }) }),
+    };
+const NAMES = Object.keys(servers);
+/** @param {string} name */
+const start = async (name) => {
+  const make = servers[name];
+  if (make === undefined) throw new Error(`no server ${name}`);
+  return make();
+};
 
 // 1. The same answers.
 /** @type {unknown} */
@@ -196,7 +235,9 @@ const lines = [
 const same = {};
 {
   const ref = q2();
-  const opts = { m1: await m1(), m2: await m2() };
+  /** @type {Record<string, Awaited<ReturnType<typeof mcp>>>} */
+  const opts = {};
+  for (const name of NAMES) opts[name] = await start(name);
   /** @type {string[]} */
   const wrong = [];
   for (const name of Object.keys(opts)) same[name] = 0;
@@ -213,14 +254,19 @@ const same = {};
   }
   for (const c of [ref, ...Object.values(opts)]) c.end();
   lines.push(
-    `- m1: ${String(same.m1)} of ${String(asked.length)} answers the same as \`perasc serve\`'s; m2: ${String(same.m2)} of ${String(asked.length)}.`,
+    `- ${NAMES.map((n) => `${n}: ${String(same[n])} of ${String(asked.length)}`).join("; ")} answers the same as \`perasc serve\`'s.`,
     "",
   );
   if (wrong.length > 0) throw new Error(`different answers:\n${wrong.join("\n")}`);
 }
 
 // 2. The protocol.
-lines.push("## 2. The protocol", "", "| Step | m1 | m2 |", "| --- | --- | --- |");
+lines.push(
+  "## 2. The protocol",
+  "",
+  `| Step | ${NAMES.join(" | ")} |`,
+  `| --- |${NAMES.map(() => " --- |").join("")}`,
+);
 {
   /** @type {[string, (c: Awaited<ReturnType<typeof mcp>>) => Promise<boolean>][]} */
   const steps = [
@@ -266,7 +312,8 @@ lines.push("## 2. The protocol", "", "| Step | m1 | m2 |", "| --- | --- | --- |"
         ).result;
         return (
           Array.isArray(r?.content) &&
-          typeof r.structuredContent === "object" &&
+          (typeof r.structuredContent === "object" ||
+            typeof (/** @type {{ text?: unknown }[]} */ (r.content)[0]?.text) === "string") &&
           r.isError === false
         );
       },
@@ -312,7 +359,8 @@ lines.push("## 2. The protocol", "", "| Step | m1 | m2 |", "| --- | --- | --- |"
       },
     ],
   ];
-  const clients = [await m1(), await m2()];
+  const clients = [];
+  for (const name of NAMES) clients.push(await start(name));
   let failed = 0;
   for (const [what, test] of steps) {
     const marks = [];
@@ -369,20 +417,21 @@ const KINDS = [
   "completion",
   "format",
 ];
-const OPTIONS = ["serve", "serve again", "m1", "m1 again", "m2", "m0"];
+const OPTIONS = [
+  "serve",
+  "serve again",
+  ...NAMES.flatMap((n) => (n === "m1" ? ["m1", "m1 again"] : [n])),
+  ...(profile ? [] : ["m0"]),
+];
 /** @type {Record<string, Record<string, Record<string, number[]>>>} run → option → file:kind → ms */
 const times = {};
 /** @type {Record<string, number>} */
 const memory = {};
 for (let run = 0; run < RUNS; run++) {
   /** @type {Record<string, { ask: (q: Query) => Promise<unknown>, end: () => void, pid: number }>} */
-  const live = {
-    serve: q2(),
-    "serve again": q2(),
-    m1: await m1(),
-    "m1 again": await m1(),
-    m2: await m2(),
-  };
+  const live = { serve: q2(), "serve again": q2() };
+  for (const name of NAMES) live[name] = await start(name);
+  live["m1 again"] = await start("m1");
   // Opened once, as an editor or an agent would; then every query answers from it.
   for (const o of Object.values(live))
     for (const f of files) await o.ask({ kind: "symbols", file: f.path });
@@ -473,21 +522,21 @@ const minus = (a, b) => a.map((x, i) => x - (b[i] ?? Number.NaN));
 /** @param {{ median: number, low: number, high: number }} c @param {number} d */
 const ms3 = (c, d = 3) => `${c.median.toFixed(d)} (${c.low.toFixed(d)} to ${c.high.toFixed(d)})`;
 /** @type {Record<string, { kept: boolean, why: string[] }>} */
-const verdict = {
-  m1: { kept: same.m1 === asked.length, why: [] },
-  m2: { kept: same.m2 === asked.length, why: [] },
-};
+const verdict = Object.fromEntries(
+  NAMES.map((n) => [n, { kept: same[n] === asked.length, why: /** @type {string[]} */ ([]) }]),
+);
 lines.push(
   "## 3b. The second protocol's figures",
   "",
   "On `check`, each option's time over m0's (an agent's shell), round by round (95 %):",
   "",
-  "| File | m1 / m0 | m2 / m0 |",
-  "| --- | --- | --- |",
+  `| File | ${NAMES.map((n) => `${n} / m0`).join(" | ")} |`,
+  `| --- |${NAMES.map(() => " --- |").join("")}`,
 );
-for (const [fi, fname] of fileNames.entries()) {
+// A profile has no m0: the table is left empty.
+for (const [fi, fname] of profile ? [] : fileNames.entries()) {
   const key = `${String(fi)}:diagnostics`;
-  const cells = ["m1", "m2"].map((o) => {
+  const cells = NAMES.map((o) => {
     const r = bootstrapMedian(ratios(pooled(o, key), pooled("m0", key)));
     figures[`${fname} check ${o} / m0`] = r;
     if (!(r.high < 1)) {
@@ -510,14 +559,14 @@ for (const [fi, fname] of fileNames.entries()) {
   lines.push(
     `### ${fname}, added ms`,
     "",
-    "| Tool | noise | m1 | m2 |",
-    "| --- | --- | --- | --- |",
+    `| Tool | noise | ${NAMES.join(" | ")} |`,
+    `| --- | --- |${NAMES.map(() => " --- |").join("")}`,
   );
   for (const kind of KINDS) {
     const key = `${String(fi)}:${kind}`;
     const base = pooled("serve", key);
     const noise = bootstrapMedian(minus(pooled("serve again", key), base));
-    const cells = ["m1", "m2"].map((o) => {
+    const cells = NAMES.map((o) => {
       const d = bootstrapMedian(minus(pooled(o, key), base));
       figures[`${fname} ${kind} ${o} added ms`] = d;
       if (d.high > Math.max(1, noise.high)) {
@@ -536,7 +585,7 @@ for (const [fi, fname] of fileNames.entries()) {
 const hover = (/** @type {string} */ o) =>
   bootstrapMedian(minus(pooled(o, "1:hover"), pooled("serve", "1:hover")));
 lines.push(
-  `By criteria 1 to 3: m1 ${verdict.m1?.kept ? "kept" : `not kept (${verdict.m1?.why.join("; ") ?? ""})`}; m2 ${verdict.m2?.kept ? "kept" : `not kept (${verdict.m2?.why.join("; ") ?? ""})`}. A hover on the ${fileNames[1] ?? ""} file: m1 adds ${ms3(hover("m1"))} ms, m2 ${ms3(hover("m2"))} ms. Criterion 4 is read from \`check-regression\`.`,
+  `By criteria 1 to 3: ${NAMES.map((n) => `${n} ${verdict[n]?.kept === true ? "kept" : `not kept (${verdict[n]?.why.join("; ") ?? ""})`}`).join("; ")}. A hover on the ${fileNames[1] ?? ""} file: ${NAMES.map((n) => `${n} adds ${ms3(hover(n))} ms`).join(", ")}. Criterion 4 is read from \`check-regression\`.`,
   "",
   "## 4. The cost",
   "",
@@ -548,7 +597,12 @@ lines.push(
 );
 console.log(lines.join("\n"));
 if (!check) {
-  const out = join(root, "bench", "mcp");
+  const out = join(
+    root,
+    "bench",
+    "mcp",
+    profile ? "profile" : m3mode === undefined ? "" : "third-run",
+  );
   mkdirSync(out, { recursive: true });
   writeFileSync(
     join(out, "results.json"),

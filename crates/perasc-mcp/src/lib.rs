@@ -120,6 +120,55 @@ fn tools() -> Value {
     json!({ "tools": list })
 }
 
+/// What the prototype of decision 0057's profile removes, from
+/// `PERAS_PROTO_MCP`: `text`, the answer written once, as text, with no
+/// structured content; `stat`, the file read again from disk only when its
+/// size or its time of change differ; `both`. Unset, m1 as first measured.
+#[derive(Clone, Copy, Default)]
+struct Mode {
+    text_only: bool,
+    stat: bool,
+}
+
+impl Mode {
+    fn from_env() -> Self {
+        match std::env::var("PERAS_PROTO_MCP").as_deref() {
+            Ok("text") => Self {
+                text_only: true,
+                stat: false,
+            },
+            Ok("stat") => Self {
+                text_only: false,
+                stat: true,
+            },
+            Ok("both") => Self {
+                text_only: true,
+                stat: true,
+            },
+            _ => Self::default(),
+        }
+    }
+}
+
+/// What the server keeps between calls: its mode, and each file's size and
+/// time of change when last read.
+#[derive(Default)]
+struct State {
+    mode: Mode,
+    seen: std::collections::HashMap<String, (u64, Option<std::time::SystemTime>)>,
+}
+
+/// A tool's answer, as `mode` writes it.
+fn written(value: &Value, mode: Mode) -> Value {
+    if mode.text_only {
+        let text = value
+            .as_str()
+            .map_or_else(|| value.to_string(), str::to_owned);
+        return json!({ "content": [{ "type": "text", "text": text }], "isError": false });
+    }
+    answer(value)
+}
+
 /// A tool's answer: the value as text, and as structured content.
 fn answer(value: &Value) -> Value {
     let text = value
@@ -150,7 +199,7 @@ fn inside(root: &Path, file: &str) -> Option<PathBuf> {
 /// The outcome of a call: a result, or a JSON-RPC error.
 type Outcome = Result<Value, (i64, String)>;
 
-fn call(backend: &mut dyn Backend, root: &Path, params: &Value) -> Outcome {
+fn call(backend: &mut dyn Backend, state: &mut State, root: &Path, params: &Value) -> Outcome {
     let name = params
         .get("name")
         .and_then(Value::as_str)
@@ -195,13 +244,27 @@ fn call(backend: &mut dyn Backend, root: &Path, params: &Value) -> Outcome {
     }
     let path = path.display().to_string();
     // The text given, or the file on disk when it differs from what is held.
+    let meta = std::fs::metadata(&path)
+        .ok()
+        .map(|m| (m.len(), m.modified().ok()));
+    let unchanged = state.mode.stat
+        && arg("text").is_none()
+        && backend.held(&path).is_some()
+        && meta.is_some()
+        && state.seen.get(&path) == meta.as_ref();
     let text = match arg("text") {
         Some(t) => Some(t.to_owned()),
+        None if unchanged => None,
         None => match std::fs::read_to_string(&path) {
             Ok(t) => Some(t),
             Err(e) => return Ok(failed(&format!("{file}: {e}"))),
         },
     };
+    if arg("text").is_none()
+        && let Some(m) = meta
+    {
+        state.seen.insert(path.clone(), m);
+    }
     if let Some(text) = text.filter(|t| backend.held(&path).as_deref() != Some(t.as_str())) {
         backend.handle(&json!({ "method": "change", "file": path, "text": text }));
     }
@@ -209,11 +272,15 @@ fn call(backend: &mut dyn Backend, root: &Path, params: &Value) -> Outcome {
     if let Some(at) = at {
         query["at"] = Value::String(at.to_owned());
     }
-    Ok(answer(&backend.handle(&query).unwrap_or(Value::Null)))
+    Ok(written(
+        &backend.handle(&query).unwrap_or(Value::Null),
+        state.mode,
+    ))
 }
 
 fn respond(
     backend: &mut dyn Backend,
+    state: &mut State,
     version: &str,
     root: &Path,
     message: &Value,
@@ -242,9 +309,12 @@ fn respond(
         }
         (Some("ping"), _) => Ok(json!({})),
         (Some("tools/list"), _) => Ok(tools()),
-        (Some("tools/call"), _) => {
-            call(backend, root, message.get("params").unwrap_or(&Value::Null))
-        }
+        (Some("tools/call"), _) => call(
+            backend,
+            state,
+            root,
+            message.get("params").unwrap_or(&Value::Null),
+        ),
         (Some(other), _) => Err((METHOD_NOT_FOUND, format!("no method `{other}`"))),
     };
     let id = id.unwrap_or(Value::Null);
@@ -269,13 +339,17 @@ pub fn serve(
     input: &mut dyn BufRead,
     out: &mut dyn Write,
 ) -> io::Result<u8> {
+    let mut state = State {
+        mode: Mode::from_env(),
+        ..State::default()
+    };
     for line in input.lines() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
         }
         let reply = match serde_json::from_str::<Value>(&line) {
-            Ok(message) => respond(backend, version, root, &message),
+            Ok(message) => respond(backend, &mut state, version, root, &message),
             Err(e) => Some(json!({
                 "jsonrpc": "2.0", "id": null,
                 "error": { "code": PARSE_ERROR, "message": e.to_string() },
@@ -423,5 +497,78 @@ mod tests {
         let asked = &out[2]["result"]["structuredContent"]["answer"];
         assert_eq!(asked["kind"], "hover");
         assert_eq!(asked["at"], "1:4");
+    }
+
+    /// Counts the texts it is given, as a `perasc serve` would analyse them.
+    #[derive(Default)]
+    struct Counting {
+        texts: std::collections::HashMap<String, String>,
+        changes: usize,
+    }
+
+    impl Backend for Counting {
+        fn handle(&mut self, request: &Value) -> Option<Value> {
+            if request["method"] == "change" {
+                self.changes += 1;
+                if let (Some(f), Some(t)) = (request["file"].as_str(), request["text"].as_str()) {
+                    self.texts.insert(f.to_owned(), t.to_owned());
+                }
+            }
+            Some(json!({ "ok": true }))
+        }
+        fn held(&self, file: &str) -> Option<String> {
+            self.texts.get(file).cloned()
+        }
+    }
+
+    /// The changes a backend sees over three calls, the file rewritten
+    /// between the second and the third with the same size and time of
+    /// change: what `stat` takes as unchanged, and reading compares.
+    fn changes_seen(stat: bool) -> usize {
+        let dir = std::env::temp_dir().join(format!("perasc-mcp-{}-{stat}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let root = std::fs::canonicalize(&dir).unwrap_or_default();
+        let file = root.join("a.peras");
+        let _ = std::fs::write(&file, "fn a() {}");
+        let when = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
+        let params = json!({ "name": "symbols", "arguments": { "file": "a.peras" } });
+        let mut state = super::State {
+            mode: super::Mode {
+                text_only: false,
+                stat,
+            },
+            ..super::State::default()
+        };
+        let mut b = Counting::default();
+        let _ = super::call(&mut b, &mut state, &root, &params);
+        let _ = super::call(&mut b, &mut state, &root, &params);
+        let _ = std::fs::write(&file, "fn b() {}");
+        if let (Some(t), Ok(f)) = (when, std::fs::File::options().write(true).open(&file)) {
+            let _ = f.set_modified(t);
+        }
+        let _ = super::call(&mut b, &mut state, &root, &params);
+        let _ = std::fs::remove_dir_all(&dir);
+        b.changes
+    }
+
+    #[test]
+    fn stat_trusts_the_size_and_the_time_reading_compares_the_text() {
+        assert_eq!(changes_seen(true), 1);
+        assert_eq!(changes_seen(false), 2);
+    }
+
+    #[test]
+    fn text_writes_the_answer_once() {
+        let once = super::written(
+            &json!({ "a": 1 }),
+            super::Mode {
+                text_only: true,
+                stat: false,
+            },
+        );
+        assert_eq!(once["content"][0]["text"], "{\"a\":1}");
+        assert!(once.get("structuredContent").is_none());
+        let twice = super::written(&json!({ "a": 1 }), super::Mode::default());
+        assert_eq!(twice["structuredContent"]["answer"]["a"], 1);
     }
 }
