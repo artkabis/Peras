@@ -124,3 +124,29 @@ fn structures_cross_into_javascript_as_objects() {
         "{types}"
     );
 }
+
+/// Finding F019: a turn that loops over its band is heavy, its loop split
+/// from two turns, after the optimizations as before them. They wrapped the
+/// job's loop over its turns, and every such loop of fewer than 256 turns
+/// ran on the page alone.
+#[test]
+fn a_turn_that_loops_is_heavy_after_the_optimizations() {
+    let source =
+        "export fn fill(src: Array<f32>, out: inout Array<f32>, n: i32, bands: i32): void {
+  const per = n / bands;
+  parallel for (let b = 0; b < bands; b++) {
+    let o = out.part(b, per);
+    for (let k = 0; k < per; k++) {
+      o[k] = src[b * per + k] * 2;
+    }
+  }
+}
+";
+    let plain = module(source);
+    let mut optimized = module(source);
+    perasc_ir::optimize(&mut optimized);
+    for m in [&plain, &optimized] {
+        let split: Vec<u32> = super::job_dispatch(m).into_iter().map(|(_, s)| s).collect();
+        assert_eq!(split, [2]);
+    }
+}

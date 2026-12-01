@@ -70,6 +70,23 @@ describe("the observatory", { timeout: 180_000 }, () => {
     expect(rows).toBe(4);
   });
 
+  it("replays the spring of Mnemosyne from its recorded rounds", async () => {
+    expect(await page.locator("#mnemosyne .mn-track").count()).toBe(5);
+    expect(await page.locator("#mnemosyne .mn-tablet").count()).toBe(4);
+    const verdict = (await page.textContent("#mn-verdict")) ?? "";
+    expect(verdict).toContain("H9 not shown");
+    expect(verdict).toContain("H11 not held");
+    await page.click("#mnemosyne .mn-quiet");
+    await page.waitForFunction(
+      () =>
+        (document.querySelector("#mnemosyne .mn-clock")?.textContent ?? "").startsWith(
+          "The opening",
+        ),
+      undefined,
+      { timeout: 10_000 },
+    );
+  });
+
   it("draws every recorded figure and every bug", async () => {
     expect(await page.getAttribute("body", "data-wins")).toBe("6");
     expect(await page.locator("#map circle").count()).toBeGreaterThanOrEqual(6);
