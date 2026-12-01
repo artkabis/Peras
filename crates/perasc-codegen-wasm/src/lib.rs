@@ -1975,18 +1975,30 @@ fn start_threads(module: &Module) -> String {
 /// turn holds a loop or a call, a heavy turn, a band of rows; 256 otherwise,
 /// waking the threads costing more than such turns (decision 0031).
 fn job_dispatch(module: &Module) -> Vec<(Vec<&'static str>, u32)> {
-    let heavy = module.functions.iter().filter(|f| f.job).map(|f| {
-        // The job is the loop over its turns: what a turn holds is its body.
-        f.body.iter().any(|s| match s {
-            Stmt::Loop { body, .. } => holds_loop_or_call(body),
-            _ => false,
-        })
-    });
+    let heavy = module
+        .functions
+        .iter()
+        .filter(|f| f.job)
+        .map(|f| turns_are_heavy(&f.body));
     job_kinds(module)
         .into_iter()
         .zip(heavy)
         .map(|(kinds, heavy)| (kinds, if heavy { 2 } else { 256 }))
         .collect()
+}
+
+/// Whether the loop over a job's turns holds a loop or a call: what a turn
+/// holds is that loop's body. The optimizations may put the loop under an
+/// `if` or in a block, as the check of its bounds made once does (F019).
+fn turns_are_heavy(stmts: &[Stmt]) -> bool {
+    stmts.iter().any(|s| match s {
+        Stmt::Loop { body, .. } => holds_loop_or_call(body),
+        Stmt::If {
+            then, otherwise, ..
+        } => turns_are_heavy(then) || turns_are_heavy(otherwise),
+        Stmt::Block(body) => turns_are_heavy(body),
+        _ => false,
+    })
 }
 
 /// Whether statements hold a loop or a call.
