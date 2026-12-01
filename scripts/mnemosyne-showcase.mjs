@@ -26,12 +26,11 @@ const SPEED = 4;
 const HOLD = 3;
 const LIMIT = 1024 * 1024;
 
-// The frame shows the question, the opening, the climb and the verdicts: the
-// page's other parts, read on the page itself, are left out of the image.
+// The frame is the whole scene, as the page shows it, but for its buttons,
+// which an image cannot press.
 const CROP = `
   .mn { margin: 0 !important; border-radius: 0 !important; }
-  .mn .mn-controls, .mn .mn-epigraph cite, .mn .mn-lead, .mn .mn-holds,
-  .mn > h4:nth-of-type(2), .mn .mn-legend, .mn .mn-foot, .mn .mn-verdict small { display: none !important; }
+  .mn .mn-controls { display: none !important; }
 `;
 
 const server = await createServer({

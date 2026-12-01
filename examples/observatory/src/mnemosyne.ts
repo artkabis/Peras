@@ -248,9 +248,9 @@ const CSS = `
 .mn .mn-axis{grid-column:2;position:relative;height:16px;font:11px Inter,sans-serif;color:var(--gold-soft)}.mn .mn-axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}.mn .mn-axis span:first-child{transform:none}
 .mn .mn-holds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(220px,2fr);gap:14px;align-items:end}.mn .mn-col{text-align:center}
 .mn .mn-scroll{position:relative;height:280px;width:42px;margin:0 auto;background:repeating-linear-gradient(180deg,#24190a 0 2px,#0f0b05 2px 3px);box-shadow:inset 0 0 0 1px rgba(92,61,16,.5);overflow:hidden}
-.mn .mn-scroll .mn-on{position:absolute;left:0;right:0;top:100%;height:0;min-height:7px;background:repeating-linear-gradient(180deg,var(--gold-high) 0 2px,#8f6522 2px 3px);box-shadow:0 0 14px 3px rgba(212,169,78,.7)}
+.mn .mn-scroll .mn-on{position:absolute;left:0;right:0;bottom:0;height:0;min-height:7px;background:repeating-linear-gradient(180deg,var(--gold-high) 0 2px,#8f6522 2px 3px);box-shadow:0 0 14px 3px rgba(212,169,78,.7);opacity:0}.mn .mn-scroll .mn-on.mn-shown{opacity:1}
 .mn .mn-scroll .mn-on.mn-skipped{background:repeating-linear-gradient(135deg,var(--gold-worn) 0 3px,#3a2a10 3px 7px);box-shadow:none}
-.mn .mn-col .mn-label{font-size:15px;color:var(--gold-light);margin-top:8px}.mn .mn-count{font-size:11.5px;line-height:1.45}
+.mn .mn-col .mn-label{font-size:15px;color:var(--gold-light);margin-top:8px}.mn .mn-count{font-size:11.5px;line-height:1.45;min-height:5.8em}
 .mn .mn-lens{border:1px solid var(--gold-worn);border-radius:6px;padding:10px;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end}.mn .mn-lens .mn-title{font:11.5px Inter,sans-serif;color:var(--gold-soft);margin-bottom:6px}
 .mn .mn-tablet{color:var(--ink);padding:7px 9px;margin-top:7px;font-size:13.5px;line-height:1.4;max-height:6.2em;overflow:hidden;border-radius:2px 4px 3px 5px;background:linear-gradient(100deg,rgba(255,236,190,0) 36%,rgba(255,236,190,.22) 46%,rgba(255,236,190,0) 56%),linear-gradient(180deg,var(--gold-high),var(--gold) 30%,var(--gold-face) 70%,#bd8f3a);box-shadow:inset 0 0 6px 2px rgba(92,61,16,.5),0 3px 8px rgba(0,0,0,.7);transition:filter .6s}
 .mn .mn-tablet p{margin:0 0 4px}.mn .mn-tablet ol{margin:0;padding-left:18px}.mn .mn-tablet code{font-family:"JetBrains Mono",monospace;font-size:11.5px}
@@ -775,7 +775,8 @@ export function mount(root: HTMLElement, fr: boolean, s: Scene = recorded): Repl
       if (w !== c.shown && w >= 0) {
         c.shown = w;
         const [, first = 0, last = 0] = c.windows[w] ?? [];
-        c.on.style.top = `${String((100 * first) / total)}%`;
+        c.on.classList.add("mn-shown");
+        c.on.style.bottom = `${String((100 * (total - 1 - last)) / total)}%`;
         c.on.style.height = `${String((100 * (last - first + 1)) / total)}%`;
         const st = s.bySize[String(size)]?.pick[id]?.stats;
         c.count.innerHTML = `${nf(last - first + 1)} / ${nf(total)} ${t.inPage}<br>${nf(st?.nodes?.m ?? 0)} ${t.nodes}<br>${t.readableAt} ${ms(st?.readable?.m ?? 0)}`;
