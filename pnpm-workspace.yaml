@@ -13,6 +13,9 @@ minimumReleaseAge: 1440
 overrides:
   # GHSA-g3hv-75wg-m249 (ReDoS via globparts amplification), pulled in by eslint.
   minimatch@<11.0.1: ">=11.0.1"
+  # GHSA-ghv9-86vm-4v8m (command injection on Windows when spawning batch
+  # files), pulled in by eslint; 7.1.2 published 2026-11-29, older than a day.
+  cross-spawn@<7.1.0: "^7.1.2"
 
 # Advisories ignored by `pnpm audit`, each with the owner's decision and the
 # condition to remove it. Everything else in the audit stays strict.

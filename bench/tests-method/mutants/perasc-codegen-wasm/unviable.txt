@@ -1,0 +1,31 @@
+crates/perasc-codegen-wasm/src/lib.rs:27:5: replace val_type -> Option<ValType> with None
+crates/perasc-codegen-wasm/src/lib.rs:27:5: replace val_type -> Option<ValType> with Some(Default::default())
+crates/perasc-codegen-wasm/src/lib.rs:100:9: replace Host<'_>::indirect_type -> u32 with 0
+crates/perasc-codegen-wasm/src/lib.rs:100:9: replace Host<'_>::indirect_type -> u32 with 1
+crates/perasc-codegen-wasm/src/lib.rs:115:9: replace Host<'_>::table_position -> i32 with 0
+crates/perasc-codegen-wasm/src/lib.rs:115:9: replace Host<'_>::table_position -> i32 with 1
+crates/perasc-codegen-wasm/src/lib.rs:115:9: replace Host<'_>::table_position -> i32 with -1
+crates/perasc-codegen-wasm/src/lib.rs:123:9: replace Host<'_>::index -> u32 with 0
+crates/perasc-codegen-wasm/src/lib.rs:123:9: replace Host<'_>::index -> u32 with 1
+crates/perasc-codegen-wasm/src/lib.rs:129:9: replace Host<'_>::runtime_index -> u32 with 0
+crates/perasc-codegen-wasm/src/lib.rs:129:9: replace Host<'_>::runtime_index -> u32 with 1
+crates/perasc-codegen-wasm/src/lib.rs:149:5: replace compile -> Vec<u8> with vec![]
+crates/perasc-codegen-wasm/src/lib.rs:149:5: replace compile -> Vec<u8> with vec![0]
+crates/perasc-codegen-wasm/src/lib.rs:149:5: replace compile -> Vec<u8> with vec![1]
+crates/perasc-codegen-wasm/src/lib.rs:155:5: replace compile_module -> Compiled with Default::default()
+crates/perasc-codegen-wasm/src/lib.rs:176:5: replace heap_imports_into -> u32 with 0
+crates/perasc-codegen-wasm/src/lib.rs:176:5: replace heap_imports_into -> u32 with 1
+crates/perasc-codegen-wasm/src/lib.rs:245:5: replace math_imports_into with ()
+crates/perasc-codegen-wasm/src/lib.rs:264:5: replace compile_for -> Compiled with Default::default()
+crates/perasc-codegen-wasm/src/lib.rs:276:5: replace dispatchers_into -> Vec<Option<u32>> with vec![]
+crates/perasc-codegen-wasm/src/lib.rs:276:5: replace dispatchers_into -> Vec<Option<u32>> with vec![None]
+crates/perasc-codegen-wasm/src/lib.rs:276:5: replace dispatchers_into -> Vec<Option<u32>> with vec![Some(0)]
+crates/perasc-codegen-wasm/src/lib.rs:276:5: replace dispatchers_into -> Vec<Option<u32>> with vec![Some(1)]
+crates/perasc-codegen-wasm/src/lib.rs:300:5: replace jobs -> Vec<u32> with vec![]
+crates/perasc-codegen-wasm/src/lib.rs:300:5: replace jobs -> Vec<u32> with vec![0]
+crates/perasc-codegen-wasm/src/lib.rs:300:5: replace jobs -> Vec<u32> with vec![1]
+crates/perasc-codegen-wasm/src/lib.rs:314:5: replace data_section -> Option<(u32, DataSection)> with None
+crates/perasc-codegen-wasm/src/lib.rs:314:5: replace data_section -> Option<(u32, DataSection)> with Some((0, Default::default()))
+crates/perasc-codegen-wasm/src/lib.rs:314:5: replace data_section -> Option<(u32, DataSection)> with Some((1, Default::default()))
+crates/perasc-codegen-wasm/src/lib.rs:369:5: replace globals_section -> GlobalSection with Default::default()
+crates/perasc-codegen-wasm/src/lib.rs:400:5: replace compile_with -> Compiled with Default::default()

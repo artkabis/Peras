@@ -1,0 +1,83 @@
+{
+  "commit": "dbdba5b",
+  "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores",
+  "node": "v24.22.3",
+  "total": 236.00780177299995,
+  "steps": [
+    {
+      "step": "cargo fmt",
+      "seconds": 0.811044005,
+      "status": 0
+    },
+    {
+      "step": "cargo clippy",
+      "seconds": 0.21559679500000004,
+      "status": 0
+    },
+    {
+      "step": "fuzz fmt",
+      "seconds": 0.133177864,
+      "status": 0
+    },
+    {
+      "step": "fuzz clippy",
+      "seconds": 0.16813807300000008,
+      "status": 0
+    },
+    {
+      "step": "cargo test",
+      "seconds": 187.12971832099998,
+      "status": 0
+    },
+    {
+      "step": "release build",
+      "seconds": 0.09029037900001276,
+      "status": 0
+    },
+    {
+      "step": "pnpm run docs",
+      "seconds": 5.1451198449999795,
+      "status": 0
+    },
+    {
+      "step": "format:check",
+      "seconds": 14.123527727000008,
+      "status": 0
+    },
+    {
+      "step": "lint",
+      "seconds": 14.613784891999996,
+      "status": 0
+    },
+    {
+      "step": "typecheck",
+      "seconds": 10.67181089199998,
+      "status": 0
+    },
+    {
+      "step": "test (vitest)",
+      "seconds": 1.0018197890000011,
+      "status": 0
+    },
+    {
+      "step": "check:i18n",
+      "seconds": 0.4185762630000245,
+      "status": 0
+    },
+    {
+      "step": "check:links",
+      "seconds": 0.45657642299999135,
+      "status": 0
+    },
+    {
+      "step": "check:readme",
+      "seconds": 0.40981508000000033,
+      "status": 0
+    },
+    {
+      "step": "audit",
+      "seconds": 0.6188054249999987,
+      "status": 0
+    }
+  ]
+}

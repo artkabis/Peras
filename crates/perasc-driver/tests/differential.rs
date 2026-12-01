@@ -62,7 +62,7 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0045: two statements more that narrow an option through
     // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
     let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
-    let choices = if depth == 0 { 64 } else { 65 } + 2 * usize::from(narrows);
+    let choices = if depth == 0 { 66 } else { 67 } + 2 * usize::from(narrows);
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
@@ -189,6 +189,12 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
         52 => "let row: Array<i32> = []; for (let j = 0; j < 20; j++) { row.push(j + i % 3); } const base = (i % 3) * 5; for (let j = 0; j < 5; j++) { poke(&row, j, row[base + j] + mixed(j, acc % 7)); } acc += row[0] + row[4];".to_owned(),
         53 => "let few: Array<i32> = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; for (let j = 0; j < 6; j++) { const c = (j + i) & 7; if (c < 4) { acc += few[c * 2 + 1] + inc(j); } } const lo = i % 3 - 1; for (let j = 0; j < 4; j++) { if (lo + j >= 0) { acc += few[lo + j]; } }".to_owned(),
         c @ 54..=63 => put_back_case(c),
+        // Decision 0051: calls in a loop to small functions that give
+        // several results, return early, divide, read and write a lent
+        // buffer and call each other, their arguments with effects whose
+        // order counts; and calls out of any loop, in `once`.
+        64 => "let cells: Array<i32> = [1, 2, 3, 4, 5, 6]; for (let j = 0; j < 4; j++) { const d = duo(bumped(i + j), bumped(j)); const e = spread(&cells, (d.lo + j) % 6, d.hi - acc % 9); const t = twin(acc % 13, j); acc += e.lo * 2 + e.hi + t.hi - t.lo; } acc += cells[i % 6]; let w = duo(i, acc % 7); for (let j = 0; j < 3; j++) { w = flip(w); acc += w.lo * 3 + w.hi; }".to_owned(),
+        65 => "acc += once(i) % 97; const d = duo(i % 4, acc % 11); for (let j = 0; j < 3; j++) { const t = twin(bumped(j), d.hi + j); if (t.lo > d.lo) { acc += t.lo; } else { acc += twin(j, t.hi).hi; } }".to_owned(),
         // The map changed between: looked up again.
         23 => format!(
             "let p = pairs.get({k}).unwrapOr(Pair(\"r\", 0)); pairs.delete(\"a\"); p.count += 3; pairs.set({}, p);",
@@ -226,6 +232,45 @@ fn put_back_case(c: usize) -> String {
         _ => String::new(),
     }
 }
+
+/// Decision 0051: small functions that give several results, return early,
+/// divide, read and write a lent buffer and call each other; `once` calls
+/// them out of any loop.
+const LEAVES: &str = r"struct Duo {
+  lo: i32;
+  hi: i32;
+}
+
+fn duo(a: i32, b: i32): Duo {
+  if (a > b) {
+    return Duo(b, a);
+  }
+  return Duo(a, b + a / (b % 5 + 6));
+}
+
+fn spread(xs: inout Array<i32>, k: i32, v: i32): Duo {
+  const old = xs[k];
+  xs[k] = old + v % 50;
+  return Duo(old, xs[k]);
+}
+
+fn twin(a: i32, b: i32): Duo {
+  const d = duo(a, b);
+  return Duo(d.hi - d.lo, inc(d.lo));
+}
+
+fn flip(p: Duo): Duo {
+  return Duo(p.hi + 1, p.lo);
+}
+
+fn once(i: i32): i32 {
+  const d = duo(i, bumped(i));
+  let cells: Array<i32> = [3, 1, 4];
+  const s = spread(&cells, i % 3, d.hi);
+  return d.lo + s.hi + twin(i, 2).lo + cells[0];
+}
+
+";
 
 fn program(seed: u64) -> String {
     let mut r = XorShift(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
@@ -292,7 +337,7 @@ fn twice(x: i32): i32 {{
   return inc(x) + inc(x * 2);
 }}
 
-fn pickFn(i: i32): (i32) => i32 {{
+{LEAVES}fn pickFn(i: i32): (i32) => i32 {{
   if (i % 2 == 0) {{
     return inc;
   }}
@@ -527,4 +572,147 @@ fn programs_split_in_two_files_compute_what_one_file_computes() {
         );
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The kinds of IR an IR holds: each statement, expression and operator by
+/// its variant's name, counted.
+fn kinds(module: &perasc_ir::Module, out: &mut std::collections::BTreeMap<String, u64>) {
+    fn name(debug: &str) -> String {
+        let end = debug.find(['(', ' ', '{']).unwrap_or(debug.len());
+        debug.get(..end).unwrap_or("").to_owned()
+    }
+    /// Numbers in an operator, a size or an index, read as one kind.
+    fn shape(debug: &str) -> String {
+        let mut out = String::with_capacity(debug.len());
+        let mut in_number = false;
+        for c in debug.chars() {
+            if c.is_ascii_digit() {
+                if !in_number {
+                    out.push('n');
+                }
+                in_number = true;
+            } else {
+                in_number = false;
+                out.push(c);
+            }
+        }
+        out
+    }
+    fn stmts(list: &[perasc_ir::Stmt], out: &mut std::collections::BTreeMap<String, u64>) {
+        use perasc_ir::Stmt;
+        for stmt in list {
+            let key = match stmt {
+                Stmt::Buf(op, _) => format!("stmt Buf {}", shape(&format!("{op:?}"))),
+                other => format!("stmt {}", name(&format!("{other:?}"))),
+            };
+            *out.entry(key).or_default() += 1;
+            match stmt {
+                Stmt::If {
+                    then, otherwise, ..
+                } => {
+                    stmts(then, out);
+                    stmts(otherwise, out);
+                }
+                Stmt::Loop { body, step, .. } => {
+                    stmts(body, out);
+                    stmts(step, out);
+                }
+                Stmt::Block(body) => stmts(body, out),
+                _ => {}
+            }
+        }
+    }
+    for f in &module.functions {
+        stmts(&f.body, out);
+        perasc_ir::each_expr(&f.body, &mut |e| {
+            use perasc_ir::ExprKind;
+            let key = match &e.kind {
+                ExprKind::Binary(op, ..) => format!("expr Binary {op:?}"),
+                ExprKind::Unary(op, _) => format!("expr Unary {op:?}"),
+                ExprKind::Math(op, _) => format!("expr Math {op:?}"),
+                ExprKind::Buf(op, _) => format!("expr Buf {}", shape(&format!("{op:?}"))),
+                ExprKind::Env(op, _) => format!("expr Env {}", name(&format!("{op:?}"))),
+                other => format!("expr {}", name(&format!("{other:?}"))),
+            };
+            *out.entry(key).or_default() += 1;
+        });
+    }
+}
+
+/// Decision 0055's measure of the generator's reach: the kinds of IR the
+/// programs of `PERAS_DIFFERENTIAL_SEEDS` seeds hold, as written and
+/// optimized, against those every module of the repository holds; written
+/// as JSON to `PERAS_REACH_OUT`. Run on demand, not by the suite.
+#[test]
+#[ignore = "a measure, run on demand: decision 0055"]
+fn generator_reach() {
+    let seeds = std::env::var("PERAS_DIFFERENTIAL_SEEDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(2000_u64);
+    let mut generated = std::collections::BTreeMap::new();
+    for seed in 0..seeds {
+        let source = program(seed);
+        let written = perasc_driver::compile_ir(&source)
+            .unwrap_or_else(|e| unreachable!("seed {seed}: {e:?}"));
+        let mut optimized = written.clone();
+        perasc_ir::optimize(&mut optimized);
+        kinds(&written, &mut generated);
+        kinds(&optimized, &mut generated);
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let listed = std::process::Command::new("git")
+        .args(["ls-files", "bench/**/*.peras", "examples/**/*.peras"])
+        .current_dir(&root)
+        .output()
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    let mut repository = std::collections::BTreeMap::new();
+    let mut modules = 0_u64;
+    for file in String::from_utf8_lossy(&listed.stdout).lines() {
+        let path = root.join(file);
+        let Ok(source) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        if let Ok((written, _)) = perasc_driver::compile_graph_ir(&path, &source, true) {
+            modules += 1;
+            let mut optimized = written.clone();
+            perasc_ir::optimize(&mut optimized);
+            kinds(&written, &mut repository);
+            kinds(&optimized, &mut repository);
+        }
+    }
+    let missed: Vec<&String> = repository
+        .keys()
+        .filter(|k| !generated.contains_key(*k))
+        .collect();
+    let only_generated: Vec<&String> = generated
+        .keys()
+        .filter(|k| !repository.contains_key(*k))
+        .collect();
+    let quote = |items: &[&String]| {
+        items
+            .iter()
+            .map(|k| format!("\"{k}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let counts = |m: &std::collections::BTreeMap<String, u64>| {
+        m.iter()
+            .map(|(k, v)| format!("\"{k}\": {v}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let json = format!(
+        "{{\"seeds\": {seeds}, \"modules\": {modules}, \"kinds_in_repository\": {}, \"kinds_generated\": {}, \"repository_kinds_reached\": {}, \"missed\": [{}], \"only_generated\": [{}], \"generated\": {{{}}}, \"repository\": {{{}}}}}\n",
+        repository.len(),
+        generated.len(),
+        repository.len() - missed.len(),
+        quote(&missed),
+        quote(&only_generated),
+        counts(&generated),
+        counts(&repository),
+    );
+    if let Ok(out) = std::env::var("PERAS_REACH_OUT") {
+        std::fs::write(out, json).unwrap_or_else(|e| unreachable!("{e}"));
+    }
 }

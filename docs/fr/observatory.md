@@ -32,6 +32,10 @@ Demandée par le propriétaire le 2026-11-25, après que le constat F228 a mesur
 
 Ce que cette scène ne peut pas montrer, dit maintenant : le nombre de cœurs est celui du visiteur, et un téléphone en donne à la page moins qu’il n’en a ; deux versions sur des fils dessinées l’une après l’autre partagent les cœurs avec le dessin de la page elle-même ; le TypeScript avec workers est une façon de l’écrire, pas la plus rapide qu’on puisse écrire.
 
+## Une troisième scène, la source de Mnémosyne (ajoutée le 2026-12-01)
+
+La L3 de la décision 0052, rejouée à partir de ses tours enregistrés, comme le propriétaire l’a choisi le 2026-11-30 : cinq façons dont une page ouvre une longue conversation avec une IA, le tour médian de chacune, dans l’or et le noir des tablettes orphiques. Ses données, `bench/mnemosyne/scene.json`, sont écrites par `scripts/bench-mnemosyne.mjs` à la fin de chaque série (`scripts/mnemosyne-scene.mjs`) ; ses phrases sont calculées à partir des tours et de leurs intervalles à 95 % (`src/mnemosyne.ts`, `verdicts`, testé dans `test/mnemosyne.test.ts`), pour qu’une nouvelle série change ce que dit la page. Image et son suivent l’horloge de l’AudioContext ; l’ouverture est ralentie et dit de combien, son échelle en millisecondes mesurées ; la remontée est rejouée en temps réel. Le parcours lui-même, qu’un visiteur fait sur sa propre machine, est `examples/mnemosyne`. Les README la montrent animée, dessinée image par image à partir des mêmes données par `scripts/mnemosyne-showcase.mjs`, sans son, l’ouverture ralentie et la remontée accélérée comme l’image le dit.
+
 ## Ce qu’elle ne peut pas montrer, dit maintenant
 
 - La machine du visiteur n’est pas celle du dépôt : son rapport est le sien, et la page dit où le chiffre consigné a été mesuré. Un navigateur qui n’est pas Chromium peut compiler WebAssembly et JavaScript autrement.

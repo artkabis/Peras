@@ -1,0 +1,52 @@
+# 0056: The characters of a string
+
+_French translation: [../../fr/decisions/0056-characters-of-a-string.md](../../fr/decisions/0056-characters-of-a-string.md)._
+
+_Status: protocol registered on 2026-11-30, before any prototype, under decision 0054's grid; asked by the owner on 2026-11-30 so that finding F309 does not stay a dead discovery. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+
+## Context
+
+What the compiler does today, read before writing this (finding M020):
+
+- **A string of an owned module is UTF-8 in the module's memory**, and its `length` counts bytes (decision 0008, point 3; `docs/en/guide/collections.md`); decision 0020 measured what decoding and encoding again would cost, 118 MiB more at 4,000,000 rows. **A string of a managed module is JavaScript's**, and counts UTF-16 units. The same source gives other indices in the two modes as soon as a text leaves ASCII, which decision 0008 accepted.
+- **No character can be read where it is.** `s.charCodeAt(i)` is E0215 and `s[i]` E0221, and neither diagnostic says what to write instead (finding F309, open since 2026-11-11). It bent decision 0043's W3, which summed a row's length instead of its bytes, and decision 0052's L3, whose renderer of Markdown had to index no string at all ([the spring of Mnemosyne](../mnemosyne.md)).
+- **The only walk over characters is `s.split("")`, and it differs by mode**: in an owned module it cuts at each code point (`crates/perasc-ir/src/text.rs`, `split`, a code point kept whole), in a managed one it is JavaScript's, which cuts at each UTF-16 unit, an emoji in two. And it makes a new string of each piece.
+- **Each mode has one index that costs nothing, and not the same one**: in an owned module the byte, in a managed module the UTF-16 unit. Reading the other costs a walk from the start. This asymmetry is the decision's whole difficulty: an access that is constant in one mode is linear in the other.
+
+## The options
+
+- **s0, nothing.** The reference: the programs written with `split("")` and `slice`.
+- **s1, explicit accesses with no hidden cost**: `s.byteAt(i)`, the byte `i` of the UTF-8 text, an `i32` from 0 to 255; and two walks, `for (const c of s.codePoints())` and `for (const u of s.codeUnits())`, each giving `i32`s, the same values in both modes; and the diagnostics of `s[i]` and `charCodeAt` saying which to write. `byteAt` is constant in an owned module and is not in a managed one, which says so in its documentation.
+- **s2, s1 and JavaScript's `charCodeAt(i)` in both modes**, the UTF-16 unit `i`: constant in a managed module; in an owned one a walk from the start, or from the last position read in that string, so that reading in order costs a step each (**s2c**, the cursor, measured apart from **s2w**, the plain walk, finding M043).
+- **s3, opaque indices**, as Swift's `String.Index`: `s.start()`, `s.end()`, `s.next(at)`, `s.codePointAt(at)`, an index of a type of its own that no integer converts to, each step constant in both modes, its meaning the same in both.
+
+## The programs
+
+Each written for every option, as a user would, and in TypeScript:
+
+- **W1, decision 0043's W3 as it was meant**: the sum of each row's bytes, the rows of a CSV of 1,000,000 rows.
+- **W2, a class of characters**: count the letters, digits and spaces of a text of 10 MB, French and code mixed, letters outside ASCII and emoji included.
+- **W3, a tokenizer**: the identifiers, numbers and operators of 10 MB of Peras source, their count and a hash of their text.
+- **W4, the inline Markdown of the spring of Mnemosyne**, rewritten with character access, against the renderer kept today; the same HTML.
+
+Every version gives the same result in both modes, on the texts above and on 10,000 texts drawn from a seed with every plane of Unicode, before any time is taken (G8).
+
+## What is measured, registered now
+
+1. **The same result in both modes**: each option's W1 to W4, owned and managed, on every text; an option whose two modes differ on one text fails.
+2. **Speed and CPU load**: each option against s0 and against TypeScript, in Node and in Chromium, decision 0054's C2: at least three A/A runs, rounds enough for the half-width to be at most half the distance to each threshold, 95 % intervals.
+3. **How time grows**: each program at 10⁴, 10⁵ and 10⁶ characters, the exponent `k` of `t ≈ c · nᵏ` with its interval, so that a walk hidden in an access is seen as a `k` near 2.
+4. **Memory and bytes**: the modules' sizes and memory at their peak, by `check-regression` and by each run; the compiler's size and time.
+5. **Ease**: each program's lines, the notions it asks beyond TypeScript, the errors met while writing it, with their codes.
+
+## The criteria, registered now
+
+An option is kept when: its two modes give the same result on every text; on W1 to W3 its owned module takes at most 1.10 of TypeScript's time and at most 0.80 of s0's, the intervals on the right side; no program's exponent has an interval above 1.2; no module grows but those that use the option; the compiler is no slower than 1.05. Of the options kept, the one with the fewest notions to learn, unless another takes at most 0.90 of its time on W3.
+
+## What this cannot show, said now
+
+Four programs, chosen by the project; texts drawn by the project, though from every plane of Unicode. The cursor of s2c helps a reading in order and not one that jumps; W3 reads in order. An option that is clear to write is judged by lines and notions, counted by the project's authors.
+
+## Record
+
+_To come: the prototypes, the runs, the proposal._

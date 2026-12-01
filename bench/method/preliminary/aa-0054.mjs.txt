@@ -1,0 +1,34 @@
+// A first test of decision 0054's C2 on an A/A control: each program built
+// twice, identical, 21 rounds alternating, raw rounds kept; the 95 %
+// interval of the median of round ratios by a bootstrap of 10,000
+// resamples (seeded), and its half-width, the smallest effect told apart.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpus } from "node:os";
+import { join } from "node:path";
+import { performance } from "node:perf_hooks";
+import { pathToFileURL } from "node:url";
+const repo = process.argv[2], out = process.argv[3], ROUNDS = Number(process.argv[4] ?? 21);
+const perasc = join(repo, "target/release/perasc"), work = join(repo, "target/aa-0054");
+rmSync(work, { recursive: true, force: true }); mkdirSync(work, { recursive: true });
+const commit = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+const build = (src, as) => { const o = join(work, as);
+  const r = spawnSync(perasc, ["build", join(repo, src), "--out", o, "--allocator", "tlsf", "--color", "never"], { encoding: "utf8" });
+  if (r.status) throw new Error(r.stderr); const n = src.split("/").pop().replace(".peras", ""); return join(o, `${n}.js`); };
+const garden = (m) => { const a = m.__perasHeap.array("i32", 1024 * 1024); m.render(a, 1024, 1024, 4, 0.37, 0.83); const v = a.view(); let h = 0; for (let i = 0; i < v.length; i++) h = (h * 31 + v[i]) | 0; a.release(); return h; };
+const programs = { P2: ["bench/frame/plasma-f3.peras", (m) => m.run(120)], garden: ["bench/garden/garden.peras", garden] };
+let seed = 54; const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b), k = s.length; return k % 2 ? s[(k - 1) / 2] : (s[k / 2 - 1] + s[k / 2]) / 2; };
+const result = { machine: `${cpus()[0].model}, ${cpus().length} cores`, node: process.version, commit, rounds: ROUNDS, resamples: 10000, programs: {} };
+for (const [name, [src, run]] of Object.entries(programs)) {
+  const a = await import(pathToFileURL(build(src, `${name}-a`)).href), b = await import(pathToFileURL(build(src, `${name}-b`)).href);
+  if (run(a) !== run(b)) throw new Error(`${name}: results differ`);
+  const ta = [], tb = [];
+  for (let r = 0; r < ROUNDS; r++) for (const [m, t] of r % 2 ? [[b, tb], [a, ta]] : [[a, ta], [b, tb]]) { const t0 = performance.now(); run(m); t.push(performance.now() - t0); }
+  const ratios = tb.map((t, i) => t / ta[i]);
+  const boots = Array.from({ length: 10000 }, () => median(Array.from({ length: ratios.length }, () => ratios[Math.floor(rand() * ratios.length)]))).sort((x, y) => x - y);
+  const lo = boots[249], hi = boots[9749];
+  result.programs[name] = { source: src, a: ta, b: tb, ratios, median: median(ratios), min: Math.min(...ratios), max: Math.max(...ratios), ci95: [lo, hi], halfWidth: (hi - lo) / 2 };
+  console.log(`${name}: median ${median(ratios).toFixed(3)} (${Math.min(...ratios).toFixed(3)} to ${Math.max(...ratios).toFixed(3)}), 95 % CI ${lo.toFixed(3)} to ${hi.toFixed(3)}, half-width ${((hi - lo) / 2).toFixed(3)}`);
+}
+writeFileSync(out, JSON.stringify(result, null, 1)); console.log(result.machine, result.node, commit);

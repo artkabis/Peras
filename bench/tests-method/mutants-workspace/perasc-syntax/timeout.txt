@@ -1,0 +1,2 @@
+crates/perasc-syntax/src/format.rs:98:15: replace += with *= in gap_of
+crates/perasc-syntax/src/format.rs:118:15: replace += with *= in gap_of
