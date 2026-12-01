@@ -301,6 +301,34 @@ server.close();
 report(record, check ? null : outDir);
 
 /**
+ * The record kept in the repository: each round's figures, no list. The
+ * lists of a journey (its long tasks, its windows, its frames, which only the
+ * scene replays) stay in target/mnemosyne-run/results.json, written again by
+ * each run: kept here they made 12 MB of JSON (finding M052).
+ * @param {Run} record
+ * @returns {Run}
+ */
+function compact(record) {
+  /** @type {Run["runs"]} */
+  const runs = {};
+  for (const [n, versions] of Object.entries(record.runs)) {
+    runs[n] = Object.fromEntries(
+      Object.entries(versions).map(([v, rounds]) => [
+        v,
+        rounds.map((r) =>
+          Object.fromEntries(
+            Object.entries(/** @type {Record<string, unknown>} */ (r)).filter(
+              ([, x]) => !Array.isArray(x),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+  return { ...record, runs };
+}
+
+/**
  * The tables of RESULTS.md, from a record; written to `dir` unless it is null.
  * @param {Run} record
  * @param {string | null} dir
@@ -396,7 +424,7 @@ function report(record, dir) {
   console.log(lines.join("\n"));
   if (dir !== null) {
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "results.json"), `${JSON.stringify(record)}\n`);
+    writeFileSync(join(dir, "results.json"), `${JSON.stringify(compact(record))}\n`);
     writeFileSync(join(dir, "RESULTS.md"), `${lines.join("\n")}\n`);
   }
 }
