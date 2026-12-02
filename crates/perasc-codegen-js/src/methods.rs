@@ -385,43 +385,6 @@ impl Module<'_> {
                 format!("{me}.{name}({})", arg(0))
             }
             "slice" => format!("{me}.slice({}, {})", arg(0), arg(1)),
-            // Decision 0056, s1.
-            "byteAt" => {
-                let helper = self.helper("$byteAt");
-                format!("{helper}({me}, {})", arg(0))
-            }
-            // Decision 0056, s2w: the UTF-16 unit, JavaScript's own.
-            "charCodeAt" => {
-                let helper = self.helper("$charCodeAt");
-                format!("{helper}({me}, {})", arg(0))
-            }
-            "codePoints" => format!("Array.from({me}, (c) => c.codePointAt(0))"),
-            // Decision 0056: the slice that counts as each option's indices,
-            // bytes for s1b, UTF-16 units for s2.
-            "sliceBytes" => {
-                let helper = self.helper("$sliceBytes");
-                format!("{helper}({me}, {}, {})", arg(0), arg(1))
-            }
-            "sliceUnits" => {
-                let helper = self.helper("$sliceUnits");
-                format!("{helper}({me}, {}, {})", arg(0), arg(1))
-            }
-            // Decision 0056, s3: places are UTF-16 offsets, a code point
-            // above U+FFFF two of them.
-            "start" if perasc_check::chars_s3() => "0".to_owned(),
-            "end" if perasc_check::chars_s3() => format!("{me}.length"),
-            "codePointAt" if perasc_check::chars_s3() => {
-                let helper = self.helper("$codePointAt");
-                format!("{helper}({me}, {})", arg(0))
-            }
-            "next" if perasc_check::chars_s3() => {
-                let helper = self.helper("$next");
-                format!("{helper}({me}, {})", arg(0))
-            }
-            "codeUnits" => {
-                let helper = self.helper("$codeUnits");
-                format!("{helper}({me})")
-            }
             "trim" | "toUpperCase" | "toLowerCase" | "split" | "parseI32" | "parseI64"
             | "parseF64" | "repeat" => {
                 let helper = self.helper(match name {

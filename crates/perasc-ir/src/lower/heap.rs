@@ -1130,55 +1130,6 @@ impl Lowering<'_> {
         views: bool,
     ) -> Option<Vec<Expr>> {
         let (id, buffer) = text;
-        // Decision 0056, s1: the byte at `i`, read where it is, as an element
-        // of an `Array<u8>` is, its index checked.
-        if method == "byteAt" {
-            let &arg = args.first()?;
-            let index = self.expr(state, arg);
-            let index = state.spill(index);
-            state.pre.push(Stmt::Buf(
-                BufStmt::CheckIndex,
-                vec![index.clone(), len(buffer)],
-            ));
-            return Some(vec![get(buffer, index, Elem::U8)]);
-        }
-        // Decision 0056, s2w: the UTF-16 unit at `i`, walked to from the
-        // start; past the last unit, the usual check of an index fails.
-        if method == "charCodeAt" {
-            let &arg = args.first()?;
-            let index = self.expr(state, arg);
-            let index = state.spill(index);
-            let unit = state.temp(Ty::I32);
-            state.pre.push(Stmt::Set(
-                unit,
-                Expr {
-                    kind: ExprKind::Buf(
-                        BufOp::Runtime(if perasc_check::proto_chars() == "s2c" {
-                            crate::RuntimeFn::CharCodeAtCursor
-                        } else {
-                            crate::RuntimeFn::CharCodeAt
-                        }),
-                        vec![buffer.clone(), index.clone()],
-                    ),
-                    ty: Ty::I32,
-                },
-            ));
-            let read = super::local_expr(state, unit);
-            let units = super::binary(
-                BinOp::Sub,
-                super::binary(BinOp::Sub, int(0), read.clone()),
-                int(1),
-            );
-            state.pre.push(Stmt::If {
-                cond: super::binary(BinOp::Lt, read.clone(), int(0)),
-                then: vec![Stmt::Buf(BufStmt::CheckIndex, vec![index, units])],
-                otherwise: Vec::new(),
-            });
-            return Some(vec![read]);
-        }
-        if let Some(values) = self.string_place(state, buffer, method, args) {
-            return Some(values);
-        }
         if method == "parseF64" {
             return Some(Self::parse_float(state, buffer.clone()));
         }
@@ -1190,81 +1141,6 @@ impl Lowering<'_> {
             self.note_views(state, &values, id);
         }
         Some(values)
-    }
-
-    /// Decision 0056, s3: a string's places, byte offsets, and the code point
-    /// at one, compiled in the loop that asks, the runtime called past ASCII
-    /// only; `None` for another method.
-    fn string_place(
-        &mut self,
-        state: &mut FnState,
-        buffer: &Expr,
-        method: &str,
-        args: &[ExprId],
-    ) -> Option<Vec<Expr>> {
-        if !perasc_check::chars_s3() {
-            return None;
-        }
-        match method {
-            "start" => return Some(vec![int(0)]),
-            "end" => return Some(vec![len(buffer)]),
-            "next" | "codePointAt" => {}
-            _ => return None,
-        }
-        let &arg = args.first()?;
-        let at = self.expr(state, arg);
-        let at = state.spill(at);
-        state.pre.push(Stmt::Buf(
-            BufStmt::CheckIndex,
-            vec![at.clone(), len(buffer)],
-        ));
-        let lead = state.temp(Ty::I32);
-        state
-            .pre
-            .push(Stmt::Set(lead, get(buffer, at.clone(), Elem::U8)));
-        let read = super::local_expr(state, lead);
-        let past_ascii = super::binary(BinOp::Ge, read.clone(), int(128));
-        if method == "codePointAt" {
-            let decoded = Expr {
-                kind: ExprKind::Buf(
-                    BufOp::Runtime(crate::RuntimeFn::Decode),
-                    vec![buffer.clone(), at],
-                ),
-                ty: Ty::I32,
-            };
-            state.pre.push(Stmt::If {
-                cond: past_ascii,
-                then: vec![Stmt::Set(lead, decoded)],
-                otherwise: Vec::new(),
-            });
-            return Some(vec![read]);
-        }
-        // `next`: one byte for ASCII and for a byte that starts no code
-        // point, the width its lead byte says otherwise. Never past the end:
-        // a string is valid UTF-8, its text checked when it comes in and
-        // `slice` cutting between characters, so a lead byte's code point
-        // ends in it, whichever string the place came from.
-        let next = state.temp(Ty::I32);
-        let step = |n: i64| Stmt::Set(next, super::binary(BinOp::Add, at.clone(), int(n)));
-        let wide = vec![Stmt::If {
-            cond: super::binary(BinOp::Lt, read.clone(), int(0xC0)),
-            then: vec![step(1)],
-            otherwise: vec![Stmt::If {
-                cond: super::binary(BinOp::Lt, read.clone(), int(0xE0)),
-                then: vec![step(2)],
-                otherwise: vec![Stmt::If {
-                    cond: super::binary(BinOp::Lt, read.clone(), int(0xF0)),
-                    then: vec![step(3)],
-                    otherwise: vec![step(4)],
-                }],
-            }],
-        }];
-        state.pre.push(Stmt::If {
-            cond: past_ascii,
-            then: wide,
-            otherwise: vec![step(1)],
-        });
-        Some(vec![super::local_expr(state, next)])
     }
 
     /// Whether this `split` of `text` gives views: the array it makes is

@@ -1,7 +1,0 @@
-// Decision 0056, s2's slice: the UTF-16 units from `a` to `b`, as
-// JavaScript's `slice` counts them, a bound inside a code point moved back
-// to its start, checked against its rule in both modes by
-// scripts/bench-chars.mjs, built with PERAS_PROTO_CHARS=s2w and s2c.
-export fn cut(s: String, a: i32, b: i32): String {
-  return s.sliceUnits(a, b);
-}

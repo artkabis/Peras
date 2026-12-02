@@ -73,10 +73,7 @@ impl Types<'_> {
     fn ts(&mut self, ty: &Ty) -> String {
         match ty {
             Ty::Int(int) if is_big(*int) => "bigint".to_owned(),
-            // A place in a string (decision 0056, s3) is a number outside.
-            Ty::Int(_) | Ty::IntLit | Ty::Float(_) | Ty::FloatLit | Ty::StringIndex => {
-                "number".to_owned()
-            }
+            Ty::Int(_) | Ty::IntLit | Ty::Float(_) | Ty::FloatLit => "number".to_owned(),
             Ty::Bool => "boolean".to_owned(),
             Ty::String => "string".to_owned(),
             Ty::Void => "void".to_owned(),

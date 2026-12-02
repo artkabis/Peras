@@ -43,32 +43,6 @@ pub fn slice(s: &[u8], start: i32, end: i32) -> Vec<u8> {
     s.get(a..b).unwrap_or_default().to_vec()
 }
 
-/// Decision 0056, s2's `sliceUnits`: the UTF-16 units from `start` to `end`,
-/// as JavaScript's `slice` counts them, a bound inside a code point moved
-/// back to its start, as the runtime's `str_slice_units` gives them.
-#[must_use]
-pub fn slice_units(s: &[u8], start: i32, end: i32) -> Vec<u8> {
-    let text = String::from_utf8_lossy(s);
-    let units: Vec<u16> = text.encode_utf16().collect();
-    let n = i64::try_from(units.len()).unwrap_or(i64::MAX);
-    let bound = |i: i32| -> usize {
-        let i = i64::from(i);
-        let i = if i < 0 { (i + n).max(0) } else { i.min(n) };
-        let mut i = usize::try_from(i).unwrap_or(0);
-        if i > 0
-            && i < units.len()
-            && (0xDC00..0xE000).contains(&units[i])
-            && (0xD800..0xDC00).contains(&units[i - 1])
-        {
-            i -= 1;
-        }
-        i
-    };
-    let a = bound(start);
-    let b = bound(end).max(a);
-    String::from_utf16_lossy(&units[a..b]).into_bytes()
-}
-
 /// Without spaces, tabs and line breaks at both ends.
 #[must_use]
 pub fn trim(s: &[u8]) -> Vec<u8> {

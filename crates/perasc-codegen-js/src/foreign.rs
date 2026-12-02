@@ -132,7 +132,7 @@ impl Module<'_> {
             Ty::Int(int) => format!("\"{}\"", int_name(*int)),
             Ty::Float(FloatTy::F32) => "\"f32\"".to_owned(),
             Ty::Float(_) | Ty::FloatLit => "\"f64\"".to_owned(),
-            Ty::IntLit | Ty::StringIndex => "\"i32\"".to_owned(),
+            Ty::IntLit => "\"i32\"".to_owned(),
             Ty::Bool => "\"bool\"".to_owned(),
             Ty::String => "\"string\"".to_owned(),
             Ty::Void => "\"void\"".to_owned(),
