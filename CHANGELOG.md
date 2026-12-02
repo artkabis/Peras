@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## Unreleased
 
+### Licence
+
+- **Peras is under `MIT OR Apache-2.0`** ([decision 0060](docs/en/decisions/0060-a-permissive-licence.md)), at the user's choice, as Rust is, in place of the AGPL with a runtime exception of decision 0006: the language, its compiler, runtime and build plugins can be used in any product, keeping the notice. The tools that study an application stay proprietary.
+
 ### Language and compiler
 
 - **Parallel loops can draw a frame** (decision 0031, finding F301): a turn of `parallel for` calls functions that change nothing, proved from the call graph, and writes a part of an array of its own, `let band = xs.part(b, k)`, the parts of two turns never overlapping. The pond of decision 0029 splits into bands of rows and runs on four threads at 0.424 of the TypeScript's time, where the TypeScript on four workers takes 0.497; the garden runs 3 times the TypeScript's speed, a blur 11 times; every version gives the same bytes. The loader splits a loop of heavy turns, a turn holding a loop or a call, from two turns, keeping 256 for turns of one element. `E0241` names its new reasons: a call that is not pure, with the function, and a part taken wrong. Found on the way: a call returning a structure inside a turn kept its results out of the job (F015).

@@ -29,7 +29,7 @@ Les outils n’utilisent Peras qu’à travers ce que Peras publie, jamais son c
 ```mermaid
 flowchart LR
   E["Extension VS Code<br/>(propriétaire)"] -- "Language Server Protocol" --> S["peras-ls<br/>(propriétaire)"]
-  S -- "une requête JSON par ligne" --> P["perasc serve<br/>(ce dépôt, AGPL)"]
+  S -- "une requête JSON par ligne" --> P["perasc serve<br/>(ce dépôt, MIT OR Apache-2.0)"]
 ```
 
 - **`perasc serve`**, dans ce dépôt ([décision 0042](../decisions/0042-queries.md), son protocole dans [`perasc serve`](../reference/serve.md)), garde chaque fichier ouvert avec son analyse, et répond diagnostics, survol, définition, références, symboles, complétion et formatage, en un dixième de milliseconde environ. Tout outil peut s’en servir.

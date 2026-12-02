@@ -4,6 +4,8 @@ _French translation: [../../fr/decisions/0042-queries.md](../../fr/decisions/004
 
 _Status: protocol registered on 2026-11-23, before any prototype and any measure, as the rule of the project asks; options measured at `ca5dd0e`; q2 chosen by the owner on 2026-11-23. It is the third step of phase 7 of the [roadmap](../reference/roadmap.md), tooling: "an editor extension and a language server". Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression._
 
+_Amended on 2026-12-02 by [decision 0060](0060-a-permissive-licence.md): the editor's support of Peras is built in this repository, under its licence, on these queries; the language server and the extension of `peras-tools` are no longer it._
+
 ## Context
 
 [Decision 0006](0006-licensing.md) left open whether the language server is a tool of the open core or a proprietary one, "decided when it is built". The owner decided on 2026-11-23: **the language server and the VS Code extension are proprietary**, in a private repository (`peras-tools`), and **the open core publishes what they need**, a query interface of `perasc`, usable by any tool, so that no AGPL code goes into them. This decision is that interface.

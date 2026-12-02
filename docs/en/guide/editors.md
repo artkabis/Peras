@@ -29,7 +29,7 @@ The tools use Peras only through what Peras publishes, never its code:
 ```mermaid
 flowchart LR
   E["VS Code extension<br/>(proprietary)"] -- "Language Server Protocol" --> S["peras-ls<br/>(proprietary)"]
-  S -- "a JSON request a line" --> P["perasc serve<br/>(this repository, AGPL)"]
+  S -- "a JSON request a line" --> P["perasc serve<br/>(this repository, MIT OR Apache-2.0)"]
 ```
 
 - **`perasc serve`**, in this repository ([decision 0042](../decisions/0042-queries.md), its protocol in [`perasc serve`](../reference/serve.md)), keeps each file opened with its analysis, and answers diagnostics, hover, definition, references, symbols, completion and formatting, in about a tenth of a millisecond. Any tool can use it.

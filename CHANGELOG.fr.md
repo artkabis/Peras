@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 ## Non publié
 
+### Licence
+
+- **Peras est sous `MIT OR Apache-2.0`** ([décision 0060](docs/fr/decisions/0060-a-permissive-licence.md)), au choix de qui l’utilise, comme Rust, à la place de l’AGPL avec exception de runtime de la décision 0006 : le langage, son compilateur, son runtime et ses plugins de build s’utilisent dans tout produit, en gardant la notice. Les outils qui étudient une application restent propriétaires.
+
 ### Langage et compilateur
 
 - **Les boucles parallèles peuvent dessiner une image** (décision 0031, constat F301) : un tour de `parallel for` appelle des fonctions qui ne changent rien, prouvé à partir du graphe d’appels, et écrit une part d’un tableau à lui, `let band = xs.part(b, k)`, les parts de deux tours ne se chevauchant jamais. Le bassin de la décision 0029 se découpe en bandes de lignes et tourne sur quatre threads à 0,424 du temps du TypeScript, là où le TypeScript sur quatre workers prend 0,497 ; le jardin tourne à 3 fois la vitesse du TypeScript, un flou à 11 fois ; chaque version donne les mêmes octets. Le chargeur découpe une boucle aux tours lourds, un tour contenant une boucle ou un appel, dès deux tours, et garde 256 pour les tours d’un élément. `E0241` nomme ses raisons nouvelles : un appel qui n’est pas pur, avec la fonction, et une part mal prise. Trouvé en route : un appel rendant une structure dans un tour gardait ses résultats hors de la tâche (F015).
