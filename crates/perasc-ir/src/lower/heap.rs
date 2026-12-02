@@ -1225,16 +1225,25 @@ impl Lowering<'_> {
         let read = super::local_expr(state, lead);
         let past_ascii = super::binary(BinOp::Ge, read.clone(), int(128));
         if method == "codePointAt" {
-            let decoded = Expr {
-                kind: ExprKind::Buf(
-                    BufOp::Runtime(crate::RuntimeFn::Decode),
-                    vec![buffer.clone(), at],
-                ),
-                ty: Ty::I32,
+            // s3i decodes in the loop, the bytes after the lead read where
+            // they are; s3 calls the runtime's `str_decode`.
+            let decoding = if perasc_check::proto_chars() == "s3i" {
+                Self::decode_inline(buffer, &at, lead, &read)
+            } else {
+                vec![Stmt::Set(
+                    lead,
+                    Expr {
+                        kind: ExprKind::Buf(
+                            BufOp::Runtime(crate::RuntimeFn::Decode),
+                            vec![buffer.clone(), at],
+                        ),
+                        ty: Ty::I32,
+                    },
+                )]
             };
             state.pre.push(Stmt::If {
                 cond: past_ascii,
-                then: vec![Stmt::Set(lead, decoded)],
+                then: decoding,
                 otherwise: Vec::new(),
             });
             return Some(vec![read]);
@@ -1265,6 +1274,47 @@ impl Lowering<'_> {
             otherwise: vec![step(1)],
         });
         Some(vec![super::local_expr(state, next)])
+    }
+
+    /// Decision 0056, s3i: the code point whose lead byte `read` is, at
+    /// least 128, decoded into `lead` from the bytes after it, U+FFFD for a
+    /// byte that starts no code point. A lead byte's code point ends in its
+    /// string, valid UTF-8, so no byte read is past the end.
+    fn decode_inline(buffer: &Expr, at: &Expr, lead: LocalId, read: &Expr) -> Vec<Stmt> {
+        let byte = |k: i64| {
+            super::binary(
+                BinOp::BitAnd,
+                get(
+                    buffer,
+                    super::binary(BinOp::Add, at.clone(), int(k)),
+                    Elem::U8,
+                ),
+                int(63),
+            )
+        };
+        let shl = |e: Expr, n: i64| super::binary(BinOp::Shl, e, int(n));
+        let or = |a: Expr, b: Expr| super::binary(BinOp::BitOr, a, b);
+        let bits = |mask: i64| super::binary(BinOp::BitAnd, read.clone(), int(mask));
+        let two = or(shl(bits(31), 6), byte(1));
+        let three = or(or(shl(bits(15), 12), shl(byte(1), 6)), byte(2));
+        let four = or(
+            or(or(shl(bits(7), 18), shl(byte(1), 12)), shl(byte(2), 6)),
+            byte(3),
+        );
+        let below = |n: i64| super::binary(BinOp::Lt, read.clone(), int(n));
+        vec![Stmt::If {
+            cond: below(0xC0),
+            then: vec![Stmt::Set(lead, int(0xFFFD))],
+            otherwise: vec![Stmt::If {
+                cond: below(0xE0),
+                then: vec![Stmt::Set(lead, two)],
+                otherwise: vec![Stmt::If {
+                    cond: below(0xF0),
+                    then: vec![Stmt::Set(lead, three)],
+                    otherwise: vec![Stmt::Set(lead, four)],
+                }],
+            }],
+        }]
     }
 
     /// Whether this `split` of `text` gives views: the array it makes is

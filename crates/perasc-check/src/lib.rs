@@ -390,11 +390,11 @@ pub fn proto_par() -> String {
 /// start in an owned module; `s2c`, s2w from the last position read in the
 /// same string, by a cursor of the runtime; `s3`, opaque indices, a
 /// `StringIndex` stepped through by `start`, `end`, `next` and `codePointAt`,
-/// without s1's accesses.
+/// without s1's accesses; `s3i`, s3 decoding in the loop, no runtime call.
 #[must_use]
 pub fn proto_chars() -> String {
     match std::env::var("PERAS_PROTO_CHARS").as_deref() {
-        Ok(v @ ("s1" | "s1b" | "s2w" | "s2c" | "s3")) => v.to_owned(),
+        Ok(v @ ("s1" | "s1b" | "s2w" | "s2c" | "s3" | "s3i")) => v.to_owned(),
         _ => String::new(),
     }
 }
@@ -403,13 +403,14 @@ pub fn proto_chars() -> String {
 /// accesses, which every prototype but s3 has.
 #[must_use]
 pub fn chars_s1() -> bool {
-    !proto_chars().is_empty() && proto_chars() != "s3"
+    !proto_chars().is_empty() && !chars_s3()
 }
 
-/// Whether the build follows s3 of decision 0056, opaque indices.
+/// Whether the build follows s3 of decision 0056, opaque indices, or s3i,
+/// s3 with its code points decoded in the loop that reads them.
 #[must_use]
 pub fn chars_s3() -> bool {
-    proto_chars() == "s3"
+    matches!(proto_chars().as_str(), "s3" | "s3i")
 }
 
 /// The option of decisions 0028 and 0030 a build follows for one of their

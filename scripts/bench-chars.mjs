@@ -163,12 +163,15 @@ const placeBuilds = [
   ["debug", join(bench, "places.peras"), "debug"],
   ["managed", join(out, "places", "places.apeiron"), "debug"],
 ];
-for (const [mode, source, allocator] of placeBuilds) {
-  const dir = join(out, `places-${mode}`);
+// s3i, its code points decoded in the loop, on the same cases.
+for (const [proto, [mode, source, allocator]] of ["s3", "s3i"].flatMap((p) =>
+  placeBuilds.map((b) => /** @type {[string, [string, string, string]]} */ ([p, b])),
+)) {
+  const dir = join(out, `places-${proto}-${mode}`);
   const made = spawnSync(
     perasc,
     ["build", source, "--out", dir, "--allocator", allocator, "--color", "never"],
-    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_CHARS: "s3" } },
+    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_CHARS: proto } },
   );
   if (made.status !== 0) throw new Error(`perasc places: ${made.stderr}`);
   const m = await load(join(dir, "places.js"));
@@ -221,7 +224,7 @@ for (const [mode, source, allocator] of placeBuilds) {
   for (const [what, got, want] of cases)
     if (JSON.stringify(got) !== JSON.stringify(want))
       throw new Error(
-        `s3 ${mode}, ${what}: ${JSON.stringify(got)} where JavaScript gives ${JSON.stringify(want)}`,
+        `${proto} ${mode}, ${what}: ${JSON.stringify(got)} where JavaScript gives ${JSON.stringify(want)}`,
       );
 }
 

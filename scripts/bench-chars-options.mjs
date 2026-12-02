@@ -7,7 +7,8 @@
 //   s1b  bench/chars/s1b.peras, byteAt bounded by byteLength;
 //   s2w  bench/chars/s2.peras, charCodeAt walked to from the start;
 //   s2c  bench/chars/s2.peras, charCodeAt from the runtime's cursor;
-//   s3   bench/chars/s3.peras, opaque places.
+//   s3   bench/chars/s3.peras, opaque places;
+//   s3i  the same source, its code points decoded in the loop.
 // Each option's modules are built with PERAS_PROTO_CHARS naming it, owned
 // with TLSF (production, finding M029) and managed from the same source.
 // 1. The same result: every version on the bench's texts against the
@@ -92,6 +93,7 @@ const OPTIONS = [
   { name: "s2w", file: "s2", proto: "s2w" },
   { name: "s2c", file: "s2", proto: "s2c" },
   { name: "s3", file: "s3", proto: "s3" },
+  { name: "s3i", file: "s3", proto: "s3i" },
 ];
 /** @type {Record<string, { mod: Record<string, unknown>, wasm: number, js: number }>} */
 const modules = {};

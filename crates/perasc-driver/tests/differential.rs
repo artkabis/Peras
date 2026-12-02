@@ -68,7 +68,7 @@ fn chars_lines() -> Vec<String> {
         )
     };
     match std::env::var("PERAS_PROTO_CHARS").unwrap_or_default().as_str() {
-        "s3" => vec![
+        "s3" | "s3i" => vec![
             "const t = k + \"é🦉€\" + s; let at = t.start(); while (at < t.end()) { acc += t.codePointAt(at) % 997; at = t.next(at); }".to_owned(),
             "const t = \"x€\" + k; const end = t.end(); let at = t.next(t.start()); let steps = 0; while (at != end) { steps += 1; if (t.codePointAt(at) > 127) { acc += steps; } at = t.next(at); } acc += steps * 7;".to_owned(),
         ],
