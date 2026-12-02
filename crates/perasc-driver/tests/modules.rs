@@ -661,20 +661,62 @@ fn generic_structures_cross_for_types_written_alike() {
     }
 }
 
-/// Decision 0059, step (b), b1: a type of the importing file as a type
-/// argument is refused, `E0244`, at each call that would need the instance.
+const LOCAL_MAIN: &str = r#"import { Stack } from "./lib/stack.peras";
+
+struct Point {
+  x: i32;
+  name: String;
+  tags: Array<i32>;
+}
+
+enum Mark {
+  None,
+  At(Point),
+}
+
+export fn run(n: i32): i32 {
+  let s: Stack<Point> = Stack.empty();
+  s.push(Point(n, "ab", [n, 2]));
+  s.push(Point(n + 1, "cde", [3]));
+  const top = s.last(Point(0, "", []));
+  let m: Stack<Mark> = Stack.empty();
+  m.push(Mark.At(Point(7, "x", [])));
+  m.push(Mark.None);
+  const first = m.last(Mark.None);
+  const second = m.last(Mark.None);
+  const a = match (second) {
+    Mark.At(p) => p.x,
+    Mark.None => -1,
+  };
+  const b = match (first) {
+    Mark.At(p) => p.x * 1000,
+    Mark.None => 1,
+  };
+  const total = a + b;
+  return top.x * 100 + top.name.length * 10 + top.tags.length + s.size() * 100000 + total * 1000000;
+}
+"#;
+
+/// Decision 0059, step (b), b2: a generic structure's instances made for a
+/// structure and an enumeration of the importing file, with a string and an
+/// array in their fields and one in the other, give one file's results with
+/// no block left alive.
 #[test]
-fn a_generic_of_another_file_is_not_made_for_a_local_type() {
-    let main = "import { Stack } from \"./stack.peras\";\n\nstruct Point {\n  x: i32;\n}\n\n\
-                export fn run(n: i32): i32 {\n  let s: Stack<Point> = Stack.empty();\n  s.push(Point(n));\n  return s.size();\n}\n";
-    assert_refused(
+fn generic_structures_cross_for_types_of_the_importing_file() {
+    let root = write(
         "generics-local",
-        &[("main.peras", main), ("stack.peras", STACK)],
-        "main.peras",
-        &[
-            &import("argument", "Stack.empty"),
-            &import("argument", "Stack.push"),
-            &import("argument", "Stack.size"),
-        ],
+        &[("main.peras", LOCAL_MAIN), ("lib/stack.peras", STACK)],
     );
+    let (split, _) = compile(&root).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let one = format!(
+        "{STACK}\n{}",
+        LOCAL_MAIN.replace("import { Stack } from \"./lib/stack.peras\";", "")
+    );
+    let one = perasc_driver::compile_ir_with(&one, true).unwrap_or_else(|e| unreachable!("{e:?}"));
+    for n in [-5, 0, 1, 2, 9, 40] {
+        let (a, clean_a) = run(&split, n);
+        let (b, clean_b) = run(&one, n);
+        assert_eq!(a, b, "run({n})");
+        assert!(clean_a && clean_b, "run({n}) leaves blocks alive");
+    }
 }

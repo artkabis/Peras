@@ -101,6 +101,9 @@ struct Names {
     /// among this unit's checked functions, which its instances are keyed by
     /// (decision 0059, step (b), b1).
     generic_methods: HashMap<(String, String), usize>,
+    /// The type arguments, as this unit writes them, of each instance another
+    /// unit asked of it (decision 0059, step (b), b2).
+    answers: HashMap<perasc_check::Request, Vec<CheckTy>>,
     /// Its module variables: one global per scalar (decision 0023).
     globals: HashMap<Symbol, Vec<GlobalId>>,
 }
@@ -145,7 +148,16 @@ fn imported_methods(unit: &Unit<'_>, tables: &[Names], table: &mut Names) {
         let Some(&there) = from.generic_methods.get(&(owner.clone(), method.clone())) else {
             continue;
         };
-        if let Some(&id) = from.instances.get(&(there, defaulted)) {
+        // Its type arguments as the unit it came from writes them (b2).
+        let theirs = unit
+            .analysis
+            .request_of
+            .get(&(*checked, defaulted))
+            .and_then(|request| from.answers.get(request));
+        let Some(theirs) = theirs else {
+            continue;
+        };
+        if let Some(&id) = from.instances.get(&(there, theirs.clone())) {
             table.instances.insert((checked.0, args.clone()), id);
         }
     }
@@ -254,7 +266,10 @@ impl<'a> Lowering<'a> {
         tables: &[Names],
         compiled: &mut Vec<Compiled<'a>>,
     ) -> Names {
-        let mut table = Names::default();
+        let mut table = Names {
+            answers: unit.analysis.answers.clone(),
+            ..Names::default()
+        };
         let decls: Vec<&FnDecl> = unit.ast.functions();
         let start = compiled.len();
         for (index, decl) in decls.iter().enumerate() {

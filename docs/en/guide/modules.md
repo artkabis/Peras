@@ -72,7 +72,7 @@ Each file is checked against what the files it imports export, so those are chec
 
 ## Not yet
 
-- **A generic structure or enumeration** is imported when its type parameters have no constraint, and made again for each type it is used with, with its methods, by the file that declares it: `Stack<i32>`, `Stack<String>` or `Stack<Array<f64>>` work, as do numbers, booleans, strings and arrays, options, results, maps and sets of them, which both files write alike; a type of the importing file, `Stack<Point>`, is refused ([E0244](../errors/E0244.md)) until the next step of [decision 0059](../decisions/0059-generics-and-methods-across-files.md). One with a constraint, `Box<T: Measured>`, and **generic functions** cannot be imported yet.
+- **A generic structure or enumeration** is imported when its type parameters have no constraint, and made again for each type it is used with, with its methods, by the file that declares it: `Stack<i32>`, `Stack<String>`, `Stack<Array<f64>>` and `Stack<Stack<i32>>` work, and so does `Stack<Point>` where `Point` is a structure or an enumeration of the importing file: that file describes it by its fields, and the generic's file makes the instance for a copy of it, the same value to both ([decision 0059](../decisions/0059-generics-and-methods-across-files.md)). One with a constraint, `Box<T: Measured>`, and **generic functions** cannot be imported yet.
 - **Renaming an import**, `import { a as b }`, does not exist.
 - **A function no export reaches** is still compiled into the module: an imported file brings all its functions.
 

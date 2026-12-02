@@ -99,8 +99,14 @@ pub struct Analysis {
     pub imported_methods: HashMap<FnId, (String, String, String)>,
     /// The instances it asks of the modules it imports, of their generic
     /// types' methods: the import, as written, and the request (decision
-    /// 0059, step (b), b1).
+    /// 0059, step (b)).
     pub requests: Vec<(String, Request)>,
+    /// The request each of its instances of an imported method is, by the
+    /// instance (decision 0059, step (b), b2).
+    pub request_of: HashMap<(FnId, Vec<Ty>), Request>,
+    /// The type arguments, as this module writes them, of each instance the
+    /// modules importing it asked (decision 0059, step (b), b2).
+    pub answers: HashMap<Request, Vec<Ty>>,
     /// Its structures and enumerations, as another module imports them
     /// (decision 0021).
     pub exported_types: ExportedTypes,
@@ -320,9 +326,42 @@ pub struct ExportedTemplate {
 
 /// An instance a module asks of a module it imports, of a method of a
 /// generic type: the type's name, the method's, and the type arguments,
-/// numbers, booleans, strings and collections of them, which both modules
-/// write alike (decision 0059, step (b), b1).
-pub type Request = (String, String, Vec<Ty>);
+/// each described by what it is (decision 0059, step (b)).
+pub type Request = (String, String, Vec<Portable>);
+
+/// A type as one module describes it to another: by what it is, not by its
+/// index in either, so that a structure of the module that asks crosses to
+/// the module that makes the instance as a copy of its fields (decision
+/// 0059, step (b), b2). A structure passes as its scalars, so two copies of
+/// the same fields are one value to both.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Portable {
+    /// A sized integer.
+    Int(ty::IntTy),
+    /// A float.
+    Float(ty::FloatTy),
+    /// `bool`.
+    Bool,
+    /// `String`.
+    String,
+    /// `void`.
+    Void,
+    /// `Array<T>`.
+    Array(Box<Portable>),
+    /// `Option<T>`.
+    Option(Box<Portable>),
+    /// `Set<T>`.
+    Set(Box<Portable>),
+    /// `Map<K, V>`.
+    Map(Box<Portable>, Box<Portable>),
+    /// `Result<T, E>`.
+    Result(Box<Portable>, Box<Portable>),
+    /// A structure: the file that declares it, its name, and its fields;
+    /// `None` for one already described above it, which contains itself.
+    Struct(String, String, Option<Vec<(String, Portable)>>),
+    /// An enumeration: its file, its name, and its variants.
+    Enum(String, String, Option<Vec<(String, Vec<Portable>)>>),
+}
 
 /// A method of a structure or an enumeration of an owned module, as another
 /// module imports it with its type (decision 0059, step (a)).
@@ -781,6 +820,8 @@ pub fn analyze_with_requests(
         exports,
         imported_methods: checker.imported_methods,
         requests,
+        request_of: checker.request_of,
+        answers: checker.answers,
         externs: checker.externs,
         bindings,
         names: checker.resolved,
@@ -897,8 +938,12 @@ struct Checker<'a> {
     /// [`Ast::functions`]: the module, the type's place there, and its type.
     methods_to_import: Vec<(usize, (bool, usize), Ty, Span)>,
     /// The instances the modules that import this one ask of its generic
-    /// types' methods (decision 0059, step (b), b1).
+    /// types' methods (decision 0059, step (b)).
     requests: Vec<Request>,
+    /// Each request, with the type arguments it is made with here.
+    answers: HashMap<Request, Vec<Ty>>,
+    /// The request each instance of an imported method is.
+    request_of: HashMap<(FnId, Vec<Ty>), Request>,
     /// This file, as the driver names it.
     path: &'a str,
     /// The names the module declares: structures, enumerations, functions
@@ -1052,6 +1097,8 @@ impl<'a> Checker<'a> {
             imported_methods: HashMap::new(),
             methods_to_import: Vec::new(),
             requests: Vec::new(),
+            answers: HashMap::new(),
+            request_of: HashMap::new(),
             imported_names: HashSet::new(),
             path: &context.path,
             own_types: HashSet::new(),
