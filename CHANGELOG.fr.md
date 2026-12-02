@@ -6,6 +6,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 ## Non publié
 
+Rien encore.
+
+## 0.3.0 — 2 décembre 2026
+
+La version suit désormais la feuille de route ([décision 0063](docs/fr/decisions/0063-versions.md)) : phases 1, 2 et 4 faites, donc 0.3. Tout ce qui a changé depuis la 0.0.1 est dans cette entrée. Ni étiquetée ni publiée : l’une et l’autre reviennent au propriétaire.
+
 ### Licence
 
 - **Peras est sous `MIT OR Apache-2.0`** ([décision 0060](docs/fr/decisions/0060-a-permissive-licence.md)), au choix de qui l’utilise, comme Rust, à la place de l’AGPL avec exception de runtime de la décision 0006 : le langage, son compilateur, son runtime et ses plugins de build s’utilisent dans tout produit, en gardant la notice. Les outils qui étudient une application restent propriétaires.

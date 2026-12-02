@@ -113,7 +113,7 @@ What the spec calls rasterization ([spec](../spec.md#rasterization)).
 
 An outside review of the project, in November 2026, advised against using it in production yet. Its facts that hold, checked in this repository, are kept here; each is work for the phases above, not a verdict on where the language is going. The published research on adopting a new language, which bears on several of them, is in [the research behind Peras](../research.md#adoption-and-its-risks).
 
-- **Version 0.0.1, no stability promise**: until 1.0, any version may break the language. A written policy, saying what may change and how a change is announced, comes before any outside user.
+- **Version 0.3.0, no stability promise yet**: its middle number is the count of this page's phases that are done ([decision 0063](../decisions/0063-versions.md)), and only that number may break a program; a change that breaks one is announced in the changelog. A policy saying what may change between two such versions comes before any outside user.
 - **Half of the design was missing**: `.apeiron` modules compile to JavaScript and call owned modules ([managed modules](../guide/managed.md)), with a typed part of the browser ([browser reference](browser.md), [decision 0009](../decisions/0009-browser-and-resources.md)); the standard library is built into the compiler, and `std/` holds only its README.
 - **One maintainer**: the project depends on one person, helped by an AI assistant; it has no community yet.
 - **No libraries of its own**: the plan is to use those of npm, not to rewrite them; a managed module calls them through `extern` blocks, each declared by hand ([decision 0010](../decisions/0010-calling-javascript.md)).

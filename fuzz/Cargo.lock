@@ -248,7 +248,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "perasc-check"
-version = "0.0.1"
+version = "0.3.0"
 dependencies = [
  "perasc-diag",
  "perasc-syntax",
@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "perasc-codegen-js"
-version = "0.0.1"
+version = "0.3.0"
 dependencies = [
  "perasc-check",
  "perasc-diag",
@@ -265,14 +265,14 @@ dependencies = [
 
 [[package]]
 name = "perasc-codegen-rs"
-version = "0.0.1"
+version = "0.3.0"
 dependencies = [
  "perasc-ir",
 ]
 
 [[package]]
 name = "perasc-codegen-wasm"
-version = "0.0.1"
+version = "0.3.0"
 dependencies = [
  "perasc-ir",
  "wasm-encoder",
@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "perasc-diag"
-version = "0.0.1"
+version = "0.3.0"
 dependencies = [
  "fluent-bundle",
  "serde",
@@ -291,7 +291,7 @@ dependencies = [
 
 [[package]]
 name = "perasc-driver"
-version = "0.0.1"
+version = "0.3.0"
 dependencies = [
  "perasc-check",
  "perasc-codegen-js",
@@ -317,7 +317,7 @@ dependencies = [
 
 [[package]]
 name = "perasc-ir"
-version = "0.0.1"
+version = "0.3.0"
 dependencies = [
  "perasc-check",
  "perasc-diag",
@@ -326,7 +326,7 @@ dependencies = [
 
 [[package]]
 name = "perasc-runtime"
-version = "0.0.1"
+version = "0.3.0"
 dependencies = [
  "wasm-encoder",
  "wasmparser",
@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "perasc-syntax"
-version = "0.0.1"
+version = "0.3.0"
 dependencies = [
  "logos",
  "perasc-diag",

@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.3.0 — 2026-12-02
+
+The version follows the roadmap from now on ([decision 0063](docs/en/decisions/0063-versions.md)): phases 1, 2 and 4 done, so 0.3. Everything since 0.0.1 is in this entry. Not tagged nor published: both are the owner's.
+
 ### Licence
 
 - **Peras is under `MIT OR Apache-2.0`** ([decision 0060](docs/en/decisions/0060-a-permissive-licence.md)), at the user's choice, as Rust is, in place of the AGPL with a runtime exception of decision 0006: the language, its compiler, runtime and build plugins can be used in any product, keeping the notice. The tools that study an application stay proprietary.
