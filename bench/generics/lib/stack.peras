@@ -1,0 +1,24 @@
+// Decision 0059, step (b), b1: a generic stack in a file of its own, made
+// again for each type the files importing it use.
+export struct Stack<T> {
+  items: Array<T>;
+}
+
+impl<T> Stack<T> {
+  fn empty(): Stack<T> {
+    let items: Array<T> = [];
+    return Stack(items);
+  }
+
+  fn push(inout self, x: sink T) {
+    self.items.push(x);
+  }
+
+  fn last(inout self, d: sink T): T {
+    return self.items.pop().unwrapOr(d);
+  }
+
+  fn size(self): i32 {
+    return self.items.length;
+  }
+}

@@ -1702,6 +1702,17 @@ pub struct Threads {
     pub module_flag: usize,
 }
 
+/// Decision 0058: in a module worker, the messages that arrive before the
+/// module is loaded, held by a listener added first, which stops them.
+const WORKER_HOLD: &str = "const $held = typeof WorkerGlobalScope === \"function\" && globalThis instanceof WorkerGlobalScope ? [] : null;\n\
+const $hold = (e) => { $held.push(e); e.stopImmediatePropagation(); };\n\
+if ($held) addEventListener(\"message\", $hold);\n";
+
+/// Decision 0058: the messages held given back, in their order, once the
+/// module that imports this one has run and added its listeners; those that
+/// arrive until then are held too, so that the order is kept.
+const WORKER_REPLAY: &str = "if ($held) setTimeout(() => { removeEventListener(\"message\", $hold); for (const e of $held) dispatchEvent(new MessageEvent(\"message\", { data: e.data, origin: e.origin, lastEventId: e.lastEventId, source: e.source, ports: [...e.ports] })); });\n";
+
 /// The smallest module that uses WebAssembly SIMD, `v128.const` in a
 /// function: an engine that validates it has SIMD.
 const SIMD_PROBE: &str = "0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,22,1,20,0,253,12,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,11";
@@ -1749,6 +1760,10 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
     } else {
         "response.headers.get(\"content-type\")?.startsWith(\"application/wasm\")"
     };
+    // Decision 0058: in a module worker, the messages that arrive while the
+    // module loads held, at the end of the imports, which a page built by
+    // `vite-plugin-peras` keeps too.
+    js.push_str(WORKER_HOLD);
     let read_file = patched("await (await import(\"node:fs/promises\")).readFile($url)");
     let downloaded = patched("await response.arrayBuffer()");
     let _ = write!(
@@ -1767,7 +1782,7 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
          }};\n\
          const {{ instance: $instance }} = await $load();\n\
          {EXPORTS_MARKER}\n\
-         const $wasm = $instance.exports;\n"
+         const $wasm = $instance.exports;\n",
     );
     if heap && runtime.is_some_and(|r| r.linked && r.threads.is_none()) {
         js.push_str(&linked_runtime(module));
@@ -1802,6 +1817,9 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
         let helpers = used_helpers(HEAP_HELPERS, &js);
         js = js.replacen(HELPERS_MARKER, &helpers, 1);
     }
+    // Decision 0058: the messages held given back, at the end of the
+    // exports, which a page built by `vite-plugin-peras` keeps too.
+    js.push_str(WORKER_REPLAY);
     js
 }
 

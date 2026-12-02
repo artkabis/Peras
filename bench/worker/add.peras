@@ -1,0 +1,5 @@
+// Decision 0058: the module a worker imports, the smallest there is, so
+// that what is measured is the loader and the messages, not the work.
+export fn add(a: i32, b: i32): i32 {
+  return a + b;
+}

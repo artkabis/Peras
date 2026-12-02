@@ -208,6 +208,9 @@ pub struct GraphUnit {
     pub analysis: perasc_check::Analysis,
     /// The unit each of its imports names, by the path the import writes.
     pub imports: std::collections::HashMap<String, usize>,
+    /// What it was checked against, so that it can be checked again with
+    /// the instances the files importing it ask (decision 0059, step (b)).
+    pub context: perasc_check::Context,
 }
 
 /// The owned files a build reaches from its root, each checked: the files
@@ -244,7 +247,52 @@ pub fn owned_graph(path: &Path, source: &str) -> Result<Graph, ToolError> {
             .unwrap_or_default(),
     };
     walk.visit(path, source.to_owned())?;
-    Ok(Graph { units: walk.units })
+    let mut units = walk.units;
+    instances_asked(&mut units)?;
+    Ok(Graph { units })
+}
+
+/// Decision 0059, step (b), b1: each file checked again with the instances
+/// of its generic types' methods that the files importing it ask, from the
+/// root back to the first file, since a file only asks of those checked
+/// before it; one asked checks the files it imports in turn. Its exports
+/// stay what they were, so the files importing it need no second check.
+///
+/// # Errors
+///
+/// A file whose second check fails, as [`ToolError::InFile`].
+fn instances_asked(units: &mut [GraphUnit]) -> Result<(), ToolError> {
+    let mut asked: Vec<Vec<perasc_check::Request>> = vec![Vec::new(); units.len()];
+    for i in (0..units.len()).rev() {
+        let mut wanted = asked.get_mut(i).map(std::mem::take).unwrap_or_default();
+        if let Some(unit) = units.get_mut(i)
+            && !wanted.is_empty()
+        {
+            wanted.sort_by_key(|(t, m, a)| format!("{t}.{m}{a:?}"));
+            wanted.dedup();
+            let analysis = perasc_check::analyze_with_requests(
+                &unit.ast,
+                &unit.source,
+                &unit.context,
+                &wanted,
+            );
+            if !analysis.diagnostics.is_empty() {
+                return Err(ToolError::InFile {
+                    path: unit.path.clone(),
+                    source: unit.source.clone(),
+                    checked: Checked::capped(analysis.diagnostics),
+                });
+            }
+            unit.analysis = analysis;
+        }
+        let Some(unit) = units.get(i) else { continue };
+        for (from, request) in &unit.analysis.requests {
+            if let Some(list) = unit.imports.get(from).and_then(|&j| asked.get_mut(j)) {
+                list.push(request.clone());
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The path, resolved, so that a file reached by two paths is one.
@@ -346,6 +394,7 @@ impl Walk {
             ast: parsed.ast,
             analysis,
             imports,
+            context,
         });
         Ok(index)
     }

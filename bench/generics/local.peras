@@ -1,0 +1,38 @@
+// Decision 0059, step (b), b2: the stack of lib/stack.peras with a structure
+// and an enumeration of this file; scripts/bench-generics.mjs --program local
+// times it against the same program in one file.
+import { Stack } from "./lib/stack.peras";
+
+struct Point {
+  x: i32;
+  name: String;
+}
+
+enum Mark {
+  Empty,
+  At(Point),
+}
+
+export fn run(n: i32): i32 {
+  let s: Stack<Point> = Stack.empty();
+  let m: Stack<Mark> = Stack.empty();
+  for (let i = 0; i < n; i++) {
+    s.push(Point(i, `p${i % 10}`));
+    if (i % 4 == 0) {
+      m.push(Mark.At(Point(i % 7, "")));
+    } else if (i % 4 == 1) {
+      m.push(Mark.Empty);
+    }
+  }
+  let sum = 0;
+  while (s.size() > 0) {
+    const p = s.last(Point(0, ""));
+    sum = (sum + p.x + p.name.length) % 1000003;
+  }
+  while (m.size() > 0) {
+    const k = m.last(Mark.Empty);
+    const v = match (k) { Mark.At(p) => p.x, Mark.Empty => 1 };
+    sum = (sum + v) % 1000003;
+  }
+  return sum;
+}

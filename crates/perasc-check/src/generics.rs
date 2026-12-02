@@ -46,6 +46,14 @@ pub(crate) struct GenericParam {
 }
 
 impl GenericParam {
+    /// Whether it has no constraint at all: no bound such as `Numeric`, no
+    /// interface, none unknown (decision 0059, step (b), b1).
+    pub(crate) fn unconstrained(&self) -> bool {
+        self.bounds.is_empty() && self.interfaces.is_empty() && !self.unknown
+    }
+}
+
+impl GenericParam {
     /// Whether every type it stands for meets `bound`.
     pub fn meets(&self, bound: Bound) -> bool {
         self.unknown || self.bounds.iter().any(|b| b.implies(bound))
@@ -628,6 +636,7 @@ impl Checker<'_> {
             .map(|f| (f, Vec::new()))
             .collect();
         queue.reverse();
+        self.seed_requests(&mut instances, &mut seen, &mut queue);
         while let Some((f, args)) = queue.pop() {
             if !args.is_empty() {
                 // Its types, so that every instance of a structure or an
@@ -681,6 +690,252 @@ impl Checker<'_> {
             }
         }
         (instances, targets)
+    }
+
+    /// The instances the modules that import this one ask, made as if this
+    /// module called them, each type argument taken in from its description
+    /// (decision 0059, step (b)).
+    fn seed_requests(
+        &mut self,
+        instances: &mut Vec<(FnId, Vec<Ty>)>,
+        seen: &mut HashSet<(FnId, Vec<Ty>)>,
+        queue: &mut Vec<(usize, Vec<Ty>)>,
+    ) {
+        for request in self.requests.clone() {
+            let (owner, method, portable) = &request;
+            let Some(key) = self.template_key(owner) else {
+                continue;
+            };
+            let Some(&id) = self.methods.get(&(key, method.clone())) else {
+                continue;
+            };
+            let args: Option<Vec<Ty>> = portable.iter().map(|p| self.taken_from(p)).collect();
+            let Some(args) = args else {
+                continue;
+            };
+            self.answers.insert(request.clone(), args.clone());
+            let request = (id, args);
+            if seen.insert(request.clone()) {
+                instances.push(request.clone());
+                queue.insert(0, (request.0.0, request.1));
+            }
+        }
+    }
+
+    /// A type as this module describes it to another (decision 0059, step
+    /// (b), b2): `None` for one that cannot cross, a function, a value of
+    /// the browser or of JavaScript, a type parameter.
+    pub(crate) fn portable(
+        &self,
+        ty: &Ty,
+        inside: &mut Vec<(bool, usize)>,
+    ) -> Option<crate::Portable> {
+        use crate::Portable as P;
+        let boxed = |this: &Self, t: &Ty, inside: &mut Vec<(bool, usize)>| {
+            this.portable(t, inside).map(Box::new)
+        };
+        Some(match ty {
+            Ty::Int(i) => P::Int(*i),
+            Ty::Float(f) => P::Float(*f),
+            Ty::IntLit => P::Int(crate::ty::IntTy::I32),
+            Ty::FloatLit => P::Float(crate::ty::FloatTy::F64),
+            Ty::Bool => P::Bool,
+            Ty::String => P::String,
+            Ty::Void => P::Void,
+            Ty::Array(t) => P::Array(boxed(self, t, inside)?),
+            Ty::Option(t) => P::Option(boxed(self, t, inside)?),
+            Ty::Set(t) => P::Set(boxed(self, t, inside)?),
+            Ty::Map(a, b) => P::Map(boxed(self, a, inside)?, boxed(self, b, inside)?),
+            Ty::Result(a, b) => P::Result(boxed(self, a, inside)?, boxed(self, b, inside)?),
+            Ty::Struct(id, _) => {
+                let def = self.structs.get(id.0)?;
+                let home = self
+                    .homes
+                    .get(&(false, id.0))
+                    .cloned()
+                    .unwrap_or_else(|| self.path.to_owned());
+                if inside.contains(&(false, id.0)) {
+                    return Some(P::Struct(home, def.name.clone(), None));
+                }
+                inside.push((false, id.0));
+                let fields: Option<Vec<(String, crate::Portable)>> = def
+                    .fields
+                    .iter()
+                    .map(|(n, t)| Some((n.clone(), self.portable(t, inside)?)))
+                    .collect();
+                inside.pop();
+                P::Struct(home, def.name.clone(), Some(fields?))
+            }
+            Ty::Enum(id, _) => {
+                let def = self.enums.get(id.0)?;
+                let home = self
+                    .homes
+                    .get(&(true, id.0))
+                    .cloned()
+                    .unwrap_or_else(|| self.path.to_owned());
+                if inside.contains(&(true, id.0)) {
+                    return Some(P::Enum(home, def.name.clone(), None));
+                }
+                inside.push((true, id.0));
+                let variants: Option<Vec<(String, Vec<crate::Portable>)>> = def
+                    .variants
+                    .iter()
+                    .map(|(n, ts)| {
+                        let ts: Option<Vec<crate::Portable>> =
+                            ts.iter().map(|t| self.portable(t, inside)).collect();
+                        Some((n.clone(), ts?))
+                    })
+                    .collect();
+                inside.pop();
+                P::Enum(home, def.name.clone(), Some(variants?))
+            }
+            _ => return None,
+        })
+    }
+
+    /// A type another module described, as this module writes it: its own
+    /// when it declares it, a copy of its fields otherwise, taken in once
+    /// under the file that declares it (decision 0059, step (b), b2).
+    pub(crate) fn taken_from(&mut self, p: &crate::Portable) -> Option<Ty> {
+        use crate::Portable as P;
+        Some(match p {
+            P::Int(i) => Ty::Int(*i),
+            P::Float(f) => Ty::Float(*f),
+            P::Bool => Ty::Bool,
+            P::String => Ty::String,
+            P::Void => Ty::Void,
+            P::Array(t) => Ty::Array(Box::new(self.taken_from(t)?)),
+            P::Option(t) => Ty::Option(Box::new(self.taken_from(t)?)),
+            P::Set(t) => Ty::Set(Box::new(self.taken_from(t)?)),
+            P::Map(a, b) => Ty::Map(Box::new(self.taken_from(a)?), Box::new(self.taken_from(b)?)),
+            P::Result(a, b) => {
+                Ty::Result(Box::new(self.taken_from(a)?), Box::new(self.taken_from(b)?))
+            }
+            P::Struct(home, name, fields) => {
+                if *home == self.path
+                    && let Some(i) = self
+                        .structs
+                        .iter()
+                        .position(|d| d.name == *name && d.generics.is_empty())
+                {
+                    return Some(Ty::Struct(StructId(i), name.clone()));
+                }
+                let key = (home.clone(), false, name.clone());
+                if let Some(&id) = self.imported_types.get(&key) {
+                    return Some(Ty::Struct(StructId(id), name.clone()));
+                }
+                let fields = fields.as_ref()?;
+                let id = self.structs.len();
+                self.structs.push(crate::StructDef {
+                    name: name.clone(),
+                    fields: Vec::new(),
+                    generics: Vec::new(),
+                    origin: None,
+                    span: Span::new(0, 0),
+                });
+                self.imported_types.insert(key, id);
+                self.homes.insert((false, id), home.clone());
+                let taken: Option<Vec<(String, Ty)>> = fields
+                    .iter()
+                    .map(|(n, t)| Some((n.clone(), self.taken_from(t)?)))
+                    .collect();
+                if let Some(def) = self.structs.get_mut(id) {
+                    def.fields = taken?;
+                }
+                Ty::Struct(StructId(id), name.clone())
+            }
+            P::Enum(home, name, variants) => {
+                if *home == self.path
+                    && let Some(i) = self
+                        .enums
+                        .iter()
+                        .position(|d| d.name == *name && d.generics.is_empty())
+                {
+                    return Some(Ty::Enum(EnumId(i), name.clone()));
+                }
+                let key = (home.clone(), true, name.clone());
+                if let Some(&id) = self.imported_types.get(&key) {
+                    return Some(Ty::Enum(EnumId(id), name.clone()));
+                }
+                let variants = variants.as_ref()?;
+                let id = self.enums.len();
+                self.enums.push(crate::EnumDef {
+                    name: name.clone(),
+                    variants: Vec::new(),
+                    generics: Vec::new(),
+                    origin: None,
+                    span: Span::new(0, 0),
+                });
+                self.imported_types.insert(key, id);
+                self.homes.insert((true, id), home.clone());
+                let taken: Option<Vec<(String, Vec<Ty>)>> = variants
+                    .iter()
+                    .map(|(n, ts)| {
+                        let ts: Option<Vec<Ty>> = ts.iter().map(|t| self.taken_from(t)).collect();
+                        Some((n.clone(), ts?))
+                    })
+                    .collect();
+                if let Some(def) = self.enums.get_mut(id) {
+                    def.variants = taken?;
+                }
+                Ty::Enum(EnumId(id), name.clone())
+            }
+        })
+    }
+
+    /// The methods of the generic structure or enumeration `name` of this
+    /// module, by the key they are kept under.
+    fn template_key(&self, name: &str) -> Option<crate::methods::TypeKey> {
+        let generic = |g: &[GenericParam]| !g.is_empty();
+        self.structs
+            .iter()
+            .position(|d| d.name == name && d.origin.is_none() && generic(&d.generics))
+            .map(|i| crate::methods::TypeKey::Struct(crate::ty::StructId(i)))
+            .or_else(|| {
+                self.enums
+                    .iter()
+                    .position(|d| d.name == name && d.origin.is_none() && generic(&d.generics))
+                    .map(|i| crate::methods::TypeKey::Enum(crate::ty::EnumId(i)))
+            })
+    }
+
+    /// The instances this module asks of the modules it imports: each one of
+    /// an imported generic type's method, its type arguments described by
+    /// what they are (decision 0059, step (b)); one that cannot cross, a
+    /// function or a value of the browser or of JavaScript, is `E0244`.
+    pub(crate) fn requests_of(
+        &mut self,
+        instances: &[(FnId, Vec<Ty>)],
+    ) -> Vec<(String, crate::Request)> {
+        let mut out = Vec::new();
+        for (id, args) in instances {
+            let Some((from, owner, method)) = self.imported_methods.get(id).cloned() else {
+                continue;
+            };
+            let args: Vec<Ty> = args.iter().cloned().map(Ty::defaulted).collect();
+            let portable: Option<Vec<crate::Portable>> = args
+                .iter()
+                .map(|t| self.portable(t, &mut Vec::new()))
+                .collect();
+            if let Some(portable) = portable {
+                let request = (owner, method, portable);
+                self.request_of.insert((*id, args), request.clone());
+                out.push((from, request));
+                continue;
+            }
+            let at = self
+                .method_calls
+                .iter()
+                .filter(|(_, t)| matches!(t, crate::methods::Target::Fn { id: f, .. } if f == id))
+                .map(|(e, _)| self.ast.expr(*e).span)
+                .min_by_key(|s| s.start)
+                .unwrap_or(Span::new(0, 0));
+            let name = format!("{owner}.{method}");
+            if self.endless_reported.insert(at.start) {
+                self.report(errors::import(at, "argument", &name));
+            }
+        }
+        out
     }
 
     /// The method of a concrete type an interface's method reaches, with the

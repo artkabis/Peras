@@ -1,0 +1,59 @@
+// Decision 0059, step (a): framebuffer-f3.peras written with methods, which
+// a scene in another file calls once the structure is imported. The same
+// pixels, the same rounding of a channel (decision 0047, f3).
+
+export struct Rgba8 {
+  r: u8;
+  g: u8;
+  b: u8;
+  a: u8;
+}
+
+impl Rgba8 {
+  // A colour from four numbers, each clamped and rounded as `channel`.
+  fn of(r: f64, g: f64, b: f64, a: f64): Rgba8 {
+    return Rgba8(channel(r), channel(g), channel(b), channel(a));
+  }
+
+  fn word(self): u32 {
+    return self.r.toU32() | (self.g.toU32() << 8) | (self.b.toU32() << 16) | (self.a.toU32() << 24);
+  }
+}
+
+export struct Framebuffer {
+  width: i32;
+  height: i32;
+  pixels: Array<u32>;
+}
+
+impl Framebuffer {
+  fn new(width: i32, height: i32): Framebuffer {
+    let pixels: Array<u32> = [];
+    for (let i = 0; i < width * height; i++) {
+      pixels.push(0);
+    }
+    return Framebuffer(width, height, pixels);
+  }
+
+  fn setPixel(inout self, x: i32, y: i32, c: Rgba8): void {
+    self.pixels[y * self.width + x] = c.word();
+  }
+
+  fn clear(inout self, c: Rgba8): void {
+    const w = c.word();
+    for (let i = 0; i < self.pixels.length; i++) {
+      self.pixels[i] = w;
+    }
+  }
+
+  // The byte `i` of the frame, in a canvas's order.
+  fn byteAt(self, i: i32): u8 {
+    return ((self.pixels[i / 4] >> ((i % 4) * 8).toU32()) & 255).toU8();
+  }
+}
+
+// A channel as a `Uint8ClampedArray` stores it: clamped to 0 to 255, rounded
+// to the nearest, a half to the even, one instruction (`roundEven`, f3).
+fn channel(v: f64): u8 {
+  return v.clamp(0.0, 255.0).roundEven().toU8();
+}

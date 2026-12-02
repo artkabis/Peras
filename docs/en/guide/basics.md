@@ -65,6 +65,7 @@ export fn next(): i32 {
 - It holds numbers and booleans, or structures, enumerations and options of them. One holding a string, an array, a map or a set is checked but not compiled yet ([E0900](../errors/E0900.md)), nor one passed `inout`.
 - A `parallel for` cannot read or write one: each thread has its own copy ([E0241](../errors/E0241.md)).
 - Two pages, or two workers, each load their own instance of the module, so each has its own values. A managed module's `let` is a JavaScript `let`.
+- A module imported in a module worker, even with a static `import`, gets every message the page posts to the worker while it loads, in order: its loader holds them and gives them to the worker's listeners once they are added ([decision 0058](../decisions/0058-a-module-in-a-worker.md)).
 
 ## Numbers
 

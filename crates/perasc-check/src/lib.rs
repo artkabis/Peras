@@ -93,6 +93,20 @@ pub struct Analysis {
     pub dyn_targets: HashMap<(ExprId, Vec<Ty>), (FnId, Vec<Ty>)>,
     /// The module's exported functions, as another module imports them.
     pub exports: Vec<ImportedFn>,
+    /// The methods it took in with an imported type, by the function the
+    /// checker gives each: the import it came through, as written, and its
+    /// type's name and its own (decision 0059, step (a)).
+    pub imported_methods: HashMap<FnId, (String, String, String)>,
+    /// The instances it asks of the modules it imports, of their generic
+    /// types' methods: the import, as written, and the request (decision
+    /// 0059, step (b)).
+    pub requests: Vec<(String, Request)>,
+    /// The request each of its instances of an imported method is, by the
+    /// instance (decision 0059, step (b), b2).
+    pub request_of: HashMap<(FnId, Vec<Ty>), Request>,
+    /// The type arguments, as this module writes them, of each instance the
+    /// modules importing it asked (decision 0059, step (b), b2).
+    pub answers: HashMap<Request, Vec<Ty>>,
     /// Its structures and enumerations, as another module imports them
     /// (decision 0021).
     pub exported_types: ExportedTypes,
@@ -281,6 +295,92 @@ pub struct ExportedTypes {
     /// The names it exports that cannot be imported yet: generic functions,
     /// structures and enumerations (decision 0022, until its step 3b).
     pub pending: Vec<String>,
+    /// The methods of its structures and enumerations, its own and those it
+    /// took in, which an import of the type takes in with it (decision 0059,
+    /// steps (a) and (b)).
+    pub methods: Vec<ExportedMethod>,
+    /// Its generic structures and enumerations whose type parameters have
+    /// no constraint, its own and those it took in, which another module
+    /// makes again for its types (decision 0059, step (b), b1).
+    pub templates: Vec<ExportedTemplate>,
+    /// For each of [`Self::structs`], the generic structure it is made from
+    /// and the type arguments, as indices there.
+    pub struct_origins: Vec<Option<(usize, Vec<Ty>)>>,
+    /// For each of [`Self::enums`], the generic enumeration it is made from.
+    pub enum_origins: Vec<Option<(usize, Vec<Ty>)>>,
+}
+
+/// A generic structure or enumeration of an owned module, as another module
+/// imports it (decision 0059, step (b), b1).
+#[derive(Debug, Clone)]
+pub struct ExportedTemplate {
+    /// Whether it is an enumeration.
+    pub enumeration: bool,
+    /// Its index in [`ExportedTypes::structs`] or `enums`.
+    pub at: usize,
+    /// Its type parameters' names, in order.
+    pub params: Vec<String>,
+    /// Whether an `import` may name it: `export`ed, and its module's own.
+    pub exported: bool,
+}
+
+/// An instance a module asks of a module it imports, of a method of a
+/// generic type: the type's name, the method's, and the type arguments,
+/// each described by what it is (decision 0059, step (b)).
+pub type Request = (String, String, Vec<Portable>);
+
+/// A type as one module describes it to another: by what it is, not by its
+/// index in either, so that a structure of the module that asks crosses to
+/// the module that makes the instance as a copy of its fields (decision
+/// 0059, step (b), b2). A structure passes as its scalars, so two copies of
+/// the same fields are one value to both.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Portable {
+    /// A sized integer.
+    Int(ty::IntTy),
+    /// A float.
+    Float(ty::FloatTy),
+    /// `bool`.
+    Bool,
+    /// `String`.
+    String,
+    /// `void`.
+    Void,
+    /// `Array<T>`.
+    Array(Box<Portable>),
+    /// `Option<T>`.
+    Option(Box<Portable>),
+    /// `Set<T>`.
+    Set(Box<Portable>),
+    /// `Map<K, V>`.
+    Map(Box<Portable>, Box<Portable>),
+    /// `Result<T, E>`.
+    Result(Box<Portable>, Box<Portable>),
+    /// A structure: the file that declares it, its name, and its fields;
+    /// `None` for one already described above it, which contains itself.
+    Struct(String, String, Option<Vec<(String, Portable)>>),
+    /// An enumeration: its file, its name, and its variants.
+    Enum(String, String, Option<Vec<(String, Vec<Portable>)>>),
+}
+
+/// A method of a structure or an enumeration of an owned module, as another
+/// module imports it with its type (decision 0059, step (a)).
+#[derive(Debug, Clone)]
+pub struct ExportedMethod {
+    /// Whether its type is an enumeration.
+    pub enumeration: bool,
+    /// Its type's index in [`ExportedTypes::structs`] or `enums`.
+    pub at: usize,
+    /// Its name.
+    pub name: String,
+    /// Whether its first parameter is `self`.
+    pub has_self: bool,
+    /// The type parameters of its `impl`, those of its generic type.
+    pub generics: usize,
+    /// Its parameters' types and conventions, `self` first when it has one.
+    pub params: Vec<(Ty, Convention)>,
+    /// Its result.
+    pub ret: Ty,
 }
 
 /// An exported function of an imported module.
@@ -452,7 +552,9 @@ fn exported_types(checker: &Checker<'_>, ast: &Ast) -> ExportedTypes {
             _ => continue,
         };
         exported.insert(ast.name(name).to_owned());
-        if generic {
+        // A generic type whose parameters have no constraint crosses
+        // (decision 0059, step (b), b1); one with a constraint does not yet.
+        if generic && !unconstrained(checker, ast.name(name)) {
             pending.push(ast.name(name).to_owned());
         }
     }
@@ -498,7 +600,110 @@ fn exported_types(checker: &Checker<'_>, ast: &Ast) -> ExportedTypes {
             })
             .collect(),
         pending,
+        methods: exported_methods(checker),
+        templates: exported_templates(checker, &exported),
+        struct_origins: checker
+            .structs
+            .iter()
+            .map(|d| d.origin.as_ref().map(|(t, a)| (t.0, a.clone())))
+            .collect(),
+        enum_origins: checker
+            .enums
+            .iter()
+            .map(|d| d.origin.as_ref().map(|(t, a)| (t.0, a.clone())))
+            .collect(),
     }
+}
+
+/// Whether the generic structure or enumeration `name` of the module has no
+/// constraint on its type parameters.
+fn unconstrained(checker: &Checker<'_>, name: &str) -> bool {
+    let free = |g: &[GenericParam]| g.iter().all(GenericParam::unconstrained);
+    checker
+        .structs
+        .iter()
+        .filter(|d| d.name == name && d.origin.is_none())
+        .all(|d| free(&d.generics))
+        && checker
+            .enums
+            .iter()
+            .filter(|d| d.name == name && d.origin.is_none())
+            .all(|d| free(&d.generics))
+}
+
+/// The generic structures and enumerations of a module that another can
+/// make again: unconstrained, its own or taken in (decision 0059, step (b),
+/// b1).
+fn exported_templates(checker: &Checker<'_>, exported: &HashSet<String>) -> Vec<ExportedTemplate> {
+    let free = |g: &[GenericParam]| !g.is_empty() && g.iter().all(GenericParam::unconstrained);
+    let structs = checker
+        .structs
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| d.origin.is_none() && free(&d.generics))
+        .map(|(i, d)| ExportedTemplate {
+            enumeration: false,
+            at: i,
+            params: d.generics.iter().map(|p| p.name.clone()).collect(),
+            exported: exported.contains(&d.name) && !checker.homes.contains_key(&(false, i)),
+        });
+    let enums = checker
+        .enums
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| d.origin.is_none() && free(&d.generics))
+        .map(|(i, d)| ExportedTemplate {
+            enumeration: true,
+            at: i,
+            params: d.generics.iter().map(|p| p.name.clone()).collect(),
+            exported: exported.contains(&d.name) && !checker.homes.contains_key(&(true, i)),
+        });
+    structs.chain(enums).collect()
+}
+
+/// The methods of a module's structures and enumerations that are not
+/// generic, as another module imports them with their type (decision 0059,
+/// step (a)).
+fn exported_methods(checker: &Checker<'_>) -> Vec<ExportedMethod> {
+    let mut out: Vec<ExportedMethod> = checker
+        .methods
+        .iter()
+        .filter_map(|((key, name), id)| {
+            let (enumeration, at) = match key {
+                methods::TypeKey::Struct(s) => (false, s.0),
+                methods::TypeKey::Enum(e) => (true, e.0),
+                methods::TypeKey::Opaque(_) => return None,
+            };
+            // A generic type's methods have its type parameters, and no
+            // other (decision 0059, step (b)); another's have none.
+            let generics = if enumeration {
+                checker.enums.get(at).map(|d| d.generics.len())
+            } else {
+                checker.structs.get(at).map(|d| d.generics.len())
+            }?;
+            let f = checker.fns.get(id.0)?;
+            if f.generics.len() != generics {
+                return None;
+            }
+            Some(ExportedMethod {
+                enumeration,
+                at,
+                name: name.clone(),
+                has_self: f.has_self,
+                generics,
+                params: f
+                    .params
+                    .iter()
+                    .cloned()
+                    .zip(f.conventions.iter().copied())
+                    .collect(),
+                ret: f.ret.clone(),
+            })
+        })
+        .collect();
+    // In a fixed order, so that a build is the same each time.
+    out.sort_by(|a, b| (a.enumeration, a.at, &a.name).cmp(&(b.enumeration, b.at, &b.name)));
+    out
 }
 
 /// Every name declared, as code generation reads it.
@@ -527,7 +732,21 @@ fn bound(bindings: &[Binding]) -> Vec<Bound> {
 /// Checks a module in its mode, against the modules it imports.
 #[must_use]
 pub fn analyze_with(ast: &Ast, source: &str, context: &Context) -> Analysis {
+    analyze_with_requests(ast, source, context, &[])
+}
+
+/// [`analyze_with`], making also the instances `requests` names, which the
+/// modules that import this one ask of its generic types' methods (decision
+/// 0059, step (b), b1).
+#[must_use]
+pub fn analyze_with_requests(
+    ast: &Ast,
+    source: &str,
+    context: &Context,
+    requests: &[Request],
+) -> Analysis {
     let mut checker = Checker::new(ast, source, context);
+    checker.requests = requests.to_vec();
     checker.module();
     // Resources need correct types too: each must have exactly one owner.
     if checker.diagnostics.is_empty() && context.managed {
@@ -543,6 +762,7 @@ pub fn analyze_with(ast: &Ast, source: &str, context: &Context) -> Analysis {
     } else {
         (Vec::new(), HashMap::new())
     };
+    let requests = checker.requests_of(&instances);
     let fn_generics = checker.fns.iter().map(|f| f.generics.len()).collect();
     let bindings = bound(&checker.scopes.bindings);
     let exports = checker
@@ -598,6 +818,10 @@ pub fn analyze_with(ast: &Ast, source: &str, context: &Context) -> Analysis {
             .collect(),
         dyn_targets,
         exports,
+        imported_methods: checker.imported_methods,
+        requests,
+        request_of: checker.request_of,
+        answers: checker.answers,
         externs: checker.externs,
         bindings,
         names: checker.resolved,
@@ -706,6 +930,20 @@ struct Checker<'a> {
     /// The file each imported structure and enumeration comes from, by kind
     /// and index here; the others are this file's own.
     homes: HashMap<(bool, usize), String>,
+    /// The methods taken in with imported types (decision 0059, step (a)):
+    /// for each, the import it came through, its type's name and its own.
+    imported_methods: HashMap<FnId, (String, String, String)>,
+    /// The imported types whose methods are taken in once this file's own
+    /// functions are registered, so that those keep the indices of
+    /// [`Ast::functions`]: the module, the type's place there, and its type.
+    methods_to_import: Vec<(usize, (bool, usize), Ty, Span)>,
+    /// The instances the modules that import this one ask of its generic
+    /// types' methods (decision 0059, step (b)).
+    requests: Vec<Request>,
+    /// Each request, with the type arguments it is made with here.
+    answers: HashMap<Request, Vec<Ty>>,
+    /// The request each instance of an imported method is.
+    request_of: HashMap<(FnId, Vec<Ty>), Request>,
     /// This file, as the driver names it.
     path: &'a str,
     /// The names the module declares: structures, enumerations, functions
@@ -856,6 +1094,11 @@ impl<'a> Checker<'a> {
             imports: &context.imports,
             imported_types: HashMap::new(),
             homes: HashMap::new(),
+            imported_methods: HashMap::new(),
+            methods_to_import: Vec::new(),
+            requests: Vec::new(),
+            answers: HashMap::new(),
+            request_of: HashMap::new(),
             imported_names: HashSet::new(),
             path: &context.path,
             own_types: HashSet::new(),
@@ -1097,6 +1340,8 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
+        // Imported types' methods, after this file's own (decision 0059).
+        self.import_pending_methods();
         for item in items {
             if let ItemKind::Impl(decl) = &item.kind {
                 self.check_implementation(decl);
@@ -1485,6 +1730,37 @@ impl<'a> Checker<'a> {
             {
                 continue;
             }
+            // A generic structure or enumeration, made again here for each
+            // type it is used with (decision 0059, step (b), b1); not in a
+            // managed module, which compiles to JavaScript.
+            if let Some(place) = self
+                .exported_template(index, &text)
+                .filter(|_| !self.managed)
+            {
+                if !self.imported_names.insert(text.clone()) {
+                    self.report(errors::import(name.span, "clash", &text));
+                    continue;
+                }
+                if let Some(id) = self.import_template(index, place, name.span) {
+                    let (template, kind, ty) = if place.0 {
+                        (
+                            Template::Enum(EnumId(id)),
+                            Kind::Enum(EnumId(id)),
+                            Ty::Enum(EnumId(id), text.clone()),
+                        )
+                    } else {
+                        (
+                            Template::Struct(StructId(id)),
+                            Kind::Struct(StructId(id)),
+                            Ty::Struct(StructId(id), text.clone()),
+                        )
+                    };
+                    let count = self.template_params(place.0, id);
+                    self.types.insert(text, TypeDef::Generic(template, count));
+                    self.declare(name.symbol, Some(name.span), kind, ty);
+                }
+                continue;
+            }
             let Some((is_enum, at)) = self.exported_type(index, &text) else {
                 continue;
             };
@@ -1520,16 +1796,186 @@ impl<'a> Checker<'a> {
     fn import_ty(&mut self, index: usize, ty: &Ty, at: Span) -> Option<Ty> {
         let inner = |this: &mut Self, t: &Ty| this.import_ty(index, t, at).map(Box::new);
         Some(match ty {
-            Ty::Int(_) | Ty::Float(_) | Ty::Bool | Ty::String | Ty::Void => ty.clone(),
+            // A type parameter, of a generic type's method or field, too.
+            Ty::Int(_) | Ty::Float(_) | Ty::Bool | Ty::String | Ty::Void | Ty::Param(..) => {
+                ty.clone()
+            }
             Ty::Array(t) => Ty::Array(inner(self, t)?),
             Ty::Option(t) => Ty::Option(inner(self, t)?),
             Ty::Set(t) => Ty::Set(inner(self, t)?),
             Ty::Map(a, b) => Ty::Map(inner(self, a)?, inner(self, b)?),
             Ty::Result(a, b) => Ty::Result(inner(self, a)?, inner(self, b)?),
-            Ty::Struct(id, _) => self.import_struct(index, id.0, at)?,
-            Ty::Enum(id, _) => self.import_enum(index, id.0, at)?,
+            Ty::Struct(id, _) => {
+                let origin = self
+                    .imports
+                    .get(index)
+                    .and_then(|m| m.types.struct_origins.get(id.0).cloned().flatten());
+                match origin {
+                    // An instance of a generic structure: made here from the
+                    // template, with these arguments (decision 0059, b1).
+                    Some((template, args)) => {
+                        let template = self.import_template(index, (false, template), at)?;
+                        let args: Option<Vec<Ty>> =
+                            args.iter().map(|a| self.import_ty(index, a, at)).collect();
+                        self.struct_instance(StructId(template), args?)
+                    }
+                    None => self.import_struct(index, id.0, at)?,
+                }
+            }
+            Ty::Enum(id, _) => {
+                let origin = self
+                    .imports
+                    .get(index)
+                    .and_then(|m| m.types.enum_origins.get(id.0).cloned().flatten());
+                match origin {
+                    Some((template, args)) => {
+                        let template = self.import_template(index, (true, template), at)?;
+                        let args: Option<Vec<Ty>> =
+                            args.iter().map(|a| self.import_ty(index, a, at)).collect();
+                        self.enum_instance(EnumId(template), args?)
+                    }
+                    None => self.import_enum(index, id.0, at)?,
+                }
+            }
             _ => return None,
         })
+    }
+
+    /// The generic structure or enumeration `name` imported module `index`
+    /// lets an `import` name: whether it is an enumeration, and its index
+    /// there (decision 0059, step (b), b1).
+    fn exported_template(&self, index: usize, name: &str) -> Option<(bool, usize)> {
+        let types = &self.imports.get(index)?.types;
+        types
+            .templates
+            .iter()
+            .find(|t| {
+                t.exported
+                    && if t.enumeration {
+                        types.enums.get(t.at).is_some_and(|e| e.0 == name)
+                    } else {
+                        types.structs.get(t.at).is_some_and(|s| s.0 == name)
+                    }
+            })
+            .map(|t| (t.enumeration, t.at))
+    }
+
+    /// The count of type parameters of the generic structure or enumeration
+    /// `id` here.
+    fn template_params(&self, enumeration: bool, id: usize) -> usize {
+        if enumeration {
+            self.enums.get(id).map_or(0, |e| e.generics.len())
+        } else {
+            self.structs.get(id).map_or(0, |s| s.generics.len())
+        }
+    }
+
+    /// The generic structure or enumeration at `(enumeration, at)` in
+    /// imported module `index`, taken in once as a template of this module,
+    /// its fields or variants written with its type parameters, its methods
+    /// taken in after this module's own functions (decision 0059, step (b),
+    /// b1); its index here.
+    fn import_template(
+        &mut self,
+        index: usize,
+        (enumeration, at): (bool, usize),
+        span: Span,
+    ) -> Option<usize> {
+        let module = self.imports.get(index)?;
+        let template = module
+            .types
+            .templates
+            .iter()
+            .find(|t| t.enumeration == enumeration && t.at == at)?
+            .clone();
+        let (name, home) = if enumeration {
+            let e = module.types.enums.get(at)?;
+            (e.0.clone(), e.3.clone())
+        } else {
+            let s = module.types.structs.get(at)?;
+            (s.0.clone(), s.3.clone())
+        };
+        let home = Self::home_of(index, home);
+        let key = (home.clone(), enumeration, name.clone());
+        if let Some(&id) = self.imported_types.get(&key) {
+            return Some(id);
+        }
+        if self.own_types.contains(&name) {
+            self.report(errors::import(span, "clash", &name));
+            return None;
+        }
+        let generics: Vec<GenericParam> = template
+            .params
+            .iter()
+            .map(|p| GenericParam {
+                name: p.clone(),
+                span,
+                bounds: Vec::new(),
+                interfaces: Vec::new(),
+                unknown: false,
+                insert_at: span.end,
+            })
+            .collect();
+        let params: Vec<Ty> = template
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, p)| Ty::Param(u32::try_from(i).unwrap_or(u32::MAX), p.clone()))
+            .collect();
+        let id = if enumeration {
+            let id = self.enums.len();
+            self.enums.push(EnumDef {
+                name: name.clone(),
+                variants: Vec::new(),
+                generics,
+                origin: None,
+                span,
+            });
+            id
+        } else {
+            let id = self.structs.len();
+            self.structs.push(StructDef {
+                name: name.clone(),
+                fields: Vec::new(),
+                generics,
+                origin: None,
+                span,
+            });
+            id
+        };
+        self.imported_types.insert(key, id);
+        self.homes.insert((enumeration, id), home);
+        let module = self.imports.get(index)?;
+        if enumeration {
+            let variants = module.types.enums.get(at)?.1.clone();
+            let mut taken = Vec::with_capacity(variants.len());
+            for (variant, fields) in &variants {
+                let fields: Option<Vec<Ty>> = fields
+                    .iter()
+                    .map(|t| self.import_ty(index, t, span))
+                    .collect();
+                taken.push((variant.clone(), fields?));
+            }
+            if let Some(def) = self.enums.get_mut(id) {
+                def.variants = taken;
+            }
+            let owner = self.enum_instance(EnumId(id), params);
+            self.methods_to_import
+                .push((index, (true, at), owner, span));
+        } else {
+            let fields = module.types.structs.get(at)?.1.clone();
+            let mut taken = Vec::with_capacity(fields.len());
+            for (field, ty) in &fields {
+                taken.push((field.clone(), self.import_ty(index, ty, span)?));
+            }
+            if let Some(def) = self.structs.get_mut(id) {
+                def.fields = taken;
+            }
+            let owner = self.struct_instance(StructId(id), params);
+            self.methods_to_import
+                .push((index, (false, at), owner, span));
+        }
+        Some(id)
     }
 
     /// The file a type of imported module `index` comes from: the one it
@@ -1572,7 +2018,92 @@ impl<'a> Checker<'a> {
         if let Some(def) = self.structs.get_mut(id) {
             def.fields = taken;
         }
-        Some(Ty::Struct(StructId(id), name))
+        let ty = Ty::Struct(StructId(id), name);
+        self.methods_to_import
+            .push((index, (false, at), ty.clone(), span));
+        Some(ty)
+    }
+
+    /// Decision 0059, step (a): the methods of every type taken in since
+    /// the last call, taken in with it.
+    fn import_pending_methods(&mut self) {
+        while let Some((index, place, owner, span)) = self.methods_to_import.pop() {
+            self.import_methods(index, place, &owner, span);
+        }
+    }
+
+    /// Decision 0059, step (a): the methods of imported type `owner`, at
+    /// `(enumeration, at)` in module `index`, taken in with it, as methods of
+    /// its type here. A managed module takes none: they are compiled into the
+    /// owned module, not exported to JavaScript. One whose types do not
+    /// cross is left out, as a function would be.
+    fn import_methods(
+        &mut self,
+        index: usize,
+        (enumeration, at): (bool, usize),
+        owner: &Ty,
+        span: Span,
+    ) {
+        if self.managed {
+            return;
+        }
+        let Some(module) = self.imports.get(index) else {
+            return;
+        };
+        let from = module.from.clone();
+        let methods: Vec<ExportedMethod> = module
+            .types
+            .methods
+            .iter()
+            .filter(|m| m.enumeration == enumeration && m.at == at)
+            .cloned()
+            .collect();
+        let Some(key) = self.type_key(owner) else {
+            return;
+        };
+        // The type's own name, a generic one's without its arguments, and its
+        // type parameters, which its methods have (decision 0059, step (b)).
+        let (type_name, generics) = match key {
+            methods::TypeKey::Struct(t) => self
+                .structs
+                .get(t.0)
+                .map(|d| (d.name.clone(), d.generics.clone())),
+            methods::TypeKey::Enum(t) => self
+                .enums
+                .get(t.0)
+                .map(|d| (d.name.clone(), d.generics.clone())),
+            methods::TypeKey::Opaque(_) => None,
+        }
+        .unwrap_or_default();
+        for m in methods {
+            let params: Option<Vec<Ty>> = m
+                .params
+                .iter()
+                .map(|(t, _)| self.import_ty(index, t, span))
+                .collect();
+            let ret = self.import_ty(index, &m.ret, span);
+            let (Some(params), Some(ret)) = (params, ret) else {
+                continue;
+            };
+            let id = FnId(self.fns.len());
+            self.fns.push(FnSig {
+                name: m.name.clone(),
+                name_span: span,
+                generics: if m.generics > 0 {
+                    generics.clone()
+                } else {
+                    Vec::new()
+                },
+                params,
+                ret,
+                conventions: m.params.iter().map(|(_, c)| *c).collect(),
+                self_ty: Some(owner.clone()),
+                has_self: m.has_self,
+            });
+            self.methods.insert((key, m.name.clone()), id);
+            self.imported_methods
+                .insert(id, (from.clone(), type_name.clone(), m.name));
+        }
     }
 
     /// Enumeration `at` of imported module `index`, taken in once.
@@ -1608,7 +2139,10 @@ impl<'a> Checker<'a> {
         if let Some(def) = self.enums.get_mut(id) {
             def.variants = taken;
         }
-        Some(Ty::Enum(EnumId(id), name))
+        let ty = Ty::Enum(EnumId(id), name);
+        self.methods_to_import
+            .push((index, (true, at), ty.clone(), span));
+        Some(ty)
     }
 
     /// `import { a, b } from "./x.peras"`: each name declared as a function
@@ -1634,11 +2168,14 @@ impl<'a> Checker<'a> {
         for name in &decl.names {
             let text = self.name(name.symbol).to_owned();
             // A structure or an enumeration, imported before the functions.
+            // A managed module takes no generic: it still does not cross.
+            let template = self.exported_template(index, &text).is_some();
             let pending = self
                 .imports
                 .get(index)
-                .is_some_and(|m| m.types.pending.contains(&text));
-            if !pending && self.exported_type(index, &text).is_some() {
+                .is_some_and(|m| m.types.pending.contains(&text))
+                || (template && self.managed);
+            if !pending && (self.exported_type(index, &text).is_some() || template) {
                 continue;
             }
             let Some(f) = functions.iter().find(|f| f.name == text) else {
@@ -1685,6 +2222,9 @@ impl<'a> Checker<'a> {
                 Ty::Fn(id, self.name(name.symbol).to_owned()),
             );
         }
+        // The methods of the types its functions' signatures took in, which a
+        // file that only calls those functions reaches too (decision 0059).
+        self.import_pending_methods();
     }
 
     /// Whether a value of `ty` holds a function, which cannot cross to

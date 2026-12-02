@@ -740,6 +740,7 @@ check-import = { $reason ->
     [signature] `{ $name }` prend ou rend une valeur qui ne passe pas encore d’un module à l’autre
     [clash] `{ $name }` est déjà un nom de ce module, déclaré ici ou importé
     [generic] `{ $name }` est générique, et les génériques ne s’importent pas encore
+    [argument] `{ $name }` est fabriqué dans son propre fichier, et l’un de ses arguments de type ne peut pas lui être décrit
     [managed] un module owned ne peut pas importer un module managed, `{ $name }`
    *[other] impossible d’importer `{ $name }`
 }
@@ -749,16 +750,18 @@ check-import-label = { $reason ->
     [signature] importée ici
     [clash] importé ici
     [generic] générique
+    [argument] utilisé ici
     [managed] un fichier `.apeiron`
    *[other] ici
 }
-check-import-why = Un module owned importe les fonctions, structures et énumérations que d’autres modules owned exportent, et ils sont compilés ensemble en un seul module WebAssembly (décision 0022) ; celles qui sont génériques ne s’importent pas encore. Un module managed importe des fonctions, des structures et des énumérations de modules owned (`.peras`), dans le même dossier ou en dessous, et appelle les fonctions à travers des conversions vérifiées : les nombres, les booléens, les chaînes, les structures et énumérations du module owned, et les tableaux, options, résultats, tables et ensembles de ceux-ci passent de l’un à l’autre. Une structure générique, une fonction ou un type du navigateur ne passe pas. Une structure ou une énumération importée est celle du module owned, sous son nom : ce module ne peut pas en déclarer une autre de ce nom.
+check-import-why = Un module owned importe les fonctions, structures et énumérations que d’autres modules owned exportent, et ils sont compilés ensemble en un seul module WebAssembly (décision 0022), une structure ou une énumération avec ses méthodes ; une structure ou une énumération générique sans contrainte est refaite pour chaque type où elle sert, les structures et énumérations de ce fichier comprises, que son fichier reprend de leurs champs, et les fonctions génériques ne s’importent pas encore (décision 0059). Un module managed importe des fonctions, des structures et des énumérations de modules owned (`.peras`), dans le même dossier ou en dessous, et appelle les fonctions à travers des conversions vérifiées : les nombres, les booléens, les chaînes, les structures et énumérations du module owned, et les tableaux, options, résultats, tables et ensembles de ceux-ci passent de l’un à l’autre. Une structure générique, une fonction ou un type du navigateur ne passe pas. Une structure ou une énumération importée est celle du module owned, sous son nom : ce module ne peut pas en déclarer une autre de ce nom.
 check-import-fix = { $reason ->
     [module] importez un fichier `.peras` par son chemin relatif, comme `"./maths.peras"`, et corrigez d’abord ses erreurs
     [name] marquez-la `export` dans son module, ou vérifiez son orthographe
     [signature] donnez à la fonction des valeurs qui passent : des nombres, des chaînes, des structures et énumérations non génériques, et des tableaux de ceux-ci
     [clash] renommez la déclaration propre de ce module, ou n’importez que l’un des deux
     [generic] écrivez-en une version pour les types dont ce module a besoin, dans son module ou dans celui-ci
+    [argument] donnez-lui des nombres, des booléens, des chaînes, des structures, des énumérations ou des collections de ceux-ci
     [managed] déplacez ce dont les deux modules ont besoin dans un fichier `.peras`, que chacun peut importer
    *[other] vérifiez l’import
 }

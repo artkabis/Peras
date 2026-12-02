@@ -75,9 +75,12 @@ fn import(reason: &str, name: &str) -> String {
     format!("Text(\"{reason}\")), (\"name\", Text(\"{name}\"))")
 }
 
+// `Box` has a constrained type parameter, which does not cross yet; an
+// unconstrained generic does (decision 0059, step (b), b1).
 const LIB: &str = "export fn ok(): i32 {\n  return 1;\n}\n\
                    fn hidden(): i32 {\n  return 2;\n}\n\
-                   export struct Box<T> {\n  v: T;\n}\n";
+                   interface Measured {\n  fn size(self): i32;\n}\n\
+                   export struct Box<T: Measured> {\n  v: T;\n}\n";
 
 #[test]
 fn a_file_not_found_is_reported_at_its_import() {
@@ -439,4 +442,281 @@ fn a_managed_module_imports_an_owned_one_that_imports_others() {
     );
     let checked = perasc_driver::check_file(&root, page);
     assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
+}
+
+/// Decision 0059, step (a): a structure's and an enumeration's methods.
+const SHAPES: &str = r"export struct Rect {
+  w: i32;
+  h: i32;
+}
+
+impl Rect {
+  fn square(n: i32): Rect {
+    return Rect(n, n);
+  }
+
+  fn area(self): i32 {
+    return self.w * self.h;
+  }
+
+  fn stretch(inout self, by: i32) {
+    self.w = self.w * by;
+  }
+}
+
+export enum Turn {
+  Left,
+  Right,
+}
+
+impl Turn {
+  fn flip(self): Turn {
+    match (self) {
+      Turn.Left => {
+        return Turn.Right;
+      }
+      Turn.Right => {
+        return Turn.Left;
+      }
+    }
+  }
+}
+";
+
+const SHAPES_USE: &str = r#"import { Rect, Turn } from "./shapes.peras";
+
+export fn make(n: i32): Rect {
+  return Rect.square(n % 9 + 1);
+}
+
+export fn turned(n: i32): Turn {
+  if (n % 2 == 0) {
+    return Turn.Left.flip();
+  }
+  return Turn.Left;
+}
+"#;
+
+const SHAPES_MAIN: &str = r#"import { make, turned } from "./lib/use.peras";
+
+export fn run(n: i32): i32 {
+  let r = make(n);
+  r.stretch(3);
+  let k = 0;
+  match (turned(n).flip()) {
+    Turn.Right => {
+      k = 1000;
+    }
+    Turn.Left => {
+      k = 0;
+    }
+  }
+  return r.area() + k;
+}
+"#;
+
+/// Decision 0059, step (a): the methods of a structure and of an enumeration
+/// cross with their type, to a file that imports it and to one that only
+/// takes it in through another file's function, and give what one file
+/// gives.
+#[test]
+fn methods_cross_with_their_type() {
+    let root = write(
+        "methods",
+        &[
+            ("main.peras", SHAPES_MAIN),
+            ("lib/use.peras", SHAPES_USE),
+            ("lib/shapes.peras", SHAPES),
+        ],
+    );
+    let (split, _) = compile(&root).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let one = format!(
+        "{SHAPES}\n{}\n{}",
+        SHAPES_USE.replace("import { Rect, Turn } from \"./shapes.peras\";", ""),
+        SHAPES_MAIN.replace("import { make, turned } from \"./lib/use.peras\";", "")
+    );
+    let one = perasc_driver::compile_ir_with(&one, true).unwrap_or_else(|e| unreachable!("{e:?}"));
+    for n in [-5, 0, 1, 2, 3, 8, 20, 1001] {
+        let (a, clean_a) = run(&split, n);
+        let (b, clean_b) = run(&one, n);
+        assert_eq!(a, b, "run({n})");
+        assert!(clean_a && clean_b, "run({n}) leaves blocks alive");
+    }
+}
+
+/// Decision 0059, step (a): a managed module takes no methods in with an
+/// owned module's type, its methods being compiled into the WebAssembly.
+#[test]
+fn a_managed_module_takes_no_methods() {
+    let root = write(
+        "methods-managed",
+        &[
+            (
+                "main.apeiron",
+                "import { Rect } from \"./shapes.peras\";\n\nexport fn run(r: Rect): i32 {\n  return r.area();\n}\n",
+            ),
+            ("shapes.peras", SHAPES),
+        ],
+    );
+    let source = std::fs::read_to_string(&root).unwrap_or_default();
+    let refused = perasc_driver::build_managed(
+        &root,
+        &source,
+        true,
+        false,
+        &Localizer::new(Language::English),
+    );
+    let Err(ToolError::Diagnostics(checked)) = refused else {
+        unreachable!("a managed module called an owned module's method");
+    };
+    assert!(
+        checked
+            .diagnostics
+            .iter()
+            .any(|d| d.code.to_string() == "E0215"),
+        "{:?}",
+        checked.diagnostics
+    );
+}
+
+/// Decision 0059, step (b), b1: a generic structure and its methods.
+const STACK: &str = r"export struct Stack<T> {
+  items: Array<T>;
+}
+
+impl<T> Stack<T> {
+  fn empty(): Stack<T> {
+    let items: Array<T> = [];
+    return Stack(items);
+  }
+
+  fn push(inout self, x: sink T) {
+    self.items.push(x);
+  }
+
+  fn last(inout self, d: sink T): T {
+    return self.items.pop().unwrapOr(d);
+  }
+
+  fn size(self): i32 {
+    return self.items.length;
+  }
+}
+";
+
+const STACK_MIDDLE: &str = r#"import { Stack } from "./stack.peras";
+
+export fn started(n: i32): Stack<i32> {
+  let s: Stack<i32> = Stack.empty();
+  s.push(n);
+  return s;
+}
+"#;
+
+const STACK_MAIN: &str = r#"import { Stack } from "./lib/stack.peras";
+import { started } from "./lib/middle.peras";
+
+export fn run(n: i32): i32 {
+  let s = started(n);
+  s.push(n + 1);
+  let t: Stack<String> = Stack.empty();
+  t.push("ab");
+  t.push("cde");
+  const top = t.last("z");
+  let f: Stack<f64> = Stack.empty();
+  f.push(1.5);
+  const size = s.size();
+  const last = s.last(0);
+  return size * 1000 + last * 10 + top.length + f.size() * 100000;
+}
+"#;
+
+/// Decision 0059, step (b), b1: a generic structure's instances made for
+/// another file, with numbers and strings, directly and through a middle
+/// file's function, give one file's results with no block left alive.
+#[test]
+fn generic_structures_cross_for_types_written_alike() {
+    let root = write(
+        "generics",
+        &[
+            ("main.peras", STACK_MAIN),
+            ("lib/middle.peras", STACK_MIDDLE),
+            ("lib/stack.peras", STACK),
+        ],
+    );
+    let (split, _) = compile(&root).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let one = format!(
+        "{STACK}\n{}\n{}",
+        STACK_MIDDLE.replace("import { Stack } from \"./stack.peras\";", ""),
+        STACK_MAIN
+            .replace("import { Stack } from \"./lib/stack.peras\";", "")
+            .replace("import { started } from \"./lib/middle.peras\";", "")
+    );
+    let one = perasc_driver::compile_ir_with(&one, true).unwrap_or_else(|e| unreachable!("{e:?}"));
+    for n in [-5, 0, 1, 2, 9, 40] {
+        let (a, clean_a) = run(&split, n);
+        let (b, clean_b) = run(&one, n);
+        assert_eq!(a, b, "run({n})");
+        assert!(clean_a && clean_b, "run({n}) leaves blocks alive");
+    }
+}
+
+const LOCAL_MAIN: &str = r#"import { Stack } from "./lib/stack.peras";
+
+struct Point {
+  x: i32;
+  name: String;
+  tags: Array<i32>;
+}
+
+enum Mark {
+  None,
+  At(Point),
+}
+
+export fn run(n: i32): i32 {
+  let s: Stack<Point> = Stack.empty();
+  s.push(Point(n, "ab", [n, 2]));
+  s.push(Point(n + 1, "cde", [3]));
+  const top = s.last(Point(0, "", []));
+  let m: Stack<Mark> = Stack.empty();
+  m.push(Mark.At(Point(7, "x", [])));
+  m.push(Mark.None);
+  const first = m.last(Mark.None);
+  const second = m.last(Mark.None);
+  const a = match (second) {
+    Mark.At(p) => p.x,
+    Mark.None => -1,
+  };
+  const b = match (first) {
+    Mark.At(p) => p.x * 1000,
+    Mark.None => 1,
+  };
+  const total = a + b;
+  return top.x * 100 + top.name.length * 10 + top.tags.length + s.size() * 100000 + total * 1000000;
+}
+"#;
+
+/// Decision 0059, step (b), b2: a generic structure's instances made for a
+/// structure and an enumeration of the importing file, with a string and an
+/// array in their fields and one in the other, give one file's results with
+/// no block left alive.
+#[test]
+fn generic_structures_cross_for_types_of_the_importing_file() {
+    let root = write(
+        "generics-local",
+        &[("main.peras", LOCAL_MAIN), ("lib/stack.peras", STACK)],
+    );
+    let (split, _) = compile(&root).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let one = format!(
+        "{STACK}\n{}",
+        LOCAL_MAIN.replace("import { Stack } from \"./lib/stack.peras\";", "")
+    );
+    let one = perasc_driver::compile_ir_with(&one, true).unwrap_or_else(|e| unreachable!("{e:?}"));
+    for n in [-5, 0, 1, 2, 9, 40] {
+        let (a, clean_a) = run(&split, n);
+        let (b, clean_b) = run(&one, n);
+        assert_eq!(a, b, "run({n})");
+        assert!(clean_a && clean_b, "run({n}) leaves blocks alive");
+    }
 }

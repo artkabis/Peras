@@ -65,6 +65,7 @@ export fn next(): i32 {
 - Elle tient des nombres et des booléens, ou des structures, énumérations et options de ceux-ci. Une qui tient une chaîne, un tableau, une table ou un ensemble est vérifiée mais pas encore compilée ([E0900](../errors/E0900.md)), ni une passée en `inout`.
 - Une `parallel for` ne peut ni en lire ni en écrire une : chaque thread en a sa propre copie ([E0241](../errors/E0241.md)).
 - Deux pages, ou deux workers, chargent chacun leur propre instance du module, donc chacun a ses propres valeurs. Le `let` d’un module managed est un `let` JavaScript.
+- Un module importé dans un worker de type module, même par un `import` statique, reçoit chaque message que la page envoie au worker pendant son chargement, dans l’ordre : son chargeur les garde et les donne aux écouteurs du worker une fois ajoutés ([décision 0058](../decisions/0058-a-module-in-a-worker.md)).
 
 ## Nombres
 
