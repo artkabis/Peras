@@ -46,7 +46,7 @@ const out = join(root, "target", "bench-chars");
 const perasc = join(root, "target", "release", "perasc");
 
 // The modules, built for production (finding M029).
-for (const name of ["floor", "floor-s3", "s0"]) {
+for (const name of ["floor", "floor-s3", "floor-s3-fused", "s0"]) {
   const built = spawnSync(
     perasc,
     [
@@ -72,6 +72,7 @@ const load = async (file) => {
 /** @typedef {(...args: unknown[]) => unknown} Fn */
 const floor = await load(join(out, "floor", "floor.js"));
 const floorS3 = await load(join(out, "floor-s3", "floor-s3.js"));
+const floorS3Fused = await load(join(out, "floor-s3-fused", "floor-s3-fused.js"));
 const s0 = await load(join(out, "s0", "s0.js"));
 const ts = await load(join(bench, "chars.ts"));
 /** @param {Record<string, unknown>} m @param {string} k @returns {Fn} */
@@ -80,6 +81,7 @@ const heap = /** @type {{ array: (kind: string, n: number) => { view: () => Uint
   floor.__perasHeap
 );
 const floorS3Heap = /** @type {typeof heap} */ (floorS3.__perasHeap);
+const fusedHeap = /** @type {typeof heap} */ (floorS3Fused.__perasHeap);
 
 // s2c's cursor, on the cases it could get wrong, with both allocators: the
 // same units as JavaScript, the module called twice (finding M035).
@@ -205,6 +207,8 @@ const cases = programs.map((p) => {
   lent.view().set(utf8);
   const floorS3Lent = floorS3Heap.array("u8", utf8.length);
   floorS3Lent.view().set(utf8);
+  const fusedLent = fusedHeap.array("u8", utf8.length);
+  fusedLent.view().set(utf8);
   return {
     name: p.name,
     bytes: utf8.length,
@@ -212,6 +216,7 @@ const cases = programs.map((p) => {
       floor: () => fn(floor, p.floor)(lent, utf8.length),
       "floor again": () => fn(floor, p.floor)(lent, utf8.length),
       "floor s3": () => fn(floorS3, p.floor)(floorS3Lent, utf8.length),
+      "floor s3 fused": () => fn(floorS3Fused, p.floor)(fusedLent, utf8.length),
       s0: () => fn(s0, p.s0)(utf8),
       ts: () => fn(ts, p.ts)(p.text),
       "ts again": () => fn(ts, p.ts)(p.text),
@@ -244,7 +249,7 @@ lines.push("");
 const VERSIONS = [
   "floor",
   "floor again",
-  ...(s3 ? ["floor s3"] : []),
+  ...(s3 ? ["floor s3", "floor s3 fused"] : []),
   "s0",
   "ts",
   "ts again",
@@ -291,8 +296,8 @@ lines.push(
   "",
   "Each version over TypeScript written for speed (`ts`) and over today's Peras (`s0`), round by round, the median of the ratios (95 % interval), the runs pooled; beneath, its median time.",
   "",
-  `| Program | floor / ts | floor / s0 | ${s3 ? "floor s3 / ts | floor s3 / s0 | floor s3 / floor | " : ""}s0 / ts | usual / ts | floor again / floor | ts again / ts |`,
-  `| --- | --- | --- | ${s3 ? "--- | --- | --- | " : ""}--- | --- | --- | --- |`,
+  "| Program | floor / ts | floor / s0 | s0 / ts | usual / ts | floor again / floor | ts again / ts |",
+  "| --- | --- | --- | --- | --- | --- | --- |",
 );
 /** @type {Record<string, unknown>} */
 const figures = {};
@@ -304,7 +309,13 @@ for (const c of cases) {
     floorTs: r("floor", "ts"),
     floorS0: r("floor", "s0"),
     ...(s3
-      ? { s3Ts: r("floor s3", "ts"), s3S0: r("floor s3", "s0"), s3Floor: r("floor s3", "floor") }
+      ? {
+          s3Ts: r("floor s3", "ts"),
+          s3S0: r("floor s3", "s0"),
+          fusedTs: r("floor s3 fused", "ts"),
+          fusedS0: r("floor s3 fused", "s0"),
+          fusedFloor: r("floor s3 fused", "floor"),
+        }
       : {}),
     s0Ts: r("s0", "ts"),
     usualTs: r("usual", "ts"),
@@ -314,9 +325,34 @@ for (const c of cases) {
   };
   figures[c.name] = row;
   lines.push(
-    `| ${c.name} | ${ci(row.floorTs)} | ${ci(row.floorS0)} | ${row.s3Ts && row.s3S0 && row.s3Floor ? `${ci(row.s3Ts)} | ${ci(row.s3S0)} | ${ci(row.s3Floor)} | ` : ""}${ci(row.s0Ts)} | ${ci(row.usualTs)} | ${ci(row.aaFloor)} | ${ci(row.aaTs)} |`,
-    `| ms | ${(row.ms.floor ?? 0).toFixed(2)} | | ${s3 ? `${(row.ms["floor s3"] ?? 0).toFixed(2)} | | | ` : ""}${(row.ms.s0 ?? 0).toFixed(2)} | ${(row.ms.usual ?? 0).toFixed(2)} | | ${(row.ms.ts ?? 0).toFixed(2)} |`,
+    `| ${c.name} | ${ci(row.floorTs)} | ${ci(row.floorS0)} | ${ci(row.s0Ts)} | ${ci(row.usualTs)} | ${ci(row.aaFloor)} | ${ci(row.aaTs)} |`,
+    `| ms | ${(row.ms.floor ?? 0).toFixed(2)} | | ${(row.ms.s0 ?? 0).toFixed(2)} | ${(row.ms.usual ?? 0).toFixed(2)} | | ${(row.ms.ts ?? 0).toFixed(2)} |`,
   );
+}
+if (s3) {
+  lines.push(
+    "",
+    "### The floor of s3",
+    "",
+    "s3's two forms, with calls (`floor-s3.peras`) and fused (`floor-s3-fused.peras`), over the same references; the better is s3's floor. Beneath, the median times.",
+    "",
+    "| Program | calls / ts | calls / s0 | fused / ts | fused / s0 | fused / byte floor |",
+    "| --- | --- | --- | --- | --- | --- |",
+  );
+  for (const c of cases) {
+    const row =
+      /** @type {Record<string, { median: number, low: number, high: number }> & { ms: Record<string, number> }} */ (
+        figures[c.name]
+      );
+    const cell = (/** @type {string} */ k) => {
+      const v = row[k];
+      return v ? ci(v) : "";
+    };
+    lines.push(
+      `| ${c.name} | ${cell("s3Ts")} | ${cell("s3S0")} | ${cell("fusedTs")} | ${cell("fusedS0")} | ${cell("fusedFloor")} |`,
+      `| ms | ${(row.ms["floor s3"] ?? 0).toFixed(2)} | | ${(row.ms["floor s3 fused"] ?? 0).toFixed(2)} | | |`,
+    );
+  }
 }
 lines.push(
   "",
