@@ -207,34 +207,17 @@ const lines = [
   "",
   "## 1. The same result",
   "",
-  `On the bench's texts of ${String(largest)} units, each version's value against the TypeScript written for speed.`,
+  "At each size, each version's value on its first call against the TypeScript written for speed's; a version not run at a size is not checked there.",
   "",
 ];
 
-// 1. The same result on the bench's texts.
-/** @type {Record<string, Record<string, boolean>>} program → version → agrees */
+// 1. The same result on the bench's texts: checked in the timing below, at
+// each size, on each version's first call, so that a version the rule stops
+// is not called where it would take hours (the second run of 2026-12-02
+// spent 20 minutes in one such call, made here before any timing).
+/** @type {Record<string, Record<string, Record<string, boolean>>>} size → program → version → agrees */
 const agrees = {};
-{
-  const t = texts(largest, sources);
-  for (const p of PROGRAMS) {
-    const run = calls(p, t[/** @type {"csv" | "text" | "source" | "markdown"} */ (p.text)]);
-    const want = value(run.ts ?? (() => null));
-    const row = Object.fromEntries(
-      VERSIONS.filter((v) => v in run).map((v) => [v, value(run[v] ?? (() => null)) === want]),
-    );
-    agrees[p.name] = row;
-    const differ = VERSIONS.filter((v) => v in row && !row[v]);
-    lines.push(
-      `- ${p.name}: ${differ.length === 0 ? "every version gives the TypeScript's value" : `every version but ${differ.join(", ")} gives the TypeScript's value`}.`,
-    );
-    // s1's managed modules are registered as failing outside ASCII; any
-    // other version that differs is a bug of the bench or of the option.
-    const unexpected = differ.filter((v) => v !== "s1 managed");
-    if (unexpected.length > 0)
-      throw new Error(`${p.name}: ${unexpected.join(", ")} differ from the TypeScript`);
-  }
-  lines.push("");
-}
+const sameAt = lines.length;
 
 // 1b. Criterion 1: each option's two modes on drawn texts (G8).
 /** One code point from every plane, ASCII more often, W4's markers among it. @param {() => number} draw */
@@ -287,6 +270,7 @@ for (const o of OPTIONS) {
     row[p.name] = { differ, first };
   }
   modes[o.name] = row;
+  console.error(`criterion 1, ${o.name}: ${String(DRAWN)} texts compared in both modes`);
   lines.push(
     `| ${o.name} | ${PROGRAMS.map((p) => String(row[p.name]?.differ ?? 0)).join(" | ")} |`,
   );
@@ -324,15 +308,34 @@ for (const size of SIZES) {
     const versions = VERSIONS.filter((v) => !skipped.has(v) && v in run);
     /** @type {Record<string, number[]>} */
     const ms = Object.fromEntries(versions.map((v) => [v, /** @type {number[]} */ ([])]));
+    let want = "";
     for (let r = 0; r < RUNS; r++) {
       // A warm-up of each version, discarded; one that would take more than
       // NEXT_MS a call at the next size, growing as n², is timed at this
       // size and not run at the next.
       for (const v of versions) {
         const before = process.memoryUsage().arrayBuffers;
+        /** @type {unknown} */
+        let result = null;
+        let failed = "";
         const t0 = performance.now();
-        run[v]?.();
+        try {
+          result = run[v]?.();
+        } catch (e) {
+          failed = `error: ${String(e)}`;
+        }
         const took = performance.now() - t0;
+        if (r === 0) {
+          const bySize = (agrees[String(size)] ??= {});
+          const row = (bySize[p.name] ??= {});
+          const got = failed === "" ? show(result) : failed;
+          if (v === "ts") want = got;
+          row[v] = got === want;
+          // s1's managed modules are registered as failing outside ASCII;
+          // any other version that differs is a bug of the bench or option.
+          if (!row[v] && v !== "s1 managed")
+            throw new Error(`${String(size)} ${p.name}: ${v} differs from the TypeScript`);
+        }
         if (took * 100 > NEXT_MS) tooSlow[p.name]?.add(v);
         if (r === 0)
           console.error(`${String(size)} ${p.name}, ${v}: a call takes ${took.toFixed(1)} ms`);
@@ -361,6 +364,18 @@ for (const size of SIZES) {
   }
   times[size] = local;
 }
+
+/** @type {string[]} */
+const same = [];
+for (const size of SIZES)
+  for (const p of PROGRAMS) {
+    const row = agrees[String(size)]?.[p.name] ?? {};
+    const differ = Object.keys(row).filter((v) => !row[v]);
+    same.push(
+      `- ${String(size)} units, ${p.name}: ${differ.length === 0 ? "every version run gives the TypeScript's value" : `every version run but ${differ.join(", ")} gives the TypeScript's value`}.`,
+    );
+  }
+lines.splice(sameAt, 0, ...same, "");
 
 /** @param {{ median: number, low: number, high: number }} c */
 const ci = (c) =>
