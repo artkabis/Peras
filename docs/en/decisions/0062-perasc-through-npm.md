@@ -22,6 +22,7 @@ What a user has without it: install Rust with `rustup`, clone, build `perasc`, p
   - B2: a command `perasc` that starts the module at each call, as the native one.
 - **C. A, and B where no binary fits**: a system without its package falls back to B.
 - **D. A script run at install that downloads the binary of the release**: built to be measured, the way esbuild once shipped.
+- **E. Signed archives and an index, without npm, as Zig ships, and better** (asked by the owner on 2026-12-02: "if we can do better, it must be done"): an archive per system on the repository's releases, an index of every archive with its checksum, as Zig's `index.json`. Zig signs each archive with minisign, lets mirrors serve them untrusted, and gives no way for a tool to get its key (an issue of its site, read through a search, not on its pages, which this session cannot reach). E does three things more: the index is signed too, not only the archives; the public key (Ed25519) is kept in this repository and pinned in every tool, so that a tool checks it without asking anyone; each archive carries the CI's attestation, which ties it to the commit and the run that built it (`gh attestation verify`). Checking needs only what a user has: Node's `node:crypto` verifies Ed25519 with no package. No script piped from the network to a shell. A, B and C can take their binaries from E's archives, as Zig's `zig-pypi` takes Zig's for PyPI.
 
 What each option publishes stays the same compiler: no option changes `perasc`'s code.
 
@@ -32,7 +33,7 @@ An option that misses one is out, whatever it brings:
 - **B-1, the same modules**: every `.peras` of the benchmarks and examples built through the option gives, byte for byte, the module the native `perasc` of the same commit gives.
 - **B-2, the compiler unchanged**: the option needs no change of `perasc`'s code; B relies on `perasc` building for `wasm32-wasip1` as it is, which a check of the CI holds once B is retained.
 - **B-3, nothing published to measure**: the packages are installed from local tarballs (`pnpm pack`), never from a registry; publishing is the owner's.
-- **B-4, the security of what is installed**: no script run at install for A, B and C; nothing fetched outside the registry; `pnpm audit` with no vulnerability; the package's provenance verifiable (`npm audit signatures`) once published from the CI. D is measured to show what it costs, and fails B-4 by its nature unless the measure shows otherwise.
+- **B-4, the security of what is installed**: no script run at install for A, B and C; nothing fetched outside the registry; `pnpm audit` with no vulnerability; the package's provenance verifiable (`npm audit signatures`) once published from the CI. D is measured to show what it costs, and fails B-4 by its nature unless the measure shows otherwise. For E: every archive and the index signed, the key pinned, each check written with Node or `gh` alone.
 
 ## Criteria, registered before any measure
 

@@ -22,6 +22,7 @@ Ce qu’a un utilisateur sans elle : installer Rust avec `rustup`, cloner, const
   - B2 : une commande `perasc` qui démarre le module à chaque appel, comme la native.
 - **C. A, et B là où aucun binaire ne convient** : un système sans son paquet se replie sur B.
 - **D. Un script lancé à l’installation qui télécharge le binaire de la version** : construit pour être mesuré, comme esbuild le livrait autrefois.
+- **E. Des archives signées et un index, sans npm, comme Zig les livre, et mieux** (demandé par le propriétaire le 2026-12-02 : « si nous pouvons faire mieux, il faudra le faire ») : une archive par système dans les versions du dépôt, un index de chaque archive avec sa somme de contrôle, comme l’`index.json` de Zig. Zig signe chaque archive avec minisign, laisse des miroirs les servir sans leur faire confiance, et ne donne aucun moyen à un outil d’obtenir sa clé (un ticket de son site, lu par une recherche, pas sur ses pages, que cette session ne peut atteindre). E fait trois choses de plus : l’index est signé lui aussi, pas seulement les archives ; la clé publique (Ed25519) est gardée dans ce dépôt et fixée dans chaque outil, pour qu’un outil la vérifie sans rien demander à personne ; chaque archive porte l’attestation de la CI, qui la lie au commit et au passage qui l’a construite (`gh attestation verify`). Vérifier ne demande que ce qu’a un utilisateur : le `node:crypto` de Node vérifie Ed25519 sans paquet. Aucun script passé du réseau à un shell. A, B et C peuvent prendre leurs binaires dans les archives de E, comme le `zig-pypi` de Zig prend celles de Zig pour PyPI.
 
 Ce que publie chaque option reste le même compilateur : aucune option ne change le code de `perasc`.
 
@@ -32,7 +33,7 @@ Une option qui en manque une est écartée, quoi qu’elle apporte :
 - **B-1, les mêmes modules** : chaque `.peras` des bancs et des exemples construit par l’option donne, octet pour octet, le module que donne le `perasc` natif du même commit.
 - **B-2, le compilateur inchangé** : l’option ne demande aucun changement du code de `perasc` ; B s’appuie sur le fait que `perasc` se construit pour `wasm32-wasip1` tel qu’il est, ce qu’un contrôle de la CI tient une fois B retenue.
 - **B-3, rien de publié pour mesurer** : les paquets sont installés depuis des archives locales (`pnpm pack`), jamais depuis un registre ; publier revient au propriétaire.
-- **B-4, la sûreté de ce qui est installé** : aucun script lancé à l’installation pour A, B et C ; rien de téléchargé hors du registre ; `pnpm audit` sans vulnérabilité ; la provenance du paquet vérifiable (`npm audit signatures`) une fois publié depuis la CI. D est mesurée pour montrer ce qu’elle coûte, et manque B-4 par nature sauf si la mesure montre le contraire.
+- **B-4, la sûreté de ce qui est installé** : aucun script lancé à l’installation pour A, B et C ; rien de téléchargé hors du registre ; `pnpm audit` sans vulnérabilité ; la provenance du paquet vérifiable (`npm audit signatures`) une fois publié depuis la CI. D est mesurée pour montrer ce qu’elle coûte, et manque B-4 par nature sauf si la mesure montre le contraire. Pour E : chaque archive et l’index signés, la clé fixée, chaque vérification écrite avec Node ou `gh` seuls.
 
 ## Critères, enregistrés avant toute mesure
 
