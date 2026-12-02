@@ -244,7 +244,9 @@ fn string_method(name: &str) -> Option<Method> {
         // Decision 0056, s1: a byte where it is, and the walks by code
         // point and by UTF-16 unit, the same values in both modes.
         "byteAt" if crate::chars_s1() => (vec![int.clone()], int),
-        "charCodeAt" if crate::proto_chars() == "s2w" => (vec![int.clone()], int),
+        "charCodeAt" if matches!(crate::proto_chars().as_str(), "s2w" | "s2c") => {
+            (vec![int.clone()], int)
+        }
         "codePoints" | "codeUnits" if crate::chars_s1() => (Vec::new(), Ty::Array(Box::new(int))),
         _ => return None,
     };
@@ -300,7 +302,7 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
             if crate::proto_chars() == "s1b" {
                 names.push("byteLength");
             }
-            if crate::proto_chars() == "s2w" {
+            if matches!(crate::proto_chars().as_str(), "s2w" | "s2c") {
                 names.push("charCodeAt");
             }
         }

@@ -983,11 +983,14 @@ pub enum RuntimeFn {
     /// the UTF-8 (decision 0056, prototype s2w); `-(units) - 1` when `i` is
     /// not below the string's count of units, for the check that follows.
     CharCodeAt,
+    /// `(s, i) -> i32`: [`Self::CharCodeAt`] from the last position read in
+    /// the same string (decision 0056, prototype s2c).
+    CharCodeAtCursor,
 }
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 65] = [
+    pub const ALL: [Self; 66] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1053,6 +1056,7 @@ impl RuntimeFn {
         Self::CodePoints,
         Self::CodeUnits,
         Self::CharCodeAt,
+        Self::CharCodeAtCursor,
     ];
 
     /// Its name, in the runtime's exports and in the text form.
@@ -1124,6 +1128,7 @@ impl RuntimeFn {
             Self::CodePoints => "str_code_points",
             Self::CodeUnits => "str_code_units",
             Self::CharCodeAt => "str_char_code_at",
+            Self::CharCodeAtCursor => "str_char_code_at_c",
         }
     }
 
@@ -1186,6 +1191,7 @@ impl RuntimeFn {
             | Self::MapClear => &[],
             Self::Repeat
             | Self::CharCodeAt
+            | Self::CharCodeAtCursor
             | Self::ArrSort
             | Self::IsInt
             | Self::FmtFloat
@@ -1229,6 +1235,7 @@ impl RuntimeFn {
             | Self::MapPutAtSLent
             | Self::FmtIntLen
             | Self::CharCodeAt
+            | Self::CharCodeAtCursor
             | Self::FmtUintLen => Ty::I32,
             Self::StartsWith
             | Self::EndsWith

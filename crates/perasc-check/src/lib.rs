@@ -387,11 +387,12 @@ pub fn proto_par() -> String {
 /// `s.byteAt(i)` and the walks `codePoints()` and `codeUnits()`; `s1b`, s1
 /// and `s.byteLength`, the bytes of its UTF-8 in both modes; `s2w`, s1 and
 /// `s.charCodeAt(i)`, the UTF-16 unit `i` in both modes, walked to from the
-/// start in an owned module.
+/// start in an owned module; `s2c`, s2w from the last position read in the
+/// same string, by a cursor of the runtime.
 #[must_use]
 pub fn proto_chars() -> String {
     match std::env::var("PERAS_PROTO_CHARS").as_deref() {
-        Ok(v @ ("s1" | "s1b" | "s2w")) => v.to_owned(),
+        Ok(v @ ("s1" | "s1b" | "s2w" | "s2c")) => v.to_owned(),
         _ => String::new(),
     }
 }

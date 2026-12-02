@@ -1153,7 +1153,11 @@ impl Lowering<'_> {
                 unit,
                 Expr {
                     kind: ExprKind::Buf(
-                        BufOp::Runtime(crate::RuntimeFn::CharCodeAt),
+                        BufOp::Runtime(if perasc_check::proto_chars() == "s2c" {
+                            crate::RuntimeFn::CharCodeAtCursor
+                        } else {
+                            crate::RuntimeFn::CharCodeAt
+                        }),
                         vec![buffer.clone(), index.clone()],
                     ),
                     ty: Ty::I32,

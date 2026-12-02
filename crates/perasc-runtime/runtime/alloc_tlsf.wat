@@ -248,6 +248,9 @@
   ;; Releases the block at `ptr`, merged at once with its free neighbours.
   (func $release (export "release") (param $ptr i32) (param $site i32)
     (local $block i32) (local $size i32) (local $kept i32)
+    ;; @cursor
+    (global.set $frees (i32.add (global.get $frees) (i32.const 1)))
+    ;; @uncursor
     (if (i32.or (i32.or
           (i32.lt_u (local.get $ptr) (i32.const 4112))
           (i32.ge_u (local.get $ptr) (global.get $top)))

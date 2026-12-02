@@ -76,6 +76,55 @@ const heap = /** @type {{ array: (kind: string, n: number) => { view: () => Uint
   floor.__perasHeap
 );
 
+// s2c's cursor, on the cases it could get wrong, with both allocators: the
+// same units as JavaScript, the module called twice (finding M035).
+for (const allocator of ["tlsf", "debug"]) {
+  const dir = join(out, `cursor-${allocator}`);
+  const made = spawnSync(
+    perasc,
+    [
+      "build",
+      join(bench, "cursor.peras"),
+      "--out",
+      dir,
+      "--allocator",
+      allocator,
+      "--color",
+      "never",
+    ],
+    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_CHARS: "s2c" } },
+  );
+  if (made.status !== 0) throw new Error(`perasc cursor: ${made.stderr}`);
+  const c = await load(join(dir, "cursor.js"));
+  /** @param {string} s */
+  const units = (s) => [...Array(s.length).keys()].map((i) => s.charCodeAt(i));
+  /** @type {[string, unknown[], unknown[]][]} */
+  const cases = [];
+  for (let pass = 0; pass < 2; pass++) {
+    for (const s of ["", "a", "Éloïse 🌊 ✨", "🦉🦉x🦉", "aé€🌊"])
+      cases.push([
+        `forward ${s}`,
+        [.../** @type {Iterable<unknown>} */ (fn(c, "forward")(s))],
+        [...units(s), ...units(s).reverse()],
+      ]);
+    let k = "aé";
+    const grown = [k.charCodeAt(1)];
+    k += "🦉z";
+    grown.push(k.charCodeAt(1), k.charCodeAt(2), k.charCodeAt(3), k.charCodeAt(4));
+    cases.push(["grown", [.../** @type {Iterable<unknown>} */ (fn(c, "grown")())], grown]);
+    cases.push([
+      "swapped",
+      [.../** @type {Iterable<unknown>} */ (fn(c, "swapped")(30))],
+      [...Array(30).keys()].map((i) => ((i % 2 === 0 ? "é" : "ab") + "xyz").charCodeAt(2)),
+    ]);
+  }
+  for (const [what, got, want] of cases)
+    if (JSON.stringify(got) !== JSON.stringify(want))
+      throw new Error(
+        `s2c ${allocator}, ${what}: ${JSON.stringify(got)} where JavaScript gives ${JSON.stringify(want)}`,
+      );
+}
+
 // The texts, drawn from a seed.
 const draw = draws(56);
 /** @param {readonly string[]} xs */

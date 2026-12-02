@@ -718,7 +718,7 @@ impl Machine<'_> {
                 let bytes = self.bytes(text)?;
                 Some(self.walk(f == F::CodePoints, &bytes))
             }
-            F::CharCodeAt => Some(self.char_code_at(text, at)?),
+            F::CharCodeAt | F::CharCodeAtCursor => Some(self.char_code_at(text, at)?),
             _ => None,
         })
     }

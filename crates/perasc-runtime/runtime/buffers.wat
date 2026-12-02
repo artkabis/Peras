@@ -395,7 +395,7 @@
 ;; Decision 0056, s2w: the UTF-16 unit at `want`, walked to from the start
   ;; of the UTF-8, a code point above U+FFFF counting as two units;
   ;; `-(units) - 1` when `want` is not below the count of units.
-  (func (export "str_char_code_at") (param $h i32) (param $want i32) (result i32)
+  (func $str_char_code_at (export "str_char_code_at") (param $h i32) (param $want i32) (result i32)
     (local $data i32) (local $len i32) (local $i i32) (local $u i32)
     (local $c i32) (local $p i32) (local $w i32)
     (local.set $data (i32.load offset=8 (local.get $h)))
@@ -441,7 +441,88 @@
         (br $next)))
     (i32.sub (i32.sub (i32.const 0) (local.get $u)) (i32.const 1)))
 
-    (func (export "str_code_points") (param $h i32) (result i32)
+  ;; @cursor
+  ;; Decision 0056, s2c: `str_char_code_at` from the last position read, kept
+  ;; for one string: its header, its elements' address, its length in bytes
+  ;; and the count of blocks released when it was kept must all be the same,
+  ;; so that a string grown in place, or another string in a block released
+  ;; and taken again, starts from the beginning. Only in the runtime built
+  ;; for this prototype, which also counts the releases in each allocator's
+  ;; `release`.
+  (global $frees (mut i32) (i32.const 0))
+  (global $cc_h (mut i32) (i32.const 0))
+  (global $cc_data (mut i32) (i32.const 0))
+  (global $cc_len (mut i32) (i32.const -1))
+  (global $cc_frees (mut i32) (i32.const 0))
+  (global $cc_byte (mut i32) (i32.const 0))
+  (global $cc_unit (mut i32) (i32.const 0))
+  (func (export "str_char_code_at_c") (param $h i32) (param $want i32) (result i32)
+    (local $data i32) (local $len i32) (local $i i32) (local $u i32)
+    (local $c i32) (local $p i32) (local $w i32)
+    (local.set $data (i32.load offset=8 (local.get $h)))
+    (local.set $len (i32.load (local.get $h)))
+    (if (i32.and (i32.and
+          (i32.and (i32.eq (local.get $h) (global.get $cc_h)) (i32.eq (local.get $data) (global.get $cc_data)))
+          (i32.and (i32.eq (local.get $len) (global.get $cc_len)) (i32.eq (global.get $frees) (global.get $cc_frees))))
+          (i32.ge_s (local.get $want) (global.get $cc_unit)))
+      (then
+        (local.set $i (global.get $cc_byte))
+        (local.set $u (global.get $cc_unit))))
+    (block $done
+      (loop $next
+        (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+        (local.set $c (i32.load8_u (i32.add (local.get $data) (local.get $i))))
+        (if (i32.lt_u (local.get $c) (i32.const 0x80))
+          (then (local.set $p (local.get $c)) (local.set $w (i32.const 1)))
+          (else (if (i32.lt_u (local.get $c) (i32.const 0xE0))
+            (then
+              (local.set $p (i32.or (i32.shl (i32.and (local.get $c) (i32.const 31)) (i32.const 6))
+                (i32.and (i32.load8_u offset=1 (i32.add (local.get $data) (local.get $i))) (i32.const 63))))
+              (local.set $w (i32.const 2)))
+            (else (if (i32.lt_u (local.get $c) (i32.const 0xF0))
+              (then
+                (local.set $p (i32.or (i32.or
+                  (i32.shl (i32.and (local.get $c) (i32.const 15)) (i32.const 12))
+                  (i32.shl (i32.and (i32.load8_u offset=1 (i32.add (local.get $data) (local.get $i))) (i32.const 63)) (i32.const 6)))
+                  (i32.and (i32.load8_u offset=2 (i32.add (local.get $data) (local.get $i))) (i32.const 63))))
+                (local.set $w (i32.const 3)))
+              (else
+                (local.set $p (i32.or (i32.or (i32.or
+                  (i32.shl (i32.and (local.get $c) (i32.const 7)) (i32.const 18))
+                  (i32.shl (i32.and (i32.load8_u offset=1 (i32.add (local.get $data) (local.get $i))) (i32.const 63)) (i32.const 12)))
+                  (i32.shl (i32.and (i32.load8_u offset=2 (i32.add (local.get $data) (local.get $i))) (i32.const 63)) (i32.const 6)))
+                  (i32.and (i32.load8_u offset=3 (i32.add (local.get $data) (local.get $i))) (i32.const 63))))
+                (local.set $w (i32.const 4))))))))
+        ;; The code point holding the unit asked: the cursor is kept at its start.
+        (if (i32.or (i32.eq (local.get $u) (local.get $want))
+              (i32.and (i32.ge_u (local.get $p) (i32.const 0x10000))
+                (i32.eq (i32.add (local.get $u) (i32.const 1)) (local.get $want))))
+          (then
+            (global.set $cc_h (local.get $h))
+            (global.set $cc_data (local.get $data))
+            (global.set $cc_len (local.get $len))
+            (global.set $cc_frees (global.get $frees))
+            (global.set $cc_byte (local.get $i))
+            (global.set $cc_unit (local.get $u))
+            (if (i32.lt_u (local.get $p) (i32.const 0x10000)) (then (return (local.get $p))))
+            (local.set $p (i32.sub (local.get $p) (i32.const 0x10000)))
+            (if (i32.eq (local.get $u) (local.get $want))
+              (then (return (i32.or (i32.const 0xD800) (i32.shr_u (local.get $p) (i32.const 10))))))
+            (return (i32.or (i32.const 0xDC00) (i32.and (local.get $p) (i32.const 0x3FF))))))
+        (local.set $u (i32.add (local.get $u)
+          (if (result i32) (i32.ge_u (local.get $p) (i32.const 0x10000)) (then (i32.const 2)) (else (i32.const 1)))))
+        (local.set $i (i32.add (local.get $i) (local.get $w)))
+        (br $next)))
+    (i32.sub (i32.sub (i32.const 0) (local.get $u)) (i32.const 1)))
+  ;; @nocursor
+  ;; Every other runtime: the same function from the start, with no state,
+  ;; as a module built without linking imports every function; no module
+  ;; linked with this runtime calls it, and linking leaves it out.
+  (func (export "str_char_code_at_c") (param $h i32) (param $want i32) (result i32)
+    (call $str_char_code_at (local.get $h) (local.get $want)))
+  ;; @uncursor
+
+  (func (export "str_code_points") (param $h i32) (result i32)
     (call $str_walk (local.get $h) (i32.const 0)))
 
   (func (export "str_code_units") (param $h i32) (result i32)
