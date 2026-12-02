@@ -390,6 +390,11 @@ impl Module<'_> {
                 let helper = self.helper("$byteAt");
                 format!("{helper}({me}, {})", arg(0))
             }
+            // Decision 0056, s2w: the UTF-16 unit, JavaScript's own.
+            "charCodeAt" => {
+                let helper = self.helper("$charCodeAt");
+                format!("{helper}({me}, {})", arg(0))
+            }
             "codePoints" => format!("Array.from({me}, (c) => c.codePointAt(0))"),
             "codeUnits" => {
                 let helper = self.helper("$codeUnits");

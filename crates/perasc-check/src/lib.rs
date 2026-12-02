@@ -382,15 +382,25 @@ pub fn proto_par() -> String {
 }
 
 /// The prototype of decision 0056 a build follows for the characters of a
-/// string: `s1`, `s.byteAt(i)` and the walks `codePoints()` and
-/// `codeUnits()`, when `PERAS_PROTO_CHARS` names it; none otherwise, the
-/// compiler as it is, for the measure script only (`scripts/bench-chars.mjs`).
+/// string, when `PERAS_PROTO_CHARS` names one; none otherwise, the compiler
+/// as it is, for the measure script only (`scripts/bench-chars.mjs`): `s1`,
+/// `s.byteAt(i)` and the walks `codePoints()` and `codeUnits()`; `s1b`, s1
+/// and `s.byteLength`, the bytes of its UTF-8 in both modes; `s2w`, s1 and
+/// `s.charCodeAt(i)`, the UTF-16 unit `i` in both modes, walked to from the
+/// start in an owned module.
 #[must_use]
 pub fn proto_chars() -> String {
     match std::env::var("PERAS_PROTO_CHARS").as_deref() {
-        Ok("s1") => "s1".to_owned(),
+        Ok(v @ ("s1" | "s1b" | "s2w")) => v.to_owned(),
         _ => String::new(),
     }
+}
+
+/// Whether the prototype of decision 0056 the build follows has s1's
+/// accesses, which every prototype has.
+#[must_use]
+pub fn chars_s1() -> bool {
+    !proto_chars().is_empty()
 }
 
 /// The option of decisions 0028 and 0030 a build follows for one of their

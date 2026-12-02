@@ -164,6 +164,16 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         "let $byteText = null, $byteData = null; const $byteAt = (s, i) => { if (s !== $byteText) { $byteData = new TextEncoder().encode(s); $byteText = s; } if (!(i >= 0 && i < $byteData.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${$byteData.length}`); return $byteData[i]; };",
     ),
     (
+        "$byteLength",
+        &["$byteAt"],
+        "const $byteLength = (s) => { if (s !== $byteText) { $byteData = new TextEncoder().encode(s); $byteText = s; } return $byteData.length; };",
+    ),
+    (
+        "$charCodeAt",
+        &[],
+        "const $charCodeAt = (s, i) => { if (!(i >= 0 && i < s.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${s.length}`); return s.charCodeAt(i); };",
+    ),
+    (
         "$codeUnits",
         &[],
         "const $codeUnits = (s) => { const out = new Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };",

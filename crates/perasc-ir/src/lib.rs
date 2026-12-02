@@ -979,11 +979,15 @@ pub enum RuntimeFn {
     /// `(s) -> owned`: the UTF-16 units of `s`, an array of `i32`, a code
     /// point above U+FFFF as its two surrogates (decision 0056, prototype s1).
     CodeUnits,
+    /// `(s, i) -> i32`: the UTF-16 unit at `i`, walked to from the start of
+    /// the UTF-8 (decision 0056, prototype s2w); `-(units) - 1` when `i` is
+    /// not below the string's count of units, for the check that follows.
+    CharCodeAt,
 }
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 64] = [
+    pub const ALL: [Self; 65] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1048,6 +1052,7 @@ impl RuntimeFn {
         Self::SharedUniqueElem,
         Self::CodePoints,
         Self::CodeUnits,
+        Self::CharCodeAt,
     ];
 
     /// Its name, in the runtime's exports and in the text form.
@@ -1118,6 +1123,7 @@ impl RuntimeFn {
             Self::SharedUniqueElem => "shared_unique_elem",
             Self::CodePoints => "str_code_points",
             Self::CodeUnits => "str_code_units",
+            Self::CharCodeAt => "str_char_code_at",
         }
     }
 
@@ -1179,6 +1185,7 @@ impl RuntimeFn {
             | Self::ParseInt
             | Self::MapClear => &[],
             Self::Repeat
+            | Self::CharCodeAt
             | Self::ArrSort
             | Self::IsInt
             | Self::FmtFloat
@@ -1221,6 +1228,7 @@ impl RuntimeFn {
             | Self::MapPutAtS
             | Self::MapPutAtSLent
             | Self::FmtIntLen
+            | Self::CharCodeAt
             | Self::FmtUintLen => Ty::I32,
             Self::StartsWith
             | Self::EndsWith

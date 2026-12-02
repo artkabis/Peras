@@ -51,6 +51,8 @@ pub fn field(receiver: &Ty, name: &str) -> Option<Ty> {
         (Ty::Array(_) | Ty::String, "length") | (Ty::Map(..) | Ty::Set(_), "size") => {
             Some(Ty::Int(IntTy::I32))
         }
+        // Decision 0056, s1b: the bytes of a string's UTF-8, in both modes.
+        (Ty::String, "byteLength") if crate::proto_chars() == "s1b" => Some(Ty::Int(IntTy::I32)),
         _ => None,
     }
 }
@@ -241,10 +243,9 @@ fn string_method(name: &str) -> Option<Method> {
         "parseF64" => (Vec::new(), Ty::Option(Box::new(Ty::Float(FloatTy::F64)))),
         // Decision 0056, s1: a byte where it is, and the walks by code
         // point and by UTF-16 unit, the same values in both modes.
-        "byteAt" if crate::proto_chars() == "s1" => (vec![int.clone()], int),
-        "codePoints" | "codeUnits" if crate::proto_chars() == "s1" => {
-            (Vec::new(), Ty::Array(Box::new(int)))
-        }
+        "byteAt" if crate::chars_s1() => (vec![int.clone()], int),
+        "charCodeAt" if crate::proto_chars() == "s2w" => (vec![int.clone()], int),
+        "codePoints" | "codeUnits" if crate::chars_s1() => (Vec::new(), Ty::Array(Box::new(int))),
         _ => return None,
     };
     Some(Method { params, ret })
@@ -293,8 +294,14 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
         Ty::String => {
             names.extend(["length", "copy"]);
             names.extend(STRING_METHODS);
-            if crate::proto_chars() == "s1" {
+            if crate::chars_s1() {
                 names.extend(["byteAt", "codePoints", "codeUnits"]);
+            }
+            if crate::proto_chars() == "s1b" {
+                names.push("byteLength");
+            }
+            if crate::proto_chars() == "s2w" {
+                names.push("charCodeAt");
             }
         }
         Ty::Bool => names.push("toString"),

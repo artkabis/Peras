@@ -1142,6 +1142,36 @@ impl Lowering<'_> {
             ));
             return Some(vec![get(buffer, index, Elem::U8)]);
         }
+        // Decision 0056, s2w: the UTF-16 unit at `i`, walked to from the
+        // start; past the last unit, the usual check of an index fails.
+        if method == "charCodeAt" {
+            let &arg = args.first()?;
+            let index = self.expr(state, arg);
+            let index = state.spill(index);
+            let unit = state.temp(Ty::I32);
+            state.pre.push(Stmt::Set(
+                unit,
+                Expr {
+                    kind: ExprKind::Buf(
+                        BufOp::Runtime(crate::RuntimeFn::CharCodeAt),
+                        vec![buffer.clone(), index.clone()],
+                    ),
+                    ty: Ty::I32,
+                },
+            ));
+            let read = super::local_expr(state, unit);
+            let units = super::binary(
+                BinOp::Sub,
+                super::binary(BinOp::Sub, int(0), read.clone()),
+                int(1),
+            );
+            state.pre.push(Stmt::If {
+                cond: super::binary(BinOp::Lt, read.clone(), int(0)),
+                then: vec![Stmt::Buf(BufStmt::CheckIndex, vec![index, units])],
+                otherwise: Vec::new(),
+            });
+            return Some(vec![read]);
+        }
         if method == "parseF64" {
             return Some(Self::parse_float(state, buffer.clone()));
         }

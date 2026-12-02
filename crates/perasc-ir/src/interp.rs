@@ -704,6 +704,38 @@ impl Machine<'_> {
         Value::Handle(self.allocated)
     }
 
+    /// Decision 0056's prototypes: the walks and `charCodeAt`; `None` for
+    /// another function.
+    fn characters(
+        &mut self,
+        f: crate::RuntimeFn,
+        text: Value,
+        at: Option<&Value>,
+    ) -> Result<Option<Value>, Trap> {
+        use crate::RuntimeFn as F;
+        Ok(match f {
+            F::CodePoints | F::CodeUnits => {
+                let bytes = self.bytes(text)?;
+                Some(self.walk(f == F::CodePoints, &bytes))
+            }
+            F::CharCodeAt => Some(self.char_code_at(text, at)?),
+            _ => None,
+        })
+    }
+
+    /// Decision 0056, s2w: the UTF-16 unit at `at` of a string's UTF-8, or
+    /// `-(units) - 1` past its last unit, as the runtime gives it.
+    fn char_code_at(&mut self, text: Value, at: Option<&Value>) -> Result<Value, Trap> {
+        let bytes = self.bytes(text)?;
+        let Some(Value::I32(at)) = at else {
+            return Err(Trap::Unreachable);
+        };
+        let units: Vec<u16> = String::from_utf8_lossy(&bytes).encode_utf16().collect();
+        let count = i32::try_from(units.len()).unwrap_or(i32::MAX);
+        let unit = usize::try_from(*at).ok().and_then(|k| units.get(k));
+        Ok(Value::I32(unit.map_or(-count - 1, |&u| i32::from(u))))
+    }
+
     /// A new string of these bytes.
     fn string(&mut self, bytes: &[u8]) -> Value {
         self.allocated += 1;
@@ -1238,9 +1270,8 @@ impl Machine<'_> {
     ) -> Result<Option<Value>, Trap> {
         use crate::RuntimeFn as F;
         let first = *operands.first().ok_or(Trap::Unreachable)?;
-        if matches!(f, F::CodePoints | F::CodeUnits) {
-            let bytes = self.bytes(first)?;
-            return Ok(Some(self.walk(f == F::CodePoints, &bytes)));
+        if let Some(value) = self.characters(f, first, operands.get(1))? {
+            return Ok(Some(value));
         }
         let int = |i: usize| match operands.get(i) {
             Some(Value::I32(n)) => Ok(*n),
