@@ -178,6 +178,7 @@ fn views_on(simd: bool) {
             overflow_checks: false,
             // Instantiated beside its allocator, as the tests' host does.
             link: false,
+            worker: false,
         },
         &Localizer::new(Language::English),
     )

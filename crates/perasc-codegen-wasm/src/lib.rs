@@ -1690,6 +1690,10 @@ pub struct Runtime<'a> {
     /// `peras_rt.`, instead of instantiating `allocator` first. Never with
     /// threads.
     pub linked: bool,
+    /// In a module worker, the messages that arrive while the module loads
+    /// are held and given to the worker's listeners once added, in their
+    /// order (decision 0058, prototypes f1 and f2).
+    pub worker: bool,
 }
 
 /// Where a module built with threads, and its runtime, declare their memory
@@ -1701,6 +1705,17 @@ pub struct Threads {
     /// In the module, which imports it from the runtime.
     pub module_flag: usize,
 }
+
+/// Decision 0058: in a module worker, the messages that arrive before the
+/// module is loaded, held by a listener added first, which stops them.
+const WORKER_HOLD: &str = "const $held = typeof WorkerGlobalScope === \"function\" && globalThis instanceof WorkerGlobalScope ? [] : null;\n\
+const $hold = (e) => { $held.push(e); e.stopImmediatePropagation(); };\n\
+if ($held) addEventListener(\"message\", $hold);\n";
+
+/// Decision 0058: the messages held given back, in their order, once the
+/// module that imports this one has run and added its listeners; those that
+/// arrive until then are held too, so that the order is kept.
+const WORKER_REPLAY: &str = "if ($held) setTimeout(() => { removeEventListener(\"message\", $hold); for (const e of $held) dispatchEvent(new MessageEvent(\"message\", { data: e.data, origin: e.origin, lastEventId: e.lastEventId, source: e.source, ports: [...e.ports] })); });\n";
 
 /// The smallest module that uses WebAssembly SIMD, `v128.const` in a
 /// function: an engine that validates it has SIMD.
@@ -1749,6 +1764,12 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
     } else {
         "response.headers.get(\"content-type\")?.startsWith(\"application/wasm\")"
     };
+    // Decision 0058: in a module worker, the messages that arrive while the
+    // module loads held, at the end of the imports, which a page built by
+    // `vite-plugin-peras` keeps too.
+    if runtime.is_some_and(|r| r.worker) {
+        js.push_str(WORKER_HOLD);
+    }
     let read_file = patched("await (await import(\"node:fs/promises\")).readFile($url)");
     let downloaded = patched("await response.arrayBuffer()");
     let _ = write!(
@@ -1767,7 +1788,13 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
          }};\n\
          const {{ instance: $instance }} = await $load();\n\
          {EXPORTS_MARKER}\n\
-         const $wasm = $instance.exports;\n"
+         {replay}\
+         const $wasm = $instance.exports;\n",
+        replay = if runtime.is_some_and(|r| r.worker) {
+            WORKER_REPLAY
+        } else {
+            ""
+        },
     );
     if heap && runtime.is_some_and(|r| r.linked && r.threads.is_none()) {
         js.push_str(&linked_runtime(module));

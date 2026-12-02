@@ -149,6 +149,8 @@ jobs:
         run: node scripts/bench-browser.mjs --check
       - name: Split across Web Workers, the kernels give what they give directly
         run: node scripts/bench-workers.mjs --check
+      - name: A module imported in a worker gets every message posted while it loads (decision 0058)
+        run: node scripts/bench-worker.mjs --check
       - name: Maps and sets give what JavaScript's give
         run: node scripts/bench-maps.mjs --check
       - name: Managed and owned modules give what hand-written JavaScript gives

@@ -59,6 +59,7 @@ fuzz_target!(|data: &[u8]| {
                 overflow_checks: allocator == Allocator::Debug,
                 // Linked, as `perasc build` does, where there are no threads.
                 link: true,
+                worker: false,
             },
             &Localizer::new(Language::English),
         ) {

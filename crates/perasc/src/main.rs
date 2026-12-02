@@ -153,6 +153,10 @@ fn parse_args(args: &[String]) -> Result<Options, UsageError> {
             "--backend" => options.backend = pick("--backend", value("--backend")?, &BACKENDS)?,
             "--out" => options.out = Some(value("--out")?),
             "--no-optimize" => options.direct.optimize = false,
+            // Decision 0058, f1, prototyped: a loader for a module worker.
+            "--worker" if std::env::var("PERAS_PROTO_WORKER").as_deref() == Ok("f1") => {
+                options.direct.worker = true;
+            }
             "--tests" => options.tests = true,
             "--check" => positional.push("--check".to_owned()),
             "--allocator" => {
