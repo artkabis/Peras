@@ -141,7 +141,6 @@ fn a_filter_whose_length_is_read_counts_and_allocates_no_array() {
             overflow_checks: false,
             // Instantiated beside its allocator, as the tests' host does.
             link: false,
-            worker: false,
         },
         &Localizer::new(Language::English),
     )

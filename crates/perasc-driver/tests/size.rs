@@ -20,7 +20,6 @@ fn build(source: &str) -> DirectOutput {
             overflow_checks: false,
             // Instantiated beside its allocator, as the tests' host does.
             link: false,
-            worker: false,
         },
         &Localizer::new(Language::English),
     )

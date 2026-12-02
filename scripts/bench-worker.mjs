@@ -1,28 +1,25 @@
-// Decision 0058, a module imported in a worker (finding F315): the messages
-// a page posts to a module worker while the Peras module it imports loads.
-// Three options, in Chromium, in one process (finding M017):
-//   f0     the loader as it is, the worker importing the module with
-//          import(), started once and awaited in its listener (the way of
-//          decision 0052's example);
-//   f1     `perasc build --worker` (PERAS_PROTO_WORKER=f1), a static import;
-//   f2     every loader holds the messages in a worker (PERAS_PROTO_WORKER=f2),
-//          a static import;
-//   vite   f2's loader as vite-plugin-peras rewrites it (its moduleCode),
-//          a static import.
+// Decision 0058, a module imported in a worker (finding F315), as it landed:
+// every loader holds, in a module worker, the messages posted while the
+// module loads, and gives them back in order once the worker's listeners are
+// added (f2). This checks today's loader, in Chromium:
+//   static  the worker imports the module statically;
+//   dynamic the worker imports it with import(), started once and awaited
+//           in its listener, the way of decision 0052's example;
+//   vite    the loader as vite-plugin-peras rewrites it (its moduleCode),
+//           a static import.
 // 1. The messages: the page posts 100 numbers as soon as the worker is made;
 //    each answer is add(n, 1); every round must get the 100, in order.
-// 2. The time from the worker made to its 100th answer, each round in a new
-//    page, the order of the versions alternated, f0 timed against itself
-//    (A/A), three runs; each version over f0 round by round, the median and
-//    its 95 % interval.
+// 2. The time to the 100th answer, each round in a new page, the order
+//    alternated, `static` timed against itself (A/A), said and not decided.
 // 3. The bytes of each loader. 4. The lines of each worker.
 // 5. The main thread: a page that imports the module and calls it at the top
 //    level of its own module gets the answer at once.
+// The measure that decided, f0 f1 and f2 side by side, is this script at
+// 0c652c6, its figures in bench/worker/RESULTS.md.
 //
 // Usage: node scripts/bench-worker.mjs [--check] [--rounds N] [--runs N]
-//        --check: one round, one run, the messages and the main thread
-//        checked, nothing written.
-// Writes bench/worker/results.json and RESULTS.md, unless --check.
+//        --check: one round, one run. Nothing is written: the decision's
+//        figures stay as measured.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -49,27 +46,26 @@ const perasc = join(root, "target", "release", "perasc");
 const source = join(root, "bench", "worker", "add.peras");
 
 /**
- * Builds the module into `dir`, the prototype named in PERAS_PROTO_WORKER.
- * @param {string} dir @param {string} proto @param {string[]} extra
+ * Builds the module into `dir`, for production.
+ * @param {string} dir @param {string} label @param {string[]} extra
  */
-const build = (dir, proto, extra) => {
+const build = (dir, label, extra) => {
   mkdirSync(dir, { recursive: true });
   const made = spawnSync(
     perasc,
     ["build", source, "--out", dir, "--allocator", "tlsf", "--color", "never", ...extra],
-    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_WORKER: proto } },
+    { encoding: "utf8" },
   );
-  if (made.status !== 0) throw new Error(`perasc (${proto}): ${made.stderr}`);
+  if (made.status !== 0) throw new Error(`perasc ${label}: ${made.stderr}`);
 };
-build(join(out, "f0"), "", []);
-build(join(out, "f1"), "f1", ["--worker"]);
-build(join(out, "f2"), "f2", []);
-// vite: f2's loader rewritten by the plugin, its .wasm fetched beside it.
+build(join(out, "static"), "", []);
+build(join(out, "dynamic"), "", []);
+// vite: the loader rewritten by the plugin, its .wasm fetched beside it.
 {
   const dir = join(out, "vite");
   mkdirSync(dir, { recursive: true });
-  const wasm = readFileSync(join(out, "f2", "add.wasm"));
-  const parts = splitLoader(readFileSync(join(out, "f2", "add.js"), "utf8"));
+  const wasm = readFileSync(join(out, "static", "add.wasm"));
+  const parts = splitLoader(readFileSync(join(out, "static", "add.js"), "utf8"));
   const code = moduleCode(
     { wasm, ...parts, dts: "", inputs: [] },
     'new URL("./add.wasm", import.meta.url)',
@@ -115,10 +111,9 @@ window.__main = add(41, 1);
 `;
 /** @type {Record<string, { dir: string, worker: "dynamic" | "static" }>} */
 const VERSIONS = {
-  f0: { dir: "f0", worker: "dynamic" },
-  "f0 again": { dir: "f0", worker: "dynamic" },
-  f1: { dir: "f1", worker: "static" },
-  f2: { dir: "f2", worker: "static" },
+  static: { dir: "static", worker: "static" },
+  "static again": { dir: "static", worker: "static" },
+  dynamic: { dir: "dynamic", worker: "dynamic" },
   vite: { dir: "vite", worker: "static" },
 };
 for (const v of Object.values(VERSIONS)) {
@@ -193,13 +188,13 @@ for (let run = 0; run < RUNS; run++) {
     }
   }
   for (const n of names) times[n]?.push(...(local[n] ?? []));
-  noise.push(bootstrapMedian(ratios(local["f0 again"] ?? [], local.f0 ?? [])).halfWidth);
+  noise.push(bootstrapMedian(ratios(local["static again"] ?? [], local.static ?? [])).halfWidth);
 }
 
 // 5. The main thread.
 /** @type {Record<string, unknown>} */
 const main = {};
-for (const dir of ["f0", "f1", "f2", "vite"]) {
+for (const dir of ["static", "vite"]) {
   const page = await browser.newPage();
   await page.goto(`http://localhost:${String(port)}/${dir}/main.html`);
   /** @returns {unknown} */
@@ -236,30 +231,30 @@ lines.push(
   "",
   "## 2. The time",
   "",
-  "From the worker made to its 100th answer, each version over f0 round by round, the median of the ratios (95 % interval), the runs pooled; its median time in ms.",
+  "From the worker made to its 100th answer, each version over `static` round by round, the median of the ratios (95 % interval), the runs pooled; its median time in ms. Said, not decided: the decision's measure is in bench/worker/RESULTS.md.",
   "",
-  "| Version | over f0 | ms |",
+  "| Version | over static | ms |",
   "| --- | --- | --- |",
 );
 /** @type {Record<string, unknown>} */
 const figures = {};
 for (const n of names) {
   const t = times[n] ?? [];
-  const over = bootstrapMedian(ratios(t, times.f0 ?? []));
+  const over = bootstrapMedian(ratios(t, times.static ?? []));
   figures[n] = { over, ms: median(t) };
   lines.push(`| ${n} | ${ci(over)} | ${median(t).toFixed(2)} |`);
 }
 const bytes = Object.fromEntries(
-  ["f0", "f1", "f2", "vite"].map((d) => [d, statSync(join(out, d, "add.js")).size]),
+  ["static", "vite"].map((d) => [d, statSync(join(out, d, "add.js")).size]),
 );
 lines.push(
   "",
-  `The noise, f0 against itself, each run's half-width: ${noise.map((x) => x.toFixed(3)).join(", ")}.`,
+  `The noise, static against itself, each run's half-width: ${noise.map((x) => x.toFixed(3)).join(", ")}.`,
   "",
   "## 3 to 5. Bytes, lines and the main thread",
   "",
-  `- The loader's bytes: f0 ${String(bytes.f0)}, f1 ${String(bytes.f1)}, f2 ${String(bytes.f2)}, as Vite writes f2 ${String(bytes.vite)}.`,
-  `- The worker's lines: f0 ${String(WORKERS.dynamic.trim().split("\n").length)}, with import() in its listener; f1, f2 and Vite ${String(WORKERS.static.trim().split("\n").length)}, a static import.`,
+  `- The loader's bytes: ${String(bytes.static)}, as Vite writes it ${String(bytes.vite)}.`,
+  `- The worker's lines: ${String(WORKERS.static.trim().split("\n").length)} with a static import, ${String(WORKERS.dynamic.trim().split("\n").length)} with import() in its listener.`,
   `- The main thread, \`add(41, 1)\` at the top level of the page's module: ${Object.entries(main)
     .map(([k, v]) => `${k} ${JSON.stringify(v)}`)
     .join(", ")}.`,
@@ -275,12 +270,3 @@ const failed = [
     .map(([k]) => `${k} main thread`),
 ];
 if (failed.length > 0) throw new Error(`decision 0058: ${failed.join(", ")} failed`);
-if (!check) {
-  const dir = join(root, "bench", "worker");
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(
-    join(dir, "results.json"),
-    `${JSON.stringify({ rounds: ROUNDS, runs: RUNS, messages, figures, noise, bytes, main })}\n`,
-  );
-  writeFileSync(join(dir, "RESULTS.md"), `${lines.join("\n")}\n`);
-}

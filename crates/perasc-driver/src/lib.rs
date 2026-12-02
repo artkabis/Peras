@@ -576,10 +576,6 @@ pub struct DirectOptions {
     /// inside one module, which the engine can inline (decision 0016), the
     /// default. Never with threads, whose runtime imports a shared memory.
     pub link: bool,
-    /// The loader holds, in a module worker, the messages that arrive while
-    /// the module loads, and gives them to the worker's listeners once added
-    /// (decision 0058, prototypes f1 and f2).
-    pub worker: bool,
 }
 
 impl Default for DirectOptions {
@@ -591,7 +587,6 @@ impl Default for DirectOptions {
             threads: false,
             overflow_checks: true,
             link: true,
-            worker: false,
         }
     }
 }
@@ -656,8 +651,6 @@ pub fn emit_direct_for(
             overflow: &overflow,
             simd: needs_simd.then_some(simd.as_str()),
             linked: options.link && !threads,
-            // Decision 0058: f1 when asked by `--worker`, f2 in every loader.
-            worker: options.worker || std::env::var("PERAS_PROTO_WORKER").as_deref() == Ok("f2"),
             threads: flags
                 .filter(|_| threads)
                 .map(|(runtime_flag, module_flag)| perasc_codegen_wasm::Threads {

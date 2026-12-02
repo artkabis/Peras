@@ -1690,10 +1690,6 @@ pub struct Runtime<'a> {
     /// `peras_rt.`, instead of instantiating `allocator` first. Never with
     /// threads.
     pub linked: bool,
-    /// In a module worker, the messages that arrive while the module loads
-    /// are held and given to the worker's listeners once added, in their
-    /// order (decision 0058, prototypes f1 and f2).
-    pub worker: bool,
 }
 
 /// Where a module built with threads, and its runtime, declare their memory
@@ -1767,9 +1763,7 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
     // Decision 0058: in a module worker, the messages that arrive while the
     // module loads held, at the end of the imports, which a page built by
     // `vite-plugin-peras` keeps too.
-    if runtime.is_some_and(|r| r.worker) {
-        js.push_str(WORKER_HOLD);
-    }
+    js.push_str(WORKER_HOLD);
     let read_file = patched("await (await import(\"node:fs/promises\")).readFile($url)");
     let downloaded = patched("await response.arrayBuffer()");
     let _ = write!(
@@ -1788,13 +1782,7 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
          }};\n\
          const {{ instance: $instance }} = await $load();\n\
          {EXPORTS_MARKER}\n\
-         {replay}\
          const $wasm = $instance.exports;\n",
-        replay = if runtime.is_some_and(|r| r.worker) {
-            WORKER_REPLAY
-        } else {
-            ""
-        },
     );
     if heap && runtime.is_some_and(|r| r.linked && r.threads.is_none()) {
         js.push_str(&linked_runtime(module));
@@ -1829,6 +1817,9 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
         let helpers = used_helpers(HEAP_HELPERS, &js);
         js = js.replacen(HELPERS_MARKER, &helpers, 1);
     }
+    // Decision 0058: the messages held given back, at the end of the
+    // exports, which a page built by `vite-plugin-peras` keeps too.
+    js.push_str(WORKER_REPLAY);
     js
 }
 
