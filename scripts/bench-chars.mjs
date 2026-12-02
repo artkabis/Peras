@@ -16,8 +16,10 @@
 // any time is taken; s0 is given a Uint8Array of UTF-8, copied into the
 // module at each call, as a String parameter takes it (decision 0020).
 //
-// Usage: node scripts/bench-chars.mjs [--check] [--bytes N] [--rounds N] [--runs N]
+// Usage: node scripts/bench-chars.mjs [--check] [--s3] [--bytes N] [--rounds N] [--runs N]
 //        --check: small texts, the same results checked, one round, nothing written.
+//        --s3: the floor of s3 (opaque indices) timed beside the others,
+//        written to bench/chars/floor-s3/; --check always checks its result.
 // Writes bench/chars/floor/results.json and RESULTS.md, unless --check.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -29,6 +31,7 @@ import { TextEncoder } from "node:util";
 import { bootstrapMedian, draws, median, ratios } from "./stats.mjs";
 
 const check = process.argv.includes("--check");
+const s3 = process.argv.includes("--s3");
 /** @param {string} flag @param {number} fallback */
 const number = (flag, fallback) => {
   const i = process.argv.indexOf(flag);
@@ -43,7 +46,7 @@ const out = join(root, "target", "bench-chars");
 const perasc = join(root, "target", "release", "perasc");
 
 // The modules, built for production (finding M029).
-for (const name of ["floor", "s0"]) {
+for (const name of ["floor", "floor-s3", "s0"]) {
   const built = spawnSync(
     perasc,
     [
@@ -68,6 +71,7 @@ const load = async (file) => {
 };
 /** @typedef {(...args: unknown[]) => unknown} Fn */
 const floor = await load(join(out, "floor", "floor.js"));
+const floorS3 = await load(join(out, "floor-s3", "floor-s3.js"));
 const s0 = await load(join(out, "s0", "s0.js"));
 const ts = await load(join(bench, "chars.ts"));
 /** @param {Record<string, unknown>} m @param {string} k @returns {Fn} */
@@ -75,6 +79,7 @@ const fn = (m, k) => /** @type {Fn} */ (m[k]);
 const heap = /** @type {{ array: (kind: string, n: number) => { view: () => Uint8Array } }} */ (
   floor.__perasHeap
 );
+const floorS3Heap = /** @type {typeof heap} */ (floorS3.__perasHeap);
 
 // s2c's cursor, on the cases it could get wrong, with both allocators: the
 // same units as JavaScript, the module called twice (finding M035).
@@ -198,12 +203,15 @@ const cases = programs.map((p) => {
   const utf8 = encoder.encode(p.text);
   const lent = heap.array("u8", utf8.length);
   lent.view().set(utf8);
+  const floorS3Lent = floorS3Heap.array("u8", utf8.length);
+  floorS3Lent.view().set(utf8);
   return {
     name: p.name,
     bytes: utf8.length,
     run: {
       floor: () => fn(floor, p.floor)(lent, utf8.length),
       "floor again": () => fn(floor, p.floor)(lent, utf8.length),
+      "floor s3": () => fn(floorS3, p.floor)(floorS3Lent, utf8.length),
       s0: () => fn(s0, p.s0)(utf8),
       ts: () => fn(ts, p.ts)(p.text),
       "ts again": () => fn(ts, p.ts)(p.text),
@@ -233,7 +241,15 @@ for (const c of cases) {
 lines.push("");
 
 // 2. The time.
-const VERSIONS = ["floor", "floor again", "s0", "ts", "ts again", "usual"];
+const VERSIONS = [
+  "floor",
+  "floor again",
+  ...(s3 ? ["floor s3"] : []),
+  "s0",
+  "ts",
+  "ts again",
+  "usual",
+];
 /** @type {Record<string, Record<string, number[]>>} program → version → ms */
 const times = Object.fromEntries(
   cases.map((c) => [
@@ -275,8 +291,8 @@ lines.push(
   "",
   "Each version over TypeScript written for speed (`ts`) and over today's Peras (`s0`), round by round, the median of the ratios (95 % interval), the runs pooled; beneath, its median time.",
   "",
-  "| Program | floor / ts | floor / s0 | s0 / ts | usual / ts | floor again / floor | ts again / ts |",
-  "| --- | --- | --- | --- | --- | --- | --- |",
+  `| Program | floor / ts | floor / s0 | ${s3 ? "floor s3 / ts | floor s3 / s0 | floor s3 / floor | " : ""}s0 / ts | usual / ts | floor again / floor | ts again / ts |`,
+  `| --- | --- | --- | ${s3 ? "--- | --- | --- | " : ""}--- | --- | --- | --- |`,
 );
 /** @type {Record<string, unknown>} */
 const figures = {};
@@ -287,6 +303,9 @@ for (const c of cases) {
   const row = {
     floorTs: r("floor", "ts"),
     floorS0: r("floor", "s0"),
+    ...(s3
+      ? { s3Ts: r("floor s3", "ts"), s3S0: r("floor s3", "s0"), s3Floor: r("floor s3", "floor") }
+      : {}),
     s0Ts: r("s0", "ts"),
     usualTs: r("usual", "ts"),
     aaFloor: r("floor again", "floor"),
@@ -295,8 +314,8 @@ for (const c of cases) {
   };
   figures[c.name] = row;
   lines.push(
-    `| ${c.name} | ${ci(row.floorTs)} | ${ci(row.floorS0)} | ${ci(row.s0Ts)} | ${ci(row.usualTs)} | ${ci(row.aaFloor)} | ${ci(row.aaTs)} |`,
-    `| ms | ${(row.ms.floor ?? 0).toFixed(2)} | | ${(row.ms.s0 ?? 0).toFixed(2)} | ${(row.ms.usual ?? 0).toFixed(2)} | | ${(row.ms.ts ?? 0).toFixed(2)} |`,
+    `| ${c.name} | ${ci(row.floorTs)} | ${ci(row.floorS0)} | ${row.s3Ts && row.s3S0 && row.s3Floor ? `${ci(row.s3Ts)} | ${ci(row.s3S0)} | ${ci(row.s3Floor)} | ` : ""}${ci(row.s0Ts)} | ${ci(row.usualTs)} | ${ci(row.aaFloor)} | ${ci(row.aaTs)} |`,
+    `| ms | ${(row.ms.floor ?? 0).toFixed(2)} | | ${s3 ? `${(row.ms["floor s3"] ?? 0).toFixed(2)} | | | ` : ""}${(row.ms.s0 ?? 0).toFixed(2)} | ${(row.ms.usual ?? 0).toFixed(2)} | | ${(row.ms.ts ?? 0).toFixed(2)} |`,
   );
 }
 lines.push(
@@ -306,7 +325,7 @@ lines.push(
 );
 console.log(lines.join("\n"));
 if (!check) {
-  const dir = join(bench, "floor");
+  const dir = join(bench, s3 ? "floor-s3" : "floor");
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, "results.json"),
