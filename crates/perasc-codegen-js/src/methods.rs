@@ -385,6 +385,16 @@ impl Module<'_> {
                 format!("{me}.{name}({})", arg(0))
             }
             "slice" => format!("{me}.slice({}, {})", arg(0), arg(1)),
+            // Decision 0056, s1.
+            "byteAt" => {
+                let helper = self.helper("$byteAt");
+                format!("{helper}({me}, {})", arg(0))
+            }
+            "codePoints" => format!("Array.from({me}, (c) => c.codePointAt(0))"),
+            "codeUnits" => {
+                let helper = self.helper("$codeUnits");
+                format!("{helper}({me})")
+            }
             "trim" | "toUpperCase" | "toLowerCase" | "split" | "parseI32" | "parseI64"
             | "parseF64" | "repeat" => {
                 let helper = self.helper(match name {

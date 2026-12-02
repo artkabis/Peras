@@ -340,7 +340,65 @@
         (br $next)))
     (call $str_from (i32.add (local.get $data) (local.get $a)) (i32.sub (local.get $b) (local.get $a))))
 
-  ;; A copy with the ASCII letters from `lo` to `lo + 25` shifted by `by`.
+;; Decision 0056, s1: the code points of a string's UTF-8, as an array of
+  ;; `i32`, or its UTF-16 units when `units` is set, a code point above
+  ;; U+FFFF as its two surrogates. A string holds valid UTF-8 (decision 0020),
+  ;; so each lead byte has its continuation bytes; there are never more
+  ;; points, nor units, than bytes.
+  (func $str_walk (param $h i32) (param $units i32) (result i32)
+    (local $data i32) (local $len i32) (local $i i32) (local $n i32)
+    (local $out i32) (local $at i32) (local $c i32) (local $p i32)
+    (local.set $data (i32.load offset=8 (local.get $h)))
+    (local.set $len (i32.load (local.get $h)))
+    (local.set $out (call $buf_new (local.get $len) (i32.const 4) (i32.const 0)))
+    (local.set $at (i32.load offset=8 (local.get $out)))
+    (block $done
+      (loop $next
+        (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+        (local.set $c (i32.load8_u (i32.add (local.get $data) (local.get $i))))
+        (if (i32.lt_u (local.get $c) (i32.const 0x80))
+          (then
+            (local.set $p (local.get $c))
+            (local.set $i (i32.add (local.get $i) (i32.const 1))))
+          (else (if (i32.lt_u (local.get $c) (i32.const 0xE0))
+            (then
+              (local.set $p (i32.or (i32.shl (i32.and (local.get $c) (i32.const 31)) (i32.const 6))
+                (i32.and (i32.load8_u offset=1 (i32.add (local.get $data) (local.get $i))) (i32.const 63))))
+              (local.set $i (i32.add (local.get $i) (i32.const 2))))
+            (else (if (i32.lt_u (local.get $c) (i32.const 0xF0))
+              (then
+                (local.set $p (i32.or (i32.or
+                  (i32.shl (i32.and (local.get $c) (i32.const 15)) (i32.const 12))
+                  (i32.shl (i32.and (i32.load8_u offset=1 (i32.add (local.get $data) (local.get $i))) (i32.const 63)) (i32.const 6)))
+                  (i32.and (i32.load8_u offset=2 (i32.add (local.get $data) (local.get $i))) (i32.const 63))))
+                (local.set $i (i32.add (local.get $i) (i32.const 3))))
+              (else
+                (local.set $p (i32.or (i32.or (i32.or
+                  (i32.shl (i32.and (local.get $c) (i32.const 7)) (i32.const 18))
+                  (i32.shl (i32.and (i32.load8_u offset=1 (i32.add (local.get $data) (local.get $i))) (i32.const 63)) (i32.const 12)))
+                  (i32.shl (i32.and (i32.load8_u offset=2 (i32.add (local.get $data) (local.get $i))) (i32.const 63)) (i32.const 6)))
+                  (i32.and (i32.load8_u offset=3 (i32.add (local.get $data) (local.get $i))) (i32.const 63))))
+                (local.set $i (i32.add (local.get $i) (i32.const 4)))))))))
+        (if (i32.and (local.get $units) (i32.ge_u (local.get $p) (i32.const 0x10000)))
+          (then
+            (local.set $p (i32.sub (local.get $p) (i32.const 0x10000)))
+            (i32.store (i32.add (local.get $at) (i32.shl (local.get $n) (i32.const 2)))
+              (i32.or (i32.const 0xD800) (i32.shr_u (local.get $p) (i32.const 10))))
+            (local.set $n (i32.add (local.get $n) (i32.const 1)))
+            (local.set $p (i32.or (i32.const 0xDC00) (i32.and (local.get $p) (i32.const 0x3FF))))))
+        (i32.store (i32.add (local.get $at) (i32.shl (local.get $n) (i32.const 2))) (local.get $p))
+        (local.set $n (i32.add (local.get $n) (i32.const 1)))
+        (br $next)))
+    (i32.store (local.get $out) (local.get $n))
+    (local.get $out))
+
+  (func (export "str_code_points") (param $h i32) (result i32)
+    (call $str_walk (local.get $h) (i32.const 0)))
+
+  (func (export "str_code_units") (param $h i32) (result i32)
+    (call $str_walk (local.get $h) (i32.const 1)))
+
+    ;; A copy with the ASCII letters from `lo` to `lo + 25` shifted by `by`.
   (func $str_case (param $h i32) (param $lo i32) (param $by i32) (result i32)
     (local $copy i32) (local $at i32) (local $end i32) (local $b i32)
     (local.set $copy (call $str_from (i32.load offset=8 (local.get $h)) (i32.load (local.get $h))))

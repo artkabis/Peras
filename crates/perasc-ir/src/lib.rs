@@ -973,11 +973,17 @@ pub enum RuntimeFn {
     /// `(bytes, column, index)`: the shared value held at this element of a
     /// column of handles, [`Self::SharedUnique`] where it is held.
     SharedUniqueElem,
+    /// `(s) -> owned`: the code points of `s`, an array of `i32` (decision
+    /// 0056, prototype s1).
+    CodePoints,
+    /// `(s) -> owned`: the UTF-16 units of `s`, an array of `i32`, a code
+    /// point above U+FFFF as its two surrogates (decision 0056, prototype s1).
+    CodeUnits,
 }
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 62] = [
+    pub const ALL: [Self; 64] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1040,6 +1046,8 @@ impl RuntimeFn {
         Self::SharedUnique,
         Self::SharedUniqueSlot,
         Self::SharedUniqueElem,
+        Self::CodePoints,
+        Self::CodeUnits,
     ];
 
     /// Its name, in the runtime's exports and in the text form.
@@ -1108,6 +1116,8 @@ impl RuntimeFn {
             Self::SharedUnique => "shared_unique",
             Self::SharedUniqueSlot => "shared_unique_slot",
             Self::SharedUniqueElem => "shared_unique_elem",
+            Self::CodePoints => "str_code_points",
+            Self::CodeUnits => "str_code_units",
         }
     }
 
@@ -1154,6 +1164,8 @@ impl RuntimeFn {
             | Self::MapValueH
             | Self::MapTakeH => &[Ty::I32, Ty::I32],
             Self::Trim
+            | Self::CodePoints
+            | Self::CodeUnits
             | Self::FmtIntLen
             | Self::FmtUintLen
             | Self::FmtUint

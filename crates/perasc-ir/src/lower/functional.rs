@@ -501,6 +501,9 @@ impl Lowering<'_> {
             "replaceAll" => F::ReplaceAll,
             "split" => F::Split,
             "join" => F::Join,
+            // Decision 0056, s1: the walks, made as arrays.
+            "codePoints" => F::CodePoints,
+            "codeUnits" => F::CodeUnits,
             _ => return None,
         };
         let mut operands = vec![receiver.clone()];

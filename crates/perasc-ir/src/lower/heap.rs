@@ -1130,6 +1130,18 @@ impl Lowering<'_> {
         views: bool,
     ) -> Option<Vec<Expr>> {
         let (id, buffer) = text;
+        // Decision 0056, s1: the byte at `i`, read where it is, as an element
+        // of an `Array<u8>` is, its index checked.
+        if method == "byteAt" {
+            let &arg = args.first()?;
+            let index = self.expr(state, arg);
+            let index = state.spill(index);
+            state.pre.push(Stmt::Buf(
+                BufStmt::CheckIndex,
+                vec![index.clone(), len(buffer)],
+            ));
+            return Some(vec![get(buffer, index, Elem::U8)]);
+        }
         if method == "parseF64" {
             return Some(Self::parse_float(state, buffer.clone()));
         }

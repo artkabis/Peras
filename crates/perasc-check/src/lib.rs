@@ -381,6 +381,18 @@ pub fn proto_par() -> String {
     }
 }
 
+/// The prototype of decision 0056 a build follows for the characters of a
+/// string: `s1`, `s.byteAt(i)` and the walks `codePoints()` and
+/// `codeUnits()`, when `PERAS_PROTO_CHARS` names it; none otherwise, the
+/// compiler as it is, for the measure script only (`scripts/bench-chars.mjs`).
+#[must_use]
+pub fn proto_chars() -> String {
+    match std::env::var("PERAS_PROTO_CHARS").as_deref() {
+        Ok("s1") => "s1".to_owned(),
+        _ => String::new(),
+    }
+}
+
 /// The option of decisions 0028 and 0030 a build follows for one of their
 /// questions: the one chosen, 1b for `PERAS_PROTO_MOVE`, 2e for
 /// `PERAS_PROTO_TAKE`, 3b for `PERAS_PROTO_FALLBACK`, b for

@@ -155,6 +155,19 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         &[],
         "const $eq = (a, b) => { if (a === b) return true; if (typeof a !== \"object\" || typeof b !== \"object\" || a === null || b === null) return false; if (a instanceof Map || a instanceof Set) { if (!(b instanceof a.constructor) || a.size !== b.size) return false; for (const [k, v] of a.entries()) if (!b.has(k) || !$eq(v, a instanceof Map ? b.get(k) : k)) return false; return true; } const ka = Object.keys(a); if (ka.length !== Object.keys(b).length) return false; for (const k of ka) if (!$eq(a[k], b[k])) return false; return true; };",
     ),
+    // Decision 0056, s1: the byte at `i` of a string's UTF-8, its encoding
+    // kept for the last string asked, so that a loop over one string encodes
+    // it once; a walk by code point and by UTF-16 unit.
+    (
+        "$byteAt",
+        &[],
+        "let $byteText = null, $byteData = null; const $byteAt = (s, i) => { if (s !== $byteText) { $byteData = new TextEncoder().encode(s); $byteText = s; } if (!(i >= 0 && i < $byteData.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${$byteData.length}`); return $byteData[i]; };",
+    ),
+    (
+        "$codeUnits",
+        &[],
+        "const $codeUnits = (s) => { const out = new Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };",
+    ),
     (
         "$trim",
         &[],

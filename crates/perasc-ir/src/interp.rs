@@ -686,6 +686,24 @@ impl Machine<'_> {
         Ok(Value::I32(next))
     }
 
+    /// Decision 0056, s1: a new array of the code points of a text's UTF-8,
+    /// or of its UTF-16 units.
+    fn walk(&mut self, points: bool, bytes: &[u8]) -> Value {
+        let text = String::from_utf8_lossy(bytes);
+        let elements: Vec<Value> = if points {
+            text.chars()
+                .map(|c| Value::I32(i32::try_from(u32::from(c)).unwrap_or(0)))
+                .collect()
+        } else {
+            text.encode_utf16()
+                .map(|u| Value::I32(i32::from(u)))
+                .collect()
+        };
+        self.allocated += 1;
+        self.heap.insert(self.allocated, elements);
+        Value::Handle(self.allocated)
+    }
+
     /// A new string of these bytes.
     fn string(&mut self, bytes: &[u8]) -> Value {
         self.allocated += 1;
@@ -1220,6 +1238,10 @@ impl Machine<'_> {
     ) -> Result<Option<Value>, Trap> {
         use crate::RuntimeFn as F;
         let first = *operands.first().ok_or(Trap::Unreachable)?;
+        if matches!(f, F::CodePoints | F::CodeUnits) {
+            let bytes = self.bytes(first)?;
+            return Ok(Some(self.walk(f == F::CodePoints, &bytes)));
+        }
         let int = |i: usize| match operands.get(i) {
             Some(Value::I32(n)) => Ok(*n),
             _ => Err(Trap::Unreachable),
