@@ -1,6 +1,6 @@
 # `perasc serve`: queries for the tools
 
-`perasc serve` answers the questions an editor asks while a person types: errors, the type of a name, where it is declared, where it is read, what can be written after a `.` ([decision 0042](../decisions/0042-queries.md)). One process lasts an editor's session; it keeps each file opened with what the checker learned of it, and answers from that in a tenth of a millisecond on the largest file of the repository. It is what a language server, an extension or any other tool uses Peras through, without its code ([decision 0006](../decisions/0006-licensing.md)).
+`perasc serve` answers the questions an editor asks while a person types: errors, the type of a name, where it is declared, where it is read, what can be written after a `.` ([decision 0042](../decisions/0042-queries.md)). One process lasts an editor's session; it keeps each file opened with what the checker learned of it, and answers from that in a tenth of a millisecond on the largest file of the repository. It is what a language server, an extension or any other tool uses Peras through, as a separate process, in any language ([decision 0060](../decisions/0060-a-permissive-licence.md)).
 
 ## The protocol
 
