@@ -719,6 +719,13 @@ impl Machine<'_> {
                 Some(self.walk(f == F::CodePoints, &bytes))
             }
             F::CharCodeAt | F::CharCodeAtCursor => Some(self.char_code_at(text, at)?),
+            F::Decode => {
+                let bytes = self.bytes(text)?;
+                let Some(Value::I32(at)) = at else {
+                    return Err(Trap::Unreachable);
+                };
+                Some(Value::I32(decode(&bytes, *at)))
+            }
             _ => None,
         })
     }
@@ -1881,6 +1888,36 @@ fn float_mode(operand: Option<&Value>) -> Result<i32, Trap> {
     } else {
         Err(Trap::Unreachable)
     }
+}
+
+/// Decision 0056, s3: the code point whose UTF-8 starts at byte `at`, as the
+/// runtime's `str_decode` gives it: U+FFFD where no code point starts, or
+/// where one runs past the end.
+fn decode(bytes: &[u8], at: i32) -> i32 {
+    let at = usize::try_from(at).unwrap_or(usize::MAX);
+    let Some(&lead) = bytes.get(at) else {
+        return 0xFFFD;
+    };
+    let c = i32::from(lead);
+    if c < 0x80 {
+        return c;
+    }
+    if c < 0xC0 {
+        return 0xFFFD;
+    }
+    let width = if c < 0xE0 {
+        2
+    } else if c < 0xF0 {
+        3
+    } else {
+        4
+    };
+    let Some(rest) = bytes.get(at + 1..at + width) else {
+        return 0xFFFD;
+    };
+    let mask = [0, 0, 31, 15, 7][width];
+    rest.iter()
+        .fold(c & mask, |p, &b| (p << 6) | (i32::from(b) & 63))
 }
 
 #[cfg(test)]

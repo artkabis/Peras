@@ -395,6 +395,36 @@
 ;; Decision 0056, s2w: the UTF-16 unit at `want`, walked to from the start
   ;; of the UTF-8, a code point above U+FFFF counting as two units;
   ;; `-(units) - 1` when `want` is not below the count of units.
+;; Decision 0056, s3: the code point whose UTF-8 starts at byte $at of
+  ;; string $h, $at already checked; U+FFFD for a byte that starts no code
+  ;; point, as a place taken from another string can give. A string is
+  ;; valid UTF-8, so a code point never runs past its end; the test of it
+  ;; keeps every read inside the string all the same.
+  (func $str_decode (export "str_decode") (param $h i32) (param $at i32) (result i32)
+    (local $data i32) (local $c i32) (local $w i32)
+    (local.set $data (i32.add (i32.load offset=8 (local.get $h)) (local.get $at)))
+    (local.set $c (i32.load8_u (local.get $data)))
+    (if (i32.lt_u (local.get $c) (i32.const 0x80)) (then (return (local.get $c))))
+    (if (i32.lt_u (local.get $c) (i32.const 0xC0)) (then (return (i32.const 0xFFFD))))
+    (local.set $w (select (i32.const 2)
+      (select (i32.const 3) (i32.const 4) (i32.lt_u (local.get $c) (i32.const 0xF0)))
+      (i32.lt_u (local.get $c) (i32.const 0xE0))))
+    (if (i32.gt_u (i32.add (local.get $at) (local.get $w)) (i32.load (local.get $h)))
+      (then (return (i32.const 0xFFFD))))
+    (if (i32.eq (local.get $w) (i32.const 2))
+      (then (return (i32.or (i32.shl (i32.and (local.get $c) (i32.const 31)) (i32.const 6))
+        (i32.and (i32.load8_u offset=1 (local.get $data)) (i32.const 63))))))
+    (if (i32.eq (local.get $w) (i32.const 3))
+      (then (return (i32.or (i32.or
+        (i32.shl (i32.and (local.get $c) (i32.const 15)) (i32.const 12))
+        (i32.shl (i32.and (i32.load8_u offset=1 (local.get $data)) (i32.const 63)) (i32.const 6)))
+        (i32.and (i32.load8_u offset=2 (local.get $data)) (i32.const 63))))))
+    (i32.or (i32.or (i32.or
+      (i32.shl (i32.and (local.get $c) (i32.const 7)) (i32.const 18))
+      (i32.shl (i32.and (i32.load8_u offset=1 (local.get $data)) (i32.const 63)) (i32.const 12)))
+      (i32.shl (i32.and (i32.load8_u offset=2 (local.get $data)) (i32.const 63)) (i32.const 6)))
+      (i32.and (i32.load8_u offset=3 (local.get $data)) (i32.const 63))))
+
   (func $str_char_code_at (export "str_char_code_at") (param $h i32) (param $want i32) (result i32)
     (local $data i32) (local $len i32) (local $i i32) (local $u i32)
     (local $c i32) (local $p i32) (local $w i32)

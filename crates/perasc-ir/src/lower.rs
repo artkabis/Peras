@@ -815,7 +815,8 @@ impl Lowering<'_> {
     /// The IR type of a checker type, or `None` for types not compiled yet.
     fn ir_type(ty: &CheckTy) -> Option<Ty> {
         Some(match ty {
-            CheckTy::Int(IntTy::I32) | CheckTy::IntLit => Ty::I32,
+            // A place in a string is its byte offset (decision 0056, s3).
+            CheckTy::Int(IntTy::I32) | CheckTy::IntLit | CheckTy::StringIndex => Ty::I32,
             // Every other integer in an `i32` or an `i64` (decision 0024).
             CheckTy::Int(kind) => ints::storage(*kind),
             CheckTy::Float(FloatTy::F32) => Ty::F32,

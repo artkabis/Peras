@@ -1,0 +1,131 @@
+// Decision 0056, s3: W1 to W3 written with opaque places, `start`, `end`,
+// `next` and `codePointAt`, as a user would; the results are those of
+// floor.peras, s0.peras and the TypeScript.
+// W1: each row's code points summed, the rows folded into one hash.
+export fn rows(text: String): i32 {
+  let h = 0;
+  let row = 0;
+  let at = text.start();
+  while (at < text.end()) {
+    const c = text.codePointAt(at);
+    if (c == 10) {
+      h = h.wrappingMul(31).wrappingAdd(row);
+      row = 0;
+    } else {
+      row += c;
+    }
+    at = text.next(at);
+  }
+  if (row > 0) {
+    h = h.wrappingMul(31).wrappingAdd(row);
+  }
+  return h;
+}
+
+struct Classes {
+  letters: i32;
+  digits: i32;
+  spaces: i32;
+  others: i32;
+}
+
+fn letter(p: i32): bool {
+  const low = p | 32;
+  if (low >= 97 && low <= 122) {
+    return true;
+  }
+  return p >= 192 && p <= 591 && p != 215 && p != 247;
+}
+
+// W2: the code points of a text counted by class.
+export fn classes(text: String): Classes {
+  let letters = 0;
+  let digits = 0;
+  let spaces = 0;
+  let others = 0;
+  let at = text.start();
+  while (at < text.end()) {
+    const p = text.codePointAt(at);
+    if (letter(p)) {
+      letters += 1;
+    } else if (p >= 48 && p <= 57) {
+      digits += 1;
+    } else if (p == 32 || p == 9 || p == 10 || p == 13) {
+      spaces += 1;
+    } else {
+      others += 1;
+    }
+    at = text.next(at);
+  }
+  return Classes(letters, digits, spaces, others);
+}
+
+struct Tokens {
+  identifiers: i32;
+  numbers: i32;
+  operators: i32;
+  hash: i32;
+}
+
+fn word(c: i32): bool {
+  const low = c | 32;
+  return (low >= 97 && low <= 122) || c == 95;
+}
+
+fn digit(c: i32): bool {
+  return c >= 48 && c <= 57;
+}
+
+// FNV-1a over the code points of a token, then a zero between tokens.
+fn mix(h: i32, text: String, from: StringIndex, to: StringIndex): i32 {
+  let x = h;
+  let at = from;
+  while (at < to) {
+    x = (x ^ text.codePointAt(at)).wrappingMul(16777619);
+    at = text.next(at);
+  }
+  return x.wrappingMul(16777619);
+}
+
+// W3: the identifiers, numbers and operators of Peras source, and a hash of
+// their text; a code point outside printable ASCII, or a space, is between
+// tokens.
+export fn tokens(text: String): Tokens {
+  let identifiers = 0;
+  let numbers = 0;
+  let operators = 0;
+  let h = -2128831035;
+  const end = text.end();
+  let at = text.start();
+  while (at < end) {
+    const c = text.codePointAt(at);
+    const start = at;
+    at = text.next(at);
+    if (word(c)) {
+      while (at < end && (word(text.codePointAt(at)) || digit(text.codePointAt(at)))) {
+        at = text.next(at);
+      }
+      identifiers += 1;
+      h = mix(h, text, start, at);
+    } else if (digit(c)) {
+      while (at < end && digit(text.codePointAt(at))) {
+        at = text.next(at);
+      }
+      if (at < end && text.codePointAt(at) == 46) {
+        const dot = text.next(at);
+        if (dot < end && digit(text.codePointAt(dot))) {
+          at = text.next(dot);
+          while (at < end && digit(text.codePointAt(at))) {
+            at = text.next(at);
+          }
+        }
+      }
+      numbers += 1;
+      h = mix(h, text, start, at);
+    } else if (c > 32 && c < 127) {
+      operators += 1;
+      h = mix(h, text, start, at);
+    }
+  }
+  return Tokens(identifiers, numbers, operators, h);
+}

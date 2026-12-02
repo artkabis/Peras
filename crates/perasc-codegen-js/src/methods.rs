@@ -396,6 +396,18 @@ impl Module<'_> {
                 format!("{helper}({me}, {})", arg(0))
             }
             "codePoints" => format!("Array.from({me}, (c) => c.codePointAt(0))"),
+            // Decision 0056, s3: places are UTF-16 offsets, a code point
+            // above U+FFFF two of them.
+            "start" if perasc_check::chars_s3() => "0".to_owned(),
+            "end" if perasc_check::chars_s3() => format!("{me}.length"),
+            "codePointAt" if perasc_check::chars_s3() => {
+                let helper = self.helper("$codePointAt");
+                format!("{helper}({me}, {})", arg(0))
+            }
+            "next" if perasc_check::chars_s3() => {
+                let helper = self.helper("$next");
+                format!("{helper}({me}, {})", arg(0))
+            }
             "codeUnits" => {
                 let helper = self.helper("$codeUnits");
                 format!("{helper}({me})")

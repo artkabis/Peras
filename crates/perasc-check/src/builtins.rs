@@ -248,6 +248,10 @@ fn string_method(name: &str) -> Option<Method> {
             (vec![int.clone()], int)
         }
         "codePoints" | "codeUnits" if crate::chars_s1() => (Vec::new(), Ty::Array(Box::new(int))),
+        // Decision 0056, s3: a string's places, and the character at one.
+        "start" | "end" if crate::chars_s3() => (Vec::new(), Ty::StringIndex),
+        "next" if crate::chars_s3() => (vec![Ty::StringIndex], Ty::StringIndex),
+        "codePointAt" if crate::chars_s3() => (vec![Ty::StringIndex], int),
         _ => return None,
     };
     Some(Method { params, ret })
@@ -304,6 +308,9 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
             }
             if matches!(crate::proto_chars().as_str(), "s2w" | "s2c") {
                 names.push("charCodeAt");
+            }
+            if crate::chars_s3() {
+                names.extend(["start", "end", "next", "codePointAt"]);
             }
         }
         Ty::Bool => names.push("toString"),

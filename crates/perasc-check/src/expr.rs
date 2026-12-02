@@ -1255,14 +1255,11 @@ fn operand_allowed(op: BinaryOp, ty: &Ty) -> bool {
     match op {
         BinaryOp::Eq | BinaryOp::Ne => !matches!(ty, Ty::Void | Ty::Fn(..) | Ty::Callback(..)),
         BinaryOp::Add => ty.is_numeric() || *ty == Ty::String,
-        BinaryOp::Sub
-        | BinaryOp::Mul
-        | BinaryOp::Div
-        | BinaryOp::Rem
-        | BinaryOp::Lt
-        | BinaryOp::Le
-        | BinaryOp::Gt
-        | BinaryOp::Ge => ty.is_numeric(),
+        BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div | BinaryOp::Rem => ty.is_numeric(),
+        // Decision 0056, s3: places in a string are compared, never computed.
+        BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => {
+            ty.is_numeric() || *ty == Ty::StringIndex
+        }
         BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor | BinaryOp::Shl | BinaryOp::Shr => {
             ty.is_integer()
         }

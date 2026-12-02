@@ -62,10 +62,16 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0045: two statements more that narrow an option through
     // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
     let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
-    let choices = if depth == 0 { 66 } else { 67 } + 2 * usize::from(narrows);
+    // Decision 0056, s3: two statements more that walk a string by its
+    // places, when the compiler is built with them.
+    let places = std::env::var("PERAS_PROTO_CHARS").as_deref() == Ok("s3");
+    let choices =
+        if depth == 0 { 66 } else { 67 } + 2 * usize::from(narrows) + 2 * usize::from(places);
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
+        c if places && c == choices - 2 * usize::from(narrows) - 1 => "const t = k + \"é🦉€\" + s; let at = t.start(); while (at < t.end()) { acc += t.codePointAt(at) % 997; at = t.next(at); }".to_owned(),
+        c if places && c == choices - 2 * usize::from(narrows) - 2 => "const t = \"x€\" + k; const end = t.end(); let at = t.next(t.start()); let steps = 0; while (at != end) { steps += 1; if (t.codePointAt(at) > 127) { acc += steps; } at = t.next(at); } acc += steps * 7;".to_owned(),
         c if narrows && c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
         c if narrows && c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),

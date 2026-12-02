@@ -173,6 +173,17 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         &[],
         "const $charCodeAt = (s, i) => { if (!(i >= 0 && i < s.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${s.length}`); return s.charCodeAt(i); };",
     ),
+    // Decision 0056, s3: the code point at a place, and the place after it.
+    (
+        "$codePointAt",
+        &[],
+        "const $codePointAt = (s, i) => { if (!(i >= 0 && i < s.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${s.length}`); return s.codePointAt(i); };",
+    ),
+    (
+        "$next",
+        &[],
+        "const $next = (s, i) => { if (!(i >= 0 && i < s.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${s.length}`); return i + (s.codePointAt(i) > 0xffff ? 2 : 1); };",
+    ),
     (
         "$codeUnits",
         &[],

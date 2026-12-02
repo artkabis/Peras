@@ -22,7 +22,7 @@
 //        written to bench/chars/floor-s3/; --check always checks its result.
 // Writes bench/chars/floor/results.json and RESULTS.md, unless --check.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -71,6 +71,25 @@ const load = async (file) => {
 };
 /** @typedef {(...args: unknown[]) => unknown} Fn */
 const floor = await load(join(out, "floor", "floor.js"));
+// s3, built with its places (decision 0056).
+{
+  const made = spawnSync(
+    perasc,
+    [
+      "build",
+      join(bench, "s3.peras"),
+      "--out",
+      join(out, "s3"),
+      "--allocator",
+      "tlsf",
+      "--color",
+      "never",
+    ],
+    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_CHARS: "s3" } },
+  );
+  if (made.status !== 0) throw new Error(`perasc s3: ${made.stderr}`);
+}
+const s3Module = await load(join(out, "s3", "s3.js"));
 const floorS3 = await load(join(out, "floor-s3", "floor-s3.js"));
 const floorS3Fused = await load(join(out, "floor-s3-fused", "floor-s3-fused.js"));
 const s0 = await load(join(out, "s0", "s0.js"));
@@ -129,6 +148,69 @@ for (const allocator of ["tlsf", "debug"]) {
     if (JSON.stringify(got) !== JSON.stringify(want))
       throw new Error(
         `s2c ${allocator}, ${what}: ${JSON.stringify(got)} where JavaScript gives ${JSON.stringify(want)}`,
+      );
+}
+
+// s3's places, on the cases they could get wrong: owned with both
+// allocators and managed, the same code points as JavaScript, the same error
+// past the end, the module called twice (finding M035).
+mkdirSync(join(out, "places"), { recursive: true });
+copyFileSync(join(bench, "places.peras"), join(out, "places", "places.apeiron"));
+/** @type {[string, string, string][]} mode, source, allocator */
+const placeBuilds = [
+  ["tlsf", join(bench, "places.peras"), "tlsf"],
+  ["debug", join(bench, "places.peras"), "debug"],
+  ["managed", join(out, "places", "places.apeiron"), "debug"],
+];
+for (const [mode, source, allocator] of placeBuilds) {
+  const dir = join(out, `places-${mode}`);
+  const made = spawnSync(
+    perasc,
+    ["build", source, "--out", dir, "--allocator", allocator, "--color", "never"],
+    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_CHARS: "s3" } },
+  );
+  if (made.status !== 0) throw new Error(`perasc places: ${made.stderr}`);
+  const m = await load(join(dir, "places.js"));
+  /** @param {string} s */
+  const points = (s) => {
+    /** @type {number[]} */
+    const out = [];
+    for (const c of s) out.push(c.codePointAt(0) ?? -1);
+    return out;
+  };
+  /** @type {[string, unknown, unknown][]} */
+  const cases = [];
+  for (let pass = 0; pass < 2; pass++) {
+    for (const s of ["", "a", "Éloïse 🌊 ✨", "🦉🦉x🦉", "aé€🌊", "\u{10FFFF}日本\u0000"]) {
+      cases.push([
+        `points ${s}`,
+        [.../** @type {Iterable<unknown>} */ (fn(m, "points")(s))],
+        points(s),
+      ]);
+      cases.push([`count ${s}`, fn(m, "count")(s), points(s).length]);
+    }
+    cases.push(["kept", [.../** @type {Iterable<unknown>} */ (fn(m, "kept")())], [0xe9, 0x1f989]]);
+    for (const name of ["past", "stepPast"]) {
+      let error = "none";
+      try {
+        fn(m, name)("é🦉");
+      } catch (e) {
+        error = String(e).replace(/^\w+: /, "");
+      }
+      // A place is a count of bytes in an owned module, of UTF-16 units in a
+      // managed one: the error names it as each counts.
+      const end = mode === "managed" ? "é🦉".length : new TextEncoder().encode("é🦉").length;
+      cases.push([
+        name,
+        error,
+        `index ${String(end)} is out of bounds: the length is ${String(end)}`,
+      ]);
+    }
+  }
+  for (const [what, got, want] of cases)
+    if (JSON.stringify(got) !== JSON.stringify(want))
+      throw new Error(
+        `s3 ${mode}, ${what}: ${JSON.stringify(got)} where JavaScript gives ${JSON.stringify(want)}`,
       );
 }
 
@@ -218,6 +300,7 @@ const cases = programs.map((p) => {
       "floor s3": () => fn(floorS3, p.floor)(floorS3Lent, utf8.length),
       "floor s3 fused": () => fn(floorS3Fused, p.floor)(fusedLent, utf8.length),
       s0: () => fn(s0, p.s0)(utf8),
+      s3: () => fn(s3Module, p.s0)(utf8),
       ts: () => fn(ts, p.ts)(p.text),
       "ts again": () => fn(ts, p.ts)(p.text),
       usual: () => fn(ts, p.usual)(p.text),
