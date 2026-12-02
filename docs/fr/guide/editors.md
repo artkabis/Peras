@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/guide/editors.md](../../en/guide/editors.md)._
 
-Le support d’éditeur de Peras fait partie du langage ([décision 0060](../decisions/0060-a-permissive-licence.md)) : une extension VS Code doit être construite dans ce dépôt, sous sa licence, en interrogeant directement [`perasc serve`](../reference/serve.md), avec la coloration, les erreurs à la frappe, l’aide à l’optimisation et les commandes du projet. Son protocole est une décision à part, pas encore enregistrée ; rien n’en est construit.
+Le support d’éditeur de Peras fait partie du langage ([décision 0060](../decisions/0060-a-permissive-licence.md)) : une extension VS Code doit être construite dans ce dépôt, sous sa licence, en interrogeant directement [`perasc serve`](../reference/serve.md), avec la coloration, les erreurs à la frappe, l’aide à l’optimisation et les commandes du projet. Son protocole est enregistré dans la [décision 0061](../decisions/0061-an-open-editor-extension.md) ; rien n’en est construit.
 
 Avant cette décision, un serveur de langage et une extension ont été construits dans le dépôt privé du propriétaire, sous la [décision 0006](../decisions/0006-licensing.md), qui les rendait alors propriétaires. Ils ne sont pas distribués et ne sont plus le support d’éditeur de Peras ; cette page dit ce que cette première version faisait et a mesuré, comme référence pour la version ouverte.
 
@@ -50,7 +50,7 @@ Chacun a été choisi par une décision à lui, ses options construites et mesur
 
 ## Ensuite
 
-- Le protocole de l’extension ouverte, comme une décision de ce dépôt : ses options construites et mesurées contre ce qu’a un utilisateur sans elle, `perasc check` dans un terminal.
+- L’extension ouverte, construite et mesurée comme l’enregistre la [décision 0061](../decisions/0061-an-open-editor-extension.md), contre ce qu’a un utilisateur sans elle, `perasc check` dans un terminal.
 - Le renommage d’un champ, quand `perasc serve` résoudra les lectures d’un champ ([constat F313](../findings.md)).
 - L’analyseur de fuites mémoire, un outil propriétaire que prévoit la [feuille de route](../reference/roadmap.md), bâti sur les contrôles de l’allocateur de débogage, qui restent dans le langage.
 - La distribution de l’extension, quand le propriétaire le décidera.

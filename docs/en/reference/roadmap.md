@@ -102,12 +102,12 @@ What the spec calls rasterization ([spec](../spec.md#rasterization)).
 
 ## Phase 7: tooling
 
-- An editor extension and a language server: errors as you type, completion, hover, go to definition, renaming. Both proprietary (owner, 2026-11-23); the open core publishes the queries they need: done, `perasc serve` ([decision 0042](../decisions/0042-queries.md)). The language server and the VS Code extension are built, renaming included, their state in [editors](../guide/editors.md); a field is renamed once `perasc serve` resolves its reads (F313).
+- An editor extension and a language server: errors as you type, completion, hover, go to definition, renaming. Part of the language since [decision 0060](../decisions/0060-a-permissive-licence.md): the queries they need are published, `perasc serve` ([decision 0042](../decisions/0042-queries.md)); an open VS Code extension is to be built here, its protocol registered in [decision 0061](../decisions/0061-an-open-editor-extension.md). A first, private version is described in [editors](../guide/editors.md); a field is renamed once `perasc serve` resolves its reads (F313).
 - A formatter, so that every Peras file looks the same: done, `perasc fmt` at a width of 100 ([decision 0041](../decisions/0041-formatter.md)).
 - A test runner: tests written in Peras, run by Vitest: done, `test` blocks and `expect(a).toBe(b)` ([decision 0040](../decisions/0040-tests.md)).
 - `create-peras`, to start a project in one command.
 - A playground in this documentation: the compiler itself compiled to WebAssembly, running in the page.
-- Two tools apart from the open core, proprietary ([decision 0006](../decisions/0006-licensing.md)): the VS Code extension and a memory leak analyzer, built on what Peras publishes. The leak checks of the debug allocator stay in the core.
+- The tools that study an application stay proprietary ([decision 0060](../decisions/0060-a-permissive-licence.md)): a memory leak analyzer, built on what Peras publishes. The leak checks of the debug allocator stay in the language.
 
 ## Before using Peras in production
 

@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/guide/editors.md](../../fr/guide/editors.md)._
 
-The editor's support of Peras is part of the language ([decision 0060](../decisions/0060-a-permissive-licence.md)): a VS Code extension is to be built in this repository, under its licence, asking [`perasc serve`](../reference/serve.md) directly, with highlighting, errors as one types, help to optimize and the project's commands. Its protocol is a decision of its own, not yet registered; nothing of it is built.
+The editor's support of Peras is part of the language ([decision 0060](../decisions/0060-a-permissive-licence.md)): a VS Code extension is to be built in this repository, under its licence, asking [`perasc serve`](../reference/serve.md) directly, with highlighting, errors as one types, help to optimize and the project's commands. Its protocol is registered in [decision 0061](../decisions/0061-an-open-editor-extension.md); nothing of it is built.
 
 Before that decision, a language server and an extension were built in the owner's private repository, under [decision 0006](../decisions/0006-licensing.md), which then made them proprietary. They are not distributed and are no longer the editor's support of Peras; this page says what that first version did and measured, as a reference for the open one.
 
@@ -50,7 +50,7 @@ Each was chosen by a decision of its own, its options built and measured, as in 
 
 ## Next
 
-- The open extension's protocol, as a decision of this repository: its options built and measured against what a user has without it, `perasc check` in a terminal.
+- The open extension, built and measured as [decision 0061](../decisions/0061-an-open-editor-extension.md) registers it, against what a user has without it, `perasc check` in a terminal.
 - Renaming a field, once `perasc serve` resolves the reads of a field ([finding F313](../findings.md)).
 - The memory leak analyzer, a proprietary tool the [roadmap](../reference/roadmap.md) plans, built on the debug allocator's checks, which stay in the language.
 - Distribution of the extension, when the owner decides.
