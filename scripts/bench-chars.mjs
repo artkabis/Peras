@@ -164,7 +164,7 @@ const placeBuilds = [
   ["managed", join(out, "places", "places.apeiron"), "debug"],
 ];
 // s3i, its code points decoded in the loop, on the same cases.
-for (const [proto, [mode, source, allocator]] of ["s3", "s3i"].flatMap((p) =>
+for (const [proto, [mode, source, allocator]] of ["s3", "s3i", "s3r2"].flatMap((p) =>
   placeBuilds.map((b) => /** @type {[string, [string, string, string]]} */ ([p, b])),
 )) {
   const dir = join(out, `places-${proto}-${mode}`);
@@ -194,6 +194,17 @@ for (const [proto, [mode, source, allocator]] of ["s3", "s3i"].flatMap((p) =>
       cases.push([`count ${s}`, fn(m, "count")(s), points(s).length]);
     }
     cases.push(["kept", [.../** @type {Iterable<unknown>} */ (fn(m, "kept")())], [0xe9, 0x1f989]]);
+    cases.push(["swapped", fn(m, "swapped")(), 97 * 1000000 + 122]);
+    cases.push(["stepped", fn(m, "stepped")("a🦉"), 97 * 1000000 + 0x1f989]);
+    {
+      let error = "none";
+      try {
+        fn(m, "stepped")("a");
+      } catch (e) {
+        error = String(e).replace(/^\w+: /, "");
+      }
+      cases.push(["stepped past", error, "index 1 is out of bounds: the length is 1"]);
+    }
     for (const s of ["a", "é🦉x", "🦉🦉", "ab€"]) {
       /** @type {string[]} */
       const cps = [];

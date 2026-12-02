@@ -50,6 +50,12 @@ pub fn optimize(module: &mut Module) {
         // It only reuses the answer of a map lookup, an `i32`: it applies
         // to every function too.
         crate::lookups::reuse_lookups(function);
+        // Decision 0056, s3r2: a place of a string checked and its byte
+        // read once per step; it removes a check and a load, never a
+        // release, so it applies to every function too.
+        if perasc_check::proto_chars() == "s3r2" {
+            crate::places::reuse_places(function);
+        }
         // Decision 0050: a value taken from a map and put back, never copied.
         crate::putback::put_back(function);
         // No other pass is proven yet to keep releases exact, nor written for several

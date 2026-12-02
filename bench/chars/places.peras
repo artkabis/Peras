@@ -55,6 +55,27 @@ export fn between(s: String): String {
   return `${s.slice(second, s.end())}|${s.slice(s.start(), last)}`;
 }
 
+// A place read, its string replaced, then stepped from: the step must read
+// the new string's byte, not the one read before (s3r2 forgets it).
+export fn swapped(): i32 {
+  let k = "ab";
+  const at = k.start();
+  const first = k.codePointAt(at);
+  k = "🦉z";
+  const after = k.next(at);
+  return first * 1000000 + k.codePointAt(after);
+}
+
+// A place read, moved by `next`, then read again in the same step: the
+// second read must check the new place and read its byte (s3r2 forgets
+// the first once the place is assigned).
+export fn stepped(k: String): i32 {
+  let at = k.start();
+  const first = k.codePointAt(at);
+  at = k.next(at);
+  return first * 1000000 + k.codePointAt(at);
+}
+
 // Past the end: the usual error of an index.
 export fn past(s: String): i32 {
   return s.codePointAt(s.end());

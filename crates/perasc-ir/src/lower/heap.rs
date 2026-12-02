@@ -1224,6 +1224,19 @@ impl Lowering<'_> {
             .push(Stmt::Set(lead, get(buffer, at.clone(), Elem::U8)));
         let read = super::local_expr(state, lead);
         let past_ascii = super::binary(BinOp::Ge, read.clone(), int(128));
+        if method == "codePointAt" && perasc_check::proto_chars() == "s3r2" {
+            // s3r2: s3i's decoding into a local of its own, so that the lead
+            // byte stays in `lead` for `next`, which reads it again, and the
+            // pass of `places.rs` gives it that read.
+            let point = state.temp(Ty::I32);
+            state.pre.push(Stmt::Set(point, read.clone()));
+            state.pre.push(Stmt::If {
+                cond: past_ascii,
+                then: Self::decode_inline(buffer, &at, point, &read),
+                otherwise: Vec::new(),
+            });
+            return Some(vec![super::local_expr(state, point)]);
+        }
         if method == "codePointAt" {
             // s3i decodes in the loop, the bytes after the lead read where
             // they are; s3 calls the runtime's `str_decode`.
