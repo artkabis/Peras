@@ -45,3 +45,11 @@ bench/mnemosyne/RESULTS.md
 bench/mnemosyne/results.json
 bench/mnemosyne/flawed-2026-11-30/
 bench/mnemosyne/scene.json
+bench/mcp/RESULTS.md
+bench/mcp/results.json
+bench/mcp/first-run/
+bench/mcp/profile/
+bench/mcp/third-run/
+bench/chars/floor/
+bench/chars/floor-s3/
+bench/chars/options/

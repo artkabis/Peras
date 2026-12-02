@@ -51,6 +51,8 @@ pub fn field(receiver: &Ty, name: &str) -> Option<Ty> {
         (Ty::Array(_) | Ty::String, "length") | (Ty::Map(..) | Ty::Set(_), "size") => {
             Some(Ty::Int(IntTy::I32))
         }
+        // Decision 0056, s1b: the bytes of a string's UTF-8, in both modes.
+        (Ty::String, "byteLength") if crate::proto_chars() == "s1b" => Some(Ty::Int(IntTy::I32)),
         _ => None,
     }
 }
@@ -239,6 +241,25 @@ fn string_method(name: &str) -> Option<Method> {
         "parseI32" => (Vec::new(), Ty::Option(Box::new(int))),
         "parseI64" => (Vec::new(), Ty::Option(Box::new(Ty::Int(IntTy::I64)))),
         "parseF64" => (Vec::new(), Ty::Option(Box::new(Ty::Float(FloatTy::F64)))),
+        // Decision 0056, s1: a byte where it is, and the walks by code
+        // point and by UTF-16 unit, the same values in both modes.
+        "byteAt" if crate::chars_s1() => (vec![int.clone()], int),
+        "charCodeAt" if matches!(crate::proto_chars().as_str(), "s2w" | "s2c") => {
+            (vec![int.clone()], int)
+        }
+        "codePoints" | "codeUnits" if crate::chars_s1() => (Vec::new(), Ty::Array(Box::new(int))),
+        // Decision 0056: the slice that counts as each option's indices do,
+        // bytes for s1b, UTF-16 units for s2, in both modes.
+        "sliceBytes" if crate::proto_chars() == "s1b" => {
+            (vec![int.clone(), int.clone()], Ty::String)
+        }
+        "sliceUnits" if matches!(crate::proto_chars().as_str(), "s2w" | "s2c") => {
+            (vec![int.clone(), int.clone()], Ty::String)
+        }
+        // Decision 0056, s3: a string's places, and the character at one.
+        "start" | "end" if crate::chars_s3() => (Vec::new(), Ty::StringIndex),
+        "next" if crate::chars_s3() => (vec![Ty::StringIndex], Ty::StringIndex),
+        "codePointAt" if crate::chars_s3() => (vec![Ty::StringIndex], int),
         _ => return None,
     };
     Some(Method { params, ret })
@@ -287,6 +308,18 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
         Ty::String => {
             names.extend(["length", "copy"]);
             names.extend(STRING_METHODS);
+            if crate::chars_s1() {
+                names.extend(["byteAt", "codePoints", "codeUnits"]);
+            }
+            if crate::proto_chars() == "s1b" {
+                names.extend(["byteLength", "sliceBytes"]);
+            }
+            if matches!(crate::proto_chars().as_str(), "s2w" | "s2c") {
+                names.extend(["charCodeAt", "sliceUnits"]);
+            }
+            if crate::chars_s3() {
+                names.extend(["start", "end", "next", "codePointAt"]);
+            }
         }
         Ty::Bool => names.push("toString"),
         Ty::Map(..) => names.extend(["size", "set", "get", "has", "delete", "clear", "copy"]),

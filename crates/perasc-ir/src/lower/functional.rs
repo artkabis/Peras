@@ -492,7 +492,10 @@ impl Lowering<'_> {
             "indexOf" | "includes" => F::IndexOf,
             "startsWith" => F::StartsWith,
             "endsWith" => F::EndsWith,
-            "slice" => F::Slice,
+            // Decision 0056: s1b's slice counts bytes, as `slice` does in an
+            // owned module; s2's counts UTF-16 units.
+            "slice" | "sliceBytes" => F::Slice,
+            "sliceUnits" => F::SliceUnits,
             "trim" => F::Trim,
             "toUpperCase" => F::Upper,
             "toLowerCase" => F::Lower,
@@ -501,6 +504,9 @@ impl Lowering<'_> {
             "replaceAll" => F::ReplaceAll,
             "split" => F::Split,
             "join" => F::Join,
+            // Decision 0056, s1: the walks, made as arrays.
+            "codePoints" => F::CodePoints,
+            "codeUnits" => F::CodeUnits,
             _ => return None,
         };
         let mut operands = vec![receiver.clone()];

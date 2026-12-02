@@ -686,6 +686,63 @@ impl Machine<'_> {
         Ok(Value::I32(next))
     }
 
+    /// Decision 0056, s1: a new array of the code points of a text's UTF-8,
+    /// or of its UTF-16 units.
+    fn walk(&mut self, points: bool, bytes: &[u8]) -> Value {
+        let text = String::from_utf8_lossy(bytes);
+        let elements: Vec<Value> = if points {
+            text.chars()
+                .map(|c| Value::I32(i32::try_from(u32::from(c)).unwrap_or(0)))
+                .collect()
+        } else {
+            text.encode_utf16()
+                .map(|u| Value::I32(i32::from(u)))
+                .collect()
+        };
+        self.allocated += 1;
+        self.heap.insert(self.allocated, elements);
+        Value::Handle(self.allocated)
+    }
+
+    /// Decision 0056's prototypes: the walks and `charCodeAt`; `None` for
+    /// another function.
+    fn characters(
+        &mut self,
+        f: crate::RuntimeFn,
+        text: Value,
+        at: Option<&Value>,
+    ) -> Result<Option<Value>, Trap> {
+        use crate::RuntimeFn as F;
+        Ok(match f {
+            F::CodePoints | F::CodeUnits => {
+                let bytes = self.bytes(text)?;
+                Some(self.walk(f == F::CodePoints, &bytes))
+            }
+            F::CharCodeAt | F::CharCodeAtCursor => Some(self.char_code_at(text, at)?),
+            F::Decode => {
+                let bytes = self.bytes(text)?;
+                let Some(Value::I32(at)) = at else {
+                    return Err(Trap::Unreachable);
+                };
+                Some(Value::I32(decode(&bytes, *at)))
+            }
+            _ => None,
+        })
+    }
+
+    /// Decision 0056, s2w: the UTF-16 unit at `at` of a string's UTF-8, or
+    /// `-(units) - 1` past its last unit, as the runtime gives it.
+    fn char_code_at(&mut self, text: Value, at: Option<&Value>) -> Result<Value, Trap> {
+        let bytes = self.bytes(text)?;
+        let Some(Value::I32(at)) = at else {
+            return Err(Trap::Unreachable);
+        };
+        let units: Vec<u16> = String::from_utf8_lossy(&bytes).encode_utf16().collect();
+        let count = i32::try_from(units.len()).unwrap_or(i32::MAX);
+        let unit = usize::try_from(*at).ok().and_then(|k| units.get(k));
+        Ok(Value::I32(unit.map_or(-count - 1, |&u| i32::from(u))))
+    }
+
     /// A new string of these bytes.
     fn string(&mut self, bytes: &[u8]) -> Value {
         self.allocated += 1;
@@ -1074,8 +1131,8 @@ impl Machine<'_> {
             F::IndexOf => Value::I32(crate::text::index_of(&s, &text(self, 1)?, int(2)?)),
             F::StartsWith => Value::Bool(s.starts_with(&text(self, 1)?)),
             F::EndsWith => Value::Bool(s.ends_with(&text(self, 1)?)),
-            F::Slice => {
-                let part = crate::text::slice(&s, int(1)?, int(2)?);
+            F::Slice | F::SliceUnits => {
+                let part = cut(f, &s, int(1)?, int(2)?);
                 self.string(&part)
             }
             F::Trim => {
@@ -1220,6 +1277,9 @@ impl Machine<'_> {
     ) -> Result<Option<Value>, Trap> {
         use crate::RuntimeFn as F;
         let first = *operands.first().ok_or(Trap::Unreachable)?;
+        if let Some(value) = self.characters(f, first, operands.get(1))? {
+            return Ok(Some(value));
+        }
         let int = |i: usize| match operands.get(i) {
             Some(Value::I32(n)) => Ok(*n),
             _ => Err(Trap::Unreachable),
@@ -1828,6 +1888,46 @@ fn float_mode(operand: Option<&Value>) -> Result<i32, Trap> {
     } else {
         Err(Trap::Unreachable)
     }
+}
+
+/// A string's part by `slice`, its bounds bytes, or by s2's `sliceUnits`,
+/// UTF-16 units (decision 0056).
+fn cut(f: crate::RuntimeFn, s: &[u8], start: i32, end: i32) -> Vec<u8> {
+    if f == crate::RuntimeFn::SliceUnits {
+        crate::text::slice_units(s, start, end)
+    } else {
+        crate::text::slice(s, start, end)
+    }
+}
+
+/// Decision 0056, s3: the code point whose UTF-8 starts at byte `at`, as the
+/// runtime's `str_decode` gives it: U+FFFD where no code point starts, or
+/// where one runs past the end.
+fn decode(bytes: &[u8], at: i32) -> i32 {
+    let at = usize::try_from(at).unwrap_or(usize::MAX);
+    let Some(&lead) = bytes.get(at) else {
+        return 0xFFFD;
+    };
+    let c = i32::from(lead);
+    if c < 0x80 {
+        return c;
+    }
+    if c < 0xC0 {
+        return 0xFFFD;
+    }
+    let width = if c < 0xE0 {
+        2
+    } else if c < 0xF0 {
+        3
+    } else {
+        4
+    };
+    let Some(rest) = bytes.get(at + 1..at + width) else {
+        return 0xFFFD;
+    };
+    let mask = [0, 0, 31, 15, 7][width];
+    rest.iter()
+        .fold(c & mask, |p, &b| (p << 6) | (i32::from(b) & 63))
 }
 
 #[cfg(test)]

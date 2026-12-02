@@ -58,14 +58,39 @@ fn value(r: &mut XorShift) -> &'static str {
 }
 
 /// One statement of the loop's body, at most `depth` branches deep.
+/// Decision 0056: statements more for the option `PERAS_PROTO_CHARS` names,
+/// two that walk a string by s3's places, one that cuts it by s1b's or s2's
+/// slice.
+fn chars_lines() -> Vec<String> {
+    let slice = |method: &str| {
+        format!(
+            "const t = k + \"é🦉€\" + s; const piece = t.{method}(i % 9 - 4, i % 7 + 1); acc += piece.length * 3 + t.length;"
+        )
+    };
+    match std::env::var("PERAS_PROTO_CHARS").unwrap_or_default().as_str() {
+        "s3" | "s3i" | "s3r2" => vec![
+            "const t = k + \"é🦉€\" + s; let at = t.start(); while (at < t.end()) { acc += t.codePointAt(at) % 997; at = t.next(at); }".to_owned(),
+            "const t = \"x€\" + k; const end = t.end(); let at = t.next(t.start()); let steps = 0; while (at != end) { steps += 1; if (t.codePointAt(at) > 127) { acc += steps; } at = t.next(at); } acc += steps * 7;".to_owned(),
+            "const t = k + \"é\"; const w = \"🦉\" + k; const at = t.start(); acc += t.codePointAt(at) % 101 + w.codePointAt(at) % 103; if (w.next(at) < w.end()) { acc += 1; }".to_owned(),
+        ],
+        "s1b" => vec![slice("sliceBytes")],
+        "s2w" | "s2c" => vec![slice("sliceUnits")],
+        _ => Vec::new(),
+    }
+}
+
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0045: two statements more that narrow an option through
     // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
     let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
-    let choices = if depth == 0 { 66 } else { 67 } + 2 * usize::from(narrows);
+    // Decision 0056: the statements of the option the compiler is built with.
+    let chars = chars_lines();
+    let choices = if depth == 0 { 66 } else { 67 } + 2 * usize::from(narrows) + chars.len();
+    let first = choices - 2 * usize::from(narrows) - chars.len();
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
+        c if (first..first + chars.len()).contains(&c) => chars.get(c - first).cloned().unwrap_or_default(),
         c if narrows && c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
         c if narrows && c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),

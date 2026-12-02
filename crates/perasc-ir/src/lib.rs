@@ -21,6 +21,7 @@ mod lookups;
 mod lower;
 mod opt;
 mod own;
+mod places;
 mod putback;
 pub mod text;
 mod verify;
@@ -973,11 +974,32 @@ pub enum RuntimeFn {
     /// `(bytes, column, index)`: the shared value held at this element of a
     /// column of handles, [`Self::SharedUnique`] where it is held.
     SharedUniqueElem,
+    /// `(s) -> owned`: the code points of `s`, an array of `i32` (decision
+    /// 0056, prototype s1).
+    CodePoints,
+    /// `(s) -> owned`: the UTF-16 units of `s`, an array of `i32`, a code
+    /// point above U+FFFF as its two surrogates (decision 0056, prototype s1).
+    CodeUnits,
+    /// `(s, i) -> i32`: the UTF-16 unit at `i`, walked to from the start of
+    /// the UTF-8 (decision 0056, prototype s2w); `-(units) - 1` when `i` is
+    /// not below the string's count of units, for the check that follows.
+    CharCodeAt,
+    /// `(s, i) -> i32`: [`Self::CharCodeAt`] from the last position read in
+    /// the same string (decision 0056, prototype s2c).
+    CharCodeAtCursor,
+    /// `(s, at) -> i32`: the code point whose UTF-8 starts at byte `at`, a
+    /// place already checked, U+FFFD where no code point starts or one runs
+    /// past the end (decision 0056, prototype s3).
+    Decode,
+    /// `(s, a, b) -> owned`: the UTF-16 units of `s` from `a` to `b`, as
+    /// JavaScript's `slice` counts them, a bound inside a code point moved
+    /// back to its start (decision 0056, prototype s2's `sliceUnits`).
+    SliceUnits,
 }
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 62] = [
+    pub const ALL: [Self; 68] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1040,6 +1062,12 @@ impl RuntimeFn {
         Self::SharedUnique,
         Self::SharedUniqueSlot,
         Self::SharedUniqueElem,
+        Self::CodePoints,
+        Self::CodeUnits,
+        Self::CharCodeAt,
+        Self::CharCodeAtCursor,
+        Self::Decode,
+        Self::SliceUnits,
     ];
 
     /// Its name, in the runtime's exports and in the text form.
@@ -1108,6 +1136,12 @@ impl RuntimeFn {
             Self::SharedUnique => "shared_unique",
             Self::SharedUniqueSlot => "shared_unique_slot",
             Self::SharedUniqueElem => "shared_unique_elem",
+            Self::CodePoints => "str_code_points",
+            Self::CodeUnits => "str_code_units",
+            Self::CharCodeAt => "str_char_code_at",
+            Self::CharCodeAtCursor => "str_char_code_at_c",
+            Self::Decode => "str_decode",
+            Self::SliceUnits => "str_slice_units",
         }
     }
 
@@ -1147,6 +1181,7 @@ impl RuntimeFn {
             | Self::MapPutSLent
             | Self::ArrPermute => &[Ty::Borrowed],
             Self::Slice
+            | Self::SliceUnits
             | Self::ArrSlice
             | Self::ArrSortIndex
             | Self::MapValue
@@ -1154,6 +1189,8 @@ impl RuntimeFn {
             | Self::MapValueH
             | Self::MapTakeH => &[Ty::I32, Ty::I32],
             Self::Trim
+            | Self::CodePoints
+            | Self::CodeUnits
             | Self::FmtIntLen
             | Self::FmtUintLen
             | Self::FmtUint
@@ -1167,6 +1204,9 @@ impl RuntimeFn {
             | Self::ParseInt
             | Self::MapClear => &[],
             Self::Repeat
+            | Self::CharCodeAt
+            | Self::CharCodeAtCursor
+            | Self::Decode
             | Self::ArrSort
             | Self::IsInt
             | Self::FmtFloat
@@ -1209,6 +1249,9 @@ impl RuntimeFn {
             | Self::MapPutAtS
             | Self::MapPutAtSLent
             | Self::FmtIntLen
+            | Self::CharCodeAt
+            | Self::CharCodeAtCursor
+            | Self::Decode
             | Self::FmtUintLen => Ty::I32,
             Self::StartsWith
             | Self::EndsWith

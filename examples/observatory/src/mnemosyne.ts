@@ -119,6 +119,8 @@ const T = {
     openingAt: (t: string, slow: number) =>
       `The opening — ${t} measured${slow > 1 ? ` (slowed ×${String(slow)})` : ""}`,
     climbAt: (t: string) => `The climb — ${t} s, in real time`,
+    climbFast: (t: string, k: number) =>
+      `The climb — ${t} s measured, shown ${String(k)} times as fast`,
     tag: (h: string, v: Verdict) => `${h} ${v === null ? "not shown" : v ? "held" : "not held"}`,
     h9: (ca: string, iv: string, eA: string, eC: string, why: boolean, lo: string) =>
       `At 5,000 messages, <b>the window (C) gives speech back in ${ca} of the time of holding everything (A)</b>, ${iv}, threshold 0.50. A’s time grows with the conversation, exponent ${eA}; C’s, ${eC}${why ? `: the clause on A’s growth, above 0.8, is not shown, its interval reaching down to ${lo}` : ""}.`,
@@ -187,6 +189,8 @@ const T = {
     openingAt: (t: string, slow: number) =>
       `L’ouverture — ${t} mesurées${slow > 1 ? ` (ralenti ×${String(slow)})` : ""}`,
     climbAt: (t: string) => `La remontée — ${t} s, en temps réel`,
+    climbFast: (t: string, k: number) =>
+      `La remontée — ${t} s mesurées, montrées ${String(k)} fois plus vite`,
     tag: (h: string, v: Verdict) =>
       `${h} ${v === null ? "non montrée" : v ? "tenue" : "non tenue"}`,
     h9: (ca: string, iv: string, eA: string, eC: string, why: boolean, lo: string) =>
@@ -239,14 +243,14 @@ const CSS = `
 .mn .mn-lamp{position:absolute;top:-8px;width:12px;height:19px;margin-left:-6px;border-radius:50% 50% 50% 50%/70% 70% 30% 30%;background:var(--gold-dim)}.mn .mn-lit .mn-lamp{background:var(--flame);box-shadow:0 0 18px 5px rgba(255,179,71,.55)}
 .mn .mn-read{position:absolute;top:4px;bottom:4px;width:2px;margin-left:-1px;background:var(--gold-light);opacity:0}.mn .mn-read.mn-on{opacity:1;box-shadow:0 0 8px rgba(216,178,101,.8)}
 .mn .mn-stone{position:absolute;bottom:5px;border-radius:45% 55% 50% 50%;background:radial-gradient(circle at 35% 30%,#a07a30,#2a1e0b 72%);transform:translateY(-34px);opacity:0;transition:transform .45s cubic-bezier(.5,0,.9,.6),opacity .15s}.mn .mn-stone.mn-fallen{transform:none;opacity:1}
-.mn .mn-band{position:absolute;bottom:0;height:3px;background:rgba(122,84,24,.8)}
+.mn .mn-band{position:absolute;bottom:0;height:3px;background:rgba(122,84,24,.8);opacity:0}.mn .mn-band.mn-shown{opacity:1}
 .mn .mn-fig{text-align:right;font-size:24px;color:var(--gold-high)}.mn .mn-fig small{display:block;font-size:11px;color:var(--gold-soft)}
 .mn .mn-axis{grid-column:2;position:relative;height:16px;font:11px Inter,sans-serif;color:var(--gold-soft)}.mn .mn-axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}.mn .mn-axis span:first-child{transform:none}
 .mn .mn-holds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(220px,2fr);gap:14px;align-items:end}.mn .mn-col{text-align:center}
 .mn .mn-scroll{position:relative;height:280px;width:42px;margin:0 auto;background:repeating-linear-gradient(180deg,#24190a 0 2px,#0f0b05 2px 3px);box-shadow:inset 0 0 0 1px rgba(92,61,16,.5);overflow:hidden}
-.mn .mn-scroll .mn-on{position:absolute;left:0;right:0;top:100%;height:0;min-height:7px;background:repeating-linear-gradient(180deg,var(--gold-high) 0 2px,#8f6522 2px 3px);box-shadow:0 0 14px 3px rgba(212,169,78,.7)}
+.mn .mn-scroll .mn-on{position:absolute;left:0;right:0;bottom:0;height:0;min-height:7px;background:repeating-linear-gradient(180deg,var(--gold-high) 0 2px,#8f6522 2px 3px);box-shadow:0 0 14px 3px rgba(212,169,78,.7);opacity:0}.mn .mn-scroll .mn-on.mn-shown{opacity:1}
 .mn .mn-scroll .mn-on.mn-skipped{background:repeating-linear-gradient(135deg,var(--gold-worn) 0 3px,#3a2a10 3px 7px);box-shadow:none}
-.mn .mn-col .mn-label{font-size:15px;color:var(--gold-light);margin-top:8px}.mn .mn-count{font-size:11.5px;line-height:1.45}
+.mn .mn-col .mn-label{font-size:15px;color:var(--gold-light);margin-top:8px}.mn .mn-count{font-size:11.5px;line-height:1.45;min-height:5.8em}
 .mn .mn-lens{border:1px solid var(--gold-worn);border-radius:6px;padding:10px;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end}.mn .mn-lens .mn-title{font:11.5px Inter,sans-serif;color:var(--gold-soft);margin-bottom:6px}
 .mn .mn-tablet{color:var(--ink);padding:7px 9px;margin-top:7px;font-size:13.5px;line-height:1.4;max-height:6.2em;overflow:hidden;border-radius:2px 4px 3px 5px;background:linear-gradient(100deg,rgba(255,236,190,0) 36%,rgba(255,236,190,.22) 46%,rgba(255,236,190,0) 56%),linear-gradient(180deg,var(--gold-high),var(--gold) 30%,var(--gold-face) 70%,#bd8f3a);box-shadow:inset 0 0 6px 2px rgba(92,61,16,.5),0 3px 8px rgba(0,0,0,.7);transition:filter .6s}
 .mn .mn-tablet p{margin:0 0 4px}.mn .mn-tablet ol{margin:0;padding-left:18px}.mn .mn-tablet code{font-family:"JetBrains Mono",monospace;font-size:11.5px}
@@ -502,7 +506,25 @@ interface Strip {
 }
 
 /** Builds the scene in `root` and plays it on demand. */
-export function mount(root: HTMLElement, fr: boolean, s: Scene = recorded): void {
+/**
+ * The replay drawn at a chosen instant, with no clock: what
+ * scripts/mnemosyne-showcase.mjs records, a frame at a time.
+ */
+export interface Replay {
+  /** The opening's duration as measured, in ms, and its slowing. */
+  span: number;
+  slow: number;
+  /** The climb's duration as measured, in ms. */
+  climb: number;
+  /** Draws the opening at `real` measured ms. */
+  opening(real: number): void;
+  /** Draws the climb at `real` measured ms, shown `speed` times as fast. */
+  climbing(real: number, speed: number): void;
+  /** Draws the end. */
+  end(): void;
+}
+
+export function mount(root: HTMLElement, fr: boolean, s: Scene = recorded): Replay {
   const t = fr ? T.fr : T.en;
   const locale = fr ? "fr-FR" : "en-GB";
   const nf = (x: number, d = 0) =>
@@ -742,6 +764,7 @@ export function mount(root: HTMLElement, fr: boolean, s: Scene = recorded): void
         if (!st.done && real >= st.at) {
           st.done = true;
           st.node.classList.add("mn-fallen");
+          st.node.previousElementSibling?.classList.add("mn-shown");
         }
       const c = cols[id];
       if (c === undefined) continue;
@@ -752,7 +775,8 @@ export function mount(root: HTMLElement, fr: boolean, s: Scene = recorded): void
       if (w !== c.shown && w >= 0) {
         c.shown = w;
         const [, first = 0, last = 0] = c.windows[w] ?? [];
-        c.on.style.top = `${String((100 * first) / total)}%`;
+        c.on.classList.add("mn-shown");
+        c.on.style.bottom = `${String((100 * (total - 1 - last)) / total)}%`;
         c.on.style.height = `${String((100 * (last - first + 1)) / total)}%`;
         const st = s.bySize[String(size)]?.pick[id]?.stats;
         c.count.innerHTML = `${nf(last - first + 1)} / ${nf(total)} ${t.inPage}<br>${nf(st?.nodes?.m ?? 0)} ${t.nodes}<br>${t.readableAt} ${ms(st?.readable?.m ?? 0)}`;
@@ -878,4 +902,20 @@ export function mount(root: HTMLElement, fr: boolean, s: Scene = recorded): void
   build();
   finish();
   clock.textContent = t.ready;
+  return {
+    span,
+    slow,
+    climb: tc,
+    opening(real) {
+      if (real <= 0) build();
+      drawOpening(real);
+      clock.textContent = t.openingAt(ms(Math.min(real, span)), slow);
+    },
+    climbing(real, speed) {
+      drawOpening(Infinity);
+      drawClimb(real);
+      clock.textContent = t.climbFast(nf(Math.min(real, tc) / 1000, 1), speed);
+    },
+    end: finish,
+  };
 }
