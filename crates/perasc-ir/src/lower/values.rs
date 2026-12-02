@@ -1575,7 +1575,6 @@ fn compiled(ty: &CheckTy) -> Result<(), &'static str> {
         | CheckTy::Float(_)
         | CheckTy::Bool
         | CheckTy::String
-        | CheckTy::StringIndex
         | CheckTy::Void
         | CheckTy::Struct(..)
         | CheckTy::Enum(..)

@@ -381,39 +381,6 @@ pub fn proto_par() -> String {
     }
 }
 
-/// The prototype of decision 0056 a build follows for the characters of a
-/// string, when `PERAS_PROTO_CHARS` names one; none otherwise, the compiler
-/// as it is, for the measure script only (`scripts/bench-chars.mjs`): `s1`,
-/// `s.byteAt(i)` and the walks `codePoints()` and `codeUnits()`; `s1b`, s1
-/// and `s.byteLength`, the bytes of its UTF-8 in both modes; `s2w`, s1 and
-/// `s.charCodeAt(i)`, the UTF-16 unit `i` in both modes, walked to from the
-/// start in an owned module; `s2c`, s2w from the last position read in the
-/// same string, by a cursor of the runtime; `s3`, opaque indices, a
-/// `StringIndex` stepped through by `start`, `end`, `next` and `codePointAt`,
-/// without s1's accesses; `s3i`, s3 decoding in the loop, no runtime call;
-/// `s3r2`, s3i with a place checked and its lead byte read once per step.
-#[must_use]
-pub fn proto_chars() -> String {
-    match std::env::var("PERAS_PROTO_CHARS").as_deref() {
-        Ok(v @ ("s1" | "s1b" | "s2w" | "s2c" | "s3" | "s3i" | "s3r2")) => v.to_owned(),
-        _ => String::new(),
-    }
-}
-
-/// Whether the prototype of decision 0056 the build follows has s1's
-/// accesses, which every prototype but s3 has.
-#[must_use]
-pub fn chars_s1() -> bool {
-    !proto_chars().is_empty() && !chars_s3()
-}
-
-/// Whether the build follows s3 of decision 0056, opaque indices, s3i, s3
-/// with its code points decoded in the loop that reads them, or s3r2.
-#[must_use]
-pub fn chars_s3() -> bool {
-    matches!(proto_chars().as_str(), "s3" | "s3i" | "s3r2")
-}
-
 /// The option of decisions 0028 and 0030 a build follows for one of their
 /// questions: the one chosen, 1b for `PERAS_PROTO_MOVE`, 2e for
 /// `PERAS_PROTO_TAKE`, 3b for `PERAS_PROTO_FALLBACK`, b for
@@ -864,10 +831,6 @@ impl<'a> Checker<'a> {
         }
         types.insert("bool".to_owned(), TypeDef::Plain(Ty::Bool));
         types.insert("String".to_owned(), TypeDef::Plain(Ty::String));
-        // Decision 0056's s3, prototyped: a place in a string.
-        if chars_s3() {
-            types.insert("StringIndex".to_owned(), TypeDef::Plain(Ty::StringIndex));
-        }
         types.insert("void".to_owned(), TypeDef::Plain(Ty::Void));
         types.insert("Array".to_owned(), TypeDef::Array);
         types.insert("Map".to_owned(), TypeDef::Map);

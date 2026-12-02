@@ -49,14 +49,6 @@ pub const DEBUG_ALLOCATOR_SCALAR: &[u8] =
 pub const TLSF_ALLOCATOR_SCALAR: &[u8] =
     include_bytes!(concat!(env!("OUT_DIR"), "/alloc_tlsf_scalar.wasm"));
 
-/// [`DEBUG_ALLOCATOR`] with the cursor of decision 0056's prototype s2c.
-pub const DEBUG_ALLOCATOR_CURSOR: &[u8] =
-    include_bytes!(concat!(env!("OUT_DIR"), "/alloc_debug_cursor.wasm"));
-
-/// [`TLSF_ALLOCATOR`] with the cursor of decision 0056's prototype s2c.
-pub const TLSF_ALLOCATOR_CURSOR: &[u8] =
-    include_bytes!(concat!(env!("OUT_DIR"), "/alloc_tlsf_cursor.wasm"));
-
 /// Which allocator a module is linked with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Allocator {
@@ -82,16 +74,6 @@ impl Allocator {
             (Self::Tlsf, true) => TLSF_ALLOCATOR,
             (Self::Debug, false) => DEBUG_ALLOCATOR_SCALAR,
             (Self::Tlsf, false) => TLSF_ALLOCATOR_SCALAR,
-        }
-    }
-
-    /// The allocator module with SIMD and the cursor of decision 0056's
-    /// prototype s2c, for its measure only.
-    #[must_use]
-    pub const fn runtime_cursor(self) -> &'static [u8] {
-        match self {
-            Self::Debug => DEBUG_ALLOCATOR_CURSOR,
-            Self::Tlsf => TLSF_ALLOCATOR_CURSOR,
         }
     }
 }

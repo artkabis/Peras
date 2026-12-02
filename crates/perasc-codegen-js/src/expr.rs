@@ -529,11 +529,6 @@ impl Module<'_> {
         }
         match (&ty, text) {
             (Ty::Array(_) | Ty::String, "length") => format!("{value}.length"),
-            // Decision 0056, s1b: the bytes of its UTF-8, encoded once.
-            (Ty::String, "byteLength") => {
-                let helper = self.helper("$byteLength");
-                format!("{helper}({value})")
-            }
             (Ty::Map(..) | Ty::Set(_), "size") => format!("{value}.size"),
             (Ty::Host(h), _) => format!("{value}.{}", Self::host_field(*h, text)),
             _ if self.is_tuple(&ty) => format!("{value}[{text}]"),

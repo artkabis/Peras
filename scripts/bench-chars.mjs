@@ -22,12 +22,12 @@
 //        written to bench/chars/floor-s3/; --check always checks its result.
 // Writes bench/chars/floor/results.json and RESULTS.md, unless --check.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
-import { TextDecoder, TextEncoder } from "node:util";
+import { TextEncoder } from "node:util";
 import { texts } from "./chars-texts.mjs";
 import { bootstrapMedian, median, ratios } from "./stats.mjs";
 
@@ -72,25 +72,6 @@ const load = async (file) => {
 };
 /** @typedef {(...args: unknown[]) => unknown} Fn */
 const floor = await load(join(out, "floor", "floor.js"));
-// s3, built with its places (decision 0056).
-{
-  const made = spawnSync(
-    perasc,
-    [
-      "build",
-      join(bench, "s3.peras"),
-      "--out",
-      join(out, "s3"),
-      "--allocator",
-      "tlsf",
-      "--color",
-      "never",
-    ],
-    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_CHARS: "s3" } },
-  );
-  if (made.status !== 0) throw new Error(`perasc s3: ${made.stderr}`);
-}
-const s3Module = await load(join(out, "s3", "s3.js"));
 const floorS3 = await load(join(out, "floor-s3", "floor-s3.js"));
 const floorS3Fused = await load(join(out, "floor-s3-fused", "floor-s3-fused.js"));
 const s0 = await load(join(out, "s0", "s0.js"));
@@ -102,210 +83,6 @@ const heap = /** @type {{ array: (kind: string, n: number) => { view: () => Uint
 );
 const floorS3Heap = /** @type {typeof heap} */ (floorS3.__perasHeap);
 const fusedHeap = /** @type {typeof heap} */ (floorS3Fused.__perasHeap);
-
-// s2c's cursor, on the cases it could get wrong, with both allocators: the
-// same units as JavaScript, the module called twice (finding M035).
-for (const allocator of ["tlsf", "debug"]) {
-  const dir = join(out, `cursor-${allocator}`);
-  const made = spawnSync(
-    perasc,
-    [
-      "build",
-      join(bench, "cursor.peras"),
-      "--out",
-      dir,
-      "--allocator",
-      allocator,
-      "--color",
-      "never",
-    ],
-    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_CHARS: "s2c" } },
-  );
-  if (made.status !== 0) throw new Error(`perasc cursor: ${made.stderr}`);
-  const c = await load(join(dir, "cursor.js"));
-  /** @param {string} s */
-  const units = (s) => [...Array(s.length).keys()].map((i) => s.charCodeAt(i));
-  /** @type {[string, unknown[], unknown[]][]} */
-  const cases = [];
-  for (let pass = 0; pass < 2; pass++) {
-    for (const s of ["", "a", "Éloïse 🌊 ✨", "🦉🦉x🦉", "aé€🌊"])
-      cases.push([
-        `forward ${s}`,
-        [.../** @type {Iterable<unknown>} */ (fn(c, "forward")(s))],
-        [...units(s), ...units(s).reverse()],
-      ]);
-    let k = "aé";
-    const grown = [k.charCodeAt(1)];
-    k += "🦉z";
-    grown.push(k.charCodeAt(1), k.charCodeAt(2), k.charCodeAt(3), k.charCodeAt(4));
-    cases.push(["grown", [.../** @type {Iterable<unknown>} */ (fn(c, "grown")())], grown]);
-    cases.push([
-      "swapped",
-      [.../** @type {Iterable<unknown>} */ (fn(c, "swapped")(30))],
-      [...Array(30).keys()].map((i) => ((i % 2 === 0 ? "é" : "ab") + "xyz").charCodeAt(2)),
-    ]);
-  }
-  for (const [what, got, want] of cases)
-    if (JSON.stringify(got) !== JSON.stringify(want))
-      throw new Error(
-        `s2c ${allocator}, ${what}: ${JSON.stringify(got)} where JavaScript gives ${JSON.stringify(want)}`,
-      );
-}
-
-// s3's places, on the cases they could get wrong: owned with both
-// allocators and managed, the same code points as JavaScript, the same error
-// past the end, the module called twice (finding M035).
-mkdirSync(join(out, "places"), { recursive: true });
-copyFileSync(join(bench, "places.peras"), join(out, "places", "places.apeiron"));
-/** @type {[string, string, string][]} mode, source, allocator */
-const placeBuilds = [
-  ["tlsf", join(bench, "places.peras"), "tlsf"],
-  ["debug", join(bench, "places.peras"), "debug"],
-  ["managed", join(out, "places", "places.apeiron"), "debug"],
-];
-// s3i, its code points decoded in the loop, on the same cases.
-for (const [proto, [mode, source, allocator]] of ["s3", "s3i", "s3r2"].flatMap((p) =>
-  placeBuilds.map((b) => /** @type {[string, [string, string, string]]} */ ([p, b])),
-)) {
-  const dir = join(out, `places-${proto}-${mode}`);
-  const made = spawnSync(
-    perasc,
-    ["build", source, "--out", dir, "--allocator", allocator, "--color", "never"],
-    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_CHARS: proto } },
-  );
-  if (made.status !== 0) throw new Error(`perasc places: ${made.stderr}`);
-  const m = await load(join(dir, "places.js"));
-  /** @param {string} s */
-  const points = (s) => {
-    /** @type {number[]} */
-    const out = [];
-    for (const c of s) out.push(c.codePointAt(0) ?? -1);
-    return out;
-  };
-  /** @type {[string, unknown, unknown][]} */
-  const cases = [];
-  for (let pass = 0; pass < 2; pass++) {
-    for (const s of ["", "a", "Éloïse 🌊 ✨", "🦉🦉x🦉", "aé€🌊", "\u{10FFFF}日本\u0000"]) {
-      cases.push([
-        `points ${s}`,
-        [.../** @type {Iterable<unknown>} */ (fn(m, "points")(s))],
-        points(s),
-      ]);
-      cases.push([`count ${s}`, fn(m, "count")(s), points(s).length]);
-    }
-    cases.push(["kept", [.../** @type {Iterable<unknown>} */ (fn(m, "kept")())], [0xe9, 0x1f989]]);
-    cases.push(["swapped", fn(m, "swapped")(), 97 * 1000000 + 122]);
-    cases.push(["stepped", fn(m, "stepped")("a🦉"), 97 * 1000000 + 0x1f989]);
-    {
-      let error = "none";
-      try {
-        fn(m, "stepped")("a");
-      } catch (e) {
-        error = String(e).replace(/^\w+: /, "");
-      }
-      cases.push(["stepped past", error, "index 1 is out of bounds: the length is 1"]);
-    }
-    for (const s of ["a", "é🦉x", "🦉🦉", "ab€"]) {
-      /** @type {string[]} */
-      const cps = [];
-      for (const c of s) cps.push(c);
-      cases.push([
-        `between ${s}`,
-        fn(m, "between")(s),
-        `${cps.slice(1).join("")}|${cps.slice(0, -1).join("")}`,
-      ]);
-    }
-    for (const name of ["past", "stepPast"]) {
-      let error = "none";
-      try {
-        fn(m, name)("é🦉");
-      } catch (e) {
-        error = String(e).replace(/^\w+: /, "");
-      }
-      // A place is a count of bytes in an owned module, of UTF-16 units in a
-      // managed one: the error names it as each counts.
-      const end = mode === "managed" ? "é🦉".length : new TextEncoder().encode("é🦉").length;
-      cases.push([
-        name,
-        error,
-        `index ${String(end)} is out of bounds: the length is ${String(end)}`,
-      ]);
-    }
-  }
-  for (const [what, got, want] of cases)
-    if (JSON.stringify(got) !== JSON.stringify(want))
-      throw new Error(
-        `${proto} ${mode}, ${what}: ${JSON.stringify(got)} where JavaScript gives ${JSON.stringify(want)}`,
-      );
-}
-
-// s1b's and s2's slices, against their rules: owned with both allocators
-// and managed, every bound of a grid on strings from every plane, the
-// module called twice (finding M035).
-/** The rule of a bound, in a count of `n`, moved back while `inside`. @param {number} i @param {number} n @param {(i: number) => boolean} inside */
-const bound = (i, n, inside) => {
-  let at = i < 0 ? Math.max(i + n, 0) : Math.min(i, n);
-  while (at > 0 && at < n && inside(at)) at -= 1;
-  return at;
-};
-/** @param {string} s @param {number} a @param {number} b */
-const byteRule = (s, a, b) => {
-  const d = new TextEncoder().encode(s);
-  /** @param {number} i */
-  const inside = (i) => ((d[i] ?? 0) & 0xc0) === 0x80;
-  const x = bound(a, d.length, inside);
-  return new TextDecoder().decode(d.subarray(x, Math.max(bound(b, d.length, inside), x)));
-};
-/** @param {string} s @param {number} a @param {number} b */
-const unitRule = (s, a, b) => {
-  /** @param {number} i */
-  const inside = (i) => {
-    const u = s.charCodeAt(i);
-    const v = s.charCodeAt(i - 1);
-    return u >= 0xdc00 && u < 0xe000 && v >= 0xd800 && v < 0xdc00;
-  };
-  const x = bound(a, s.length, inside);
-  return s.slice(x, Math.max(bound(b, s.length, inside), x));
-};
-for (const [
-  file,
-  proto,
-  rule,
-] of /** @type {[string, string, (s: string, a: number, b: number) => string][]} */ ([
-  ["slice-bytes", "s1b", byteRule],
-  ["slice-units", "s2w", unitRule],
-  ["slice-units", "s2c", unitRule],
-])) {
-  mkdirSync(join(out, file), { recursive: true });
-  copyFileSync(join(bench, `${file}.peras`), join(out, file, `${file}.apeiron`));
-  /** @type {[string, string, string][]} mode, source, allocator */
-  const builds = [
-    ["tlsf", join(bench, `${file}.peras`), "tlsf"],
-    ["debug", join(bench, `${file}.peras`), "debug"],
-    ["managed", join(out, file, `${file}.apeiron`), "debug"],
-  ];
-  for (const [mode, source, allocator] of builds) {
-    const dir = join(out, `${file}-${proto}-${mode}`);
-    const made = spawnSync(
-      perasc,
-      ["build", source, "--out", dir, "--allocator", allocator, "--color", "never"],
-      { encoding: "utf8", env: { ...process.env, PERAS_PROTO_CHARS: proto } },
-    );
-    if (made.status !== 0) throw new Error(`perasc ${file}: ${made.stderr}`);
-    const cut = fn(await load(join(dir, `${file}.js`)), "cut");
-    for (let pass = 0; pass < 2; pass++)
-      for (const s of ["", "abc", "é€🦉x", "🦉🦉", "a\u{10FFFF}b日"])
-        for (const a of [-40, -5, -2, -1, 0, 1, 2, 3, 5, 40])
-          for (const b of [-40, -5, -2, -1, 0, 1, 2, 3, 5, 40]) {
-            const got = cut(s, a, b);
-            const want = rule(s, a, b);
-            if (got !== want)
-              throw new Error(
-                `${proto} ${file} ${mode}: ${JSON.stringify(s)}.(${String(a)}, ${String(b)}) gives ${JSON.stringify(got)} where its rule gives ${JSON.stringify(want)}`,
-              );
-          }
-  }
-}
 
 // The texts, drawn from a seed; W3's from the repository's Peras source.
 const sources = spawnSync("git", ["ls-files", "*.peras"], { cwd: root, encoding: "utf8" })
@@ -354,7 +131,6 @@ const cases = programs.map((p) => {
       "floor s3": () => fn(floorS3, p.floor)(floorS3Lent, utf8.length),
       "floor s3 fused": () => fn(floorS3Fused, p.floor)(fusedLent, utf8.length),
       s0: () => fn(s0, p.s0)(utf8),
-      s3: () => fn(s3Module, p.s0)(utf8),
       ts: () => fn(ts, p.ts)(p.text),
       "ts again": () => fn(ts, p.ts)(p.text),
       usual: () => fn(ts, p.usual)(p.text),

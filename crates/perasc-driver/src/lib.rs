@@ -633,12 +633,7 @@ pub fn emit_direct_for(
     let overflow = localizer.message(&perasc_diag::Message::new("runtime-integer-overflow"));
     // The runtime this module needs: what its loader calls, and the
     // functions on strings and arrays the module calls.
-    // Decision 0056's prototype s2c: the runtime with its cursor.
-    let full = if options.simd && perasc_check::proto_chars() == "s2c" {
-        options.allocator.runtime_cursor()
-    } else {
-        options.allocator.runtime(options.simd)
-    };
+    let full = options.allocator.runtime(options.simd);
     // With threads, the runtime imports the memory the loader may share.
     let imported = threads
         .then(|| perasc_runtime::import_memory(full, perasc_codegen_wasm::THREAD_PAGES).ok())

@@ -155,53 +155,6 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         &[],
         "const $eq = (a, b) => { if (a === b) return true; if (typeof a !== \"object\" || typeof b !== \"object\" || a === null || b === null) return false; if (a instanceof Map || a instanceof Set) { if (!(b instanceof a.constructor) || a.size !== b.size) return false; for (const [k, v] of a.entries()) if (!b.has(k) || !$eq(v, a instanceof Map ? b.get(k) : k)) return false; return true; } const ka = Object.keys(a); if (ka.length !== Object.keys(b).length) return false; for (const k of ka) if (!$eq(a[k], b[k])) return false; return true; };",
     ),
-    // Decision 0056, s1: the byte at `i` of a string's UTF-8, its encoding
-    // kept for the last string asked, so that a loop over one string encodes
-    // it once; a walk by code point and by UTF-16 unit.
-    (
-        "$byteAt",
-        &[],
-        "let $byteText = null, $byteData = null; const $byteAt = (s, i) => { if (s !== $byteText) { $byteData = new TextEncoder().encode(s); $byteText = s; } if (!(i >= 0 && i < $byteData.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${$byteData.length}`); return $byteData[i]; };",
-    ),
-    (
-        "$byteLength",
-        &["$byteAt"],
-        "const $byteLength = (s) => { if (s !== $byteText) { $byteData = new TextEncoder().encode(s); $byteText = s; } return $byteData.length; };",
-    ),
-    (
-        "$charCodeAt",
-        &[],
-        "const $charCodeAt = (s, i) => { if (!(i >= 0 && i < s.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${s.length}`); return s.charCodeAt(i); };",
-    ),
-    // Decision 0056: s1b's slice of the UTF-8's bytes and s2's of UTF-16
-    // units, each bound as an owned module's `slice` takes it, negative from
-    // the end, moved back to the start of its code point.
-    (
-        "$sliceBytes",
-        &["$byteAt"],
-        "const $sliceBytes = (s, a, b) => { if (s !== $byteText) { $byteData = new TextEncoder().encode(s); $byteText = s; } const d = $byteData, n = d.length; const at = (i) => { if (i < 0) i += n; if (i < 0) i = 0; if (i > n) i = n; while (i > 0 && i < n && (d[i] & 0xc0) === 0x80) i--; return i; }; const x = at(a); const y = Math.max(at(b), x); return new TextDecoder().decode(d.subarray(x, y)); };",
-    ),
-    (
-        "$sliceUnits",
-        &[],
-        "const $sliceUnits = (s, a, b) => { const n = s.length; const at = (i) => { if (i < 0) i = Math.max(i + n, 0); if (i > n) i = n; if (i > 0 && i < n) { const u = s.charCodeAt(i), v = s.charCodeAt(i - 1); if (u >= 0xdc00 && u < 0xe000 && v >= 0xd800 && v < 0xdc00) i--; } return i; }; const x = at(a); return s.slice(x, Math.max(at(b), x)); };",
-    ),
-    // Decision 0056, s3: the code point at a place, and the place after it.
-    (
-        "$codePointAt",
-        &[],
-        "const $codePointAt = (s, i) => { if (!(i >= 0 && i < s.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${s.length}`); return s.codePointAt(i); };",
-    ),
-    (
-        "$next",
-        &[],
-        "const $next = (s, i) => { if (!(i >= 0 && i < s.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${s.length}`); return i + (s.codePointAt(i) > 0xffff ? 2 : 1); };",
-    ),
-    (
-        "$codeUnits",
-        &[],
-        "const $codeUnits = (s) => { const out = new Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };",
-    ),
     (
         "$trim",
         &[],

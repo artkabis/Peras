@@ -163,10 +163,6 @@ pub enum Ty {
     Bool,
     /// `String`
     String,
-    /// `StringIndex`: a place in a string, between two characters, which a
-    /// program only compares and passes (decision 0056, s3); a byte offset
-    /// in an owned module, a UTF-16 one in a managed module.
-    StringIndex,
     /// `void`: no value.
     Void,
     /// `Array<T>`
@@ -261,7 +257,6 @@ impl fmt::Display for Ty {
             Self::FloatLit => f.write_str("{float}"),
             Self::Bool => f.write_str("bool"),
             Self::String => f.write_str("String"),
-            Self::StringIndex => f.write_str("StringIndex"),
             Self::Void => f.write_str("void"),
             Self::Array(t) => write!(f, "Array<{t}>"),
             Self::Map(k, v) => write!(f, "Map<{k}, {v}>"),
