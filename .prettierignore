@@ -53,3 +53,5 @@ bench/mcp/third-run/
 bench/chars/floor/
 bench/chars/floor-s3/
 bench/chars/options/
+bench/worker/RESULTS.md
+bench/worker/results.json
