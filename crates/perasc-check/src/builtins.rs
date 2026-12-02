@@ -248,6 +248,14 @@ fn string_method(name: &str) -> Option<Method> {
             (vec![int.clone()], int)
         }
         "codePoints" | "codeUnits" if crate::chars_s1() => (Vec::new(), Ty::Array(Box::new(int))),
+        // Decision 0056: the slice that counts as each option's indices do,
+        // bytes for s1b, UTF-16 units for s2, in both modes.
+        "sliceBytes" if crate::proto_chars() == "s1b" => {
+            (vec![int.clone(), int.clone()], Ty::String)
+        }
+        "sliceUnits" if matches!(crate::proto_chars().as_str(), "s2w" | "s2c") => {
+            (vec![int.clone(), int.clone()], Ty::String)
+        }
         // Decision 0056, s3: a string's places, and the character at one.
         "start" | "end" if crate::chars_s3() => (Vec::new(), Ty::StringIndex),
         "next" if crate::chars_s3() => (vec![Ty::StringIndex], Ty::StringIndex),
@@ -304,10 +312,10 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
                 names.extend(["byteAt", "codePoints", "codeUnits"]);
             }
             if crate::proto_chars() == "s1b" {
-                names.push("byteLength");
+                names.extend(["byteLength", "sliceBytes"]);
             }
             if matches!(crate::proto_chars().as_str(), "s2w" | "s2c") {
-                names.push("charCodeAt");
+                names.extend(["charCodeAt", "sliceUnits"]);
             }
             if crate::chars_s3() {
                 names.extend(["start", "end", "next", "codePointAt"]);

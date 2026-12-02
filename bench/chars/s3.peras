@@ -129,3 +129,73 @@ export fn tokens(text: String): Tokens {
   }
   return Tokens(identifiers, numbers, operators, h);
 }
+
+// W4: the inline Markdown of the spring of Mnemosyne
+// (examples/mnemosyne/src/markdown.peras): `escape` and `strong` as it
+// writes them, `inline` reading code points at places, cut between places.
+
+fn escape(s: String): String {
+  return s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\"", "&quot;");
+}
+
+// `**` pairs in escaped text; a marker left without its pair is text.
+fn strong(s: String): String {
+  const parts = s.split("**");
+  const n = parts.length;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    if (i > 0) {
+      if (n % 2 == 0 && i == n - 1) {
+        out += "**";
+      } else if (i % 2 == 1) {
+        out += "<strong>";
+      } else {
+        out += "</strong>";
+      }
+    }
+    out += parts[i];
+  }
+  return out;
+}
+
+// Code spans between backticks, then strong text in what is between them,
+// the backticks found by reading the characters: a backtick left without
+// its pair is text.
+export fn inline(s: String): String {
+  const n = s.end();
+  let ticks = 0;
+  let at = s.start();
+  while (at < n) {
+    if (s.codePointAt(at) == 96) {
+      ticks += 1;
+    }
+    at = s.next(at);
+  }
+  let out = "";
+  let seen = 0;
+  let from = s.start();
+  let i = s.start();
+  while (i < n) {
+    if (s.codePointAt(i) == 96) {
+      seen += 1;
+      const piece = s.slice(from, i);
+      if (seen % 2 == 0) {
+        out += `<code>${escape(piece)}</code>`;
+      } else {
+        out += strong(escape(piece));
+      }
+      if (ticks % 2 == 1 && seen == ticks) {
+        from = i;
+        break;
+      }
+      from = s.next(i);
+    }
+    i = s.next(i);
+  }
+  out += strong(escape(s.slice(from, n)));
+  return out;
+}

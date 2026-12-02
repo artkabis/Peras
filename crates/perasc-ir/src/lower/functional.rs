@@ -492,7 +492,10 @@ impl Lowering<'_> {
             "indexOf" | "includes" => F::IndexOf,
             "startsWith" => F::StartsWith,
             "endsWith" => F::EndsWith,
-            "slice" => F::Slice,
+            // Decision 0056: s1b's slice counts bytes, as `slice` does in an
+            // owned module; s2's counts UTF-16 units.
+            "slice" | "sliceBytes" => F::Slice,
+            "sliceUnits" => F::SliceUnits,
             "trim" => F::Trim,
             "toUpperCase" => F::Upper,
             "toLowerCase" => F::Lower,

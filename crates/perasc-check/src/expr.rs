@@ -1119,6 +1119,24 @@ impl Checker<'_> {
             return Ty::Error;
         };
         self.arity(span, text, method.params.len(), args.len(), None);
+        // Decision 0056, s3: `slice` between two places, as between two
+        // integers, the first argument saying which.
+        if text == "slice"
+            && *receiver == Ty::String
+            && crate::chars_s3()
+            && let [from, to] = args
+        {
+            let int = Ty::Int(crate::ty::IntTy::I32);
+            let first = self.infer(*from, Some(&int));
+            let wanted = if first == Ty::StringIndex {
+                Ty::StringIndex
+            } else {
+                self.coerce(*from, &first, &int);
+                int
+            };
+            self.expect(*to, &wanted);
+            return method.ret;
+        }
         self.check_args(args, &method.params);
         method.ret
     }

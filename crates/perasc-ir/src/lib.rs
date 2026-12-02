@@ -990,11 +990,15 @@ pub enum RuntimeFn {
     /// place already checked, U+FFFD where no code point starts or one runs
     /// past the end (decision 0056, prototype s3).
     Decode,
+    /// `(s, a, b) -> owned`: the UTF-16 units of `s` from `a` to `b`, as
+    /// JavaScript's `slice` counts them, a bound inside a code point moved
+    /// back to its start (decision 0056, prototype s2's `sliceUnits`).
+    SliceUnits,
 }
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 67] = [
+    pub const ALL: [Self; 68] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1062,6 +1066,7 @@ impl RuntimeFn {
         Self::CharCodeAt,
         Self::CharCodeAtCursor,
         Self::Decode,
+        Self::SliceUnits,
     ];
 
     /// Its name, in the runtime's exports and in the text form.
@@ -1135,6 +1140,7 @@ impl RuntimeFn {
             Self::CharCodeAt => "str_char_code_at",
             Self::CharCodeAtCursor => "str_char_code_at_c",
             Self::Decode => "str_decode",
+            Self::SliceUnits => "str_slice_units",
         }
     }
 
@@ -1174,6 +1180,7 @@ impl RuntimeFn {
             | Self::MapPutSLent
             | Self::ArrPermute => &[Ty::Borrowed],
             Self::Slice
+            | Self::SliceUnits
             | Self::ArrSlice
             | Self::ArrSortIndex
             | Self::MapValue

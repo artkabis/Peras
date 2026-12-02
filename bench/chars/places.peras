@@ -42,6 +42,19 @@ export fn kept(): Array<i32> {
   return out;
 }
 
+// The text after the first code point, and the text before the last, cut
+// between two places.
+export fn between(s: String): String {
+  const second = s.next(s.start());
+  let last = s.start();
+  let at = s.start();
+  while (at < s.end()) {
+    last = at;
+    at = s.next(at);
+  }
+  return `${s.slice(second, s.end())}|${s.slice(s.start(), last)}`;
+}
+
 // Past the end: the usual error of an index.
 export fn past(s: String): i32 {
   return s.codePointAt(s.end());

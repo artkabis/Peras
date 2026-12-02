@@ -173,6 +173,19 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         &[],
         "const $charCodeAt = (s, i) => { if (!(i >= 0 && i < s.length)) throw new RangeError(`index ${i} is out of bounds: the length is ${s.length}`); return s.charCodeAt(i); };",
     ),
+    // Decision 0056: s1b's slice of the UTF-8's bytes and s2's of UTF-16
+    // units, each bound as an owned module's `slice` takes it, negative from
+    // the end, moved back to the start of its code point.
+    (
+        "$sliceBytes",
+        &["$byteAt"],
+        "const $sliceBytes = (s, a, b) => { if (s !== $byteText) { $byteData = new TextEncoder().encode(s); $byteText = s; } const d = $byteData, n = d.length; const at = (i) => { if (i < 0) i += n; if (i < 0) i = 0; if (i > n) i = n; while (i > 0 && i < n && (d[i] & 0xc0) === 0x80) i--; return i; }; const x = at(a); const y = Math.max(at(b), x); return new TextDecoder().decode(d.subarray(x, y)); };",
+    ),
+    (
+        "$sliceUnits",
+        &[],
+        "const $sliceUnits = (s, a, b) => { const n = s.length; const at = (i) => { if (i < 0) i = Math.max(i + n, 0); if (i > n) i = n; if (i > 0 && i < n) { const u = s.charCodeAt(i), v = s.charCodeAt(i - 1); if (u >= 0xdc00 && u < 0xe000 && v >= 0xd800 && v < 0xdc00) i--; } return i; }; const x = at(a); return s.slice(x, Math.max(at(b), x)); };",
+    ),
     // Decision 0056, s3: the code point at a place, and the place after it.
     (
         "$codePointAt",

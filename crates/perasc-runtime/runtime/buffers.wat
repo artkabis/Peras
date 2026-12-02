@@ -395,7 +395,65 @@
 ;; Decision 0056, s2w: the UTF-16 unit at `want`, walked to from the start
   ;; of the UTF-8, a code point above U+FFFF counting as two units;
   ;; `-(units) - 1` when `want` is not below the count of units.
-;; Decision 0056, s3: the code point whose UTF-8 starts at byte $at of
+;; Decision 0056, s2: the count of UTF-16 units of string $h.
+  (func $str_units (param $h i32) (result i32)
+    (local $data i32) (local $len i32) (local $i i32) (local $u i32) (local $c i32)
+    (local.set $data (i32.load offset=8 (local.get $h)))
+    (local.set $len (i32.load (local.get $h)))
+    (block $done
+      (loop $next
+        (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+        (local.set $c (i32.load8_u (i32.add (local.get $data) (local.get $i))))
+        (if (i32.ne (i32.and (local.get $c) (i32.const 0xC0)) (i32.const 0x80))
+          (then (local.set $u (i32.add (local.get $u) (i32.const 1)))))
+        (if (i32.ge_u (local.get $c) (i32.const 0xF0))
+          (then (local.set $u (i32.add (local.get $u) (i32.const 1)))))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $next)))
+    (local.get $u))
+
+  ;; Decision 0056, s2: the byte where UTF-16 unit $want of string $h is,
+  ;; rounded down to its code point's first byte; the length past the end.
+  (func $unit_offset (param $h i32) (param $want i32) (result i32)
+    (local $data i32) (local $len i32) (local $i i32) (local $u i32) (local $c i32)
+    (local.set $data (i32.load offset=8 (local.get $h)))
+    (local.set $len (i32.load (local.get $h)))
+    (block $done
+      (loop $next
+        (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+        (local.set $c (i32.load8_u (i32.add (local.get $data) (local.get $i))))
+        (br_if $done (i32.gt_s
+          (i32.add (local.get $u) (select (i32.const 2) (i32.const 1) (i32.ge_u (local.get $c) (i32.const 0xF0))))
+          (local.get $want)))
+        (local.set $u (i32.add (local.get $u)
+          (select (i32.const 2) (i32.const 1) (i32.ge_u (local.get $c) (i32.const 0xF0)))))
+        (local.set $i (i32.add (local.get $i)
+          (select (i32.const 1)
+            (select (i32.const 2)
+              (select (i32.const 3) (i32.const 4) (i32.lt_u (local.get $c) (i32.const 0xF0)))
+              (i32.lt_u (local.get $c) (i32.const 0xE0)))
+            (i32.lt_u (local.get $c) (i32.const 0x80)))))
+        (br $next)))
+    (select (local.get $i) (local.get $len) (i32.lt_u (local.get $i) (local.get $len))))
+
+  ;; Decision 0056, s2: `sliceUnits`, the UTF-16 units from $a to $b, as
+  ;; JavaScript's `slice` counts them, a bound inside a code point moved
+  ;; back to its start.
+  (func (export "str_slice_units") (param $h i32) (param $a i32) (param $b i32) (result i32)
+    (local $units i32) (local $from i32) (local $to i32)
+    (if (i32.or (i32.lt_s (local.get $a) (i32.const 0)) (i32.lt_s (local.get $b) (i32.const 0)))
+      (then (local.set $units (call $str_units (local.get $h)))))
+    (if (i32.lt_s (local.get $a) (i32.const 0)) (then (local.set $a (i32.add (local.get $a) (local.get $units)))))
+    (if (i32.lt_s (local.get $b) (i32.const 0)) (then (local.set $b (i32.add (local.get $b) (local.get $units)))))
+    (if (i32.lt_s (local.get $a) (i32.const 0)) (then (local.set $a (i32.const 0))))
+    (if (i32.lt_s (local.get $b) (i32.const 0)) (then (local.set $b (i32.const 0))))
+    (local.set $from (call $unit_offset (local.get $h) (local.get $a)))
+    (local.set $to (call $unit_offset (local.get $h) (local.get $b)))
+    (if (i32.lt_s (local.get $to) (local.get $from)) (then (local.set $to (local.get $from))))
+    (call $str_from (i32.add (i32.load offset=8 (local.get $h)) (local.get $from))
+      (i32.sub (local.get $to) (local.get $from))))
+
+  ;; Decision 0056, s3: the code point whose UTF-8 starts at byte $at of
   ;; string $h, $at already checked; U+FFFD for a byte that starts no code
   ;; point, as a place taken from another string can give. A string is
   ;; valid UTF-8, so a code point never runs past its end; the test of it

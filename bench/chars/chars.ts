@@ -142,3 +142,64 @@ export function tokensUsual(text: string): Tokens {
   }
   return out;
 }
+
+// W4, the inline Markdown of the spring of Mnemosyne: `escape` and `strong`
+// as examples/mnemosyne/src/markdown.ts writes them.
+const escape = (s: string): string =>
+  s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+const strong = (s: string): string => {
+  const parts = s.split("**");
+  const n = parts.length;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    if (i > 0) {
+      if (n % 2 === 0 && i === n - 1) out += "**";
+      else if (i % 2 === 1) out += "<strong>";
+      else out += "</strong>";
+    }
+    out += parts[i] ?? "";
+  }
+  return out;
+};
+
+// W4, for speed: the backticks found with `charCodeAt`, the text cut by
+// `slice`; a backtick left without its pair is text.
+export function inlineFast(s: string): string {
+  const n = s.length;
+  let ticks = 0;
+  for (let i = 0; i < n; i++) if (s.charCodeAt(i) === 96) ticks++;
+  let out = "";
+  let seen = 0;
+  let from = 0;
+  for (let i = 0; i < n; i++) {
+    if (s.charCodeAt(i) !== 96) continue;
+    seen++;
+    const piece = s.slice(from, i);
+    out += seen % 2 === 0 ? `<code>${escape(piece)}</code>` : strong(escape(piece));
+    if (ticks % 2 === 1 && seen === ticks) {
+      from = i;
+      break;
+    }
+    from = i + 1;
+  }
+  return out + strong(escape(s.slice(from)));
+}
+
+// W4, as usually written: Mnemosyne's own, splitting on backticks.
+export function inlineUsual(s: string): string {
+  const parts = s.split("`");
+  const n = parts.length;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const part = parts[i] ?? "";
+    if (n % 2 === 0 && i === n - 1) out += strong(escape(`\`${part}`));
+    else if (i % 2 === 1) out += `<code>${escape(part)}</code>`;
+    else out += strong(escape(part));
+  }
+  return out;
+}

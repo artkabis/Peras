@@ -27,8 +27,9 @@ import { cpus } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
-import { TextEncoder } from "node:util";
-import { bootstrapMedian, draws, median, ratios } from "./stats.mjs";
+import { TextDecoder, TextEncoder } from "node:util";
+import { texts } from "./chars-texts.mjs";
+import { bootstrapMedian, median, ratios } from "./stats.mjs";
 
 const check = process.argv.includes("--check");
 const s3 = process.argv.includes("--s3");
@@ -190,6 +191,16 @@ for (const [mode, source, allocator] of placeBuilds) {
       cases.push([`count ${s}`, fn(m, "count")(s), points(s).length]);
     }
     cases.push(["kept", [.../** @type {Iterable<unknown>} */ (fn(m, "kept")())], [0xe9, 0x1f989]]);
+    for (const s of ["a", "é🦉x", "🦉🦉", "ab€"]) {
+      /** @type {string[]} */
+      const cps = [];
+      for (const c of s) cps.push(c);
+      cases.push([
+        `between ${s}`,
+        fn(m, "between")(s),
+        `${cps.slice(1).join("")}|${cps.slice(0, -1).join("")}`,
+      ]);
+    }
     for (const name of ["past", "stepPast"]) {
       let error = "none";
       try {
@@ -214,52 +225,81 @@ for (const [mode, source, allocator] of placeBuilds) {
       );
 }
 
-// The texts, drawn from a seed.
-const draw = draws(56);
-/** @param {readonly string[]} xs */
-const pick = (xs) => xs[Math.floor(draw() * xs.length)] ?? "";
-const NAMES = ["alba", "brune", "cedre", "dune", "erable", "fjord", "givre", "houle"];
-const CITIES = ["Lyon", "Brest", "Arles", "Nancy", "Laval", "Dax", "Sens", "Vire"];
-let csv = "";
-for (let id = 1; csv.length < BYTES; id++)
-  csv += `${String(id)},${pick(NAMES)},${pick(CITIES)},${(draw() * 1e4).toFixed(2)}\n`;
-const WORDS = [
-  "été",
-  "forêt",
-  "garçon",
-  "naïve",
-  "cœur",
-  "œuvre",
-  "âme",
-  "noël",
-  "Éloïse",
-  "ÀÇÉÈ",
-  "maïs",
-  "ÿ",
-];
-const CODE = ["let x = 42;", "fn f(a: i32)", "xs[i] += 1", "{ return 0; }", "a == b"];
-const EMOJI = ["🌊", "✨", "🦉", "🌿", "☕"];
-let text = "";
-while (text.length < BYTES) {
-  const r = draw();
-  text +=
-    r < 0.5
-      ? pick(WORDS)
-      : r < 0.8
-        ? pick(CODE)
-        : r < 0.9
-          ? pick(EMOJI)
-          : String(Math.floor(draw() * 1000));
-  text += draw() < 0.1 ? "\n" : " ";
+// s1b's and s2's slices, against their rules: owned with both allocators
+// and managed, every bound of a grid on strings from every plane, the
+// module called twice (finding M035).
+/** The rule of a bound, in a count of `n`, moved back while `inside`. @param {number} i @param {number} n @param {(i: number) => boolean} inside */
+const bound = (i, n, inside) => {
+  let at = i < 0 ? Math.max(i + n, 0) : Math.min(i, n);
+  while (at > 0 && at < n && inside(at)) at -= 1;
+  return at;
+};
+/** @param {string} s @param {number} a @param {number} b */
+const byteRule = (s, a, b) => {
+  const d = new TextEncoder().encode(s);
+  /** @param {number} i */
+  const inside = (i) => ((d[i] ?? 0) & 0xc0) === 0x80;
+  const x = bound(a, d.length, inside);
+  return new TextDecoder().decode(d.subarray(x, Math.max(bound(b, d.length, inside), x)));
+};
+/** @param {string} s @param {number} a @param {number} b */
+const unitRule = (s, a, b) => {
+  /** @param {number} i */
+  const inside = (i) => {
+    const u = s.charCodeAt(i);
+    const v = s.charCodeAt(i - 1);
+    return u >= 0xdc00 && u < 0xe000 && v >= 0xd800 && v < 0xdc00;
+  };
+  const x = bound(a, s.length, inside);
+  return s.slice(x, Math.max(bound(b, s.length, inside), x));
+};
+for (const [
+  file,
+  proto,
+  rule,
+] of /** @type {[string, string, (s: string, a: number, b: number) => string][]} */ ([
+  ["slice-bytes", "s1b", byteRule],
+  ["slice-units", "s2w", unitRule],
+  ["slice-units", "s2c", unitRule],
+])) {
+  mkdirSync(join(out, file), { recursive: true });
+  copyFileSync(join(bench, `${file}.peras`), join(out, file, `${file}.apeiron`));
+  /** @type {[string, string, string][]} mode, source, allocator */
+  const builds = [
+    ["tlsf", join(bench, `${file}.peras`), "tlsf"],
+    ["debug", join(bench, `${file}.peras`), "debug"],
+    ["managed", join(out, file, `${file}.apeiron`), "debug"],
+  ];
+  for (const [mode, source, allocator] of builds) {
+    const dir = join(out, `${file}-${proto}-${mode}`);
+    const made = spawnSync(
+      perasc,
+      ["build", source, "--out", dir, "--allocator", allocator, "--color", "never"],
+      { encoding: "utf8", env: { ...process.env, PERAS_PROTO_CHARS: proto } },
+    );
+    if (made.status !== 0) throw new Error(`perasc ${file}: ${made.stderr}`);
+    const cut = fn(await load(join(dir, `${file}.js`)), "cut");
+    for (let pass = 0; pass < 2; pass++)
+      for (const s of ["", "abc", "é€🦉x", "🦉🦉", "a\u{10FFFF}b日"])
+        for (const a of [-40, -5, -2, -1, 0, 1, 2, 3, 5, 40])
+          for (const b of [-40, -5, -2, -1, 0, 1, 2, 3, 5, 40]) {
+            const got = cut(s, a, b);
+            const want = rule(s, a, b);
+            if (got !== want)
+              throw new Error(
+                `${proto} ${file} ${mode}: ${JSON.stringify(s)}.(${String(a)}, ${String(b)}) gives ${JSON.stringify(got)} where its rule gives ${JSON.stringify(want)}`,
+              );
+          }
+  }
 }
+
+// The texts, drawn from a seed; W3's from the repository's Peras source.
 const sources = spawnSync("git", ["ls-files", "*.peras"], { cwd: root, encoding: "utf8" })
   .stdout.split("\n")
   .filter((f) => f !== "")
   .map((f) => readFileSync(join(root, f), "utf8"))
   .join("\n");
-let source = "";
-while (source.length < BYTES) source += sources;
-source = source.slice(0, BYTES);
+const { csv, text, source } = texts(BYTES, sources);
 
 /** @type {{ name: string, text: string, floor: string, s0: string, ts: string, usual: string }[]} */
 const programs = [

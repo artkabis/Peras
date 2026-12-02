@@ -1131,8 +1131,8 @@ impl Machine<'_> {
             F::IndexOf => Value::I32(crate::text::index_of(&s, &text(self, 1)?, int(2)?)),
             F::StartsWith => Value::Bool(s.starts_with(&text(self, 1)?)),
             F::EndsWith => Value::Bool(s.ends_with(&text(self, 1)?)),
-            F::Slice => {
-                let part = crate::text::slice(&s, int(1)?, int(2)?);
+            F::Slice | F::SliceUnits => {
+                let part = cut(f, &s, int(1)?, int(2)?);
                 self.string(&part)
             }
             F::Trim => {
@@ -1887,6 +1887,16 @@ fn float_mode(operand: Option<&Value>) -> Result<i32, Trap> {
         Ok(mode)
     } else {
         Err(Trap::Unreachable)
+    }
+}
+
+/// A string's part by `slice`, its bounds bytes, or by s2's `sliceUnits`,
+/// UTF-16 units (decision 0056).
+fn cut(f: crate::RuntimeFn, s: &[u8], start: i32, end: i32) -> Vec<u8> {
+    if f == crate::RuntimeFn::SliceUnits {
+        crate::text::slice_units(s, start, end)
+    } else {
+        crate::text::slice(s, start, end)
     }
 }
 
