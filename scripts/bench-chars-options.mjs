@@ -16,8 +16,12 @@
 // 2. The time, at each size: rounds alternating their order, ts and the
 //    byte floor each timed against itself (A/A), three runs; each version
 //    over ts and over s0 owned, round by round, the median and its 95 %
-//    interval. A version one call of which takes more than 2 s at a size is
-//    not run at the next size (registered before any measure).
+//    interval. A version is not run at the next size, ten times larger,
+//    when one call at this size times 100, its time if it grows as n², would
+//    pass 10 s (registered on 2026-12-02, after a first run stopped: one
+//    past 2 s alone left a quadratic version under it at 10⁵ to run at 10⁶,
+//    a hundred times longer a call). Each version and program is said on
+//    standard error as it runs.
 // 3. How time grows: the exponent k of t ≈ c · n^k over the sizes run.
 // 4. Bytes and memory: each module's files, and how much a first call at
 //    the largest size made an owned module's memory grow.
@@ -49,7 +53,8 @@ const SIZES = check ? [2000] : [10_000, 100_000, 1_000_000];
 const ROUNDS = check ? 1 : number("--rounds", 21);
 const RUNS = check ? 1 : number("--runs", 3);
 const DRAWN = check ? 300 : 10_000;
-const LIMIT_MS = 2000;
+/** A call's time at the next size, if it grows as n², at most this. */
+const NEXT_MS = 10_000;
 const CORPUS = "47581f1";
 
 const root = join(import.meta.dirname, "..");
@@ -135,16 +140,19 @@ const VERSIONS = [
   ...OPTIONS.flatMap((o) => [`${o.name} owned`, `${o.name} managed`]),
 ];
 
-// W3's text: the Peras source at CORPUS.
-const listed = spawnSync("git", ["ls-tree", "-r", "--name-only", CORPUS], {
+// W3's text: the Peras source at CORPUS for a measure; with --check, which
+// only checks results, the files checked out, the CI's clone holding no
+// history (its run of 2026-12-02 failed on `Not a valid object name`).
+const tree = check ? "HEAD" : CORPUS;
+const listed = spawnSync("git", ["ls-tree", "-r", "--name-only", tree], {
   cwd: root,
   encoding: "utf8",
 });
-if (listed.status !== 0) throw new Error(`git ls-tree ${CORPUS}: ${listed.stderr}`);
+if (listed.status !== 0) throw new Error(`git ls-tree ${tree}: ${listed.stderr}`);
 const sources = listed.stdout
   .split("\n")
   .filter((f) => f.endsWith(".peras"))
-  .map((f) => spawnSync("git", ["show", `${CORPUS}:${f}`], { cwd: root, encoding: "utf8" }).stdout)
+  .map((f) => spawnSync("git", ["show", `${tree}:${f}`], { cwd: root, encoding: "utf8" }).stdout)
   .join("\n");
 
 const encoder = new TextEncoder();
@@ -317,14 +325,17 @@ for (const size of SIZES) {
     /** @type {Record<string, number[]>} */
     const ms = Object.fromEntries(versions.map((v) => [v, /** @type {number[]} */ ([])]));
     for (let r = 0; r < RUNS; r++) {
-      // A warm-up of each version, discarded; one slower than the limit is
-      // timed at this size and not run at the next.
+      // A warm-up of each version, discarded; one that would take more than
+      // NEXT_MS a call at the next size, growing as n², is timed at this
+      // size and not run at the next.
       for (const v of versions) {
         const before = process.memoryUsage().arrayBuffers;
         const t0 = performance.now();
         run[v]?.();
         const took = performance.now() - t0;
-        if (took > LIMIT_MS) tooSlow[p.name]?.add(v);
+        if (took * 100 > NEXT_MS) tooSlow[p.name]?.add(v);
+        if (r === 0)
+          console.error(`${String(size)} ${p.name}, ${v}: a call takes ${took.toFixed(1)} ms`);
         if (r === 0 && size === largest && v.endsWith(" owned"))
           grew[`${p.name}: ${v}`] = process.memoryUsage().arrayBuffers - before;
       }
@@ -400,7 +411,7 @@ const growth = {};
 lines.push(
   "## 3. How time grows",
   "",
-  `The exponent k of t ≈ c · n^k over the sizes each version ran at, with its 95 % interval; a version past ${String(LIMIT_MS)} ms a call at a size is not run at the next.`,
+  `The exponent k of t ≈ c · n^k over the sizes each version ran at, with its 95 % interval; a version is not run at the next size when a call times 100 would pass ${String(NEXT_MS)} ms.`,
   "",
   `| Version | ${PROGRAMS.map((p) => p.name).join(" | ")} |`,
   `| --- | ${PROGRAMS.map(() => "---").join(" | ")} |`,
