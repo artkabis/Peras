@@ -1,0 +1,6 @@
+// Decision 0056, s1b's slice: the bytes of the UTF-8 from `a` to `b`, as an
+// owned module's `slice` counts them, checked against its rule in both modes
+// by scripts/bench-chars.mjs, built with PERAS_PROTO_CHARS=s1b.
+export fn cut(s: String, a: i32, b: i32): String {
+  return s.sliceBytes(a, b);
+}

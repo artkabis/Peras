@@ -1,0 +1,196 @@
+// Decision 0056, the floor of s3 in its fused form (finding M041): the same
+// W1 to W3 as floor-s3.peras, written as a compiler that inlines `next` and
+// `codePointAt` would leave them, the lead byte read once per step and the
+// width taken from the decoding. W1 and W2 decode in the loop; W3 and `mix`
+// take the ASCII path inline and call `decode`, which gives the code point
+// and its width packed (`point << 3 | width`), beyond it, where
+// floor-s3.peras makes two calls and reads the lead byte twice. The better
+// of the two forms is s3's floor.
+
+// The code point at `at` and its width, packed: `point << 3 | width`.
+fn decode(b: Array<u8>, at: i32): i32 {
+  const c = b[at].toI32();
+  if (c < 128) {
+    return (c << 3) | 1;
+  }
+  if (c < 224) {
+    return (((c & 31) << 6) | (b[at + 1].toI32() & 63)) << 3 | 2;
+  }
+  if (c < 240) {
+    return (((c & 15) << 12) | ((b[at + 1].toI32() & 63) << 6) | (b[at + 2].toI32() & 63)) << 3 | 3;
+  }
+  return (((c & 7) << 18) | ((b[at + 1].toI32() & 63) << 12) | ((b[at + 2].toI32() & 63) << 6) | (b[at + 3].toI32() & 63)) << 3 | 4;
+}
+
+// W1: each row's code points summed, the rows folded into one hash.
+export fn rows(b: Array<u8>, n: i32): i32 {
+  let h = 0;
+  let row = 0;
+  let at = 0;
+  while (at < n) {
+    const c = b[at].toI32();
+    let p = c;
+    if (c < 128) {
+      at += 1;
+    } else if (c < 224) {
+      p = ((c & 31) << 6) | (b[at + 1].toI32() & 63);
+      at += 2;
+    } else if (c < 240) {
+      p = ((c & 15) << 12) | ((b[at + 1].toI32() & 63) << 6) | (b[at + 2].toI32() & 63);
+      at += 3;
+    } else {
+      p = ((c & 7) << 18) | ((b[at + 1].toI32() & 63) << 12) | ((b[at + 2].toI32() & 63) << 6) | (b[at + 3].toI32() & 63);
+      at += 4;
+    }
+    if (p == 10) {
+      h = h.wrappingMul(31).wrappingAdd(row);
+      row = 0;
+    } else {
+      row += p;
+    }
+  }
+  if (row > 0) {
+    h = h.wrappingMul(31).wrappingAdd(row);
+  }
+  return h;
+}
+
+struct Classes {
+  letters: i32;
+  digits: i32;
+  spaces: i32;
+  others: i32;
+}
+
+fn letter(p: i32): bool {
+  const low = p | 32;
+  if (low >= 97 && low <= 122) {
+    return true;
+  }
+  return p >= 192 && p <= 591 && p != 215 && p != 247;
+}
+
+// W2: the code points of a text counted by class.
+export fn classes(b: Array<u8>, n: i32): Classes {
+  let letters = 0;
+  let digits = 0;
+  let spaces = 0;
+  let others = 0;
+  let at = 0;
+  while (at < n) {
+    const c = b[at].toI32();
+    let p = c;
+    if (c < 128) {
+      at += 1;
+    } else if (c < 224) {
+      p = ((c & 31) << 6) | (b[at + 1].toI32() & 63);
+      at += 2;
+    } else if (c < 240) {
+      p = ((c & 15) << 12) | ((b[at + 1].toI32() & 63) << 6) | (b[at + 2].toI32() & 63);
+      at += 3;
+    } else {
+      p = ((c & 7) << 18) | ((b[at + 1].toI32() & 63) << 12) | ((b[at + 2].toI32() & 63) << 6) | (b[at + 3].toI32() & 63);
+      at += 4;
+    }
+    if (letter(p)) {
+      letters += 1;
+    } else if (p >= 48 && p <= 57) {
+      digits += 1;
+    } else if (p == 32 || p == 9 || p == 10 || p == 13) {
+      spaces += 1;
+    } else {
+      others += 1;
+    }
+  }
+  return Classes(letters, digits, spaces, others);
+}
+
+struct Tokens {
+  identifiers: i32;
+  numbers: i32;
+  operators: i32;
+  hash: i32;
+}
+
+fn word(c: i32): bool {
+  const low = c | 32;
+  return (low >= 97 && low <= 122) || c == 95;
+}
+
+fn digit(c: i32): bool {
+  return c >= 48 && c <= 57;
+}
+
+// FNV-1a over the code points of a token, ASCII all: its bytes.
+fn mix(h: i32, b: Array<u8>, from: i32, to: i32): i32 {
+  let x = h;
+  let at = from;
+  while (at < to) {
+    let p = b[at].toI32();
+    let w = 1;
+    if (p >= 128) {
+      const d = decode(b, at);
+      p = d >> 3;
+      w = d & 7;
+    }
+    x = (x ^ p).wrappingMul(16777619);
+    at += w;
+  }
+  return x.wrappingMul(16777619);
+}
+
+// The code point at `at`, its ASCII path inline.
+fn pointAt(b: Array<u8>, at: i32): i32 {
+  const c = b[at].toI32();
+  if (c < 128) {
+    return c;
+  }
+  return decode(b, at) >> 3;
+}
+
+// W3: the identifiers, numbers and operators of Peras source, and a hash of
+// their text; a code point outside printable ASCII, or a space, is between
+// tokens. A token's code points are ASCII, one byte each: a loop that has
+// just matched one steps by one, as a compiler that knows `next` of a code
+// point below 128 would.
+export fn tokens(b: Array<u8>, n: i32): Tokens {
+  let identifiers = 0;
+  let numbers = 0;
+  let operators = 0;
+  let h = -2128831035;
+  let at = 0;
+  while (at < n) {
+    let c = b[at].toI32();
+    let w = 1;
+    if (c >= 128) {
+      const d = decode(b, at);
+      c = d >> 3;
+      w = d & 7;
+    }
+    const start = at;
+    at += w;
+    if (word(c)) {
+      while (at < n && (word(pointAt(b, at)) || digit(pointAt(b, at)))) {
+        at += 1;
+      }
+      identifiers += 1;
+      h = mix(h, b, start, at);
+    } else if (digit(c)) {
+      while (at < n && digit(pointAt(b, at))) {
+        at += 1;
+      }
+      if (at + 1 < n && pointAt(b, at) == 46 && digit(pointAt(b, at + 1))) {
+        at += 1;
+        while (at < n && digit(pointAt(b, at))) {
+          at += 1;
+        }
+      }
+      numbers += 1;
+      h = mix(h, b, start, at);
+    } else if (c > 32 && c < 127) {
+      operators += 1;
+      h = mix(h, b, start, at);
+    }
+  }
+  return Tokens(identifiers, numbers, operators, h);
+}

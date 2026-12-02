@@ -191,6 +191,10 @@ jobs:
         run: node scripts/bench-fmt.mjs --check
       - name: perasc serve gives the fifty answers written by hand, and follows an imported file (decision 0042)
         run: node scripts/bench-query.mjs --check
+      - name: The floor of a string's bytes, today's Peras and TypeScript give the same results (decision 0056)
+        run: node scripts/bench-chars.mjs --check
+      - name: Each option for a string's characters gives the TypeScript's results, its two modes compared (decision 0056)
+        run: node scripts/bench-chars-options.mjs --check
       - name: The dashboard gives the same summary in TypeScript and Peras (decision 0014)
         run: node scripts/bench-data.mjs --check
       - name: The stream's three digests agree (decision 0015)
