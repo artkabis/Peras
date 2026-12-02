@@ -143,4 +143,4 @@ Two consequences:
 - an exported function cannot be generic ([E0230](../errors/E0230.md)): JavaScript passes any value, so there is no single copy to export; export a function that calls the generic one with the types needed;
 - generic code that would need a copy for ever larger types, as when `f<T>` calls `f<Array<T>>`, is refused ([E0231](../errors/E0231.md)).
 
-Interfaces, which will let you write your own constraints, come next: see the [roadmap](../reference/roadmap.md).
+A generic structure or enumeration without constraints can be imported from another file and used with any type, one of the importing file included; generic functions and generics with a constraint cannot be imported yet ([modules](modules.md)). Your own constraints are written as interfaces ([methods and interfaces](methods.md)).

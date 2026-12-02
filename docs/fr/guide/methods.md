@@ -43,7 +43,7 @@ Le premier paramètre d’une méthode est `self`, la valeur avant le point. Il 
 
 Une méthode sans `self` s’appelle sur son type, `Point.origin()`. Toute méthode peut s’appeler ainsi, son `self` écrit en premier : `Point.norm(p)`. Dans un `impl`, `Self` nomme son type.
 
-Les méthodes appartiennent à une structure ou à une énumération du module ([E0234](../errors/E0234.md)). Un type générique reçoit les siennes avec `impl<T> Stack<T>` :
+Les méthodes appartiennent à une structure ou à une énumération du module ([E0234](../errors/E0234.md)) ; un fichier qui importe le type les reçoit avec lui ([modules](modules.md)). Un type générique reçoit les siennes avec `impl<T> Stack<T>` :
 
 ```peras build
 struct Stack<T> {
