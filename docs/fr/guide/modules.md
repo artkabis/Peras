@@ -72,7 +72,7 @@ Chaque fichier est vérifié contre ce qu’exportent les fichiers qu’il impor
 
 ## Pas encore
 
-- **Les fonctions, structures et énumérations génériques** ne s’importent pas encore ([E0244](../errors/E0244.md)) : un générique est refait pour chaque type avec lequel il sert, depuis sa source. C’est l’étape suivante de la [décision 0022](../decisions/0022-owned-modules.md).
+- **Une structure ou une énumération générique** s’importe quand ses paramètres de type n’ont pas de contrainte, et elle est refaite pour chaque type où elle sert, avec ses méthodes, par le fichier qui la déclare : `Stack<i32>`, `Stack<String>` ou `Stack<Array<f64>>` fonctionnent, comme les nombres, les booléens, les chaînes et les tableaux, options, résultats, tables et ensembles de ceux-ci, que les deux fichiers écrivent pareil ; un type du fichier qui importe, `Stack<Point>`, est refusé ([E0244](../errors/E0244.md)) jusqu’à l’étape suivante de la [décision 0059](../decisions/0059-generics-and-methods-across-files.md). Une avec contrainte, `Box<T: Measured>`, et **les fonctions génériques** ne s’importent pas encore.
 - **Renommer un import**, `import { a as b }`, n’existe pas.
 - **Une fonction qu’aucun export n’atteint** est tout de même compilée dans le module : un fichier importé apporte toutes ses fonctions.
 

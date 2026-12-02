@@ -111,7 +111,7 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
         // A fallback that is not quiet: it runs first.
         // Decision 0059, step (a): `Pair`'s methods, which the split into
         // two files declares in the library and calls from the root.
-        21 => format!("acc += pairs.get({k}).unwrapOr(made(i)).weight() + Pair.named(i).heft();"),
+        21 => format!("acc += pairs.get({k}).unwrapOr(made(i)).weight() + Pair.named(i).heft(); let h: Holder<i32> = Holder.of([i, i % 3]); h.add(i); let g: Holder<String> = Holder.of([\"a\", \"bbb\"]); acc += h.count() * 5 + g.count(); const hl = h.last(1); const gl = g.last(\"z\"); acc += hl + gl.length * 7;"),
         // The key changed between the lookup and the set: looked up again.
         22 => "let p = pairs.get(k).unwrapOr(Pair(\"q\", 0)); k += \"b\"; p.count += 2; pairs.set(k.copy(), p);".to_owned(),
         // Templates whose integers are written into their string: negative,
@@ -274,9 +274,10 @@ fn once(i: i32): i32 {
 
 ";
 
-/// Decision 0059, step (a): `Pair`'s methods, declared where `Pair` is, so
-/// that the split into two files puts them in the library.
-const PAIR_IMPL: &str = "impl Pair {\n  fn weight(self): i32 {\n    return self.count * 2 + self.name.length;\n  }\n\n  fn heft(self): i32 {\n    return self.count + 7;\n  }\n\n  fn named(n: i32): Pair {\n    return Pair(\"w\", n % 5);\n  }\n}\n\n";
+/// Decision 0059, steps (a) and (b): `Pair`'s methods, and a generic
+/// `Holder` with its, declared where `Pair` is, so that the split into two
+/// files puts them in the library, the root asking `Holder`'s instances.
+const PAIR_IMPL: &str = "export struct Holder<T> {\n  items: Array<T>;\n}\n\nimpl<T> Holder<T> {\n  fn of(items: sink Array<T>): Holder<T> {\n    return Holder(items);\n  }\n\n  fn add(inout self, x: sink T) {\n    self.items.push(x);\n  }\n\n  fn count(self): i32 {\n    return self.items.length;\n  }\n\n  fn last(inout self, d: sink T): T {\n    return self.items.pop().unwrapOr(d);\n  }\n}\n\nimpl Pair {\n  fn weight(self): i32 {\n    return self.count * 2 + self.name.length;\n  }\n\n  fn heft(self): i32 {\n    return self.count + 7;\n  }\n\n  fn named(n: i32): Pair {\n    return Pair(\"w\", n % 5);\n  }\n}\n\n";
 
 fn program(seed: u64) -> String {
     let mut r = XorShift(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
@@ -542,7 +543,7 @@ fn split(seed: u64) -> (String, String, String) {
          export fn made(i: i32): Pair {{\n  return Pair(\"m\", helper(i));\n}}\n"
     );
     let main = format!(
-        "import {{ Pair, made }} from \"./lib.peras\";\n\n\
+        "import {{ Pair, Holder, made }} from \"./lib.peras\";\n\n\
          fn helper(n: i32): i32 {{\n  return n * 3;\n}}\n\n{main_fn}"
     );
     (one, main, lib)

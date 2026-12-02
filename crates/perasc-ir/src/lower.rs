@@ -96,8 +96,23 @@ struct Names {
     /// in, by their type's name and their own, as a unit that imports the
     /// type reaches them (decision 0059, step (a)).
     methods: HashMap<(String, String), FnId>,
+    /// The methods of its generic structures and enumerations, its own and
+    /// those it takes in, by their type's name and their own: their index
+    /// among this unit's checked functions, which its instances are keyed by
+    /// (decision 0059, step (b), b1).
+    generic_methods: HashMap<(String, String), usize>,
     /// Its module variables: one global per scalar (decision 0023).
     globals: HashMap<Symbol, Vec<GlobalId>>,
+}
+
+/// A method's type's name and its own, by which another unit reaches it
+/// (decision 0059); `None` for a function that is no method.
+fn method_key(unit: &Unit<'_>, decl: &FnDecl) -> Option<(String, String)> {
+    let owner = decl.impl_of.as_ref()?;
+    Some((
+        unit.ast.name(owner.symbol).to_owned(),
+        unit.ast.name(decl.name.symbol).to_owned(),
+    ))
 }
 
 /// The methods `unit` took in with imported types, through the table of the
@@ -111,7 +126,27 @@ fn imported_methods(unit: &Unit<'_>, tables: &[Names], table: &mut Names) {
         let key = (owner.clone(), method.clone());
         if let Some(&id) = from.methods.get(&key) {
             table.by_index.insert(checked.0, id);
-            table.methods.insert(key, id);
+            table.methods.insert(key.clone(), id);
+        }
+        if from.generic_methods.contains_key(&key) {
+            table.generic_methods.insert(key, checked.0);
+        }
+    }
+    // The instances it asked of an imported generic type's methods, which
+    // the unit they came from made (decision 0059, step (b), b1).
+    for (checked, args) in &unit.analysis.instances {
+        let Some((from, owner, method)) = unit.analysis.imported_methods.get(checked) else {
+            continue;
+        };
+        let Some(from) = unit.imports.get(from).and_then(|&i| tables.get(i)) else {
+            continue;
+        };
+        let defaulted: Vec<CheckTy> = args.iter().cloned().map(CheckTy::defaulted).collect();
+        let Some(&there) = from.generic_methods.get(&(owner.clone(), method.clone())) else {
+            continue;
+        };
+        if let Some(&id) = from.instances.get(&(there, defaulted)) {
+            table.instances.insert((checked.0, args.clone()), id);
         }
     }
 }
@@ -230,17 +265,14 @@ impl<'a> Lowering<'a> {
                 if by_name {
                     table.generic.insert(decl.name.symbol, index);
                 }
+                if let Some(key) = method_key(unit, decl) {
+                    table.generic_methods.insert(key, index);
+                }
                 continue;
             }
             let id = FnId(u32::try_from(compiled.len()).unwrap_or(u32::MAX));
-            if let Some(owner) = &decl.impl_of {
-                table.methods.insert(
-                    (
-                        unit.ast.name(owner.symbol).to_owned(),
-                        unit.ast.name(decl.name.symbol).to_owned(),
-                    ),
-                    id,
-                );
+            if let Some(key) = method_key(unit, decl) {
+                table.methods.insert(key, id);
             }
             if by_name {
                 table.fns.insert(decl.name.symbol, id);

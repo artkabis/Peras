@@ -75,9 +75,12 @@ fn import(reason: &str, name: &str) -> String {
     format!("Text(\"{reason}\")), (\"name\", Text(\"{name}\"))")
 }
 
+// `Box` has a constrained type parameter, which does not cross yet; an
+// unconstrained generic does (decision 0059, step (b), b1).
 const LIB: &str = "export fn ok(): i32 {\n  return 1;\n}\n\
                    fn hidden(): i32 {\n  return 2;\n}\n\
-                   export struct Box<T> {\n  v: T;\n}\n";
+                   interface Measured {\n  fn size(self): i32;\n}\n\
+                   export struct Box<T: Measured> {\n  v: T;\n}\n";
 
 #[test]
 fn a_file_not_found_is_reported_at_its_import() {
@@ -573,5 +576,105 @@ fn a_managed_module_takes_no_methods() {
             .any(|d| d.code.to_string() == "E0215"),
         "{:?}",
         checked.diagnostics
+    );
+}
+
+/// Decision 0059, step (b), b1: a generic structure and its methods.
+const STACK: &str = r"export struct Stack<T> {
+  items: Array<T>;
+}
+
+impl<T> Stack<T> {
+  fn empty(): Stack<T> {
+    let items: Array<T> = [];
+    return Stack(items);
+  }
+
+  fn push(inout self, x: sink T) {
+    self.items.push(x);
+  }
+
+  fn last(inout self, d: sink T): T {
+    return self.items.pop().unwrapOr(d);
+  }
+
+  fn size(self): i32 {
+    return self.items.length;
+  }
+}
+";
+
+const STACK_MIDDLE: &str = r#"import { Stack } from "./stack.peras";
+
+export fn started(n: i32): Stack<i32> {
+  let s: Stack<i32> = Stack.empty();
+  s.push(n);
+  return s;
+}
+"#;
+
+const STACK_MAIN: &str = r#"import { Stack } from "./lib/stack.peras";
+import { started } from "./lib/middle.peras";
+
+export fn run(n: i32): i32 {
+  let s = started(n);
+  s.push(n + 1);
+  let t: Stack<String> = Stack.empty();
+  t.push("ab");
+  t.push("cde");
+  const top = t.last("z");
+  let f: Stack<f64> = Stack.empty();
+  f.push(1.5);
+  const size = s.size();
+  const last = s.last(0);
+  return size * 1000 + last * 10 + top.length + f.size() * 100000;
+}
+"#;
+
+/// Decision 0059, step (b), b1: a generic structure's instances made for
+/// another file, with numbers and strings, directly and through a middle
+/// file's function, give one file's results with no block left alive.
+#[test]
+fn generic_structures_cross_for_types_written_alike() {
+    let root = write(
+        "generics",
+        &[
+            ("main.peras", STACK_MAIN),
+            ("lib/middle.peras", STACK_MIDDLE),
+            ("lib/stack.peras", STACK),
+        ],
+    );
+    let (split, _) = compile(&root).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let one = format!(
+        "{STACK}\n{}\n{}",
+        STACK_MIDDLE.replace("import { Stack } from \"./stack.peras\";", ""),
+        STACK_MAIN
+            .replace("import { Stack } from \"./lib/stack.peras\";", "")
+            .replace("import { started } from \"./lib/middle.peras\";", "")
+    );
+    let one = perasc_driver::compile_ir_with(&one, true).unwrap_or_else(|e| unreachable!("{e:?}"));
+    for n in [-5, 0, 1, 2, 9, 40] {
+        let (a, clean_a) = run(&split, n);
+        let (b, clean_b) = run(&one, n);
+        assert_eq!(a, b, "run({n})");
+        assert!(clean_a && clean_b, "run({n}) leaves blocks alive");
+    }
+}
+
+/// Decision 0059, step (b), b1: a type of the importing file as a type
+/// argument is refused, `E0244`, at each call that would need the instance.
+#[test]
+fn a_generic_of_another_file_is_not_made_for_a_local_type() {
+    let main = "import { Stack } from \"./stack.peras\";\n\nstruct Point {\n  x: i32;\n}\n\n\
+                export fn run(n: i32): i32 {\n  let s: Stack<Point> = Stack.empty();\n  s.push(Point(n));\n  return s.size();\n}\n";
+    assert_refused(
+        "generics-local",
+        &[("main.peras", main), ("stack.peras", STACK)],
+        "main.peras",
+        &[
+            &import("argument", "Stack.empty"),
+            &import("argument", "Stack.push"),
+            &import("argument", "Stack.size"),
+        ],
     );
 }

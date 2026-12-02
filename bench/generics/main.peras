@@ -1,0 +1,23 @@
+// Decision 0059, step (b), b1: the stack of lib/stack.peras with numbers and
+// strings; scripts/bench-generics.mjs times it against the same program in
+// one file.
+import { Stack } from "./lib/stack.peras";
+
+export fn run(n: i32): i32 {
+  let s: Stack<i32> = Stack.empty();
+  let t: Stack<String> = Stack.empty();
+  for (let i = 0; i < n; i++) {
+    s.push(i);
+    if (i % 4 == 0) {
+      t.push(`w${i % 10}`);
+    }
+  }
+  let sum = 0;
+  while (s.size() > 0) {
+    sum = (sum + s.last(0)) % 1000003;
+  }
+  while (t.size() > 0) {
+    sum = (sum + t.last("").length) % 1000003;
+  }
+  return sum;
+}

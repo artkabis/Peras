@@ -195,6 +195,8 @@ jobs:
         run: node scripts/bench-query.mjs --check
       - name: The floor of a string's bytes, today's Peras and TypeScript give the same results (decision 0056)
         run: node scripts/bench-chars.mjs --check
+      - name: A generic stack imported from another file gives one file's results (decision 0059)
+        run: node scripts/bench-generics.mjs --check
       - name: The dashboard gives the same summary in TypeScript and Peras (decision 0014)
         run: node scripts/bench-data.mjs --check
       - name: The stream's three digests agree (decision 0015)

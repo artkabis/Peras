@@ -46,6 +46,14 @@ pub(crate) struct GenericParam {
 }
 
 impl GenericParam {
+    /// Whether it has no constraint at all: no bound such as `Numeric`, no
+    /// interface, none unknown (decision 0059, step (b), b1).
+    pub(crate) fn unconstrained(&self) -> bool {
+        self.bounds.is_empty() && self.interfaces.is_empty() && !self.unknown
+    }
+}
+
+impl GenericParam {
     /// Whether every type it stands for meets `bound`.
     pub fn meets(&self, bound: Bound) -> bool {
         self.unknown || self.bounds.iter().any(|b| b.implies(bound))
@@ -628,6 +636,7 @@ impl Checker<'_> {
             .map(|f| (f, Vec::new()))
             .collect();
         queue.reverse();
+        self.seed_requests(&mut instances, &mut seen, &mut queue);
         while let Some((f, args)) = queue.pop() {
             if !args.is_empty() {
                 // Its types, so that every instance of a structure or an
@@ -681,6 +690,78 @@ impl Checker<'_> {
             }
         }
         (instances, targets)
+    }
+
+    /// The instances the modules that import this one ask, made as if this
+    /// module called them (decision 0059, step (b), b1).
+    fn seed_requests(
+        &self,
+        instances: &mut Vec<(FnId, Vec<Ty>)>,
+        seen: &mut HashSet<(FnId, Vec<Ty>)>,
+        queue: &mut Vec<(usize, Vec<Ty>)>,
+    ) {
+        for (owner, method, args) in &self.requests {
+            let Some(key) = self.template_key(owner) else {
+                continue;
+            };
+            let Some(&id) = self.methods.get(&(key, method.clone())) else {
+                continue;
+            };
+            let request = (id, args.clone());
+            if seen.insert(request.clone()) {
+                instances.push(request.clone());
+                queue.insert(0, (request.0.0, request.1));
+            }
+        }
+    }
+
+    /// The methods of the generic structure or enumeration `name` of this
+    /// module, by the key they are kept under.
+    fn template_key(&self, name: &str) -> Option<crate::methods::TypeKey> {
+        let generic = |g: &[GenericParam]| !g.is_empty();
+        self.structs
+            .iter()
+            .position(|d| d.name == name && d.origin.is_none() && generic(&d.generics))
+            .map(|i| crate::methods::TypeKey::Struct(crate::ty::StructId(i)))
+            .or_else(|| {
+                self.enums
+                    .iter()
+                    .position(|d| d.name == name && d.origin.is_none() && generic(&d.generics))
+                    .map(|i| crate::methods::TypeKey::Enum(crate::ty::EnumId(i)))
+            })
+    }
+
+    /// The instances this module asks of the modules it imports: each one of
+    /// an imported generic type's method (decision 0059, step (b), b1). Its
+    /// type arguments must be written alike in both modules: numbers,
+    /// booleans, strings and collections of them; another is `E0244`.
+    pub(crate) fn requests_of(
+        &mut self,
+        instances: &[(FnId, Vec<Ty>)],
+    ) -> Vec<(String, crate::Request)> {
+        let mut out = Vec::new();
+        for (id, args) in instances {
+            let Some((from, owner, method)) = self.imported_methods.get(id).cloned() else {
+                continue;
+            };
+            let args: Vec<Ty> = args.iter().cloned().map(Ty::defaulted).collect();
+            if args.iter().all(written_alike) {
+                out.push((from, (owner, method, args)));
+                continue;
+            }
+            let at = self
+                .method_calls
+                .iter()
+                .filter(|(_, t)| matches!(t, crate::methods::Target::Fn { id: f, .. } if f == id))
+                .map(|(e, _)| self.ast.expr(*e).span)
+                .min_by_key(|s| s.start)
+                .unwrap_or(Span::new(0, 0));
+            let name = format!("{owner}.{method}");
+            if self.endless_reported.insert(at.start) {
+                self.report(errors::import(at, "argument", &name));
+            }
+        }
+        out
     }
 
     /// The method of a concrete type an interface's method reaches, with the
@@ -807,3 +888,15 @@ impl Analysis {
 
 /// The instances of each generic template, for the tables of [`Analysis`].
 pub(crate) type Instances<K> = HashMap<(K, Vec<Ty>), K>;
+
+/// Whether two modules write a type alike, so that one may ask the other
+/// for an instance with it: numbers, booleans, strings, and arrays, options,
+/// results, maps and sets of them (decision 0059, step (b), b1).
+fn written_alike(ty: &Ty) -> bool {
+    match ty {
+        Ty::Int(_) | Ty::Float(_) | Ty::Bool | Ty::String | Ty::Void => true,
+        Ty::Array(t) | Ty::Option(t) | Ty::Set(t) => written_alike(t),
+        Ty::Map(a, b) | Ty::Result(a, b) => written_alike(a) && written_alike(b),
+        _ => false,
+    }
+}
