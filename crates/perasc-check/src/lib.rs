@@ -93,6 +93,10 @@ pub struct Analysis {
     pub dyn_targets: HashMap<(ExprId, Vec<Ty>), (FnId, Vec<Ty>)>,
     /// The module's exported functions, as another module imports them.
     pub exports: Vec<ImportedFn>,
+    /// The methods it took in with an imported type, by the function the
+    /// checker gives each: the import it came through, as written, and its
+    /// type's name and its own (decision 0059, step (a)).
+    pub imported_methods: HashMap<FnId, (String, String, String)>,
     /// Its structures and enumerations, as another module imports them
     /// (decision 0021).
     pub exported_types: ExportedTypes,
@@ -281,6 +285,28 @@ pub struct ExportedTypes {
     /// The names it exports that cannot be imported yet: generic functions,
     /// structures and enumerations (decision 0022, until its step 3b).
     pub pending: Vec<String>,
+    /// The methods of its structures and enumerations that are not
+    /// generic, its own and those it took in, which an import of the type
+    /// takes in with it (decision 0059, step (a)).
+    pub methods: Vec<ExportedMethod>,
+}
+
+/// A method of a structure or an enumeration of an owned module, as another
+/// module imports it with its type (decision 0059, step (a)).
+#[derive(Debug, Clone)]
+pub struct ExportedMethod {
+    /// Whether its type is an enumeration.
+    pub enumeration: bool,
+    /// Its type's index in [`ExportedTypes::structs`] or `enums`.
+    pub at: usize,
+    /// Its name.
+    pub name: String,
+    /// Whether its first parameter is `self`.
+    pub has_self: bool,
+    /// Its parameters' types and conventions, `self` first when it has one.
+    pub params: Vec<(Ty, Convention)>,
+    /// Its result.
+    pub ret: Ty,
 }
 
 /// An exported function of an imported module.
@@ -498,7 +524,53 @@ fn exported_types(checker: &Checker<'_>, ast: &Ast) -> ExportedTypes {
             })
             .collect(),
         pending,
+        methods: exported_methods(checker),
     }
+}
+
+/// The methods of a module's structures and enumerations that are not
+/// generic, as another module imports them with their type (decision 0059,
+/// step (a)).
+fn exported_methods(checker: &Checker<'_>) -> Vec<ExportedMethod> {
+    let mut out: Vec<ExportedMethod> = checker
+        .methods
+        .iter()
+        .filter_map(|((key, name), id)| {
+            let (enumeration, at) = match key {
+                methods::TypeKey::Struct(s) => (false, s.0),
+                methods::TypeKey::Enum(e) => (true, e.0),
+                methods::TypeKey::Opaque(_) => return None,
+            };
+            let generic = if enumeration {
+                checker.enums.get(at).is_none_or(|d| !d.generics.is_empty())
+            } else {
+                checker
+                    .structs
+                    .get(at)
+                    .is_none_or(|d| !d.generics.is_empty())
+            };
+            let f = checker.fns.get(id.0)?;
+            if generic || !f.generics.is_empty() {
+                return None;
+            }
+            Some(ExportedMethod {
+                enumeration,
+                at,
+                name: name.clone(),
+                has_self: f.has_self,
+                params: f
+                    .params
+                    .iter()
+                    .cloned()
+                    .zip(f.conventions.iter().copied())
+                    .collect(),
+                ret: f.ret.clone(),
+            })
+        })
+        .collect();
+    // In a fixed order, so that a build is the same each time.
+    out.sort_by(|a, b| (a.enumeration, a.at, &a.name).cmp(&(b.enumeration, b.at, &b.name)));
+    out
 }
 
 /// Every name declared, as code generation reads it.
@@ -598,6 +670,7 @@ pub fn analyze_with(ast: &Ast, source: &str, context: &Context) -> Analysis {
             .collect(),
         dyn_targets,
         exports,
+        imported_methods: checker.imported_methods,
         externs: checker.externs,
         bindings,
         names: checker.resolved,
@@ -706,6 +779,13 @@ struct Checker<'a> {
     /// The file each imported structure and enumeration comes from, by kind
     /// and index here; the others are this file's own.
     homes: HashMap<(bool, usize), String>,
+    /// The methods taken in with imported types (decision 0059, step (a)):
+    /// for each, the import it came through, its type's name and its own.
+    imported_methods: HashMap<FnId, (String, String, String)>,
+    /// The imported types whose methods are taken in once this file's own
+    /// functions are registered, so that those keep the indices of
+    /// [`Ast::functions`]: the module, the type's place there, and its type.
+    methods_to_import: Vec<(usize, (bool, usize), Ty, Span)>,
     /// This file, as the driver names it.
     path: &'a str,
     /// The names the module declares: structures, enumerations, functions
@@ -856,6 +936,8 @@ impl<'a> Checker<'a> {
             imports: &context.imports,
             imported_types: HashMap::new(),
             homes: HashMap::new(),
+            imported_methods: HashMap::new(),
+            methods_to_import: Vec::new(),
             imported_names: HashSet::new(),
             path: &context.path,
             own_types: HashSet::new(),
@@ -1097,6 +1179,8 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
+        // Imported types' methods, after this file's own (decision 0059).
+        self.import_pending_methods();
         for item in items {
             if let ItemKind::Impl(decl) = &item.kind {
                 self.check_implementation(decl);
@@ -1572,7 +1656,75 @@ impl<'a> Checker<'a> {
         if let Some(def) = self.structs.get_mut(id) {
             def.fields = taken;
         }
-        Some(Ty::Struct(StructId(id), name))
+        let ty = Ty::Struct(StructId(id), name);
+        self.methods_to_import
+            .push((index, (false, at), ty.clone(), span));
+        Some(ty)
+    }
+
+    /// Decision 0059, step (a): the methods of every type taken in since
+    /// the last call, taken in with it.
+    fn import_pending_methods(&mut self) {
+        while let Some((index, place, owner, span)) = self.methods_to_import.pop() {
+            self.import_methods(index, place, &owner, span);
+        }
+    }
+
+    /// Decision 0059, step (a): the methods of imported type `owner`, at
+    /// `(enumeration, at)` in module `index`, taken in with it, as methods of
+    /// its type here. A managed module takes none: they are compiled into the
+    /// owned module, not exported to JavaScript. One whose types do not
+    /// cross is left out, as a function would be.
+    fn import_methods(
+        &mut self,
+        index: usize,
+        (enumeration, at): (bool, usize),
+        owner: &Ty,
+        span: Span,
+    ) {
+        if self.managed {
+            return;
+        }
+        let Some(module) = self.imports.get(index) else {
+            return;
+        };
+        let from = module.from.clone();
+        let methods: Vec<ExportedMethod> = module
+            .types
+            .methods
+            .iter()
+            .filter(|m| m.enumeration == enumeration && m.at == at)
+            .cloned()
+            .collect();
+        let Some(key) = self.type_key(owner) else {
+            return;
+        };
+        let type_name = owner.to_string();
+        for m in methods {
+            let params: Option<Vec<Ty>> = m
+                .params
+                .iter()
+                .map(|(t, _)| self.import_ty(index, t, span))
+                .collect();
+            let ret = self.import_ty(index, &m.ret, span);
+            let (Some(params), Some(ret)) = (params, ret) else {
+                continue;
+            };
+            let id = FnId(self.fns.len());
+            self.fns.push(FnSig {
+                name: m.name.clone(),
+                name_span: span,
+                generics: Vec::new(),
+                params,
+                ret,
+                conventions: m.params.iter().map(|(_, c)| *c).collect(),
+                self_ty: Some(owner.clone()),
+                has_self: m.has_self,
+            });
+            self.methods.insert((key, m.name.clone()), id);
+            self.imported_methods
+                .insert(id, (from.clone(), type_name.clone(), m.name));
+        }
     }
 
     /// Enumeration `at` of imported module `index`, taken in once.
@@ -1608,7 +1760,10 @@ impl<'a> Checker<'a> {
         if let Some(def) = self.enums.get_mut(id) {
             def.variants = taken;
         }
-        Some(Ty::Enum(EnumId(id), name))
+        let ty = Ty::Enum(EnumId(id), name);
+        self.methods_to_import
+            .push((index, (true, at), ty.clone(), span));
+        Some(ty)
     }
 
     /// `import { a, b } from "./x.peras"`: each name declared as a function
@@ -1685,6 +1840,9 @@ impl<'a> Checker<'a> {
                 Ty::Fn(id, self.name(name.symbol).to_owned()),
             );
         }
+        // The methods of the types its functions' signatures took in, which a
+        // file that only calls those functions reaches too (decision 0059).
+        self.import_pending_methods();
     }
 
     /// Whether a value of `ty` holds a function, which cannot cross to

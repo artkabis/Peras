@@ -64,6 +64,7 @@ Both files have a private `half`: a name not exported is the file's own.
 - a value passed from one file to another is not copied, and ownership is checked across files as within one;
 - the compiler's optimizations see every file's functions, and the WebAssembly engine may inline a call from one file to another as within one file;
 - JavaScript calls only what the file built exports. Built alone, `shapes.peras` exports its own functions.
+- Importing a structure or an enumeration imports its methods, as a class brings its methods in TypeScript: after `import { Rect } from "./shapes.peras"`, `r.area()` and `Rect.square(3)` call those `shapes.peras` declares in its `impl Rect`. A type a file only meets in another file's function, without importing it, brings its methods too. A managed module takes none: they are compiled into the WebAssembly, not exported to JavaScript ([decision 0059](../decisions/0059-generics-and-methods-across-files.md)).
 
 ## Cycles are refused
 
@@ -73,7 +74,6 @@ Each file is checked against what the files it imports export, so those are chec
 
 - **Generic functions, structures and enumerations** cannot be imported yet ([E0244](../errors/E0244.md)): a generic is made again for each type it is used with, from its source. This is the next step of [decision 0022](../decisions/0022-owned-modules.md).
 - **Renaming an import**, `import { a as b }`, does not exist.
-- **The methods of an imported structure** are not imported with it: call functions instead.
 - **A function no export reaches** is still compiled into the module: an imported file brings all its functions.
 
 ## Tooling

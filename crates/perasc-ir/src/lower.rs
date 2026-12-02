@@ -92,8 +92,28 @@ struct Names {
     /// Its exported functions that are not generic, as other units import
     /// them.
     exported: HashMap<String, FnId>,
+    /// The methods of the structures and enumerations it declares or takes
+    /// in, by their type's name and their own, as a unit that imports the
+    /// type reaches them (decision 0059, step (a)).
+    methods: HashMap<(String, String), FnId>,
     /// Its module variables: one global per scalar (decision 0023).
     globals: HashMap<Symbol, Vec<GlobalId>>,
+}
+
+/// The methods `unit` took in with imported types, through the table of the
+/// unit each came from, kept in its own for the units that import it in turn
+/// (decision 0059, step (a)).
+fn imported_methods(unit: &Unit<'_>, tables: &[Names], table: &mut Names) {
+    for (checked, (from, owner, method)) in &unit.analysis.imported_methods {
+        let Some(from) = unit.imports.get(from).and_then(|&i| tables.get(i)) else {
+            continue;
+        };
+        let key = (owner.clone(), method.clone());
+        if let Some(&id) = from.methods.get(&key) {
+            table.by_index.insert(checked.0, id);
+            table.methods.insert(key, id);
+        }
+    }
 }
 
 /// Lowers the files of a build into one module ([decision 0022]): each file
@@ -213,6 +233,15 @@ impl<'a> Lowering<'a> {
                 continue;
             }
             let id = FnId(u32::try_from(compiled.len()).unwrap_or(u32::MAX));
+            if let Some(owner) = &decl.impl_of {
+                table.methods.insert(
+                    (
+                        unit.ast.name(owner.symbol).to_owned(),
+                        unit.ast.name(decl.name.symbol).to_owned(),
+                    ),
+                    id,
+                );
+            }
             if by_name {
                 table.fns.insert(decl.name.symbol, id);
                 if decl.exported {
@@ -246,6 +275,7 @@ impl<'a> Lowering<'a> {
                 }
             }
         }
+        imported_methods(unit, tables, &mut table);
         self.enter(unit, &table, root);
         for (index, (_, decl, args)) in compiled.iter().enumerate().skip(start) {
             let id = FnId(u32::try_from(index).unwrap_or(u32::MAX));

@@ -64,6 +64,7 @@ Les deux fichiers ont un `half` privé : un nom non exporté appartient au fichi
 - une valeur passée d’un fichier à l’autre n’est pas copiée, et la propriété est vérifiée d’un fichier à l’autre comme au sein d’un seul ;
 - les optimisations du compilateur voient les fonctions de chaque fichier, et le moteur WebAssembly peut inliner un appel d’un fichier à l’autre comme au sein d’un seul ;
 - JavaScript n’appelle que ce qu’exporte le fichier construit. Construit seul, `shapes.peras` exporte ses propres fonctions.
+- Importer une structure ou une énumération importe ses méthodes, comme une classe apporte ses méthodes en TypeScript : après `import { Rect } from "./shapes.peras"`, `r.area()` et `Rect.square(3)` appellent celles que `shapes.peras` déclare dans son `impl Rect`. Un type qu’un fichier rencontre seulement dans la fonction d’un autre fichier, sans l’importer, apporte aussi ses méthodes. Un module managed n’en prend aucune : elles sont compilées dans le WebAssembly, pas exportées vers JavaScript ([décision 0059](../decisions/0059-generics-and-methods-across-files.md)).
 
 ## Les cycles sont refusés
 
@@ -73,7 +74,6 @@ Chaque fichier est vérifié contre ce qu’exportent les fichiers qu’il impor
 
 - **Les fonctions, structures et énumérations génériques** ne s’importent pas encore ([E0244](../errors/E0244.md)) : un générique est refait pour chaque type avec lequel il sert, depuis sa source. C’est l’étape suivante de la [décision 0022](../decisions/0022-owned-modules.md).
 - **Renommer un import**, `import { a as b }`, n’existe pas.
-- **Les méthodes d’une structure importée** ne sont pas importées avec elle : appelez des fonctions à la place.
 - **Une fonction qu’aucun export n’atteint** est tout de même compilée dans le module : un fichier importé apporte toutes ses fonctions.
 
 ## Outillage

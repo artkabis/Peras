@@ -109,7 +109,9 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
         19 => "nums.set(i % 7, nums.get(i % 7).unwrapOr(0) + acc % 5);".to_owned(),
         20 => format!("acc += pairs.get({k}).unwrapOr(Pair(\"z\", 1)).count + pairs.size;"),
         // A fallback that is not quiet: it runs first.
-        21 => format!("acc += pairs.get({k}).unwrapOr(made(i)).count;"),
+        // Decision 0059, step (a): `Pair`'s methods, which the split into
+        // two files declares in the library and calls from the root.
+        21 => format!("acc += pairs.get({k}).unwrapOr(made(i)).weight() + Pair.named(i).heft();"),
         // The key changed between the lookup and the set: looked up again.
         22 => "let p = pairs.get(k).unwrapOr(Pair(\"q\", 0)); k += \"b\"; p.count += 2; pairs.set(k.copy(), p);".to_owned(),
         // Templates whose integers are written into their string: negative,
@@ -272,6 +274,10 @@ fn once(i: i32): i32 {
 
 ";
 
+/// Decision 0059, step (a): `Pair`'s methods, declared where `Pair` is, so
+/// that the split into two files puts them in the library.
+const PAIR_IMPL: &str = "impl Pair {\n  fn weight(self): i32 {\n    return self.count * 2 + self.name.length;\n  }\n\n  fn heft(self): i32 {\n    return self.count + 7;\n  }\n\n  fn named(n: i32): Pair {\n    return Pair(\"w\", n % 5);\n  }\n}\n\n";
+
 fn program(seed: u64) -> String {
     let mut r = XorShift(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let mut body = String::new();
@@ -289,7 +295,7 @@ fn program(seed: u64) -> String {
   count: i32;
 }}
 
-fn made(i: i32): Pair {{
+{PAIR_IMPL}fn made(i: i32): Pair {{
   return Pair(\"m\", i % 4);
 }}
 
@@ -513,24 +519,28 @@ fn optimized_programs_compute_what_they_did_as_written() {
 /// apart.
 fn split(seed: u64) -> (String, String, String) {
     let whole = program(seed);
-    let header = "struct Pair {\n  name: String;\n  count: i32;\n}\n\n\
-                  fn made(i: i32): Pair {\n  return Pair(\"m\", i % 4);\n}\n\n";
+    let header = format!(
+        "struct Pair {{\n  name: String;\n  count: i32;\n}}\n\n{PAIR_IMPL}\
+         fn made(i: i32): Pair {{\n  return Pair(\"m\", i % 4);\n}}\n\n"
+    );
     let end = "+ s.length + k.length;\n";
-    assert!(whole.starts_with(header) && whole.contains(end));
+    assert!(whole.starts_with(&header) && whole.contains(end));
     let main_fn = whole
-        .trim_start_matches(header)
+        .trim_start_matches(&header)
         .replace(end, "+ s.length + k.length + helper(n);\n");
     let one = format!(
         "struct Pair {{\n  name: String;\n  count: i32;\n}}\n\n\
+         {PAIR_IMPL}\
          fn helperLib(i: i32): i32 {{\n  return i % 4;\n}}\n\n\
          fn made(i: i32): Pair {{\n  return Pair(\"m\", helperLib(i));\n}}\n\n\
          fn helperMain(n: i32): i32 {{\n  return n * 3;\n}}\n\n{}",
         main_fn.replace("+ helper(n);", "+ helperMain(n);")
     );
-    let lib = "export struct Pair {\n  name: String;\n  count: i32;\n}\n\n\
-               fn helper(i: i32): i32 {\n  return i % 4;\n}\n\n\
-               export fn made(i: i32): Pair {\n  return Pair(\"m\", helper(i));\n}\n"
-        .to_owned();
+    let lib = format!(
+        "export struct Pair {{\n  name: String;\n  count: i32;\n}}\n\n{PAIR_IMPL}\
+         fn helper(i: i32): i32 {{\n  return i % 4;\n}}\n\n\
+         export fn made(i: i32): Pair {{\n  return Pair(\"m\", helper(i));\n}}\n"
+    );
     let main = format!(
         "import {{ Pair, made }} from \"./lib.peras\";\n\n\
          fn helper(n: i32): i32 {{\n  return n * 3;\n}}\n\n{main_fn}"

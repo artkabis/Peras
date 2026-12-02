@@ -440,3 +440,138 @@ fn a_managed_module_imports_an_owned_one_that_imports_others() {
     let checked = perasc_driver::check_file(&root, page);
     assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
 }
+
+/// Decision 0059, step (a): a structure's and an enumeration's methods.
+const SHAPES: &str = r"export struct Rect {
+  w: i32;
+  h: i32;
+}
+
+impl Rect {
+  fn square(n: i32): Rect {
+    return Rect(n, n);
+  }
+
+  fn area(self): i32 {
+    return self.w * self.h;
+  }
+
+  fn stretch(inout self, by: i32) {
+    self.w = self.w * by;
+  }
+}
+
+export enum Turn {
+  Left,
+  Right,
+}
+
+impl Turn {
+  fn flip(self): Turn {
+    match (self) {
+      Turn.Left => {
+        return Turn.Right;
+      }
+      Turn.Right => {
+        return Turn.Left;
+      }
+    }
+  }
+}
+";
+
+const SHAPES_USE: &str = r#"import { Rect, Turn } from "./shapes.peras";
+
+export fn make(n: i32): Rect {
+  return Rect.square(n % 9 + 1);
+}
+
+export fn turned(n: i32): Turn {
+  if (n % 2 == 0) {
+    return Turn.Left.flip();
+  }
+  return Turn.Left;
+}
+"#;
+
+const SHAPES_MAIN: &str = r#"import { make, turned } from "./lib/use.peras";
+
+export fn run(n: i32): i32 {
+  let r = make(n);
+  r.stretch(3);
+  let k = 0;
+  match (turned(n).flip()) {
+    Turn.Right => {
+      k = 1000;
+    }
+    Turn.Left => {
+      k = 0;
+    }
+  }
+  return r.area() + k;
+}
+"#;
+
+/// Decision 0059, step (a): the methods of a structure and of an enumeration
+/// cross with their type, to a file that imports it and to one that only
+/// takes it in through another file's function, and give what one file
+/// gives.
+#[test]
+fn methods_cross_with_their_type() {
+    let root = write(
+        "methods",
+        &[
+            ("main.peras", SHAPES_MAIN),
+            ("lib/use.peras", SHAPES_USE),
+            ("lib/shapes.peras", SHAPES),
+        ],
+    );
+    let (split, _) = compile(&root).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let one = format!(
+        "{SHAPES}\n{}\n{}",
+        SHAPES_USE.replace("import { Rect, Turn } from \"./shapes.peras\";", ""),
+        SHAPES_MAIN.replace("import { make, turned } from \"./lib/use.peras\";", "")
+    );
+    let one = perasc_driver::compile_ir_with(&one, true).unwrap_or_else(|e| unreachable!("{e:?}"));
+    for n in [-5, 0, 1, 2, 3, 8, 20, 1001] {
+        let (a, clean_a) = run(&split, n);
+        let (b, clean_b) = run(&one, n);
+        assert_eq!(a, b, "run({n})");
+        assert!(clean_a && clean_b, "run({n}) leaves blocks alive");
+    }
+}
+
+/// Decision 0059, step (a): a managed module takes no methods in with an
+/// owned module's type, its methods being compiled into the WebAssembly.
+#[test]
+fn a_managed_module_takes_no_methods() {
+    let root = write(
+        "methods-managed",
+        &[
+            (
+                "main.apeiron",
+                "import { Rect } from \"./shapes.peras\";\n\nexport fn run(r: Rect): i32 {\n  return r.area();\n}\n",
+            ),
+            ("shapes.peras", SHAPES),
+        ],
+    );
+    let source = std::fs::read_to_string(&root).unwrap_or_default();
+    let refused = perasc_driver::build_managed(
+        &root,
+        &source,
+        true,
+        false,
+        &Localizer::new(Language::English),
+    );
+    let Err(ToolError::Diagnostics(checked)) = refused else {
+        unreachable!("a managed module called an owned module's method");
+    };
+    assert!(
+        checked
+            .diagnostics
+            .iter()
+            .any(|d| d.code.to_string() == "E0215"),
+        "{:?}",
+        checked.diagnostics
+    );
+}

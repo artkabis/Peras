@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0059-generics-and-methods-across-files.md](../../fr/decisions/0059-generics-and-methods-across-files.md)._
 
-_Status: protocol registered on 2026-12-02, before any prototype and any measure, under decision 0054's grid; asked by the owner on 2026-12-02, the first of the large works the roadmap leaves open (phase 5, "generics next"). Under the owner's rule of 2026-11-17, each step must be an improvement, never a regression; one that is not lands nothing._
+_Status: step (a) landed on 2026-12-02 (record below); (b) and (c) to come. Protocol registered on 2026-12-02, before any prototype and any measure, under decision 0054's grid; asked by the owner on 2026-12-02, the first of the large works the roadmap leaves open (phase 5, "generics next"). Under the owner's rule of 2026-11-17, each step must be an improvement, never a regression; one that is not lands nothing._
 
 ## Context
 
@@ -41,4 +41,11 @@ The programs are the project's; one engine and one machine for the A/B, which a 
 
 ## Record
 
-_To come: step (a) built and measured, then (b), then (c)._
+- **2026-12-02, step (a) built, measured and landed.** Importing a structure or an enumeration takes in its methods: the checker exports each non-generic type's methods with their signatures (`ExportedTypes::methods`, its own and those it took in) and an import takes them in as methods of the type here, after this file's own functions, so that those keep the indices of the syntax tree, and again after the imported functions, whose signatures may bring a type in; the lowering keeps each unit's methods by type and name (`Names::methods`) and reaches an imported one through the table of the unit it came from, so that a file that only meets the type in another file's function reaches them too; a managed module takes none, its methods being compiled into the WebAssembly. Two mistakes found on the way and corrected: the methods first taken in before this file's own functions, which then had other functions' signatures (E0210 on a correct program); and a type met only through an imported function, whose methods were not taken in.
+  - **Point 1**: the differential test's `Pair` has three methods, two with the same signature, declared in the library file and called from the root by a generated statement; 2,000 seeds pass, and a lowering that takes `heft` for `weight` fails at the comparison of results (a lowering that took one method for another of another signature failed earlier, at the IR verifier). End to end, `methods_cross_with_their_type`: three files, the root meeting `Rect` and `Turn` only in a middle file's functions, a method with `self`, one with `inout self`, one without, an enumeration's, give one file's results with no block left alive; `a_managed_module_takes_no_methods`: `E0215`.
+  - **Point 2**: the module of a program in two files is the module of the program in one, **byte for byte**: the reduced case, 3,338 bytes, and the plasma of decision 0047 written with methods (`bench/frame/plasma-methods.peras` importing `bench/frame/framebuffer-methods.peras`), 7,022 bytes, against the same in one file. An identical module counts at 1.000 (finding M037), so the A/B registered measures nothing more and was not run; said here as a departure from the protocol.
+  - **Point 3**: against `87aac8e`, the 323 modules identical, the compiler's time 1.004 (0.927 to 1.069), the compiler 39,424 bytes larger.
+  - **Point 4**: the plasma is 79 lines with free functions and 79 with methods; its import names 2 names instead of 5 (`Framebuffer, Rgba8` for `Framebuffer, framebuffer, rgba, setPixel, byteAt`); no notion to learn, the methods being those of one file; no error met writing it. It gives the free-function plasma's frame, `3|479824870` over three frames.
+  - **What the criteria give: step (a) lands**: every seed and case as one file, the step broken failing, the module identical, every existing module identical, the compiler's time within 1.05, and a program no longer and asking no more.
+
+_To come: step (b), then (c)._
