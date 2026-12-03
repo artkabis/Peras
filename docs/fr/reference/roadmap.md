@@ -85,7 +85,7 @@ export async fn render(canvas: HTMLCanvasElement): Promise<void> {
 
 ## Phase 5 : modules et paquets
 
-- ~~`import` et `export` entre modules Peras~~ : fait pour les fonctions, structures et énumérations non génériques, chaque fichier d’un build compilé dans un seul module WebAssembly, cycles refusés ([décision 0022](../decisions/0022-owned-modules.md), [modules](../guide/modules.md)) ; les génériques ensuite.
+- ~~`import` et `export` entre modules Peras~~ : fait pour les fonctions, structures et énumérations, chaque fichier d’un build compilé dans un seul module WebAssembly, cycles refusés ([décision 0022](../decisions/0022-owned-modules.md), [modules](../guide/modules.md)) ; les méthodes d’un type passent avec lui, et une structure ou une énumération générique sans contrainte, pour tout argument de type, un type du fichier qui importe compris ([décision 0059](../decisions/0059-generics-and-methods-across-files.md)) ; les fonctions génériques et les génériques avec contrainte ensuite.
 - ~~L’utilisation typée des bibliothèques JavaScript~~ : fait avec les blocs `extern`, chaque valeur venue de JavaScript vérifiée contre les types déclarés ([décision 0010](../decisions/0010-calling-javascript.md)) ; des blocs `extern` proposés à partir des déclarations `.d.ts` ensuite.
 - Des paquets : un manifeste, des versions, un registre.
 
@@ -102,18 +102,18 @@ Ce que la spécification appelle la rastérisation ([spécification](../spec.md#
 
 ## Phase 7 : l’outillage
 
-- Une extension d’éditeur et un serveur de langage : erreurs à la frappe, complétion, survol, aller à la définition, renommage. Tous deux propriétaires (propriétaire, 2026-11-23) ; le cœur ouvert publie les requêtes dont ils ont besoin : fait, `perasc serve` ([décision 0042](../decisions/0042-queries.md)). Le serveur de langage et l’extension VS Code sont construits, renommage compris, leur état dans [éditeurs](../guide/editors.md) ; un champ sera renommé quand `perasc serve` résoudra ses lectures (F313).
+- Une extension d’éditeur et un serveur de langage : erreurs à la frappe, complétion, survol, aller à la définition, renommage. Partie du langage depuis la [décision 0060](../decisions/0060-a-permissive-licence.md) : les requêtes dont ils ont besoin sont publiées, `perasc serve` ([décision 0042](../decisions/0042-queries.md)) ; une extension VS Code ouverte doit être construite ici, son protocole enregistré dans la [décision 0061](../decisions/0061-an-open-editor-extension.md). Une première version, privée, est décrite dans [éditeurs](../guide/editors.md) ; un champ sera renommé quand `perasc serve` résoudra ses lectures (F313).
 - Un formateur, pour que tous les fichiers Peras se ressemblent : fait, `perasc fmt` à une largeur de 100 ([décision 0041](../decisions/0041-formatter.md)).
 - Un lanceur de tests : des tests écrits en Peras, lancés par Vitest : fait, des blocs `test` et `expect(a).toBe(b)` ([décision 0040](../decisions/0040-tests.md)).
 - `create-peras`, pour démarrer un projet en une commande.
 - Un bac à sable dans cette documentation : le compilateur lui-même compilé en WebAssembly, qui tourne dans la page.
-- Deux outils à part du cœur ouvert, propriétaires ([décision 0006](../decisions/0006-licensing.md)) : l’extension VS Code et un analyseur de fuites mémoire, construits sur ce que Peras publie. Les contrôles de fuites de l’allocateur de débogage restent dans le cœur.
+- Les outils qui étudient une application restent propriétaires ([décision 0060](../decisions/0060-a-permissive-licence.md)) : un analyseur de fuites mémoire, construit sur ce que Peras publie. Les contrôles de fuites de l’allocateur de débogage restent dans le langage.
 
 ## Avant d’utiliser Peras en production
 
 Une revue extérieure du projet, en novembre 2026, a déconseillé de l’utiliser en production pour l’instant. Ses faits qui tiennent, vérifiés dans ce dépôt, sont gardés ici ; chacun est du travail pour les phases ci-dessus, pas un verdict sur la direction du langage. Les travaux publiés sur l’adoption d’un nouveau langage, qui touchent plusieurs d’entre eux, sont dans [la recherche derrière Peras](../research.md#ladoption-et-ses-risques).
 
-- **Version 0.0.1, sans promesse de stabilité** : jusqu’à la 1.0, toute version peut casser le langage. Une politique écrite, qui dit ce qui peut changer et comment un changement est annoncé, vient avant tout utilisateur extérieur.
+- **Version 0.3.0, sans promesse de stabilité encore** : son chiffre du milieu est le nombre de phases de cette page qui sont faites ([décision 0063](../decisions/0063-versions.md)), et seul ce chiffre peut casser un programme ; un changement qui en casse un est annoncé dans le journal des modifications. Une politique qui dit ce qui peut changer entre deux de ces versions vient avant tout utilisateur extérieur.
 - **La moitié de la conception manquait** : les modules `.apeiron` se compilent en JavaScript et appellent les modules possédés ([modules managed](../guide/managed.md)), avec une partie typée du navigateur ([référence du navigateur](browser.md), [décision 0009](../decisions/0009-browser-and-resources.md)) ; la bibliothèque standard est intégrée au compilateur, et `std/` ne contient que son README.
 - **Un seul mainteneur** : le projet dépend d’une personne, aidée d’un assistant d’IA ; il n’a pas encore de communauté.
 - **Pas de bibliothèques à lui** : le plan est d’utiliser celles de npm, pas de les réécrire ; un module managed les appelle par des blocs `extern`, chacun déclaré à la main ([décision 0010](../decisions/0010-calling-javascript.md)).

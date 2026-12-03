@@ -1,6 +1,6 @@
 # `perasc serve` : des requêtes pour les outils
 
-`perasc serve` répond aux questions qu’un éditeur pose pendant qu’une personne tape : les erreurs, le type d’un nom, où il est déclaré, où il est lu, ce qui peut s’écrire après un `.` ([décision 0042](../decisions/0042-queries.md)). Un processus dure la session d’un éditeur ; il garde chaque fichier ouvert avec ce que le vérificateur en a appris, et répond depuis cela en un dixième de milliseconde sur le plus grand fichier du dépôt. C’est par lui qu’un serveur de langage, une extension ou tout autre outil utilise Peras, sans son code ([décision 0006](../decisions/0006-licensing.md)).
+`perasc serve` répond aux questions qu’un éditeur pose pendant qu’une personne tape : les erreurs, le type d’un nom, où il est déclaré, où il est lu, ce qui peut s’écrire après un `.` ([décision 0042](../decisions/0042-queries.md)). Un processus dure la session d’un éditeur ; il garde chaque fichier ouvert avec ce que le vérificateur en a appris, et répond depuis cela en un dixième de milliseconde sur le plus grand fichier du dépôt. C’est par lui qu’un serveur de langage, une extension ou tout autre outil utilise Peras, comme un processus à part, dans n’importe quel langage ([décision 0060](../decisions/0060-a-permissive-licence.md)).
 
 ## Le protocole
 

@@ -85,7 +85,7 @@ export async fn render(canvas: HTMLCanvasElement): Promise<void> {
 
 ## Phase 5: modules and packages
 
-- ~~`import` and `export` between Peras modules~~: done for functions, structures and enumerations that are not generic, every file of a build compiled into one WebAssembly module, cycles refused ([decision 0022](../decisions/0022-owned-modules.md), [modules](../guide/modules.md)); generics next.
+- ~~`import` and `export` between Peras modules~~: done for functions, structures and enumerations, every file of a build compiled into one WebAssembly module, cycles refused ([decision 0022](../decisions/0022-owned-modules.md), [modules](../guide/modules.md)); a type's methods cross with it, and a generic structure or enumeration without constraints, for any type argument, one of the importing file included ([decision 0059](../decisions/0059-generics-and-methods-across-files.md)); generic functions and generics with a constraint next.
 - ~~Typed use of JavaScript libraries~~: done with `extern` blocks, each value from JavaScript checked against the types declared ([decision 0010](../decisions/0010-calling-javascript.md)); `extern` blocks proposed from `.d.ts` declarations next.
 - Packages: a manifest, versions, a registry.
 
@@ -102,18 +102,18 @@ What the spec calls rasterization ([spec](../spec.md#rasterization)).
 
 ## Phase 7: tooling
 
-- An editor extension and a language server: errors as you type, completion, hover, go to definition, renaming. Both proprietary (owner, 2026-11-23); the open core publishes the queries they need: done, `perasc serve` ([decision 0042](../decisions/0042-queries.md)). The language server and the VS Code extension are built, renaming included, their state in [editors](../guide/editors.md); a field is renamed once `perasc serve` resolves its reads (F313).
+- An editor extension and a language server: errors as you type, completion, hover, go to definition, renaming. Part of the language since [decision 0060](../decisions/0060-a-permissive-licence.md): the queries they need are published, `perasc serve` ([decision 0042](../decisions/0042-queries.md)); an open VS Code extension is to be built here, its protocol registered in [decision 0061](../decisions/0061-an-open-editor-extension.md). A first, private version is described in [editors](../guide/editors.md); a field is renamed once `perasc serve` resolves its reads (F313).
 - A formatter, so that every Peras file looks the same: done, `perasc fmt` at a width of 100 ([decision 0041](../decisions/0041-formatter.md)).
 - A test runner: tests written in Peras, run by Vitest: done, `test` blocks and `expect(a).toBe(b)` ([decision 0040](../decisions/0040-tests.md)).
 - `create-peras`, to start a project in one command.
 - A playground in this documentation: the compiler itself compiled to WebAssembly, running in the page.
-- Two tools apart from the open core, proprietary ([decision 0006](../decisions/0006-licensing.md)): the VS Code extension and a memory leak analyzer, built on what Peras publishes. The leak checks of the debug allocator stay in the core.
+- The tools that study an application stay proprietary ([decision 0060](../decisions/0060-a-permissive-licence.md)): a memory leak analyzer, built on what Peras publishes. The leak checks of the debug allocator stay in the language.
 
 ## Before using Peras in production
 
 An outside review of the project, in November 2026, advised against using it in production yet. Its facts that hold, checked in this repository, are kept here; each is work for the phases above, not a verdict on where the language is going. The published research on adopting a new language, which bears on several of them, is in [the research behind Peras](../research.md#adoption-and-its-risks).
 
-- **Version 0.0.1, no stability promise**: until 1.0, any version may break the language. A written policy, saying what may change and how a change is announced, comes before any outside user.
+- **Version 0.3.0, no stability promise yet**: its middle number is the count of this page's phases that are done ([decision 0063](../decisions/0063-versions.md)), and only that number may break a program; a change that breaks one is announced in the changelog. A policy saying what may change between two such versions comes before any outside user.
 - **Half of the design was missing**: `.apeiron` modules compile to JavaScript and call owned modules ([managed modules](../guide/managed.md)), with a typed part of the browser ([browser reference](browser.md), [decision 0009](../decisions/0009-browser-and-resources.md)); the standard library is built into the compiler, and `std/` holds only its README.
 - **One maintainer**: the project depends on one person, helped by an AI assistant; it has no community yet.
 - **No libraries of its own**: the plan is to use those of npm, not to rewrite them; a managed module calls them through `extern` blocks, each declared by hand ([decision 0010](../decisions/0010-calling-javascript.md)).

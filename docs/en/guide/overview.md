@@ -49,8 +49,8 @@ average([1, 2, 3, 4]); // 2.5, computed in WebAssembly
 
 ## Maturity, stated plainly
 
-- **Version 0.0.1.** Until 1.0, a new version may break the language. What is compiled, checked only, or planned is listed feature by feature in [what works today](../reference/status.md).
-- **One maintainer**, with an AI assistant; no community yet. The code is open source under the AGPL, with an exception that leaves programs compiled with Peras to their authors ([licensing](../decisions/0006-licensing.md)).
+- **Version 0.3.0**, three phases of the roadmap done ([decision 0063](../decisions/0063-versions.md)). Until 1.0, a new middle number may break the language; the last number only fixes. What is compiled, checked only, or planned is listed feature by feature in [what works today](../reference/status.md).
+- **One maintainer**, with an AI assistant; no community yet. The code is open source under `MIT OR Apache-2.0`, as Rust is; programs compiled with Peras are their authors' ([licence](../decisions/0060-a-permissive-licence.md)).
 - **Tested on every change**: every example of this documentation is compiled by the tests; the results of Peras are compared with JavaScript, Rust and the compiler's own interpreter; the end-to-end tests check the modules for memory leaks. The risks found by an outside review are listed in [before using Peras in production](../reference/roadmap.md#before-using-peras-in-production).
 
 ## How to try it safely

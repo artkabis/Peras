@@ -43,7 +43,7 @@ A method's first parameter is `self`, the value before the dot. It takes the con
 
 A method without `self` is called on its type, `Point.origin()`. Any method can be called that way, with its `self` written first: `Point.norm(p)`. Inside an `impl`, `Self` names its type.
 
-Methods belong to a structure or an enumeration of the module ([E0234](../errors/E0234.md)). A generic type gets its methods with `impl<T> Stack<T>`:
+Methods belong to a structure or an enumeration of the module ([E0234](../errors/E0234.md)); a file that imports the type gets them with it ([modules](modules.md)). A generic type gets its methods with `impl<T> Stack<T>`:
 
 ```peras build
 struct Stack<T> {

@@ -143,4 +143,4 @@ Deux conséquences :
 - une fonction exportée ne peut pas être générique ([E0230](../errors/E0230.md)) : JavaScript passe n’importe quelle valeur, il n’y a donc pas de copie unique à exporter ; exportez une fonction qui appelle la fonction générique avec les types voulus ;
 - du code générique qui demanderait une copie pour des types toujours plus grands, comme quand `f<T>` appelle `f<Array<T>>`, est refusé ([E0231](../errors/E0231.md)).
 
-Les interfaces, qui permettront d’écrire vos propres contraintes, arrivent ensuite : voir la [feuille de route](../reference/roadmap.md).
+Une structure ou une énumération générique sans contrainte peut être importée d’un autre fichier et servir avec n’importe quel type, un type du fichier qui importe compris ; les fonctions génériques et les génériques avec contrainte ne s’importent pas encore ([modules](modules.md)). Vos propres contraintes s’écrivent comme des interfaces ([méthodes et interfaces](methods.md)).

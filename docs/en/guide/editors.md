@@ -2,9 +2,11 @@
 
 _French translation: [../../fr/guide/editors.md](../../fr/guide/editors.md)._
 
-Peras has a language server and a VS Code extension. Both are **proprietary**, kept in a private repository apart from this one, as [decision 0006](../decisions/0006-licensing.md) sets: their code is not published here. This page says what they do, how they reach Peras, and where they stand. They are not distributed yet.
+The editor's support of Peras is part of the language ([decision 0060](../decisions/0060-a-permissive-licence.md)): a VS Code extension is to be built in this repository, under its licence, asking [`perasc serve`](../reference/serve.md) directly, with highlighting, errors as one types, help to optimize and the project's commands. Its protocol is registered in [decision 0061](../decisions/0061-an-open-editor-extension.md); nothing of it is built.
 
-## What the extension gives
+Before that decision, a language server and an extension were built in the owner's private repository, under [decision 0006](../decisions/0006-licensing.md), which then made them proprietary. They are not distributed and are no longer the editor's support of Peras; this page says what that first version did and measured, as a reference for the open one.
+
+## What the first version gives
 
 In a `.peras` or `.apeiron` file:
 
@@ -24,12 +26,12 @@ Two settings, `peras.serverPath` and `peras.perascPath`, name the language serve
 
 ## How it reaches Peras
 
-The tools use Peras only through what Peras publishes, never its code:
+The first version uses Peras only through what Peras publishes, never its code, as the open one will:
 
 ```mermaid
 flowchart LR
   E["VS Code extension<br/>(proprietary)"] -- "Language Server Protocol" --> S["peras-ls<br/>(proprietary)"]
-  S -- "a JSON request a line" --> P["perasc serve<br/>(this repository, AGPL)"]
+  S -- "a JSON request a line" --> P["perasc serve<br/>(this repository, MIT OR Apache-2.0)"]
 ```
 
 - **`perasc serve`**, in this repository ([decision 0042](../decisions/0042-queries.md), its protocol in [`perasc serve`](../reference/serve.md)), keeps each file opened with its analysis, and answers diagnostics, hover, definition, references, symbols, completion and formatting, in about a tenth of a millisecond. Any tool can use it.
@@ -48,6 +50,7 @@ Each was chosen by a decision of its own, its options built and measured, as in 
 
 ## Next
 
+- The open extension, built and measured as [decision 0061](../decisions/0061-an-open-editor-extension.md) registers it, against what a user has without it, `perasc check` in a terminal.
 - Renaming a field, once `perasc serve` resolves the reads of a field ([finding F313](../findings.md)).
-- The memory leak analyzer, the other proprietary tool the [roadmap](../reference/roadmap.md) plans, built on the debug allocator's checks, which stay in the open core.
+- The memory leak analyzer, a proprietary tool the [roadmap](../reference/roadmap.md) plans, built on the debug allocator's checks, which stay in the language.
 - Distribution of the extension, when the owner decides.

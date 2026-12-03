@@ -4,6 +4,8 @@ _Version anglaise : [../../en/decisions/0042-queries.md](../../en/decisions/0042
 
 _État : protocole enregistré le 2026-11-23, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées au commit `ca5dd0e` ; q2 retenue par le propriétaire le 2026-11-23. C’est le troisième pas de la phase 7 de la [feuille de route](../reference/roadmap.md), l’outillage : « une extension d’éditeur et un serveur de langage ». Sous la règle du propriétaire du 2026-11-17, l’option retenue doit être une amélioration, jamais une régression._
 
+_Amendée le 2026-12-02 par la [décision 0060](0060-a-permissive-licence.md) : le support d’éditeur de Peras est construit dans ce dépôt, sous sa licence, sur ces requêtes ; le serveur de langage et l’extension de `peras-tools` ne le sont plus._
+
 ## Contexte
 
 La [décision 0006](0006-licensing.md) laissait ouvert si le serveur de langage est un outil du cœur ouvert ou un outil propriétaire, « décidé quand il sera construit ». Le propriétaire a décidé le 2026-11-23 : **le serveur de langage et l’extension VS Code sont propriétaires**, dans un dépôt privé (`peras-tools`), et **le cœur ouvert publie ce dont ils ont besoin**, une interface de requêtes de `perasc`, utilisable par tout outil, pour qu’aucun code AGPL n’entre en eux. Cette décision est cette interface.

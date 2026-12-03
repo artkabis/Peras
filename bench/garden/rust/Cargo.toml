@@ -5,7 +5,7 @@
 name = "bench-garden-rust"
 version = "0.0.0"
 edition = "2024"
-license = "AGPL-3.0-or-later"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [lib]

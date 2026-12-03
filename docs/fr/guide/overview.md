@@ -49,8 +49,8 @@ average([1, 2, 3, 4]); // 2,5, calculé en WebAssembly
 
 ## La maturité, dite simplement
 
-- **Version 0.0.1.** Jusqu’à la 1.0, une nouvelle version peut casser le langage. Ce qui est compilé, seulement vérifié, ou prévu est listé fonctionnalité par fonctionnalité dans [ce qui fonctionne aujourd’hui](../reference/status.md).
-- **Un seul mainteneur**, avec un assistant IA ; pas encore de communauté. Le code est open source sous AGPL, avec une exception qui laisse les programmes compilés avec Peras à leurs auteurs ([licences](../decisions/0006-licensing.md)).
+- **Version 0.3.0**, trois phases de la feuille de route faites ([décision 0063](../decisions/0063-versions.md)). Jusqu’à la 1.0, un nouveau chiffre du milieu peut casser le langage ; le dernier ne fait que corriger. Ce qui est compilé, seulement vérifié, ou prévu est listé fonctionnalité par fonctionnalité dans [ce qui fonctionne aujourd’hui](../reference/status.md).
+- **Un seul mainteneur**, avec un assistant IA ; pas encore de communauté. Le code est open source sous `MIT OR Apache-2.0`, comme Rust ; les programmes compilés avec Peras appartiennent à leurs auteurs ([licence](../decisions/0060-a-permissive-licence.md)).
 - **Testé à chaque changement** : chaque exemple de cette documentation est compilé par les tests ; les résultats de Peras sont comparés à ceux de JavaScript, de Rust et de l’interpréteur du compilateur ; les tests de bout en bout vérifient que les modules ne fuient pas. Les risques relevés par une revue extérieure sont listés dans [avant d’utiliser Peras en production](../reference/roadmap.md#avant-dutiliser-peras-en-production).
 
 ## Comment l’essayer sans risque
