@@ -12,6 +12,7 @@ The rules are in `CLAUDE.md` (commits, the owner as author, no force push); this
 1. Format and lint what changed first (seconds): `cargo fmt`, `cargo clippy -D warnings` for Rust; `pnpm exec prettier --write` then `--check`, and `pnpm exec eslint` on the scripts touched.
 2. Choose the lane:
    - Markdown alone (no code, script, `.peras` or configuration): `bash scripts/checks-docs.sh`, which exits 3 if anything else changed;
+   - GitHub workflows alone (`.github/workflows/*.yml`, nothing else): `bash scripts/checks-ci.sh`, which exits 3 if anything else changed (the owner, 2026-12-07: a workflow is not Peras, half an hour of checks for it revisits code that did not change);
    - anything else: `bash scripts/checks.sh`, plus the `--check` of each benchmark touched.
 3. Run it into a log, never behind a pipe, and nothing written in the repository while it runs:
    `bash scripts/checks.sh > "$LOG" 2>&1; echo "exit $?" >> "$LOG"` (the log in the scratchpad; run it in the background and wait for its end).
