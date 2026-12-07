@@ -21,4 +21,5 @@ The rules are in `CLAUDE.md` (options compared by measure, every decision an imp
 ## Traps already fallen into
 
 - **A decision lands in the READMEs too**: linked from `README.md` and `README.fr.md`, its benchmark named in both bench READMEs, and the status of `README.md` said again when it changes what Peras can do; `pnpm run check` fails otherwise (`scripts/check-readme.mjs`, M040).
+- **A decision that answers a finding updates that finding's status in the commit where it lands** (M058): F229 kept "a decision on the checks first, its floor 0.85" a week after decisions 0049 and 0051 had measured both its levers, and the owner was told to start there; before recommending a finding as work, ask `node scripts/decisions.mjs --body <its id>`.
 - **A step of a plan meets the plan's criteria too**: before saying it landed, read the criteria of the decision that orders it, not only its own; decision 0021's roadmap was missed three times (M025).
