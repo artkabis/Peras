@@ -10,6 +10,7 @@
 use std::fmt::Write as _;
 
 mod simd;
+mod strings_proto;
 
 use perasc_ir::{
     BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, Function, HostMath, IntKind,
@@ -1797,9 +1798,13 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
     {
         js.push_str(VALUE_HELPERS);
     }
+    let mut slots = 0;
     for f in module.functions.iter().filter(|f| f.exported) {
         if let Some(shape) = &f.shape {
-            js.push_str(&object_wrapper(&f.name, shape));
+            js.push_str(&strings_proto::number_slots(
+                &object_wrapper(&f.name, shape),
+                &mut slots,
+            ));
         } else if f.ret == Ty::Bool {
             let _ = writeln!(
                 js,
@@ -1814,7 +1819,10 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
         js.push_str(&heap_export(module, threads));
     }
     if js.contains(HELPERS_MARKER) {
-        let helpers = used_helpers(HEAP_HELPERS, &js);
+        let helpers = used_helpers(
+            &strings_proto::helpers(HEAP_HELPERS, strings_proto::Crossing::current()),
+            &js,
+        );
         js = js.replacen(HELPERS_MARKER, &helpers, 1);
     }
     // Decision 0058: the messages held given back, at the end of the
@@ -2423,11 +2431,15 @@ fn flatten(path: &str, shape: &Shape, optional: bool, out: &mut Marshal) {
             } else {
                 path.to_owned()
             };
-            out.pre.push(format!("const {buffer} = $toStr({text});"));
             // JavaScript strings never change: `inout` is not exported (perasc
             // refuses it), and a `sink` parameter is released by the function.
-            if *pass != Pass::Sink {
-                out.post.push(format!("$runtime.buf_release({buffer}, 0);"));
+            if *pass == Pass::Sink {
+                out.pre.push(format!("const {buffer} = $toStr({text});"));
+            } else {
+                let (pre, post) =
+                    strings_proto::lend(strings_proto::Crossing::current(), &text, &buffer);
+                out.pre.push(pre);
+                out.post.push(post);
             }
             out.args.push(buffer);
         }
@@ -2669,10 +2681,11 @@ fn heap_export(module: &Module, threads: bool) -> String {
     } else {
         ""
     };
+    let (live, leaks) = strings_proto::heap_counts(strings_proto::Crossing::current());
     format!(
         "export const __perasHeap = {{\n  \
-         live: () => $runtime.live_count(),\n  \
-         checkLeaks: () => $runtime.check_leaks(),\n  \
+         live: {live},\n  \
+         checkLeaks: {leaks},\n  \
          array: $array,{threads_count}\n}};\n\
          export {{ PerasArray }};\n",
     )

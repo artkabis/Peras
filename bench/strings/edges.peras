@@ -1,0 +1,32 @@
+// Decision 0065, step 1: the edges of a string given to a module and given
+// back, checked under every option against s0 by scripts/bench-strings.mjs.
+
+export fn len(s: String): i32 {
+  return s.length;
+}
+
+export fn two(a: String, b: String): i32 {
+  return a.length * 1000 + b.length;
+}
+
+export fn echo(s: sink String): String {
+  return s;
+}
+
+export fn same(s: String): String {
+  return s.copy();
+}
+
+// Grows the memory during the call, then reads the string again.
+export fn grow(s: String, n: i32): i32 {
+  let big: Array<i32> = [];
+  for (let i = 0; i < n; i++) {
+    big.push(i);
+  }
+  return s.length + big.length;
+}
+
+export fn fail(s: String): i32 {
+  const a: Array<i32> = [1];
+  return a[s.length];
+}

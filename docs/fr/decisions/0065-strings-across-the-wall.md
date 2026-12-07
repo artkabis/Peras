@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0065-strings-across-the-wall.md](../../en/decisions/0065-strings-across-the-wall.md)._
 
-_Statut : protocole enregistré le 2026-12-07, avant tout prototype et toute mesure, comme le demande la règle du projet. Elle répond au constat F318 et ouvre l’idée I005, choisie par le propriétaire le 2026-12-07, dont le but est des chaînes traitées aussi vite qu’en JavaScript, ou plus vite là où c’est possible. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’est intégré._
+_Statut : protocole enregistré le 2026-12-07, avant tout prototype et toute mesure, comme le demande la règle du projet ; prototypes s1 à s3 construits le 2026-12-07, rien de mesuré encore. Elle répond au constat F318 et ouvre l’idée I005, choisie par le propriétaire le 2026-12-07, dont le but est des chaînes traitées aussi vite qu’en JavaScript, ou plus vite là où c’est possible. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’est intégré._
 
 ## Contexte
 
@@ -73,3 +73,21 @@ Un intervalle qui chevauche un seuil donne « pas montré », jamais une réussi
 - **V8 en décide la plus grande part** : `encodeInto`, `TextDecoder` et les builtins sont du moteur ; un gain mesuré sous Node 24 est montré pour cette version, écrite dans les résultats, et l’exécution dans WebKit dit s’il tient ailleurs.
 - **Firefox ne tourne pas** dans ce dépôt ; un verdict n’en dit rien.
 - **s4 et s5 sont mesurées par des planchers** : un plancher borne le gain d’une option, il ne montre pas que le compilateur peut l’atteindre ; si l’une est gardée, son prototype est mesuré sous les mêmes critères avant d’être intégré.
+
+## Registre
+
+### Écarts au protocole, avant toute mesure (2026-12-07)
+
+- **_L_ : aucune longueur enregistrée ne donne de gain au retour, et s3 garde `TextDecoder`.** Lu sous Node 24 sur un Xeon à 2,30 GHz, 200 000 chaînes par manière, 11 tours alternés après 2, tout en ASCII : à 16 octets, `TextDecoder` 128 ns, une boucle sur `String.fromCharCode` 138, `String.fromCharCode.apply` 146 ; à 32, 122, 226 et 226 ; à 64, 133, 395 et 380 ; à 128, 100, 584 et 500. s3 est la boucle à l’aller seule.
+- **Un appel qui arrive pendant qu’une zone est utilisée ne s’écrit pas en Peras aujourd’hui** : un module possédé n’appelle aucun JavaScript (les blocs `extern` sont ceux d’un module managé, `crates/perasc-syntax/src/ast.rs`), donc rien ne le rappelle pendant un appel. Ce bord est testé sur la colle elle-même, une place prêtée deux fois avant d’être rendue, et reste dans les tests pour le jour où un module possédé pourra appeler au-dehors.
+- **Les vues des tableaux passent aussi par les vues de s1**, comme le protocole le dit de « chaque lecture et chaque écriture de la colle » : les cinq `DataView` et le `Uint8Array` des aides des tableaux ; la vue des nombres décimaux, `$memoryBytes`, déjà gardée, est laissée telle quelle.
+
+### Les prototypes (2026-12-07)
+
+`crates/perasc-codegen-wasm/src/strings_proto.rs`, choisis par `PERAS_PROTO_STRINGS` (`a1`, `a2`, `a3`, `s1`, `s2`, `s3` ; `s0` sinon). Il réécrit les aides de chaînes de la colle par des remplacements exacts, chacun vérifié pour n’apparaître qu’une fois, afin qu’un changement de la colle arrête le prototype au lieu de passer en silence ; un paramètre de chaîne empruntée devient `$lendStr(text, slot)` et `$endStr(slot, h)` sous une zone, une place par position de paramètre, numérotée sur tout le chargeur ; `__perasHeap.live()` et `checkLeaks()` libèrent d’abord les zones qu’aucun appel n’utilise, pour qu’une fuite soit comptée comme avant.
+
+- **Sous s0, rien ne change** : la colle et le `.wasm` d’un programme qui prend et rend des chaînes, du flux (`telemetry`) et de Mnemosyne (`markdown`) sont identiques, octet pour octet, à ceux du compilateur d’avant le prototype.
+- **Les bords**, sous s0, a1, a2, a3, s1, s2 et s3, 76 résultats chacun, tous identiques à ceux de s0 : une chaîne vide, `é`, un caractère de quatre octets, un demi-codet isolé seul et devant une lettre (U+FFFD, comme `encodeInto`), un U+FEFF gardé au début, 100 caractères ASCII et 120 accentués, 5 000 mélangés, chacun par `len`, une fonction de deux chaînes, une copie rendue, une chaîne `sink` rendue, un appel qui fait grandir la mémoire de 40 000 à 240 000 éléments avant de relire sa chaîne, et un appel qui s’arrête sur un indice hors des bornes ; des octets valides donnés comme un `Uint8Array`, des invalides refusés par une `TypeError` ; une zone agrandie à 10 000 octets, puis donnée un octet, puis 10 000 octets accentués ; sous a2, s2 et s3, une place prêtée deux fois donne un bloc à elle, puis est réutilisée.
+- **Gardés par une vérification** : `node scripts/bench-strings.mjs --check`, dans la CI, construit `bench/strings/edges.peras` sous chaque option et s’arrête quand l’une ne donne pas les résultats de s0, laisse un bloc au-delà des appels qui s’arrêtent, ou prête deux fois un même bloc. Cassée exprès, la boucle laissant passer les caractères Latin-1 comme des octets, elle s’arrête sur a3 et s3 (`TextDecoder` : les octets ne sont pas de l’UTF-8), et passe de nouveau une fois rétablie (constat M015).
+- **Un bogue trouvé à côté**, constat F319 : un appel qui s’arrête sur un indice hors des bornes laisse ses blocs vivants, sous s0 comme sous chaque option.
+- **Un premier regard, qui ne décide rien** (un processus, pas d’A/A) : `len` sur 8 caractères ASCII 195 ns sous s0, 102 sous s1, 115 sous s2, 56 sous s3 ; sur 64 caractères accentués 574, 423, 356 et 216. a2 seule est plus lente que s0, 1,24 à 1,47 : sans les vues gardées, la zone crée plus de vues qu’aujourd’hui. Sur 4 Kio rendus, a1 et s1 sortent à 1,11 à 1,13 : la mesure dira si cela tient.

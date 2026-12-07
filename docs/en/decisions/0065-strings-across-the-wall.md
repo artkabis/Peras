@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0065-strings-across-the-wall.md](../../fr/decisions/0065-strings-across-the-wall.md)._
 
-_Status: protocol registered on 2026-12-07, before any prototype and any measure, as the rule of the project asks. It answers finding F318 and starts idea I005, chosen by the owner on 2026-12-07, whose aim is strings handled as fast as JavaScript, or faster where it can be. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-07, before any prototype and any measure, as the rule of the project asks; prototypes s1 to s3 built on 2026-12-07, nothing measured yet. It answers finding F318 and starts idea I005, chosen by the owner on 2026-12-07, whose aim is strings handled as fast as JavaScript, or faster where it can be. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -73,3 +73,21 @@ An interval that straddles a threshold gives "not shown", never a pass (finding 
 - **V8 decides most of it**: `encodeInto`, `TextDecoder` and the builtins are the engine's; a gain measured on Node 24 is shown for that version, written in the results, and WebKit's run says whether it holds elsewhere.
 - **Firefox is not run** in this repository; a verdict says nothing of it.
 - **s4 and s5 are measured by floors**: a floor bounds an option's gain, it does not show that the compiler can reach it; if one is kept, its prototype is measured under the same criteria before it lands.
+
+## Record
+
+### Departures from the protocol, before any measure (2026-12-07)
+
+- **_L_: no length registered gives the way back a gain, and s3 keeps `TextDecoder`.** Read in Node 24 on a Xeon at 2.30 GHz, 200,000 strings a way, 11 rounds alternating after 2, all ASCII: at 16 bytes, `TextDecoder` 128 ns, a loop over `String.fromCharCode` 138, `String.fromCharCode.apply` 146; at 32, 122, 226 and 226; at 64, 133, 395 and 380; at 128, 100, 584 and 500. s3 is the loop on the way in alone.
+- **A call that comes in while an area is in use cannot be written in Peras today**: an owned module calls no JavaScript (`extern` blocks are a managed module's, `crates/perasc-syntax/src/ast.rs`), so nothing calls it again during a call. The edge is tested on the glue itself, a slot lent twice before it is given back, and stays in the tests for the day an owned module can call out.
+- **The arrays' views go through s1's views too**, as the protocol says of "every reading and writing of the glue": the five `DataView`s and the one `Uint8Array` of the arrays' helpers; the view of decimal numbers, `$memoryBytes`, already kept, is left as it is.
+
+### The prototypes (2026-12-07)
+
+`crates/perasc-codegen-wasm/src/strings_proto.rs`, chosen by `PERAS_PROTO_STRINGS` (`a1`, `a2`, `a3`, `s1`, `s2`, `s3`; `s0` otherwise). It rewrites the string helpers of the glue by exact replacements, each checked to occur once, so that a change of the glue stops the prototype instead of passing in silence; a borrowed string parameter becomes `$lendStr(text, slot)` and `$endStr(slot, h)` under an area, one slot a parameter's place, numbered over the loader; `__perasHeap.live()` and `checkLeaks()` release the areas no call uses first, so that a leak is counted as before.
+
+- **Under s0, nothing changes**: the glue and the `.wasm` of a program that takes and gives strings, of the stream (`telemetry`) and of Mnemosyne (`markdown`) are identical, byte for byte, to the compiler's before the prototype.
+- **The edges**, under s0, a1, a2, a3, s1, s2 and s3, 76 results each, every one the same as s0's: an empty string, `é`, a character of four bytes, a lone surrogate alone and before a letter (U+FFFD, as `encodeInto`), a U+FEFF at the start kept, 100 ASCII and 120 accented characters, 5,000 mixed, each through `len`, a function of two strings, a copy given back, a `sink` string given back, a call that grows the memory by 40,000 to 240,000 elements before it reads its string again, and a call that stops on an index out of bounds; valid bytes given as a `Uint8Array`, invalid ones refused with a `TypeError`; an area grown to 10,000 bytes, then given one, then 10,000 accented bytes; under a2, s2 and s3, a slot lent twice gives a block of its own, then is reused.
+- **Kept by a check**: `node scripts/bench-strings.mjs --check`, in the CI, builds `bench/strings/edges.peras` under every option and stops when one does not give s0's results, leaves a block beyond the calls that stop, or lends one block twice. Broken on purpose, the loop letting Latin-1 characters through as bytes, it stops on a3 and s3 (`TextDecoder`: the bytes are not UTF-8), and passes again once restored (finding M015).
+- **A bug found beside them**, finding F319: a call that stops on an index out of bounds leaves its blocks alive, under s0 as under every option.
+- **A first look, which decides nothing** (one process, no A/A): `len` on 8 ASCII characters 195 ns under s0, 102 under s1, 115 under s2, 56 under s3; on 64 accented characters 574, 423, 356 and 216. a2 alone is slower than s0, 1.24 to 1.47: without the views kept, the area makes more views than today. On 4 KiB given back, a1 and s1 come out at 1.11 to 1.13: the measure says whether it holds.
