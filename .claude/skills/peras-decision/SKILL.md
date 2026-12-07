@@ -1,0 +1,24 @@
+---
+name: peras-decision
+description: Write or land a decision of Peras (docs/*/decisions/NNNN-*.md) - number, protocol, English then French, READMEs, check-regression, findings. Load before registering a protocol, before a decision lands, and before saying a step of a plan is done.
+---
+
+# A decision of Peras
+
+The rules are in `CLAUDE.md` (options compared by measure, every decision an improvement, a cost accepted is an open finding, decision 0054's grid). Measures follow the skill `peras-measure`.
+
+## The procedure
+
+1. Ask what is known before writing: `node scripts/decisions.mjs <words>` (the decisions' verdicts), `node scripts/findings.mjs <words>` (the open findings), `node scripts/map.mjs` (where the code is). Read the code the design relies on (M019, M020) and search the repository for every competitor (M049).
+2. The number is the next free one: `ls docs/en/decisions | tail -1`.
+3. Write `docs/en/decisions/NNNN-<slug>.md` first, then `docs/fr/` with the same file name; each opens with its title, the link to the other language and a `_Status: …_` line (`_Statut : …_`), which `decisions.mjs` reads.
+4. A protocol is registered, committed, before any prototype or measure: options (those not chosen included), the baseline a user has without it (M053), the criteria on the four axes, noise and bounds.
+5. Link it from `README.md` and `README.fr.md`, its benchmark from both bench READMEs (`scripts/check-readme.mjs` fails otherwise).
+6. Before it lands: `node scripts/check-regression.mjs <the commit before it>` (an option as an argument, M039), and its result written in the decision.
+7. A growth accepted is an open finding (F231's rule); an option not chosen is removed from the compiler, its figures kept.
+8. Commit with the skill `peras-commit`.
+
+## Traps already fallen into
+
+- **A decision lands in the READMEs too**: linked from `README.md` and `README.fr.md`, its benchmark named in both bench READMEs, and the status of `README.md` said again when it changes what Peras can do; `pnpm run check` fails otherwise (`scripts/check-readme.mjs`, M040).
+- **A step of a plan meets the plan's criteria too**: before saying it landed, read the criteria of the decision that orders it, not only its own; decision 0021's roadmap was missed three times (M025).

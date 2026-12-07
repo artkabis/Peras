@@ -1,12 +1,12 @@
 # Working on Peras
 
-Read at the start of every session. It holds the rules of the project and the traps already fallen into, so that they are not fallen into again. When a new trap is found, add it here the same day, and add the finding to [docs/en/findings.md](docs/en/findings.md) and its French translation.
+Read at the start of every session. It holds the rules of the project and the traps already fallen into, so that they are not fallen into again. When a new trap is found, add it the same day to the skill it belongs to (`.claude/skills/`, below), and add the finding to [docs/en/findings.md](docs/en/findings.md) and its French translation.
 
 ## The project's rules
 
 - **Report to the owner in French.** Docs are written in English first, then in French; `node scripts/check-i18n.mjs` checks that every page exists in both.
 - **No dependency on another language than Rust**, not even in a benchmark. A competitor that needs an npm package or a C library is cited from its published figures, never installed.
-- **A build fails on any error.** Before a commit: `cargo fmt`, `cargo clippy -D warnings`, the same two for `fuzz/` (`--manifest-path fuzz/Cargo.toml`, a workspace of its own, M014), `cargo test --workspace`, `pnpm run check` (format, lint, types, tests, translations, Markdown links, `pnpm audit` with no vulnerability), `pnpm run docs`, and the `--check` of each benchmark touched. Every commit, but one that changes Markdown alone (the owner, 2026-12-02, in place of M021's rule): such a commit, which touches no code, script, `.peras` or configuration, runs the docs' own checks, `prettier --check` on the files changed, `cargo test -p perasc-ir --test docs` (a page changes what the docs tests compile, M021), `node scripts/check-i18n.mjs`, `check-links.mjs`, `check-readme.mjs`, `check-size.mjs` and `pnpm run docs`, under the same `set -euo pipefail` and the same reading of the log's last lines.
+- **A build fails on any error.** Before a commit: `cargo fmt`, `cargo clippy -D warnings`, the same two for `fuzz/` (`--manifest-path fuzz/Cargo.toml`, a workspace of its own, M014), `cargo test --workspace`, `pnpm run check` (format, lint, types, tests, translations, Markdown links, `pnpm audit` with no vulnerability), `pnpm run docs`, and the `--check` of each benchmark touched (`scripts/checks.sh` runs them, the benchmarks aside). Every commit, but one that changes Markdown alone (the owner, 2026-12-02, in place of M021's rule): such a commit, which touches no code, script, `.peras` or configuration, runs the docs' own checks, `prettier --check` on the files changed, `cargo test -p perasc-ir --test docs` (a page changes what the docs tests compile, M021), `node scripts/check-i18n.mjs`, `check-links.mjs`, `check-readme.mjs`, `check-size.mjs` and `pnpm run docs` (`scripts/checks-docs.sh`), under the same `set -euo pipefail` and the same reading of the log's last lines.
 - **The version follows the roadmap** (the owner, 2026-12-02, decision 0063): `0.N.x`, N the phases of the roadmap that are done; the day a phase is marked done, N goes up, with a changelog entry; `scripts/check-version.mjs` fails otherwise. Only N may break a program; the last number only fixes. On npm, `latest` takes versions cut by hand, `next` the pre-releases from `main` (`0.N+1.0-next.<date>`); nothing is tagged or published without the owner.
 - **pnpm installs nothing published less than 24 hours ago** (`minimumReleaseAge`); never add an exclusion.
 - **Commits** follow Conventional Commits, signed off (`git commit -s`), with the attribution lines the session gives. No model name in the repository. **A pull request's title** follows them too: the CI checks it (`conventional-title`), the local checks do not (M021).
@@ -30,65 +30,29 @@ Read at the start of every session. It holds the rules of the project and the tr
 - `pnpm audit` ignores only what `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` lists, each entry decided by the owner with the condition to remove it: GHSA-fc5q-39xc-vjpf (picomatch, development tools only, no patched version on 2026-11-17) goes once a patched picomatch is 24 hours old.
 - GitHub Pages is enabled: `docs.yml` deploys the site from `main` at each merge, `/playground/`, `/stream/` and `/observatory/` with it. This container cannot reach `github.io`: read the workflow's run before saying a page is online (M005).
 
-## Studies: the traps already fallen into
+## Where to look first
 
-Each line is a finding of [docs/en/findings.md](docs/en/findings.md).
+Ask before reading; each answers in a few lines what a page would take thousands of tokens to give:
 
-- **Read the code before a design says what the compiler does**: a step planned on a cost not read (M019), a decision that claimed a pass that does not exist (M020).
-- **Register the protocol before any measure**, and test its definitions against a first version before registering: two rules that disagree are found by code, not by reading (M003).
-- **A value that could not be measured makes a verdict undetermined**, never a hypothesis that holds (M001).
-- **Check every competitor against the rules of the project** before naming it in a protocol (M004).
-- **Search the repository for a competitor before saying it cannot be measured** (M049): `package.json`, the lockfile, `scripts/` and `bench/`; decision 0053 called AssemblyScript citable only, while `scripts/bench-browser.mjs` had measured it since 2026-11-10.
-- **A public claim names its measure, its date and its programs, and says no more than they show** (M050): the README said Peras runs at Rust's speed from eight kernels, where whole programs give 0.79 to 1.11; a claim found wrong is corrected the day it is found, and a rule is written with the check that enforces it (decision 0054).
-- **Count alike**: what is left out of one version's count is left out of every version's (M006).
-- **Name the build of every version a protocol measures**, and pass it explicitly: decision 0029 compared a debug managed module with TypeScript, 4.04 times its time where production gives 2.62 (M029).
-- **Compare runs by their ratios, never by their milliseconds**: a new session may get another processor; read the machine in each `results.json` (M016).
-- **Decide a change by an A/B in one process, not by two profiles**: the machine drifts within a session; `node scripts/ab-data.mjs <ref>` alternates both compilers and takes the ratio round by round (M017).
-- **`pnpm run check` is the last command before a commit**, after every build and test: a build rewrites the files it generates (M012).
-- **A failing check stops the commit, and only the log's last lines decide it** (M028, M030, M031, M033): run the checks as `bash checks.sh` under `set -euo pipefail`, never behind a pipe nor filtered by `grep` (a pipeline's status is its last command's), with `PERAS_CHROMIUM` exported; write the output to a file and its status after it, and commit only on `tail -n 2 log | head -1 | grep -qx "all checks pass" && tail -n 1 log | grep -qx "exit 0" && git commit …`.
-- **Format and lint the files touched before the whole checks** (the owner, 2026-11-30): `cargo fmt`, `cargo clippy -D warnings`, `prettier --check` and `eslint` on what changed, and a new script named in both bench READMEs, cost seconds; a full run that fails on them costs half an hour and is run again.
-- **`check-regression` takes an option as an argument**, `node scripts/check-regression.mjs <ref> PERAS_PROTO_X=v`: it unsets every `PERAS_PROTO_*` of its environment, and one given there measures nothing; read the first line of its report, which names the options (M039).
-- **A decision lands in the READMEs too**: linked from `README.md` and `README.fr.md`, its benchmark named in both bench READMEs, and the status of `README.md` said again when it changes what Peras can do; `pnpm run check` fails otherwise (`scripts/check-readme.mjs`, M040).
-- **Measure an option's floor before building it** (the owner, 2026-11-25, M041): a program written by hand with the layout and the work the option would have the compiler produce gives its least cost in minutes; when that floor already fails the criteria, the option is not built, and the decision records the floor as its measure. Arenas and pools failed on a memory their layout showed before any prototype.
-- **Measure the noise in every protocol** (M042): an A/A control, a module timed against itself in the same rounds, and the compiler's time measured twice; a threshold inside that noise decides nothing, and the protocol says so. A module identical to the reference gave 1.025, and p1's compiler 1.025 then 1.056 for the same code.
-- **A floor built by adding a cost to another language is checked against what the engine already does** (M046): F229 made Rust read each array's length at every access, which V8 keeps out of Peras's loops itself, as `bounds.rs` had written; the floor promised 0.89 and decision 0049 measured 0.985. Prefer a floor measured by removing from Peras.
-- **A floor is measured again in the decision's own rounds, beside the options** (M048): F229's 0.927, measured in another session on another processor, was 0.969 in decision 0051's rounds, and the margin its criterion relied on was gone; keep a floor's source in the repository (`bench/frame/plasma-floor.peras`), never in a scratchpad.
-- **A version measured is checked to do its work in the page measured** (M051): decision 0052 timed E for 21 rounds while its worker never received the conversation, an empty page of 58 nodes; the same HTML had been checked in Node only. Read what each version put in the page (its nodes, its text) before a verdict, and make the harness fail a journey that does not show its work rather than time it.
-- **Read the size of every file a commit adds** (M052): 12 MB of raw rounds were pushed, and a push stays in history. The repository keeps figures, not every list of a run (those stay in `target/`); `scripts/check-size.mjs` fails over 1 MiB; never `git add -A` a file not read, and an ignore entry is not a check.
-- **A criterion is written against what the user does without the option** (M053): decision 0057 compared MCP with `perasc serve`, which no agent uses, at a tenth of a millisecond, and the option a hundred times faster than an agent's shell failed it; name the baseline a user has, and give the unit they meet beside the ratio.
-- **A bound is tried on the same code twice before it is registered** (M054): decision 0057's 1 ms bound sat inside `format`'s own noise of two to three milliseconds, and the same code passed in one run and failed in the next; a criterion that can fail an option against itself decides nothing.
-- **A run bounds every call it makes, its checks too, and says where it is** (M055): decision 0056's series checked every version at 10⁶ before its timing, where the rule that bounded slow versions did not reach, and two runs were stopped with nothing written, one given a wrong cause by estimate; a cause not seen is said to be an estimate.
-- **A way to reach a string's characters is judged on a program that copies text** (M056): W1 to W3 only read and passed options that could not cut text alike in both modes; W4, which cuts, found it.
-- **Two changes made together are measured apart** (M043): each alone and both, when an option combines them; p4's check made once and its walk without an array were not, so neither can be credited with its gain (M013).
-- **A protocol bounds memory as a ratio and in bytes**, at most 1.10 times or one page of 64 KiB more, and counts a module identical to the reference's at 1.000: a ratio alone made a fixed cost five times a one-page program's memory, and noise failed an identical module (M037).
-- **Format, lint and commit before a measure**, so that the run is at a known commit; a run started on code that changes afterwards is stopped and run again (M002).
-- **Nothing that uses the processor during a measure**: no build, no test. Write, read, plan. And nothing written in the repository while the checks run: they would check a tree that is no commit; write in the scratchpad (M032).
-- **A build that reuses a cache must prove it rebuilt what changed.** Old sources extracted with their commit dates look older than the cache and are not recompiled; extract them dated now, or give each its own target (M009).
-- **A flawed run is kept with its flaw**, archived, and its correction listed as a departure from the protocol.
-- **Never say a thing is online, deployed or passing before seeing it**: read the workflow's run, not the workflow's file (M005).
-- **A cancelled job is a failure, and a test is timed in the debug build the CI runs**: the Rust job stops at 20 minutes, and one test of 2,000,000 pairs took all of it unnoticed (M022).
-- **A step of a plan meets the plan's criteria too**: before saying it landed, read the criteria of the decision that orders it, not only its own; decision 0021's roadmap was missed three times (M025).
-- **"All checks pass" means the CI of the last commit, read on GitHub**, and locally every `--check` script of `scripts/`, not only those of the files touched: a change of defaults breaks the scripts that relied on them (M007).
+- `node scripts/decisions.mjs <words>`: each decision's title and status, its verdict; `--body` searches their text.
+- `node scripts/findings.mjs <words>`: the open findings (`--all` for every one), the traps and bugs already met.
+- `node scripts/map.mjs`: each crate, package and script, its role and its largest files.
+- `agents/today.md`: what a Peras program can rely on today.
 
-## Code: the traps already fallen into
+## Skills: load the one that fits before the work
+
+The traps already fallen into are kept in skills of this repository (`.claude/skills/`), loaded when their work begins, not read at every turn (the owner, 2026-12-07). Loading the one that fits is a rule:
+
+- `peras-commit`: before every commit and push, and before saying anything passes or is online (the checks, `scripts/checks.sh` and `scripts/checks-docs.sh`, the log, the message).
+- `peras-decision`: before registering a protocol or landing a decision, and before saying a step of a plan is done.
+- `peras-measure`: before any protocol, benchmark, A/B, prototype, floor, figure or verdict.
+- `peras-compiler`: before changing a crate, adding an operation or a type, or claiming what Peras can do.
+
+A session starts prepared by `.claude/hooks/session-start.sh`: the owner as git author, Node and Chromium on every command, the JavaScript dependencies installed when a manifest changed.
+
+## Bugs
 
 - **No bug is left aside** (the owner, 2026-11-25): every bug found, even beside other work, is recorded the same day as a finding with its reduced case, then fixed with a test that failed before; a bug that cannot be fixed at once stays an open finding, and the work under way names it (F119, F120).
-
-- **A lowering never drops a statement in silence**: a path it cannot build reports E0900. A write through an `Rc` returned with nothing written and nothing said, `w()` gave 3 (F016); then a step and a field of an `Rc` an element holds (F018). When a new kind of place is added, read every `else { return; }` of the paths that write: assignment, step, element, method.
-- **A script that writes text goes in a quoted heredoc** (`<<'EOF'`), never `<<EOF`: unquoted, the shell runs each `` `…` `` of the text as a command and writes what it prints; two lines of the roadmap lost their code that way, `.apeiron` and `parallel for` gone (M044).
-- **Edit by exact, unique replacements.** Never replace a slice between two markers: one script deleted every function between `keep_before` and the end of a file. After a scripted edit, `git diff --stat` and a build.
-- **The release verifier is right until proven otherwise.** When it refuses code, reduce the case to a few lines, add it as a test that fails, then fix the lowering (F001, F002).
-- **A test that passes here and fails in CI is a race until proven otherwise.** Reproduce it by changing the timing (a smaller or larger workload), trace the messages, and make the code wait for an explicit signal rather than raising a timeout (F106).
-- **Profile by removing, not by guessing.** A profile that adds steps one at a time can blame the step added when the cost is in what it forces (F201: `parseI32` blamed, the copies of a stored `split` guilty). Compare variants that differ by one thing, and check that an optimization is taken before crediting it with a gain. A variant that removes a step and its calls together blames the step for the calls' cost (M013).
-- **The end-to-end tests use `target/release/perasc`**: `cargo build --release -p perasc` before `pnpm run e2e`, or they test the compiler as it was (M018).
-- **A round trip can hide a difference**: a test that compares what a module gives back passes through the loader both ways; compare what the module computes from each input too (F217).
-- **A mutation must reach what it tests** (M024): a change of the lowering alone does nothing where the checker decides, and a change of both is caught by the checker first. Put the mutation where the rule is, and see the test fail. A mutation that passes is first a gap in the tests: widen the program until it reaches the rule; doing so found a bug (M027, F013).
-- **The differential test sees the passes after lowering, not lowering itself** (M026): its oracle is the lowered IR, interpreted. A mutation of the lowering passes it; one of the generator or of the interpreter fails it. What lowering computes is held by the end-to-end tests against the managed module.
-- **An optimization passes the differential test before it lands** (`crates/perasc-driver/tests/differential.rs`): once with `PERAS_DIFFERENTIAL_SEEDS=2000`, and once with the optimization broken on purpose, to see the test fail (M015). Extend its generator with what the optimization touches.
-- **A prototype of the runtime is tested with its own runtime, and twice**: the differential test linked TLSF as it is, and ran nothing of decision 0043's arena (M034); a prototype that keeps state between calls is called twice on one instance, with a program that reaches that state, and compared with the reference (M035).
-- **"Not assigned" is not "unchanged"** (M047): a string, an array or a map changes in place through a loan, `k += "b"`; a pass that relies on a local staying the same checks that nothing names it, not only that nothing assigns it.
-- **A new operation or element type is looked for wherever its neighbours are matched**: `grep` every `BinOp::Div`, every `Elem::`, every size the runtime tests. An unsigned division was taken for one that cannot stop the program (F008), bytes for lanes of four (F007), and `reverse()` knew no element of two bytes (F009).
-- **Write Peras as a user would before claiming what it can do.** The frictions found that way go to the findings, with the diagnostic as evidence.
 
 ## Peras as it is today
 
