@@ -1,0 +1,86 @@
+# A decision's long measure on GitHub's machines rather than in a working
+# session, which it would keep busy for half an hour or more (idea I023, the
+# owner, 2026-12-07). Started by hand only: it runs one committed benchmark
+# script at the ref given and gives back what the script writes, its raw
+# rounds included (decision 0054, C1), as an artifact; the results are
+# committed with the decision that reads them. The machine is named in the
+# results (G4); its ratios are never mixed with another machine's (M016, M048).
+# Actions are pinned to a full commit SHA; Renovate updates SHA and version comment together.
+name: Measure
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "A benchmark script of scripts/, e.g. scripts/bench-inline.mjs"
+        required: true
+        type: string
+      args:
+        description: "Its arguments, e.g. --aa --only garden,pond"
+        required: false
+        default: ""
+        type: string
+      results:
+        description: "The folder the script writes, uploaded, e.g. bench/inline/bounded"
+        required: true
+        type: string
+      chromium:
+        description: "Install Chromium first, for a script that measures in a browser"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Measure (${{ inputs.script }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The inputs reach the shell through the environment only, and are
+      # checked against what a script, its options and a folder can be.
+      - name: Check the inputs
+        env:
+          SCRIPT: ${{ inputs.script }}
+          ARGS: ${{ inputs.args }}
+          RESULTS: ${{ inputs.results }}
+        run: |
+          [[ "$SCRIPT" =~ ^scripts/bench-[a-z0-9-]+\.mjs$ ]] || { echo "not a benchmark script: $SCRIPT"; exit 1; }
+          [[ -f "$SCRIPT" ]] || { echo "no such script: $SCRIPT"; exit 1; }
+          [[ "$ARGS" =~ ^[A-Za-z0-9\ ,=._-]*$ ]] || { echo "arguments with other characters: $ARGS"; exit 1; }
+          [[ "$RESULTS" =~ ^bench/[a-z0-9/_-]+$ ]] || { echo "not a folder of bench/: $RESULTS"; exit 1; }
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - run: cargo build --release --locked -p perasc
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install the Chromium of the pinned Playwright
+        if: inputs.chromium
+        run: node scripts/install-browser.mjs chromium
+      - name: The machine
+        run: |
+          lscpu | head -20
+          node --version
+          rustc --version
+      # Nothing else runs on the machine meanwhile (G7): one job, one script.
+      - name: The measure
+        env:
+          SCRIPT: ${{ inputs.script }}
+          ARGS: ${{ inputs.args }}
+        run: |
+          read -r -a args <<< "$ARGS"
+          node "$SCRIPT" "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: measure-${{ github.run_id }}
+          path: ${{ inputs.results }}
+          if-no-files-found: error

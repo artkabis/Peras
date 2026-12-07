@@ -448,6 +448,12 @@ fn values_that_could_change_stay_in_their_loop() {
     ] {
         let before = compile(source);
         let after = optimized(&before);
+        // Decision 0064's n1 and n2 inline `g`, as they should: the shape is
+        // the reference's only without them.
+        if source.contains("fn g") && matches!(perasc_check::proto_inline().as_str(), "n1" | "n2") {
+            assert!(!after.to_string().contains("call #"), "{after}");
+            continue;
+        }
         assert_eq!(after, before, "{source}\n{after}");
     }
 }
@@ -522,5 +528,153 @@ fn loops_that_change_a_length_assign_the_index_or_call_keep_their_checks() {
         // keep the count of checks and lose them (decision 0049, M027).
         let loops = |m: &Module| m.to_string().matches("loop while").count();
         assert_eq!(loops(&after), loops(&before), "{after}");
+    }
+}
+
+/// Decisions 0051 and 0064: calls in a loop to small functions that give several
+/// results, write a lent buffer, return early, trap and take arguments with
+/// effects whose order counts. Every result and every trap is the program's
+/// as written, under every option; under one that inlines, the loop's calls
+/// are gone.
+#[test]
+fn leaves_inlined_keep_every_result_and_every_trap() {
+    let source = "export fn f(n: i32, m: i32): i32 {\n  let xs: Array<i32> = [0, 0, 0, 0, 0];\n  let acc = 0;\n  for (let i = 0; i < n; i++) {\n    const p = pair(bump(i), bump(m - i));\n    put(&xs, (p.a + p.b + i) % 7, p.a - p.b);\n    acc += twice(i, m) + p.a * 3 + p.b + xs[i % 5];\n  }\n  return acc + tally;\n}\nstruct P {\n  a: i32;\n  b: i32;\n}\nlet tally = 0;\nfn bump(k: i32): i32 {\n  tally = tally * 3 + k;\n  return tally % 101;\n}\nfn pair(x: i32, y: i32): P {\n  if (x > y) {\n    return P(y, x);\n  }\n  return P(x, y - x / (y - 7));\n}\nfn put(xs: inout Array<i32>, k: i32, v: i32): void {\n  xs[k] = v;\n}\nfn twice(x: i32, y: i32): i32 {\n  return x * 2 + y;\n}\n";
+    let (before, after) = same_results(source, &pairs(0..=6, -3..=12));
+    let traps = pairs(0..=6, -3..=12)
+        .iter()
+        .filter(|args| run(&before, FnId(0), args).is_err())
+        .count();
+    assert!(traps > 0, "some inputs trap, by an index and by a division");
+    let calls_in_f = |m: &Module| {
+        let text = m.to_string();
+        let f = text.split("fn bump").next().unwrap_or("").to_owned();
+        f.matches("call #").count()
+    };
+    assert_eq!(calls_in_f(&before), 5, "{before}");
+    // `optimize` alone: n3 runs where the driver measures the module.
+    let expected = match perasc_check::proto_inline().as_str() {
+        "n1" | "n2" => 0,
+        _ => 5,
+    };
+    assert_eq!(calls_in_f(&after), expected, "{after}");
+}
+
+/// Decisions 0051 and 0064: a variable a leaf reads before it writes it reads zero at
+/// each call, and so in each copy. No source makes one (lowering assigns a
+/// variable where it is declared): the assignment is taken out of the IR.
+#[test]
+fn a_leaf_copied_in_a_loop_reads_its_variables_as_zero_again() {
+    let source = "export fn f(n: i32, m: i32): i32 {\n  let acc = 0;\n  for (let i = 0; i < n; i++) {\n    acc = acc * 7 + g(i % 2 == m % 2);\n  }\n  return acc;\n}\nfn g(c: bool): i32 {\n  let v = 0;\n  if (c) {\n    v = 5;\n  }\n  return v + 1;\n}\n";
+    let mut before = compile(source);
+    let g = &mut before.functions[1];
+    assert!(
+        matches!(g.body.first(), Some(crate::Stmt::Set(..))),
+        "{before}"
+    );
+    g.body.remove(0);
+    assert_eq!(verify(&before), Ok(()));
+    let after = optimized(&before);
+    for args in pairs(0..=6, 0..=3) {
+        let expected = run(&before, FnId(0), &args);
+        assert_eq!(run(&after, FnId(0), &args), expected, "{args:?}\n{after}");
+    }
+}
+
+/// `t1, t2 = call …; x = t1; y = t2` made `x, y = call …`, in every loop.
+fn merge(stmts: &mut Vec<crate::Stmt>) -> usize {
+    use crate::{ExprKind, Stmt};
+    let mut merged = 0;
+    let mut i = 0;
+    while i < stmts.len() {
+        if let Stmt::Loop { body, .. } = &mut stmts[i] {
+            merged += merge(body);
+        }
+        let copies = match (stmts.get(i), stmts.get(i + 1), stmts.get(i + 2)) {
+            (
+                Some(Stmt::CallMany { targets, .. }),
+                Some(Stmt::Set(first, one)),
+                Some(Stmt::Set(second, two)),
+            ) if matches!((&one.kind, &two.kind), (ExprKind::Local(t1), ExprKind::Local(t2))
+                if targets.as_slice() == [*t1, *t2]) =>
+            {
+                Some((*first, *second))
+            }
+            _ => None,
+        };
+        if let Some((first, second)) = copies {
+            if let Some(Stmt::CallMany { targets, .. }) = stmts.get_mut(i) {
+                *targets = vec![first, second];
+            }
+            stmts.drain(i + 1..i + 3);
+            merged += 1;
+        }
+        i += 1;
+    }
+    merged
+}
+
+/// Decisions 0051 and 0064: a call whose targets are its own arguments, crossed, as
+/// `a, b = flip(a, b)`. Lowering writes such a call into temporaries, then
+/// copies them: the copies are taken out of the IR, and a target must not
+/// take a parameter's place in the copy of the leaf.
+#[test]
+fn a_leaf_whose_targets_are_its_arguments_reads_them_before_it_writes_them() {
+    let source = "export fn f(n: i32, m: i32): i32 {\n  let w = Duo(n, m);\n  let acc = 0;\n  for (let j = 0; j < 3; j++) {\n    w = flip(w);\n    acc = acc * 5 + w.lo * 3 + w.hi;\n  }\n  return acc;\n}\nstruct Duo {\n  lo: i32;\n  hi: i32;\n}\nfn flip(p: Duo): Duo {\n  return Duo(p.hi + 1, p.lo);\n}\n";
+    let mut before = compile(source);
+    assert_eq!(merge(&mut before.functions[0].body), 1, "{before}");
+    assert_eq!(verify(&before), Ok(()));
+    let after = optimized(&before);
+    for args in pairs(-2..=4, -3..=3) {
+        let expected = run(&before, FnId(0), &args);
+        assert_eq!(run(&after, FnId(0), &args), expected, "{args:?}\n{after}");
+    }
+}
+
+/// Decision 0064's n3: every leaf kept when the module never grows, none when
+/// each trial grows it; every result and every trap the program's either way,
+/// and a leaf nothing names any more made a stub.
+#[test]
+fn leaves_kept_by_size_keep_every_result_and_every_trap() {
+    let source = "export fn f(n: i32, m: i32): i32 {\n  let acc = 0;\n  for (let i = 0; i < n; i++) {\n    acc += twice(i, m) + half(acc, i - 3);\n  }\n  return acc + twice(m, n);\n}\nfn twice(x: i32, y: i32): i32 {\n  return x * 2 + y;\n}\nfn half(x: i32, d: i32): i32 {\n  return x / d;\n}\n";
+    let before = compile(source);
+    let n3 = perasc_check::proto_inline() == "n3";
+    let inputs = pairs(0..=6, -3..=4);
+    assert!(
+        inputs
+            .iter()
+            .any(|args| run(&before, FnId(0), args).is_err()),
+        "some inputs trap, by a division"
+    );
+    let calls = |m: &Module| {
+        let text = m.to_string();
+        let f = text.split("fn twice").next().unwrap_or("").to_owned();
+        f.matches("call #").count()
+    };
+    // A size that never grows: every leaf kept.
+    let mut all = before.clone();
+    crate::leaves::inline_leaves_sized(&mut all, &|_| 0);
+    assert_eq!(verify(&all), Ok(()));
+    assert_eq!(calls(&all), if n3 { 0 } else { 3 }, "{all}");
+    if n3 {
+        let stub = &all.functions[1].body;
+        assert!(
+            matches!(stub.as_slice(), [crate::Stmt::Return(Some(_))]),
+            "{all}"
+        );
+    }
+    // A size that grows at each trial: none kept.
+    let count = std::cell::Cell::new(0_usize);
+    let mut none = before.clone();
+    crate::leaves::inline_leaves_sized(&mut none, &|_| {
+        count.set(count.get() + 1);
+        count.get()
+    });
+    assert_eq!(none, before);
+    for module in [&all, &none] {
+        let after = optimized(module);
+        for args in &inputs {
+            let expected = run(&before, FnId(0), args);
+            assert_eq!(run(&after, FnId(0), args), expected, "{args:?}\n{after}");
+        }
     }
 }
