@@ -3,30 +3,56 @@
 // a string given to a module and given back (bench/strings/edges.peras),
 // under every option, each giving s0's results, with no block left but those
 // of the calls that stop (finding F319), and a slot lent twice giving a block
-// of its own. The workloads, X1 to X5, and the timing come next.
+// of its own. Step 2: the workloads X1 to X5 (bench/strings/workloads.peras
+// and workloads.ts), in ASCII and in accented text, each version checked to
+// give s0's result twice, then timed in one process, the order alternating
+// round by round, two calls of warm-up a version each round; the ratio to s0
+// and to TypeScript taken round by round, its median and 95 % interval by
+// scripts/stats.mjs.
 //
-// Usage: node scripts/bench-strings.mjs [--check]
-//        --check: the same checks; nothing is written yet in either case.
+// Usage: node scripts/bench-strings.mjs [--check] [--aa] [--rounds N] [--only x1-ascii,…]
+//        --check: every step at small sizes, one round, nothing written;
+//        --aa: s0 against itself, three runs, the noise first (aa.json, AA.md);
+//        otherwise every option, the floors aside (results.json, RESULTS.md),
+//        in bench/strings/crossing.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpus } from "node:os";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { TextEncoder } from "node:util";
+import { gzipSync } from "node:zlib";
+import ts from "typescript";
+import { bootstrapMedian, draws, median, ratios } from "./stats.mjs";
 
 const root = join(import.meta.dirname, "..");
 const perasc = join(root, "target", "release", "perasc");
 const work = join(root, "target", "bench-strings");
-const options = ["s0", "a1", "a2", "a3", "s1", "s2", "s3"];
+const out = join(root, "bench", "strings", "crossing");
+const args = process.argv.slice(2);
+const check = args.includes("--check");
+const aa = args.includes("--aa");
+/** @param {string} name @param {string} fallback */
+const arg = (name, fallback) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? (args[i + 1] ?? fallback) : fallback;
+};
+const rounds = check ? 1 : Number(arg("--rounds", "21"));
+const only = arg("--only", "").split(",").filter(Boolean);
+const options = ["s0", "a1", "a2", "a3", "s1", "s2", "s3", "s3b"];
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 
 /**
  * A Peras module built under an option, its glue opened so that the edges
  * can lend a slot twice: the lending functions exported, when it has them.
- * @param {string} source @param {string} option
+ * @param {string} source @param {string} option @param {string} [as] its folder
  */
-function build(source, option) {
-  const dir = join(work, option);
+function build(source, option, as = option) {
+  const name = (source.split("/").pop() ?? "").replace(/\.peras$/, "");
+  const dir = join(work, `${name}-${as}`);
   const r = spawnSync(
     perasc,
     ["build", join(root, source), "--allocator", "tlsf", "--out", dir, "--color", "never"],
@@ -34,13 +60,28 @@ function build(source, option) {
   );
   if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`${option}: ${r.stdout}${r.stderr}`);
-  const name = (source.split("/").pop() ?? "").replace(/\.peras$/, "");
+  const glue = readFileSync(join(dir, `${name}.js`), "utf8");
+  const wasm = readFileSync(join(dir, `${name}.wasm`));
+  // The module's memory, read by the measure only, as bench-inline.mjs reads it.
+  const measured = glue.replace(
+    "export const __perasHeap = {",
+    "export const __perasHeap = {\n  memory: () => $runtime.memory.buffer.byteLength,",
+  );
+  if (measured === glue) throw new Error(`${option}: no __perasHeap in the glue`);
   const opened = join(dir, `${name}.open.mjs`);
   writeFileSync(
     opened,
-    `${readFileSync(join(dir, `${name}.js`), "utf8")}\nexport const $open = typeof $lendStr === "function" ? { lend: $lendStr, end: $endStr } : null;\n`,
+    `${measured}\nexport const $open = typeof $lendStr === "function" ? { lend: $lendStr, end: $endStr } : null;\n`,
   );
-  return opened;
+  return {
+    js: opened,
+    size: {
+      wasm: wasm.length,
+      wasmGzip: gzipSync(wasm).length,
+      glue: glue.length,
+      glueGzip: gzipSync(glue).length,
+    },
+  };
 }
 
 /** @param {string} file @returns {Promise<unknown>} */
@@ -123,11 +164,11 @@ function edges(m) {
 }
 
 const reference = edges(
-  /** @type {Edges} */ (await load(build("bench/strings/edges.peras", "s0"))),
+  /** @type {Edges} */ (await load(build("bench/strings/edges.peras", "s0").js)),
 );
 let failed = false;
 for (const option of options) {
-  const m = /** @type {Edges} */ (await load(build("bench/strings/edges.peras", option)));
+  const m = /** @type {Edges} */ (await load(build("bench/strings/edges.peras", option).js));
   const r = edges(m);
   const same = JSON.stringify(r.results) === JSON.stringify(reference.results);
   const area = m.$open !== null;
@@ -142,3 +183,364 @@ if (failed) {
   process.exit(1);
 }
 console.log("decision 0065, step 1: every option keeps every edge.");
+
+// Step 2: the workloads. Their texts, drawn from a seeded stream, the same at
+// every run: keys of 8 to 24 characters, 1,000 distinct, the sixteen that
+// route() knows among them; lines of a CSV of sales of about 60 bytes; a
+// paragraph of about 4 KiB.
+const draw = draws(65);
+/** @template T @param {T[]} xs @returns {T} */
+const pick = (xs) => /** @type {T} */ (xs[Math.floor(draw() * xs.length)]);
+const words = {
+  ascii: [
+    "alpha",
+    "nova",
+    "star",
+    "orbit",
+    "comet",
+    "lyra",
+    "vega",
+    "deneb",
+    "sirius",
+    "rigel",
+    "zeta",
+    "halo",
+  ],
+  fr: [
+    "étoile",
+    "été",
+    "forêt",
+    "rivière",
+    "château",
+    "cœur",
+    "ça",
+    "noël",
+    "île",
+    "pâte",
+    "déjà",
+    "où",
+  ],
+};
+const known = {
+  ascii: [
+    "alpha-centauri",
+    "betelgeuse",
+    "cassiopeia-a",
+    "deneb-algedi",
+    "epsilon-eridani",
+    "fomalhaut-b",
+    "gliese-581-g",
+    "hadar-proxima",
+  ],
+  fr: [
+    "étoile-polaire",
+    "véga-de-la-lyre",
+    "bételgeuse-rouge",
+    "aldébaran",
+    "procyon-éclat",
+    "régulus-du-lion",
+    "antarès-écarlate",
+    "fomalhaut-austral",
+  ],
+};
+/** @param {"ascii" | "fr"} kind */
+function pool(kind) {
+  const keys = new Set(known[kind]);
+  while (keys.size < 1000) {
+    const want = 8 + Math.floor(draw() * 17);
+    let k = pick(words[kind]);
+    while (k.length < want) k += `-${pick(words[kind])}`;
+    keys.add(k.slice(0, 24));
+  }
+  return [...keys];
+}
+/** @param {"ascii" | "fr"} kind @param {number} n */
+function keys(kind, n) {
+  const p = pool(kind);
+  return Array.from({ length: n }, () => pick(p));
+}
+const sales = {
+  ascii: {
+    cities: ["Lyon", "Nantes", "Lille", "Brest", "Metz", "Rouen"],
+    things: ["widget-blue-large", "lamp-steel-small", "chair-oak-dining", "mug-white-classic"],
+    depots: ["warehouse-north-07", "warehouse-south-12", "depot-east-03"],
+  },
+  fr: {
+    cities: ["Besançon", "Orléans", "Nîmes", "Béziers", "Évreux", "Agen"],
+    things: ["théière-émaillée", "lampe-acier-forgé", "chaise-chêne-bâtie", "tasse-crème-dorée"],
+    depots: ["entrepôt-nord-07", "entrepôt-sud-12", "dépôt-est-03"],
+  },
+};
+/** @param {"ascii" | "fr"} kind @param {number} n */
+function lines(kind, n) {
+  const s = sales[kind];
+  return Array.from(
+    { length: n },
+    (_, i) =>
+      `2026-12-${String(1 + (i % 28)).padStart(2, "0")},${pick(s.cities)},${pick(s.things)},${String(1 + Math.floor(draw() * 20))},${String(100 + Math.floor(draw() * 99900))},${pick(s.depots)}`,
+  );
+}
+/** @param {"ascii" | "fr"} kind */
+function paragraph(kind) {
+  const sentence =
+    kind === "ascii"
+      ? "The lanterns drift over the pond, and the garden keeps its quiet count of every light. "
+      : "Les lanternes dérivent sur l’étang, et le jardin garde le compte paisible de chaque lueur. ";
+  let text = "";
+  while (new TextEncoder().encode(text).length < 4096) text += sentence;
+  return text;
+}
+
+/** @param {string} text */
+const sha = (text) => createHash("sha256").update(text).digest("hex").slice(0, 16);
+
+/**
+ * @typedef {{
+ *   route(k: string): number, parse(l: string): number, label(i: number): string,
+ *   labelFr(i: number): string, shout(t: string): string, one(k: string): number,
+ *   many(k: string[]): number, joined(t: string): number,
+ * }} Workloads
+ */
+
+/**
+ * Each workload, its texts made once, a call that does its work and gives a
+ * digest of every result, so that two versions that differ in one result
+ * give two digests.
+ * @type {Record<string, () => (m: Workloads) => () => string>}
+ */
+const workloads = {};
+const scale = check ? 100 : 1;
+for (const kind of /** @type {const} */ (["ascii", "fr"])) {
+  workloads[`x1-${kind}`] = () => {
+    const ks = keys(kind, 1_000_000 / scale);
+    return (m) => () => {
+      let h = 0;
+      for (const k of ks) h = (Math.imul(h, 31) + m.route(k)) | 0;
+      return String(h);
+    };
+  };
+  workloads[`x2-${kind}`] = () => {
+    const ls = lines(kind, 200_000 / scale);
+    return (m) => () => {
+      let total = 0;
+      for (const l of ls) total += m.parse(l);
+      return String(total);
+    };
+  };
+  workloads[`x3-${kind}`] = () => {
+    const n = 1_000_000 / scale;
+    return (m) => () => {
+      let h = 0;
+      for (let i = 0; i < n; i++) {
+        const s = kind === "ascii" ? m.label(i) : m.labelFr(i);
+        h = (Math.imul(h, 31) + s.length * 65536 + s.charCodeAt(s.length - 1)) | 0;
+      }
+      return String(h);
+    };
+  };
+  workloads[`x4-${kind}`] = () => {
+    const text = paragraph(kind);
+    const n = 10_000 / scale;
+    return (m) => () => {
+      let total = 0;
+      let last = "";
+      for (let i = 0; i < n; i++) {
+        last = m.shout(text);
+        total += last.length;
+      }
+      return `${String(total)} ${sha(last)}`;
+    };
+  };
+  // X5: the keys of X1 in batches of 1,000, one by one, as an array, and
+  // joined by "\n" in the call, as a user joins them today.
+  /**
+   * @param {(m: Workloads, batch: string[]) => number} way
+   * @returns {() => (m: Workloads) => () => string}
+   */
+  const batched = (way) => () => {
+    const ks = keys(kind, 1_000_000 / scale);
+    /** @type {string[][]} */
+    const batches = [];
+    for (let i = 0; i < ks.length; i += 1000) batches.push(ks.slice(i, i + 1000));
+    return (m) => () => {
+      let total = 0;
+      for (const b of batches) total += way(m, b);
+      return String(total);
+    };
+  };
+  workloads[`x5-one-${kind}`] = batched((m, b) => {
+    let t = 0;
+    for (const k of b) t += m.one(k);
+    return t;
+  });
+  workloads[`x5-many-${kind}`] = batched((m, b) => m.many(b));
+  workloads[`x5-joined-${kind}`] = batched((m, b) => m.joined(b.join("\n")));
+}
+
+/** The TypeScript as JavaScript. */
+function transpile() {
+  const js = ts.transpileModule(readFileSync(join(root, "bench/strings/workloads.ts"), "utf8"), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText;
+  const file = join(work, "workloads-ts.mjs");
+  writeFileSync(file, js);
+  return file;
+}
+
+/** @typedef {{ memory(): number }} Heap */
+/** @typedef {{ module: Workloads, heap: Heap | null, size: Record<string, number> | null }} Version */
+
+const names = aa ? ["s0", "s0 again"] : ["s0", "s0 again", ...options.slice(1), "typescript"];
+/** @type {Record<string, Version>} */
+const versions = {};
+for (const k of names) {
+  if (k === "typescript") {
+    versions[k] = {
+      module: /** @type {Workloads} */ (await load(transpile())),
+      heap: null,
+      size: null,
+    };
+    continue;
+  }
+  // "s0 again" is s0 built a second time, in a folder of its own.
+  const b = build(
+    "bench/strings/workloads.peras",
+    k === "s0 again" ? "s0" : k,
+    k.replace(" ", "-"),
+  );
+  const m = /** @type {Workloads & { __perasHeap: Heap }} */ (await load(b.js));
+  versions[k] = { module: m, heap: m.__perasHeap, size: b.size };
+}
+
+const commit = spawnSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], {
+  encoding: "utf8",
+}).stdout.trim();
+const rustc = spawnSync("rustc", ["--version"], { encoding: "utf8" }).stdout.trim();
+/** @type {Record<string, unknown>} */
+const results = {
+  decision: "0065",
+  commit,
+  machine: `${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores`,
+  node: process.version,
+  rust: rustc,
+  build: "perasc build --allocator tlsf (release compiler)",
+  rounds,
+  warmup: "two calls a version each round",
+  versions: names,
+  programs: {},
+};
+const md = [
+  `Machine: ${String(results.machine)}; Node ${process.version}; ${rustc}; commit \`${commit}\`; ${String(rounds)} rounds, the order alternating, two calls of warm-up a version each round.`,
+  "",
+];
+const chosen = Object.keys(workloads).filter((p) => only.length === 0 || only.includes(p));
+let mismatch = false;
+for (const name of chosen) {
+  const make = workloads[name]?.();
+  if (make === undefined) continue;
+  /** @type {Record<string, () => string>} */
+  const calls = Object.fromEntries(
+    names.map((k) => [k, make(/** @type {Version} */ (versions[k]).module)]),
+  );
+  // 1. The same result, twice, as s0's, before any time is taken.
+  const want = calls.s0?.();
+  for (const k of names) {
+    const a = calls[k]?.();
+    const b = calls[k]?.();
+    if (a !== want || b !== want) {
+      console.error(`${name}, ${k}: ${String(a)}, then ${String(b)}; s0 ${String(want)}`);
+      mismatch = true;
+    }
+  }
+  if (mismatch) continue;
+  console.log(`${name}: every version gives s0's result twice.`);
+  // 2. The time; under --check, one round at a hundredth of the sizes,
+  // through every line that makes the tables (finding M060).
+  const runs = aa ? 3 : 1;
+  /** @type {Record<string, unknown>[]} */
+  const series = [];
+  for (let run = 0; run < runs; run++) {
+    /** @type {Record<string, number[]>} */
+    const times = Object.fromEntries(names.map((k) => [k, []]));
+    /** @type {Record<string, number>} */
+    const cpu = Object.fromEntries(names.map((k) => [k, 0]));
+    /** @type {Record<string, number>} */
+    const wall = Object.fromEntries(names.map((k) => [k, 0]));
+    for (let round = 0; round < rounds; round++) {
+      const turn = round % 2 === 0 ? names : [...names].reverse();
+      for (const k of turn) {
+        const call = calls[k];
+        if (call === undefined) continue;
+        call();
+        call();
+        const c0 = process.cpuUsage();
+        const t0 = performance.now();
+        call();
+        const t = performance.now() - t0;
+        const c = process.cpuUsage(c0);
+        times[k]?.push(t);
+        cpu[k] = (cpu[k] ?? 0) + (c.user + c.system) / 1000;
+        wall[k] = (wall[k] ?? 0) + t;
+      }
+      process.stdout.write(
+        `\r${name}, run ${String(run + 1)} of ${String(runs)}: round ${String(round + 1)} of ${String(rounds)}`,
+      );
+    }
+    process.stdout.write("\n");
+    /** @type {Record<string, unknown>} */
+    const row = {};
+    md.push(`### ${name}${runs > 1 ? `, A/A run ${String(run + 1)}` : ""}`, "");
+    md.push(
+      "| Version | ms, median | / s0, median (95 % interval) | / TypeScript, median (95 % interval) | CPU / wall | Memory at the end | .wasm (gzip) | Glue (gzip) |",
+      "| --- | --: | --- | --- | --: | --: | --: | --: |",
+    );
+    for (const k of names) {
+      const r = bootstrapMedian(ratios(times[k] ?? [], times.s0 ?? []));
+      const t = times.typescript ? bootstrapMedian(ratios(times[k] ?? [], times.typescript)) : null;
+      const v = versions[k];
+      const memory = v?.heap?.memory() ?? null;
+      row[k] = {
+        times: times[k],
+        median: median(times[k] ?? []),
+        toS0: r,
+        toTypeScript: t,
+        cpuOverWall: (cpu[k] ?? 0) / (wall[k] ?? 1),
+        memory,
+        size: v?.size ?? null,
+      };
+      const iv = (/** @type {{ median: number, low: number, high: number }} */ x) =>
+        `${x.median.toFixed(3)} (${x.low.toFixed(3)} to ${x.high.toFixed(3)})`;
+      md.push(
+        `| ${k} | ${median(times[k] ?? []).toFixed(2)} | ${iv(r)} | ${t ? iv(t) : "–"} | ${((cpu[k] ?? 0) / (wall[k] ?? 1)).toFixed(2)} | ${memory === null ? "–" : `${String(memory / 1024)} KiB`} | ${v?.size ? `${String(v.size.wasm)} (${String(v.size.wasmGzip)})` : "–"} | ${v?.size ? `${String(v.size.glue)} (${String(v.size.glueGzip)})` : "–"} |`,
+      );
+    }
+    md.push("");
+    series.push(row);
+  }
+  if (aa) {
+    const halves = series.map(
+      (s) =>
+        /** @type {{ toS0: { halfWidth: number } } | undefined} */ (s["s0 again"])?.toS0
+          .halfWidth ?? Number.NaN,
+    );
+    md.push(
+      `Smallest detectable effect for ${name} at ${String(rounds)} rounds: ${Math.max(...halves).toFixed(4)}, the largest half-width of three A/A runs.`,
+      "",
+    );
+    console.log(`${name}: A/A half-widths ${halves.map((h) => h.toFixed(4)).join(", ")}`);
+  }
+  /** @type {Record<string, unknown>} */ (results.programs)[name] = series;
+}
+if (mismatch) {
+  console.error("decision 0065: a version does not give s0's result");
+  process.exit(1);
+}
+if (!check) {
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, aa ? "aa.json" : "results.json"), `${JSON.stringify(results)}\n`);
+  writeFileSync(
+    join(out, aa ? "AA.md" : "RESULTS.md"),
+    `# Strings across the wall${aa ? ": the noise first" : ""}\n\nGenerated by \`node scripts/bench-strings.mjs${aa ? " --aa" : ""}\`, for [decision 0065](../../../docs/en/decisions/0065-strings-across-the-wall.md); every round's raw time is in [${aa ? "aa.json" : "results.json"}](${aa ? "aa.json" : "results.json"}).\n\n${md.join("\n")}`,
+  );
+}
+console.log(md.join("\n"));

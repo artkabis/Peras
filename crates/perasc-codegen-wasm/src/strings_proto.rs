@@ -1,13 +1,15 @@
 //! Decision 0065's prototypes: how the glue gives a string to a module.
-//! `PERAS_PROTO_STRINGS` chooses them (`a1`, `a2`, `a3`, `s1`, `s2`, `s3`), for
-//! the measure only; under `s0`, today's glue, nothing here changes a byte.
+//! `PERAS_PROTO_STRINGS` chooses them (`a1`, `a2`, `a3`, `s1`, `s2`, `s3`,
+//! `s3b`), for the measure only; under `s0`, today's glue, nothing here
+//! changes a byte.
 //!
 //! - views (`a1`, `s1`, `s2`, `s3`): one `Uint8Array` and one `DataView` of
 //!   the memory, made again only when its buffer is not the same;
 //! - area (`a2`, `s2`, `s3`): a string given to a parameter that only borrows
 //!   it is written into a block kept for that parameter's place;
 //! - loops (`a3`, `s3`): the characters written one by one while they are
-//!   ASCII, `encodeInto` from the first that is not.
+//!   ASCII, `encodeInto` from the first that is not; under `s3b`, only for a
+//!   string of at most [`BOUND`] units.
 //!
 //! The way back stays `TextDecoder`: on the profile of finding F318 it was
 //! faster than a loop at every length registered (decision 0065, departures).
@@ -17,21 +19,44 @@
 pub(crate) struct Crossing {
     pub views: bool,
     pub area: bool,
-    pub loops: bool,
+    pub writer: Writer,
 }
+
+/// How a string is written into the module's memory.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub(crate) enum Writer {
+    /// `encodeInto`, as today.
+    #[default]
+    Encode,
+    /// A loop while the characters are ASCII (`a3`, `s3`).
+    Loop,
+    /// The loop for a string of at most [`BOUND`] UTF-16 units, `encodeInto`
+    /// beyond (`s3b`).
+    LoopBounded,
+}
+
+/// s3b's bound, read on the profile before any measure: the largest length
+/// tried where the loop took at most 0.90 of `encodeInto`'s time (decision
+/// 0065, departures: 0.87 at 24 units, 0.98 at 32).
+pub(crate) const BOUND: usize = 24;
 
 impl Crossing {
     /// The parts the option of `PERAS_PROTO_STRINGS` names.
     pub(crate) fn from_option(option: &str) -> Self {
-        let (views, area, loops) = match option {
-            "a1" | "s1" => (true, false, false),
-            "a2" => (false, true, false),
-            "a3" => (false, false, true),
-            "s2" => (true, true, false),
-            "s3" => (true, true, true),
-            _ => (false, false, false),
+        let (views, area, writer) = match option {
+            "a1" | "s1" => (true, false, Writer::Encode),
+            "a2" => (false, true, Writer::Encode),
+            "a3" => (false, false, Writer::Loop),
+            "s2" => (true, true, Writer::Encode),
+            "s3" => (true, true, Writer::Loop),
+            "s3b" => (true, true, Writer::LoopBounded),
+            _ => (false, false, Writer::Encode),
         };
-        Self { views, area, loops }
+        Self {
+            views,
+            area,
+            writer,
+        }
     }
 
     /// The parts of the build in progress, from `PERAS_PROTO_STRINGS`: `s0`
@@ -41,7 +66,7 @@ impl Crossing {
     }
 
     const fn today(self) -> bool {
-        !self.views && !self.area && !self.loops
+        !self.views && !self.area && matches!(self.writer, Writer::Encode)
     }
 }
 
@@ -89,13 +114,33 @@ fn views(kept: bool) -> &'static str {
 
 /// `$room`, the bytes first reserved for a string of `n` UTF-16 units, and
 /// `$strInto`, the string written into a buffer that has that room.
-fn writer(loops: bool) -> &'static str {
-    if loops {
-        "// Decision 0065: one byte a character while they are ASCII, written\n\
+fn writer(way: Writer) -> String {
+    let choice = match way {
+        Writer::LoopBounded => format!(
+            "// Decision 0065, s3b: the loop for a string of at most {BOUND} units,\n\
+             // encodeInto beyond, where the loop was slower on the profile.\n\
+             const $room = (n) => (n <= {BOUND} ? n : n + (n >>> 3));\n\
+             const $strInto = (h, text) => (text.length <= {BOUND} ? $strLoop(h, text) : $strEncode(h, text));\n"
+        ),
+        Writer::Loop => "const $room = (n) => n;\nconst $strInto = $strLoop;\n".to_owned(),
+        Writer::Encode => {
+            "const $room = (n) => n + (n >>> 3);\nconst $strInto = $strEncode;\n".to_owned()
+        }
+    };
+    let mut js = String::new();
+    if way != Writer::Encode {
+        js.push_str(LOOP);
+    }
+    js.push_str(ENCODE);
+    js.push_str(&choice);
+    js
+}
+
+/// The string written by a loop while its characters are ASCII.
+const LOOP: &str = "// Decision 0065: one byte a character while they are ASCII, written\n\
          // by a loop; from the first that is not, encodeInto with room for 3\n\
-         // bytes a character left.\n\
-         const $room = (n) => n;\n\
-         const $strInto = (h, text) => {\n  \
+         // bytes a character left. The buffer has room for one byte a unit.\n\
+         const $strLoop = (h, text) => {\n  \
          const n = text.length;\n  \
          let v = $dv();\n  \
          const u8 = $u8();\n  \
@@ -115,13 +160,12 @@ fn writer(loops: bool) -> &'static str {
          const { written } = $encoder.encodeInto(text.slice(i), $u8().subarray(from, from + room));\n  \
          v.setUint32(h, i + written, true);\n  \
          return h;\n\
-         };\n"
-    } else {
-        "// Room for one byte per character and an eighth more first, enough\n\
-         // for English or French in one block; then, if needed, for 3 bytes\n\
-         // per character left.\n\
-         const $room = (n) => n + (n >>> 3);\n\
-         const $strInto = (h, text) => {\n  \
+         };\n";
+
+/// Today's way: room for one byte per character and an eighth more first,
+/// enough for English or French in one block; then, if needed, for 3 bytes
+/// per character left.
+const ENCODE: &str = "const $strEncode = (h, text) => {\n  \
          let room = $room(text.length);\n  \
          let rest = text;\n  \
          let done = 0;\n  \
@@ -136,9 +180,7 @@ fn writer(loops: bool) -> &'static str {
          room = rest.length * 3;\n    \
          $runtime.buf_reserve(h, room, 1, 0);\n  \
          }\n\
-         };\n"
-    }
-}
+         };\n";
 
 /// `$toStr` and `$bytesStr` over the views, and, with an area, `$lendStr`,
 /// `$endStr` and `$freeAreas`.
@@ -240,7 +282,7 @@ pub(crate) fn helpers(helpers: &str, crossing: Crossing) -> String {
     let mut js = String::with_capacity(helpers.len() + 4096);
     js.push_str(&helpers[..start]);
     js.push_str(views(crossing.views));
-    js.push_str(writer(crossing.loops));
+    js.push_str(&writer(crossing.writer));
     js.push_str(&to_str(crossing.area));
     if crossing.views {
         js.push_str(READ_STR);
@@ -319,16 +361,18 @@ pub(crate) fn heap_counts(crossing: Crossing) -> (&'static str, &'static str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Crossing, number_slots};
+    use super::{Crossing, Writer, number_slots};
 
     #[test]
     fn options_name_their_parts() {
         assert_eq!(Crossing::from_option("s0"), Crossing::default());
         assert_eq!(Crossing::from_option("anything"), Crossing::default());
         let s3 = Crossing::from_option("s3");
-        assert!(s3.views && s3.area && s3.loops);
+        assert!(s3.views && s3.area && s3.writer == Writer::Loop);
+        let s3b = Crossing::from_option("s3b");
+        assert!(s3b.views && s3b.area && s3b.writer == Writer::LoopBounded);
         let a2 = Crossing::from_option("a2");
-        assert!(!a2.views && a2.area && !a2.loops);
+        assert!(!a2.views && a2.area && a2.writer == Writer::Encode);
     }
 
     #[test]
