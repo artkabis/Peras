@@ -34,4 +34,5 @@ The rules are in `CLAUDE.md`: only a measure that meets decision 0054's lines G1
 - **Format, lint and commit before a measure**, so that the run is at a known commit; a run started on code that changes afterwards is stopped and run again (M002).
 - **Nothing that uses the processor during a measure**: no build, no test. Write, read, plan. And nothing written in the repository while the checks run: they would check a tree that is no commit; write in the scratchpad (M032).
 - **A build that reuses a cache must prove it rebuilt what changed.** Old sources extracted with their commit dates look older than the cache and are not recompiled; extract them dated now, or give each its own target (M009).
+- **Two instances of the same module do not time alike in one process** (M061): in decision 0065's A/A in blocks, the one loaded second was 2 to 3 % faster on two programs, a bias 21 whole rounds hid in their noise; an A/A control that leaves out 1 in every run is a bias, not noise, and no option is timed until the loading gives each version the same place.
 - **A flawed run is kept with its flaw**, archived, and its correction listed as a departure from the protocol.
