@@ -10,12 +10,14 @@
 // and to TypeScript taken round by round, its median and 95 % interval by
 // scripts/stats.mjs.
 //
-// Usage: node scripts/bench-strings.mjs [--check] [--aa] [--rounds N] [--blocks B] [--only x1-ascii,…]
+// Usage: node scripts/bench-strings.mjs [--check] [--aa] [--rounds N] [--blocks B] [--mirror] [--only x1-ascii,…]
 //        --check: every step at small sizes, one round, nothing written;
 //        --aa: s0 against itself, three runs, the noise first (aa.json, AA.md);
 //        otherwise every option, the floors aside (results.json, RESULTS.md),
 //        in bench/strings/crossing; --blocks B times N × B rounds of a B-th of
-//        each workload, written beside as aa-bB.json, results-bB.json.
+//        each workload, written beside as aa-bB.json, results-bB.json;
+//        --mirror loads each version twice, in order and in reverse, and
+//        times either in turn (-m in the names written).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -45,6 +47,10 @@ const rounds = check ? 1 : Number(arg("--rounds", "21"));
 // the two calls of a pair are close in time and the rounds many (decision
 // 0065's departure of 2026-12-07); under --check, two, to reach the path.
 const blocks = check ? 2 : Number(arg("--blocks", "1"));
+// Each version loaded twice, in the order of the versions and then in the
+// reverse, the rounds timing either instance in turn, so that every version
+// has the same place on average (finding M061); under --check, too.
+const mirror = check || args.includes("--mirror");
 const only = arg("--only", "").split(",").filter(Boolean);
 const options = ["s0", "a1", "a2", "a3", "s1", "s2", "s3", "s3b"];
 rmSync(work, { recursive: true, force: true });
@@ -89,10 +95,10 @@ function build(source, option, as = option) {
   };
 }
 
-/** @param {string} file @returns {Promise<unknown>} */
-async function load(file) {
+/** @param {string} file @param {string} [query] @returns {Promise<unknown>} */
+async function load(file, query = "") {
   /** @type {unknown} */
-  const loaded = await import(pathToFileURL(file).href);
+  const loaded = await import(`${pathToFileURL(file).href}${query}`);
   return loaded;
 }
 
@@ -405,18 +411,17 @@ function transpile() {
 }
 
 /** @typedef {{ memory(): number }} Heap */
-/** @typedef {{ module: Workloads, heap: Heap | null, size: Record<string, number> | null }} Version */
+/** @typedef {{ modules: Workloads[], heap: Heap | null, size: Record<string, number> | null }} Version */
 
 const names = aa ? ["s0", "s0 again"] : ["s0", "s0 again", ...options.slice(1), "typescript"];
 /** @type {Record<string, Version>} */
 const versions = {};
+/** @type {Record<string, string>} */
+const files = {};
 for (const k of names) {
   if (k === "typescript") {
-    versions[k] = {
-      module: /** @type {Workloads} */ (await load(transpile())),
-      heap: null,
-      size: null,
-    };
+    files[k] = transpile();
+    versions[k] = { modules: [], heap: null, size: null };
     continue;
   }
   // "s0 again" is s0 built a second time, in a folder of its own.
@@ -425,8 +430,20 @@ for (const k of names) {
     k === "s0 again" ? "s0" : k,
     k.replace(" ", "-"),
   );
-  const m = /** @type {Workloads & { __perasHeap: Heap }} */ (await load(b.js));
-  versions[k] = { module: m, heap: m.__perasHeap, size: b.size };
+  files[k] = b.js;
+  versions[k] = { modules: [], heap: null, size: b.size };
+}
+// The instances, loaded in the versions' order, then, under --mirror, again
+// in the reverse; a query makes the second import a module of its own.
+for (const [copy, order] of (mirror ? [names, [...names].reverse()] : [names]).entries()) {
+  for (const k of order) {
+    const v = /** @type {Version} */ (versions[k]);
+    const m = /** @type {Workloads & { __perasHeap?: Heap }} */ (
+      await load(files[k] ?? "", copy === 0 ? "" : "?copy=1")
+    );
+    v.modules.push(m);
+    if (copy === 0) v.heap = m.__perasHeap ?? null;
+  }
 }
 
 const commit = spawnSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], {
@@ -443,6 +460,7 @@ const results = {
   build: "perasc build --allocator tlsf (release compiler)",
   rounds,
   blocks,
+  mirror,
   warmup: "two calls a version each round",
   versions: names,
   programs: {},
@@ -456,25 +474,30 @@ let mismatch = false;
 for (const name of chosen) {
   const make = workloads[name]?.();
   if (make === undefined) continue;
-  /** @type {Record<string, (part: number) => string>} */
+  /** @type {Record<string, ((part: number) => string)[]>} */
   const calls = Object.fromEntries(
-    names.map((k) => [k, make(/** @type {Version} */ (versions[k]).module)]),
+    names.map((k) => [k, (versions[k]?.modules ?? []).map((m) => make(m))]),
   );
-  /** Every part's digest, in order. @param {string} k */
-  const whole = (k) => {
-    const call = calls[k];
+  /** Every part's digest, in order. @param {string} k @param {number} copy */
+  const whole = (k, copy) => {
+    const call = calls[k]?.[copy];
     return call === undefined
       ? undefined
       : Array.from({ length: blocks }, (_, p) => call(p)).join(" ");
   };
-  // 1. The same result, twice, as s0's, before any time is taken.
-  const want = whole("s0");
+  // 1. The same result, twice, as s0's, before any time is taken, by every
+  // instance.
+  const want = whole("s0", 0);
   for (const k of names) {
-    const a = whole(k);
-    const b = whole(k);
-    if (a !== want || b !== want) {
-      console.error(`${name}, ${k}: ${String(a)}, then ${String(b)}; s0 ${String(want)}`);
-      mismatch = true;
+    for (let copy = 0; copy < (mirror ? 2 : 1); copy++) {
+      const a = whole(k, copy);
+      const b = whole(k, copy);
+      if (a !== want || b !== want) {
+        console.error(
+          `${name}, ${k} (${String(copy)}): ${String(a)}, then ${String(b)}; s0 ${String(want)}`,
+        );
+        mismatch = true;
+      }
     }
   }
   if (mismatch) continue;
@@ -493,10 +516,14 @@ for (const name of chosen) {
     const wall = Object.fromEntries(names.map((k) => [k, 0]));
     const samples = rounds * blocks;
     for (let round = 0; round < samples; round++) {
+      // Under --mirror, each part four rounds in a row: both orders, both
+      // instances, so that neither the order nor the instance goes with a
+      // part; otherwise the order alternates and the parts follow each other.
       const turn = round % 2 === 0 ? names : [...names].reverse();
-      const part = round % blocks;
+      const copy = mirror ? Math.floor(round / 2) % 2 : 0;
+      const part = mirror ? Math.floor(round / 4) % blocks : round % blocks;
       for (const k of turn) {
-        const call = calls[k];
+        const call = calls[k]?.[copy];
         if (call === undefined) continue;
         call(part);
         call(part);
@@ -567,9 +594,9 @@ if (mismatch) {
 }
 if (!check) {
   mkdirSync(out, { recursive: true });
-  const tag = blocks > 1 ? `-b${String(blocks)}` : "";
+  const tag = `${blocks > 1 ? `-b${String(blocks)}` : ""}${mirror ? "-m" : ""}`;
   const json = `${aa ? "aa" : "results"}${tag}.json`;
-  const flags = `${aa ? " --aa" : ""}${blocks > 1 ? ` --blocks ${String(blocks)}` : ""}`;
+  const flags = `${aa ? " --aa" : ""}${blocks > 1 ? ` --blocks ${String(blocks)}` : ""}${mirror ? " --mirror" : ""}`;
   writeFileSync(join(out, json), `${JSON.stringify(results)}\n`);
   writeFileSync(
     join(out, `${aa ? "AA" : "RESULTS"}${tag}.md`),
