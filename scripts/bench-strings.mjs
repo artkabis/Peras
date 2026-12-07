@@ -10,11 +10,12 @@
 // and to TypeScript taken round by round, its median and 95 % interval by
 // scripts/stats.mjs.
 //
-// Usage: node scripts/bench-strings.mjs [--check] [--aa] [--rounds N] [--only x1-ascii,…]
+// Usage: node scripts/bench-strings.mjs [--check] [--aa] [--rounds N] [--blocks B] [--only x1-ascii,…]
 //        --check: every step at small sizes, one round, nothing written;
 //        --aa: s0 against itself, three runs, the noise first (aa.json, AA.md);
 //        otherwise every option, the floors aside (results.json, RESULTS.md),
-//        in bench/strings/crossing.
+//        in bench/strings/crossing; --blocks B times N × B rounds of a B-th of
+//        each workload, written beside as aa-bB.json, results-bB.json.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -40,6 +41,10 @@ const arg = (name, fallback) => {
   return i >= 0 ? (args[i + 1] ?? fallback) : fallback;
 };
 const rounds = check ? 1 : Number(arg("--rounds", "21"));
+// Each workload cut into this many parts, a round timing one part, so that
+// the two calls of a pair are close in time and the rounds many (decision
+// 0065's departure of 2026-12-07); under --check, two, to reach the path.
+const blocks = check ? 2 : Number(arg("--blocks", "1"));
 const only = arg("--only", "").split(",").filter(Boolean);
 const options = ["s0", "a1", "a2", "a3", "s1", "s2", "s3", "s3b"];
 rmSync(work, { recursive: true, force: true });
@@ -303,35 +308,45 @@ const sha = (text) => createHash("sha256").update(text).digest("hex").slice(0, 1
  */
 
 /**
- * Each workload, its texts made once, a call that does its work and gives a
- * digest of every result, so that two versions that differ in one result
- * give two digests.
- * @type {Record<string, () => (m: Workloads) => () => string>}
+ * Each workload, its texts made once, a call that does one part of its work
+ * and gives a digest of every result of that part, so that two versions
+ * that differ in one result give two digests.
+ * @type {Record<string, () => (m: Workloads) => (part: number) => string>}
  */
 const workloads = {};
 const scale = check ? 100 : 1;
+/** The bounds of a part of n. @param {number} n @param {number} part */
+const span = (n, part) => [Math.floor((n * part) / blocks), Math.floor((n * (part + 1)) / blocks)];
+/** @template T @param {T[]} xs @param {number} part */
+const share = (xs, part) => {
+  const [a, b] = span(xs.length, part);
+  return xs.slice(a, b);
+};
 for (const kind of /** @type {const} */ (["ascii", "fr"])) {
   workloads[`x1-${kind}`] = () => {
-    const ks = keys(kind, 1_000_000 / scale);
-    return (m) => () => {
+    const all = keys(kind, 1_000_000 / scale);
+    const parts = Array.from({ length: blocks }, (_, p) => share(all, p));
+    return (m) => (part) => {
       let h = 0;
-      for (const k of ks) h = (Math.imul(h, 31) + m.route(k)) | 0;
+      for (const k of parts[part] ?? []) h = (Math.imul(h, 31) + m.route(k)) | 0;
       return String(h);
     };
   };
   workloads[`x2-${kind}`] = () => {
-    const ls = lines(kind, 200_000 / scale);
-    return (m) => () => {
+    const all = lines(kind, 200_000 / scale);
+    const parts = Array.from({ length: blocks }, (_, p) => share(all, p));
+    return (m) => (part) => {
       let total = 0;
-      for (const l of ls) total += m.parse(l);
+      for (const l of parts[part] ?? []) total += m.parse(l);
       return String(total);
     };
   };
   workloads[`x3-${kind}`] = () => {
     const n = 1_000_000 / scale;
-    return (m) => () => {
+    return (m) => (part) => {
       let h = 0;
-      for (let i = 0; i < n; i++) {
+      const [from, to] = span(n, part);
+      for (let i = from ?? 0; i < (to ?? 0); i++) {
         const s = kind === "ascii" ? m.label(i) : m.labelFr(i);
         h = (Math.imul(h, 31) + s.length * 65536 + s.charCodeAt(s.length - 1)) | 0;
       }
@@ -341,10 +356,11 @@ for (const kind of /** @type {const} */ (["ascii", "fr"])) {
   workloads[`x4-${kind}`] = () => {
     const text = paragraph(kind);
     const n = 10_000 / scale;
-    return (m) => () => {
+    return (m) => (part) => {
       let total = 0;
       let last = "";
-      for (let i = 0; i < n; i++) {
+      const [from, to] = span(n, part);
+      for (let i = from ?? 0; i < (to ?? 0); i++) {
         last = m.shout(text);
         total += last.length;
       }
@@ -355,16 +371,17 @@ for (const kind of /** @type {const} */ (["ascii", "fr"])) {
   // joined by "\n" in the call, as a user joins them today.
   /**
    * @param {(m: Workloads, batch: string[]) => number} way
-   * @returns {() => (m: Workloads) => () => string}
+   * @returns {() => (m: Workloads) => (part: number) => string}
    */
   const batched = (way) => () => {
     const ks = keys(kind, 1_000_000 / scale);
     /** @type {string[][]} */
     const batches = [];
     for (let i = 0; i < ks.length; i += 1000) batches.push(ks.slice(i, i + 1000));
-    return (m) => () => {
+    const parts = Array.from({ length: blocks }, (_, p) => share(batches, p));
+    return (m) => (part) => {
       let total = 0;
-      for (const b of batches) total += way(m, b);
+      for (const b of parts[part] ?? []) total += way(m, b);
       return String(total);
     };
   };
@@ -425,12 +442,13 @@ const results = {
   rust: rustc,
   build: "perasc build --allocator tlsf (release compiler)",
   rounds,
+  blocks,
   warmup: "two calls a version each round",
   versions: names,
   programs: {},
 };
 const md = [
-  `Machine: ${String(results.machine)}; Node ${process.version}; ${rustc}; commit \`${commit}\`; ${String(rounds)} rounds, the order alternating, two calls of warm-up a version each round.`,
+  `Machine: ${String(results.machine)}; Node ${process.version}; ${rustc}; commit \`${commit}\`; ${String(rounds * blocks)} rounds${blocks > 1 ? `, each 1/${String(blocks)} of the workload (${String(rounds)} × ${String(blocks)} blocks)` : ""}, the order alternating, two calls of warm-up a version each round.`,
   "",
 ];
 const chosen = Object.keys(workloads).filter((p) => only.length === 0 || only.includes(p));
@@ -438,15 +456,22 @@ let mismatch = false;
 for (const name of chosen) {
   const make = workloads[name]?.();
   if (make === undefined) continue;
-  /** @type {Record<string, () => string>} */
+  /** @type {Record<string, (part: number) => string>} */
   const calls = Object.fromEntries(
     names.map((k) => [k, make(/** @type {Version} */ (versions[k]).module)]),
   );
+  /** Every part's digest, in order. @param {string} k */
+  const whole = (k) => {
+    const call = calls[k];
+    return call === undefined
+      ? undefined
+      : Array.from({ length: blocks }, (_, p) => call(p)).join(" ");
+  };
   // 1. The same result, twice, as s0's, before any time is taken.
-  const want = calls.s0?.();
+  const want = whole("s0");
   for (const k of names) {
-    const a = calls[k]?.();
-    const b = calls[k]?.();
+    const a = whole(k);
+    const b = whole(k);
     if (a !== want || b !== want) {
       console.error(`${name}, ${k}: ${String(a)}, then ${String(b)}; s0 ${String(want)}`);
       mismatch = true;
@@ -466,16 +491,18 @@ for (const name of chosen) {
     const cpu = Object.fromEntries(names.map((k) => [k, 0]));
     /** @type {Record<string, number>} */
     const wall = Object.fromEntries(names.map((k) => [k, 0]));
-    for (let round = 0; round < rounds; round++) {
+    const samples = rounds * blocks;
+    for (let round = 0; round < samples; round++) {
       const turn = round % 2 === 0 ? names : [...names].reverse();
+      const part = round % blocks;
       for (const k of turn) {
         const call = calls[k];
         if (call === undefined) continue;
-        call();
-        call();
+        call(part);
+        call(part);
         const c0 = process.cpuUsage();
         const t0 = performance.now();
-        call();
+        call(part);
         const t = performance.now() - t0;
         const c = process.cpuUsage(c0);
         times[k]?.push(t);
@@ -483,10 +510,13 @@ for (const name of chosen) {
         wall[k] = (wall[k] ?? 0) + t;
       }
       process.stdout.write(
-        `\r${name}, run ${String(run + 1)} of ${String(runs)}: round ${String(round + 1)} of ${String(rounds)}`,
+        `\r${name}, run ${String(run + 1)} of ${String(runs)}: round ${String(round + 1)} of ${String(samples)}`,
       );
     }
     process.stdout.write("\n");
+    const shortest = Math.min(...names.map((k) => median(times[k] ?? [])));
+    if (!check && shortest < 2)
+      console.warn(`${name}: a block of ${shortest.toFixed(2)} ms, under the floor of 2 ms`);
     /** @type {Record<string, unknown>} */
     const row = {};
     md.push(`### ${name}${runs > 1 ? `, A/A run ${String(run + 1)}` : ""}`, "");
@@ -524,7 +554,7 @@ for (const name of chosen) {
           .halfWidth ?? Number.NaN,
     );
     md.push(
-      `Smallest detectable effect for ${name} at ${String(rounds)} rounds: ${Math.max(...halves).toFixed(4)}, the largest half-width of three A/A runs.`,
+      `Smallest detectable effect for ${name} at ${String(rounds * blocks)} rounds: ${Math.max(...halves).toFixed(4)}, the largest half-width of three A/A runs.`,
       "",
     );
     console.log(`${name}: A/A half-widths ${halves.map((h) => h.toFixed(4)).join(", ")}`);
@@ -537,10 +567,13 @@ if (mismatch) {
 }
 if (!check) {
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, aa ? "aa.json" : "results.json"), `${JSON.stringify(results)}\n`);
+  const tag = blocks > 1 ? `-b${String(blocks)}` : "";
+  const json = `${aa ? "aa" : "results"}${tag}.json`;
+  const flags = `${aa ? " --aa" : ""}${blocks > 1 ? ` --blocks ${String(blocks)}` : ""}`;
+  writeFileSync(join(out, json), `${JSON.stringify(results)}\n`);
   writeFileSync(
-    join(out, aa ? "AA.md" : "RESULTS.md"),
-    `# Strings across the wall${aa ? ": the noise first" : ""}\n\nGenerated by \`node scripts/bench-strings.mjs${aa ? " --aa" : ""}\`, for [decision 0065](../../../docs/en/decisions/0065-strings-across-the-wall.md); every round's raw time is in [${aa ? "aa.json" : "results.json"}](${aa ? "aa.json" : "results.json"}).\n\n${md.join("\n")}`,
+    join(out, `${aa ? "AA" : "RESULTS"}${tag}.md`),
+    `# Strings across the wall${aa ? ": the noise first" : ""}\n\nGenerated by \`node scripts/bench-strings.mjs${flags}\`, for [decision 0065](../../../docs/en/decisions/0065-strings-across-the-wall.md); every round's raw time is in [${json}](${json}).\n\n${md.join("\n")}`,
   );
 }
 console.log(md.join("\n"));
