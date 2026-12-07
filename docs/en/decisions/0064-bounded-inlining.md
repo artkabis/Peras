@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0064-bounded-inlining.md](../../fr/decisions/0064-bounded-inlining.md)._
 
-_Status: protocol registered on 2026-12-07, before any prototype and any measure, as the rule of the project asks. It answers finding F230, with F222 beside it: decision 0051 kept no option on P2 and A3, but measured the garden faster under its bounded options in both its runs, which its criteria did not judge. Asked by the owner on 2026-12-07. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-07, before any prototype and any measure, as the rule of the project asks; prototypes built on 2026-12-07, nothing measured yet. It answers finding F230, with F222 beside it: decision 0051 kept no option on P2 and A3, but measured the garden faster under its bounded options in both its runs, which its criteria did not judge. Asked by the owner on 2026-12-07. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -67,3 +67,23 @@ An interval that straddles a threshold gives "not shown", never a pass (finding 
 - **A module's growth is weighed by its time only where a benchmark times it**: under n1 and n2, a module that grows and that no script times fails the option by the rule above; n3 exists so that an option can pass without timing every module.
 - **V8's own heuristics may change** with its versions: a gain measured on Node 24 is shown for that version, and the engine's version is written in the results.
 - This decision measures the calls alone; the invariants of F222, `tri` of the row computed at each pixel, are left to the loop-invariant pass as it is.
+
+## Record
+
+### Departures from the protocol, before any measure (2026-12-07)
+
+- **The leaves and their sizes, read under each option before any time is taken** (finding M003), by `PERAS_PROTO_INLINE_TRACE`: the garden's `unit` 7 nodes, `mix` 8, `clamp` 14, `byte` 25 (`hash`, 46, is no leaf); the pond's `unit` 7, `tri` 10, `byte` 22; P2's `word` 14, `byteAt` 22, `setPixel` 35, `channel` 36; A3's the same and `Scene.random` 17; the ledger has none. Any bound from 25 to 45 selects the same leaves on the garden and the pond; on P2 and A3, a bound under 36 would leave `channel` and `setPixel`. The bound stays 40, as registered.
+- **n3 keeps no leaf on the garden nor on the pond.** Each leaf tried alone makes the module larger once inlined at every call: the garden's 6,166 bytes become 6,302 (`mix`) to 6,417 (`byte`), the pond's 14,652 become 14,878 (`byte`) to 15,253 (`tri`). Under n3 their modules are n0's, their ratio 1.000 by finding M037, and n3 cannot meet the criterion of speed; it is still built and timed with the others, and its bytes read on every module. On P2 and A3 it keeps `byteAt`, which no loop calls and whose removal leaves the module the same size.
+- **"Removed" is a stub**: a leaf nothing names any more keeps its index, so that no other function is renumbered, and its body becomes one `return` of zeros, a few bytes; n3 weighs those bytes with the rest.
+- **The ledger has no leaf**: its module is the same under every option, its ratio 1.000 (finding M037); it is timed all the same, as registered.
+- **The floors are written**, [`bench/inline/garden-floor.peras`](../../../bench/inline/garden-floor.peras) and [`bench/inline/pond-floor.peras`](../../../bench/inline/pond-floor.peras), generated from the programs by replacing each call with the leaf's body at every call, as n2 does, each argument of `tri` in a local of its own; `node scripts/bench-inline.mjs --check` finds every version, the floors and TypeScript included, giving n0's result twice.
+
+### The prototypes (2026-12-07)
+
+Behind `PERAS_PROTO_INLINE` (`perasc_check::proto_inline`), n0 by default, in `crates/perasc-ir/src/leaves.rs`, decision 0051's pass taken back from git at `bd7dab1`: n1 is its c1, n2 its c2, and c1u and c2u are gone. n3 is `inline_leaves_sized`, which the driver calls before `optimize` with the size of the module the direct backend writes (`crates/perasc-driver/src/lib.rs`); `optimize` alone does nothing under n3, so the Rust backend and the tests that call `optimize` see n0 there. `PERAS_PROTO_INLINE_TRACE` prints the leaves, their sizes and each trial of n3, to read them before any measure.
+
+Correctness: the suites of `perasc-ir` and `perasc-driver` pass under n0, n1, n2 and n3; the three tests decision 0051 left with its options are back (`leaves_inlined_keep_every_result_and_every_trap`, `a_leaf_copied_in_a_loop_reads_its_variables_as_zero_again`, `a_leaf_whose_targets_are_its_arguments_reads_them_before_it_writes_them`), and one is new, `leaves_kept_by_size_keep_every_result_and_every_trap`, which runs n3 with a size that never grows, every leaf kept and stubbed, and with one that grows at each trial, nothing kept, every result and every trap the program's. `values_that_could_change_stay_in_their_loop` checks n0's shape and now lets n1 and n2 inline `g`, as decision 0051 found they should. The differential test runs n3 with a size that never grows, the most it can do, before `optimize`; it passes with `PERAS_DIFFERENTIAL_SEEDS=2000` under n1, n2 and n3.
+
+Mutations (finding M015), each caught: every argument put in its parameter's place, under n2, fails the differential test and two of the optimizer's tests; a leaf stubbed while a call still names it, under n3, fails the differential test; a leaf kept though the module grows, under n3, fails `leaves_kept_by_size_keep_every_result_and_every_trap`, which the differential test cannot see, as it reads no size.
+
+The measure is made by [`scripts/bench-inline.mjs`](../../../scripts/bench-inline.mjs), committed before any time is taken; its `--check` runs in the CI.

@@ -474,6 +474,9 @@ fn optimized_programs_compute_what_they_did_as_written() {
         let written = perasc_driver::compile_ir(&source)
             .unwrap_or_else(|e| unreachable!("seed {seed} does not compile: {e:?}\n{source}"));
         let mut optimized = written.clone();
+        // Decision 0064's n3, a size that never grows: every leaf is kept,
+        // inlined at every call and stubbed, the most the option can do.
+        perasc_ir::inline_leaves_sized(&mut optimized, &|_| 0);
         perasc_ir::optimize(&mut optimized);
         assert!(
             perasc_ir::verify(&optimized).is_ok(),
