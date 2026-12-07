@@ -26,6 +26,6 @@ A phase is done when it has items and each one is done: a list item struck throu
 
 ## Consequences
 
-- `perasc --version` prints `perasc 0.3.0`. The version is written in no module: every module stays as it was.
+- `perasc --version` prints `perasc 0.3.0`. The version is written in no module: every module stays as it was. `check-regression` against `c130682`, the commit before decisions 0060 to 0063: 333 modules compared, none changed; the compiler's time 0.991 of before (0.933 to 1.071, median of 11 rounds); its size 5,048,392 → 5,048,192 bytes (−200).
 - The examples and the website keep their own versions: they are programs that use Peras, not Peras.
 - The changelog's entry for 0.3.0 holds everything since 0.0.1; no version between them is invented.
