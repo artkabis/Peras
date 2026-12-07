@@ -36,6 +36,7 @@ Ask before reading; each answers in a few lines what a page would take thousands
 
 - `node scripts/decisions.mjs <words>`: each decision's title and status, its verdict; `--body` searches their text.
 - `node scripts/findings.mjs <words>`: the open findings (`--all` for every one), the traps and bugs already met.
+- `node scripts/ideas.mjs <words>`: the owner's ideas still alive, open, waiting for the owner or planned (`--all` for every one).
 - `node scripts/map.mjs`: each crate, package and script, its role and its largest files.
 - `agents/today.md`: what a Peras program can rely on today.
 
@@ -47,8 +48,9 @@ The traps already fallen into are kept in skills of this repository (`.claude/sk
 - `peras-decision`: before registering a protocol or landing a decision, and before saying a step of a plan is done.
 - `peras-measure`: before any protocol, benchmark, A/B, prototype, floor, figure or verdict.
 - `peras-compiler`: before changing a crate, adding an operation or a type, or claiming what Peras can do.
+- `peras-ideas`: when the owner proposes or asks about something Peras does not do yet, when a conversation reaches such an idea, and before answering "what next". **An idea is written in `docs/en/ideas.md` and its translation the turn it is said** (the owner, 2026-12-07): a conversation's context is summarized and loses it otherwise.
 
-A session starts prepared by `.claude/hooks/session-start.sh`: the owner as git author, Node and Chromium on every command, the JavaScript dependencies installed when a manifest changed.
+A session starts prepared by `.claude/hooks/session-start.sh`: the owner as git author, Node and Chromium on every command, the JavaScript dependencies installed when a manifest changed, and one line, at each start and after each summary of the context, that counts the ideas still alive.
 
 ## Bugs
 

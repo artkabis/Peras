@@ -5,6 +5,8 @@
 # later command, and the JavaScript dependencies, installed only when a file
 # that decides them has changed. It installs nothing else: pnpm keeps its
 # minimumReleaseAge, and the compiler is built by the checks that need it.
+# What it prints on standard output joins the session's context, so it prints
+# one line only: the ideas still alive, after a summary as at a start.
 set -euo pipefail
 
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
@@ -32,7 +34,10 @@ fi
 hashes=node_modules/.session-start.sha256
 if ! sha256sum --check --status "$hashes" 2>/dev/null; then
   rm -f "$hashes"
-  pnpm install --frozen-lockfile
+  pnpm install --frozen-lockfile >&2
   sha256sum .claude/hooks/session-start.sh pnpm-lock.yaml pnpm-workspace.yaml package.json \
     packages/*/package.json examples/*/package.json website/package.json > "$hashes"
 fi
+
+alive=$(node scripts/ideas.mjs 2>/dev/null | tail -n 1 || true)
+echo "Peras: ${alive:-the ideas could not be read} Ask them with node scripts/ideas.mjs <words>; write a new idea in docs/en/ideas.md and docs/fr/ideas.md the turn it is said (skill peras-ideas)."
