@@ -9,7 +9,7 @@ The owner, 2026-12-07: the ideas of a long conversation were lost when its conte
 
 ## What is an idea
 
-Anything Peras does not do yet that the owner proposes or a conversation reaches: a test or a benchmark to run, a part of the language to grow, a tool, a question for the owner to settle, a step offered and not yet answered. A bug, a slowness or an error of method is a finding (`docs/en/findings.md`), not an idea. Something about money, funding or a person stays out of this public repository: ask the owner where it goes.
+Anything Peras does not do yet that the owner proposes or a conversation reaches: a test or a benchmark to run, a part of the language to grow, a tool, a question for the owner to settle, a step offered and not yet answered. A bug, a slowness or an error of method is a finding (`docs/en/findings.md`), not an idea. Something about money, funding or a person stays out of this public repository: ask the owner where it goes. `node scripts/ideas.mjs --check` fails on a word of money in either page (the owner, 2026-12-07).
 
 ## The procedure
 

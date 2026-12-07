@@ -4,7 +4,9 @@
 // sentence, then their state; --all every one; words narrow to the ideas whose
 // text holds each of them, letter case aside. With --check it reads both
 // languages and fails when an id repeats, a state opens with no known word, or
-// the two pages disagree on an idea's id or state (run by `pnpm run check`).
+// the two pages disagree on an idea's id or state (run by `pnpm run check`),
+// or when either page speaks of money: funding stays out of this public
+// repository (the owner, 2026-12-07), so the words below fail the check.
 // The owner, 2026-12-07: ideas said in a conversation must not be lost when its
 // context is summarized. No dependencies: runs on a bare Node install.
 //
@@ -79,6 +81,29 @@ const alive = (i, lang) => {
   );
 };
 
+// Words of money, in English and French. Generic on purpose: naming a programme
+// here would itself write it into the public repository.
+const money = [
+  /\bfund(s|ed|ing|raising)?\b/i,
+  /\bgrants?\b/i,
+  /\bsubsid/i,
+  /\bsponsor/i,
+  /\binvest(or|ors|ment|ments)\b/i,
+  /\bdonations?\b/i,
+  /\btax credits?\b/i,
+  /\bmoney\b/i,
+  /\bfinanc/i,
+  /\bsubvention/i,
+  /\bbourses?\b/i,
+  /\bcrédits? d.impôt/i,
+  /\bmécén|\bmécène/i,
+  /\bfonds\b/i,
+  /\bargent\b/i,
+  /\binvestisseur/i,
+  /\blevée de fonds/i,
+  /[€$£]\s?\d|\d\s?(k|M)?\s?[€$£]|\b\d+\s?(k|M)?(EUR|USD)\b/,
+];
+
 if (check) {
   const en = read("en");
   const frIdeas = read("fr");
@@ -94,6 +119,17 @@ if (check) {
       if (kind(i, lang) === undefined)
         problems.push(`${lang}: ${i.id}'s state opens with no known word`);
     }
+  }
+  for (const lang of /** @type {const} */ (["en", "fr"])) {
+    const page = readFileSync(join(import.meta.dirname, "..", "docs", lang, "ideas.md"), "utf8");
+    page.split("\n").forEach((line, n) => {
+      const hit = money.find((re) => re.test(line));
+      if (hit !== undefined) {
+        problems.push(
+          `${lang}: line ${String(n + 1)} speaks of money (${String(hit)}): funding stays out of this public repository; ask the owner where it goes`,
+        );
+      }
+    });
   }
   const ids = (/** @type {Idea[]} */ l) => l.map((i) => i.id).join(" ");
   if (ids(en) !== ids(frIdeas))
