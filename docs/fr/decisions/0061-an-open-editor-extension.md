@@ -41,9 +41,10 @@ Parmi les options qui tiennent B1 à B3, celle qui change le moins le compilateu
 
 **Tester la coloration**
 
-- P1a : un script de ce dépôt, sans dépendance, la grammaire écrite dans les expressions régulières communes à Oniguruma et à JavaScript, comparée au lexer de `perasc`. Ne change rien au compilateur.
+- P1a : un script de ce dépôt, sans dépendance, la grammaire (celle du site, `website/src/peras.tmLanguage.json`, comme départ) écrite dans les expressions régulières communes à Oniguruma et à JavaScript, comparée au lexer de `perasc`. Ne change rien au compilateur.
 - P1b : la grammaire vérifiée dans un VS Code téléchargé par la CI. Aucune dépendance dans le dépôt ; un job plus lourd et lié au réseau (F107).
-- Non construite : le moteur TextMate de VS Code comme dépendance de développement : il demande Oniguruma, du C compilé en WebAssembly, contre la règle d’aucun autre langage que Rust.
+- P1c : la même grammaire lue par `shiki`, déjà dépendance de développement du site, avec son moteur écrit en JavaScript (`shiki/engine/javascript`), qui ne demande pas Oniguruma.
+- Corrigé le 2026-12-07 ([constat M057](../findings.md)) : ce point disait que le moteur TextMate de VS Code ne serait pas construit, parce qu’il demande Oniguruma, du C compilé en WebAssembly. Le site colore chaque page depuis le 2026-11-06 avec `shiki`, qui charge Oniguruma par défaut, et avec une grammaire de Peras, `website/src/peras.tmLanguage.json`, dont partent P1a et P1c. Si ce défaut tient sous la règle d’aucun autre langage que Rust revient au propriétaire.
 
 **Dire pourquoi une boucle n’est pas vectorisée** (lu : le `plan` de `simd.rs` refuse par `return None` à une douzaine d’endroits, sans garder de raison, et tourne à la génération du code, que `perasc serve` ne lance pas)
 

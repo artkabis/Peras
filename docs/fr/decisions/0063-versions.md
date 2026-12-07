@@ -26,6 +26,6 @@ Une phase est faite quand elle a des éléments et que chacun est fait : un él�
 
 ## Conséquences
 
-- `perasc --version` affiche `perasc 0.3.0`. La version n’est écrite dans aucun module : chaque module reste tel qu’il était.
+- `perasc --version` affiche `perasc 0.3.0`. La version n’est écrite dans aucun module : chaque module reste tel qu’il était. `check-regression` contre `c130682`, le commit d’avant les décisions 0060 à 0063 : 333 modules comparés, aucun changé ; le temps du compilateur 0,991 fois celui d’avant (0,933 à 1,071, médiane de 11 tours) ; sa taille 5 048 392 → 5 048 192 octets (−200).
 - Les exemples et le site gardent leurs propres versions : ce sont des programmes qui utilisent Peras, pas Peras.
 - L’entrée 0.3.0 du journal des modifications contient tout depuis la 0.0.1 ; aucune version entre les deux n’est inventée.

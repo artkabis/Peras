@@ -41,9 +41,10 @@ Among the options that hold B1 to B3, the one that changes the compiler least is
 
 **Testing the highlighting**
 
-- P1a: a script of this repository, no dependency, the grammar written in the regular expressions common to Oniguruma and JavaScript, compared with `perasc`'s lexer. Changes nothing in the compiler.
+- P1a: a script of this repository, no dependency, the grammar (the site's, `website/src/peras.tmLanguage.json`, as its start) written in the regular expressions common to Oniguruma and JavaScript, compared with `perasc`'s lexer. Changes nothing in the compiler.
 - P1b: the grammar checked in a VS Code downloaded by the CI. No dependency in the repository; a heavier and network-bound job (F107).
-- Not built: VS Code's TextMate engine as a development dependency: it needs Oniguruma, C compiled to WebAssembly, against the rule of no other language than Rust.
+- P1c: the same grammar read by `shiki`, already a development dependency of the site, with its engine written in JavaScript (`shiki/engine/javascript`), which needs no Oniguruma.
+- Corrected on 2026-12-07 ([finding M057](../findings.md)): this point said that VS Code's TextMate engine would not be built, for needing Oniguruma, C compiled to WebAssembly. The site has highlighted every page since 2026-11-06 with `shiki`, which loads Oniguruma by default, and with a grammar of Peras, `website/src/peras.tmLanguage.json`, which P1a and P1c start from. Whether that default stands under the rule of no other language than Rust is the owner's.
 
 **Saying why a loop is not vectorized** (read: `simd.rs`'s `plan` refuses by `return None` at about a dozen places, with no reason kept, and runs in code generation, which `perasc serve` does not run)
 
