@@ -9,6 +9,7 @@ The rules are in `CLAUDE.md`: only a measure that meets decision 0054's lines G1
 
 - **Read the code before a design says what the compiler does**: a step planned on a cost not read (M019), a decision that claimed a pass that does not exist (M020).
 - **Register the protocol before any measure**, and test its definitions against a first version before registering: two rules that disagree are found by code, not by reading (M003).
+- **Read a finding's cause in its own workloads before work starts from it** (M059): F220 said its strings were given by JavaScript at each call, and none of its workloads gives the module a string.
 - **A value that could not be measured makes a verdict undetermined**, never a hypothesis that holds (M001).
 - **Check every competitor against the rules of the project** before naming it in a protocol (M004).
 - **Search the repository for a competitor before saying it cannot be measured** (M049): `package.json`, the lockfile, `scripts/` and `bench/`; decision 0053 called AssemblyScript citable only, while `scripts/bench-browser.mjs` had measured it since 2026-11-10. The same holds for any thing said not to exist (M057): decision 0061 put aside a TextMate engine the site already used, and a grammar was said not to exist that the site had had for a month.
