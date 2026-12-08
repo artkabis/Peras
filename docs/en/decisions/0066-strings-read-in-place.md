@@ -1,0 +1,86 @@
+# 0066: Strings read where they are, by the engine's builtins
+
+_French translation: [../../fr/decisions/0066-strings-read-in-place.md](../../fr/decisions/0066-strings-read-in-place.md)._
+
+_Status: protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers idea I024, the owner's, and follows decision 0065, which concludes with s3b and gives this decision s4, whose floor passed there on short strings and failed on long ASCII text. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+
+## Context
+
+What is known, read before writing this (findings M019, M049, M058):
+
+- **Decision 0065's floor of s4** ([`bench/strings/s4-floor.wat`](../../../bench/strings/s4-floor.wat), Node 24, a Xeon at 2.30 GHz, 24 × 10 blocks in mirror), over s0, ASCII and accented: X1 0.205 and 0.087, X2 0.419 and 0.346, X3 0.162 and 0.134, X5 one by one 0.282 and 0.202; X4 1.818 and 0.585; X5 joined 1.255 and 0.972. s3b, the option 0065 concludes with, gives X1 0.646 and 0.612, X2 0.851 and 0.817, X3 0.851 and 0.863.
+- **Where the floor loses, read in its text**: X4's `shout` already copies the string once, by `intoCharCodeArray`, into an array of UTF-16 units of WebAssembly's GC, walks it and makes a string again by `fromCharCodeArray`; on 4 KiB of ASCII that copy and that string cost more than s0's `encodeInto` into the module's memory and `TextDecoder`. X5 joined calls `charCodeAt` at each of 4 KiB of units to count its UTF-8 bytes. On short strings the crossing dominates, and the builtins remove it; on long ones the work per unit dominates, and the engine's copy of UTF-8 bytes wins.
+- **The compiler knows no `externref` today**: no file of `crates/` names it (read on 2026-12-08). A Peras `String` is UTF-8 bytes in the module's memory, and `s.length` counts bytes; under s4 a length is a walk over UTF-16 units.
+- **An `externref` cannot be stored in linear memory**: a string kept in an `Array<String>`, a `Map` or a field lives in the module's memory, so a string kept is copied in under every option here; X5 as an array crosses by a copy under all of them.
+- **The builtins** are in Chrome from 130, so in Node 24 and in the Chromium of this container (158), and in Safari from 26.2; Firefox's state was not confirmed on 2026-12-07 (decision 0065's sources). An engine without them cannot run a module that imports `wasm:js-string` but by a JavaScript polyfill, whose every call crosses the wall.
+- **WebKit is not installed in this container**, which does not run `playwright install`: this decision runs in Node and Chromium, and says what it cannot show of Safari.
+
+## What a user has without it (finding M053)
+
+s3b, once decision 0065 lands: every option is read against it. And TypeScript, where a string costs nothing to pass, the owner's aim. The units the user meets are nanoseconds a call and milliseconds a workload, given beside every ratio.
+
+## The options
+
+- **h0, s3b.** The reference, what 0065 lands.
+- **h1, s4 alone**: a borrowed `String` parameter received as the JavaScript string (`externref`), every operation through `wasm:js-string`; a walk over a whole string through `charCodeAt` or one array of UTF-16 units. Its floor is 0065's, measured again here.
+- **h2, s4 with a copy for long walks**: one representation, the JavaScript string; the operations that do not walk a string (`==`, `+`, a slice, a character at an index) through the builtins; an operation that walks a whole string (a loop over its characters, `split`, `toUpperCase`, `parseI32`, its length in UTF-8 bytes) reads its units through `charCodeAt` when it has at most _B_ of them, and beyond, copies it once into the module's memory as UTF-8 bytes, s3b's way, through a helper of the glue the module imports, then walks the bytes; a long string given back is read by `TextDecoder`, as s3b. Only the walks are compiled twice, the bound tested inside the module.
+- **h3, two representations chosen at the crossing** (idea I024 as the owner put it): the glue gives a string of at most _B_ units as the JavaScript string and a longer one copied as s3b does; every function that takes a string is compiled for both, the glue choosing one at each call.
+- **_B_** is chosen among 64, 128, 256, 512, 1,024, 2,048 and 4,096 units on a profile of X6 below, h1 against h0, before any option is timed, and written here as a departure (finding M003): the longest length whose ratio stays under 0.90, as 0065 chose s3b's bound.
+- **The engines without the builtins**: under h1 to h3 the glue checks that the engine has them (`WebAssembly.validate` of a module that imports one, with `builtins`), and loads h0's module when it does not; the bytes of both are counted, and that way is measured by refusing the builtins on purpose.
+- **Not built, said now**: strings kept as `externref` in a table of the module, so that an `Array<String>` or a `Map` holds them without a copy (a change of how the module keeps every string, beyond this decision); the module's strings held as UTF-16 (decision 0020); a JavaScript polyfill of `wasm:js-string` as the way for an engine without them (each unit read would cross the wall, X4's 4 KiB four thousand times).
+
+## The floors first (finding M041)
+
+Each option is first a module written by hand, with the layout and the work the compiler would produce, measured in the options' rounds (finding M048), its source kept in `bench/strings/`:
+
+- **h1**: `s4-floor.wat` as it is.
+- **h2**: `s4-floor.wat` with a memory and an imported helper that writes a string into it as UTF-8 (`encodeInto`) and one that reads bytes back (`TextDecoder`); `shout`, `parse`, `one` and `joined` take the copy beyond _B_ units.
+- **h3**: a glue written by hand over h0's build and h1's floor, choosing one at each call by the string's length; its bytes are the sum of both.
+
+An option whose floor fails the criteria below is not built, the floor its measure. The prototype of an option kept is built in the compiler (`PERAS_PROTO_STRINGS`) and measured under the same criteria before it lands.
+
+## The programs
+
+Decision 0065's, `bench/strings/workloads.peras` and `workloads.ts`, the fourteen programs of X1 to X5 in ASCII and accented text, and one new:
+
+- **X6, the length of a walk**: `shout(text)` and `joined(text)` over texts of 16, 64, 256, 1,024, 4,096 and 16,384 bytes, ASCII and accented, 4 MiB of text given in all at each length; where the bound must fall is read there.
+
+The guarded programs, which no option may make slower: 0065's, the garden, the pond, the stream and Mnemosyne, and every module of the repository by `check-regression`.
+
+## What is measured, registered now
+
+By `scripts/bench-strings.mjs` at a named commit, which writes its results with the commit, the machine, the versions of Node, Chromium and Rust, the options and every round's raw time, beside a table (decision 0054, C1); its `--check` runs every line the measure runs, at a hundredth of the sizes (finding M060).
+
+1. **Correctness**: every version gives h0's result twice, on every program, both texts and both instances; a prototype also keeps 0065's edges.
+2. **The noise, first**: three A/A runs, h0 against itself, 24 × 10 blocks in mirror (decision 0065's schedule); the largest half-width at most 0.025 on every program, a bias counted as 0065 counts it (finding M061); the margin of a program, its half-width and its bias, or its in-run control's distance to 1 if larger.
+3. **Speed**: in Node, in one process, h0, h0 again, h1, h2, h3 and the TypeScript, the order alternating, both instances, two calls of warm-up; the ratio to h0 and to TypeScript taken round by round, its median and 95 % interval by `scripts/stats.mjs`. Again in Chromium (G10); WebKit where it can run, which is not this container.
+4. **CPU load**: `process.cpuUsage` over wall time, in Node.
+5. **Memory and bytes**: memory at the end of each program; the `.wasm` and the glue, raw and gzipped, under each option, h0's module counted where an option ships it for the engines without the builtins.
+6. **The engines without the builtins**: each option kept, its builtins refused on purpose, gives h0's results and h0's time.
+7. **The compiler**, for a prototype: its time by `check-regression` (median ratio at most 1.05) and its size, the bytes `externref` and the walks compiled twice bring.
+8. **Ease**: no option changes what a user writes; the lines and notions a prototype adds to the compiler are counted.
+
+## The criteria, registered now
+
+An option is kept when all of these hold:
+
+- every result is h0's, on every program, text and edge;
+- X1, X2 or X3 takes at most 0.90 of h0's time, the whole 95 % interval under, widened by the program's margin;
+- no program of X1 to X6, and no guarded program, takes more than 1.02 of h0's time, the upper end of the interval at most 1.02 after its margin;
+- memory at most 1.10 times h0's or one page of 64 KiB more (finding M037);
+- the bytes shipped grow by at most what the option measures and records, given raw and gzipped;
+- on an engine without the builtins, h0's results and h0's time, within the same bound of 1.02;
+- for a prototype, the compiler no slower than 1.05.
+
+An interval that straddles a threshold gives "not shown", never a pass (finding M001). Of the options kept, the one that ships fewest bytes, unless another takes at most 0.95 of its time on X1, X2 or X3, its interval under. Against TypeScript, each version's ratio on every program, and the verdict says where Peras reaches it.
+
+## What this cannot show, said now
+
+- **A floor bounds a gain**: it does not show that the compiler can reach it; a prototype is measured before anything lands.
+- **Strings kept in the module's memory** (an `Array<String>`, a `Map`, a field) are copied under every option; this decision speeds the crossing of a string read and let go, not one kept.
+- **Safari and Firefox are not run**: the builtins' speed there, and h3's choice at each call, are not shown; the verdict says so.
+- **V8 decides most of it**: the builtins, `encodeInto` and `TextDecoder` are the engine's; a gain is shown for the versions written in the results.
+
+## Record
+
+Nothing measured yet.

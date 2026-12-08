@@ -221,7 +221,7 @@ export function workloads({ scale, blocks, digest }) {
 }
 
 /**
- * One program: every version's instances checked to give s0's result twice,
+ * One program: every version's instances checked to give the first's result twice,
  * then timed. Under mirror, each part four rounds in a row: both orders,
  * both instances, so that neither the order nor the instance goes with a
  * part; otherwise the order alternates and the parts follow each other. Two
@@ -254,7 +254,7 @@ export function runProgram({
       ? undefined
       : Array.from({ length: blocks }, (_, p) => call(p)).join(" ");
   };
-  const want = whole("s0", 0);
+  const want = whole(names[0] ?? "", 0);
   /** @type {string[]} */
   const mismatch = [];
   for (const k of names) {
@@ -263,7 +263,7 @@ export function runProgram({
       const b = whole(k, copy);
       if (a !== want || b !== want)
         mismatch.push(
-          `${name}, ${k} (${String(copy)}): ${String(a)}, then ${String(b)}; s0 ${String(want)}`,
+          `${name}, ${k} (${String(copy)}): ${String(a)}, then ${String(b)}; ${String(names[0])} ${String(want)}`,
         );
     }
   }

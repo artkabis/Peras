@@ -1,26 +1,28 @@
-// Decision 0065's measure: strings across the wall between JavaScript and
-// WebAssembly. Step 1 of its protocol, before any time is taken: the edges of
-// a string given to a module and given back (bench/strings/edges.peras),
-// under every option, each giving s0's results, with no block left but those
-// of the calls that stop (finding F319), and a slot lent twice giving a block
-// of its own. Step 2: the workloads X1 to X5 (bench/strings/workloads.peras
-// and workloads.ts), in ASCII and in accented text, each version checked to
-// give s0's result twice, then timed in one process, the order alternating
-// round by round, two calls of warm-up a version each round; the ratio to s0
-// and to TypeScript taken round by round, its median and 95 % interval by
-// scripts/stats.mjs.
+// Decision 0065's measure, the glue s3b since it landed, and the reference
+// of decision 0066: strings across the wall between JavaScript and
+// WebAssembly. Step 1, before any time is taken: the edges of a string given
+// to a module and given back (bench/strings/edges.peras), each giving the
+// results of the glue before 0065 (bench/strings/edges-s0.json), with no
+// block left but those of the calls that stop (finding F319), and a slot
+// lent twice giving a block of its own. Step 2: the workloads X1 to X5
+// (bench/strings/workloads.peras and workloads.ts, scripts/strings-runner.mjs),
+// in ASCII and in accented text, each version checked to give the
+// reference's result twice, then timed in one process, the order alternating
+// round by round, two calls of warm-up a version each round; the ratio to
+// the reference and to TypeScript taken round by round, its median and 95 %
+// interval by scripts/stats.mjs.
 //
 // Usage: node scripts/bench-strings.mjs [--check] [--aa] [--rounds N] [--blocks B] [--mirror] [--only x1-ascii,…]
 //        --check: every step at small sizes, one round, nothing written;
-//        --aa: s0 against itself, three runs, the noise first (aa.json, AA.md);
-//        otherwise every option, the floors aside (results.json, RESULTS.md),
-//        in bench/strings/crossing; --blocks B times N × B rounds of a B-th of
-//        each workload, written beside as aa-bB.json, results-bB.json;
-//        --mirror loads each version twice, in order and in reverse, and
-//        times either in turn (-m in the names written);
-//        --browser chromium times the workloads in Chromium instead of Node,
-//        the same code (scripts/strings-runner.mjs) in a page, -chromium in
-//        the names written; --versions s0,s1,… times those versions alone.
+//        --aa: the reference against itself, three runs, the noise first
+//        (aa.json, AA.md); otherwise the reference, s4's floor and the
+//        TypeScript (results.json, RESULTS.md), in bench/strings/crossing;
+//        --blocks B times N × B rounds of a B-th of each workload, written
+//        beside as aa-bB.json, results-bB.json; --mirror loads each version
+//        twice, in order and in reverse, and times either in turn (-m in the
+//        names written); --browser chromium times the workloads in Chromium
+//        instead of Node, the same code in a page, -chromium in the names
+//        written; --versions "s3b again,typescript" times those alone.
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
@@ -62,25 +64,28 @@ const only = arg("--only", "").split(",").filter(Boolean);
 const browser = arg("--browser", "") || null;
 if (browser !== null && browser !== "chromium") throw new Error("--browser: chromium only");
 const kept = arg("--versions", "").split(",").filter(Boolean);
-const options = ["s0", "a1", "a2", "a3", "s1", "s2", "s3", "s3b"];
+// The glue the compiler writes, s3b since decision 0065 landed; its
+// options measured and not chosen left the compiler, their figures kept in
+// the decision and in bench/strings/crossing.
+const REF = "s3b";
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 
 /**
  * A Peras module built under an option, its glue opened so that the edges
  * can lend a slot twice: the lending functions exported, when it has them.
- * @param {string} source @param {string} option @param {string} [as] its folder
+ * @param {string} source @param {string} as its folder
  */
-function build(source, option, as = option) {
+function build(source, as) {
   const name = (source.split("/").pop() ?? "").replace(/\.peras$/, "");
   const dir = join(work, `${name}-${as}`);
   const r = spawnSync(
     perasc,
     ["build", join(root, source), "--allocator", "tlsf", "--out", dir, "--color", "never"],
-    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_STRINGS: option } },
+    { encoding: "utf8" },
   );
   if (r.error !== undefined) throw r.error;
-  if (r.status !== 0) throw new Error(`${option}: ${r.stdout}${r.stderr}`);
+  if (r.status !== 0) throw new Error(`${as}: ${r.stdout}${r.stderr}`);
   const glue = readFileSync(join(dir, `${name}.js`), "utf8");
   const wasm = readFileSync(join(dir, `${name}.wasm`));
   // The module's memory, read by the measure only, as bench-inline.mjs reads it.
@@ -88,7 +93,7 @@ function build(source, option, as = option) {
     "export const __perasHeap = {",
     "export const __perasHeap = {\n  memory: () => $runtime.memory.buffer.byteLength,",
   );
-  if (measured === glue) throw new Error(`${option}: no __perasHeap in the glue`);
+  if (measured === glue) throw new Error(`${as}: no __perasHeap in the glue`);
   const opened = join(dir, `${name}.open.mjs`);
   writeFileSync(
     opened,
@@ -184,26 +189,26 @@ function edges(m) {
   return { results, left: m.__perasHeap.live() - live - stops, lent };
 }
 
-const reference = edges(
-  /** @type {Edges} */ (await load(build("bench/strings/edges.peras", "s0").js)),
+// The edges' results under the glue before decision 0065 (s0), written once
+// by its prototype compiler: the glue keeps every one of them.
+const referenceJson = /** @type {unknown} */ (
+  JSON.parse(readFileSync(join(root, "bench/strings/edges-s0.json"), "utf8"))
 );
-let failed = false;
-for (const option of options) {
-  const m = /** @type {Edges} */ (await load(build("bench/strings/edges.peras", option).js));
+const reference = /** @type {unknown[]} */ (referenceJson);
+{
+  const m = /** @type {Edges} */ (await load(build("bench/strings/edges.peras", REF).js));
   const r = edges(m);
-  const same = JSON.stringify(r.results) === JSON.stringify(reference.results);
-  const area = m.$open !== null;
-  const ok = same && r.left === 0 && (!area || r.lent === "a block of its own");
-  if (!ok) failed = true;
+  const same = JSON.stringify(r.results) === JSON.stringify(reference);
+  const ok = same && r.left === 0 && r.lent === "a block of its own";
   console.log(
-    `${option}: ${same ? "s0's results" : "results NOT s0's"} (${String(r.results.length)}), ${String(r.left)} block(s) left beyond the calls that stop, ${r.lent}`,
+    `${REF}: ${same ? "s0's results" : "results NOT s0's"} (${String(r.results.length)}), ${String(r.left)} block(s) left beyond the calls that stop, ${r.lent}`,
   );
+  if (!ok) {
+    console.error("decision 0065: the glue does not keep every edge");
+    process.exit(1);
+  }
 }
-if (failed) {
-  console.error("decision 0065: an option does not keep every edge");
-  process.exit(1);
-}
-console.log("decision 0065, step 1: every option keeps every edge.");
+console.log("decision 0065, step 1: the glue keeps every edge.");
 
 // Step 2: the workloads (scripts/strings-runner.mjs, the same in Node and in
 // Chromium).
@@ -226,8 +231,8 @@ function transpile() {
 /** @typedef {{ modules: Workloads[], heap: Heap | null, size: Record<string, number> | null }} Version */
 
 const everyVersion = (
-  aa ? ["s0", "s0 again"] : ["s0", "s0 again", ...options.slice(1), "s4 floor", "typescript"]
-).filter((k) => kept.length === 0 || k === "s0" || kept.includes(k));
+  aa ? [REF, `${REF} again`] : [REF, `${REF} again`, "s4 floor", "typescript"]
+).filter((k) => kept.length === 0 || k === REF || kept.includes(k));
 
 /**
  * s4's floor (bench/strings/s4-floor.wat), assembled by the workspace's own
@@ -289,12 +294,8 @@ for (const k of everyVersion) {
     versions[k] = { modules: [], heap: null, size: f.size };
     continue;
   }
-  // "s0 again" is s0 built a second time, in a folder of its own.
-  const b = build(
-    "bench/strings/workloads.peras",
-    k === "s0 again" ? "s0" : k,
-    k.replace(" ", "-"),
-  );
+  // The reference "again" is it built a second time, in a folder of its own.
+  const b = build("bench/strings/workloads.peras", k.replace(" ", "-"));
   files[k] = b.js;
   versions[k] = { modules: [], heap: null, size: b.size };
 }
@@ -460,7 +461,7 @@ for (const name of chosen) {
         : await inPage.page.evaluate(([k, fn]) => bench().has(k, fn), [k, fn]);
     if (has) names.push(k);
   }
-  // 1. The same result, twice, as s0's, before any time is taken, by every
+  // 1. The same result, twice, as the reference's, before any time is taken, by every
   // instance; 2. the time. Under --check, one round at a hundredth of the
   // sizes, through every line that makes the tables (finding M060).
   const runs = aa ? 3 : 1;
@@ -492,7 +493,7 @@ for (const name of chosen) {
     mismatch = true;
     continue;
   }
-  console.log(`${name}: every version gives s0's result twice.`);
+  console.log(`${name}: every version gives ${REF}'s result twice.`);
   /** @type {Record<string, unknown>[]} */
   const series = [];
   for (const [run, { times, cpu, wall }] of got.series.entries()) {
@@ -503,11 +504,11 @@ for (const name of chosen) {
     const row = {};
     md.push(`### ${name}${runs > 1 ? `, A/A run ${String(run + 1)}` : ""}`, "");
     md.push(
-      "| Version | ms, median | / s0, median (95 % interval) | / TypeScript, median (95 % interval) | CPU / wall | Memory at the end | .wasm (gzip) | Glue (gzip) |",
+      `| Version | ms, median | / ${REF}, median (95 % interval) | / TypeScript, median (95 % interval) | CPU / wall | Memory at the end | .wasm (gzip) | Glue (gzip) |`,
       "| --- | --: | --- | --- | --: | --: | --: | --: |",
     );
     for (const k of names) {
-      const r = bootstrapMedian(ratios(times[k] ?? [], times.s0 ?? []));
+      const r = bootstrapMedian(ratios(times[k] ?? [], times[REF] ?? []));
       const t = times.typescript ? bootstrapMedian(ratios(times[k] ?? [], times.typescript)) : null;
       const v = versions[k];
       const memory =
@@ -518,7 +519,7 @@ for (const name of chosen) {
       row[k] = {
         times: times[k],
         median: median(times[k] ?? []),
-        toS0: r,
+        toReference: r,
         toTypeScript: t,
         cpuOverWall: load,
         memory,
@@ -536,9 +537,14 @@ for (const name of chosen) {
   if (aa) {
     const controls = series.map(
       (s) =>
-        /** @type {{ toS0: { median: number, low: number, high: number, halfWidth: number } } | undefined} */ (
-          s["s0 again"]
-        )?.toS0 ?? { median: Number.NaN, low: Number.NaN, high: Number.NaN, halfWidth: Number.NaN },
+        /** @type {{ toReference: { median: number, low: number, high: number, halfWidth: number } } | undefined} */ (
+          s[`${REF} again`]
+        )?.toReference ?? {
+          median: Number.NaN,
+          low: Number.NaN,
+          high: Number.NaN,
+          halfWidth: Number.NaN,
+        },
     );
     const halves = controls.map((c) => c.halfWidth);
     // A bias (finding M061): when every run's control leaves out 1, the
@@ -564,7 +570,7 @@ for (const name of chosen) {
 }
 await inPage?.close();
 if (mismatch) {
-  console.error("decision 0065: a version does not give s0's result");
+  console.error(`decision 0065: a version does not give ${REF}'s result`);
   process.exit(1);
 }
 if (!check) {
