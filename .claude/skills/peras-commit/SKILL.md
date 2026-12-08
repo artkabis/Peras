@@ -13,6 +13,7 @@ The rules are in `CLAUDE.md` (commits, the owner as author, no force push); this
 2. Choose the lane:
    - Markdown alone (no code, script, `.peras` or configuration): `bash scripts/checks-docs.sh`, which exits 3 if anything else changed;
    - GitHub workflows alone (`.github/workflows/*.yml`, nothing else): `bash scripts/checks-ci.sh`, which exits 3 if anything else changed (the owner, 2026-12-07: a workflow is not Peras, half an hour of checks for it revisits code that did not change);
+   - GitHub's language attributes alone (`linguist-*` in a `.gitattributes`, Markdown beside them or not): `bash scripts/checks-attrs.sh`, which exits 3 if anything else changed or a `.gitattributes` sets an attribute git acts on, such as `text`, `eol` or `filter` (the owner, 2026-12-08: git ignores `linguist-*`, and the full checks for a line GitHub's language bar alone reads revisit code that did not change);
    - anything else: `bash scripts/checks.sh`, plus the `--check` of each benchmark touched.
 3. Run it into a log, never behind a pipe, and nothing written in the repository while it runs:
    `bash scripts/checks.sh > "$LOG" 2>&1; echo "exit $?" >> "$LOG"` (the log in the scratchpad; run it in the background and wait for its end).
