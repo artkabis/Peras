@@ -135,7 +135,7 @@ const digest = (data) =>
     )
     .digest("hex");
 
-/** @typedef {{ release(): void, view(): ArrayBufferView }} Buffer */
+/** @typedef {{ release(): void, view(): ArrayBufferView, length: number }} Buffer */
 /**
  * @typedef {{
  *   __perasHeap: { array(kind: string, n: number): Buffer },
@@ -184,6 +184,28 @@ const programs = {
           m.render(px, depth, light, w, h, n, 600);
           const r = digest(px.view());
           for (const b of [px, depth, light]) b.release();
+          return r;
+        },
+      ];
+    },
+  },
+  // The pond's three arrays alone, made, zeroed and released, with no
+  // render: the only code of the pond the glue of decision 0065 changes;
+  // four times a part, so that a part lasts over 2 ms.
+  "pond-arrays": {
+    source: "bench/lanterns/pond.peras",
+    call: (m) => {
+      const [w, h] = check ? [256, 192] : [1024, 768];
+      return [
+        () => {
+          let r = "";
+          for (let i = 0; i < 4; i++) {
+            const px = m.__perasHeap.array("i32", w * h);
+            const depth = m.__perasHeap.array("f64", w * h);
+            const light = m.__perasHeap.array("f64", 3 * w * h);
+            r += `${String(px.length)},${String(depth.length)},${String(light.length)};`;
+            for (const b of [px, depth, light]) b.release();
+          }
           return r;
         },
       ];
