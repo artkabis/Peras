@@ -17,18 +17,25 @@
 //        in bench/strings/crossing; --blocks B times N × B rounds of a B-th of
 //        each workload, written beside as aa-bB.json, results-bB.json;
 //        --mirror loads each version twice, in order and in reverse, and
-//        times either in turn (-m in the names written).
+//        times either in turn (-m in the names written);
+//        --browser chromium times the workloads in Chromium instead of Node,
+//        the same code (scripts/strings-runner.mjs) in a page, -chromium in
+//        the names written; --versions s0,s1,… times those versions alone.
 import { spawnSync } from "node:child_process";
+import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
-import { join } from "node:path";
-import { performance } from "node:perf_hooks";
+import { extname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { TextEncoder } from "node:util";
 import { gzipSync } from "node:zlib";
+import { chromium } from "playwright";
 import ts from "typescript";
-import { bootstrapMedian, draws, median, ratios } from "./stats.mjs";
+import { bootstrapMedian, median, ratios } from "./stats.mjs";
+import { needs, runProgram, shortest, workloads as makeWorkloads } from "./strings-runner.mjs";
+
+/** @typedef {import("./strings-runner.mjs").Workloads} Workloads */
 
 const root = join(import.meta.dirname, "..");
 const perasc = join(root, "target", "release", "perasc");
@@ -52,6 +59,9 @@ const blocks = check ? 2 : Number(arg("--blocks", "1"));
 // has the same place on average (finding M061); under --check, too.
 const mirror = check || args.includes("--mirror");
 const only = arg("--only", "").split(",").filter(Boolean);
+const browser = arg("--browser", "") || null;
+if (browser !== null && browser !== "chromium") throw new Error("--browser: chromium only");
+const kept = arg("--versions", "").split(",").filter(Boolean);
 const options = ["s0", "a1", "a2", "a3", "s1", "s2", "s3", "s3b"];
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
@@ -195,210 +205,12 @@ if (failed) {
 }
 console.log("decision 0065, step 1: every option keeps every edge.");
 
-// Step 2: the workloads. Their texts, drawn from a seeded stream, the same at
-// every run: keys of 8 to 24 characters, 1,000 distinct, the sixteen that
-// route() knows among them; lines of a CSV of sales of about 60 bytes; a
-// paragraph of about 4 KiB.
-const draw = draws(65);
-/** @template T @param {T[]} xs @returns {T} */
-const pick = (xs) => /** @type {T} */ (xs[Math.floor(draw() * xs.length)]);
-const words = {
-  ascii: [
-    "alpha",
-    "nova",
-    "star",
-    "orbit",
-    "comet",
-    "lyra",
-    "vega",
-    "deneb",
-    "sirius",
-    "rigel",
-    "zeta",
-    "halo",
-  ],
-  fr: [
-    "étoile",
-    "été",
-    "forêt",
-    "rivière",
-    "château",
-    "cœur",
-    "ça",
-    "noël",
-    "île",
-    "pâte",
-    "déjà",
-    "où",
-  ],
-};
-const known = {
-  ascii: [
-    "alpha-centauri",
-    "betelgeuse",
-    "cassiopeia-a",
-    "deneb-algedi",
-    "epsilon-eridani",
-    "fomalhaut-b",
-    "gliese-581-g",
-    "hadar-proxima",
-  ],
-  fr: [
-    "étoile-polaire",
-    "véga-de-la-lyre",
-    "bételgeuse-rouge",
-    "aldébaran",
-    "procyon-éclat",
-    "régulus-du-lion",
-    "antarès-écarlate",
-    "fomalhaut-austral",
-  ],
-};
-/** @param {"ascii" | "fr"} kind */
-function pool(kind) {
-  const keys = new Set(known[kind]);
-  while (keys.size < 1000) {
-    const want = 8 + Math.floor(draw() * 17);
-    let k = pick(words[kind]);
-    while (k.length < want) k += `-${pick(words[kind])}`;
-    keys.add(k.slice(0, 24));
-  }
-  return [...keys];
-}
-/** @param {"ascii" | "fr"} kind @param {number} n */
-function keys(kind, n) {
-  const p = pool(kind);
-  return Array.from({ length: n }, () => pick(p));
-}
-const sales = {
-  ascii: {
-    cities: ["Lyon", "Nantes", "Lille", "Brest", "Metz", "Rouen"],
-    things: ["widget-blue-large", "lamp-steel-small", "chair-oak-dining", "mug-white-classic"],
-    depots: ["warehouse-north-07", "warehouse-south-12", "depot-east-03"],
-  },
-  fr: {
-    cities: ["Besançon", "Orléans", "Nîmes", "Béziers", "Évreux", "Agen"],
-    things: ["théière-émaillée", "lampe-acier-forgé", "chaise-chêne-bâtie", "tasse-crème-dorée"],
-    depots: ["entrepôt-nord-07", "entrepôt-sud-12", "dépôt-est-03"],
-  },
-};
-/** @param {"ascii" | "fr"} kind @param {number} n */
-function lines(kind, n) {
-  const s = sales[kind];
-  return Array.from(
-    { length: n },
-    (_, i) =>
-      `2026-12-${String(1 + (i % 28)).padStart(2, "0")},${pick(s.cities)},${pick(s.things)},${String(1 + Math.floor(draw() * 20))},${String(100 + Math.floor(draw() * 99900))},${pick(s.depots)}`,
-  );
-}
-/** @param {"ascii" | "fr"} kind */
-function paragraph(kind) {
-  const sentence =
-    kind === "ascii"
-      ? "The lanterns drift over the pond, and the garden keeps its quiet count of every light. "
-      : "Les lanternes dérivent sur l’étang, et le jardin garde le compte paisible de chaque lueur. ";
-  let text = "";
-  while (new TextEncoder().encode(text).length < 4096) text += sentence;
-  return text;
-}
-
+// Step 2: the workloads (scripts/strings-runner.mjs, the same in Node and in
+// Chromium).
 /** @param {string} text */
 const sha = (text) => createHash("sha256").update(text).digest("hex").slice(0, 16);
-
-/**
- * @typedef {{
- *   route(k: string): number, parse(l: string): number, label(i: number): string,
- *   labelFr(i: number): string, shout(t: string): string, one(k: string): number,
- *   many(k: string[]): number, joined(t: string): number,
- * }} Workloads
- */
-
-/**
- * Each workload, its texts made once, a call that does one part of its work
- * and gives a digest of every result of that part, so that two versions
- * that differ in one result give two digests.
- * @type {Record<string, () => (m: Workloads) => (part: number) => string>}
- */
-const workloads = {};
 const scale = check ? 100 : 1;
-/** The bounds of a part of n. @param {number} n @param {number} part */
-const span = (n, part) => [Math.floor((n * part) / blocks), Math.floor((n * (part + 1)) / blocks)];
-/** @template T @param {T[]} xs @param {number} part */
-const share = (xs, part) => {
-  const [a, b] = span(xs.length, part);
-  return xs.slice(a, b);
-};
-for (const kind of /** @type {const} */ (["ascii", "fr"])) {
-  workloads[`x1-${kind}`] = () => {
-    const all = keys(kind, 1_000_000 / scale);
-    const parts = Array.from({ length: blocks }, (_, p) => share(all, p));
-    return (m) => (part) => {
-      let h = 0;
-      for (const k of parts[part] ?? []) h = (Math.imul(h, 31) + m.route(k)) | 0;
-      return String(h);
-    };
-  };
-  workloads[`x2-${kind}`] = () => {
-    const all = lines(kind, 200_000 / scale);
-    const parts = Array.from({ length: blocks }, (_, p) => share(all, p));
-    return (m) => (part) => {
-      let total = 0;
-      for (const l of parts[part] ?? []) total += m.parse(l);
-      return String(total);
-    };
-  };
-  workloads[`x3-${kind}`] = () => {
-    const n = 1_000_000 / scale;
-    return (m) => (part) => {
-      let h = 0;
-      const [from, to] = span(n, part);
-      for (let i = from ?? 0; i < (to ?? 0); i++) {
-        const s = kind === "ascii" ? m.label(i) : m.labelFr(i);
-        h = (Math.imul(h, 31) + s.length * 65536 + s.charCodeAt(s.length - 1)) | 0;
-      }
-      return String(h);
-    };
-  };
-  workloads[`x4-${kind}`] = () => {
-    const text = paragraph(kind);
-    const n = 10_000 / scale;
-    return (m) => (part) => {
-      let total = 0;
-      let last = "";
-      const [from, to] = span(n, part);
-      for (let i = from ?? 0; i < (to ?? 0); i++) {
-        last = m.shout(text);
-        total += last.length;
-      }
-      return `${String(total)} ${sha(last)}`;
-    };
-  };
-  // X5: the keys of X1 in batches of 1,000, one by one, as an array, and
-  // joined by "\n" in the call, as a user joins them today.
-  /**
-   * @param {(m: Workloads, batch: string[]) => number} way
-   * @returns {() => (m: Workloads) => (part: number) => string}
-   */
-  const batched = (way) => () => {
-    const ks = keys(kind, 1_000_000 / scale);
-    /** @type {string[][]} */
-    const batches = [];
-    for (let i = 0; i < ks.length; i += 1000) batches.push(ks.slice(i, i + 1000));
-    const parts = Array.from({ length: blocks }, (_, p) => share(batches, p));
-    return (m) => (part) => {
-      let total = 0;
-      for (const b of parts[part] ?? []) total += way(m, b);
-      return String(total);
-    };
-  };
-  workloads[`x5-one-${kind}`] = batched((m, b) => {
-    let t = 0;
-    for (const k of b) t += m.one(k);
-    return t;
-  });
-  workloads[`x5-many-${kind}`] = batched((m, b) => m.many(b));
-  workloads[`x5-joined-${kind}`] = batched((m, b) => m.joined(b.join("\n")));
-}
+const workloads = makeWorkloads({ scale, blocks, digest: sha });
 
 /** The TypeScript as JavaScript. */
 function transpile() {
@@ -413,9 +225,9 @@ function transpile() {
 /** @typedef {{ memory(): number }} Heap */
 /** @typedef {{ modules: Workloads[], heap: Heap | null, size: Record<string, number> | null }} Version */
 
-const everyVersion = aa
-  ? ["s0", "s0 again"]
-  : ["s0", "s0 again", ...options.slice(1), "s4 floor", "typescript"];
+const everyVersion = (
+  aa ? ["s0", "s0 again"] : ["s0", "s0 again", ...options.slice(1), "s4 floor", "typescript"]
+).filter((k) => kept.length === 0 || k === "s0" || kept.includes(k));
 
 /**
  * s4's floor (bench/strings/s4-floor.wat), assembled by the workspace's own
@@ -449,6 +261,11 @@ function floor() {
     js,
     `import { readFileSync } from "node:fs";\nconst bytes = readFileSync(new URL("./s4-floor.wasm", import.meta.url));\nconst { instance } = await WebAssembly.instantiate(bytes, {}, { builtins: ["js-string"], importedStringConstants: "'" });\nexport const { route, parse, label, labelFr, shout, one, joined } = instance.exports;\n`,
   );
+  // The same in a page, the bytes fetched.
+  writeFileSync(
+    join(dir, "s4-floor.web.mjs"),
+    `const bytes = await (await fetch(new URL("./s4-floor.wasm", import.meta.url))).arrayBuffer();\nconst { instance } = await WebAssembly.instantiate(bytes, {}, { builtins: ["js-string"], importedStringConstants: "'" });\nexport const { route, parse, label, labelFr, shout, one, joined } = instance.exports;\n`,
+  );
   const bytes = readFileSync(wasm);
   return {
     js,
@@ -456,10 +273,6 @@ function floor() {
   };
 }
 
-/** The function of the module a program calls. @param {string} program */
-const needs = (program) =>
-  ({ x1: "route", x2: "parse", x3: "label", x4: "shout" })[program.slice(0, 2)] ??
-  (program.startsWith("x5-one") ? "one" : program.startsWith("x5-many") ? "many" : "joined");
 /** @type {Record<string, Version>} */
 const versions = {};
 /** @type {Record<string, string>} */
@@ -485,19 +298,125 @@ for (const k of everyVersion) {
   files[k] = b.js;
   versions[k] = { modules: [], heap: null, size: b.size };
 }
-// The instances, loaded in the versions' order, then, under --mirror, again
-// in the reverse; a query makes the second import a module of its own.
-for (const [copy, order] of (mirror
-  ? [everyVersion, [...everyVersion].reverse()]
-  : [everyVersion]
-).entries()) {
+/**
+ * What the page of openPage gives the script.
+ * @typedef {{
+ *   has(k: string, fn: string): boolean,
+ *   run(o: { name: string, names: string[], rounds: number, blocks: number, mirror: boolean, runs: number }): ReturnType<typeof runProgram>,
+ *   memory(k: string): number | null,
+ * }} Bench
+ */
+/**
+ * The page's bench: a function of the page itself, which page.evaluate
+ * calls there, its source sent as text; declared here for the types alone.
+ * @returns {Bench}
+ */
+const bench = () =>
+  /** @type {{ bench: () => Bench }} */ (/** @type {unknown} */ (globalThis)).bench();
+
+/**
+ * Chromium, a page served from this folder and the scripts, which imports
+ * scripts/strings-runner.mjs and every version's instances in the order the
+ * Node run loads them; its texts are drawn by the same seeded stream, and a
+ * part's digest of X4 is FNV-1a instead of SHA-256, which a page computes
+ * only asynchronously.
+ */
+async function openPage() {
+  const types = { ".html": "text/html", ".mjs": "text/javascript", ".wasm": "application/wasm" };
+  const server = createServer((request, response) => {
+    const path = join(root, new URL(request.url ?? "/", "http://x").pathname);
+    const allowed = [work, join(root, "scripts")].some((d) => !relative(d, path).startsWith(".."));
+    try {
+      if (!allowed) throw new Error("outside");
+      const body = readFileSync(path);
+      // Isolated, so that performance.now() is not coarsened to 0.1 ms.
+      response.writeHead(200, {
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-embedder-policy": "require-corp",
+        "content-type": /** @type {Record<string, string>} */ (types)[extname(path)] ?? "",
+      });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise((done) => {
+    server.listen(0, "127.0.0.1", () => {
+      done(null);
+    });
+  });
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  /** @param {string} file */
+  const url = (file) => `/${relative(root, file).split("\\").join("/")}`;
+  /** @type {Record<string, string>} */
+  const urls = Object.fromEntries(
+    everyVersion.map((k) => [
+      k,
+      url(k === "s4 floor" ? join(work, "s4-floor", "s4-floor.web.mjs") : (files[k] ?? "")),
+    ]),
+  );
+  writeFileSync(
+    join(work, "page.html"),
+    `<!doctype html><meta charset="utf-8"><script type="module">
+import { workloads, runProgram } from "/scripts/strings-runner.mjs";
+const fnv = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16); };
+const copies = ${JSON.stringify(copies)};
+const urls = ${JSON.stringify(urls)};
+const modules = {}, heaps = {};
+for (const [copy, order] of copies.entries())
   for (const k of order) {
-    const v = /** @type {Version} */ (versions[k]);
-    const m = /** @type {Workloads & { __perasHeap?: Heap }} */ (
-      await load(files[k] ?? "", copy === 0 ? "" : "?copy=1")
-    );
-    v.modules.push(m);
-    if (copy === 0) v.heap = m.__perasHeap ?? null;
+    const m = await import(urls[k] + (copy === 0 ? "" : "?copy=1"));
+    (modules[k] ??= []).push(m);
+    if (copy === 0) heaps[k] = m.__perasHeap ?? null;
+  }
+const all = workloads({ scale: ${String(scale)}, blocks: ${String(blocks)}, digest: fnv });
+const api = {
+  has: (k, fn) => typeof modules[k]?.[0]?.[fn] === "function",
+  run: (o) => runProgram({ ...o, make: all[o.name](), modules, cpu: null, progress: () => {} }),
+  memory: (k) => heaps[k]?.memory?.() ?? null,
+};
+globalThis.bench = () => api;
+</script>`,
+  );
+  const executablePath = process.env.PERAS_CHROMIUM;
+  const handle = await chromium.launch(executablePath === undefined ? {} : { executablePath });
+  const page = await (await handle.newContext()).newPage();
+  /** @type {string[]} */
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`http://127.0.0.1:${String(port)}${url(join(work, "page.html"))}`);
+  await page.waitForFunction(() => "bench" in globalThis || null, null, { timeout: 120_000 });
+  if (errors.length > 0) throw new Error(`the page: ${errors.join("; ")}`);
+  if (!(await page.evaluate(() => Boolean(Reflect.get(globalThis, "crossOriginIsolated")))))
+    throw new Error("the page is not isolated: its clock is coarsened");
+  return {
+    page,
+    version: handle.version(),
+    close: async () => {
+      await handle.close();
+      server.close();
+    },
+  };
+}
+
+// The instances, loaded in the versions' order, then, under --mirror, again
+// in the reverse; a query makes the second import a module of its own. In
+// Chromium, the page loads them the same way (openPage).
+const copies = mirror ? [everyVersion, [...everyVersion].reverse()] : [everyVersion];
+/** @type {Awaited<ReturnType<typeof openPage>> | null} */
+const inPage = browser === null ? null : await openPage();
+const engineVersion = inPage === null ? null : `Chromium ${inPage.version}`;
+if (inPage === null) {
+  for (const [copy, order] of copies.entries()) {
+    for (const k of order) {
+      const v = /** @type {Version} */ (versions[k]);
+      const m = /** @type {Workloads & { __perasHeap?: Heap }} */ (
+        await load(files[k] ?? "", copy === 0 ? "" : "?copy=1")
+      );
+      v.modules.push(m);
+      if (copy === 0) v.heap = m.__perasHeap ?? null;
+    }
   }
 }
 
@@ -511,6 +430,7 @@ const results = {
   commit,
   machine: `${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores`,
   node: process.version,
+  engine: engineVersion,
   rust: rustc,
   build: "perasc build --allocator tlsf (release compiler)",
   rounds,
@@ -521,92 +441,64 @@ const results = {
   programs: {},
 };
 const md = [
-  `Machine: ${String(results.machine)}; Node ${process.version}; ${rustc}; commit \`${commit}\`; ${String(rounds * blocks)} rounds${blocks > 1 ? `, each 1/${String(blocks)} of the workload (${String(rounds)} × ${String(blocks)} blocks)` : ""}, the order alternating, two calls of warm-up a version each round.`,
+  `Machine: ${String(results.machine)}; Node ${process.version}${engineVersion === null ? "" : `; timed in ${engineVersion}`}; ${rustc}; commit \`${commit}\`; ${String(rounds * blocks)} rounds${blocks > 1 ? `, each 1/${String(blocks)} of the workload (${String(rounds)} × ${String(blocks)} blocks)` : ""}, the order alternating, two calls of warm-up a version each round.`,
   "",
 ];
 const chosen = Object.keys(workloads).filter((p) => only.length === 0 || only.includes(p));
 let mismatch = false;
 for (const name of chosen) {
   // A floor takes part only in the workloads it holds (s4: not X5 as an array).
-  const all = everyVersion;
   const fn = needs(name);
-  const names = all.filter((k) => {
-    /** @type {Record<string, unknown> | undefined} */
-    const m = versions[k]?.modules[0];
-    return typeof m?.[fn] === "function";
-  });
-  const make = workloads[name]?.();
-  if (make === undefined) continue;
-  /** @type {Record<string, ((part: number) => string)[]>} */
-  const calls = Object.fromEntries(
-    names.map((k) => [k, (versions[k]?.modules ?? []).map((m) => make(m))]),
-  );
-  /** Every part's digest, in order. @param {string} k @param {number} copy */
-  const whole = (k, copy) => {
-    const call = calls[k]?.[copy];
-    return call === undefined
-      ? undefined
-      : Array.from({ length: blocks }, (_, p) => call(p)).join(" ");
-  };
-  // 1. The same result, twice, as s0's, before any time is taken, by every
-  // instance.
-  const want = whole("s0", 0);
-  for (const k of names) {
-    for (let copy = 0; copy < (mirror ? 2 : 1); copy++) {
-      const a = whole(k, copy);
-      const b = whole(k, copy);
-      if (a !== want || b !== want) {
-        console.error(
-          `${name}, ${k} (${String(copy)}): ${String(a)}, then ${String(b)}; s0 ${String(want)}`,
-        );
-        mismatch = true;
-      }
-    }
+  /** @type {string[]} */
+  const names = [];
+  for (const k of everyVersion) {
+    const has =
+      inPage === null
+        ? typeof (
+            /** @type {Record<string, unknown> | undefined} */ (versions[k]?.modules[0])?.[fn]
+          ) === "function"
+        : await inPage.page.evaluate(([k, fn]) => bench().has(k, fn), [k, fn]);
+    if (has) names.push(k);
   }
-  if (mismatch) continue;
-  console.log(`${name}: every version gives s0's result twice.`);
-  // 2. The time; under --check, one round at a hundredth of the sizes,
-  // through every line that makes the tables (finding M060).
+  // 1. The same result, twice, as s0's, before any time is taken, by every
+  // instance; 2. the time. Under --check, one round at a hundredth of the
+  // sizes, through every line that makes the tables (finding M060).
   const runs = aa ? 3 : 1;
+  const o = { name, names, rounds, blocks, mirror, runs };
+  /** @type {ReturnType<typeof runProgram>} */
+  let got;
+  if (inPage === null) {
+    const make = workloads[name]?.();
+    if (make === undefined) continue;
+    got = runProgram({
+      ...o,
+      make,
+      modules: Object.fromEntries(names.map((k) => [k, versions[k]?.modules ?? []])),
+      cpu: () => {
+        const c = process.cpuUsage();
+        return (c.user + c.system) / 1000;
+      },
+      progress: (line) => {
+        process.stdout.write(`\r${line}`);
+      },
+    });
+    process.stdout.write("\n");
+  } else {
+    console.log(`${name}: timed in ${String(engineVersion)}…`);
+    got = await inPage.page.evaluate((o) => bench().run(o), o);
+  }
+  if (got.mismatch.length > 0) {
+    for (const line of got.mismatch) console.error(line);
+    mismatch = true;
+    continue;
+  }
+  console.log(`${name}: every version gives s0's result twice.`);
   /** @type {Record<string, unknown>[]} */
   const series = [];
-  for (let run = 0; run < runs; run++) {
-    /** @type {Record<string, number[]>} */
-    const times = Object.fromEntries(names.map((k) => [k, []]));
-    /** @type {Record<string, number>} */
-    const cpu = Object.fromEntries(names.map((k) => [k, 0]));
-    /** @type {Record<string, number>} */
-    const wall = Object.fromEntries(names.map((k) => [k, 0]));
-    const samples = rounds * blocks;
-    for (let round = 0; round < samples; round++) {
-      // Under --mirror, each part four rounds in a row: both orders, both
-      // instances, so that neither the order nor the instance goes with a
-      // part; otherwise the order alternates and the parts follow each other.
-      const turn = round % 2 === 0 ? names : [...names].reverse();
-      const copy = mirror ? Math.floor(round / 2) % 2 : 0;
-      const part = mirror ? Math.floor(round / 4) % blocks : round % blocks;
-      for (const k of turn) {
-        const call = calls[k]?.[copy];
-        if (call === undefined) continue;
-        call(part);
-        call(part);
-        const c0 = process.cpuUsage();
-        const t0 = performance.now();
-        call(part);
-        const t = performance.now() - t0;
-        const c = process.cpuUsage(c0);
-        times[k]?.push(t);
-        cpu[k] = (cpu[k] ?? 0) + (c.user + c.system) / 1000;
-        wall[k] = (wall[k] ?? 0) + t;
-      }
-      process.stdout.write(
-        `\r${name}, run ${String(run + 1)} of ${String(runs)}: round ${String(round + 1)} of ${String(samples)}`,
-      );
-    }
-    process.stdout.write("\n");
-    const shortest = Math.min(...names.map((k) => median(times[k] ?? [])));
-    if (!check && shortest < 2)
-      console.warn(`${name}: a block of ${shortest.toFixed(2)} ms, under the floor of 2 ms`);
+  for (const [run, { times, cpu, wall }] of got.series.entries()) {
+    const short = shortest(times);
+    if (!check && short < 2)
+      console.warn(`${name}: a block of ${short.toFixed(2)} ms, under the floor of 2 ms`);
     /** @type {Record<string, unknown>} */
     const row = {};
     md.push(`### ${name}${runs > 1 ? `, A/A run ${String(run + 1)}` : ""}`, "");
@@ -618,20 +510,24 @@ for (const name of chosen) {
       const r = bootstrapMedian(ratios(times[k] ?? [], times.s0 ?? []));
       const t = times.typescript ? bootstrapMedian(ratios(times[k] ?? [], times.typescript)) : null;
       const v = versions[k];
-      const memory = v?.heap?.memory() ?? null;
+      const memory =
+        inPage === null
+          ? (v?.heap?.memory() ?? null)
+          : await inPage.page.evaluate((k) => bench().memory(k), k);
+      const load = cpu === null ? null : (cpu[k] ?? 0) / (wall[k] ?? 1);
       row[k] = {
         times: times[k],
         median: median(times[k] ?? []),
         toS0: r,
         toTypeScript: t,
-        cpuOverWall: (cpu[k] ?? 0) / (wall[k] ?? 1),
+        cpuOverWall: load,
         memory,
         size: v?.size ?? null,
       };
       const iv = (/** @type {{ median: number, low: number, high: number }} */ x) =>
         `${x.median.toFixed(3)} (${x.low.toFixed(3)} to ${x.high.toFixed(3)})`;
       md.push(
-        `| ${k} | ${median(times[k] ?? []).toFixed(2)} | ${iv(r)} | ${t ? iv(t) : "–"} | ${((cpu[k] ?? 0) / (wall[k] ?? 1)).toFixed(2)} | ${memory === null ? "–" : `${String(memory / 1024)} KiB`} | ${v?.size ? `${String(v.size.wasm)} (${String(v.size.wasmGzip)})` : "–"} | ${v?.size ? `${String(v.size.glue)} (${String(v.size.glueGzip)})` : "–"} |`,
+        `| ${k} | ${median(times[k] ?? []).toFixed(2)} | ${iv(r)} | ${t ? iv(t) : "–"} | ${load === null ? "–" : load.toFixed(2)} | ${memory === null ? "–" : `${String(memory / 1024)} KiB`} | ${v?.size ? `${String(v.size.wasm)} (${String(v.size.wasmGzip)})` : "–"} | ${v?.size ? `${String(v.size.glue)} (${String(v.size.glueGzip)})` : "–"} |`,
       );
     }
     md.push("");
@@ -666,15 +562,16 @@ for (const name of chosen) {
   }
   /** @type {Record<string, unknown>} */ (results.programs)[name] = series;
 }
+await inPage?.close();
 if (mismatch) {
   console.error("decision 0065: a version does not give s0's result");
   process.exit(1);
 }
 if (!check) {
   mkdirSync(out, { recursive: true });
-  const tag = `${blocks > 1 ? `-b${String(blocks)}` : ""}${mirror ? "-m" : ""}`;
+  const tag = `${blocks > 1 ? `-b${String(blocks)}` : ""}${mirror ? "-m" : ""}${browser === null ? "" : `-${browser}`}`;
   const json = `${aa ? "aa" : "results"}${tag}.json`;
-  const flags = `${aa ? " --aa" : ""}${blocks > 1 ? ` --blocks ${String(blocks)}` : ""}${mirror ? " --mirror" : ""}`;
+  const flags = `${aa ? " --aa" : ""}${blocks > 1 ? ` --blocks ${String(blocks)}` : ""}${mirror ? " --mirror" : ""}${browser === null ? "" : ` --browser ${browser}`}${kept.length > 0 ? ` --versions "${kept.join(",")}"` : ""}`;
   writeFileSync(join(out, json), `${JSON.stringify(results)}\n`);
   writeFileSync(
     join(out, `${aa ? "AA" : "RESULTS"}${tag}.md`),
