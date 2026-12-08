@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0066-strings-read-in-place.md](../../fr/decisions/0066-strings-read-in-place.md)._
 
-_Status: protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers idea I024, the owner's, and follows decision 0065, which concludes with s3b and gives this decision s4, whose floor passed there on short strings and failed on long ASCII text. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers idea I024, the owner's, and follows decision 0065, which concludes with s3b and gives this decision s4, whose floor passed there on short strings and failed on long ASCII text. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands. **Concluded on 2026-12-08: s3b stays, nothing lands**; the read in place the floors show is kept as idea I024, its figures here, to take up when a real application needs it._
 
 ## Context
 
@@ -119,3 +119,21 @@ An interval that straddles a threshold gives "not shown", never a pass (finding 
   - **In Chromium, h2c fails**: X1 in ASCII 1.037, slower than s3b; X2 in ASCII 0.888 (not shown under 0.90) and in accented text **1.060 (1.023 to 1.095)**; X5 one by one in ASCII **1.039 (1.023 to 1.051)**. In accented text it gains where s3b's glue calls `encodeInto`: X1 0.332, X5 one by one 0.334, 17.5 ms where s3b takes 49.1. s3b's loop of the glue within 24 ASCII units is already as fast there as the module's `charCodeAt`. h3's floor fails nowhere, as in phase 3, fourteen programs not shown.
   - **Memory**: as s3b's. **Bytes**: s3b's and its own, 10,597 of `.wasm` (5,049 gzipped) and 15,675 of glue (5,571).
   - **h2c's floor fails the criteria in Chromium, so h2c is not built**, as registered. What it shows: in Node, moving the glue's copy into the module gives half the gain, and in Chromium none in ASCII; the rest of the gain under _B_ needs the string read in place, which only the socle that h2 and h3 both need gives. Ordering that socle is the owner's.
+
+### The verdict (2026-12-08)
+
+The criteria, read in the runs above, every interval widened by its margin:
+
+- **h1, s4 alone**: its floor fails beyond _B_ in both engines, X4 in ASCII 1.85 in Node and 1.17 in Chromium, X5 joined and X6's `joined` up to 5.3. Not built.
+- **h2, s4 with a copy for long walks**: its floor gains under _B_ as h1's, and shows nothing beyond _B_ (finding M063). Its prototype needs a kind of string of its own in the IR, which the compiler does not have: `==` is lowered to a byte loop, `split`, `parseI32` and `toUpperCase` to the runtime's functions on bytes; some two to four sessions, with the interpreter, the verifier and the code generation. Not built, by the owner's choice of 2026-12-08, below.
+- **h2c, the copy made by the module**: its floor fails in Chromium, X2 in accented text 1.060 and X5 one by one in ASCII 1.039, X1 in ASCII 1.037, and gives half of h3's gain in Node. Not built, as registered.
+- **h3, two representations chosen at the crossing**: its floor fails nowhere in Chromium in two runs, and in Node fails once (`shout` at 16,384 accented bytes, 1.045) then twice (`joined` at 256 and 1,024 ASCII bytes, 1.064 and 1.044), different programs in each run, on the bound of 1.02. It needs the same socle as h2. Not built.
+- **The compiler**: unchanged since decision 0065 landed (`git diff 9ed403a -- crates packages` is empty); nothing of this decision is in it, so `check-regression` has nothing to compare and its glue, s3b's, stays as 0065 measured it.
+
+**What the floors show, kept as the figures of the read in place** (Node, then Chromium, over s3b): X1 0.12 to 0.32 and 0.08 to 0.49; X2 0.41 to 0.50 and 0.55 to 0.61; X3 0.15 to 0.20 and 0.13 to 0.16; X5 one by one 0.33 to 0.46 and 0.31 to 0.93. Against TypeScript in Chromium, X1 would go from 3.8 and 20.2 times its time to 1.7 to 1.9, X3 from 3.0 and 6.3 to 0.43 to 0.89.
+
+**What the socle would cost and risk, said before it is ordered** (a reading of the code, not measured): a type of string in the IR that every pass handles or refuses; the interpreter taught JavaScript's strings, or the differential test sees none of it (finding M026); an `externref` cannot be stored in memory, so a string kept in an array, a structure or a map is copied, two ways for every operation on strings; a second module loaded by engines without the builtins; a `length` and indices in UTF-8 bytes read from UTF-16 units, a walk where s3b reads a number; a lone surrogate that `encodeInto` writes as U+FFFD and a read in place keeps, so that one string could give two results on either side of _B_, a rule to settle and test on the edges first; no `externref` across the workers of a `parallel for`.
+
+### Decision (2026-12-08)
+
+The owner chose to **conclude with s3b** and to keep the socle as an idea with its figures, the floors its evidence, to take up when a real application needs it: idea I024, its state updated. Nothing lands; the floors stay in `bench/strings/` (`s4-floor.wat`, `h2-floor.wat`, `h2c-floor.wat`, h3's glue in `bench-strings.mjs`) with their results, so that a later decision measures again against them (finding M048).

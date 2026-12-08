@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0066-strings-read-in-place.md](../../en/decisions/0066-strings-read-in-place.md)._
 
-_Statut : protocole enregistré le 2026-12-08, avant tout plancher, prototype ou mesure, comme la règle du projet le demande. Elle répond à l’idée I024, celle du propriétaire, et suit la décision 0065, qui conclut avec s3b et lui donne s4, dont le plancher a passé là-bas sur les chaînes courtes et échoué sur le long texte ASCII. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : protocole enregistré le 2026-12-08, avant tout plancher, prototype ou mesure, comme la règle du projet le demande. Elle répond à l’idée I024, celle du propriétaire, et suit la décision 0065, qui conclut avec s3b et lui donne s4, dont le plancher a passé là-bas sur les chaînes courtes et échoué sur le long texte ASCII. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit. **Conclue le 2026-12-08 : s3b reste, rien n’atterrit** ; la lecture sur place que montrent les planchers est gardée comme idée I024, ses chiffres ici, à reprendre quand une application réelle en aura besoin._
 
 ## Contexte
 
@@ -119,3 +119,21 @@ Un intervalle qui chevauche un seuil donne « non montré », jamais un succès 
   - **Dans Chromium, h2c échoue** : X1 en ASCII 1,037, plus lent que s3b ; X2 en ASCII 0,888 (non montré sous 0,90) et en texte accentué **1,060 (1,023 à 1,095)** ; X5 un par un en ASCII **1,039 (1,023 à 1,051)**. En texte accentué il gagne là où la glue de s3b appelle `encodeInto` : X1 0,332, X5 un par un 0,334, 17,5 ms là où s3b prend 49,1. La boucle de la glue de s3b jusqu’à 24 unités ASCII y est déjà aussi rapide que le `charCodeAt` du module. Le plancher de h3 n’échoue nulle part, comme en phase 3, quatorze programmes non montrés.
   - **Mémoire** : celle de s3b. **Octets** : ceux de s3b et les siens, 10 597 de `.wasm` (5 049 gzippés) et 15 675 de glue (5 571).
   - **Le plancher de h2c échoue aux critères dans Chromium : h2c n’est donc pas construite**, comme enregistré. Ce qu’il montre : dans Node, faire passer la copie de la glue dans le module donne la moitié du gain, et dans Chromium aucun en ASCII ; le reste du gain sous _B_ demande la chaîne lue sur place, que seul le socle dont h2 et h3 ont besoin donne. Ordonner ce socle revient au propriétaire.
+
+### Le verdict (2026-12-08)
+
+Les critères, lus dans les passes ci-dessus, chaque intervalle élargi de sa marge :
+
+- **h1, s4 seule** : son plancher échoue au-delà de _B_ dans les deux moteurs, X4 en ASCII 1,85 dans Node et 1,17 dans Chromium, X5 joint et le `joined` de X6 jusqu’à 5,3. Non construite.
+- **h2, s4 avec une copie pour les longs parcours** : son plancher gagne sous _B_ comme celui de h1, et ne montre rien au-delà de _B_ (constat M063). Son prototype demande une sorte de chaîne à elle dans l’IR, que le compilateur n’a pas : `==` y est abaissé en une boucle sur les octets, `split`, `parseI32` et `toUpperCase` en fonctions du runtime sur des octets ; quelque deux à quatre sessions, avec l’interpréteur, le vérificateur et la génération de code. Non construite, par le choix du propriétaire du 2026-12-08, ci-dessous.
+- **h2c, la copie faite par le module** : son plancher échoue dans Chromium, X2 en texte accentué 1,060 et X5 un par un en ASCII 1,039, X1 en ASCII 1,037, et donne la moitié du gain de h3 dans Node. Non construite, comme enregistré.
+- **h3, deux représentations choisies au passage** : son plancher n’échoue nulle part dans Chromium en deux passes, et dans Node échoue une fois (le `shout` à 16 384 octets accentués, 1,045) puis deux (le `joined` à 256 et 1 024 octets ASCII, 1,064 et 1,044), des programmes différents à chaque passe, sur la borne de 1,02. Elle demande le même socle que h2. Non construite.
+- **Le compilateur** : inchangé depuis l’atterrissage de la décision 0065 (`git diff 9ed403a -- crates packages` est vide) ; rien de cette décision n’y est, si bien que `check-regression` n’a rien à comparer et que sa glue, celle de s3b, reste telle que 0065 l’a mesurée.
+
+**Ce que montrent les planchers, gardés comme les chiffres de la lecture sur place** (Node, puis Chromium, rapporté à s3b) : X1 0,12 à 0,32 et 0,08 à 0,49 ; X2 0,41 à 0,50 et 0,55 à 0,61 ; X3 0,15 à 0,20 et 0,13 à 0,16 ; X5 un par un 0,33 à 0,46 et 0,31 à 0,93. Face à TypeScript dans Chromium, X1 passerait de 3,8 et 20,2 fois son temps à 1,7 à 1,9, X3 de 3,0 et 6,3 à 0,43 à 0,89.
+
+**Ce que le socle coûterait et risquerait, dit avant qu’il soit ordonné** (une lecture du code, non mesurée) : un type de chaîne dans l’IR que chaque passe traite ou refuse ; l’interpréteur instruit des chaînes de JavaScript, faute de quoi le test différentiel n’en voit rien (constat M026) ; un `externref` ne peut pas être rangé en mémoire, si bien qu’une chaîne gardée dans un tableau, une structure ou une map est copiée, deux chemins pour chaque opération sur les chaînes ; un second module chargé par les moteurs sans les builtins ; une `length` et des index en octets UTF-8 lus à partir d’unités UTF-16, un parcours là où s3b lit un nombre ; une demi-paire de substitution isolée que `encodeInto` écrit en U+FFFD et qu’une lecture sur place garde, si bien qu’une même chaîne pourrait donner deux résultats de part et d’autre de _B_, une règle à trancher et à tester d’abord sur les bords ; aucun `externref` entre les workers d’un `parallel for`.
+
+### Décision (2026-12-08)
+
+Le propriétaire a choisi de **conclure avec s3b** et de garder le socle comme idée chiffrée, les planchers pour preuve, à reprendre quand une application réelle en aura besoin : l’idée I024, son état mis à jour. Rien n’atterrit ; les planchers restent dans `bench/strings/` (`s4-floor.wat`, `h2-floor.wat`, `h2c-floor.wat`, la glue de h3 dans `bench-strings.mjs`) avec leurs résultats, pour qu’une décision ultérieure mesure à nouveau face à eux (constat M048).
