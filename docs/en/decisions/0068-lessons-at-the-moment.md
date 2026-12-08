@@ -1,0 +1,57 @@
+# 0068: The lessons at the moment they serve
+
+_French translation: [../../fr/decisions/0068-lessons-at-the-moment.md](../../fr/decisions/0068-lessons-at-the-moment.md)._
+
+_Status: protocol registered on 2026-12-08, before any prototype or measure, as the rule of the project asks. Asked by the owner on 2026-12-08: manage the hooks and skills better, taking ideas I021 and I027 into account, with the best technique by its trade-offs: the tokens spent, a context not weighed down at all times, the information reached at the moment it is most useful, efficiency first. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing changes._
+
+## Context
+
+What a session of Peras carries today, read before writing this (finding M064):
+
+- **Always loaded**: `CLAUDE.md`, 10,385 bytes, and the start hook's one line (`.claude/hooks/session-start.sh`), at each start and after each summary.
+- **Loaded on demand**: five skills of the repository, 2,648 to 8,189 bytes each, 23,765 in all, read when the session judges their work begins.
+- **Asked on demand**: `decisions.mjs`, `findings.mjs`, `ideas.mjs`, `map.mjs`; the findings page alone is 301,440 bytes, 64 errors of method and 103 bugs.
+- **What weighs on the context**, read from this session's own record (2,534 calls of the model, 2026-12-03 to 2026-12-08): about 243,000 tokens of context a call on average, of which `CLAUDE.md` is about 1 %; the results of tools are 1.55 MB over the session, 84 % of them the shell's output.
+- **What failed**: M064 repeated M019 while its rule stood in a loaded skill (I027). The lesson was in the context; it was not recalled at the moment it struck.
+
+What Claude Code offers, read in its documentation on 2026-12-08: a hook on each prompt (`UserPromptSubmit`) whose output joins the context, at most 10,000 characters; a hook before a tool (`PreToolUse`), filtered by the tool's name and by an `if` on the command (`Bash(git commit *)`), that can add context or refuse the call with a reason Claude reads; a hook after a tool (`PostToolUse`), and after a summary (`SessionStart`, source `compact`).
+
+## The options
+
+- **k0. As today**, the baseline.
+- **k1, a lighter `CLAUDE.md`**: the rules of the owner kept, each procedure and trap that a skill or a hook already holds moved out of it, so that less is carried at every call.
+- **k2, a hook on each prompt**: the findings whose words the prompt holds, a line each (id and first sentence), at most three, nothing when none matches (I027's first way).
+- **k3, hooks at the moments**: before a commit, a push, a benchmark run, the writing of a decision or a protocol, and an estimate given to the owner where a tool marks it, the lessons tagged for that moment, a line each; and a refusal where a rule can be checked by code (a commit whose checks' log does not end with `all checks pass` and `exit 0`). Fed by a moment given to each error of method in `findings.md`, which `findings.mjs --moment <name>` reads (I027's third way).
+- **k4, a skill read before an estimate, a plan or a promise to the owner** (I027's second way): its loading is the model's choice, which a replay cannot show; measured in phase 2 only.
+- Each combination kept is measured as one option, and each part alone (finding M043).
+
+## Phase 1, the replay (minutes, nothing but the repository)
+
+- **The moments**: each error of method (M001 to M064) given, before any option is built, the moment it struck and one action that stands for it, a prompt of the owner or a command written as it would be. Committed in `bench/lessons/moments.json`.
+- **The record**: this session's prompts and commands, read where they are and never committed, since they are the owner's words; what is committed is their counts and the figures.
+- **For each option**, by replaying the record and the moments through its hooks:
+  1. **recall**: the share of the moments at which the expected lesson is in the context, shown by a hook or, for k0, in `CLAUDE.md` or a skill loaded since the last summary;
+  2. **noise**: the lines shown that the moment did not ask for;
+  3. **tokens**: the bytes carried at every call, and those added over the record, a call on average and at most;
+  4. **time**: each hook's time a call, median and 95th percentile, measured twice (finding M054).
+
+## Phase 2, the sessions (hours, and tokens of the account: on the owner's go)
+
+I021's way: three fixed tasks, each with a trap of the findings in its way (a scope to estimate, a measure to start after a commit, a decision to land), run in new sessions under k0 and under the option phase 1 keeps, two runs each. Measured from each session's events: tokens, tool calls, time, and whether the trap was avoided. Phase 1 gives what reaches the context; only phase 2 shows whether it is heeded.
+
+## The criteria, registered now
+
+- **Recall**: at least 80 % of the moments, and more than k0's.
+- **Noise**: at most one line not asked for at a moment, median over the moments, and nothing shown at nine calls in ten of the record.
+- **Tokens**: what is carried at every call no more than k0's; what hooks add over the record at most 300 bytes a call on average, 2,000 at most.
+- **Time**: a hook at most 100 ms a call at the median, measured twice, the bound tried on the same code twice before it counts.
+- **Nothing lost**: every rule of `CLAUDE.md` today reachable at its moment, by the file, a skill or a hook.
+- **Phase 2**, if run: no more tokens a task than k0, and each trap avoided where k0 met it.
+
+## What this cannot show, said now
+
+- The record is one session's, the moments labelled by the session that made the errors: a bias toward what it remembers.
+- Phase 1 shows what is put before the model, not what it does with it; M064 is that gap.
+- Tokens are counted in bytes; the model's tokenizer is not run here.
+
+## Record
