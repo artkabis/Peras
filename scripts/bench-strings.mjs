@@ -242,18 +242,26 @@ function transpile() {
 /** @typedef {{ modules: Workloads[], heap: Heap | null, size: Record<string, number> | null }} Version */
 
 const everyVersion = (
-  aa ? [REF, `${REF} again`] : [REF, `${REF} again`, "s4 floor", "typescript"]
+  aa
+    ? [REF, `${REF} again`]
+    : [REF, `${REF} again`, "s4 floor", "h2 floor", "h3 floor", "typescript"]
 ).filter((k) => kept.length === 0 || k === REF || kept.includes(k));
 
+// Decision 0066's bound B, in UTF-16 units, read on the profile of X6.
+const B = 64;
+
 /**
- * s4's floor (bench/strings/s4-floor.wat), assembled by the workspace's own
- * WebAssembly text parser and instantiated with the `wasm:js-string`
- * builtins, behind a module of its own so that it can be loaded twice.
+ * A floor written in WebAssembly text (bench/strings/<name>.wat), assembled
+ * by the workspace's own WebAssembly text parser and instantiated with the
+ * `wasm:js-string` builtins, behind a module of its own so that it can be
+ * loaded twice, and the same in a page, its bytes fetched. s4's floor
+ * imports nothing else; h2's, the glue's copy of a long string, s3b's way.
+ * @param {string} name
  */
-function floor() {
-  const dir = join(work, "s4-floor");
+function floor(name) {
+  const dir = join(work, name);
   mkdirSync(dir, { recursive: true });
-  const wasm = join(dir, "s4-floor.wasm");
+  const wasm = join(dir, `${name}.wasm`);
   const r = spawnSync(
     "cargo",
     [
@@ -265,27 +273,103 @@ function floor() {
       "--example",
       "wat2wasm",
       "--",
-      join(root, "bench/strings/s4-floor.wat"),
+      join(root, `bench/strings/${name}.wat`),
       wasm,
     ],
     { encoding: "utf8", cwd: root },
   );
   if (r.error !== undefined) throw r.error;
-  if (r.status !== 0) throw new Error(`s4 floor: ${r.stdout}${r.stderr}`);
-  const js = join(dir, "s4-floor.mjs");
+  if (r.status !== 0) throw new Error(`${name}: ${r.stdout}${r.stderr}`);
+  const exported =
+    "export const { route, parse, label, labelFr, shout, one, joined } = instance.exports;";
+  // h2's glue: encodeInto and TextDecoder over a view kept while the memory
+  // does not grow, as s3b keeps its own.
+  const glue =
+    name === "h2-floor"
+      ? `const enc = new TextEncoder();
+const dec = new TextDecoder();
+let buf = null;
+let u8 = null;
+const bytesOf = () => { const b = instance.exports.memory.buffer; if (b !== buf) { buf = b; u8 = new Uint8Array(b); } return u8; };
+const glue = {
+  encode: (s, at, cap) => enc.encodeInto(s, bytesOf().subarray(at, at + cap)).written,
+  decode: (at, n) => dec.decode(bytesOf().subarray(at, at + n)),
+};
+let instance;
+`
+      : "let instance;\nconst glue = {};\n";
+  const heap =
+    name === "h2-floor"
+      ? "export const __perasHeap = { memory: () => instance.exports.memory.buffer.byteLength };\n"
+      : "";
+  const instantiate = `({ instance } = await WebAssembly.instantiate(bytes, { glue }, { builtins: ["js-string"], importedStringConstants: "'" }));
+${exported}
+${heap}`;
+  const js = join(dir, `${name}.mjs`);
   writeFileSync(
     js,
-    `import { readFileSync } from "node:fs";\nconst bytes = readFileSync(new URL("./s4-floor.wasm", import.meta.url));\nconst { instance } = await WebAssembly.instantiate(bytes, {}, { builtins: ["js-string"], importedStringConstants: "'" });\nexport const { route, parse, label, labelFr, shout, one, joined } = instance.exports;\n`,
+    `import { readFileSync } from "node:fs";
+${glue}const bytes = readFileSync(new URL("./${name}.wasm", import.meta.url));
+${instantiate}`,
   );
-  // The same in a page, the bytes fetched.
   writeFileSync(
-    join(dir, "s4-floor.web.mjs"),
-    `const bytes = await (await fetch(new URL("./s4-floor.wasm", import.meta.url))).arrayBuffer();\nconst { instance } = await WebAssembly.instantiate(bytes, {}, { builtins: ["js-string"], importedStringConstants: "'" });\nexport const { route, parse, label, labelFr, shout, one, joined } = instance.exports;\n`,
+    join(dir, `${name}.web.mjs`),
+    `${glue}const bytes = await (await fetch(new URL("./${name}.wasm", import.meta.url))).arrayBuffer();
+${instantiate}`,
   );
   const bytes = readFileSync(wasm);
+  const glueText = name === "h2-floor" ? glue : "";
   return {
     js,
-    size: { wasm: bytes.length, wasmGzip: gzipSync(bytes).length, glue: 0, glueGzip: 0 },
+    size: {
+      wasm: bytes.length,
+      wasmGzip: gzipSync(bytes).length,
+      glue: glueText.length,
+      glueGzip: glueText === "" ? 0 : gzipSync(glueText).length,
+    },
+  };
+}
+
+/**
+ * h3's floor: a glue written by hand that gives a string of at most B units
+ * to s4's floor and a longer one to s3b's module, at each call; a function
+ * that takes no string (X3) runs s4's floor, whose strings it makes, and one
+ * that takes an array (X5 as an array) s3b's. Its own instances of both, by
+ * a query of their own; its bytes are the sum of both and its own.
+ * @param {string} h0 the reference's module, built
+ * @param {Record<string, number>} h0Size
+ * @param {Record<string, number>} h1Size
+ */
+function hybrid(h0, h0Size, h1Size) {
+  const dir = join(work, "h3-floor");
+  mkdirSync(dir, { recursive: true });
+  const toH0 = relative(dir, h0).split("\\").join("/");
+  const text = `const q = new URL(import.meta.url).search.replace("?", "&");
+const web = typeof process === "undefined";
+const h0 = await import(new URL(\`${toH0}?h3\${q}\`, import.meta.url).href);
+const h1 = await import(new URL(\`../s4-floor/s4-floor\${web ? ".web" : ""}.mjs?h3\${q}\`, import.meta.url).href);
+const B = ${String(B)};
+export const route = (k) => (k.length <= B ? h1.route(k) : h0.route(k));
+export const parse = (l) => (l.length <= B ? h1.parse(l) : h0.parse(l));
+export const label = (i) => h1.label(i);
+export const labelFr = (i) => h1.labelFr(i);
+export const shout = (t) => (t.length <= B ? h1.shout(t) : h0.shout(t));
+export const one = (k) => (k.length <= B ? h1.one(k) : h0.one(k));
+export const many = (ks) => h0.many(ks);
+export const joined = (t) => (t.length <= B ? h1.joined(t) : h0.joined(t));
+export const __perasHeap = h0.__perasHeap;
+`;
+  const js = join(dir, "h3-floor.mjs");
+  writeFileSync(js, text);
+  const own = new TextEncoder().encode(text);
+  return {
+    js,
+    size: {
+      wasm: (h0Size.wasm ?? 0) + (h1Size.wasm ?? 0),
+      wasmGzip: (h0Size.wasmGzip ?? 0) + (h1Size.wasmGzip ?? 0),
+      glue: (h0Size.glue ?? 0) + own.length,
+      glueGzip: (h0Size.glueGzip ?? 0) + gzipSync(own).length,
+    },
   };
 }
 
@@ -299,8 +383,18 @@ for (const k of everyVersion) {
     versions[k] = { modules: [], heap: null, size: null };
     continue;
   }
-  if (k === "s4 floor") {
-    const f = floor();
+  if (k === "s4 floor" || k === "h2 floor") {
+    const f = floor(k === "s4 floor" ? "s4-floor" : "h2-floor");
+    files[k] = f.js;
+    versions[k] = { modules: [], heap: null, size: f.size };
+    continue;
+  }
+  if (k === "h3 floor") {
+    // Over the reference's build and s4's floor, built once more if s4's is
+    // not among the versions timed.
+    const h1 = floor("s4-floor");
+    const ref = versions[REF];
+    const f = hybrid(files[REF] ?? "", ref?.size ?? {}, h1.size);
     files[k] = f.js;
     versions[k] = { modules: [], heap: null, size: f.size };
     continue;
@@ -365,7 +459,13 @@ async function openPage() {
   const urls = Object.fromEntries(
     everyVersion.map((k) => [
       k,
-      url(k === "s4 floor" ? join(work, "s4-floor", "s4-floor.web.mjs") : (files[k] ?? "")),
+      url(
+        k === "s4 floor"
+          ? join(work, "s4-floor", "s4-floor.web.mjs")
+          : k === "h2 floor"
+            ? join(work, "h2-floor", "h2-floor.web.mjs")
+            : (files[k] ?? ""),
+      ),
     ]),
   );
   writeFileSync(
@@ -583,7 +683,7 @@ for (const name of chosen) {
 }
 await inPage?.close();
 if (mismatch) {
-  console.error(`decision 0065: a version does not give ${REF}'s result`);
+  console.error(`decision ${decision}: a version does not give ${REF}'s result`);
   process.exit(1);
 }
 if (!check) {
