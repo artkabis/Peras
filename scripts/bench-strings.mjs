@@ -108,7 +108,7 @@ function build(source, as) {
   const opened = join(dir, `${name}.open.mjs`);
   writeFileSync(
     opened,
-    `${measured}\nexport const $open = typeof $lendStr === "function" ? { lend: $lendStr, end: $endStr } : null;\n`,
+    `${measured}\nexport const $open = typeof $lendStr === "function" ? { lend: $lendStr, end: $endStr } : null;\nexport const $inner = typeof $takeStr === "function" ? { wasm: $wasm, runtime: $runtime, take: $takeStr } : null;\n`,
   );
   return {
     js: opened,
@@ -244,7 +244,7 @@ function transpile() {
 const everyVersion = (
   aa
     ? [REF, `${REF} again`]
-    : [REF, `${REF} again`, "s4 floor", "h2 floor", "h3 floor", "typescript"]
+    : [REF, `${REF} again`, "s4 floor", "h2 floor", "h3 floor", "h2c floor", "typescript"]
 ).filter((k) => kept.length === 0 || k === REF || kept.includes(k));
 
 // Decision 0066's bound B, in UTF-16 units, read on the profile of X6.
@@ -373,6 +373,55 @@ export const __perasHeap = h0.__perasHeap;
   };
 }
 
+/**
+ * h2c's floor: s3b's build with the copy of a short string made by the
+ * module (bench/strings/h2c-floor.wat), over its own instance of s3b's
+ * module, whose compiled functions and memory it imports; a long string
+ * goes to s3b's wrapper, a string given back to s3b's \`$takeStr\`. X3 and
+ * X5 as an array run s3b's module as it is. Its bytes are s3b's and its own.
+ * @param {string} h0 the reference's module, built
+ * @param {Record<string, number>} h0Size
+ */
+function copyInModule(h0, h0Size) {
+  const own = floor("h2c-floor");
+  const dir = join(work, "h2c-floor");
+  const toH0 = relative(dir, h0).split("\\").join("/");
+  const text = `const q = new URL(import.meta.url).search.replace("?", "&");
+const web = typeof process === "undefined";
+const h0 = await import(new URL(\`${toH0}?h2c\${q}\`, import.meta.url).href);
+const url = new URL("./h2c-floor.wasm", import.meta.url);
+const bytes = web
+  ? await (await fetch(url)).arrayBuffer()
+  : (await import("node:fs")).readFileSync(url);
+const { wasm, runtime, take } = h0.$inner;
+const { instance } = await WebAssembly.instantiate(
+  bytes,
+  {
+    h0: { memory: runtime.memory, route: wasm.route, parse: wasm.parse, shout: wasm.shout, one: wasm.one, joined: wasm.joined },
+    long: { route: h0.route, parse: h0.parse, shout: h0.shout, one: h0.one, joined: h0.joined },
+    glue: { take },
+  },
+  { builtins: ["js-string"] },
+);
+instance.exports.init(runtime.buf_new(${String(3 * B)}, 1, 0));
+export const { route, parse, shout, one, joined } = instance.exports;
+export const { label, labelFr, many } = h0;
+export const __perasHeap = h0.__perasHeap;
+`;
+  const js = join(dir, "h2c-floor.mjs");
+  writeFileSync(js, text);
+  const glue = new TextEncoder().encode(text);
+  return {
+    js,
+    size: {
+      wasm: (h0Size.wasm ?? 0) + own.size.wasm,
+      wasmGzip: (h0Size.wasmGzip ?? 0) + own.size.wasmGzip,
+      glue: (h0Size.glue ?? 0) + glue.length,
+      glueGzip: (h0Size.glueGzip ?? 0) + gzipSync(glue).length,
+    },
+  };
+}
+
 /** @type {Record<string, Version>} */
 const versions = {};
 /** @type {Record<string, string>} */
@@ -385,6 +434,13 @@ for (const k of everyVersion) {
   }
   if (k === "s4 floor" || k === "h2 floor") {
     const f = floor(k === "s4 floor" ? "s4-floor" : "h2-floor");
+    files[k] = f.js;
+    versions[k] = { modules: [], heap: null, size: f.size };
+    continue;
+  }
+  if (k === "h2c floor") {
+    const ref = versions[REF];
+    const f = copyInModule(files[REF] ?? "", ref?.size ?? {});
     files[k] = f.js;
     versions[k] = { modules: [], heap: null, size: f.size };
     continue;
