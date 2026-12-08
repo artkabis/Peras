@@ -82,7 +82,16 @@ const sales = {
 /** The function of the module a program calls. @param {string} program */
 export const needs = (program) =>
   ({ x1: "route", x2: "parse", x3: "label", x4: "shout" })[program.slice(0, 2)] ??
-  (program.startsWith("x5-one") ? "one" : program.startsWith("x5-many") ? "many" : "joined");
+  (program.startsWith("x6-shout")
+    ? "shout"
+    : program.startsWith("x5-one")
+      ? "one"
+      : program.startsWith("x5-many")
+        ? "many"
+        : "joined");
+
+/** Decision 0066's X6: the lengths of a walk, in UTF-8 bytes. */
+export const x6Lengths = [16, 64, 256, 1024, 4096, 16384];
 
 /**
  * Each workload, its texts drawn from a seeded stream when it is made, the
@@ -216,6 +225,47 @@ export function workloads({ scale, blocks, digest }) {
     });
     all[`x5-many-${kind}`] = batched((m, b) => m.many(b));
     all[`x5-joined-${kind}`] = batched((m, b) => m.joined(b.join("\n")));
+    // X6 (decision 0066): shout() and joined() over texts of one length, 4
+    // MiB of text given in all at each length; a text is cut at a character
+    // so that it holds at most its length in UTF-8 bytes.
+    for (const length of x6Lengths) {
+      const calls = Math.round((4 * 1024 * 1024) / length / scale);
+      /** @param {string} t */
+      const bytes = (t) => new globalThis.TextEncoder().encode(t).length;
+      /** @param {string} t */
+      const cut = (t) => {
+        let x = t;
+        while (bytes(x) > length) x = x.slice(0, -1);
+        return x;
+      };
+      all[`x6-shout-${String(length)}-${kind}`] = () => {
+        const para = paragraph(kind);
+        const text = cut(para.repeat(Math.ceil(length / 4096) + 1));
+        return (m) => (part) => {
+          let total = 0;
+          let last = "";
+          const [from, to] = span(calls, part);
+          for (let i = from ?? 0; i < (to ?? 0); i++) {
+            last = m.shout(text);
+            total += last.length;
+          }
+          return `${String(total)} ${digest(last)}`;
+        };
+      };
+      all[`x6-joined-${String(length)}-${kind}`] = () => {
+        const ks = keys(kind, 4096);
+        let text = ks[0] ?? "";
+        for (let i = 1; bytes(`${text}\n${ks[i % ks.length] ?? ""}`) <= length; i++)
+          text += `\n${ks[i % ks.length] ?? ""}`;
+        text = cut(text);
+        return (m) => (part) => {
+          let total = 0;
+          const [from, to] = span(calls, part);
+          for (let i = from ?? 0; i < (to ?? 0); i++) total += m.joined(text);
+          return String(total);
+        };
+      };
+    }
   }
   return all;
 }

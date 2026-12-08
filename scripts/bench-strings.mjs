@@ -12,7 +12,7 @@
 // the reference and to TypeScript taken round by round, its median and 95 %
 // interval by scripts/stats.mjs.
 //
-// Usage: node scripts/bench-strings.mjs [--check] [--aa] [--rounds N] [--blocks B] [--mirror] [--only x1-ascii,…]
+// Usage: node scripts/bench-strings.mjs [--check] [--aa] [--rounds N] [--blocks B] [--mirror] [--only x1-ascii,…] [--out DIR] [--decision 0066]
 //        --check: every step at small sizes, one round, nothing written;
 //        --aa: the reference against itself, three runs, the noise first
 //        (aa.json, AA.md); otherwise the reference, s4's floor and the
@@ -22,7 +22,11 @@
 //        twice, in order and in reverse, and times either in turn (-m in the
 //        names written); --browser chromium times the workloads in Chromium
 //        instead of Node, the same code in a page, -chromium in the names
-//        written; --versions "s3b again,typescript" times those alone.
+//        written; --versions "s3b again,typescript" times those alone;
+//        --out DIR writes under bench/strings/DIR (crossing by default),
+//        --decision the decision its pages link to (0065 by default).
+//        Decision 0066's X6 (x6-shout-<bytes>-<text>, x6-joined-…) is among
+//        the workloads; --only x6 takes every one of them.
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
@@ -42,7 +46,6 @@ import { needs, runProgram, shortest, workloads as makeWorkloads } from "./strin
 const root = join(import.meta.dirname, "..");
 const perasc = join(root, "target", "release", "perasc");
 const work = join(root, "target", "bench-strings");
-const out = join(root, "bench", "strings", "crossing");
 const args = process.argv.slice(2);
 const check = args.includes("--check");
 const aa = args.includes("--aa");
@@ -64,6 +67,14 @@ const only = arg("--only", "").split(",").filter(Boolean);
 const browser = arg("--browser", "") || null;
 if (browser !== null && browser !== "chromium") throw new Error("--browser: chromium only");
 const kept = arg("--versions", "").split(",").filter(Boolean);
+// Where the results go, under bench/strings, and the decision they serve.
+const out = join(root, "bench", "strings", arg("--out", "crossing"));
+const decision = arg("--decision", "0065");
+const decisionDoc = {
+  "0065": "0065-strings-across-the-wall.md",
+  "0066": "0066-strings-read-in-place.md",
+}[decision];
+if (decisionDoc === undefined) throw new Error(`--decision: 0065 or 0066`);
 // The glue the compiler writes, s3b since decision 0065 landed; its
 // options measured and not chosen left the compiler, their figures kept in
 // the decision and in bench/strings/crossing.
@@ -427,7 +438,7 @@ const commit = spawnSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], {
 const rustc = spawnSync("rustc", ["--version"], { encoding: "utf8" }).stdout.trim();
 /** @type {Record<string, unknown>} */
 const results = {
-  decision: "0065",
+  decision,
   commit,
   machine: `${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores`,
   node: process.version,
@@ -445,7 +456,9 @@ const md = [
   `Machine: ${String(results.machine)}; Node ${process.version}${engineVersion === null ? "" : `; timed in ${engineVersion}`}; ${rustc}; commit \`${commit}\`; ${String(rounds * blocks)} rounds${blocks > 1 ? `, each 1/${String(blocks)} of the workload (${String(rounds)} × ${String(blocks)} blocks)` : ""}, the order alternating, two calls of warm-up a version each round.`,
   "",
 ];
-const chosen = Object.keys(workloads).filter((p) => only.length === 0 || only.includes(p));
+const chosen = Object.keys(workloads).filter(
+  (p) => only.length === 0 || only.includes(p) || (only.includes("x6") && p.startsWith("x6-")),
+);
 let mismatch = false;
 for (const name of chosen) {
   // A floor takes part only in the workloads it holds (s4: not X5 as an array).
@@ -577,11 +590,11 @@ if (!check) {
   mkdirSync(out, { recursive: true });
   const tag = `${blocks > 1 ? `-b${String(blocks)}` : ""}${mirror ? "-m" : ""}${browser === null ? "" : `-${browser}`}`;
   const json = `${aa ? "aa" : "results"}${tag}.json`;
-  const flags = `${aa ? " --aa" : ""}${blocks > 1 ? ` --blocks ${String(blocks)}` : ""}${mirror ? " --mirror" : ""}${browser === null ? "" : ` --browser ${browser}`}${kept.length > 0 ? ` --versions "${kept.join(",")}"` : ""}`;
+  const flags = `${aa ? " --aa" : ""}${blocks > 1 ? ` --blocks ${String(blocks)}` : ""}${mirror ? " --mirror" : ""}${browser === null ? "" : ` --browser ${browser}`}${kept.length > 0 ? ` --versions "${kept.join(",")}"` : ""}${only.length > 0 ? ` --only ${only.join(",")}` : ""}${decision === "0065" ? "" : ` --decision ${decision}`}${arg("--out", "crossing") === "crossing" ? "" : ` --out ${arg("--out", "crossing")}`}`;
   writeFileSync(join(out, json), `${JSON.stringify(results)}\n`);
   writeFileSync(
     join(out, `${aa ? "AA" : "RESULTS"}${tag}.md`),
-    `# Strings across the wall${aa ? ": the noise first" : ""}\n\nGenerated by \`node scripts/bench-strings.mjs${flags}\`, for [decision 0065](../../../docs/en/decisions/0065-strings-across-the-wall.md); every round's raw time is in [${json}](${json}).\n\n${md.join("\n")}`,
+    `# Strings across the wall${aa ? ": the noise first" : ""}\n\nGenerated by \`node scripts/bench-strings.mjs${flags}\`, for [decision ${decision}](../../../docs/en/decisions/${decisionDoc}); every round's raw time is in [${json}](${json}).\n\n${md.join("\n")}`,
   );
 }
 console.log(md.join("\n"));

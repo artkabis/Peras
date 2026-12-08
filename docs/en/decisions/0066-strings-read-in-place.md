@@ -83,4 +83,6 @@ An interval that straddles a threshold gives "not shown", never a pass (finding 
 
 ## Record
 
-Nothing measured yet.
+### Departures from the protocol, before any measure (2026-12-08)
+
+- **X6, written, and how _B_ is read, registered before the profile**: X6 is in [`scripts/strings-runner.mjs`](../../../scripts/strings-runner.mjs), `x6-shout-<bytes>-<text>` and `x6-joined-<bytes>-<text>`, 24 programs: a text cut at a character so that it holds at most its length in UTF-8 bytes, the paragraph of X4 repeated for `shout`, X1's keys joined by `"\n"` for `joined`, 4 MiB given in all at each length; under `--check`, at a hundredth, every version gives s3b's result, s4's floor included. `bench-strings.mjs` takes `--out` and `--decision`, so that this decision's results go to `bench/strings/read-in-place/` and 0065's stay as measured. The profile: `--only x6 --blocks 10 --mirror --rounds 24 --versions "s3b again,s4 floor,typescript" --decision 0066 --out read-in-place`, one run in Node, about 4 minutes. _B_ is the longest length _L_ among 64, 256, 1,024 and 4,096 (X6's lengths that are among _B_'s candidates) such that at _L_ and at every shorter length of X6, `shout` and `joined`, ASCII and accented text, s4's floor takes under 0.90 of s3b's time, the whole 95 % interval widened by the distance of the in-run control (s3b again) to 1; an accented text of _L_ bytes holds fewer units than _L_, so _B_ in units is _L_ read on ASCII text. If no length passes, h2 and h3 are not built, the profile their measure (finding M041).
