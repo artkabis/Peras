@@ -575,16 +575,31 @@ for (const name of chosen) {
     series.push(row);
   }
   if (aa) {
-    const halves = series.map(
+    const controls = series.map(
       (s) =>
-        /** @type {{ toS0: { halfWidth: number } } | undefined} */ (s["s0 again"])?.toS0
-          .halfWidth ?? Number.NaN,
+        /** @type {{ toS0: { median: number, low: number, high: number, halfWidth: number } } | undefined} */ (
+          s["s0 again"]
+        )?.toS0 ?? { median: Number.NaN, low: Number.NaN, high: Number.NaN, halfWidth: Number.NaN },
     );
+    const halves = controls.map((c) => c.halfWidth);
+    // A bias (finding M061): when every run's control leaves out 1, the
+    // distance of the median of their medians to 1; it widens every
+    // interval of the program, both ways, before a threshold is read.
+    const biased = controls.every((c) => c.low > 1 || c.high < 1);
+    const bias = biased ? Math.abs(median(controls.map((c) => c.median)) - 1) : 0;
+    const largest = Math.max(...halves);
+    /** @type {Record<string, unknown>} */ (results.noise ??= {})[name] = {
+      halfWidth: largest,
+      bias,
+      margin: largest + bias,
+    };
     md.push(
-      `Smallest detectable effect for ${name} at ${String(rounds * blocks)} rounds: ${Math.max(...halves).toFixed(4)}, the largest half-width of three A/A runs.`,
+      `Smallest detectable effect for ${name} at ${String(rounds * blocks)} rounds: ${largest.toFixed(4)}, the largest half-width of three A/A runs; bias ${bias.toFixed(4)}${biased ? ", every run's control leaving out 1" : ""}; margin ${(largest + bias).toFixed(4)}.`,
       "",
     );
-    console.log(`${name}: A/A half-widths ${halves.map((h) => h.toFixed(4)).join(", ")}`);
+    console.log(
+      `${name}: A/A half-widths ${halves.map((h) => h.toFixed(4)).join(", ")}; bias ${bias.toFixed(4)}; margin ${(largest + bias).toFixed(4)}`,
+    );
   }
   /** @type {Record<string, unknown>} */ (results.programs)[name] = series;
 }
