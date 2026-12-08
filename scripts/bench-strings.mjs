@@ -413,15 +413,67 @@ function transpile() {
 /** @typedef {{ memory(): number }} Heap */
 /** @typedef {{ modules: Workloads[], heap: Heap | null, size: Record<string, number> | null }} Version */
 
-const names = aa ? ["s0", "s0 again"] : ["s0", "s0 again", ...options.slice(1), "typescript"];
+const everyVersion = aa
+  ? ["s0", "s0 again"]
+  : ["s0", "s0 again", ...options.slice(1), "s4 floor", "typescript"];
+
+/**
+ * s4's floor (bench/strings/s4-floor.wat), assembled by the workspace's own
+ * WebAssembly text parser and instantiated with the `wasm:js-string`
+ * builtins, behind a module of its own so that it can be loaded twice.
+ */
+function floor() {
+  const dir = join(work, "s4-floor");
+  mkdirSync(dir, { recursive: true });
+  const wasm = join(dir, "s4-floor.wasm");
+  const r = spawnSync(
+    "cargo",
+    [
+      "run",
+      "-q",
+      "--release",
+      "-p",
+      "perasc-runtime",
+      "--example",
+      "wat2wasm",
+      "--",
+      join(root, "bench/strings/s4-floor.wat"),
+      wasm,
+    ],
+    { encoding: "utf8", cwd: root },
+  );
+  if (r.error !== undefined) throw r.error;
+  if (r.status !== 0) throw new Error(`s4 floor: ${r.stdout}${r.stderr}`);
+  const js = join(dir, "s4-floor.mjs");
+  writeFileSync(
+    js,
+    `import { readFileSync } from "node:fs";\nconst bytes = readFileSync(new URL("./s4-floor.wasm", import.meta.url));\nconst { instance } = await WebAssembly.instantiate(bytes, {}, { builtins: ["js-string"], importedStringConstants: "'" });\nexport const { route, parse, label, labelFr, shout, one, joined } = instance.exports;\n`,
+  );
+  const bytes = readFileSync(wasm);
+  return {
+    js,
+    size: { wasm: bytes.length, wasmGzip: gzipSync(bytes).length, glue: 0, glueGzip: 0 },
+  };
+}
+
+/** The function of the module a program calls. @param {string} program */
+const needs = (program) =>
+  ({ x1: "route", x2: "parse", x3: "label", x4: "shout" })[program.slice(0, 2)] ??
+  (program.startsWith("x5-one") ? "one" : program.startsWith("x5-many") ? "many" : "joined");
 /** @type {Record<string, Version>} */
 const versions = {};
 /** @type {Record<string, string>} */
 const files = {};
-for (const k of names) {
+for (const k of everyVersion) {
   if (k === "typescript") {
     files[k] = transpile();
     versions[k] = { modules: [], heap: null, size: null };
+    continue;
+  }
+  if (k === "s4 floor") {
+    const f = floor();
+    files[k] = f.js;
+    versions[k] = { modules: [], heap: null, size: f.size };
     continue;
   }
   // "s0 again" is s0 built a second time, in a folder of its own.
@@ -435,7 +487,10 @@ for (const k of names) {
 }
 // The instances, loaded in the versions' order, then, under --mirror, again
 // in the reverse; a query makes the second import a module of its own.
-for (const [copy, order] of (mirror ? [names, [...names].reverse()] : [names]).entries()) {
+for (const [copy, order] of (mirror
+  ? [everyVersion, [...everyVersion].reverse()]
+  : [everyVersion]
+).entries()) {
   for (const k of order) {
     const v = /** @type {Version} */ (versions[k]);
     const m = /** @type {Workloads & { __perasHeap?: Heap }} */ (
@@ -462,7 +517,7 @@ const results = {
   blocks,
   mirror,
   warmup: "two calls a version each round",
-  versions: names,
+  versions: everyVersion,
   programs: {},
 };
 const md = [
@@ -472,6 +527,14 @@ const md = [
 const chosen = Object.keys(workloads).filter((p) => only.length === 0 || only.includes(p));
 let mismatch = false;
 for (const name of chosen) {
+  // A floor takes part only in the workloads it holds (s4: not X5 as an array).
+  const all = everyVersion;
+  const fn = needs(name);
+  const names = all.filter((k) => {
+    /** @type {Record<string, unknown> | undefined} */
+    const m = versions[k]?.modules[0];
+    return typeof m?.[fn] === "function";
+  });
   const make = workloads[name]?.();
   if (make === undefined) continue;
   /** @type {Record<string, ((part: number) => string)[]>} */
