@@ -11,11 +11,19 @@
 //      each round, the ratio to "before" taken round by round, its median
 //      and 95 % interval by scripts/stats.mjs (decision 0054, C2); CPU over
 //      wall time by process.cpuUsage.
+//   --blocks N cuts the stream's eight batches into N parts, each timed on
+//      its own, the ratios taken part by part (as bench-strings.mjs does);
+//      the other programs stay one part. --mirror loads each version twice,
+//      the second import a module of its own with its own memory, and
+//      times each part four rounds in a row, both orders of the versions
+//      and both instances (finding M061); the rounds are then a multiple
+//      of 4.
 //
-// Usage: node scripts/bench-guarded.mjs <ref before> [--check] [--rounds N] [--only garden,…] [--out DIR]
-//        --check: small sizes, one round, nothing written. --out: the
-//        directory, under bench, the results go to (bench/guarded by
-//        default): results.json, every round's raw time, and RESULTS.md.
+// Usage: node scripts/bench-guarded.mjs <ref before> [--check] [--rounds N] [--blocks N] [--mirror] [--only garden,…] [--out DIR]
+//        --check: small sizes, one round (four with --mirror), nothing
+//        written. --out: the directory, under bench, the results go to
+//        (bench/guarded by default): results.json, every round's raw time,
+//        and RESULTS.md.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -39,7 +47,11 @@ const arg = (name, fallback) => {
   const at = args.indexOf(name);
   return at >= 0 ? (args[at + 1] ?? fallback) : fallback;
 };
-const rounds = check ? 1 : Number(arg("--rounds", "21"));
+const mirror = args.includes("--mirror");
+const blocks = Number(arg("--blocks", "1"));
+if (![1, 2, 4, 8].includes(blocks)) throw new Error("--blocks divides the stream's 8 batches");
+const rounds = check ? (mirror ? 4 : 1) : Number(arg("--rounds", "21"));
+if (mirror && rounds % 4 !== 0) throw new Error("--mirror takes a multiple of 4 rounds");
 const only = arg("--only", "").split(",").filter(Boolean);
 const out = join(root, "bench", arg("--out", "guarded"));
 const work = join(root, "target", "bench-guarded");
@@ -101,10 +113,15 @@ function transpile(source) {
   return file;
 }
 
-/** @param {string} file @returns {Promise<unknown>} */
-async function load(file) {
+/**
+ * A module, imported; `instance` 1 imports it again as a module of its own,
+ * with its own memory.
+ * @param {string} file @param {number} [instance] @returns {Promise<unknown>}
+ */
+async function load(file, instance = 0) {
+  const url = pathToFileURL(file).href + (instance === 0 ? "" : `?instance=${String(instance)}`);
   /** @type {unknown} */
-  const loaded = await import(pathToFileURL(file).href);
+  const loaded = await import(url);
   return loaded;
 }
 
@@ -135,37 +152,41 @@ const talk = /** @type {{ conversation(seed: number, n: number): { text: string 
 );
 
 /**
- * How each program is called: a call that does its work once and gives a
- * digest of what it computed.
- * @type {Record<string, { source: string, call(m: PerasModule): () => string }>}
+ * How each program is called: parts, each a call that does its share of the
+ * work once and gives a digest of what it computed.
+ * @type {Record<string, { source: string, call(m: PerasModule): (() => string)[] }>}
  */
 const programs = {
   garden: {
     source: "bench/garden/garden.peras",
     call: (m) => {
       const side = check ? 128 : 1024;
-      return () => {
-        const a = m.__perasHeap.array("i32", side * side);
-        m.render(a, side, side, 1, 0.37, 0.83);
-        const h = digest(a.view());
-        a.release();
-        return h;
-      };
+      return [
+        () => {
+          const a = m.__perasHeap.array("i32", side * side);
+          m.render(a, side, side, 1, 0.37, 0.83);
+          const h = digest(a.view());
+          a.release();
+          return h;
+        },
+      ];
     },
   },
   pond: {
     source: "bench/lanterns/pond.peras",
     call: (m) => {
       const [w, h, n] = check ? [256, 192, 120] : [1024, 768, 1000];
-      return () => {
-        const px = m.__perasHeap.array("i32", w * h);
-        const depth = m.__perasHeap.array("f64", w * h);
-        const light = m.__perasHeap.array("f64", 3 * w * h);
-        m.render(px, depth, light, w, h, n, 600);
-        const r = digest(px.view());
-        for (const b of [px, depth, light]) b.release();
-        return r;
-      };
+      return [
+        () => {
+          const px = m.__perasHeap.array("i32", w * h);
+          const depth = m.__perasHeap.array("f64", w * h);
+          const light = m.__perasHeap.array("f64", 3 * w * h);
+          m.render(px, depth, light, w, h, n, 600);
+          const r = digest(px.view());
+          for (const b of [px, depth, light]) b.release();
+          return r;
+        },
+      ];
     },
   },
   // The stream: batches of CSV text given to `digest`, as the app gives them.
@@ -174,7 +195,11 @@ const programs = {
     call: (m) => {
       const rows = check ? 500 : 10_000;
       const batches = Array.from({ length: 8 }, (_, i) => generate.batch(i * rows, rows));
-      return () => digest(JSON.stringify(batches.map((b) => m.digest(b))));
+      const size = 8 / blocks;
+      return Array.from({ length: blocks }, (_, k) => {
+        const mine = batches.slice(k * size, (k + 1) * size);
+        return () => digest(JSON.stringify(mine.map((b) => m.digest(b))));
+      });
     },
   },
   // Mnemosyne: every message of a conversation given to `render`.
@@ -182,7 +207,7 @@ const programs = {
     source: "examples/mnemosyne/src/markdown.peras",
     call: (m) => {
       const texts = talk.conversation(7, check ? 20 : 400).map((x) => x.text);
-      return () => digest(texts.map((t) => String(m.render(t))).join("\n"));
+      return [() => digest(texts.map((t) => String(m.render(t))).join("\n"))];
     },
   },
 };
@@ -197,12 +222,14 @@ const results = {
   node: process.version,
   build: "perasc build --allocator tlsf (release compilers)",
   rounds,
+  blocks,
+  mirror,
   warmup: "two calls a version each round",
   versions,
   programs: {},
 };
 const md = [
-  `Before: \`${String(results.before)}\`; now: the working tree at \`${String(results.now)}\`. Machine: ${String(results.machine)}; Node ${process.version}; ${String(rounds)} rounds, the order alternating, two calls of warm-up a version each round.`,
+  `Before: \`${String(results.before)}\`; now: the working tree at \`${String(results.now)}\`. Machine: ${String(results.machine)}; Node ${process.version}; ${String(rounds)} rounds, the order alternating, two calls of warm-up a version each round; the stream in ${String(blocks)} part(s)${mirror ? ", each version loaded twice, both instances and both orders in every four rounds" : ""}.`,
   "",
   "| Program | Version | ms, median | / before, median (95 % interval) | CPU / wall |",
   "| --- | --- | --: | --- | --: |",
@@ -210,18 +237,27 @@ const md = [
 let mismatch = false;
 for (const name of chosen) {
   const p = /** @type {(typeof programs)[string]} */ (programs[name]);
-  /** @type {Record<string, () => string>} */
+  const instances = mirror ? [0, 1] : [0];
+  /** @type {Record<string, (() => string)[][]>} */
   const calls = {};
   for (const v of versions) {
-    calls[v] = p.call(/** @type {PerasModule} */ (await load(build(p.source, v))));
+    const file = build(p.source, v);
+    calls[v] = [];
+    for (const i of instances) {
+      calls[v].push(p.call(/** @type {PerasModule} */ (await load(file, i))));
+    }
   }
-  const want = calls.before?.();
+  /** @param {(() => string)[]} parts */
+  const whole = (parts) => parts.map((f) => f()).join(",");
+  const want = whole(calls.before?.[0] ?? []);
   for (const v of versions) {
-    const a = calls[v]?.();
-    const b = calls[v]?.();
-    if (a !== want || b !== want) {
-      console.error(`${name}, ${v}: ${String(a)}, then ${String(b)}; before ${String(want)}`);
-      mismatch = true;
+    for (const i of instances) {
+      const a = whole(calls[v]?.[i] ?? []);
+      const b = whole(calls[v]?.[i] ?? []);
+      if (a !== want || b !== want) {
+        console.error(`${name}, ${v}, instance ${String(i)}: ${a}, then ${b}; before ${want}`);
+        mismatch = true;
+      }
     }
   }
   if (mismatch) continue;
@@ -230,18 +266,22 @@ for (const name of chosen) {
   const times = Object.fromEntries(versions.map((v) => [v, []]));
   /** @type {Record<string, number>} */
   const busy = Object.fromEntries(versions.map((v) => [v, 0]));
+  const parts = calls.before?.[0]?.length ?? 1;
   for (let round = 0; round < rounds; round++) {
     const turn = round % 2 === 0 ? versions : [...versions].reverse();
-    for (const v of turn) {
-      const call = /** @type {() => string} */ (calls[v]);
-      call();
-      call();
-      const c0 = process.cpuUsage();
-      const t0 = performance.now();
-      call();
-      times[v]?.push(performance.now() - t0);
-      const c = process.cpuUsage(c0);
-      busy[v] = (busy[v] ?? 0) + (c.user + c.system) / 1000;
+    const instance = mirror ? Math.floor(round / 2) % 2 : 0;
+    for (let k = 0; k < parts; k++) {
+      for (const v of turn) {
+        const call = /** @type {() => string} */ (calls[v]?.[instance]?.[k]);
+        call();
+        call();
+        const c0 = process.cpuUsage();
+        const t0 = performance.now();
+        call();
+        times[v]?.push(performance.now() - t0);
+        const c = process.cpuUsage(c0);
+        busy[v] = (busy[v] ?? 0) + (c.user + c.system) / 1000;
+      }
     }
     process.stdout.write(`\r${name}: round ${String(round + 1)} of ${String(rounds)}`);
   }
@@ -272,7 +312,7 @@ if (!check) {
   writeFileSync(join(out, "results.json"), `${JSON.stringify(results)}\n`);
   writeFileSync(
     join(out, "RESULTS.md"),
-    `# The guarded programs, under two compilers\n\nGenerated by \`node scripts/bench-guarded.mjs ${ref}\`; every round's raw time is in [results.json](results.json).\n\n${md.join("\n")}\n`,
+    `# The guarded programs, under two compilers\n\nGenerated by \`node scripts/bench-guarded.mjs ${args.join(" ")}\`; every round's raw time is in [results.json](results.json).\n\n${md.join("\n")}\n`,
   );
 }
 console.log(md.join("\n"));
