@@ -1,0 +1,5 @@
+# GitHub's language bar (Linguist) does not know Peras yet (idea I025): its
+# programs are counted, and coloured, under TypeScript, whose syntax they
+# share, until Peras is added to Linguist (the owner, 2026-12-08).
+*.peras linguist-language=TypeScript linguist-detectable
+*.apeiron linguist-language=TypeScript linguist-detectable
