@@ -77,10 +77,13 @@ pub fn check_file(path: &Path, source: &str) -> Checked {
 
 /// An owned module, checked against the files it imports (decision 0022).
 /// When one of them does not compile, its import is reported here: that
-/// file's own errors are for `perasc build` or a check of it.
+/// file's own errors are for `perasc build` or a check of it. A file that
+/// checks is lowered too, so that what `perasc build` refuses with `E0900`
+/// is reported by `perasc check` and an editor, never said valid (finding
+/// F120).
 fn check_owned(path: &Path, source: &str) -> Checked {
     match owned_graph(path, source) {
-        Ok(_) => Checked::capped(Vec::new()),
+        Ok(graph) => Checked::capped(not_compiled_yet(&graph)),
         Err(ToolError::Diagnostics(checked)) => checked,
         Err(_) => {
             let parsed = perasc_syntax::parse(source);
@@ -92,6 +95,30 @@ fn check_owned(path: &Path, source: &str) -> Checked {
             context.path = canonical(path).display().to_string();
             Checked::capped(perasc_check::analyze_with(&parsed.ast, source, &context).diagnostics)
         }
+    }
+}
+
+/// The `E0900` diagnostics of the root of a graph that checks, as
+/// `perasc build` reports them; a file it imports that the lowering refuses
+/// is reported by a check of that file.
+fn not_compiled_yet(graph: &Graph) -> Vec<perasc_diag::Diagnostic> {
+    let units: Vec<perasc_ir::Unit<'_>> = graph
+        .units
+        .iter()
+        .map(|u| perasc_ir::Unit {
+            ast: &u.ast,
+            analysis: &u.analysis,
+            imports: u.imports.clone(),
+        })
+        .collect();
+    let root = graph.units.len().saturating_sub(1);
+    match perasc_ir::lower_units(&units, false) {
+        Ok(_) => Vec::new(),
+        Err(failed) => failed
+            .into_iter()
+            .filter(|(index, _)| *index == root)
+            .flat_map(|(_, diagnostics)| diagnostics)
+            .collect(),
     }
 }
 
