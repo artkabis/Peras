@@ -1834,6 +1834,12 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
 /// Where the heap's helpers go in a loader, once it is known which it uses.
 const HELPERS_MARKER: &str = "// perasc:helpers\n";
 
+/// The words of a text: its runs of letters, digits, `_` and `$`.
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
+        .filter(|w| !w.is_empty())
+}
+
 /// The top-level definitions of `helpers` that `rest` names, directly or
 /// through another one kept, in their order: a loader carries only the
 /// helpers its functions use. A definition starts at a line with no
@@ -1857,32 +1863,33 @@ fn used_helpers(helpers: &str, rest: &str) -> String {
             },
         }
     }
-    let names_in = |text: &str, name: &str| {
-        text.match_indices(name).any(|(at, _)| {
-            let before = text[..at].chars().next_back();
-            let after = text[at + name.len()..].chars().next();
-            let part =
-                |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '$');
-            !part(before) && !part(after)
-        })
+    // A name is used where it is one of a text's words, so each text is read
+    // once, and the definitions kept are those reached from `rest` (decision
+    // 0065: trying every name in every kept definition took 0.6 ms a module
+    // once the strings' helpers grew).
+    let mut by_name: std::collections::HashMap<&str, Vec<usize>> = std::collections::HashMap::new();
+    for (i, (name, _)) in chunks.iter().enumerate() {
+        by_name.entry(name.as_str()).or_default().push(i);
+    }
+    let reach = |word: &str, kept: &mut [bool], queue: &mut Vec<usize>| {
+        for &i in by_name.get(word).map_or(&[][..], Vec::as_slice) {
+            if !kept[i] {
+                kept[i] = true;
+                queue.push(i);
+            }
+        }
     };
     let mut kept = vec![false; chunks.len()];
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for i in 0..chunks.len() {
-            if kept[i] {
-                continue;
-            }
-            let name = &chunks[i].0;
-            let wanted = names_in(rest, name)
-                || chunks
-                    .iter()
-                    .zip(&kept)
-                    .any(|((other, code), &k)| k && other != name && names_in(code, name));
-            if wanted {
-                kept[i] = true;
-                changed = true;
+    let mut queue = Vec::new();
+    for w in words(rest) {
+        reach(w, &mut kept, &mut queue);
+    }
+    while let Some(i) = queue.pop() {
+        let name = chunks[i].0.as_str();
+        for w in words(&chunks[i].1) {
+            // A definition does not keep one of its own name.
+            if w != name {
+                reach(w, &mut kept, &mut queue);
             }
         }
     }
