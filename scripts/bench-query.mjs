@@ -211,7 +211,12 @@ const files = [
 for (const f of files) {
   writeFileSync(f.path, f.text);
   const r = spawnSync(perasc, ["check", f.path, "--color", "never"], { encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`${f.name}: does not check: ${r.stderr.slice(0, 300)}`);
+  // The file is a parallel program as a user wrote it: `build` refuses its
+  // loops with E0241, and `check` says so since F120's fix (`92c4fcc`). Any
+  // other error, or none of these, still fails.
+  const codes = [...r.stderr.matchAll(/error\[(E\d{4})\]/g)].map((m) => m[1]);
+  if (r.status !== 0 && !(codes.length > 0 && codes.every((c) => c === "E0241")))
+    throw new Error(`${f.name}: does not check: ${r.stderr.slice(0, 300)}`);
   f.name = `${f.name}, ${String(f.text.split("\n").length)} lines`;
 }
 /** A position on a name: the first local a function declares. @param {string} text */
