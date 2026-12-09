@@ -21,11 +21,14 @@
 // workload at most 1.02 of j0's time widened by that margin.
 //
 // Usage: node scripts/bench-json-grid.mjs [--check | --preview] [--rounds N]
-//        [--runs N] [--browser chromium]
+//        [--runs N] [--browser chromium] [--levers] [--before <perasc>]
+//        [--only W1|W2|W3|W4]
 //        --check: one round, one run, workloads a hundredth, results
 //        checked, nothing written. --preview: the whole workloads, the
 //        rounds and runs given, nothing written: a look, told with its A/A's
 //        margin (finding M066). --browser chromium: timed in Chromium.
+//        --levers, --before: the second round's versions, written apart in
+//        RESULTS-levers[-chromium].md. --only: one workload.
 // Writes bench/json/grid/RESULTS[-chromium].md and results[-chromium].json.
 import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
@@ -48,6 +51,17 @@ const arg = (flag, fallback) => {
   const at = args.indexOf(flag);
   return at >= 0 ? Number(args[at + 1]) : fallback;
 };
+/** @param {string} flag */
+const option = (flag) => {
+  const at = args.indexOf(flag);
+  return at >= 0 ? (args[at + 1] ?? "") : null;
+};
+// The second round's levers (decision 0067): `j1w k`, `j1w e` and `j1w ke`
+// built with PERAS_PROTO_JSON_LEVERS; `--before`, a compiler of the runtime
+// before L2, builds `j1w before`, the reference the levers are told against.
+const levers = args.includes("--levers");
+const before = option("--before");
+const only = option("--only");
 const browserAt = args.indexOf("--browser");
 const browser = browserAt >= 0 ? (args[browserAt + 1] ?? "") : null;
 if (browser !== null && browser !== "chromium") throw new Error("--browser: chromium only");
@@ -85,13 +99,14 @@ const programs = ["p1", "p2", "p3", "w2", "a4"];
  * A program built into `dir`: an owned one, its glue opened to read its
  * memory as bench-strings.mjs does; a managed one, its JavaScript.
  * @param {string} source @param {string} dir @param {Record<string, string>} [env]
+ * @param {string} [compiler] another perasc, `--before`'s
  * @returns {Built}
  */
-function build(source, dir, env) {
+function build(source, dir, env, compiler = perasc) {
   mkdirSync(dir, { recursive: true });
   const managed = source.endsWith(".apeiron");
   run(
-    perasc,
+    compiler,
     [
       "build",
       source,
@@ -126,6 +141,9 @@ function build(source, dir, env) {
 const j1w = { PERAS_PROTO_JSON_OWNED: "j1w" };
 /** @type {Record<string, Record<string, Built>>} */
 const built = { j0: {}, "j0 again": {}, j1w: {}, "managed j1": {} };
+const leverSets = levers ? ["k", "e", "ke"] : [];
+for (const l of leverSets) built[`j1w ${l}`] = {};
+if (before !== null) built["j1w before"] = {};
 for (const p of programs) {
   /** @type {Record<string, Built>} */ (built.j0)[p] = build(
     join(owned, `${p}.peras`),
@@ -140,6 +158,19 @@ for (const p of programs) {
     join(work, "j1w"),
     j1w,
   );
+  for (const l of leverSets)
+    /** @type {Record<string, Built>} */ (built[`j1w ${l}`])[p] = build(
+      join(owned, `${p}-j1w.peras`),
+      join(work, `j1w-${l}`),
+      { ...j1w, PERAS_PROTO_JSON_LEVERS: l },
+    );
+  if (before !== null)
+    /** @type {Record<string, Built>} */ (built["j1w before"])[p] = build(
+      join(owned, `${p}-j1w.peras`),
+      join(work, "j1w-before"),
+      j1w,
+      before,
+    );
   const managedSource = join(work, "managed-src", `${p}.apeiron`);
   mkdirSync(join(work, "managed-src"), { recursive: true });
   copyFileSync(join(owned, `${p}-j1w.peras`), managedSource);
@@ -152,7 +183,15 @@ for (const p of programs) {
     join(work, "managed"),
   );
 }
-const versions = ["TypeScript", "j0", "j0 again", "j1w", "managed j1"];
+const versions = [
+  "TypeScript",
+  "j0",
+  "j0 again",
+  ...(before === null ? [] : ["j1w before"]),
+  "j1w",
+  ...leverSets.map((l) => `j1w ${l}`),
+  "managed j1",
+];
 /** @param {string} v @returns {"TypeScript" | "j0" | "j1"} */
 const kindOf = (v) => (v === "TypeScript" ? "TypeScript" : v.startsWith("j0") ? "j0" : "j1");
 
@@ -256,7 +295,9 @@ const correctness = {};
   }
 }
 
-const loads = workloads({ scale });
+const loads = Object.fromEntries(
+  Object.entries(workloads({ scale })).filter(([k]) => only === null || k === only),
+);
 const mirror = true;
 const copies = [versions, [...versions].reverse()];
 
@@ -483,6 +524,24 @@ for (const [name, { label, series, memory }] of Object.entries(timed)) {
       `| ${v} | ${median(series[0]?.times[v] ?? []).toFixed(2)} ms | ${each} | ${Number.isNaN(cpu) ? "" : (cpu / wall).toFixed(2)} | ${size} | ${memoryText} |`,
     );
   }
+  if (before !== null) {
+    lines.push(
+      "",
+      "Against j1w before L2, median [95 %] of each run's rounds:",
+      "",
+      "| Version | / j1w before |",
+      "| --- | --- |",
+    );
+    for (const v of versions.filter((x) => x.startsWith("j1w") && x !== "j1w before")) {
+      const each = series
+        .map((x) => {
+          const b = bootstrapMedian(ratios(x.times[v] ?? [], x.times["j1w before"] ?? []));
+          return `${b.median.toFixed(3)} [${b.low.toFixed(3)}, ${b.high.toFixed(3)}]`;
+        })
+        .join("; ");
+      lines.push(`| ${v} | ${each} |`);
+    }
+  }
   const meds = series.map((_, r) => interval("j1w", r).median);
   verdicts[name] = meds.every((m) => m <= bound)
     ? "passes"
@@ -498,7 +557,7 @@ console.log(lines.join("\n"));
 
 if (!check && !preview) {
   mkdirSync(out, { recursive: true });
-  const tag = browser === null ? "" : `-${browser}`;
+  const tag = `${levers || before !== null ? "-levers" : ""}${browser === null ? "" : `-${browser}`}`;
   const p4 = /** @type {Record<string, Record<string, string>>} */ (correctness.p4);
   const p4Lines = [
     "### P4, what each version tells the program",

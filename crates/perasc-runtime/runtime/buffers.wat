@@ -2713,22 +2713,24 @@
   ;; "unexpected text at byte " at 79, "[]" at 103. Once a read failed, every
   ;; function does nothing and gives zero, false or an empty string, so that
   ;; the reader's loops end.
-  (func $j_state (param $cur i32) (result i32) (i32.load offset=8 (local.get $cur)))
 
-  ;; The byte at the cursor, or -1 at the end.
-  (func $j_byte (param $c i32) (result i32)
-    (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c)))
-      (then (i32.load8_u (i32.load (local.get $c))))
-      (else (i32.const -1))))
 
+  ;; Steps over blanks. A byte above 32 is no blank: compact JSON leaves at
+  ;; once, nothing stored; the blanks are tested here, not by a call, a call
+  ;; for each byte costing the scanner its time (decision 0067, L2).
   (func $j_ws (param $c i32)
-    (local $at i32) (local $end i32)
+    (local $at i32) (local $end i32) (local $b i32)
     (local.set $at (i32.load (local.get $c)))
     (local.set $end (i32.load offset=4 (local.get $c)))
+    (if (i32.ge_u (local.get $at) (local.get $end)) (then (return)))
+    (if (i32.gt_u (i32.load8_u (local.get $at)) (i32.const 32)) (then (return)))
     (block $done
       (loop $next
         (br_if $done (i32.ge_u (local.get $at) (local.get $end)))
-        (br_if $done (i32.eqz (call $blank (i32.load8_u (local.get $at)))))
+        (local.set $b (i32.load8_u (local.get $at)))
+        (br_if $done (i32.eqz (i32.or
+          (i32.or (i32.eq (local.get $b) (i32.const 32)) (i32.eq (local.get $b) (i32.const 9)))
+          (i32.or (i32.eq (local.get $b) (i32.const 10)) (i32.eq (local.get $b) (i32.const 13))))))
         (local.set $at (i32.add (local.get $at) (i32.const 1)))
         (br $next)))
     (i32.store (local.get $c) (local.get $at)))
@@ -2741,8 +2743,6 @@
         (i32.store offset=16 (local.get $c) (i32.const 2))))
     (i32.const 0))
 
-  (func $j_digit (param $b i32) (result i32)
-    (i32.lt_u (i32.sub (local.get $b) (i32.const 48)) (i32.const 10)))
 
   ;; The end of the number at the cursor, as JSON writes one, or 0.
   (func $j_num_end (param $c i32) (result i32)
@@ -2757,11 +2757,11 @@
     (if (i32.eq (local.get $b) (i32.const 48))
       (then (local.set $p (i32.add (local.get $p) (i32.const 1))))
       (else
-        (if (i32.eqz (call $j_digit (local.get $b))) (then (return (i32.const 0))))
+        (if (i32.eqz (i32.lt_u (i32.sub (local.get $b) (i32.const 48)) (i32.const 10))) (then (return (i32.const 0))))
         (block $done
           (loop $next
             (br_if $done (i32.ge_u (local.get $p) (local.get $end)))
-            (br_if $done (i32.eqz (call $j_digit (i32.load8_u (local.get $p)))))
+            (br_if $done (i32.eqz (i32.lt_u (i32.sub (i32.load8_u (local.get $p)) (i32.const 48)) (i32.const 10))))
             (local.set $p (i32.add (local.get $p) (i32.const 1)))
             (br $next)))))
     (if (i32.and (i32.lt_u (local.get $p) (local.get $end))
@@ -2769,12 +2769,12 @@
       (then
         (local.set $p (i32.add (local.get $p) (i32.const 1)))
         (if (i32.or (i32.ge_u (local.get $p) (local.get $end))
-              (i32.eqz (call $j_digit (i32.load8_u (local.get $p)))))
+              (i32.eqz (i32.lt_u (i32.sub (i32.load8_u (local.get $p)) (i32.const 48)) (i32.const 10))))
           (then (return (i32.const 0))))
         (block $done
           (loop $next
             (br_if $done (i32.ge_u (local.get $p) (local.get $end)))
-            (br_if $done (i32.eqz (call $j_digit (i32.load8_u (local.get $p)))))
+            (br_if $done (i32.eqz (i32.lt_u (i32.sub (i32.load8_u (local.get $p)) (i32.const 48)) (i32.const 10))))
             (local.set $p (i32.add (local.get $p) (i32.const 1)))
             (br $next)))))
     (if (i32.and (i32.lt_u (local.get $p) (local.get $end))
@@ -2787,12 +2787,12 @@
             (if (i32.or (i32.eq (local.get $b) (i32.const 43)) (i32.eq (local.get $b) (i32.const 45)))
               (then (local.set $p (i32.add (local.get $p) (i32.const 1)))))))
         (if (i32.or (i32.ge_u (local.get $p) (local.get $end))
-              (i32.eqz (call $j_digit (i32.load8_u (local.get $p)))))
+              (i32.eqz (i32.lt_u (i32.sub (i32.load8_u (local.get $p)) (i32.const 48)) (i32.const 10))))
           (then (return (i32.const 0))))
         (block $done
           (loop $next
             (br_if $done (i32.ge_u (local.get $p) (local.get $end)))
-            (br_if $done (i32.eqz (call $j_digit (i32.load8_u (local.get $p)))))
+            (br_if $done (i32.eqz (i32.lt_u (i32.sub (i32.load8_u (local.get $p)) (i32.const 48)) (i32.const 10))))
             (local.set $p (i32.add (local.get $p) (i32.const 1)))
             (br $next)))))
     (local.get $p))
@@ -2850,7 +2850,7 @@
 
   ;; A hexadecimal digit's value, or -1.
   (func $j_hex (param $b i32) (result i32)
-    (if (call $j_digit (local.get $b)) (then (return (i32.sub (local.get $b) (i32.const 48)))))
+    (if (i32.lt_u (i32.sub (local.get $b) (i32.const 48)) (i32.const 10)) (then (return (i32.sub (local.get $b) (i32.const 48)))))
     (local.set $b (i32.or (local.get $b) (i32.const 32)))
     (if (i32.lt_u (i32.sub (local.get $b) (i32.const 97)) (i32.const 6))
       (then (return (i32.sub (local.get $b) (i32.const 87)))))
@@ -2866,34 +2866,34 @@
   ;; is not, the text then marked as not JSON where the cursor stopped.
   (func $j_skip (param $c i32) (param $depth i32) (result i32)
     (local $b i32) (local $e i32) (local $close i32)
-    (call $j_ws (local.get $c))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
     (if (i32.gt_u (local.get $depth) (i32.const 512)) (then (return (call $j_bad_text (local.get $c)))))
-    (local.set $b (call $j_byte (local.get $c)))
+    (local.set $b (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))))
     (if (i32.eq (local.get $b) (i32.const 34)) (then (return (call $j_skip_str (local.get $c)))))
     (if (i32.or (i32.eq (local.get $b) (i32.const 123)) (i32.eq (local.get $b) (i32.const 91)))
       (then
         (local.set $close (i32.add (local.get $b) (i32.const 2)))
         (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))
-        (call $j_ws (local.get $c))
-        (if (i32.eq (call $j_byte (local.get $c)) (local.get $close))
+        (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+        (if (i32.eq (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))) (local.get $close))
           (then
             (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))
             (return (i32.const 1))))
         (loop $member
           (if (i32.eq (local.get $b) (i32.const 123))
             (then
-              (call $j_ws (local.get $c))
-              (if (i32.ne (call $j_byte (local.get $c)) (i32.const 34))
+              (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+              (if (i32.ne (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))) (i32.const 34))
                 (then (return (call $j_bad_text (local.get $c)))))
               (if (i32.eqz (call $j_skip_str (local.get $c))) (then (return (i32.const 0))))
-              (call $j_ws (local.get $c))
-              (if (i32.ne (call $j_byte (local.get $c)) (i32.const 58))
+              (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+              (if (i32.ne (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))) (i32.const 58))
                 (then (return (call $j_bad_text (local.get $c)))))
               (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))))
           (if (i32.eqz (call $j_skip (local.get $c) (i32.add (local.get $depth) (i32.const 1))))
             (then (return (i32.const 0))))
-          (call $j_ws (local.get $c))
-          (local.set $e (call $j_byte (local.get $c)))
+          (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+          (local.set $e (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))))
           (if (i32.eq (local.get $e) (i32.const 44))
             (then
               (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))
@@ -2936,10 +2936,10 @@
 
   (func (export "json_eat") (param $cur i32) (param $ch i32) (result i32)
     (local $c i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return (i32.const 0))))
-    (call $j_ws (local.get $c))
-    (if (i32.ne (call $j_byte (local.get $c)) (local.get $ch)) (then (return (i32.const 0))))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+    (if (i32.ne (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))) (local.get $ch)) (then (return (i32.const 0))))
     (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))
     (i32.const 1))
 
@@ -2948,8 +2948,8 @@
   (func $j_name (param $c i32) (result i32)
     (local $save i32)
     (if (i32.load offset=12 (local.get $c)) (then (return (i32.const 0))))
-    (call $j_ws (local.get $c))
-    (if (i32.ne (call $j_byte (local.get $c)) (i32.const 34)) (then (return (i32.const 0))))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+    (if (i32.ne (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))) (i32.const 34)) (then (return (i32.const 0))))
     (local.set $save (i32.load (local.get $c)))
     (if (i32.eqz (call $j_skip_str (local.get $c))) (then (return (i32.const 0))))
     (i32.store offset=28 (local.get $c) (i32.add (local.get $save) (i32.const 1)))
@@ -2959,30 +2959,86 @@
     (i32.store (local.get $c) (local.get $save))
     (i32.const 1))
   (func (export "json_name") (param $cur i32) (result i32)
-    (call $j_name (call $j_state (local.get $cur))))
+    (call $j_name (i32.load offset=8 (local.get $cur))))
 
   (func (export "json_take") (param $cur i32)
     (local $c i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return)))
     (i32.store (local.get $c) (i32.load offset=36 (local.get $c))))
 
   ;; A key and its `:`.
-  (func (export "json_key") (param $cur i32) (result i32)
+  (func $json_key (export "json_key") (param $cur i32) (result i32)
     (local $c i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.eqz (call $j_name (local.get $c)))
       (then (return (call $j_bad_text (local.get $c)))))
     (i32.store (local.get $c) (i32.load offset=36 (local.get $c)))
-    (call $j_ws (local.get $c))
-    (if (i32.ne (call $j_byte (local.get $c)) (i32.const 58))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+    (if (i32.ne (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))) (i32.const 58))
       (then (return (call $j_bad_text (local.get $c)))))
     (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))
     (i32.const 1))
 
+  ;; Which of `names`, a string of names each after a byte of its length,
+  ;; is the name noted, among those whose index is from `from` to `to`: its
+  ;; index, or -1. Four operands: a signature of five would be a type of its
+  ;; own, kept in every module (F327).
+  (func $j_find (param $c i32) (param $names i32) (param $from i32) (param $to i32) (result i32)
+    (local $i i32) (local $len i32) (local $key i32) (local $n i32) (local $data i32) (local $end i32)
+    (local.set $data (i32.load offset=8 (local.get $names)))
+    (local.set $end (i32.add (local.get $data) (i32.load (local.get $names))))
+    (local.set $key (i32.load offset=28 (local.get $c)))
+    (local.set $n (i32.load offset=32 (local.get $c)))
+    (block $none
+      (loop $next
+        (br_if $none (i32.ge_u (local.get $data) (local.get $end)))
+        (br_if $none (i32.ge_u (local.get $i) (local.get $to)))
+        (local.set $len (i32.load8_u (local.get $data)))
+        (if (i32.and (i32.ge_u (local.get $i) (local.get $from)) (i32.eq (local.get $len) (local.get $n)))
+          (then
+            (if (call $same (local.get $key) (i32.add (local.get $data) (i32.const 1)) (local.get $n))
+              (then (return (local.get $i))))))
+        (local.set $data (i32.add (local.get $data) (i32.add (local.get $len) (i32.const 1))))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $next)))
+    (i32.const -1))
+
+  ;; A key and its `:`, and which of `names` it is, looked for from `hint`
+  ;; on, then before it: its index, -1 for a key not among them, -2 once
+  ;; the read failed (decision 0067's second round, L1).
+  (func (export "json_field") (param $cur i32) (param $names i32) (param $hint i32) (result i32)
+    (local $c i32) (local $k i32)
+    (if (i32.eqz (call $json_key (local.get $cur))) (then (return (i32.const -2))))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
+    (local.set $k (call $j_find (local.get $c) (local.get $names)
+      (local.get $hint) (i32.const 0x7fffffff)))
+    (if (i32.ge_s (local.get $k) (i32.const 0)) (then (return (local.get $k))))
+    (call $j_find (local.get $c) (local.get $names) (i32.const 0) (local.get $hint)))
+
+  ;; After a member or an element: 0 when a `,` follows, stepped over; 1
+  ;; when `close` does, stepped over; 2 when the read failed or neither
+  ;; follows, `what` then expected (L3).
+  (func (export "json_next") (param $cur i32) (param $close i32) (param $what i32) (result i32)
+    (local $c i32) (local $b i32)
+    (local.set $c (i32.load offset=8 (local.get $cur)))
+    (if (i32.load offset=12 (local.get $c)) (then (return (i32.const 2))))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+    (local.set $b (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))))
+    (if (i32.eq (local.get $b) (i32.const 44))
+      (then
+        (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))
+        (return (i32.const 0))))
+    (if (i32.eq (local.get $b) (local.get $close))
+      (then
+        (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))
+        (return (i32.const 1))))
+    (call $j_expected (local.get $c) (local.get $what))
+    (i32.const 2))
+
   (func (export "json_key_is") (param $cur i32) (param $name i32) (result i32)
     (local $c i32) (local $n i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (local.set $n (i32.load (local.get $name)))
     (if (i32.ne (i32.load offset=32 (local.get $c)) (local.get $n)) (then (return (i32.const 0))))
     (call $same (i32.load offset=28 (local.get $c)) (i32.load offset=8 (local.get $name)) (local.get $n)))
@@ -2995,7 +3051,7 @@
   (func $j_expected (param $c i32) (param $what i32)
     (local $start i32) (local $n i32) (local $msg i32)
     (if (i32.load offset=12 (local.get $c)) (then (return)))
-    (call $j_ws (local.get $c))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
     (local.set $start (i32.load (local.get $c)))
     (if (i32.eqz (call $j_skip (local.get $c) (i32.const 0))) (then (return)))
     (local.set $n (i32.sub (i32.load (local.get $c)) (local.get $start)))
@@ -3012,12 +3068,12 @@
     (i32.store offset=16 (local.get $c) (i32.const 1))
     (i32.store offset=20 (local.get $c) (local.get $msg)))
   (func (export "json_expected") (param $cur i32) (param $what i32)
-    (call $j_expected (call $j_state (local.get $cur)) (local.get $what)))
+    (call $j_expected (i32.load offset=8 (local.get $cur)) (local.get $what)))
 
   ;; A field `name` that is not in the object.
   (func (export "json_missing") (param $cur i32) (param $name i32)
     (local $c i32) (local $msg i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return)))
     (local.set $msg (call $str_from (i32.load offset=40 (local.get $c)) (i32.const 9)))
     (call $j_piece (local.get $c) (local.get $msg) (i32.const 58) (i32.const 7))
@@ -3032,11 +3088,11 @@
   ;; A number, `what` when there is none.
   (func (export "json_float") (param $cur i32) (param $what i32) (result f64)
     (local $c i32) (local $b i32) (local $e i32) (local $x f64)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return (f64.const 0))))
-    (call $j_ws (local.get $c))
-    (local.set $b (call $j_byte (local.get $c)))
-    (if (i32.or (i32.eq (local.get $b) (i32.const 45)) (call $j_digit (local.get $b)))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+    (local.set $b (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))))
+    (if (i32.or (i32.eq (local.get $b) (i32.const 45)) (i32.lt_u (i32.sub (local.get $b) (i32.const 48)) (i32.const 10)))
       (then
         (local.set $e (call $j_num_end (local.get $c)))
         (if (i32.eqz (local.get $e))
@@ -3067,11 +3123,11 @@
       (then (local.set $lo (f64.const 0)) (local.set $hi (f64.const 4294967295))))
     (if (i32.eq (local.get $code) (i32.const 6))
       (then (local.set $lo (f64.const -9007199254740991)) (local.set $hi (f64.const 9007199254740991))))
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return (f64.const 0))))
-    (call $j_ws (local.get $c))
-    (local.set $b (call $j_byte (local.get $c)))
-    (if (i32.or (i32.eq (local.get $b) (i32.const 45)) (call $j_digit (local.get $b)))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+    (local.set $b (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))))
+    (if (i32.or (i32.eq (local.get $b) (i32.const 45)) (i32.lt_u (i32.sub (local.get $b) (i32.const 48)) (i32.const 10)))
       (then
         (local.set $e (call $j_num_end (local.get $c)))
         (if (i32.eqz (local.get $e))
@@ -3087,9 +3143,9 @@
 
   (func (export "json_bool") (param $cur i32) (param $what i32) (result i32)
     (local $c i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return (i32.const 0))))
-    (call $j_ws (local.get $c))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
     (if (call $j_word (local.get $c) (i32.const 0x65757274))
       (then
         (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 4)))
@@ -3108,9 +3164,9 @@
   ;; so that an option reads nothing more.
   (func (export "json_null") (param $cur i32) (result i32)
     (local $c i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return (i32.const 1))))
-    (call $j_ws (local.get $c))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
     (if (call $j_word (local.get $c) (i32.const 0x6c6c756e))
       (then
         (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 4)))
@@ -3155,10 +3211,10 @@
   (func (export "json_str") (param $cur i32) (param $what i32) (result i32)
     (local $c i32) (local $save i32) (local $p i32) (local $end i32) (local $h i32)
     (local $q i32) (local $b i32) (local $cp i32) (local $lo i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return (call $str_from (i32.const 0) (i32.const 0)))))
-    (call $j_ws (local.get $c))
-    (if (i32.ne (call $j_byte (local.get $c)) (i32.const 34))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
+    (if (i32.ne (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))) (i32.const 34))
       (then
         (call $j_expected (local.get $c) (local.get $what))
         (return (call $str_from (i32.const 0) (i32.const 0)))))
@@ -3222,17 +3278,17 @@
   ;; Steps over a value the type does not name: a key it does not know.
   (func (export "json_skip") (param $cur i32)
     (local $c i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return)))
     (drop (call $j_skip (local.get $c) (i32.const 0))))
 
   (func (export "json_failed") (param $cur i32) (result i32)
-    (i32.load offset=12 (call $j_state (local.get $cur))))
+    (i32.load offset=12 (i32.load offset=8 (local.get $cur))))
 
   ;; Puts `name` before the path of a value that is not as its type says.
   (func (export "json_path_key") (param $cur i32) (param $name i32)
     (local $c i32) (local $old i32) (local $new i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.ne (i32.load offset=16 (local.get $c)) (i32.const 1)) (then (return)))
     (local.set $old (i32.load offset=24 (local.get $c)))
     (local.set $new (call $str_from (i32.load offset=8 (local.get $name)) (i32.load (local.get $name))))
@@ -3248,7 +3304,7 @@
   ;; Puts `[i]` before the path.
   (func (export "json_path_index") (param $cur i32) (param $i i32)
     (local $c i32) (local $old i32) (local $new i32) (local $d i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.ne (i32.load offset=16 (local.get $c)) (i32.const 1)) (then (return)))
     (local.set $old (i32.load offset=24 (local.get $c)))
     (local.set $new (call $str_from (i32.add (i32.load offset=40 (local.get $c)) (i32.const 103)) (i32.const 1)))
@@ -3325,9 +3381,9 @@
     ;; Nothing but blanks after the value.
   (func (export "json_end") (param $cur i32)
     (local $c i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return)))
-    (call $j_ws (local.get $c))
+    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
     (if (i32.ne (i32.load (local.get $c)) (i32.load offset=4 (local.get $c)))
       (then (drop (call $j_bad_text (local.get $c))))))
 
@@ -3336,7 +3392,7 @@
   ;; the path, or "the value", then the message.
   (func (export "json_error") (param $cur i32) (result i32)
     (local $c i32) (local $msg i32) (local $path i32) (local $out i32) (local $ok i32) (local $at i32)
-    (local.set $c (call $j_state (local.get $cur)))
+    (local.set $c (i32.load offset=8 (local.get $cur)))
     (local.set $msg (i32.load offset=20 (local.get $c)))
     (local.set $path (i32.load offset=24 (local.get $c)))
     ;; The whole text read again, from its start.
@@ -3346,7 +3402,7 @@
     (local.set $ok (call $j_skip (local.get $c) (i32.const 0)))
     (if (local.get $ok)
       (then
-        (call $j_ws (local.get $c))
+        (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
         (local.set $ok (i32.eq (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))))))
     (if (i32.and (local.get $ok) (i32.ne (local.get $msg) (i32.const 0)))
       (then
