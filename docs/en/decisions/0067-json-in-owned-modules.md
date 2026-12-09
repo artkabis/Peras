@@ -161,3 +161,12 @@ j1w needs no JavaScript but more Peras where a text is read: the `match` of `Ok`
 ### The owner's word (2026-12-09)
 
 The owner, asked whether j1w goes or gets a second round: "on garde", it is kept. j1w stays in the compiler behind `PERAS_PROTO_JSON_OWNED=j1w`, a prototype, not the default: a program that does not set the option is compiled as before, every module identical. Its 134,208 bytes are an open finding, F328. A second round aimed at W3 is idea I027, waiting for the owner's go.
+
+### The second round, registered (2026-12-09, at the owner's word, before any of its measures)
+
+The owner, 2026-12-09: "Lance le second tour sur W3". Idea I027. What fails is W3, many small texts: 1.26 of j0 in Node, 1.20 in Chromium, where Rust's reader, crossing the same text, was at 0.72 on this machine (bench-json-owned's look of 2026-12-09). The gap is the generated reader's fixed work per text, not the crossing.
+
+- **First a profile by removal** (finding M013), on W3 only, in one process: j1w as it is against j1w with one step taken out at a time, the result then wrong and only timed, each removal a variant of the compiler behind a probe variable removed once the round ends. The steps, read in the code: the keys compared to each field's name in turn, one call each (`JsonKeyIs`); the empty buffer made for each string or array leaf before it is read, then released (`zero_value`); the state of failure asked by a call at each turn of a loop (`JsonFailed`); the cursor made and released for each text (`JsonOpen`); the strings decoded (`JsonStr`). The profile is a diagnosis: it chooses what is built and decides nothing.
+- **Then the levers** the profile shows to weigh, each built as the compiler would make it, correct, and measured alone and together (finding M043): each against j1w as it is, on W3, by `scripts/bench-json-grid.mjs`'s rounds (24 in mirror, three runs, its A/A), Node then Chromium.
+- **The version kept** then runs the whole grid again, W1 to W4, P3, P4 and the round trip, in Node and Chromium, with `check-regression`; the criteria are those registered, unchanged: W3 at most 1.02 of j0 widened by the margin, and no workload that passed now failing.
+- **What this round cannot show, said now**: one processor still (G10), the earlier look on another having given 0.695 for the same module; memory stays not shown, the protocol counting j0's object nowhere.
