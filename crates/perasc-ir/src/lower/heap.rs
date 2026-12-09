@@ -288,7 +288,7 @@ impl Lowering<'_> {
 
     /// The address of the static header of literal `index`, placed now if it
     /// is not yet and fits: 16 bytes of header, then its bytes, rounded to 16.
-    fn static_literal(&mut self, index: usize) -> Option<u32> {
+    pub(super) fn static_literal(&mut self, index: usize) -> Option<u32> {
         if let Some(&at) = self.statics.get(&index) {
             return Some(at);
         }

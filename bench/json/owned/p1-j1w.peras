@@ -1,0 +1,31 @@
+// P1 of decision 0038 in an owned module with decision 0067's j1w: the
+// module reads the settings from the text, the theme an enumeration, as
+// managed j1 reads it. Built with `PERAS_PROTO_JSON_OWNED=j1w` (prototype).
+enum Theme {
+  Light,
+  Dark,
+}
+
+struct Server {
+  host: String,
+  port: i32,
+}
+
+struct Settings {
+  title: String,
+  retries: i32,
+  theme: Theme,
+  servers: Array<Server>,
+  proxy: Option<String>,
+}
+
+export fn describe(text: String): String {
+  match (Settings.fromJson(text)) {
+    Ok(s) => {
+      return `${s.title}: ${s.servers.length} servers, ${s.retries} retries`;
+    }
+    Err(e) => {
+      return `invalid: ${e}`;
+    }
+  }
+}

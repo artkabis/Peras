@@ -1,0 +1,28 @@
+// P2 of decision 0038 in an owned module with decision 0067's j1w: the text
+// crosses into the module, which reads it into `Records` itself; one field
+// summed. Built with `PERAS_PROTO_JSON_OWNED=j1w` (prototype).
+struct Record {
+  id: i32,
+  name: String,
+  price: f64,
+  tags: Array<String>,
+}
+
+struct Records {
+  items: Array<Record>,
+}
+
+export fn total(text: String): f64 {
+  match (Records.fromJson(text)) {
+    Ok(r) => {
+      let sum = 0.0;
+      for (const item of r.items) {
+        sum += item.price;
+      }
+      return sum;
+    }
+    Err(e) => {
+      return -1.0;
+    }
+  }
+}

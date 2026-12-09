@@ -1,0 +1,204 @@
+// The cases of decision 0067's prototype j1w, each with what the managed
+// module's j1 gives for it (scripts write it from `bench/json`'s managed build).
+enum Mode {
+  Light,
+  Dark,
+}
+
+struct Record {
+  id: i32,
+  name: String,
+  price: f64,
+  tags: Array<String>,
+  note: Option<String>,
+  mode: Mode,
+  ok: bool,
+}
+
+struct Records {
+  items: Array<Record>,
+}
+
+fn sample(n: i32): String {
+  if (n == 0) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1.5,\"tags\":[\"a\",\"b\"],\"mode\":\"Dark\",\"ok\":true},{\"id\":2,\"name\":\"y\",\"price\":1.5,\"tags\":[\"a\",\"b\"],\"mode\":\"Dark\",\"ok\":true,\"note\":\"n\"}]}";
+  }
+  if (n == 1) {
+    return "{\"items\":[]}";
+  }
+  if (n == 2) {
+    return " { \"items\" : [ {\"id\":1,\"name\":\"x\",\"price\":1.5,\"tags\":[\"a\",\"b\"],\"mode\":\"Dark\",\"ok\":true} ] , \"extra\": {\"a\":[1,2,{\"b\":null}],\"c\":\"\\\"}\"} } ";
+  }
+  if (n == 3) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1.5,\"tags\":[\"a\",\"b\"],\"mode\":\"Dark\",\"ok\":true},{\"id\":2.5}]}";
+  }
+  if (n == 4) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1.5,\"tags\":[\"a\",\"b\"],\"mode\":\"Dark\",\"ok\":true},{\"id\":2}]}";
+  }
+  if (n == 5) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1,\"tags\":[],\"mode\":\"Light\",\"ok\":true,\"price\":\"no\"}]}";
+  }
+  if (n == 6) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1,\"tags\":[\"a\",3],\"mode\":\"Dark\",\"ok\":true}]}";
+  }
+  if (n == 7) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1,\"tags\":[],\"mode\":\"Grey\",\"ok\":true}]}";
+  }
+  if (n == 8) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1,\"tags\":[],\"mode\":\"Light\",\"ok\":true,\"ok\":1}]}";
+  }
+  if (n == 9) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1,\"tags\":[],\"mode\":\"Light\",\"ok\":true,\"note\":null}]}";
+  }
+  if (n == 10) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1,\"tags\":[],\"mode\":\"Light\",\"ok\":true,\"id\":3000000000}]}";
+  }
+  if (n == 11) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1,\"tags\":[],\"mode\":\"Light\",\"ok\":true,\"name\":{\"a\":\"a very long value that goes on and on for ever\"}}]}";
+  }
+  if (n == 12) {
+    return "{\"items\":[{\"id\":1,\"name\":\"\\u00e9\\n\\\"q\\\" \\ud83d\\ude00\",\"price\":1e2,\"tags\":[],\"mode\":\"Light\",\"ok\":true}]}";
+  }
+  if (n == 13) {
+    return "[1]";
+  }
+  if (n == 14) {
+    return "null";
+  }
+  if (n == 15) {
+    return "{\"items\":{}}";
+  }
+  if (n == 16) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1,\"tags\":[],\"mode\":\"Light\",\"ok\":true,\"id\":5}]}";
+  }
+  if (n == 17) {
+    return "{\"items\":[{\"id\":-0,\"name\":\"x\",\"price\":-1.25e-3,\"tags\":[\"é\"],\"mode\":\"Light\",\"ok\":false}]}";
+  }
+  if (n == 18) {
+    return "{\"items\":[1,2";
+  }
+  if (n == 19) {
+    return "{\"items\":[1,2]} x";
+  }
+  if (n == 20) {
+    return "";
+  }
+  if (n == 21) {
+    return "{\"items\":[{\"id\":1,]}";
+  }
+  return "";
+}
+
+fn want(n: i32): String {
+  if (n == 0) {
+    return "3 x:2,-Dy:2,nD";
+  }
+  if (n == 1) {
+    return "0 ";
+  }
+  if (n == 2) {
+    return "1.5 x:2,-D";
+  }
+  if (n == 3) {
+    return "ERR items[1].id: expected an integer from -2147483648 to 2147483647, found 2.5";
+  }
+  if (n == 4) {
+    return "ERR items[1].name: expected a value, found nothing";
+  }
+  if (n == 5) {
+    return "ERR items[0].price: expected a number, found \"no\"";
+  }
+  if (n == 6) {
+    return "ERR items[0].tags[1]: expected a string, found 3";
+  }
+  if (n == 7) {
+    return "ERR items[0].mode: expected one of Light, Dark, found \"Grey\"";
+  }
+  if (n == 8) {
+    return "ERR items[0].ok: expected true or false, found 1";
+  }
+  if (n == 9) {
+    return "1 x:0,-L";
+  }
+  if (n == 10) {
+    return "ERR items[0].id: expected an integer from -2147483648 to 2147483647, found 3000000000";
+  }
+  if (n == 11) {
+    return "ERR items[0].name: expected a string, found {\"a\":\"a very long value that goes on ...";
+  }
+  if (n == 12) {
+    return "100 é\n\"q\" 😀:0,-L";
+  }
+  if (n == 13) {
+    return "ERR the value: expected an object, found [1]";
+  }
+  if (n == 14) {
+    return "ERR the value: expected an object, found null";
+  }
+  if (n == 15) {
+    return "ERR items: expected an array, found {}";
+  }
+  if (n == 16) {
+    return "1 x:0,-L";
+  }
+  if (n == 17) {
+    return "-0.00125 x:1,-L";
+  }
+  if (n == 18) {
+    return "ERR the text: not JSON, unexpected end";
+  }
+  if (n == 19) {
+    return "ERR the text: not JSON, unexpected text at byte 16";
+  }
+  if (n == 20) {
+    return "ERR the text: not JSON, unexpected end";
+  }
+  if (n == 21) {
+    return "ERR the text: not JSON, unexpected text at byte 18";
+  }
+  return "";
+}
+
+fn total(text: String): String {
+  match (Records.fromJson(text)) {
+    Ok(r) => {
+      let sum = 0.0;
+      let s = "";
+      for (const item of r.items) {
+        sum += item.price;
+        s += item.name + ":" + item.tags.length.toString() + ",";
+        match (item.note) {
+          Some(n) => {
+            s += n;
+          }
+          None => {
+            s += "-";
+          }
+        }
+        match (item.mode) {
+          Mode.Light => {
+            s += "L";
+          }
+          Mode.Dark => {
+            s += "D";
+          }
+        }
+      }
+      return sum.toString() + " " + s;
+    }
+    Err(e) => {
+      return "ERR " + e.copy();
+    }
+  }
+}
+
+export fn check(n: i32): i32 {
+  if (total(sample(n)) == want(n)) {
+    return 1;
+  }
+  return 0;
+}
+
+export fn count(n: i32): i32 {
+  return 22 + n - n;
+}

@@ -11,6 +11,7 @@ mod format;
 mod functional;
 mod heap;
 mod ints;
+mod json;
 mod maps;
 mod matching;
 mod parallel;
@@ -203,6 +204,7 @@ pub fn lower_units(
         data: Vec::new(),
         statics: HashMap::new(),
         static_top: crate::STATIC_START,
+        json_readers: HashMap::new(),
         diagnostics: Vec::new(),
         current: String::new(),
         body_span: Span::new(0, 0),
@@ -708,6 +710,9 @@ struct Lowering<'a> {
     statics: HashMap<usize, u32>,
     /// The first free address below the heap for the next one.
     static_top: u32,
+    /// The reader of `T.fromJson` generated for each type, among the jobs
+    /// (decision 0067, option j1w, prototype).
+    json_readers: HashMap<CheckTy, FnId>,
     diagnostics: Vec<Diagnostic>,
 }
 

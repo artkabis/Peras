@@ -239,3 +239,68 @@ fn a_match_left_from_an_arm_releases_the_value_it_matched() {
         assert_eq!(m.check_leaks(), Ok(()), "{name}({n})");
     }
 }
+
+/// Decision 0067's prototype j1w, `T.fromJson` read in the module: each case
+/// of the fixture gives what the managed module gives, in the interpreter and
+/// in WebAssembly on the debug allocator, with nothing left on the heap. The
+/// option is read from the environment when the module is lowered: the test
+/// runs itself again with it set.
+#[test]
+fn json_read_in_an_owned_module_gives_what_the_managed_module_gives() {
+    const OPTION: &str = "PERAS_PROTO_JSON_OWNED";
+    if std::env::var(OPTION).as_deref() != Ok("j1w") {
+        let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
+        let out = std::process::Command::new(me)
+            .args([
+                "--exact",
+                "json_read_in_an_owned_module_gives_what_the_managed_module_gives",
+                "--nocapture",
+            ])
+            .env(OPTION, "j1w")
+            .output()
+            .unwrap_or_else(|e| unreachable!("{e}"));
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            out.status.success() && text.contains("1 passed"),
+            "{text}{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        return;
+    }
+    let source = include_str!("fixtures/json_owned.peras");
+    let module = perasc_driver::compile_ir(source)
+        .unwrap_or_else(|e| unreachable!("does not compile: {e:?}"));
+    verify(&module).unwrap_or_else(|e| unreachable!("refused by the verifier: {e:?}"));
+    let id = |name: &str| {
+        module
+            .functions
+            .iter()
+            .position(|f| f.name == name)
+            .and_then(|i| u32::try_from(i).ok())
+            .map_or_else(|| unreachable!("no {name}"), perasc_ir::FnId)
+    };
+    let count = linked(&module).call("count", 0);
+    let Ok(Some(count)) = count else {
+        unreachable!("count: {count:?}")
+    };
+    for n in 0..count {
+        let mut m = linked(&module);
+        assert_eq!(m.call("check", n), Ok(Some(1)), "case {n} in WebAssembly");
+        assert_eq!(m.runtime("live_count"), Ok(0), "case {n}");
+        assert_eq!(m.check_leaks(), Ok(()), "case {n}");
+        let ran = perasc_ir::interp::run_with_heap(
+            &module,
+            id("check"),
+            &[perasc_ir::interp::Value::I32(n)],
+        );
+        let Ok((value, heap)) = ran else {
+            unreachable!("case {n} in the interpreter: {ran:?}")
+        };
+        assert_eq!(
+            value,
+            perasc_ir::interp::Value::I32(1),
+            "case {n} in the interpreter"
+        );
+        assert!(heap.live.is_empty(), "case {n} leaves {:?}", heap.live);
+    }
+}
