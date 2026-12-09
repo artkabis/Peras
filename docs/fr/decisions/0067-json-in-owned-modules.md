@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0067-json-in-owned-modules.md](../../en/decisions/0067-json-in-owned-modules.md)._
 
-_Statut : la grille mesurée le 2026-12-09, j1w pas une amélioration sur chaque axe (W3 1,20 à 1,26 de j0), en attente du propriétaire ; planchers mesurés le 2026-12-09 : j1h non construite, le plancher de j1w passe et son prototype attend le propriétaire. Protocole enregistré le 2026-12-08, avant tout plancher, prototype ou mesure, comme la règle du projet le demande. Elle répond à ce que le constat F120 laisse ouvert, la première friction que classe la [décision 0046](0046-what-to-build-next-again.md), et reprend les deux voies dans un module owned que la [décision 0038](0038-json.md) a laissées à une décision ultérieure. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
+_Statut : la grille mesurée le 2026-12-09, j1w pas une amélioration sur chaque axe (W3 1,20 à 1,26 de j0), gardé par le propriétaire derrière son option, pas par défaut ; planchers mesurés le 2026-12-09 : j1h non construite, le plancher de j1w passe et son prototype attend le propriétaire. Protocole enregistré le 2026-12-08, avant tout plancher, prototype ou mesure, comme la règle du projet le demande. Elle répond à ce que le constat F120 laisse ouvert, la première friction que classe la [décision 0046](0046-what-to-build-next-again.md), et reprend les deux voies dans un module owned que la [décision 0038](0038-json.md) a laissées à une décision ultérieure. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
 
 ## Contexte
 
@@ -157,3 +157,7 @@ j1w ne demande aucun JavaScript mais plus de Peras là où un texte est lu : le 
 - **Grille** : G1 à G8 tenues (protocole et écarts enregistrés avant les passes, script et tours bruts committés, constructions et machine nommées, A/A en trois passes, intervalles à 95 %, ordre en miroir et échauffement dit, résultats vérifiés) ; G9 et G10 non, donc aucune affirmation publique.
 
 **Verdict de la grille** : j1w n’est pas une amélioration sur chaque axe, donc il n’est pas adopté tel quel : il est plus rapide que ce qu’a un utilisateur sur W1, W2 et W4 dans les deux moteurs, et c’est la seule option possédée qui refuse les textes de P4, mais il est 1,20 à 1,26 fois plus lent sur W3, beaucoup de petits textes, ses modules sont plus gros de 41 à 45 %, et sa mémoire n’est pas montrée. Selon la règle du projet, l’option est retirée du compilateur à moins que le propriétaire ne choisisse un autre tour, visant le coût fixe de W3 par texte, ses chiffres gardés ici. La décision attend le propriétaire.
+
+### La parole du propriétaire (2026-12-09)
+
+Le propriétaire, à qui l’on demandait si j1w part ou a droit à un second tour : « on garde ». j1w reste dans le compilateur derrière `PERAS_PROTO_JSON_OWNED=j1w`, un prototype, pas le comportement par défaut : un programme qui ne pose pas l’option est compilé comme avant, chaque module identique. Ses 134 208 octets sont un constat ouvert, F328. Un second tour visant W3 est l’idée I027, en attente du feu vert du propriétaire.

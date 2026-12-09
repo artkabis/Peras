@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0067-json-in-owned-modules.md](../../fr/decisions/0067-json-in-owned-modules.md)._
 
-_Status: the grid measured on 2026-12-09, j1w not an improvement on every axis (W3 1.20 to 1.26 of j0), waiting for the owner; floors measured on 2026-12-09: j1h not built, j1w's floor passes and its prototype waits for the owner. Protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers what finding F120 leaves open, the first friction [decision 0046](0046-what-to-build-next-again.md) ranks, and takes up the two ways in an owned module that [decision 0038](0038-json.md) left to a later decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: the grid measured on 2026-12-09, j1w not an improvement on every axis (W3 1.20 to 1.26 of j0), kept by the owner behind its option, not the default; floors measured on 2026-12-09: j1h not built, j1w's floor passes and its prototype waits for the owner. Protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers what finding F120 leaves open, the first friction [decision 0046](0046-what-to-build-next-again.md) ranks, and takes up the two ways in an owned module that [decision 0038](0038-json.md) left to a later decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -157,3 +157,7 @@ j1w needs no JavaScript but more Peras where a text is read: the `match` of `Ok`
 - **Grid**: G1 to G8 met (protocol and departures registered before the runs, script and raw rounds committed, builds and machine named, A/A in three runs, 95 % intervals, order mirrored and warm-up said, results checked); G9 and G10 not, so no public claim.
 
 **Verdict of the grid**: j1w is not an improvement on every axis, so it does not land as it is: it is faster than what a user has on W1, W2 and W4 in both engines, and the only owned option that refuses P4's texts, but it is 1.20 to 1.26 times slower on W3, many small texts, its modules are 41 to 45 % larger, and its memory is not shown. Under the rule of the project, the option is removed from the compiler unless the owner chooses another round, aimed at W3's fixed cost per text, its figures kept here. The decision waits for the owner.
+
+### The owner's word (2026-12-09)
+
+The owner, asked whether j1w goes or gets a second round: "on garde", it is kept. j1w stays in the compiler behind `PERAS_PROTO_JSON_OWNED=j1w`, a prototype, not the default: a program that does not set the option is compiled as before, every module identical. Its 134,208 bytes are an open finding, F328. A second round aimed at W3 is idea I027, waiting for the owner's go.
