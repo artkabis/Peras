@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0067-json-in-owned-modules.md](../../fr/decisions/0067-json-in-owned-modules.md)._
 
-_Status: the grid measured on 2026-12-09, j1w not an improvement on every axis (W3 1.20 to 1.26 of j0), kept by the owner behind its option, not the default; floors measured on 2026-12-09: j1h not built, j1w's floor passes and its prototype waits for the owner. Protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers what finding F120 leaves open, the first friction [decision 0046](0046-what-to-build-next-again.md) ranks, and takes up the two ways in an owned module that [decision 0038](0038-json.md) left to a later decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: second round measured on 2026-12-09: L2, the scanner inlined, kept in j1w, W3 0.95 of j0 in Node and 1.11 in Chromium, where the crossing of the text is the gap (idea I024); L1 and L3 not chosen, removed; j1w still behind its option, the next step the owner's. The grid measured on 2026-12-09, j1w not an improvement on every axis (W3 1.20 to 1.26 of j0), kept by the owner behind its option, not the default; floors measured on 2026-12-09: j1h not built, j1w's floor passes and its prototype waits for the owner. Protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers what finding F120 leaves open, the first friction [decision 0046](0046-what-to-build-next-again.md) ranks, and takes up the two ways in an owned module that [decision 0038](0038-json.md) left to a later decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -170,3 +170,46 @@ The owner, 2026-12-09: "Lance le second tour sur W3". Idea I027. What fails is W
 - **Then the levers** the profile shows to weigh, each built as the compiler would make it, correct, and measured alone and together (finding M043): each against j1w as it is, on W3, by `scripts/bench-json-grid.mjs`'s rounds (24 in mirror, three runs, its A/A), Node then Chromium.
 - **The version kept** then runs the whole grid again, W1 to W4, P3, P4 and the round trip, in Node and Chromium, with `check-regression`; the criteria are those registered, unchanged: W3 at most 1.02 of j0 widened by the margin, and no workload that passed now failing.
 - **What this round cannot show, said now**: one processor still (G10), the earlier look on another having given 0.695 for the same module; memory stays not shown, the protocol counting j0's object nowhere.
+
+### The second round, measured (2026-12-09)
+
+**The profile by removal**, W3 in Node, a diagnosis: j1w at 1.29 of j0; the fixed part with nothing read 0.36, the crossing of the text alone 0.25, a skip of its 140 bytes 0.41, the reading 0.52. Node 22 does not inline calls between WebAssembly functions: with V8's inlining turned on by a flag, the same module gave 1.075. The cost was the calls the scanner makes for each byte (the byte, the state, the digit, the blanks), not the reader's plan. Three levers were built from it, each correct (the heap test runs the JSON program under every set, and failed with a mutation of each):
+
+- **L1**, `json_field`: a key and its `:`, and which field it names, found in one call among the fields' names from the one after the last read, in place of a call of `JsonKeyIs` a field.
+- **L2**, the scanner inlined by hand in the runtime: the byte, the state and the digit read in place, and the blanks skipped by a call only when the next byte is one.
+- **L3**, `json_next`: after a member or an element, the comma or the close in one call.
+
+L1 and L3 were built behind `PERAS_PROTO_JSON_LEVERS`; neither brings a type of its own (F327's test). L2 changes the runtime alone.
+
+**The levers measured** at `0e62e22`, W3 only, three runs of 24 rounds in mirror, Node then Chromium, against `j1w before` (the compiler at `e9be25a`, before L2) and j0, [RESULTS-levers.md](../../../bench/json/grid/RESULTS-levers.md) and [RESULTS-levers-chromium.md](../../../bench/json/grid/RESULTS-levers-chromium.md). The median of the three runs:
+
+| Version        | Node, / j0 | / before | Chromium, / j0 | / before | P1's module |
+| -------------- | ---------: | -------: | -------------: | -------: | ----------: |
+| j0 again (A/A) |      1.024 |          |          0.983 |          |      19,153 |
+| j1w before     |       1.31 |    1.000 |           1.27 |    1.000 |      26,118 |
+| j1w with L2    |      1.024 |    0.780 |          1.195 |    0.944 |      26,736 |
+| L2 and L1      |      1.035 |    0.788 |          1.185 |    0.934 |      27,103 |
+| L2 and L3      |      1.008 |    0.768 |          1.174 |    0.928 |      26,864 |
+| L2, L1 and L3  |      1.004 |    0.765 |          1.182 |    0.937 |      27,231 |
+
+The A/A's margin is 0.030 in both engines. **L2 is the lever**: 22 % off j1w in Node, 6 % in Chromium. L1 gains nothing and costs 367 bytes; L3 gains 1 to 2 %, under the margin, for 128 bytes. **Neither is chosen**: both left the compiler and the runtime at `b21de6d`, their code in git at `0e62e22`, and W3's module is the same byte for byte as with L2 alone. A probe that matched each key by its position gave 0.90 of j1w in Node and 0.94 in Chromium: the floor L1 aimed at exists, and `json_field`, a search among the names in the runtime, does not reach it.
+
+**Chromium, profiled by removal** at `0e62e22`, a diagnosis: the text's crossing alone, in and out, is 0.51 of j1w there against 0.25 in Node, about 1 µs a call against 0.26 µs; the fixed part with nothing read 0.58 against 0.38; the zeroing of every leaf about 5 %, the keys about 6 %. What keeps W3 over j0 in Chromium is the crossing of the string, which is not JSON's: it is what decision 0066's s4 reads in place (idea I024). With every small cost of the reader taken out, W3 would stay near 1.06 there, an estimate from the profile, not a measure. The page was not isolated, its clock coarsened to 0.1 ms, about 2 % of a timing.
+
+**The grid again** at `b21de6d`, j1w with L2 alone, W1 to W4, three runs of 24 rounds in mirror, Node then Chromium, [RESULTS-l2.md](../../../bench/json/grid/RESULTS-l2.md) and [RESULTS-l2-chromium.md](../../../bench/json/grid/RESULTS-l2-chromium.md):
+
+| Workload | Node                                                             | bound | Chromium                                                         | bound | Verdict                               |
+| -------- | ---------------------------------------------------------------- | ----- | ---------------------------------------------------------------- | ----- | ------------------------------------- |
+| W1       | 0.698 [0.618, 0.727]; 0.731 [0.719, 0.739]; 0.730 [0.721, 0.742] | 1.048 | 0.658 [0.640, 0.666]; 0.645 [0.639, 0.651]; 0.657 [0.651, 0.666] | 1.049 | passes                                |
+| W2       | 0.602 [0.589, 0.611]; 0.602 [0.583, 0.621]; 0.615 [0.599, 0.620] | 1.043 | 0.312 [0.307, 0.318]; 0.314 [0.300, 0.325]; 0.314 [0.309, 0.336] | 1.173 | passes                                |
+| W3       | 0.948 [0.945, 0.955]; 0.950 [0.938, 0.955]; 0.945 [0.938, 0.949] | 1.031 | 1.110 [1.104, 1.116]; 1.118 [1.111, 1.121]; 1.118 [1.114, 1.124] | 1.033 | passes in Node, **fails in Chromium** |
+| W4       | 0.916 [0.901, 0.922]; 0.909 [0.886, 0.930]; 0.907 [0.903, 0.912] | 1.055 | 0.827 [0.815, 0.847]; 0.831 [0.820, 0.841]; 0.844 [0.826, 0.852] | 1.047 | passes                                |
+
+- Every result is the same as before: W1 to W4 give TypeScript's result, P3 the same text, P4 the same refusals, the round trip its sum.
+- W1 goes from 0.91 to 0.95 to 0.70 to 0.73 in Node; W4 from 0.98 to 0.91; W3 from 1.26 to 0.95. In Chromium, W3 from 1.20 to 1.11. No workload that passed fails.
+- W3 in Node is 0.95 here and 1.024 in the levers' rounds, the same module: eight versions loaded there against five here, the bias of finding M061; each verdict is read within its own run.
+- **Bytes**: j1w's modules grow by L2's inlining, P2 24,808 → 25,450 (+642), P1 26,118 → 26,736 (+618), A4 36,090 → 36,677 (+587), W2 the same (it writes only); gzipped, +41 to +44.
+- **The compiler**: `node scripts/check-regression.mjs 4df1c18 PERAS_PROTO_JSON_OWNED=j1w`, 351 modules compared, none larger, none smaller, j1w's ten builds new; the compile time 0.988 (0.960 to 1.059); the compiler 5,298,776 bytes, 2,560 more than at `a781298`, L2's runtime (finding F328).
+- Memory, CPU load and ease are unchanged from the first grid; memory stays not shown.
+
+**Verdict of the second round**: L2 lands in j1w, still behind its option; L1 and L3 do not. W3 passes in Node and fails in Chromium, where the gap is the crossing of the text, a cost of every owned module that takes a string, not of the reader. The criteria are not all met, so j1w is still no default. What would close the gap in Chromium is idea I024 (decision 0066's s4), which waited for a real application: W3 is one now. The next step is the owner's: I024, another processor (G10), or j1w left as it is.

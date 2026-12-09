@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0067-json-in-owned-modules.md](../../en/decisions/0067-json-in-owned-modules.md)._
 
-_Statut : la grille mesurée le 2026-12-09, j1w pas une amélioration sur chaque axe (W3 1,20 à 1,26 de j0), gardé par le propriétaire derrière son option, pas par défaut ; planchers mesurés le 2026-12-09 : j1h non construite, le plancher de j1w passe et son prototype attend le propriétaire. Protocole enregistré le 2026-12-08, avant tout plancher, prototype ou mesure, comme la règle du projet le demande. Elle répond à ce que le constat F120 laisse ouvert, la première friction que classe la [décision 0046](0046-what-to-build-next-again.md), et reprend les deux voies dans un module owned que la [décision 0038](0038-json.md) a laissées à une décision ultérieure. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
+_Statut : second tour mesuré le 2026-12-09 : L2, le scanner inliné, gardé dans j1w, W3 à 0,95 de j0 dans Node et 1,11 dans Chromium, où le passage du texte fait l’écart (idée I024) ; L1 et L3 non choisis, retirés ; j1w toujours derrière son option, la suite revenant au propriétaire. La grille mesurée le 2026-12-09, j1w pas une amélioration sur chaque axe (W3 1,20 à 1,26 de j0), gardé par le propriétaire derrière son option, pas par défaut ; planchers mesurés le 2026-12-09 : j1h non construite, le plancher de j1w passe et son prototype attend le propriétaire. Protocole enregistré le 2026-12-08, avant tout plancher, prototype ou mesure, comme la règle du projet le demande. Elle répond à ce que le constat F120 laisse ouvert, la première friction que classe la [décision 0046](0046-what-to-build-next-again.md), et reprend les deux voies dans un module owned que la [décision 0038](0038-json.md) a laissées à une décision ultérieure. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
 
 ## Contexte
 
@@ -170,3 +170,46 @@ Le propriétaire, 2026-12-09 : « Lance le second tour sur W3 ». Idée I027. Ce
 - **Puis les leviers** que le profil montre dignes d’être pesés, chacun construit comme le compilateur le ferait, juste, et mesuré seul et ensemble (constat M043) : chacun contre j1w tel quel, sur W3, par les tours de `scripts/bench-json-grid.mjs` (24 en miroir, trois passes, son A/A), dans Node puis dans Chromium.
 - **La version gardée** refait ensuite toute la grille, W1 à W4, P3, P4 et l’aller-retour, dans Node et Chromium, avec `check-regression` ; les critères sont ceux enregistrés, inchangés : W3 au plus 1,02 de j0 élargi par la marge, et aucune charge qui passait ne doit échouer.
 - **Ce que ce tour ne peut montrer, dit maintenant** : un seul processeur encore (G10), l’aperçu antérieur sur un autre ayant donné 0,695 pour le même module ; la mémoire reste non montrée, le protocole ne comptant nulle part l’objet de j0.
+
+### Le second tour, mesuré (2026-12-09)
+
+**Le profil par retrait**, W3 dans Node, un diagnostic : j1w à 1,29 de j0 ; la partie fixe sans rien lire 0,36, le passage du texte seul 0,25, un saut de ses 140 octets 0,41, la lecture 0,52. Node 22 n’inline pas les appels entre fonctions WebAssembly : avec l’inlining de V8 activé par une option, le même module donnait 1,075. Le coût était dans les appels que le scanner fait pour chaque octet (l’octet, l’état, le chiffre, les blancs), pas dans le plan du lecteur. Trois leviers en ont été construits, chacun juste (le test du tas exécute le programme JSON sous chaque ensemble, et a échoué sous une mutation de chacun) :
+
+- **L1**, `json_field` : une clé et son `:`, et le champ qu’elle nomme, trouvé en un appel parmi les noms des champs à partir de celui qui suit le dernier lu, au lieu d’un appel de `JsonKeyIs` par champ.
+- **L2**, le scanner inliné à la main dans le runtime : l’octet, l’état et le chiffre lus sur place, et les blancs sautés par un appel seulement quand l’octet suivant en est un.
+- **L3**, `json_next` : après un membre ou un élément, la virgule ou la fermeture en un appel.
+
+L1 et L3 ont été construits derrière `PERAS_PROTO_JSON_LEVERS` ; aucun n’apporte un type à lui (le test de F327). L2 ne change que le runtime.
+
+**Les leviers mesurés** à `0e62e22`, W3 seul, trois passes de 24 tours en miroir, dans Node puis dans Chromium, contre `j1w before` (le compilateur à `e9be25a`, avant L2) et j0, [RESULTS-levers.md](../../../bench/json/grid/RESULTS-levers.md) et [RESULTS-levers-chromium.md](../../../bench/json/grid/RESULTS-levers-chromium.md). La médiane des trois passes :
+
+| Version         | Node, / j0 | / avant | Chromium, / j0 | / avant | Module de P1 |
+| --------------- | ---------: | ------: | -------------: | ------: | -----------: |
+| j0 refait (A/A) |      1,024 |         |          0,983 |         |       19 153 |
+| j1w avant L2    |       1,31 |   1,000 |           1,27 |   1,000 |       26 118 |
+| j1w avec L2     |      1,024 |   0,780 |          1,195 |   0,944 |       26 736 |
+| L2 et L1        |      1,035 |   0,788 |          1,185 |   0,934 |       27 103 |
+| L2 et L3        |      1,008 |   0,768 |          1,174 |   0,928 |       26 864 |
+| L2, L1 et L3    |      1,004 |   0,765 |          1,182 |   0,937 |       27 231 |
+
+La marge de l’A/A est de 0,030 dans les deux moteurs. **L2 est le levier** : 22 % de moins pour j1w dans Node, 6 % dans Chromium. L1 ne gagne rien et coûte 367 octets ; L3 gagne 1 à 2 %, sous la marge, pour 128 octets. **Aucun des deux n’est choisi** : tous deux ont quitté le compilateur et le runtime à `b21de6d`, leur code dans git à `0e62e22`, et le module de W3 est le même octet pour octet qu’avec L2 seul. Une sonde qui reconnaissait chaque clé par sa position donnait 0,90 de j1w dans Node et 0,94 dans Chromium : le plancher que visait L1 existe, et `json_field`, une recherche parmi les noms dans le runtime, ne l’atteint pas.
+
+**Chromium, profilé par retrait** à `0e62e22`, un diagnostic : le passage du texte seul, à l’aller et au retour, y fait 0,51 de j1w contre 0,25 dans Node, environ 1 µs par appel contre 0,26 µs ; la partie fixe sans rien lire 0,58 contre 0,38 ; la mise à zéro de chaque feuille environ 5 %, les clés environ 6 %. Ce qui garde W3 au-dessus de j0 dans Chromium est le passage de la chaîne, qui n’est pas propre au JSON : c’est ce que le s4 de la décision 0066 lit sur place (idée I024). Avec chaque petit coût du lecteur retiré, W3 y resterait vers 1,06, une estimation tirée du profil, pas une mesure. La page n’était pas isolée, son horloge arrondie à 0,1 ms, environ 2 % d’une mesure.
+
+**La grille de nouveau** à `b21de6d`, j1w avec L2 seul, W1 à W4, trois passes de 24 tours en miroir, dans Node puis dans Chromium, [RESULTS-l2.md](../../../bench/json/grid/RESULTS-l2.md) et [RESULTS-l2-chromium.md](../../../bench/json/grid/RESULTS-l2-chromium.md) :
+
+| Charge | Node                                                               | borne | Chromium                                                           | borne | Verdict                                   |
+| ------ | ------------------------------------------------------------------ | ----- | ------------------------------------------------------------------ | ----- | ----------------------------------------- |
+| W1     | 0,698 [0,618, 0,727] ; 0,731 [0,719, 0,739] ; 0,730 [0,721, 0,742] | 1,048 | 0,658 [0,640, 0,666] ; 0,645 [0,639, 0,651] ; 0,657 [0,651, 0,666] | 1,049 | passe                                     |
+| W2     | 0,602 [0,589, 0,611] ; 0,602 [0,583, 0,621] ; 0,615 [0,599, 0,620] | 1,043 | 0,312 [0,307, 0,318] ; 0,314 [0,300, 0,325] ; 0,314 [0,309, 0,336] | 1,173 | passe                                     |
+| W3     | 0,948 [0,945, 0,955] ; 0,950 [0,938, 0,955] ; 0,945 [0,938, 0,949] | 1,031 | 1,110 [1,104, 1,116] ; 1,118 [1,111, 1,121] ; 1,118 [1,114, 1,124] | 1,033 | passe dans Node, **échoue dans Chromium** |
+| W4     | 0,916 [0,901, 0,922] ; 0,909 [0,886, 0,930] ; 0,907 [0,903, 0,912] | 1,055 | 0,827 [0,815, 0,847] ; 0,831 [0,820, 0,841] ; 0,844 [0,826, 0,852] | 1,047 | passe                                     |
+
+- Chaque résultat est le même qu’avant : W1 à W4 donnent le résultat de TypeScript, P3 le même texte, P4 les mêmes refus, l’aller-retour sa somme.
+- W1 passe de 0,91 à 0,95 à 0,70 à 0,73 dans Node ; W4 de 0,98 à 0,91 ; W3 de 1,26 à 0,95. Dans Chromium, W3 de 1,20 à 1,11. Aucune charge qui passait n’échoue.
+- W3 dans Node fait ici 0,95 et 1,024 dans les tours des leviers, le même module : huit versions chargées là contre cinq ici, le biais du constat M061 ; chaque verdict se lit dans sa propre passe.
+- **Octets** : les modules de j1w grossissent de l’inlining de L2, P2 24 808 → 25 450 (+642), P1 26 118 → 26 736 (+618), A4 36 090 → 36 677 (+587), W2 le même (il ne fait qu’écrire) ; compressés, +41 à +44.
+- **Le compilateur** : `node scripts/check-regression.mjs 4df1c18 PERAS_PROTO_JSON_OWNED=j1w`, 351 modules comparés, aucun plus gros, aucun plus petit, les dix constructions de j1w nouvelles ; le temps de compilation 0,988 (0,960 à 1,059) ; le compilateur 5 298 776 octets, 2 560 de plus qu’à `a781298`, le runtime de L2 (constat F328).
+- La mémoire, la charge CPU et la facilité sont inchangées depuis la première grille ; la mémoire reste non montrée.
+
+**Verdict du second tour** : L2 entre dans j1w, toujours derrière son option ; L1 et L3 non. W3 passe dans Node et échoue dans Chromium, où l’écart est le passage du texte, un coût de chaque module owned qui prend une chaîne, pas du lecteur. Les critères ne sont pas tous remplis, donc j1w n’est toujours pas le comportement par défaut. Ce qui comblerait l’écart dans Chromium est l’idée I024 (le s4 de la décision 0066), qui attendait une application réelle : W3 en est une désormais. La suite revient au propriétaire : I024, un autre processeur (G10), ou j1w laissé tel quel.
