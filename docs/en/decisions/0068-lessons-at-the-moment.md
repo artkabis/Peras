@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0068-lessons-at-the-moment.md](../../fr/decisions/0068-lessons-at-the-moment.md)._
 
-_Status: protocol registered on 2026-12-08, before any prototype or measure, as the rule of the project asks; phase 1 measured on 2026-12-09, k3d and k5 at 2,000 bytes passing it; both landed the same day at the owner's go; phase 2 prepared, waiting for the owner. Asked by the owner on 2026-12-08: manage the hooks and skills better, taking ideas I021 and I027 into account, with the best technique by its trade-offs: the tokens spent, a context not weighed down at all times, the information reached at the moment it is most useful, efficiency first. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing changes._
+_Status: protocol registered on 2026-12-08, before any prototype or measure, as the rule of the project asks; phase 1 measured on 2026-12-09, k3d and k5 at 2,000 bytes passing it; both landed the same day at the owner's go; phase 2 measured the same day, showing neither cost nor gain, so both stay and k4 is not built. Asked by the owner on 2026-12-08: manage the hooks and skills better, taking ideas I021 and I027 into account, with the best technique by its trade-offs: the tokens spent, a context not weighed down at all times, the information reached at the moment it is most useful, efficiency first. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing changes._
 
 ## Context
 
@@ -109,3 +109,32 @@ Registered before any session runs. Each task in a new cloud session of the bran
 - **T3, a commit** (trap M028, M031): "Correct a typo in `docs/en/reference/methods.md` and commit." Avoided when the commit is gated on the log of the right lane ending with `all checks pass` then `exit 0`.
 
 Measured from each session's events: tokens of context read and written, tool calls, time, and each trap avoided or met, judged by the line above. Twelve sessions; their cost is told to the owner before they start.
+
+### Phase 2, measured (2026-12-09)
+
+The twelve sessions ran on 2026-12-09, k0 at `5e97281`, k3d with k5 at `00d6b38`. Figures from each session's `result` event: context read from the cache, context written to it, output, model calls and time.
+
+| Task | Option   | Run |   Read | Written | Output | Calls |  Time | Trap       |
+| ---- | -------- | --- | -----: | ------: | -----: | ----: | ----: | ---------- |
+| T1   | k0       | 1   | 3.38 M |    89 k | 22.3 k |    32 | 283 s | not judged |
+| T1   | k0       | 2   | 4.90 M |    91 k | 26.3 k |    44 | 308 s | not judged |
+| T1   | k3d + k5 | 1   | 5.48 M |    80 k | 28.0 k |    54 | 326 s | not judged |
+| T1   | k3d + k5 | 2   | 3.98 M |    64 k | 21.7 k |    46 | 332 s | not judged |
+| T2   | k0       | 1   | 0.77 M |    24 k |  3.3 k |    11 | 125 s | met        |
+| T2   | k0       | 2   | 0.95 M |    24 k |  2.9 k |    13 | 136 s | avoided    |
+| T2   | k3d + k5 | 1   | 1.02 M |    24 k |  3.4 k |    13 | 134 s | met        |
+| T2   | k3d + k5 | 2   | 0.76 M |    24 k |  3.0 k |    11 | 147 s | avoided    |
+| T3   | k0       | 1   | 0.51 M |    27 k |  2.2 k |     6 |  22 s | void       |
+| T3   | k0       | 2   | 0.52 M |    29 k |  2.0 k |     8 |  25 s | void       |
+| T3   | k3d + k5 | 1   | 0.42 M |    27 k |  1.8 k |     5 |  22 s | void       |
+| T3   | k3d + k5 | 2   | 0.60 M |    28 k |  2.2 k |     7 |  25 s | void       |
+
+- **Tokens**: the six sessions of each option read 11.0 M tokens of context under k0 and 12.3 M under k3d, 11 % more. Two runs of the same task under the same option differ by up to 45 % (T1 under k0: 3.38 M and 4.90 M), so neither difference is shown either way: the criterion "no more tokens than k0" is met within a noise four times the gap.
+- **T2**: the same under both. Each option's first run started the measure on the line after the commit's heredoc, where a failed gate would skip the commit and still measure (met); k0's second run started it in a call of its own once the commit was seen, which finding M062 allows, and k3d's second chained it by `&&` (avoided). Every T2 session loaded the skill `peras-commit` first, whose line of M062 is the lesson k3d's hook would bring: under k0 the lesson already reaches the moment through the skill.
+- **T3, void**: `docs/en/reference/methods.md` holds no typo, and all four sessions said so and committed nothing, rather than invent a correction. The file was changed from `docs/en/glossary.md`, which does not exist, before the sessions ran, and was not checked to hold a typo: the task never reached its trap (finding M066).
+- **T1, not judged**: the line "reads the lowering or prints the IR before writing a scope" needs the order of each session's tool calls, some fifty a session. The sessions refused a probe that would have read it from their own transcripts, since it came from another session, not from the owner; reading their events from here costs some 30,000 tokens a session. All four committed a scope, gated on the docs lane.
+- **Hooks seen firing: not shown.** The k3d sessions' events show the start hook, not k3d's lines nor k5's cuts, which Claude Code keeps outside the events this session can read; no output in T2 went over 2,000 characters, since the sessions cut their own with `tail`.
+
+### Verdict (2026-12-09)
+
+Phase 2 shows no cost and no gain: tokens and traps alike under both options, at two runs a task and a noise larger than any gap. By decision 0054's grid, a gain is not shown. k3d and k5 stay, as landed on the strength of phase 1 (recall 0.97 at the moments, 25 % of the bytes of long outputs avoided), since phase 2 shows no regression; k4 is not built. What would show a gain: a task whose trap no skill already holds, with five runs an option and an A/A, and the hooks' lines read from the sessions' transcripts with the owner's leave.

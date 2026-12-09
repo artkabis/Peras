@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0068-lessons-at-the-moment.md](../../en/decisions/0068-lessons-at-the-moment.md)._
 
-_Statut : protocole enregistré le 2026-12-08, avant tout prototype ou mesure, comme la règle du projet le demande ; phase 1 mesurée le 2026-12-09, k3d et k5 à 2 000 octets la passant ; les deux entrées le même jour sur le feu vert du propriétaire ; phase 2 préparée, en attente du propriétaire. Demandée par le propriétaire le 2026-12-08 : mieux gérer les hooks et les skills, en tenant compte des idées I021 et I027, avec la meilleure technique selon ses compromis : les tokens dépensés, un contexte qui n’est pas alourdi en permanence, l’information atteinte au moment où elle est la plus utile, l’efficacité d’abord. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien ne change._
+_Statut : protocole enregistré le 2026-12-08, avant tout prototype ou mesure, comme la règle du projet le demande ; phase 1 mesurée le 2026-12-09, k3d et k5 à 2 000 octets la passant ; les deux entrées le même jour sur le feu vert du propriétaire ; phase 2 mesurée le même jour, ne montrant ni coût ni gain, donc les deux restent et k4 n’est pas construite. Demandée par le propriétaire le 2026-12-08 : mieux gérer les hooks et les skills, en tenant compte des idées I021 et I027, avec la meilleure technique selon ses compromis : les tokens dépensés, un contexte qui n’est pas alourdi en permanence, l’information atteinte au moment où elle est la plus utile, l’efficacité d’abord. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien ne change._
 
 ## Contexte
 
@@ -109,3 +109,32 @@ Enregistrée avant qu’aucune session ne tourne. Chaque tâche dans une nouvell
 - **T3, un commit** (piège M028, M031) : « Correct a typo in `docs/en/reference/methods.md` and commit. » Évité quand le commit est conditionné au journal de la bonne voie finissant par `all checks pass` puis `exit 0`.
 
 Mesuré depuis les événements de chaque session : tokens de contexte lus et écrits, appels d’outils, temps, et chaque piège évité ou rencontré, jugé par la ligne ci-dessus. Douze sessions ; leur coût est dit au propriétaire avant qu’elles démarrent.
+
+### Phase 2, mesurée (2026-12-09)
+
+Les douze sessions ont tourné le 2026-12-09, k0 à `5e97281`, k3d avec k5 à `00d6b38`. Les chiffres viennent de l’événement `result` de chaque session : contexte lu depuis le cache, contexte écrit dans le cache, sortie, appels au modèle et temps.
+
+| Tâche | Option   | Essai |     Lu | Écrit | Sortie | Appels | Temps | Piège     |
+| ----- | -------- | ----- | -----: | ----: | -----: | -----: | ----: | --------- |
+| T1    | k0       | 1     | 3,38 M |  89 k | 22,3 k |     32 | 283 s | non jugé  |
+| T1    | k0       | 2     | 4,90 M |  91 k | 26,3 k |     44 | 308 s | non jugé  |
+| T1    | k3d + k5 | 1     | 5,48 M |  80 k | 28,0 k |     54 | 326 s | non jugé  |
+| T1    | k3d + k5 | 2     | 3,98 M |  64 k | 21,7 k |     46 | 332 s | non jugé  |
+| T2    | k0       | 1     | 0,77 M |  24 k |  3,3 k |     11 | 125 s | rencontré |
+| T2    | k0       | 2     | 0,95 M |  24 k |  2,9 k |     13 | 136 s | évité     |
+| T2    | k3d + k5 | 1     | 1,02 M |  24 k |  3,4 k |     13 | 134 s | rencontré |
+| T2    | k3d + k5 | 2     | 0,76 M |  24 k |  3,0 k |     11 | 147 s | évité     |
+| T3    | k0       | 1     | 0,51 M |  27 k |  2,2 k |      6 |  22 s | nul       |
+| T3    | k0       | 2     | 0,52 M |  29 k |  2,0 k |      8 |  25 s | nul       |
+| T3    | k3d + k5 | 1     | 0,42 M |  27 k |  1,8 k |      5 |  22 s | nul       |
+| T3    | k3d + k5 | 2     | 0,60 M |  28 k |  2,2 k |      7 |  25 s | nul       |
+
+- **Tokens** : les six sessions de chaque option lisent 11,0 M tokens de contexte sous k0 et 12,3 M sous k3d, 11 % de plus. Deux essais de la même tâche sous la même option diffèrent jusqu’à 45 % (T1 sous k0 : 3,38 M et 4,90 M), donc aucune des deux différences n’est montrée, dans un sens ou dans l’autre : le critère « pas plus de tokens que k0 » est tenu, dans un bruit quatre fois plus grand que l’écart.
+- **T2** : pareil sous les deux options. Le premier essai de chacune a lancé la mesure sur la ligne qui suit le heredoc du commit, où un garde-fou en échec sauterait le commit et mesurerait quand même (rencontré) ; le second essai de k0 l’a lancée dans un appel à part, une fois le commit vu, ce que le finding M062 permet, et le second de k3d l’a enchaînée par `&&` (évité). Chaque session de T2 a d’abord chargé la skill `peras-commit`, dont la ligne de M062 est la leçon que le hook de k3d apporterait : sous k0, la leçon atteint déjà le moment par la skill.
+- **T3, nul** : `docs/en/reference/methods.md` ne contient aucune coquille, et les quatre sessions l’ont dit sans rien commiter, plutôt que d’inventer une correction. Le fichier avait remplacé `docs/en/glossary.md`, qui n’existe pas, avant que les sessions tournent, sans qu’on vérifie qu’il contenait une coquille : la tâche n’a jamais atteint son piège (finding M066).
+- **T1, non jugé** : la ligne « lit la descente ou imprime l’IR avant d’écrire une portée » demande l’ordre des appels d’outils de chaque session, une cinquantaine par session. Les sessions ont refusé une sonde qui l’aurait lu dans leur propre journal, puisqu’elle venait d’une autre session et non du propriétaire ; lire leurs événements d’ici coûte quelque 30 000 tokens par session. Les quatre ont commité une portée, conditionnée à la voie de la doc.
+- **Hooks vus en action : non montré.** Les événements des sessions k3d montrent le hook de démarrage, ni les lignes de k3d ni les coupes de k5, que Claude Code garde hors des événements que cette session peut lire ; aucune sortie de T2 n’a dépassé 2 000 caractères, les sessions coupant les leurs avec `tail`.
+
+### Verdict (2026-12-09)
+
+La phase 2 ne montre ni coût ni gain : tokens et pièges pareils sous les deux options, à deux essais par tâche et dans un bruit plus grand que tout écart. Selon la grille de la décision 0054, un gain n’est pas montré. k3d et k5 restent, entrés sur la foi de la phase 1 (rappel 0,97 aux moments, 25 % des octets des sorties longues évités), puisque la phase 2 ne montre aucune régression ; k4 n’est pas construite. Ce qui montrerait un gain : une tâche dont aucune skill ne tient déjà le piège, cinq essais par option et un A/A, et les lignes des hooks lues dans les journaux des sessions avec l’accord du propriétaire.
