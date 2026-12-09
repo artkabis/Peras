@@ -1,0 +1,20 @@
+// P3 of decision 0038 in an owned module, as a user writes JSON today (j0,
+// decision 0067): the module gives the summary back, the loader copies it
+// out by its shape, and the page writes it with `JSON.stringify`.
+struct Pair {
+  country: String,
+  category: String,
+  count: i32,
+}
+
+struct Summary {
+  rows: i32,
+  total: f64,
+  pairs: Array<Pair>,
+  countries: Array<String>,
+}
+
+export fn summary(rows: i32): Summary {
+  const pairs = [Pair("FR", "books", rows / 2), Pair("JP", "games", rows - rows / 2)];
+  return Summary(rows, rows.toF64() * 1.5, pairs, ["FR", "JP"]);
+}

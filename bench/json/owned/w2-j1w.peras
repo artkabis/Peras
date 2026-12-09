@@ -1,0 +1,17 @@
+// W2 of decision 0067 in an owned module with j1w: the module makes the
+// records and writes them as JSON itself, `toJson`. Built with
+// `PERAS_PROTO_JSON_OWNED=j1w` (prototype).
+struct Record {
+  id: i32,
+  name: String,
+  price: f64,
+  tags: Array<String>,
+}
+
+export fn write(n: i32): String {
+  let out: Array<Record> = [];
+  for (let i = 0; i < n; i++) {
+    out.push(Record(i, `item ${i}`, i.toF64() * 0.25, ["a", "b"]));
+  }
+  return out.toJson();
+}

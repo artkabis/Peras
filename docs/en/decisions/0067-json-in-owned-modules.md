@@ -107,3 +107,15 @@ The owner, 2026-12-09: five to seven hours is too much for so small a part of th
 - **Grid**: G1 to G8 met (protocol and departure registered before the floor, script and raw rounds committed, builds and machine named, A/A in three runs, 95 % intervals, order alternated and warm-up said, results checked); G9 and G10 not, so no public claim.
 
 **Verdict of the floors**: j1w only goes to a prototype, a reader of `T` generated in WebAssembly by the compiler, measured on the protocol's full grid (W1 to W4, P1 to P4, Chromium, bytes, memory, ease); j1h is not built. The prototype waits for the owner's word.
+
+### Departure: the grid as built (2026-12-09, before its runs)
+
+At the owner's word of 2026-12-09, j1w's prototype was built, `toJson` with it, then the protocol's full grid, `node scripts/bench-json-grid.mjs` (its workloads in `scripts/json-runner.mjs`), without first making the reader faster. What it does that the protocol did not say, written before any of its runs:
+
+- **The versions**: TypeScript, j0, j0 again (the A/A, its own build timed in the same rounds), j1w (`PERAS_PROTO_JSON_OWNED=j1w`) and managed j1; j1h is not a version, its floor having failed.
+- **The rounds**: 24 in mirror, as decision 0065's `runProgram` times them (each part four rounds in a row, both orders, both instances; two calls of the same part as warm-up before each timed call), three runs, in Node then in Chromium. W3's 100,000 reads are cut in 10 blocks of 10,000; W1, W2 and W4 are timed whole at each round, one call each, the text being one.
+- **A4 in a managed module**: its `: sink String` parameters are written `: String`, a managed module refusing `sink` (E0243); its routes are the same.
+- **Memory**: a module's linear memory never shrinks, so its size at the end of a workload is its peak too; managed j1 has no linear memory and none is reported for it.
+- **P4**: each of the five texts holds one error, and every version is asked what it tells. Two differences from managed j1 are known before the run and not reached by these texts: where a text holds several errors, j1w names the first in the text's order, managed j1 the first in the type's order; and of a text that is not JSON, j1w says "unexpected end" or "unexpected text at byte N" where V8 gives its own words.
+- **The round trip**: W2's array, written by j1w's `toJson`, is read back by P2's j1w under `items` (`{"items": …}`), P2's `Records` holding the array there, and its prices summed against the sum computed.
+- **`--check`** runs everything at a hundredth of the scale, one round and one run, nothing written; `--preview` gives a look in fewer rounds, told with its A/A's margin (finding M066).

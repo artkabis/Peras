@@ -107,3 +107,15 @@ Le propriétaire, 2026-12-09 : cinq à sept heures, c’est trop pour une si pet
 - **Grille** : G1 à G8 tenues (protocole et écart enregistrés avant le plancher, script et tours bruts committés, constructions et machine nommées, A/A en trois passes, intervalles à 95 %, ordre alterné et chauffe dite, résultats vérifiés) ; G9 et G10 non, donc aucune affirmation publique.
 
 **Verdict des planchers** : seule j1w va à un prototype, un lecteur de `T` généré en WebAssembly par le compilateur, mesuré sur la grille complète du protocole (W1 à W4, P1 à P4, Chromium, octets, mémoire, facilité) ; j1h n’est pas construite. Le prototype attend la parole du propriétaire.
+
+### Écart : la grille telle que construite (2026-12-09, avant ses passes)
+
+Sur la parole du propriétaire du 2026-12-09, le prototype de j1w a été construit, `toJson` avec lui, puis la grille complète du protocole, `node scripts/bench-json-grid.mjs` (ses charges dans `scripts/json-runner.mjs`), sans d’abord rendre le lecteur plus rapide. Ce qu’elle fait que le protocole ne disait pas, écrit avant aucune de ses passes :
+
+- **Les versions** : TypeScript, j0, j0 encore (l’A/A, sa propre construction mesurée dans les mêmes tours), j1w (`PERAS_PROTO_JSON_OWNED=j1w`) et j1 géré ; j1h n’est pas une version, son plancher ayant échoué.
+- **Les tours** : 24 en miroir, comme les mesure le `runProgram` de la décision 0065 (chaque partie quatre tours de suite, les deux ordres, les deux instances ; deux appels de la même partie en échauffement avant chaque appel mesuré), trois passes, dans Node puis dans Chromium. Les 100 000 lectures de W3 sont coupées en 10 blocs de 10 000 ; W1, W2 et W4 sont mesurées entières à chaque tour, un appel chacune, le texte étant unique.
+- **A4 dans un module géré** : ses paramètres `: sink String` y sont écrits `: String`, un module géré refusant `sink` (E0243) ; ses itinéraires sont les mêmes.
+- **Mémoire** : la mémoire linéaire d’un module ne rétrécit jamais, donc sa taille à la fin d’une charge est aussi son pic ; j1 géré n’a pas de mémoire linéaire et rien n’est rapporté pour lui.
+- **P4** : chacun des cinq textes porte une erreur, et on demande à chaque version ce qu’elle dit. Deux différences avec j1 géré sont connues avant la passe et non atteintes par ces textes : quand un texte porte plusieurs erreurs, j1w nomme la première dans l’ordre du texte, j1 géré la première dans l’ordre du type ; et d’un texte qui n’est pas du JSON, j1w dit « unexpected end » ou « unexpected text at byte N » là où V8 donne ses propres mots.
+- **L’aller-retour** : le tableau de W2, écrit par le `toJson` de j1w, est relu par le j1w de P2 sous `items` (`{"items": …}`), les `Records` de P2 y tenant le tableau, et ses prix sommés contre la somme calculée.
+- **`--check`** exécute tout au centième de l’échelle, un tour et une passe, sans rien écrire ; `--preview` donne un aperçu en moins de tours, dit avec la marge de son A/A (constat M066).
