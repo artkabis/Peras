@@ -151,6 +151,12 @@ impl Lowering<'_> {
         };
         let outer_pre = std::mem::take(&mut state.pre);
         let outer_drops = std::mem::take(&mut state.drops);
+        // The statement's temporaries, the value matched among them, in a
+        // scope around the arms: an arm that leaves by `return`, `break` or
+        // `continue` releases them; they are released at the statement's end
+        // otherwise (finding F324).
+        state.scopes.push(std::collections::HashMap::new());
+        state.owned.push(outer_drops.clone());
         let start = state.live.clone();
         let mut branches = Vec::with_capacity(arms.len());
         for (n, arm) in arms.iter().enumerate() {
@@ -190,6 +196,8 @@ impl Lowering<'_> {
                 break;
             }
         }
+        state.scopes.pop();
+        state.owned.pop();
         state.pre = outer_pre;
         state.drops = outer_drops;
         Self::join(state, &mut branches);
