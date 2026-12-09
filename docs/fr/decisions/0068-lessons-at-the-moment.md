@@ -58,6 +58,10 @@ La voie d’I021 : trois tâches fixes, chacune avec un piège des constats sur 
 
 ## Registre
 
+### Écart : k3d (2026-12-09, après le premier rejeu de la phase 1, avant que k3d soit mesurée)
+
+Le premier rejeu a trouvé les leçons de k3 à 89 % des moments quand chaque ligne étiquetée est montrée, neuf lignes de trop en médiane ; 30 % à trois lignes. Ajoutée sur le feu vert du propriétaire, avant toute mesure : **k3d**, la détection de k3 avec une ligne par moment au lieu d’une ligne par leçon, chaque leçon étiquetée pour ce moment citée par son identifiant (`bench/lessons/digests.json`, écrit à la main), montrée une fois par moment jusqu’au résumé suivant. Mesurée comme enregistré, seule et avec k5 à 2 000 octets (constat M043) ; son rappel est la part des moments dont la ligne cite la leçon, son bruit zéro ligne par construction, si bien que ses octets disent ce qu’elle coûte.
+
 ### L’estimation derrière k5 (2026-12-08, avant qu’aucune option soit construite)
 
 Lu dans le journal de cette session, 1 059 sorties du shell, 1,32 Mo, sur 16 résumés. Chaque octet pèse autant de fois que d’appels du modèle le suivent avant le résumé suivant : ainsi pesées, les sorties du shell font environ 66 millions de tokens sur les quelque 615 millions de contexte que lisent les appels de la session, environ 11 %. La lecture en fait l’essentiel (`grep` 36 %, `sed -n` 21 %, `cat` 3 % des octets), puis la sortie des benchmarks (22 %) ; les vérifications, déjà écrites dans un journal, font 2 %. Une sortie sur dix fait la moitié des octets. Un plafond à 2 000 octets retirerait 43 % des octets pesés, à 4 000 octets 24 %, à 8 000 octets 9 % : au plus 2,5 à 4,6 % du contexte de la session, avant les deuxièmes lectures qu’il impose. Une estimation, pas une mesure : les tokens comptés comme le quart des octets.

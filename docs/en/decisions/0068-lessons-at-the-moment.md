@@ -58,6 +58,10 @@ I021's way: three fixed tasks, each with a trap of the findings in its way (a sc
 
 ## Record
 
+### Departure: k3d (2026-12-09, after phase 1's first replay, before k3d is measured)
+
+The first replay found k3's lessons at 89 % of the moments when every line tagged is shown, nine lines too many at the median; 30 % at three lines. Added at the owner's go, before any measure of it: **k3d**, k3's detection with one line a moment instead of a line a lesson, each lesson tagged for that moment cited by its id (`bench/lessons/digests.json`, written by hand), shown once a moment until the next summary. Measured as registered, alone and with k5 at 2,000 bytes (finding M043); its recall is the share of the moments whose line cites the lesson, its noise zero lines by construction, so its bytes say what it costs.
+
 ### The estimate behind k5 (2026-12-08, before any option is built)
 
 Read from this session's record, 1,059 shell outputs, 1.32 MB, over 16 summaries. Each byte weighs as many times as calls of the model follow it before the next summary: so weighed, the shell's outputs are about 66 million tokens of the roughly 615 million of context the session's calls read, about 11 %. Reading is most of it (`grep` 36 %, `sed -n` 21 %, `cat` 3 % of the bytes), then the benchmarks' output (22 %); the checks, already written to a log, are 2 %. One output in ten is half the bytes. A cap at 2,000 bytes would remove 43 % of the weighed bytes, at 4,000 bytes 24 %, at 8,000 bytes 9 %: at most 2.5 to 4.6 % of the session's context, before the second reads it forces. An estimate, not a measure: tokens counted as a quarter of the bytes.
