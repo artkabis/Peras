@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0067-json-in-owned-modules.md](../../fr/decisions/0067-json-in-owned-modules.md)._
 
-_Status: protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers what finding F120 leaves open, the first friction [decision 0046](0046-what-to-build-next-again.md) ranks, and takes up the two ways in an owned module that [decision 0038](0038-json.md) left to a later decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: floors measured on 2026-12-09: j1h not built, j1w's floor passes and its prototype waits for the owner. Protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers what finding F120 leaves open, the first friction [decision 0046](0046-what-to-build-next-again.md) ranks, and takes up the two ways in an owned module that [decision 0038](0038-json.md) left to a later decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -87,3 +87,23 @@ The owner, 2026-12-09: five to seven hours is too much for so small a part of th
 - **Why j1w stays**: j1h's floor does j0's work and more (the text's crossing, its reading back, the check against `T`), so it can at best equal j0; only j1w, which fills `T`'s layout from the bytes and makes no JavaScript object, can beat what a user has. Leaving it out would miss the one option that can gain.
 - **The floors as written**: j1h's glue crosses the text into the owned module as s3b does, decodes the same UTF-8 bytes with `TextDecoder` (as `$readStr` does), parses them, checks each field against `T` as the reference does by hand (managed j1's reader, made in the module's JavaScript, cannot be called alone), then calls j0's exported function with the object. j1w's floor is a crate of `serde_json` compiled for `wasm32-unknown-unknown` (`bench/json/floor-j1w/`), the text written into its memory as the glue writes a string; its result string read back the same way.
 - **The criterion unchanged**: an option's floor at most 1.02 of j0's time on W1 and W3, widened by the A/A's margin.
+
+### The floors measured (2026-12-09, at `27148ec`)
+
+`node scripts/bench-json-owned.mjs`, three runs of 21 rounds, the order alternating, one untimed call of each version before each run; Intel Xeon at 2.30 GHz, 4 cores, Node v22.23.5; owned modules built with `--allocator tlsf`, the floor of j1w with `--release`. Every version gives the reference's answer on both workloads. Results in [bench/json/OWNED.md](../../../bench/json/OWNED.md), the raw rounds in [owned-rounds.json](../../../bench/json/owned-rounds.json).
+
+| / j0, median [95 %], three runs         | W1, 100,000 records summed (j0: 99 ms)                           | W3, settings read 100,000 times (j0: 116 ms)                     |
+| --------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------- |
+| reference, JavaScript by hand           | 0.289, 0.305, 0.317                                              | 0.390, 0.384, 0.391                                              |
+| j0 A/A                                  | 0.997 [0.969, 1.018]; 0.981 [0.964, 1.000]; 0.969 [0.950, 1.036] | 1.012 [0.981, 1.088]; 1.022 [0.985, 1.047]; 1.009 [0.983, 1.018] |
+| bound, 1.02 widened by the A/A's margin | 1.070                                                            | 1.108                                                            |
+| j1h floor                               | 1.120 [1.038, 1.222]; 1.046 [1.012, 1.074]; 1.008 [0.965, 1.063] | 1.185 [1.165, 1.217]; 1.233 [1.195, 1.279]; 1.207 [1.163, 1.237] |
+| j1w floor                               | 0.352 [0.339, 0.362]; 0.345 [0.327, 0.380]; 0.315 [0.273, 0.339] | 0.700 [0.673, 0.720]; 0.719 [0.705, 0.739]; 0.720 [0.698, 0.730] |
+
+- **j1h fails**: its floor is above the bound in every run of W3 (1.19 to 1.23), and not shown on W1 (one run above, one below). An option whose least cost already fails is not built (finding M041).
+- **j1w's floor passes, by far**: about a third of j0's time on W1, seven tenths on W3, one core busy. What j0 pays is the object's copy by shape into the module: the reference, the same `JSON.parse` with no crossing, takes 0.29 to 0.39 of j0. j1w reaches the reference on W1 and stays slower than it on W3, where each of the 100,000 calls crosses a short text.
+- **Bytes**: the floor of j1w is 118,522 bytes (46,686 gzipped), against 17,096 (6,744) for P2's owned module: `serde_json`'s generic code and Rust's formatting, not what a reader made by the compiler for one `T` would weigh. The prototype measures it; this floor does not bound it.
+- **Memory**: the floor's one instance serves both workloads and its memory never shrinks, so its 34,752 KiB at the end is W1's 10 MB text and its records, not W3's; j0's module ends W1 at 22,272 KiB. A flaw of the floor, kept as measured: its memory per workload is the prototype's to measure, against the bound of decision 0054 (1.10 times or one page more).
+- **Grid**: G1 to G8 met (protocol and departure registered before the floor, script and raw rounds committed, builds and machine named, A/A in three runs, 95 % intervals, order alternated and warm-up said, results checked); G9 and G10 not, so no public claim.
+
+**Verdict of the floors**: j1w only goes to a prototype, a reader of `T` generated in WebAssembly by the compiler, measured on the protocol's full grid (W1 to W4, P1 to P4, Chromium, bytes, memory, ease); j1h is not built. The prototype waits for the owner's word.
