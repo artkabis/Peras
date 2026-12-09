@@ -270,6 +270,7 @@ fn json_in_an_owned_module_gives_what_the_managed_module_gives() {
     for source in [
         include_str!("fixtures/json_owned.peras"),
         include_str!("fixtures/json_owned_write.peras"),
+        include_str!("fixtures/json_owned_ints.peras"),
     ] {
         json_cases(source);
     }

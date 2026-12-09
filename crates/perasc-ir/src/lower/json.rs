@@ -298,18 +298,21 @@ impl Lowering<'_> {
         let target = targets.first().copied().unwrap_or(LocalId(0));
         Ok(match ty {
             CheckTy::Int(kind) => {
-                let (lo, hi, what) = match kind {
-                    IntTy::I64 => (-SAFE, SAFE, "an integer".to_owned()),
+                let what = match kind {
+                    IntTy::I64 => "an integer".to_owned(),
                     IntTy::U64 => return Err("json-u64"),
                     k => {
                         let (lo, hi) = int_range(*k);
-                        (lo, hi, format!("an integer from {lo} to {hi}"))
+                        format!("an integer from {lo} to {hi}")
                     }
                 };
                 let what = self.json_text(g, &what);
+                // The range goes as a code, `(i32, i32, i32) -> f64` being a
+                // signature the runtime has already: a new one would be kept
+                // in every module (`link.rs` keeps the runtime's types whole).
                 let read = g.scan(
                     RuntimeFn::JsonInt,
-                    vec![what, float(lo), float(hi)],
+                    vec![what, int(int_code(*kind), Ty::I32)],
                     Ty::F64,
                 );
                 // A `u32` above `i32`'s range goes through an `i64`.
@@ -638,6 +641,34 @@ const fn int_range(kind: IntTy) -> (f64, f64) {
         IntTy::U16 => (0.0, 65_535.0),
         IntTy::U32 => (0.0, 4_294_967_295.0),
         IntTy::I32 | IntTy::I64 | IntTy::U64 => (-2_147_483_648.0, 2_147_483_647.0),
+    }
+}
+
+/// The code of an integer type `json_int` takes, its range read from
+/// [`int_range`] (`SAFE` for an `i64`): 0 `i32`, 1 `i8`, 2 `i16`, 3 `u8`,
+/// 4 `u16`, 5 `u32`, 6 `i64`.
+const fn int_code(kind: IntTy) -> i64 {
+    match kind {
+        IntTy::I8 => 1,
+        IntTy::I16 => 2,
+        IntTy::U8 => 3,
+        IntTy::U16 => 4,
+        IntTy::U32 => 5,
+        IntTy::I64 => 6,
+        IntTy::I32 | IntTy::U64 => 0,
+    }
+}
+
+/// The range of `json_int`'s code, as the runtime reads it.
+pub(crate) const fn code_range(code: i32) -> (f64, f64) {
+    match code {
+        1 => int_range(IntTy::I8),
+        2 => int_range(IntTy::I16),
+        3 => int_range(IntTy::U8),
+        4 => int_range(IntTy::U16),
+        5 => int_range(IntTy::U32),
+        6 => (-SAFE, SAFE),
+        _ => int_range(IntTy::I32),
     }
 }
 

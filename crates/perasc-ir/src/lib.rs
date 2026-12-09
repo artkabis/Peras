@@ -1291,7 +1291,7 @@ impl RuntimeFn {
             Self::MapStore => &[Ty::I32, Ty::I32, Ty::I64],
             Self::MapStoreF => &[Ty::I32, Ty::I32, Ty::F64],
             Self::MapStoreH => &[Ty::I32, Ty::I32, Ty::Owned],
-            Self::JsonInt => &[Ty::Borrowed, Ty::F64, Ty::F64],
+            Self::JsonInt => &[Ty::Borrowed, Ty::I32],
         }
     }
 

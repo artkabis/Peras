@@ -12,6 +12,7 @@ mod functional;
 mod heap;
 mod ints;
 mod json;
+pub(crate) use json::code_range;
 mod maps;
 mod matching;
 mod parallel;

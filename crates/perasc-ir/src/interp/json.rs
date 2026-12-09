@@ -555,10 +555,10 @@ impl Machine<'_> {
             }
             F::JsonFloat => Value::F64(c.numeric(&text1, None)),
             F::JsonInt => {
-                let (Value::F64(lo), Value::F64(hi)) = (operand(2)?, operand(3)?) else {
+                let Value::I32(code) = operand(2)? else {
                     return Err(Trap::Unreachable);
                 };
-                Value::F64(c.numeric(&text1, Some((lo, hi))))
+                Value::F64(c.numeric(&text1, Some(crate::lower::code_range(code))))
             }
             F::JsonBool => Value::Bool(c.boolean(&text1)),
             F::JsonNull => Value::Bool(c.null()),

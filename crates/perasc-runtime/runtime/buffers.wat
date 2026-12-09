@@ -3047,9 +3047,26 @@
     (call $j_expected (local.get $c) (local.get $what))
     (f64.const 0))
 
-  ;; An integer from `lo` to `hi`, read as a number is, `what` otherwise.
-  (func (export "json_int") (param $cur i32) (param $what i32) (param $lo f64) (param $hi f64) (result f64)
-    (local $c i32) (local $b i32) (local $e i32) (local $x f64)
+  ;; An integer of the type `code` names, read as a number is, `what`
+  ;; otherwise: 0 i32, 1 i8, 2 i16, 3 u8, 4 u16, 5 u32, 6 i64 (to 2^53 - 1).
+  ;; A code, not two bounds: `(i32, i32, i32) -> f64` is a signature the
+  ;; runtime has already, and every module keeps the runtime's types.
+  (func (export "json_int") (param $cur i32) (param $what i32) (param $code i32) (result f64)
+    (local $c i32) (local $b i32) (local $e i32) (local $x f64) (local $lo f64) (local $hi f64)
+    (local.set $lo (f64.const -2147483648))
+    (local.set $hi (f64.const 2147483647))
+    (if (i32.eq (local.get $code) (i32.const 1))
+      (then (local.set $lo (f64.const -128)) (local.set $hi (f64.const 127))))
+    (if (i32.eq (local.get $code) (i32.const 2))
+      (then (local.set $lo (f64.const -32768)) (local.set $hi (f64.const 32767))))
+    (if (i32.eq (local.get $code) (i32.const 3))
+      (then (local.set $lo (f64.const 0)) (local.set $hi (f64.const 255))))
+    (if (i32.eq (local.get $code) (i32.const 4))
+      (then (local.set $lo (f64.const 0)) (local.set $hi (f64.const 65535))))
+    (if (i32.eq (local.get $code) (i32.const 5))
+      (then (local.set $lo (f64.const 0)) (local.set $hi (f64.const 4294967295))))
+    (if (i32.eq (local.get $code) (i32.const 6))
+      (then (local.set $lo (f64.const -9007199254740991)) (local.set $hi (f64.const 9007199254740991))))
     (local.set $c (call $j_state (local.get $cur)))
     (if (i32.load offset=12 (local.get $c)) (then (return (f64.const 0))))
     (call $j_ws (local.get $c))
