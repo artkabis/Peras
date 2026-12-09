@@ -81,7 +81,17 @@ function build(source, as, option) {
   );
   const name = (source.split("/").pop() ?? "").replace(/\.peras$/, "");
   const wasm = readFileSync(join(dir, `${name}.wasm`));
-  return { js: join(dir, `${name}.js`), size: { raw: wasm.length, gzip: gzipSync(wasm).length } };
+  // The module's memory, read by the measure only, as bench-closures.mjs
+  // reads it: the glue gives no size of its own.
+  const glue = readFileSync(join(dir, `${name}.js`), "utf8");
+  const opened = glue.replace(
+    "export const __perasHeap = {",
+    "export const __perasHeap = {\n  memory: () => $runtime.memory.buffer.byteLength,",
+  );
+  if (opened === glue) throw new Error(`${as}: no __perasHeap in the glue`);
+  const js = join(dir, `${name}.measure.mjs`);
+  writeFileSync(js, opened);
+  return { js, size: { raw: wasm.length, gzip: gzipSync(wasm).length } };
 }
 
 /** The TypeScript as JavaScript. @param {string} source @param {string} as */
@@ -225,8 +235,9 @@ for (const name of chosen) {
       throw new Error(`${name}, ${k}: ${String(a)}, then ${String(b)}; n0 ${String(want)}`);
   }
   console.log(`${name}: every version gives n0's result twice.`);
-  if (check) continue;
-  // 2. The time.
+  // 2. The time; under --check, one round at the small sizes, through every
+  // line that makes the tables, so that a fault after the rounds is met here
+  // and not after an hour on another machine.
   const runs = aa ? 3 : 1;
   /** @type {Record<string, Row>[]} */
   const series = [];

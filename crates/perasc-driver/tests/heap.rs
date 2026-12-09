@@ -212,3 +212,30 @@ fn temporaries_of_a_right_side_that_may_not_run_are_released_where_made() {
         assert_eq!(m.check_leaks(), Ok(()));
     }
 }
+
+/// A `match` on a temporary that holds a buffer, left from an arm by
+/// `return`, `break` or `continue`: the temporary is released on that way
+/// out too (finding F324; before, the release verifier refused the module).
+#[test]
+fn a_match_left_from_an_arm_releases_the_value_it_matched() {
+    let source = "fn mk(n: i32): Option<String> {\n  if (n > 0) {\n    return Some(\"x\".repeat(n));\n  }\n  return None;\n}\n\
+         fn res(n: i32): Result<String, String> {\n  if (n > 0) {\n    return Ok(\"ok\");\n  }\n  return Err(\"bad\");\n}\n\
+         export fn early(n: i32): i32 {\n  match (mk(n)) {\n    Some(s) => {\n      return s.length;\n    }\n    None => {\n      return 0;\n    }\n  }\n}\n\
+         export fn either(n: i32): i32 {\n  match (res(n)) {\n    Ok(s) => {\n      return s.length;\n    }\n    Err(e) => {\n      return 0 - e.length;\n    }\n  }\n}\n\
+         export fn looped(n: i32): i32 {\n  let k = 0;\n  for (let i = 0; i < 10; i++) {\n    match (mk(i)) {\n      Some(s) => {\n        if (s.length == n) {\n          break;\n        }\n        k += s.length;\n        continue;\n      }\n      None => {\n        k += 100;\n      }\n    }\n  }\n  return k;\n}\n";
+    let module = perasc_driver::compile_ir(source)
+        .unwrap_or_else(|e| unreachable!("does not compile: {e:?}"));
+    for (name, n, expected) in [
+        ("early", 3, 3),
+        ("early", 0, 0),
+        ("either", 1, 2),
+        ("either", 0, -3),
+        ("looped", 4, 106),
+        ("looped", 20, 145),
+    ] {
+        let mut m = linked(&module);
+        assert_eq!(m.call(name, n), Ok(Some(expected)), "{name}({n})");
+        assert_eq!(m.runtime("live_count"), Ok(0), "{name}({n})");
+        assert_eq!(m.check_leaks(), Ok(()), "{name}({n})");
+    }
+}

@@ -26,7 +26,7 @@ perasc-runtime = { path = "crates/perasc-runtime" }
 logos = "0.16.1"
 fluent-bundle = "0.16.0"
 unic-langid = "0.9.6"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.154"
 unicode-width = "0.2.3"
 wasm-encoder = "0.263.0"

@@ -1,0 +1,27 @@
+// P1 of decision 0038 in an owned module, as a user reads JSON today (j0,
+// decision 0067): the page parses the text with `JSON.parse` and passes the
+// object; the theme comes as a string, as decision 0038's j0 reads it.
+struct Server {
+  host: String,
+  port: i32,
+}
+
+struct Raw {
+  title: String,
+  retries: i32,
+  theme: String,
+  servers: Array<Server>,
+  proxy: Option<String>,
+}
+
+export fn describe(raw: Raw): String {
+  if (raw.theme != "Light" && raw.theme != "Dark") {
+    return `invalid: theme: expected "Light" or "Dark", found "${raw.theme}"`;
+  }
+  return `${raw.title}: ${raw.servers.length} servers, ${raw.retries} retries`;
+}
+
+// The text's crossing alone, as in p2.peras.
+export fn take(text: String): i32 {
+  return text.length;
+}

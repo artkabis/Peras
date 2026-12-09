@@ -10,6 +10,7 @@
 use std::fmt::Write as _;
 
 mod simd;
+mod strings;
 
 use perasc_ir::{
     BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, Function, HostMath, IntKind,
@@ -1797,9 +1798,13 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
     {
         js.push_str(VALUE_HELPERS);
     }
+    let mut slots = 0;
     for f in module.functions.iter().filter(|f| f.exported) {
         if let Some(shape) = &f.shape {
-            js.push_str(&object_wrapper(&f.name, shape));
+            js.push_str(&strings::number_slots(
+                &object_wrapper(&f.name, shape),
+                &mut slots,
+            ));
         } else if f.ret == Ty::Bool {
             let _ = writeln!(
                 js,
@@ -1811,7 +1816,7 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
         }
     }
     if heap {
-        js.push_str(&heap_export(module, threads));
+        js.push_str(&heap_export(module, threads, slots > 0));
     }
     if js.contains(HELPERS_MARKER) {
         let helpers = used_helpers(HEAP_HELPERS, &js);
@@ -1825,6 +1830,12 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
 
 /// Where the heap's helpers go in a loader, once it is known which it uses.
 const HELPERS_MARKER: &str = "// perasc:helpers\n";
+
+/// The words of a text: its runs of letters, digits, `_` and `$`.
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
+        .filter(|w| !w.is_empty())
+}
 
 /// The top-level definitions of `helpers` that `rest` names, directly or
 /// through another one kept, in their order: a loader carries only the
@@ -1849,32 +1860,33 @@ fn used_helpers(helpers: &str, rest: &str) -> String {
             },
         }
     }
-    let names_in = |text: &str, name: &str| {
-        text.match_indices(name).any(|(at, _)| {
-            let before = text[..at].chars().next_back();
-            let after = text[at + name.len()..].chars().next();
-            let part =
-                |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '$');
-            !part(before) && !part(after)
-        })
+    // A name is used where it is one of a text's words, so each text is read
+    // once, and the definitions kept are those reached from `rest` (decision
+    // 0065: trying every name in every kept definition took 0.6 ms a module
+    // once the strings' helpers grew).
+    let mut by_name: std::collections::HashMap<&str, Vec<usize>> = std::collections::HashMap::new();
+    for (i, (name, _)) in chunks.iter().enumerate() {
+        by_name.entry(name.as_str()).or_default().push(i);
+    }
+    let reach = |word: &str, kept: &mut [bool], queue: &mut Vec<usize>| {
+        for &i in by_name.get(word).map_or(&[][..], Vec::as_slice) {
+            if !kept[i] {
+                kept[i] = true;
+                queue.push(i);
+            }
+        }
     };
     let mut kept = vec![false; chunks.len()];
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for i in 0..chunks.len() {
-            if kept[i] {
-                continue;
-            }
-            let name = &chunks[i].0;
-            let wanted = names_in(rest, name)
-                || chunks
-                    .iter()
-                    .zip(&kept)
-                    .any(|((other, code), &k)| k && other != name && names_in(code, name));
-            if wanted {
-                kept[i] = true;
-                changed = true;
+    let mut queue = Vec::new();
+    for w in words(rest) {
+        reach(w, &mut kept, &mut queue);
+    }
+    while let Some(i) = queue.pop() {
+        let name = chunks[i].0.as_str();
+        for w in words(&chunks[i].1) {
+            // A definition does not keep one of its own name.
+            if w != name {
+                reach(w, &mut kept, &mut queue);
             }
         }
     }
@@ -2423,11 +2435,14 @@ fn flatten(path: &str, shape: &Shape, optional: bool, out: &mut Marshal) {
             } else {
                 path.to_owned()
             };
-            out.pre.push(format!("const {buffer} = $toStr({text});"));
             // JavaScript strings never change: `inout` is not exported (perasc
             // refuses it), and a `sink` parameter is released by the function.
-            if *pass != Pass::Sink {
-                out.post.push(format!("$runtime.buf_release({buffer}, 0);"));
+            if *pass == Pass::Sink {
+                out.pre.push(format!("const {buffer} = $toStr({text});"));
+            } else {
+                let (pre, post) = strings::lend(&text, &buffer);
+                out.pre.push(pre);
+                out.post.push(post);
             }
             out.args.push(buffer);
         }
@@ -2661,7 +2676,7 @@ fn runtime_imports(
 
 /// `__perasHeap`: the blocks alive, the check of leaks, the arrays made in
 /// the module's memory, and the threads its loops run on.
-fn heap_export(module: &Module, threads: bool) -> String {
+fn heap_export(module: &Module, threads: bool, areas: bool) -> String {
     let threads_count = if threads {
         "\n  threads: () => $threads.length + 1,"
     } else if module.functions.iter().any(|f| f.job) {
@@ -2669,10 +2684,11 @@ fn heap_export(module: &Module, threads: bool) -> String {
     } else {
         ""
     };
+    let (live, leaks) = strings::heap_counts(areas);
     format!(
         "export const __perasHeap = {{\n  \
-         live: () => $runtime.live_count(),\n  \
-         checkLeaks: () => $runtime.check_leaks(),\n  \
+         live: {live},\n  \
+         checkLeaks: {leaks},\n  \
          array: $array,{threads_count}\n}};\n\
          export {{ PerasArray }};\n",
     )
@@ -2896,7 +2912,7 @@ const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and ou
          const n = values.length;\n  \
          // A column of pointers owns the buffers they point to (DEEP).\n  \
          const h = $runtime.buf_new(n, kind === \"ptr\" ? size | 0x100 : size, 0);\n  \
-         const view = new DataView($runtime.memory.buffer);\n  \
+         const view = $dv();\n  \
          const data = view.getUint32(h + 8, true);\n  \
          for (let i = 0; i < n; i++) view[set](data + i * size, kind === \"bool\" ? (values[i] ? 1 : 0) : values[i], true);\n  \
          view.setUint32(h, n, true);\n  \
@@ -2904,7 +2920,7 @@ const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and ou
          };\n\
          const $fromBuf = (h, kind) => {\n  \
          const [size, get] = $kinds[kind];\n  \
-         const view = new DataView($runtime.memory.buffer);\n  \
+         const view = $dv();\n  \
          const n = view.getUint32(h, true);\n  \
          const data = view.getUint32(h + 8, true);\n  \
          const out = new Array(n);\n  \
@@ -2927,12 +2943,12 @@ const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and ou
          #h; #kind;\n  \
          constructor(h, kind) { this.#h = h; this.#kind = kind; $collected.register(this, h, this); }\n  \
          get kind() { return this.#kind; }\n  \
-         get length() { return new DataView($runtime.memory.buffer).getUint32(this.#check(), true); }\n  \
+         get length() { return $dv().getUint32(this.#check(), true); }\n  \
          // A typed array over the elements, no copy: valid until the next call\n  \
          // into the module, which may grow its memory or move the elements.\n  \
          view() {\n    \
          const h = this.#check();\n    \
-         const v = new DataView($runtime.memory.buffer);\n    \
+         const v = $dv();\n    \
          return new $typed[this.#kind]($runtime.memory.buffer, v.getUint32(h + 8, true), v.getUint32(h, true));\n  \
          }\n  \
          toArray() { return $fromBuf(this.#check(), this.#kind); }\n  \
@@ -2953,8 +2969,9 @@ const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and ou
          if (typeof init !== \"number\") return new PerasArray($toBuf(init, kind), kind);\n  \
          const [size] = $kinds[kind];\n  \
          const h = $runtime.buf_new(init, size, 0);\n  \
-         const view = new DataView($runtime.memory.buffer);\n  \
-         new Uint8Array($runtime.memory.buffer, view.getUint32(h + 8, true), init * size).fill(0);\n  \
+         const view = $dv();\n  \
+         const at = view.getUint32(h + 8, true);\n  \
+         $u8().fill(0, at, at + init * size);\n  \
          view.setUint32(h, init, true);\n  \
          return new PerasArray(h, kind);\n\
          };\n\
@@ -2963,28 +2980,71 @@ const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and ou
          // A string given back keeps every character, a U+FEFF at its start\n\
          // included: it is text, not a file (finding F217).\n\
          const $decoder = new TextDecoder(\"utf-8\", { fatal: true, ignoreBOM: true });\n\
-         // Written straight into the module's memory: room for one byte per\n\
-         // character and an eighth more first, enough for English or French\n\
-         // in one block; then, if needed, for 3 bytes per character left.\n\
-         // Bytes are copied as they are, then checked to be UTF-8 as a fatal\n\
-         // TextDecoder checks them, with no string made (decision 0020).\n\
-         const $toStr = (text) => {\n  \
-         if (text instanceof Uint8Array) return $bytesStr(text);\n  \
-         let room = text.length + (text.length >>> 3);\n  \
-         const h = $runtime.buf_new(room, 1, 0);\n  \
+         // Decision 0065: the views of the memory, made again only when its\n\
+         // buffer is not the same, after it grows.\n\
+         const $view = { buf: null, u8: null, dv: null };\n\
+         const $dv = () => {\n  \
+         const b = $runtime.memory.buffer;\n  \
+         if (b !== $view.buf) {\n    \
+         $view.buf = b;\n    \
+         $view.u8 = new Uint8Array(b);\n    \
+         $view.dv = new DataView(b);\n  \
+         }\n  \
+         return $view.dv;\n\
+         };\n\
+         const $u8 = () => {\n  \
+         $dv();\n  \
+         return $view.u8;\n\
+         };\n\
+         // Decision 0065: one byte a character while they are ASCII, written\n\
+         // by a loop; from the first that is not, encodeInto with room for 3\n\
+         // bytes a character left. The buffer has room for one byte a unit.\n\
+         const $strLoop = (h, text) => {\n  \
+         const n = text.length;\n  \
+         let v = $dv();\n  \
+         const u8 = $u8();\n  \
+         const at = v.getUint32(h + 8, true);\n  \
+         let i = 0;\n  \
+         for (; i < n; i++) {\n    \
+         const c = text.charCodeAt(i);\n    \
+         if (c > 0x7f) break;\n    \
+         u8[at + i] = c;\n  \
+         }\n  \
+         v.setUint32(h, i, true);\n  \
+         if (i === n) return h;\n  \
+         const room = (n - i) * 3;\n  \
+         $runtime.buf_reserve(h, room, 1, 0);\n  \
+         v = $dv();\n  \
+         const from = v.getUint32(h + 8, true) + i;\n  \
+         const { written } = $encoder.encodeInto(text.slice(i), $u8().subarray(from, from + room));\n  \
+         v.setUint32(h, i + written, true);\n  \
+         return h;\n\
+         };\n\
+         const $strEncode = (h, text) => {\n  \
+         let room = $room(text.length);\n  \
          let rest = text;\n  \
          let done = 0;\n  \
          for (;;) {\n    \
-         const view = new DataView($runtime.memory.buffer);\n    \
-         const into = new Uint8Array($runtime.memory.buffer, view.getUint32(h + 8, true) + done, room);\n    \
-         const { read, written } = $encoder.encodeInto(rest, into);\n    \
+         const v = $dv();\n    \
+         const at = v.getUint32(h + 8, true) + done;\n    \
+         const { read, written } = $encoder.encodeInto(rest, $u8().subarray(at, at + room));\n    \
          done += written;\n    \
-         view.setUint32(h, done, true);\n    \
+         v.setUint32(h, done, true);\n    \
          if (read === rest.length) return h;\n    \
          rest = rest.slice(read);\n    \
          room = rest.length * 3;\n    \
          $runtime.buf_reserve(h, room, 1, 0);\n  \
          }\n\
+         };\n\
+         // Decision 0065, s3b: the loop for a string of at most 24 units,\n\
+         // encodeInto beyond, where the loop was slower on the profile.\n\
+         const $room = (n) => (n <= 24 ? n : n + (n >>> 3));\n\
+         const $strInto = (h, text) => (text.length <= 24 ? $strLoop(h, text) : $strEncode(h, text));\n\
+         // Bytes are copied as they are, then checked to be UTF-8 as a fatal\n\
+         // TextDecoder checks them, with no string made (decision 0020).\n\
+         const $toStr = (text) => {\n  \
+         if (text instanceof Uint8Array) return $bytesStr(text);\n  \
+         return $strInto($runtime.buf_new($room(text.length), 1, 0), text);\n\
          };\n\
          const $bytesStr = (given) => {\n  \
          // A byte order mark at the start is no character, as a TextDecoder\n  \
@@ -2993,17 +3053,54 @@ const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and ou
          // A view of the module's own memory would be detached as it grows.\n  \
          const bytes = text.buffer === $runtime.memory.buffer ? text.slice() : text;\n  \
          const h = $runtime.buf_new(bytes.length, 1, 0);\n  \
-         const view = new DataView($runtime.memory.buffer);\n  \
-         new Uint8Array($runtime.memory.buffer, view.getUint32(h + 8, true), bytes.length).set(bytes);\n  \
-         view.setUint32(h, bytes.length, true);\n  \
+         const v = $dv();\n  \
+         const at = v.getUint32(h + 8, true);\n  \
+         $u8().set(bytes, at);\n  \
+         v.setUint32(h, bytes.length, true);\n  \
          if ($runtime.str_check_utf8(h)) return h;\n  \
          $runtime.buf_release(h, 0);\n  \
          throw new TypeError(\"Peras: the bytes given as a String are not UTF-8\");\n\
          };\n\
+         // Decision 0065: a string a function only borrows is written into a\n\
+         // block kept for its parameter's place, its length set again at each\n\
+         // call. A call that comes in while the block is in use, a callback\n\
+         // calling the module again, takes a block of its own, as bytes do.\n\
+         const $areas = [];\n\
+         const $lendStr = (text, slot) => {\n  \
+         let a = $areas[slot];\n  \
+         if (a === undefined) {\n    \
+         a = { h: 0, busy: false };\n    \
+         $areas[slot] = a;\n  \
+         }\n  \
+         if (a.busy || text instanceof Uint8Array) return $toStr(text);\n  \
+         if (a.h === 0) a.h = $runtime.buf_new(0, 1, 0);\n  \
+         a.busy = true;\n  \
+         const v = $dv();\n  \
+         v.setUint32(a.h, 0, true);\n  \
+         const room = $room(text.length);\n  \
+         if (v.getUint32(a.h + 4, true) < room) $runtime.buf_reserve(a.h, room, 1, 0);\n  \
+         return $strInto(a.h, text);\n\
+         };\n\
+         const $endStr = (slot, h) => {\n  \
+         const a = $areas[slot];\n  \
+         if (a !== undefined && a.busy && a.h === h) a.busy = false;\n  \
+         else $runtime.buf_release(h, 0);\n\
+         };\n\
+         // The blocks no call uses, released before the live blocks are\n\
+         // counted: they are the glue's, not the program's.\n\
+         const $freeAreas = () => {\n  \
+         for (const a of $areas) {\n    \
+         if (a !== undefined && a.h !== 0 && !a.busy) {\n      \
+         $runtime.buf_release(a.h, 0);\n      \
+         a.h = 0;\n    \
+         }\n  \
+         }\n\
+         };\n\
          const $readStr = (h) => {\n  \
-         const view = new DataView($runtime.memory.buffer);\n  \
-         const n = view.getUint32(h, true);\n  \
-         const bytes = new Uint8Array($runtime.memory.buffer, view.getUint32(h + 8, true), n);\n  \
+         const v = $dv();\n  \
+         const n = v.getUint32(h, true);\n  \
+         const at = v.getUint32(h + 8, true);\n  \
+         const bytes = $u8().subarray(at, at + n);\n  \
          // A decoder reads no shared memory: a copy of it, with threads.\n  \
          return $decoder.decode(bytes.buffer instanceof ArrayBuffer ? bytes : bytes.slice());\n\
          };\n\

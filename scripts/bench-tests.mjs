@@ -218,6 +218,7 @@ for (const m of MODULES) {
         "never",
         ...extra,
       ]);
+      if (r.error !== undefined) throw r.error;
       if (r.status !== 0) throw new Error(`${file}: ${String(r.stderr)}`);
       return readFileSync(join(out, shipped));
     };

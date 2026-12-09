@@ -720,3 +720,33 @@ fn generic_structures_cross_for_types_of_the_importing_file() {
         assert!(clean_a && clean_b, "run({n}) leaves blocks alive");
     }
 }
+
+/// Finding F120: what `perasc build` refuses with `E0900`, `perasc check`
+/// and an editor report too, at the same place, rather than say the file is
+/// valid; JSON in an owned module first.
+#[test]
+fn check_reports_what_build_refuses() {
+    let main = "export struct Stop {\n  name: String;\n  x: i32;\n}\n\n\
+                export fn count(text: String): i32 {\n  match (Stop.fromJson(text)) {\n    Ok(s) => {\n      return s.x;\n    }\n    Err(e) => {\n      return -1;\n    }\n  }\n}\n";
+    let root = write("check-refused", &[("main.peras", main)]);
+    let refused = match compile(&root) {
+        Err(ToolError::Diagnostics(checked)) => checked.diagnostics,
+        other => unreachable!("build refuses it: {:?}", other.map(|_| ())),
+    };
+    assert!(
+        refused.iter().all(|d| d.code.to_string() == "E0900"),
+        "{refused:?}"
+    );
+    let checked = perasc_driver::check_file(&root, main);
+    let spans = |ds: &[perasc_diag::Diagnostic]| -> Vec<(String, u32)> {
+        ds.iter()
+            .map(|d| {
+                (
+                    d.code.to_string(),
+                    d.labels.first().map_or(0, |l| l.span.start),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(spans(&checked.diagnostics), spans(&refused));
+}

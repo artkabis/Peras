@@ -9,6 +9,14 @@
 # one line only: the ideas still alive, after a summary as at a start.
 set -euo pipefail
 
+# After a summary or a clear, the lessons of lessons.mjs may be shown
+# again: forget the moments already shown in this session.
+input="$(cat || true)"
+session="$(printf '%s' "$input" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);if(j.source==="compact"||j.source==="clear")process.stdout.write(String(j.session_id??""))}catch{}})' 2>/dev/null || true)"
+if [ -n "$session" ]; then
+  rm -f "${TMPDIR:-/tmp}/peras-lessons-$session.json"
+fi
+
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
   exit 0
 fi

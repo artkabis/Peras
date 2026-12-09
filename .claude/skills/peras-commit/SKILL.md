@@ -13,6 +13,7 @@ The rules are in `CLAUDE.md` (commits, the owner as author, no force push); this
 2. Choose the lane:
    - Markdown alone (no code, script, `.peras` or configuration): `bash scripts/checks-docs.sh`, which exits 3 if anything else changed;
    - GitHub workflows alone (`.github/workflows/*.yml`, nothing else): `bash scripts/checks-ci.sh`, which exits 3 if anything else changed (the owner, 2026-12-07: a workflow is not Peras, half an hour of checks for it revisits code that did not change);
+   - GitHub's language attributes alone (`linguist-*` in a `.gitattributes`, Markdown beside them or not): `bash scripts/checks-attrs.sh`, which exits 3 if anything else changed or a `.gitattributes` sets an attribute git acts on, such as `text`, `eol` or `filter` (the owner, 2026-12-08: git ignores `linguist-*`, and the full checks for a line GitHub's language bar alone reads revisit code that did not change);
    - anything else: `bash scripts/checks.sh`, plus the `--check` of each benchmark touched.
 3. Run it into a log, never behind a pipe, and nothing written in the repository while it runs:
    `bash scripts/checks.sh > "$LOG" 2>&1; echo "exit $?" >> "$LOG"` (the log in the scratchpad; run it in the background and wait for its end).
@@ -32,4 +33,6 @@ The rules are in `CLAUDE.md` (commits, the owner as author, no force push); this
 - **Never say a thing is online, deployed or passing before seeing it**: read the workflow's run, not the workflow's file (M005).
 - **A cancelled job is a failure, and a test is timed in the debug build the CI runs**: the Rust job stops at 20 minutes, and one test of 2,000,000 pairs took all of it unnoticed (M022).
 - **"All checks pass" means the CI of the last commit, read on GitHub**, and locally every `--check` script of `scripts/`, not only those of the files touched: a change of defaults breaks the scripts that relied on them (M007).
+- **A change of what a command of `perasc` reports runs the `--check` of every benchmark that calls it** (M065): `grep -l '"check"' scripts/*.mjs` for `check`, the same for `build` or `serve`; F120's fix made `check` report E0241 on a file `bench-query.mjs` required clean, and the CI failed on the next push.
+- **A measure that follows a commit is chained to it by `&&`, never by `;`** (M062): a failed gate skipped the commit and still started decision 0065's runs on a tree that was no commit; and a probe's results go under `--out` beside its runs, never the script's default folder, which no check formats.
 - Nothing is written in the repository while the checks run: they would check a tree that is no commit (M032; the whole line is in the skill `peras-measure`).

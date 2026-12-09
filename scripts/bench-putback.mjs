@@ -39,6 +39,7 @@ const perasc = join(root, "target", "release", "perasc");
     cwd: root,
     stdio: "inherit",
   });
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error("perasc does not build");
 }
 rmSync(work, { recursive: true, force: true });
@@ -58,6 +59,7 @@ async function build(source, as) {
     ["build", source, "--allocator", "tlsf", "--out", out, "--color", "never"],
     { encoding: "utf8" },
   );
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`${as}: ${r.stderr}`);
   const name =
     source

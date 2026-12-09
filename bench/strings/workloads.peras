@@ -1,0 +1,101 @@
+// Decision 0065: the workloads X1 to X5, strings given to a module and given
+// back, written as a user would; workloads.ts does the same work, and
+// scripts/bench-strings.mjs checks both give the same result before timing.
+
+// X1, keys dispatched: a key matched to its number among sixteen, by
+// equality. A module keeps no map between calls (agents/today.md: module
+// variables are numbers), so the protocol's count is made in JavaScript.
+export fn route(key: String): i32 {
+  if (key == "alpha-centauri") {
+    return 1;
+  }
+  if (key == "betelgeuse") {
+    return 2;
+  }
+  if (key == "cassiopeia-a") {
+    return 3;
+  }
+  if (key == "deneb-algedi") {
+    return 4;
+  }
+  if (key == "epsilon-eridani") {
+    return 5;
+  }
+  if (key == "fomalhaut-b") {
+    return 6;
+  }
+  if (key == "gliese-581-g") {
+    return 7;
+  }
+  if (key == "hadar-proxima") {
+    return 8;
+  }
+  if (key == "étoile-polaire") {
+    return 9;
+  }
+  if (key == "véga-de-la-lyre") {
+    return 10;
+  }
+  if (key == "bételgeuse-rouge") {
+    return 11;
+  }
+  if (key == "aldébaran") {
+    return 12;
+  }
+  if (key == "procyon-éclat") {
+    return 13;
+  }
+  if (key == "régulus-du-lion") {
+    return 14;
+  }
+  if (key == "antarès-écarlate") {
+    return 15;
+  }
+  if (key == "fomalhaut-austral") {
+    return 16;
+  }
+  return 0;
+}
+
+// X2, lines parsed: a line of a CSV of sales, its quantity times its price.
+export fn parse(line: String): i32 {
+  const fields = line.split(",");
+  const quantity = fields[3].parseI32().unwrapOr(0);
+  const cents = fields[4].parseI32().unwrapOr(0);
+  return quantity * cents;
+}
+
+// X3, labels given back: 8 to 32 characters, ASCII or accented.
+export fn label(i: i32): String {
+  return "item-" + "x".repeat(3 + i % 25);
+}
+
+export fn labelFr(i: i32): String {
+  return "étiquette-" + "é".repeat(i % 12);
+}
+
+// X4, a text given and given back, its ASCII letters in capitals.
+export fn shout(text: String): String {
+  return text.toUpperCase();
+}
+
+// X5, many strings: one by one, as an array, and joined then split.
+export fn one(key: String): i32 {
+  return key.length;
+}
+
+export fn many(keys: Array<String>): i32 {
+  let total = 0;
+  for (const key of keys) {
+    total += key.length;
+  }
+  return total;
+}
+
+export fn joined(text: String): i32 {
+  let total = 0;
+  for (const key of text.split("\n")) {
+    total += key.length;
+  }
+  return total;
+}

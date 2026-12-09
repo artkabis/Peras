@@ -1,0 +1,27 @@
+// P2 of decision 0038 in an owned module, as a user reads JSON today (j0,
+// decision 0067): the page parses the text with `JSON.parse` and passes the
+// object, which the loader copies in by its shape; one field summed.
+struct Record {
+  id: i32,
+  name: String,
+  price: f64,
+  tags: Array<String>,
+}
+
+struct Records {
+  items: Array<Record>,
+}
+
+export fn total(r: Records): f64 {
+  let sum = 0.0;
+  for (const item of r.items) {
+    sum += item.price;
+  }
+  return sum;
+}
+
+// The text's crossing alone, which j1h and j1w pay and j0 does not: the
+// floors of decision 0067 call it to cost the text written into the module.
+export fn take(text: String): i32 {
+  return text.length;
+}

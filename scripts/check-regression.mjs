@@ -123,7 +123,11 @@ for (const source of sources) {
       Object.entries(a).every(([f, bytes]) => b[f]?.equals(bytes));
     if (same) continue;
     const [x, y] = [size(a), size(b)];
-    const line = `${label}: ${String(x)} → ${String(y)} bytes`;
+    // The files that differ, so that a glue that grows is told from a module.
+    const differ = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+      (f) => !(a[f] !== undefined && b[f]?.equals(a[f])),
+    );
+    const line = `${label}: ${String(x)} → ${String(y)} bytes (${differ.join(", ")})`;
     if (y > x) larger.push(line);
     else if (y < x) smaller.push(line);
     else changed.push(line);

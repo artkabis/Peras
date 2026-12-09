@@ -1,0 +1,109 @@
+# 0067 : Le JSON dans les modules owned
+
+_Version anglaise : [../../en/decisions/0067-json-in-owned-modules.md](../../en/decisions/0067-json-in-owned-modules.md)._
+
+_Statut : planchers mesurés le 2026-12-09 : j1h non construite, le plancher de j1w passe et son prototype attend le propriétaire. Protocole enregistré le 2026-12-08, avant tout plancher, prototype ou mesure, comme la règle du projet le demande. Elle répond à ce que le constat F120 laisse ouvert, la première friction que classe la [décision 0046](0046-what-to-build-next-again.md), et reprend les deux voies dans un module owned que la [décision 0038](0038-json.md) a laissées à une décision ultérieure. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
+
+## Contexte
+
+Ce que fait Peras aujourd’hui, lu avant d’écrire ceci (constats M019, M064) :
+
+- **Un module managed lit et écrit du JSON** (décision 0038, j1) : `T.fromJson(text)` donne un `Result<T, String>`, l’erreur nommant le chemin (`servers[0].port: …`), et `x.toJson()` écrit une structure, une énumération ou un tableau. Son lecteur est `JSON.parse`, puis la valeur vérifiée contre `T` par un lecteur fait une fois par type.
+- **Un module owned refuse les deux avec E0900**, à sa descente. Depuis `92c4fcc` (constat F120), `perasc check` et un éditeur le signalent aussi ; avant, seul `perasc build` le faisait.
+- **Un module owned ne reçoit une structure de JavaScript que comme paramètre d’une fonction exportée** : le chargeur copie l’objet dedans selon sa forme (`Shape` dans `crates/perasc-ir/src/lib.rs` : les scalaires d’une structure, un tableau de structures en un tampon par champ, une chaîne en octets UTF-8, une énumération, une option, une map). Aucun import du module ne rend une telle valeur : la copie va dans un sens, à un appel depuis JavaScript.
+- **Le code Peras ne peut pas lire les octets d’une chaîne un à un** : ses méthodes sont `split`, `slice`, `indexOf`, `parseI32` et leurs semblables (`docs/fr/reference/methods.md`). Un utilisateur ne peut pas écrire un lecteur JSON en Peras, et un plancher non plus.
+- **Un texte qui traverse est copié** (décision 0065, s3b ; la décision 0066 l’a gardée) : 10 Mo de JSON donnés à un module owned sont écrits une fois dans sa mémoire.
+
+## Ce qu’a un utilisateur sans elle (constat M053)
+
+**j0** : l’application lit le texte en JavaScript (`JSON.parse`) et passe l’objet à une fonction exportée du module owned, dont le chargeur le copie selon sa forme, une forme fausse levée en `TypeError`. Un texte que le module tient, fait ou gardé en lui, ne peut pas être lu. Le chercheur d’itinéraires de la décision 0046, A4, ne pouvait pas lire son réseau depuis du JSON et le construit en code.
+
+## Les options
+
+- **j0. Comme aujourd’hui**, la référence contre laquelle chaque option est mesurée.
+- **j1h, par l’hôte** : `T.fromJson(text)` dans un module owned donne les octets du texte à la glue (un import), qui les décode, appelle `JSON.parse`, vérifie la valeur contre `T` avec le lecteur du j1 managed et son chemin, et la copie dans le module selon la forme de `T`, comme un paramètre est copié ; `x.toJson()` copie la valeur hors du module selon sa forme et appelle `JSON.stringify`. Nouveau : un import qui rend une valeur selon sa forme.
+- **j1w, en WebAssembly** : un lecteur JSON dans le module, un scanner dans le runtime (`perasc-runtime/runtime/`) et un lecteur par type fait dans l’IR, qui remplit la disposition de `T` depuis les octets du texte et nomme le chemin d’une erreur comme le j1 managed ; `x.toJson()` écrit les octets dans le module. Le texte ne retourne jamais en JavaScript.
+- **Non construits, dit dès maintenant** : j2, une valeur `Json` lue par `get` et `at`, mesurée et non choisie par la décision 0038 pour tout programme qui connaît sa forme ; un lecteur écrit en Peras par l’utilisateur (aucun moyen d’atteindre un octet, plus haut) ; une bibliothèque JavaScript (la règle du projet).
+
+Les programmes écrits pour une option utilisent les mêmes `T.fromJson(text)` et `x.toJson()` qu’un module managed : j1h et j1w diffèrent par leur coût, jamais par ce qu’un programme écrit ou obtient.
+
+## Les planchers d’abord (constat M041)
+
+Chaque option est d’abord un module ou une glue écrits à la main, mesurés dans les tours des options (constat M048), leur source gardée dans `bench/json/` :
+
+- **j1h** : la glue de la mesure fait à la main ce que ferait l’import de j1h : le texte prêté comme s3b le prête, relu par le `$readStr` de s3b, `JSON.parse`, le lecteur de `T` du j1 managed (celui du build `.apeiron`), puis la fonction exportée de j0 appelée avec l’objet. Son coût est celui de j0 et les deux traversées du texte.
+- **j1w** : un lecteur en Rust compilé en WebAssembly (`serde_json`, son `Deserialize` dérivé pour chaque type, comme le compilateur ferait un lecteur par type), qui lit les enregistrements de P2 et les réglages de P1 depuis les octets et somme le champ. Sa disposition est celle de Rust, pas celle de Peras : il borne la vitesse qu’atteint un lecteur en WebAssembly, pas celle qu’atteindrait celui du compilateur. Dit dès maintenant, pour qu’un plancher qui passe ne soit pas lu comme le chiffre de j1w (constat M046).
+
+Une option dont le plancher échoue aux critères ci-dessous n’est pas construite, le plancher étant sa mesure. Le prototype d’une option gardée est construit dans le compilateur (`PERAS_PROTO_JSON_OWNED`) et mesuré selon les mêmes critères avant d’entrer.
+
+## Les programmes
+
+Ceux de la décision 0038, écrits en modules owned (`bench/json/owned/`), et un tiré d’une application :
+
+- **P1**, des réglages lus d’un texte dans une structure : une structure imbriquée, un tableau de structures, un champ optionnel, une énumération ; un texte invalide répondu par un message qui nomme le champ.
+- **P2**, 100 000 enregistrements lus d’un texte (`id`, `name`, `price`, `tags`), un champ sommé.
+- **P3**, un résumé écrit en JSON.
+- **P4**, cinq textes invalides (mal formé, un champ manquant, un mauvais type, un nombre hors de l’intervalle de son entier, une variante inconnue) : ce que chaque option dit au programme, et si une valeur fausse peut passer inaperçue.
+- **A4**, le chercheur d’itinéraires de la décision 0046, son réseau lu d’un texte JSON plutôt que construit en code, les itinéraires qu’il trouve inchangés.
+
+## Ce qui est mesuré, enregistré maintenant
+
+1. **Exactitude** : chaque programme donne le résultat de TypeScript sous chaque option, sur les deux instances ; `toJson` puis `fromJson` rend la valeur ; les textes de P4 sont refusés sous chaque option avec le chemin que nomme le j1 managed ; `perasc check` ne signale rien que `perasc build` refuse.
+2. **Vitesse**, du texte au résultat du programme, dans Node puis dans Chromium (constat M051, G10), 24 tours en blocs et en miroir comme les mesurent les décisions 0065 et 0066, l’ordre alterné, deux appels d’échauffement par version à chaque tour, le rapport médian tour par tour et son intervalle à 95 % :
+   - **W1**, un texte de 100 000 enregistrements, environ 10 Mo, lu et un champ sommé (P2) ;
+   - **W2**, 100 000 enregistrements écrits en JSON ;
+   - **W3**, les réglages de P1 lus 100 000 fois, là où le coût de chaque traversée compte le plus ;
+   - **W4**, le réseau de A4 lu, puis ses trois itinéraires.
+     Les versions : j0, j1h, j1w, le j1 managed pour son chiffre, et TypeScript (`JSON.parse`, puis les champs vérifiés à la main, comme la décision 0038 l’a écrit).
+3. **Charge CPU**, le temps pendant lequel un cœur est occupé sur le temps réel, comme la décision 0012 la mesure.
+4. **Mémoire**, celle du module à la fin de chaque charge et son pic, contre j0.
+5. **Octets** : chaque module, brut et gzippé, sa glue ; chaque module du dépôt sous chaque option par `scripts/check-regression.mjs`, qui donne aussi le temps de compilation et la taille du compilateur.
+6. **Facilité** : P1 à P4 et A4 écrits pour j0 (son JavaScript compté) et pour j1 (un programme pour j1h et j1w), comptés comme la décision 0038 compte : lignes, notions à apprendre, erreurs rencontrées.
+7. **Bruit** : j0 contre lui-même dans les mêmes tours, trois passes, avant qu’une option soit chronométrée (constat M042) ; un seuil dans sa marge ne décide rien.
+
+## Les critères, enregistrés maintenant
+
+- **Chaque résultat est le même**, sous chaque option, sur les deux instances, dans les deux moteurs.
+- **Contre j0, ce qu’a un utilisateur** : W1, W3 et W4 au plus 1,02 du temps de j0, élargi de la marge ; W2 au plus 1,02 de celui de j0, qui écrit avec `JSON.stringify` de l’objet que le module rend.
+- **Mémoire** : à la fin, au plus 1,10 fois celle de j0 ou une page de 64 Kio de plus (constat M037) ; le pic rapporté, et un pic au-dessus de deux fois celui de j0 nommé comme un coût.
+- **Octets** : chaque module qui ne lit pas de JSON identique à celui d’aujourd’hui ; un module qui en lit rapporté, brut et gzippé.
+- **Le compilateur** pas plus lent que 1,05, sa taille rapportée.
+- **Facilité** : le programme en Peras seul au plus les lignes de j0, Peras et JavaScript comptés.
+
+## Ce que ceci ne peut pas montrer, dit maintenant
+
+- Le plancher de j1w est le lecteur de Rust, pas celui du compilateur : un plancher qui passe montre qu’un lecteur en WebAssembly le peut, pas que j1w le fera.
+- WebKit n’est pas installé dans ce conteneur ; Firefox n’est pas lancé.
+- Les textes sont faits par la mesure, comme ceux de la décision 0038 ; le texte d’une vraie API n’est pas mesuré.
+
+## Registre
+
+### Écart : les planchers sur W1 et W3 seulement (2026-12-09, sur la parole du propriétaire, avant tout plancher)
+
+Le propriétaire, 2026-12-09 : cinq à sept heures, c’est trop pour une si petite partie du langage. Les planchers sont mesurés sur ce qui départage j1h et j1w, le reste gardé pour le prototype de l’option choisie :
+
+- **Gardé** : les deux planchers ; W1 (les 100 000 enregistrements de P2 lus, un champ sommé) et W3 (les réglages de P1 lus 100 000 fois) ; j0 et la référence à côté ; l’A/A de j0 contre lui-même dans les mêmes tours ; l’exactitude, la charge du processeur, les octets et la mémoire du module à la fin.
+- **Laissé au prototype** : W2 et W4, P3, P4 et A4, Chromium, les 24 tours en blocs et en miroir (21 tours alternés, comme la décision 0038 a mesuré), la facilité comptée.
+- **Pourquoi j1w reste** : le plancher de j1h fait le travail de j0 et davantage (le passage du texte, sa relecture, la vérification contre `T`), donc il peut au mieux égaler j0 ; seule j1w, qui remplit la disposition de `T` depuis les octets sans faire d’objet JavaScript, peut battre ce qu’un utilisateur a. La laisser de côté manquerait la seule option qui peut gagner.
+- **Les planchers tels qu’écrits** : le glue de j1h fait passer le texte dans le module possédé comme s3b le fait, décode les mêmes octets UTF-8 avec `TextDecoder` (comme `$readStr`), les analyse, vérifie chaque champ contre `T` comme la référence le fait à la main (le lecteur de j1 géré, fait dans le JavaScript du module, ne peut pas être appelé seul), puis appelle la fonction exportée de j0 avec l’objet. Le plancher de j1w est une crate de `serde_json` compilée pour `wasm32-unknown-unknown` (`bench/json/floor-j1w/`), le texte écrit dans sa mémoire comme le glue écrit une chaîne ; sa chaîne de résultat relue de la même façon.
+- **Le critère inchangé** : le plancher d’une option à au plus 1,02 du temps de j0 sur W1 et W3, élargi par la marge de l’A/A.
+
+### Les planchers mesurés (2026-12-09, à `27148ec`)
+
+`node scripts/bench-json-owned.mjs`, trois passes de 21 tours, l’ordre alterné, un appel non chronométré de chaque version avant chaque passe ; Intel Xeon à 2,30 GHz, 4 cœurs, Node v22.23.5 ; modules possédés construits avec `--allocator tlsf`, le plancher de j1w avec `--release`. Chaque version donne la réponse de la référence sur les deux charges. Résultats dans [bench/json/OWNED.md](../../../bench/json/OWNED.md), les tours bruts dans [owned-rounds.json](../../../bench/json/owned-rounds.json).
+
+| / j0, médiane [95 %], trois passes       | W1, 100 000 enregistrements sommés (j0 : 99 ms)                    | W3, réglages lus 100 000 fois (j0 : 116 ms)                        |
+| ---------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| référence, JavaScript à la main          | 0,289, 0,305, 0,317                                                | 0,390, 0,384, 0,391                                                |
+| j0 A/A                                   | 0,997 [0,969, 1,018] ; 0,981 [0,964, 1,000] ; 0,969 [0,950, 1,036] | 1,012 [0,981, 1,088] ; 1,022 [0,985, 1,047] ; 1,009 [0,983, 1,018] |
+| borne, 1,02 élargi par la marge de l’A/A | 1,070                                                              | 1,108                                                              |
+| plancher de j1h                          | 1,120 [1,038, 1,222] ; 1,046 [1,012, 1,074] ; 1,008 [0,965, 1,063] | 1,185 [1,165, 1,217] ; 1,233 [1,195, 1,279] ; 1,207 [1,163, 1,237] |
+| plancher de j1w                          | 0,352 [0,339, 0,362] ; 0,345 [0,327, 0,380] ; 0,315 [0,273, 0,339] | 0,700 [0,673, 0,720] ; 0,719 [0,705, 0,739] ; 0,720 [0,698, 0,730] |
+
+- **j1h échoue** : son plancher dépasse la borne à chaque passe de W3 (1,19 à 1,23), et n’est pas montré sur W1 (une passe au-dessus, une au-dessous). Une option dont le moindre coût échoue déjà n’est pas construite (constat M041).
+- **Le plancher de j1w passe, de loin** : environ un tiers du temps de j0 sur W1, sept dixièmes sur W3, un cœur occupé. Ce que j0 paie, c’est la copie de l’objet par forme dans le module : la référence, le même `JSON.parse` sans passage, prend 0,29 à 0,39 de j0. j1w rejoint la référence sur W1 et reste plus lente qu’elle sur W3, où chacun des 100 000 appels fait passer un texte court.
+- **Octets** : le plancher de j1w fait 118 522 octets (46 686 compressés), contre 17 096 (6 744) pour le module possédé de P2 : le code générique de `serde_json` et le formatage de Rust, pas ce que pèserait un lecteur fait par le compilateur pour un seul `T`. Le prototype le mesure ; ce plancher ne le borne pas.
+- **Mémoire** : l’unique instance du plancher sert les deux charges et sa mémoire ne rétrécit jamais, donc ses 34 752 Kio à la fin sont le texte de 10 Mo de W1 et ses enregistrements, pas W3 ; le module de j0 finit W1 à 22 272 Kio. Un défaut du plancher, gardé tel que mesuré : sa mémoire par charge revient au prototype, contre la borne de la décision 0054 (1,10 fois ou une page de plus).
+- **Grille** : G1 à G8 tenues (protocole et écart enregistrés avant le plancher, script et tours bruts committés, constructions et machine nommées, A/A en trois passes, intervalles à 95 %, ordre alterné et chauffe dite, résultats vérifiés) ; G9 et G10 non, donc aucune affirmation publique.
+
+**Verdict des planchers** : seule j1w va à un prototype, un lecteur de `T` généré en WebAssembly par le compilateur, mesuré sur la grille complète du protocole (W1 à W4, P1 à P4, Chromium, octets, mémoire, facilité) ; j1h n’est pas construite. Le prototype attend la parole du propriétaire.

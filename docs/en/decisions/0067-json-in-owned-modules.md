@@ -1,0 +1,109 @@
+# 0067: JSON in owned modules
+
+_French translation: [../../fr/decisions/0067-json-in-owned-modules.md](../../fr/decisions/0067-json-in-owned-modules.md)._
+
+_Status: floors measured on 2026-12-09: j1h not built, j1w's floor passes and its prototype waits for the owner. Protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers what finding F120 leaves open, the first friction [decision 0046](0046-what-to-build-next-again.md) ranks, and takes up the two ways in an owned module that [decision 0038](0038-json.md) left to a later decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+
+## Context
+
+What Peras does today, read before writing this (findings M019, M064):
+
+- **A managed module reads and writes JSON** (decision 0038, j1): `T.fromJson(text)` gives a `Result<T, String>`, the error naming the path (`servers[0].port: …`), and `x.toJson()` writes a structure, an enumeration or an array. Its reader is `JSON.parse`, then the value checked against `T` by a reader made once per type.
+- **An owned module refuses both with E0900**, at its lowering. Since `92c4fcc` (finding F120), `perasc check` and an editor report it too; before, only `perasc build` did.
+- **An owned module receives a structure from JavaScript only as a parameter of an exported function**: the loader copies the object in by its shape (`Shape` in `crates/perasc-ir/src/lib.rs`: a structure's scalars, an array of structures as one buffer a field, a string as UTF-8 bytes, an enumeration, an option, a map). No import of the module gives back such a value: the copy goes one way, at a call from JavaScript.
+- **Peras code cannot read a string's bytes one at a time**: its methods are `split`, `slice`, `indexOf`, `parseI32` and their kin (`docs/en/reference/methods.md`). A user cannot write a JSON reader in Peras, and neither can a floor.
+- **A text that crosses is copied** (decision 0065, s3b; decision 0066 kept it): 10 MB of JSON given to an owned module are written into its memory once.
+
+## What a user has without it (finding M053)
+
+**j0**: the application parses the text in JavaScript (`JSON.parse`) and passes the object to an exported function of the owned module, whose loader copies it in by its shape, a wrong shape thrown as a `TypeError`. A text the module holds, made or kept inside it, cannot be read. Decision 0046's route finder, A4, could not read its network from JSON and builds it in code.
+
+## The options
+
+- **j0. As today**, the baseline every option is measured against.
+- **j1h, through the host**: `T.fromJson(text)` in an owned module gives the text's bytes to the glue (an import), which decodes them, calls `JSON.parse`, checks the value against `T` with managed j1's reader and its path, and copies it into the module by `T`'s shape, as a parameter is copied; `x.toJson()` copies the value out by its shape and calls `JSON.stringify`. New: an import that gives back a value by its shape.
+- **j1w, in WebAssembly**: a JSON reader in the module, a scanner in the runtime (`perasc-runtime/runtime/`) and a reader per type made in the IR, that fills `T`'s layout from the text's bytes and names the path of an error as managed j1 does; `x.toJson()` writes the bytes in the module. The text never goes back to JavaScript.
+- **Not built, said now**: j2, a `Json` value read by `get` and `at`, measured and not chosen by decision 0038 for every program that knows its shape; a reader written in Peras by the user (no way to reach a byte, above); a JavaScript library (the rule of the project).
+
+The programs written for an option use the same `T.fromJson(text)` and `x.toJson()` as a managed module: j1h and j1w differ in their cost, never in what a program writes or gets.
+
+## The floors first (finding M041)
+
+Each option is first a module or a glue written by hand, measured in the options' rounds (finding M048), its source kept in `bench/json/`:
+
+- **j1h**: the glue of the measure does by hand what j1h's import would: the text lent as s3b lends it, read back by s3b's `$readStr`, `JSON.parse`, managed j1's reader of `T` (the `.apeiron` build's), then j0's exported function called with the object. Its cost is j0's and the text's two crossings.
+- **j1w**: a reader in Rust compiled to WebAssembly (`serde_json`, its `Deserialize` derived for each type, as the compiler would make a reader per type), reading P2's records and P1's settings from the bytes and summing the field. Its layout is Rust's, not Peras's: it bounds the speed a reader in WebAssembly reaches, not what the compiler's would. Said now, so that a floor that passes is not read as j1w's figure (finding M046).
+
+An option whose floor fails the criteria below is not built, the floor its measure. The prototype of an option kept is built in the compiler (`PERAS_PROTO_JSON_OWNED`) and measured under the same criteria before it lands.
+
+## The programs
+
+Those of decision 0038, written as owned modules (`bench/json/owned/`), and one taken from an application:
+
+- **P1**, settings read from a text into a structure: a nested structure, an array of structures, an optional field, an enumeration; an invalid text answered by a message that names the field.
+- **P2**, 100,000 records read from a text (`id`, `name`, `price`, `tags`), one field summed.
+- **P3**, a summary written as JSON.
+- **P4**, five invalid texts (malformed, a missing field, a wrong type, a number out of range for its integer, an unknown variant): what each option tells the program, and whether a wrong value can pass unseen.
+- **A4**, decision 0046's route finder, its network read from a JSON text rather than built in code, the routes it finds unchanged.
+
+## What is measured, registered now
+
+1. **Correctness**: every program gives TypeScript's result under every option, both instances; `toJson` then `fromJson` gives the value back; P4's texts are refused under every option with the path managed j1 names; `perasc check` reports nothing that `perasc build` refuses.
+2. **Speed**, from the text to the program's result, in Node then in Chromium (finding M051, G10), 24 rounds in blocks and in mirror as decisions 0065 and 0066 measure, the order alternating, two calls of warm-up a version each round, the median ratio round by round and its 95 % interval:
+   - **W1**, a text of 100,000 records, about 10 MB, read and one field summed (P2);
+   - **W2**, 100,000 records written as JSON;
+   - **W3**, P1's settings read 100,000 times, where the cost of each crossing counts most;
+   - **W4**, A4's network read, then its three routes.
+     The versions: j0, j1h, j1w, managed j1 for its figure, and TypeScript (`JSON.parse`, then the fields checked by hand, as decision 0038 wrote it).
+3. **CPU load**, the time a core is kept busy over the wall time, as decision 0012 measures it.
+4. **Memory**, the module's at the end of each workload and its peak, against j0.
+5. **Bytes**: each module, raw and gzipped, its glue; every module of the repository under each option by `scripts/check-regression.mjs`, which also gives the compile time and the compiler's size.
+6. **Ease**: P1 to P4 and A4 written for j0 (its JavaScript counted) and for j1 (one program for j1h and j1w), counted as decision 0038 counts: lines, notions to learn, errors met.
+7. **Noise**: j0 against itself in the same rounds, three runs, before any option is timed (finding M042); a threshold inside its margin decides nothing.
+
+## The criteria, registered now
+
+- **Every result is the same**, under every option, both instances, both engines.
+- **Against j0, what a user has**: W1, W3 and W4 at most 1.02 of j0's time, widened by the margin; W2 at most 1.02 of j0's, which writes with `JSON.stringify` of the object the module gives back.
+- **Memory**: at the end, at most 1.10 times j0's or one page of 64 KiB more (finding M037); the peak reported, and a peak above twice j0's named as a cost.
+- **Bytes**: every module that reads no JSON identical to today's; a module that reads it reported, raw and gzipped.
+- **The compiler** no slower than 1.05, its size reported.
+- **Ease**: the program in Peras alone at most j0's lines, Peras and JavaScript counted.
+
+## What this cannot show, said now
+
+- j1w's floor is Rust's reader, not the compiler's: a floor that passes shows a reader in WebAssembly can, not that j1w will.
+- WebKit is not installed in this container; Firefox is not run.
+- The texts are made by the measure, as decision 0038's were; a real API's text is not measured.
+
+## Record
+
+### Departure: the floors on W1 and W3 only (2026-12-09, at the owner's word, before any floor)
+
+The owner, 2026-12-09: five to seven hours is too much for so small a part of the language. The floors are measured on what decides between j1h and j1w, the rest kept for the prototype of the option chosen:
+
+- **Kept**: both floors; W1 (P2's 100,000 records read, one field summed) and W3 (P1's settings read 100,000 times); j0 and the reference beside them; the A/A of j0 against itself in the same rounds; correctness, CPU load, bytes and the module's memory at the end.
+- **Left to the prototype**: W2 and W4, P3, P4 and A4, Chromium, the 24 rounds in blocks and in mirror (21 rounds alternating, as decision 0038 measured), the ease counted.
+- **Why j1w stays**: j1h's floor does j0's work and more (the text's crossing, its reading back, the check against `T`), so it can at best equal j0; only j1w, which fills `T`'s layout from the bytes and makes no JavaScript object, can beat what a user has. Leaving it out would miss the one option that can gain.
+- **The floors as written**: j1h's glue crosses the text into the owned module as s3b does, decodes the same UTF-8 bytes with `TextDecoder` (as `$readStr` does), parses them, checks each field against `T` as the reference does by hand (managed j1's reader, made in the module's JavaScript, cannot be called alone), then calls j0's exported function with the object. j1w's floor is a crate of `serde_json` compiled for `wasm32-unknown-unknown` (`bench/json/floor-j1w/`), the text written into its memory as the glue writes a string; its result string read back the same way.
+- **The criterion unchanged**: an option's floor at most 1.02 of j0's time on W1 and W3, widened by the A/A's margin.
+
+### The floors measured (2026-12-09, at `27148ec`)
+
+`node scripts/bench-json-owned.mjs`, three runs of 21 rounds, the order alternating, one untimed call of each version before each run; Intel Xeon at 2.30 GHz, 4 cores, Node v22.23.5; owned modules built with `--allocator tlsf`, the floor of j1w with `--release`. Every version gives the reference's answer on both workloads. Results in [bench/json/OWNED.md](../../../bench/json/OWNED.md), the raw rounds in [owned-rounds.json](../../../bench/json/owned-rounds.json).
+
+| / j0, median [95 %], three runs         | W1, 100,000 records summed (j0: 99 ms)                           | W3, settings read 100,000 times (j0: 116 ms)                     |
+| --------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------- |
+| reference, JavaScript by hand           | 0.289, 0.305, 0.317                                              | 0.390, 0.384, 0.391                                              |
+| j0 A/A                                  | 0.997 [0.969, 1.018]; 0.981 [0.964, 1.000]; 0.969 [0.950, 1.036] | 1.012 [0.981, 1.088]; 1.022 [0.985, 1.047]; 1.009 [0.983, 1.018] |
+| bound, 1.02 widened by the A/A's margin | 1.070                                                            | 1.108                                                            |
+| j1h floor                               | 1.120 [1.038, 1.222]; 1.046 [1.012, 1.074]; 1.008 [0.965, 1.063] | 1.185 [1.165, 1.217]; 1.233 [1.195, 1.279]; 1.207 [1.163, 1.237] |
+| j1w floor                               | 0.352 [0.339, 0.362]; 0.345 [0.327, 0.380]; 0.315 [0.273, 0.339] | 0.700 [0.673, 0.720]; 0.719 [0.705, 0.739]; 0.720 [0.698, 0.730] |
+
+- **j1h fails**: its floor is above the bound in every run of W3 (1.19 to 1.23), and not shown on W1 (one run above, one below). An option whose least cost already fails is not built (finding M041).
+- **j1w's floor passes, by far**: about a third of j0's time on W1, seven tenths on W3, one core busy. What j0 pays is the object's copy by shape into the module: the reference, the same `JSON.parse` with no crossing, takes 0.29 to 0.39 of j0. j1w reaches the reference on W1 and stays slower than it on W3, where each of the 100,000 calls crosses a short text.
+- **Bytes**: the floor of j1w is 118,522 bytes (46,686 gzipped), against 17,096 (6,744) for P2's owned module: `serde_json`'s generic code and Rust's formatting, not what a reader made by the compiler for one `T` would weigh. The prototype measures it; this floor does not bound it.
+- **Memory**: the floor's one instance serves both workloads and its memory never shrinks, so its 34,752 KiB at the end is W1's 10 MB text and its records, not W3's; j0's module ends W1 at 22,272 KiB. A flaw of the floor, kept as measured: its memory per workload is the prototype's to measure, against the bound of decision 0054 (1.10 times or one page more).
+- **Grid**: G1 to G8 met (protocol and departure registered before the floor, script and raw rounds committed, builds and machine named, A/A in three runs, 95 % intervals, order alternated and warm-up said, results checked); G9 and G10 not, so no public claim.
+
+**Verdict of the floors**: j1w only goes to a prototype, a reader of `T` generated in WebAssembly by the compiler, measured on the protocol's full grid (W1 to W4, P1 to P4, Chromium, bytes, memory, ease); j1h is not built. The prototype waits for the owner's word.
