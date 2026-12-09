@@ -456,6 +456,13 @@ impl Machine<'_> {
     /// A `json_*` function of the runtime, or else one of the arrays'.
     pub(super) fn json_runtime(&mut self, f: F, operands: &[Value]) -> Result<Option<Value>, Trap> {
         let operand = |i: usize| operands.get(i).copied().ok_or(Trap::Unreachable);
+        if f == F::JsonQuote {
+            let s = self.bytes(operand(1)?)?;
+            let quoted = quote(&s);
+            self.elements(operand(0)?)?
+                .extend(quoted.into_iter().map(|b| Value::I32(i32::from(b))));
+            return Ok(Some(Value::Void));
+        }
         if f == F::JsonOpen {
             let text = self.bytes(operand(0)?)?;
             let pieces = self.bytes(operand(1)?)?;
@@ -588,4 +595,23 @@ impl Machine<'_> {
             _ => return Err(Trap::Unreachable),
         })
     }
+}
+
+/// `s` in quotes, escaped as `JSON.stringify` escapes a string.
+fn quote(s: &[u8]) -> Vec<u8> {
+    let mut out = vec![b'"'];
+    for &b in s {
+        match b {
+            b'"' | b'\\' => out.extend_from_slice(&[b'\\', b]),
+            8 => out.extend_from_slice(b"\\b"),
+            12 => out.extend_from_slice(b"\\f"),
+            b'\n' => out.extend_from_slice(b"\\n"),
+            b'\r' => out.extend_from_slice(b"\\r"),
+            b'\t' => out.extend_from_slice(b"\\t"),
+            0..32 => out.extend_from_slice(format!("\\u{b:04x}").as_bytes()),
+            _ => out.push(b),
+        }
+    }
+    out.push(b'"');
+    out
 }

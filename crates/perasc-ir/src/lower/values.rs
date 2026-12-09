@@ -550,23 +550,8 @@ impl Lowering<'_> {
                 self.shared_new(state, id, value, mode)
             }
             AstExpr::Field { base, name } => {
-                if let Some(perasc_check::JsonCall::From(ty)) =
-                    self.analysis.json_calls.get(&id).cloned()
-                    && super::json::proto_on()
-                {
-                    let Some(&text) = args.first() else {
-                        return Vec::new();
-                    };
-                    let reader = match self.json_reader(&ty) {
-                        Ok(reader) => reader,
-                        Err(feature) => {
-                            self.unsupported(span, feature);
-                            return Vec::new();
-                        }
-                    };
-                    let text = self.value_as(state, text, Mode::Borrow);
-                    let values = self.call_results(state, reader, text, &[]);
-                    return Self::fresh(state, values, mode);
+                if let Some(values) = self.json_call(state, id, base, args, mode) {
+                    return values;
                 }
                 let method = self.ast.name(name.symbol);
                 if let Some(values) = self.map_new(state, id, base, method, mode) {

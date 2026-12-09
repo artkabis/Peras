@@ -3249,7 +3249,63 @@
         (call $buf_release (local.get $old) (i32.const 0))))
     (i32.store offset=24 (local.get $c) (local.get $new)))
 
-  ;; Nothing but blanks after the value.
+;; Appends `s` to `out` in quotes, escaped as `JSON.stringify` escapes a
+  ;; string: `"` and `\`, the five short escapes, any other byte below 32 as
+  ;; `\u00XX` in lower case; room for the worst first, six bytes each.
+  (func (export "json_quote") (param $out i32) (param $s i32)
+    (local $p i32) (local $end i32) (local $q i32) (local $b i32) (local $e i32)
+    (call $buf_reserve (local.get $out)
+      (i32.add (i32.mul (i32.load (local.get $s)) (i32.const 6)) (i32.const 2))
+      (i32.const 1) (i32.const 0))
+    (local.set $p (i32.load offset=8 (local.get $s)))
+    (local.set $end (i32.add (local.get $p) (i32.load (local.get $s))))
+    (local.set $q (i32.add (i32.load offset=8 (local.get $out)) (i32.load (local.get $out))))
+    (i32.store8 (local.get $q) (i32.const 34))
+    (local.set $q (i32.add (local.get $q) (i32.const 1)))
+    (block $done
+      (loop $next
+        (br_if $done (i32.ge_u (local.get $p) (local.get $end)))
+        (local.set $b (i32.load8_u (local.get $p)))
+        (local.set $p (i32.add (local.get $p) (i32.const 1)))
+        (if (i32.or (i32.eq (local.get $b) (i32.const 34)) (i32.eq (local.get $b) (i32.const 92)))
+          (then
+            (i32.store8 (local.get $q) (i32.const 92))
+            (i32.store8 offset=1 (local.get $q) (local.get $b))
+            (local.set $q (i32.add (local.get $q) (i32.const 2)))
+            (br $next)))
+        (if (i32.ge_u (local.get $b) (i32.const 32))
+          (then
+            (i32.store8 (local.get $q) (local.get $b))
+            (local.set $q (i32.add (local.get $q) (i32.const 1)))
+            (br $next)))
+        (i32.store8 (local.get $q) (i32.const 92))
+        ;; b f n r t
+        (local.set $e
+          (if (result i32) (i32.eq (local.get $b) (i32.const 8)) (then (i32.const 98))
+            (else (if (result i32) (i32.eq (local.get $b) (i32.const 12)) (then (i32.const 102))
+              (else (if (result i32) (i32.eq (local.get $b) (i32.const 10)) (then (i32.const 110))
+                (else (if (result i32) (i32.eq (local.get $b) (i32.const 13)) (then (i32.const 114))
+                  (else (if (result i32) (i32.eq (local.get $b) (i32.const 9)) (then (i32.const 116))
+                    (else (i32.const 0))))))))))))
+        (if (local.get $e)
+          (then
+            (i32.store8 offset=1 (local.get $q) (local.get $e))
+            (local.set $q (i32.add (local.get $q) (i32.const 2)))
+            (br $next)))
+        (i32.store8 offset=1 (local.get $q) (i32.const 117))
+        (i32.store8 offset=2 (local.get $q) (i32.const 48))
+        (i32.store8 offset=3 (local.get $q) (i32.const 48))
+        (i32.store8 offset=4 (local.get $q) (i32.add (i32.const 48) (i32.shr_u (local.get $b) (i32.const 4))))
+        (local.set $e (i32.and (local.get $b) (i32.const 15)))
+        (i32.store8 offset=5 (local.get $q)
+          (i32.add (local.get $e) (select (i32.const 87) (i32.const 48) (i32.ge_u (local.get $e) (i32.const 10)))))
+        (local.set $q (i32.add (local.get $q) (i32.const 6)))
+        (br $next)))
+    (i32.store8 (local.get $q) (i32.const 34))
+    (local.set $q (i32.add (local.get $q) (i32.const 1)))
+    (i32.store (local.get $out) (i32.sub (local.get $q) (i32.load offset=8 (local.get $out)))))
+
+    ;; Nothing but blanks after the value.
   (func (export "json_end") (param $cur i32)
     (local $c i32)
     (local.set $c (call $j_state (local.get $cur)))

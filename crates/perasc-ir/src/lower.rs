@@ -205,6 +205,7 @@ pub fn lower_units(
         statics: HashMap::new(),
         static_top: crate::STATIC_START,
         json_readers: HashMap::new(),
+        json_writers: HashMap::new(),
         diagnostics: Vec::new(),
         current: String::new(),
         body_span: Span::new(0, 0),
@@ -713,6 +714,8 @@ struct Lowering<'a> {
     /// The reader of `T.fromJson` generated for each type, among the jobs
     /// (decision 0067, option j1w, prototype).
     json_readers: HashMap<CheckTy, FnId>,
+    /// The writer of `x.toJson()` generated for each type, among the jobs.
+    json_writers: HashMap<CheckTy, FnId>,
     diagnostics: Vec<Diagnostic>,
 }
 

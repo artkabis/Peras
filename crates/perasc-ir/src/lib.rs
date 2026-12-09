@@ -1014,11 +1014,14 @@ pub enum RuntimeFn {
     JsonEnd,
     /// `(cursor) -> owned`: the error of a read that failed.
     JsonError,
+    /// `(out, s)`: appends `s` to `out` in quotes, escaped as
+    /// `JSON.stringify` escapes it (decision 0067, `toJson`).
+    JsonQuote,
 }
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 81] = [
+    pub const ALL: [Self; 82] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1100,6 +1103,7 @@ impl RuntimeFn {
         Self::JsonPathIndex,
         Self::JsonEnd,
         Self::JsonError,
+        Self::JsonQuote,
     ];
 
     /// Its name, in the runtime's exports and in the text form.
@@ -1187,6 +1191,7 @@ impl RuntimeFn {
             Self::JsonPathIndex => "json_path_index",
             Self::JsonEnd => "json_end",
             Self::JsonError => "json_error",
+            Self::JsonQuote => "json_quote",
         }
     }
 
@@ -1232,7 +1237,8 @@ impl RuntimeFn {
             | Self::JsonFloat
             | Self::JsonBool
             | Self::JsonStr
-            | Self::JsonPathKey => &[Ty::Borrowed],
+            | Self::JsonPathKey
+            | Self::JsonQuote => &[Ty::Borrowed],
             Self::Slice
             | Self::ArrSlice
             | Self::ArrSortIndex
@@ -1346,7 +1352,8 @@ impl RuntimeFn {
             | Self::JsonSkip
             | Self::JsonPathKey
             | Self::JsonPathIndex
-            | Self::JsonEnd => Ty::Void,
+            | Self::JsonEnd
+            | Self::JsonQuote => Ty::Void,
             _ => Ty::Owned,
         }
     }

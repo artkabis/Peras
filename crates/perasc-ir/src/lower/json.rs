@@ -8,8 +8,10 @@ use std::collections::HashMap;
 
 use perasc_check::ty::{FloatTy, IntTy, Ty as CheckTy};
 
-use super::Lowering;
-use super::heap::borrowed;
+use perasc_syntax::ast::ExprId;
+
+use super::heap::{Mode, borrowed};
+use super::{FnState, Lowering};
 use crate::{
     BinOp, BufOp, BufStmt, Const, Expr, ExprKind, FnId, Function, Local, LocalId, RuntimeFn, Stmt,
     Ty, UnOp,
@@ -133,6 +135,40 @@ type Field = (String, CheckTy, Vec<LocalId>, Option<LocalId>);
 const SAFE: f64 = 9_007_199_254_740_991.0;
 
 impl Lowering<'_> {
+    /// `T.fromJson(text)` or `x.toJson()` when the prototype is on: a call of
+    /// the reader or the writer of its type; none for another call.
+    pub(super) fn json_call(
+        &mut self,
+        state: &mut FnState,
+        id: ExprId,
+        base: ExprId,
+        args: &[ExprId],
+        mode: Mode,
+    ) -> Option<Vec<Expr>> {
+        let call = self.analysis.json_calls.get(&id).cloned()?;
+        if !proto_on() {
+            return None;
+        }
+        let span = self.ast.expr(id).span;
+        let (generated, value) = match call {
+            perasc_check::JsonCall::From(ty) => {
+                let text = *args.first()?;
+                (self.json_reader(&ty), text)
+            }
+            perasc_check::JsonCall::To(ty) => (self.json_writer(&ty), base),
+        };
+        let function = match generated {
+            Ok(function) => function,
+            Err(feature) => {
+                self.unsupported(span, feature);
+                return Some(Vec::new());
+            }
+        };
+        let operands = self.value_as(state, value, Mode::Borrow);
+        let values = self.call_results(state, function, operands, &[]);
+        Some(Self::fresh(state, values, mode))
+    }
+
     /// The reader of `T.fromJson` for `ty`, generated once per type, or the
     /// feature it does not read yet.
     pub(super) fn json_reader(&mut self, ty: &CheckTy) -> Result<FnId, &'static str> {
@@ -602,5 +638,280 @@ const fn int_range(kind: IntTy) -> (f64, f64) {
         IntTy::U16 => (0.0, 65_535.0),
         IntTy::U32 => (0.0, 4_294_967_295.0),
         IntTy::I32 | IntTy::I64 | IntTy::U64 => (-2_147_483_648.0, 2_147_483_647.0),
+    }
+}
+
+/// What [`Lowering::json_write`] appends to the text being written.
+fn append(g: &Gen, text: Expr) -> Stmt {
+    Stmt::Buf(
+        BufStmt::Append(crate::Elem::U8),
+        vec![borrowed(g.cursor), text],
+    )
+}
+
+impl Lowering<'_> {
+    /// The writer of `x.toJson()` for `ty`, generated once per type: its
+    /// parameters are the value's leaves, its buffers lent; it gives a new
+    /// string, as the managed module's `JSON.stringify` writes it.
+    pub(super) fn json_writer(&mut self, ty: &CheckTy) -> Result<FnId, &'static str> {
+        if let Some(&id) = self.json_writers.get(ty) {
+            return Ok(id);
+        }
+        let mut g = Gen {
+            locals: Vec::new(),
+            pre: Vec::new(),
+            post: Vec::new(),
+            texts: HashMap::new(),
+            cursor: LocalId(0),
+        };
+        let params: Vec<Expr> = self
+            .leaves(ty)?
+            .into_iter()
+            .map(|(path, t)| {
+                let t = if t == Ty::Owned { Ty::Borrowed } else { t };
+                let local = g.local(&format!("value_{path}"), t);
+                g.read(local)
+            })
+            .collect();
+        let param_count = u32::try_from(params.len()).unwrap_or(u32::MAX);
+        g.cursor = g.local("out", Ty::Owned);
+        let mut body = vec![Stmt::Set(
+            g.cursor,
+            Expr {
+                kind: ExprKind::Buf(BufOp::New(crate::Elem::U8), vec![int(64, Ty::I32)]),
+                ty: Ty::Owned,
+            },
+        )];
+        body.extend(self.json_write(&mut g, ty, &params)?);
+        let mut all = std::mem::take(&mut g.pre);
+        all.extend(body);
+        all.extend(std::mem::take(&mut g.post));
+        all.push(Stmt::Return(Some(Expr {
+            kind: ExprKind::Move(g.cursor),
+            ty: Ty::Owned,
+        })));
+        let id = FnId(self.job_base + u32::try_from(self.jobs.len()).unwrap_or(u32::MAX));
+        self.jobs.push(Function {
+            name: format!("json_to__{}", self.jobs.len()),
+            exported: false,
+            job: false,
+            param_count,
+            locals: g.locals,
+            ret: Ty::Owned,
+            more: Vec::new(),
+            shape: None,
+            body: all,
+        });
+        self.results.insert(id, vec![Ty::Owned]);
+        self.json_writers.insert(ty.clone(), id);
+        Ok(id)
+    }
+
+    /// The statements that append the value of `ty` whose leaves are
+    /// `values` to the text being written.
+    fn json_write(
+        &mut self,
+        g: &mut Gen,
+        ty: &CheckTy,
+        values: &[Expr],
+    ) -> Result<Vec<Stmt>, &'static str> {
+        let value = values.first().cloned().unwrap_or_else(|| int(0, Ty::I32));
+        Ok(match ty {
+            // An `i64` as JavaScript's `Number` of it, an `f32` as JavaScript
+            // holds it: each as an `f64`.
+            CheckTy::Int(IntTy::I64) | CheckTy::Float(_) => {
+                self.json_number(g, convert(value, Ty::F64))
+            }
+            CheckTy::Int(IntTy::U64) => return Err("json-u64"),
+            CheckTy::Int(kind) => {
+                let wide = if *kind == IntTy::U32 {
+                    Expr {
+                        kind: ExprKind::Unary(UnOp::ConvertU, Box::new(value)),
+                        ty: Ty::I64,
+                    }
+                } else {
+                    convert(value, Ty::I64)
+                };
+                vec![Stmt::Expr(g.scan(
+                    RuntimeFn::FmtIntAppend,
+                    vec![wide],
+                    Ty::Void,
+                ))]
+            }
+            CheckTy::Bool => {
+                let yes = self.json_text(g, "true");
+                let no = self.json_text(g, "false");
+                vec![when(value, vec![append(g, yes)], vec![append(g, no)])]
+            }
+            CheckTy::String => vec![Stmt::Expr(g.scan(
+                RuntimeFn::JsonQuote,
+                vec![value],
+                Ty::Void,
+            ))],
+            CheckTy::Option(inner) => {
+                let null = self.json_text(g, "null");
+                let some = self.json_write(g, inner, values.get(1..).unwrap_or_default())?;
+                vec![when(value, some, vec![append(g, null)])]
+            }
+            CheckTy::Struct(id, _) => {
+                let fields = self
+                    .analysis
+                    .structs
+                    .get(id.0)
+                    .map(|(_, f)| f.clone())
+                    .ok_or("struct")?;
+                let mut out = Vec::new();
+                let mut at = 0;
+                for (i, (name, field)) in fields.iter().enumerate() {
+                    let n = self.leaves(field)?.len();
+                    let open = if i == 0 { "{" } else { "," };
+                    let key = self.json_text(g, &format!("{open}\"{name}\":"));
+                    out.push(append(g, key));
+                    out.extend(self.json_write(
+                        g,
+                        field,
+                        values.get(at..at + n).ok_or("struct")?,
+                    )?);
+                    at += n;
+                }
+                let close = self.json_text(g, if fields.is_empty() { "{}" } else { "}" });
+                out.push(append(g, close));
+                out
+            }
+            CheckTy::Array(inner) => self.json_write_array(g, ty, inner, values)?,
+            CheckTy::Enum(id, _) => {
+                let variants = self
+                    .analysis
+                    .enums
+                    .get(id.0)
+                    .map(|(_, v)| v.clone())
+                    .ok_or("enum")?;
+                if variants.iter().any(|(_, data)| !data.is_empty()) {
+                    return Err("json-enum-data");
+                }
+                let mut chain = Vec::new();
+                for (k, (name, _)) in variants.iter().enumerate().rev() {
+                    let text = self.json_text(g, &format!("\"{name}\""));
+                    chain = vec![when(
+                        Expr {
+                            kind: ExprKind::Binary(
+                                BinOp::Eq,
+                                Box::new(value.clone()),
+                                Box::new(int(i64::try_from(k).unwrap_or(0), Ty::I32)),
+                            ),
+                            ty: Ty::Bool,
+                        },
+                        vec![append(g, text)],
+                        chain,
+                    )];
+                }
+                chain
+            }
+            _ => return Err("json-type"),
+        })
+    }
+
+    /// A number as `JSON.stringify` writes it: as JavaScript's `String`, by
+    /// the host, and `null` when it is not finite.
+    fn json_number(&mut self, g: &mut Gen, value: Expr) -> Vec<Stmt> {
+        let x = g.local("number", Ty::F64);
+        let text = g.local("digits", Ty::Owned);
+        let null = self.json_text(g, "null");
+        let finite = Expr {
+            kind: ExprKind::Binary(
+                BinOp::Eq,
+                Box::new(Expr {
+                    kind: ExprKind::Binary(BinOp::Sub, Box::new(g.read(x)), Box::new(g.read(x))),
+                    ty: Ty::F64,
+                }),
+                Box::new(float(0.0)),
+            ),
+            ty: Ty::Bool,
+        };
+        vec![
+            Stmt::Set(x, value),
+            when(
+                finite,
+                vec![
+                    Stmt::Set(
+                        text,
+                        Expr {
+                            kind: ExprKind::Buf(
+                                BufOp::Runtime(RuntimeFn::FmtFloat),
+                                vec![g.read(x), int(0, Ty::I32)],
+                            ),
+                            ty: Ty::Owned,
+                        },
+                    ),
+                    append(g, borrowed(text)),
+                    Stmt::Release(text),
+                ],
+                vec![append(g, null)],
+            ),
+        ]
+    }
+
+    /// An array: `[`, each element read from its columns, `]`.
+    fn json_write_array(
+        &mut self,
+        g: &mut Gen,
+        ty: &CheckTy,
+        inner: &CheckTy,
+        columns: &[Expr],
+    ) -> Result<Vec<Stmt>, &'static str> {
+        let elems = self.columns(Some(ty)).ok_or("array-element")?;
+        let first = columns.first().cloned().ok_or("array-element")?;
+        let i = g.local("index", Ty::I32);
+        let n = g.local("count", Ty::I32);
+        let comma = self.json_text(g, ",");
+        let open = self.json_text(g, "[");
+        let close = self.json_text(g, "]");
+        let items: Vec<Expr> = columns
+            .iter()
+            .zip(&elems)
+            .map(|(column, &elem)| Expr {
+                kind: ExprKind::Buf(BufOp::Get(elem), vec![column.clone(), g.read(i)]),
+                ty: elem.ty(),
+            })
+            .collect();
+        let mut each = vec![when(
+            Expr {
+                kind: ExprKind::Binary(BinOp::Gt, Box::new(g.read(i)), Box::new(int(0, Ty::I32))),
+                ty: Ty::Bool,
+            },
+            vec![append(g, comma)],
+            Vec::new(),
+        )];
+        each.extend(self.json_write(g, inner, &items)?);
+        Ok(vec![
+            append(g, open),
+            Stmt::Set(i, int(0, Ty::I32)),
+            Stmt::Set(
+                n,
+                Expr {
+                    kind: ExprKind::Buf(BufOp::Len, vec![first]),
+                    ty: Ty::I32,
+                },
+            ),
+            Stmt::Loop {
+                cond: Some(Expr {
+                    kind: ExprKind::Binary(BinOp::Lt, Box::new(g.read(i)), Box::new(g.read(n))),
+                    ty: Ty::Bool,
+                }),
+                body: each,
+                step: vec![Stmt::Set(
+                    i,
+                    Expr {
+                        kind: ExprKind::Binary(
+                            BinOp::Add,
+                            Box::new(g.read(i)),
+                            Box::new(int(1, Ty::I32)),
+                        ),
+                        ty: Ty::I32,
+                    },
+                )],
+            },
+            append(g, close),
+        ])
     }
 }
