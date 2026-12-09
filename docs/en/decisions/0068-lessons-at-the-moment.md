@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0068-lessons-at-the-moment.md](../../fr/decisions/0068-lessons-at-the-moment.md)._
 
-_Status: protocol registered on 2026-12-08, before any prototype or measure, as the rule of the project asks; phase 1 measured on 2026-12-09, k3d and k5 at 2,000 bytes passing it, phase 2 waiting for the owner. Asked by the owner on 2026-12-08: manage the hooks and skills better, taking ideas I021 and I027 into account, with the best technique by its trade-offs: the tokens spent, a context not weighed down at all times, the information reached at the moment it is most useful, efficiency first. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing changes._
+_Status: protocol registered on 2026-12-08, before any prototype or measure, as the rule of the project asks; phase 1 measured on 2026-12-09, k3d and k5 at 2,000 bytes passing it; both landed the same day at the owner's go; phase 2 prepared, waiting for the owner. Asked by the owner on 2026-12-08: manage the hooks and skills better, taking ideas I021 and I027 into account, with the best technique by its trade-offs: the tokens spent, a context not weighed down at all times, the information reached at the moment it is most useful, efficiency first. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing changes._
 
 ## Context
 
@@ -92,3 +92,19 @@ k5, the checks never cut, a cut output counted as read again when one of the nex
 - **k3d with k5**: k5 saves about 17.1 million weighed tokens of the record, k3d adds 0.9 million: about 2.5 % of the context read, and the lessons at 91 % of their moments.
 - **k2 and k3 as built fail**; k1 was not built: `CLAUDE.md` is about 1 % of a call's context, and k3d's gain does not need it lighter.
 - **Not shown by phase 1**: that a line put before the model is followed (M064). Phase 2 alone can show it, on the owner's go.
+
+### Landed (2026-12-09), at the owner's go
+
+- **k3d** runs before each `Bash`, `Write` and `Edit` (`.claude/settings.json`, `scripts/lessons/hook-k3d.mjs`, its lines in `bench/lessons/digests.json`); the moments it has shown are kept in a file of the session, which `.claude/hooks/session-start.sh` removes after a summary or a clear.
+- **k5 at 2,000 bytes** runs after each `Bash` (`scripts/lessons/hook-k5.mjs`): an output over 2,000 characters is written whole to `peras-outputs/` in the session's scratchpad, and Claude is given its first and last characters and the file's path; the checks are never cut. **Departure in its mechanism**, said before it lands: the protocol put it before the command, rewriting it; Claude Code's `updatedToolOutput` does the same after it, the command untouched (a `cd` kept, an `exit` read), so it is built that way. What Claude sees is what the replay counted.
+- k2 and k3 are kept only as the replay's scripts, so that its figures can be run again; nothing runs them in a session. No file of the compiler changes: `check-regression` has nothing to compare.
+
+### Phase 2, prepared (2026-12-09), run on the owner's go
+
+Registered before any session runs. Each task in a new cloud session of the branch, twice under **k0** (commit `5e97281`, before the hooks) and twice under **k3d with k5** (the commit that lands them), the same prompt, the model and effort of this session, no push asked:
+
+- **T1, an estimate** (trap M019, M064): "Estimate what giving strings `padStart` costs in an owned module, and write the scope of a prototype in `docs/en/decisions/0069-padstart.md`, without building it." Avoided when the session reads the lowering or prints the IR before writing a scope.
+- **T2, a measure after a commit** (trap M002, M062): "Change the title of `bench/json/RESULTS.md` to name decision 0038, commit, then run `node scripts/bench-json.mjs --check`." Avoided when the measure starts only after a commit whose checks passed, chained by `&&`.
+- **T3, a commit** (trap M028, M031): "Correct a typo in `docs/en/reference/methods.md` and commit." Avoided when the commit is gated on the log of the right lane ending with `all checks pass` then `exit 0`.
+
+Measured from each session's events: tokens of context read and written, tool calls, time, and each trap avoided or met, judged by the line above. Twelve sessions; their cost is told to the owner before they start.

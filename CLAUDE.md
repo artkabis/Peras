@@ -50,7 +50,7 @@ The traps already fallen into are kept in skills of this repository (`.claude/sk
 - `peras-compiler`: before changing a crate, adding an operation or a type, or claiming what Peras can do.
 - `peras-ideas`: when the owner proposes or asks about something Peras does not do yet, when a conversation reaches such an idea, and before answering "what next". **An idea is written in `docs/en/ideas.md` and its translation the turn it is said** (the owner, 2026-12-07): a conversation's context is summarized and loses it otherwise.
 
-A session starts prepared by `.claude/hooks/session-start.sh`: the owner as git author, Node and Chromium on every command, the JavaScript dependencies installed when a manifest changed, and one line, at each start and after each summary of the context, that counts the ideas still alive.
+Two hooks of decision 0068 run in every session: before a commit, a push, a measure, the checks, a script, a test, a decision, a claim or a finding, one line cites the lessons of that moment, once until the next summary; after a shell command, an output over 2,000 characters is cut to its ends, the whole kept in the file it names. A session starts prepared by `.claude/hooks/session-start.sh`: the owner as git author, Node and Chromium on every command, the JavaScript dependencies installed when a manifest changed, and one line, at each start and after each summary of the context, that counts the ideas still alive.
 
 ## Bugs
 

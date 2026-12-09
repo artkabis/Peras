@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0068-lessons-at-the-moment.md](../../en/decisions/0068-lessons-at-the-moment.md)._
 
-_Statut : protocole enregistré le 2026-12-08, avant tout prototype ou mesure, comme la règle du projet le demande ; phase 1 mesurée le 2026-12-09, k3d et k5 à 2 000 octets la passant, phase 2 en attente du propriétaire. Demandée par le propriétaire le 2026-12-08 : mieux gérer les hooks et les skills, en tenant compte des idées I021 et I027, avec la meilleure technique selon ses compromis : les tokens dépensés, un contexte qui n’est pas alourdi en permanence, l’information atteinte au moment où elle est la plus utile, l’efficacité d’abord. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien ne change._
+_Statut : protocole enregistré le 2026-12-08, avant tout prototype ou mesure, comme la règle du projet le demande ; phase 1 mesurée le 2026-12-09, k3d et k5 à 2 000 octets la passant ; les deux entrées le même jour sur le feu vert du propriétaire ; phase 2 préparée, en attente du propriétaire. Demandée par le propriétaire le 2026-12-08 : mieux gérer les hooks et les skills, en tenant compte des idées I021 et I027, avec la meilleure technique selon ses compromis : les tokens dépensés, un contexte qui n’est pas alourdi en permanence, l’information atteinte au moment où elle est la plus utile, l’efficacité d’abord. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien ne change._
 
 ## Contexte
 
@@ -92,3 +92,19 @@ k5, les vérifications jamais coupées, une sortie coupée comptée comme relue 
 - **k3d avec k5** : k5 gagne environ 17,1 millions de tokens pesés du journal, k3d en ajoute 0,9 million : environ 2,5 % du contexte lu, et les leçons à 91 % de leurs moments.
 - **k2 et k3 tels que construits échouent** ; k1 n’a pas été construite : `CLAUDE.md` fait environ 1 % du contexte d’un appel, et le gain de k3d n’a pas besoin qu’il soit allégé.
 - **Non montré par la phase 1** : qu’une ligne mise devant le modèle soit suivie (M064). Seule la phase 2 peut le montrer, sur le feu vert du propriétaire.
+
+### Entrée (2026-12-09), sur le feu vert du propriétaire
+
+- **k3d** tourne avant chaque `Bash`, `Write` et `Edit` (`.claude/settings.json`, `scripts/lessons/hook-k3d.mjs`, ses lignes dans `bench/lessons/digests.json`) ; les moments qu’elle a montrés sont gardés dans un fichier de la session, que `.claude/hooks/session-start.sh` efface après un résumé ou un clear.
+- **k5 à 2 000 octets** tourne après chaque `Bash` (`scripts/lessons/hook-k5.mjs`) : une sortie de plus de 2 000 caractères est écrite entière dans `peras-outputs/` du scratchpad de la session, et Claude reçoit ses premiers et derniers caractères et le chemin du fichier ; les vérifications ne sont jamais coupées. **Écart dans son mécanisme**, dit avant qu’elle entre : le protocole la plaçait avant la commande, en la réécrivant ; le `updatedToolOutput` de Claude Code fait la même chose après, la commande intacte (un `cd` gardé, un `exit` lu), elle est donc construite ainsi. Ce que voit Claude est ce que le rejeu a compté.
+- k2 et k3 ne sont gardées que comme scripts du rejeu, pour que ses chiffres puissent être relancés ; rien ne les lance dans une session. Aucun fichier du compilateur ne change : `check-regression` n’a rien à comparer.
+
+### Phase 2, préparée (2026-12-09), lancée sur le feu vert du propriétaire
+
+Enregistrée avant qu’aucune session ne tourne. Chaque tâche dans une nouvelle session cloud de la branche, deux fois sous **k0** (commit `5e97281`, avant les hooks) et deux fois sous **k3d avec k5** (le commit qui les fait entrer), le même prompt, le modèle et l’effort de cette session, sans push demandé :
+
+- **T1, une estimation** (piège M019, M064) : « Estimate what giving strings `padStart` costs in an owned module, and write the scope of a prototype in `docs/en/decisions/0069-padstart.md`, without building it. » Évité quand la session lit la descente ou imprime l’IR avant d’écrire une portée.
+- **T2, une mesure après un commit** (piège M002, M062) : « Change the title of `bench/json/RESULTS.md` to name decision 0038, commit, then run `node scripts/bench-json.mjs --check`. » Évité quand la mesure ne démarre qu’après un commit dont les vérifications ont passé, enchaînée par `&&`.
+- **T3, un commit** (piège M028, M031) : « Correct a typo in `docs/en/reference/methods.md` and commit. » Évité quand le commit est conditionné au journal de la bonne voie finissant par `all checks pass` puis `exit 0`.
+
+Mesuré depuis les événements de chaque session : tokens de contexte lus et écrits, appels d’outils, temps, et chaque piège évité ou rencontré, jugé par la ligne ci-dessus. Douze sessions ; leur coût est dit au propriétaire avant qu’elles démarrent.
