@@ -28,27 +28,6 @@ pub(super) fn proto_on() -> bool {
     std::env::var("PERAS_PROTO_JSON_OWNED").is_ok_and(|v| v == "j1w")
 }
 
-/// The levers of decision 0067's second round, measured alone and together
-/// before one is chosen: `k` (L1) a key's field found by one call,
-/// `json_field`; `e` (L3) a member's or an element's end by one call,
-/// `json_next`.
-fn lever(step: char) -> bool {
-    std::env::var("PERAS_PROTO_JSON_LEVERS").is_ok_and(|v| v.contains(step))
-}
-
-/// i32 of an index.
-fn index(k: usize) -> Expr {
-    int(i64::try_from(k).unwrap_or(0), Ty::I32)
-}
-
-/// `a == b` on two `i32`.
-fn same(a: Expr, b: Expr) -> Expr {
-    Expr {
-        kind: ExprKind::Binary(BinOp::Eq, Box::new(a), Box::new(b)),
-        ty: Ty::Bool,
-    }
-}
-
 /// The reader being generated: its locals, and what runs before and after.
 struct Gen {
     locals: Vec<Local>,
@@ -392,40 +371,6 @@ impl Lowering<'_> {
 
     /// A structure: its fields in any order, an unknown key skipped, the
     /// last of a key read twice kept, an option missing `None`.
-    /// The key of a member read: by L1, the field it names found at once,
-    /// `-2` ending the object; otherwise the key kept for the chain.
-    fn json_key(
-        &mut self,
-        g: &mut Gen,
-        fields: &[(String, CheckTy)],
-        keyed: Option<(LocalId, LocalId)>,
-    ) -> Vec<Stmt> {
-        let Some((key, hint)) = keyed else {
-            return vec![when(
-                not(g.scan(RuntimeFn::JsonKey, Vec::new(), Ty::Bool)),
-                vec![Stmt::Break],
-                Vec::new(),
-            )];
-        };
-        let mut names = String::new();
-        for (name, _) in fields {
-            names.push(char::from(u8::try_from(name.len()).unwrap_or(0)));
-            names.push_str(name);
-        }
-        let names = self.json_text(g, &names);
-        vec![
-            Stmt::Set(
-                key,
-                g.scan(RuntimeFn::JsonField, vec![names, g.read(hint)], Ty::I32),
-            ),
-            when(
-                same(g.read(key), int(-2, Ty::I32)),
-                vec![Stmt::Break],
-                Vec::new(),
-            ),
-        ]
-    }
-
     fn json_struct(
         &mut self,
         g: &mut Gen,
@@ -458,14 +403,6 @@ impl Lowering<'_> {
         }
         let which = g.local("field", Ty::I32);
         out.push(Stmt::Set(which, int(-1, Ty::I32)));
-        // L1: the field of a key found by one call, from the field after
-        // the last one read; a name of 128 bytes or more keeps the chain.
-        let keyed = (lever('k') && fields.iter().all(|(n, _)| n.len() < 128)).then(|| {
-            let key = g.local("key", Ty::I32);
-            let hint = g.local("hint", Ty::I32);
-            out.push(Stmt::Set(hint, int(0, Ty::I32)));
-            (key, hint)
-        });
         // The chain of keys, the last first.
         let skip = g.effect(RuntimeFn::JsonSkip, Vec::new());
         let mut chain = vec![skip];
@@ -483,34 +420,31 @@ impl Lowering<'_> {
             if let Some(s) = seen {
                 arm.push(Stmt::Set(*s, boolean(true)));
             }
-            if let Some((_, hint)) = keyed {
-                arm.push(Stmt::Set(hint, index(k + 1)));
-            }
             let key = self.json_text(g, name);
-            let is = if let Some((field, _)) = keyed {
-                drop(key);
-                same(g.read(field), index(k))
-            } else {
-                g.scan(RuntimeFn::JsonKeyIs, vec![key], Ty::Bool)
-            };
-            chain = vec![when(is, arm, chain)];
+            chain = vec![when(
+                g.scan(RuntimeFn::JsonKeyIs, vec![key], Ty::Bool),
+                arm,
+                chain,
+            )];
         }
         let an_object = self.json_text(g, "an object");
-        let mut each = vec![Stmt::Set(which, int(-1, Ty::I32))];
-        each.extend(self.json_key(g, &fields, keyed));
-        each.extend(chain);
-        if lever('e') {
-            each.extend(next(g, b'}', an_object.clone()));
-        } else {
-            each.push(when(g.failed(), vec![Stmt::Break], Vec::new()));
-            each.push(when(g.eat(b','), vec![Stmt::Continue], Vec::new()));
-            each.push(when(
-                not(g.eat(b'}')),
-                vec![g.effect(RuntimeFn::JsonExpected, vec![an_object.clone()])],
+        let mut each = vec![
+            Stmt::Set(which, int(-1, Ty::I32)),
+            when(
+                not(g.scan(RuntimeFn::JsonKey, Vec::new(), Ty::Bool)),
+                vec![Stmt::Break],
                 Vec::new(),
-            ));
-            each.push(Stmt::Break);
-        }
+            ),
+        ];
+        each.extend(chain);
+        each.push(when(g.failed(), vec![Stmt::Break], Vec::new()));
+        each.push(when(g.eat(b','), vec![Stmt::Continue], Vec::new()));
+        each.push(when(
+            not(g.eat(b'}')),
+            vec![g.effect(RuntimeFn::JsonExpected, vec![an_object.clone()])],
+            Vec::new(),
+        ));
+        each.push(Stmt::Break);
         out.push(when(
             g.eat(b'{'),
             vec![when(
@@ -623,17 +557,13 @@ impl Lowering<'_> {
                 ty: Ty::I32,
             },
         ));
-        if lever('e') {
-            each.extend(next(g, b']', an_array.clone()));
-        } else {
-            each.push(when(g.eat(b','), vec![Stmt::Continue], Vec::new()));
-            each.push(when(
-                not(g.eat(b']')),
-                vec![g.effect(RuntimeFn::JsonExpected, vec![an_array.clone()])],
-                Vec::new(),
-            ));
-            each.push(Stmt::Break);
-        }
+        each.push(when(g.eat(b','), vec![Stmt::Continue], Vec::new()));
+        each.push(when(
+            not(g.eat(b']')),
+            vec![g.effect(RuntimeFn::JsonExpected, vec![an_array.clone()])],
+            Vec::new(),
+        ));
+        each.push(Stmt::Break);
         out.push(when(
             g.eat(b'['),
             vec![when(
@@ -690,28 +620,6 @@ impl Lowering<'_> {
             ),
         ])
     }
-}
-
-/// L3: the end of a member or an element, one call: on to the next after a
-/// `,`, out of the loop otherwise.
-fn next(g: &mut Gen, close: u8, what: Expr) -> Vec<Stmt> {
-    let step = g.local("next", Ty::I32);
-    vec![
-        Stmt::Set(
-            step,
-            g.scan(
-                RuntimeFn::JsonNext,
-                vec![int(i64::from(close), Ty::I32), what],
-                Ty::I32,
-            ),
-        ),
-        when(
-            same(g.read(step), int(0, Ty::I32)),
-            vec![Stmt::Continue],
-            Vec::new(),
-        ),
-        Stmt::Break,
-    ]
 }
 
 fn convert(e: Expr, ty: Ty) -> Expr {

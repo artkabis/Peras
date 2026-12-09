@@ -1017,20 +1017,11 @@ pub enum RuntimeFn {
     /// `(out, s)`: appends `s` to `out` in quotes, escaped as
     /// `JSON.stringify` escapes it (decision 0067, `toJson`).
     JsonQuote,
-    /// `(cursor, names, hint) -> i32`: a key and its `:`, and which of
-    /// `names` it is, looked for from `hint` on (decision 0067's second
-    /// round, L1): its index, -1 for a key not among them, -2 once the read
-    /// failed. `names` holds each name after a byte of its length.
-    JsonField,
-    /// `(cursor, close, what) -> i32`: after a member or an element, 0 when a
-    /// `,` follows, stepped over; 1 when `close` does, stepped over; 2 when
-    /// the read failed or neither follows, `what` then expected (L3).
-    JsonNext,
 }
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 84] = [
+    pub const ALL: [Self; 82] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1113,8 +1104,6 @@ impl RuntimeFn {
         Self::JsonEnd,
         Self::JsonError,
         Self::JsonQuote,
-        Self::JsonField,
-        Self::JsonNext,
     ];
 
     /// Its name, in the runtime's exports and in the text form.
@@ -1203,8 +1192,6 @@ impl RuntimeFn {
             Self::JsonEnd => "json_end",
             Self::JsonError => "json_error",
             Self::JsonQuote => "json_quote",
-            Self::JsonField => "json_field",
-            Self::JsonNext => "json_next",
         }
     }
 
@@ -1299,12 +1286,12 @@ impl RuntimeFn {
             Self::MapPutS | Self::SharedUnique => &[Ty::Owned],
             Self::MapPutAtI => &[Ty::I32, Ty::I64],
             Self::MapPutAtS => &[Ty::I32, Ty::Owned],
-            Self::MapPutAtSLent | Self::JsonNext => &[Ty::I32, Ty::Borrowed],
+            Self::MapPutAtSLent => &[Ty::I32, Ty::Borrowed],
             Self::FloatRem => &[Ty::F64],
             Self::MapStore => &[Ty::I32, Ty::I32, Ty::I64],
             Self::MapStoreF => &[Ty::I32, Ty::I32, Ty::F64],
             Self::MapStoreH => &[Ty::I32, Ty::I32, Ty::Owned],
-            Self::JsonInt | Self::JsonField => &[Ty::Borrowed, Ty::I32],
+            Self::JsonInt => &[Ty::Borrowed, Ty::I32],
         }
     }
 
@@ -1326,9 +1313,7 @@ impl RuntimeFn {
             | Self::MapPutAtS
             | Self::MapPutAtSLent
             | Self::FmtIntLen
-            | Self::FmtUintLen
-            | Self::JsonField
-            | Self::JsonNext => Ty::I32,
+            | Self::FmtUintLen => Ty::I32,
             Self::StartsWith
             | Self::EndsWith
             | Self::IsInt

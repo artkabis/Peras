@@ -249,26 +249,22 @@ fn a_match_left_from_an_arm_releases_the_value_it_matched() {
 fn json_in_an_owned_module_gives_what_the_managed_module_gives() {
     const OPTION: &str = "PERAS_PROTO_JSON_OWNED";
     if std::env::var(OPTION).as_deref() != Ok("j1w") {
-        // Each lever of the second round alone and together (decision 0067).
-        for levers in ["", "k", "e", "ke"] {
-            let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
-            let out = std::process::Command::new(me)
-                .args([
-                    "--exact",
-                    "json_in_an_owned_module_gives_what_the_managed_module_gives",
-                    "--nocapture",
-                ])
-                .env(OPTION, "j1w")
-                .env("PERAS_PROTO_JSON_LEVERS", levers)
-                .output()
-                .unwrap_or_else(|e| unreachable!("{e}"));
-            let text = String::from_utf8_lossy(&out.stdout);
-            assert!(
-                out.status.success() && text.contains("1 passed"),
-                "levers {levers:?}: {text}{}",
-                String::from_utf8_lossy(&out.stderr)
-            );
-        }
+        let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
+        let out = std::process::Command::new(me)
+            .args([
+                "--exact",
+                "json_in_an_owned_module_gives_what_the_managed_module_gives",
+                "--nocapture",
+            ])
+            .env(OPTION, "j1w")
+            .output()
+            .unwrap_or_else(|e| unreachable!("{e}"));
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            out.status.success() && text.contains("1 passed"),
+            "{text}{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         return;
     }
     for source in [

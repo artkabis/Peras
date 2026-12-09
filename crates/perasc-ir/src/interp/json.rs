@@ -348,45 +348,6 @@ impl Cursor {
         }
     }
 
-    /// A key and its colon, and which of `names` it is, from `hint` on:
-    /// its index, -1 for none, -2 once the read failed (L1).
-    fn field(&mut self, names: &[u8], hint: i32) -> i32 {
-        if !self.key() {
-            return -2;
-        }
-        let (at, n) = self.name;
-        let key = self.text.get(at..at + n).unwrap_or_default();
-        let mut all = Vec::new();
-        let mut i = 0;
-        while let Some(&len) = names.get(i) {
-            let len = usize::from(len);
-            all.push(names.get(i + 1..i + 1 + len).unwrap_or_default());
-            i += 1 + len;
-        }
-        let from = usize::try_from(hint).unwrap_or(0).min(all.len());
-        (from..all.len())
-            .chain(0..from)
-            .find(|&k| all.get(k) == Some(&key))
-            .and_then(|k| i32::try_from(k).ok())
-            .unwrap_or(-1)
-    }
-
-    /// After a member or an element: 0 for a `,`, 1 for `close`, 2 when the
-    /// read failed or neither follows, `what` then expected (L3).
-    fn next(&mut self, close: i32, what: &[u8]) -> i32 {
-        if self.failed {
-            return 2;
-        }
-        if self.eat(i32::from(b',')) {
-            return 0;
-        }
-        if self.eat(close) {
-            return 1;
-        }
-        self.expected(what);
-        2
-    }
-
     /// The field `name` is missing.
     fn missing(&mut self, name: Vec<u8>) {
         if self.failed {
@@ -539,18 +500,14 @@ impl Machine<'_> {
                 | F::JsonPathIndex
                 | F::JsonEnd
                 | F::JsonError
-                | F::JsonField
-                | F::JsonNext
         ) {
             return self.array_runtime(f, operands);
         }
         let Value::Handle(id) = operand(0)? else {
             return Err(Trap::Unreachable);
         };
-        // The string operand, when the function takes one: the third of
-        // `JsonNext`, the second of the others.
-        let at = if f == F::JsonNext { 2 } else { 1 };
-        let text1 = match operands.get(at) {
+        // The second operand, a string, when the function takes one.
+        let text1 = match operands.get(1) {
             Some(v @ Value::Handle(_)) => self.bytes(*v)?,
             _ => Vec::new(),
         };
@@ -584,18 +541,6 @@ impl Machine<'_> {
                 Value::Void
             }
             F::JsonKey => Value::Bool(c.key()),
-            F::JsonField => {
-                let Value::I32(hint) = operand(2)? else {
-                    return Err(Trap::Unreachable);
-                };
-                Value::I32(c.field(&text1, hint))
-            }
-            F::JsonNext => {
-                let Value::I32(close) = operand(1)? else {
-                    return Err(Trap::Unreachable);
-                };
-                Value::I32(c.next(close, &text1))
-            }
             F::JsonKeyIs => {
                 let (at, n) = c.name;
                 Value::Bool(c.text.get(at..at + n) == Some(text1.as_slice()))

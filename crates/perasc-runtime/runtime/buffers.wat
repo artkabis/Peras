@@ -2968,7 +2968,7 @@
     (i32.store (local.get $c) (i32.load offset=36 (local.get $c))))
 
   ;; A key and its `:`.
-  (func $json_key (export "json_key") (param $cur i32) (result i32)
+  (func (export "json_key") (param $cur i32) (result i32)
     (local $c i32)
     (local.set $c (i32.load offset=8 (local.get $cur)))
     (if (i32.eqz (call $j_name (local.get $c)))
@@ -2979,62 +2979,6 @@
       (then (return (call $j_bad_text (local.get $c)))))
     (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))
     (i32.const 1))
-
-  ;; Which of `names`, a string of names each after a byte of its length,
-  ;; is the name noted, among those whose index is from `from` to `to`: its
-  ;; index, or -1. Four operands: a signature of five would be a type of its
-  ;; own, kept in every module (F327).
-  (func $j_find (param $c i32) (param $names i32) (param $from i32) (param $to i32) (result i32)
-    (local $i i32) (local $len i32) (local $key i32) (local $n i32) (local $data i32) (local $end i32)
-    (local.set $data (i32.load offset=8 (local.get $names)))
-    (local.set $end (i32.add (local.get $data) (i32.load (local.get $names))))
-    (local.set $key (i32.load offset=28 (local.get $c)))
-    (local.set $n (i32.load offset=32 (local.get $c)))
-    (block $none
-      (loop $next
-        (br_if $none (i32.ge_u (local.get $data) (local.get $end)))
-        (br_if $none (i32.ge_u (local.get $i) (local.get $to)))
-        (local.set $len (i32.load8_u (local.get $data)))
-        (if (i32.and (i32.ge_u (local.get $i) (local.get $from)) (i32.eq (local.get $len) (local.get $n)))
-          (then
-            (if (call $same (local.get $key) (i32.add (local.get $data) (i32.const 1)) (local.get $n))
-              (then (return (local.get $i))))))
-        (local.set $data (i32.add (local.get $data) (i32.add (local.get $len) (i32.const 1))))
-        (local.set $i (i32.add (local.get $i) (i32.const 1)))
-        (br $next)))
-    (i32.const -1))
-
-  ;; A key and its `:`, and which of `names` it is, looked for from `hint`
-  ;; on, then before it: its index, -1 for a key not among them, -2 once
-  ;; the read failed (decision 0067's second round, L1).
-  (func (export "json_field") (param $cur i32) (param $names i32) (param $hint i32) (result i32)
-    (local $c i32) (local $k i32)
-    (if (i32.eqz (call $json_key (local.get $cur))) (then (return (i32.const -2))))
-    (local.set $c (i32.load offset=8 (local.get $cur)))
-    (local.set $k (call $j_find (local.get $c) (local.get $names)
-      (local.get $hint) (i32.const 0x7fffffff)))
-    (if (i32.ge_s (local.get $k) (i32.const 0)) (then (return (local.get $k))))
-    (call $j_find (local.get $c) (local.get $names) (i32.const 0) (local.get $hint)))
-
-  ;; After a member or an element: 0 when a `,` follows, stepped over; 1
-  ;; when `close` does, stepped over; 2 when the read failed or neither
-  ;; follows, `what` then expected (L3).
-  (func (export "json_next") (param $cur i32) (param $close i32) (param $what i32) (result i32)
-    (local $c i32) (local $b i32)
-    (local.set $c (i32.load offset=8 (local.get $cur)))
-    (if (i32.load offset=12 (local.get $c)) (then (return (i32.const 2))))
-    (if (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (if (i32.le_u (i32.load8_u (i32.load (local.get $c))) (i32.const 32)) (then (call $j_ws (local.get $c))))))
-    (local.set $b (if (result i32) (i32.lt_u (i32.load (local.get $c)) (i32.load offset=4 (local.get $c))) (then (i32.load8_u (i32.load (local.get $c)))) (else (i32.const -1))))
-    (if (i32.eq (local.get $b) (i32.const 44))
-      (then
-        (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))
-        (return (i32.const 0))))
-    (if (i32.eq (local.get $b) (local.get $close))
-      (then
-        (i32.store (local.get $c) (i32.add (i32.load (local.get $c)) (i32.const 1)))
-        (return (i32.const 1))))
-    (call $j_expected (local.get $c) (local.get $what))
-    (i32.const 2))
 
   (func (export "json_key_is") (param $cur i32) (param $name i32) (result i32)
     (local $c i32) (local $n i32)
