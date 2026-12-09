@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0067-json-in-owned-modules.md](../../en/decisions/0067-json-in-owned-modules.md)._
 
-_Statut : planchers mesurés le 2026-12-09 : j1h non construite, le plancher de j1w passe et son prototype attend le propriétaire. Protocole enregistré le 2026-12-08, avant tout plancher, prototype ou mesure, comme la règle du projet le demande. Elle répond à ce que le constat F120 laisse ouvert, la première friction que classe la [décision 0046](0046-what-to-build-next-again.md), et reprend les deux voies dans un module owned que la [décision 0038](0038-json.md) a laissées à une décision ultérieure. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
+_Statut : la grille mesurée le 2026-12-09, j1w pas une amélioration sur chaque axe (W3 1,20 à 1,26 de j0), en attente du propriétaire ; planchers mesurés le 2026-12-09 : j1h non construite, le plancher de j1w passe et son prototype attend le propriétaire. Protocole enregistré le 2026-12-08, avant tout plancher, prototype ou mesure, comme la règle du projet le demande. Elle répond à ce que le constat F120 laisse ouvert, la première friction que classe la [décision 0046](0046-what-to-build-next-again.md), et reprend les deux voies dans un module owned que la [décision 0038](0038-json.md) a laissées à une décision ultérieure. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
 
 ## Contexte
 
@@ -119,3 +119,41 @@ Sur la parole du propriétaire du 2026-12-09, le prototype de j1w a été constr
 - **P4** : chacun des cinq textes porte une erreur, et on demande à chaque version ce qu’elle dit. Deux différences avec j1 géré sont connues avant la passe et non atteintes par ces textes : quand un texte porte plusieurs erreurs, j1w nomme la première dans l’ordre du texte, j1 géré la première dans l’ordre du type ; et d’un texte qui n’est pas du JSON, j1w dit « unexpected end » ou « unexpected text at byte N » là où V8 donne ses propres mots.
 - **L’aller-retour** : le tableau de W2, écrit par le `toJson` de j1w, est relu par le j1w de P2 sous `items` (`{"items": …}`), les `Records` de P2 y tenant le tableau, et ses prix sommés contre la somme calculée.
 - **`--check`** exécute tout au centième de l’échelle, un tour et une passe, sans rien écrire ; `--preview` donne un aperçu en moins de tours, dit avec la marge de son A/A (constat M066).
+
+### La grille mesurée (2026-12-09, à `a781298`)
+
+`node scripts/bench-json-grid.mjs`, puis avec `--browser chromium` : trois passes de 24 tours en miroir chacune, Intel Xeon à 2,30 GHz, 4 cœurs, Node v22.23.5 et Chromium 158.0.8127.36 ; modules possédés construits avec `--allocator tlsf`. Résultats dans [bench/json/grid/RESULTS.md](../../../bench/json/grid/RESULTS.md) et [RESULTS-chromium.md](../../../bench/json/grid/RESULTS-chromium.md), les tours bruts à côté. Une première passe à `9fd9470` avait donné les mêmes chiffres à quelques centièmes près (W3 1,223 dans Node, 1,192 dans Chromium) ; elle a été refaite parce que `check-regression` a ensuite trouvé le constat F327, dont la correction a changé les modules de j1w.
+
+**Exactitude** : chaque version donne le résultat de TypeScript sur W1 à W4, les deux instances, les deux moteurs ; P3 est le même texte sous chaque version ; 1 010 enregistrements écrits par le `toJson` de j1w et relus par son `fromJson` donnent la somme calculée. P4 : j1w refuse les cinq textes avec le chemin et les mots de j1 géré, sauf pour le texte qui n’est pas du JSON (`the text: not JSON, unexpected end` contre les mots de V8). j0 en refuse deux, et en lit trois comme des valeurs fausses : un `retries` absent et `"three"` comme 0, `3000000000` comme -1294967296 (constat F326, les deux modes, tout nombre qui passe dans un entier).
+
+**Vitesse**, j1w contre j0, médiane [95 %] de chaque passe ; la borne est 1,02 élargie par la marge de l’A/A :
+
+| Charge                                          | Node                                                                  | borne | Chromium                                                              | borne | Verdict    |
+| ----------------------------------------------- | --------------------------------------------------------------------- | ----- | --------------------------------------------------------------------- | ----- | ---------- |
+| W1, 100 000 enregistrements lus, un champ sommé | 0,921 [0,915 ; 0,942] ; 0,911 [0,897 ; 0,919] ; 0,949 [0,927 ; 0,974] | 1,064 | 0,646 [0,636 ; 0,665] ; 0,670 [0,659 ; 0,696] ; 0,687 [0,652 ; 0,722] | 1,094 | passe      |
+| W2, 100 000 enregistrements écrits              | 0,597 [0,587 ; 0,608] ; 0,604 [0,583 ; 0,625] ; 0,588 [0,576 ; 0,616] | 1,055 | 0,299 [0,285 ; 0,319] ; 0,287 [0,272 ; 0,301] ; 0,293 [0,283 ; 0,308] | 1,185 | passe      |
+| W3, les réglages de P1 lus 100 000 fois         | 1,260 [1,252 ; 1,269] ; 1,263 [1,250 ; 1,269] ; 1,262 [1,252 ; 1,267] | 1,030 | 1,203 [1,194 ; 1,211] ; 1,194 [1,188 ; 1,202] ; 1,207 [1,200 ; 1,214] | 1,045 | **échoue** |
+| W4, le réseau d’A4 lu, puis trois itinéraires   | 0,991 [0,972 ; 1,000] ; 0,977 [0,966 ; 0,987] ; 0,975 [0,966 ; 0,988] | 1,044 | 0,868 [0,838 ; 0,891] ; 0,859 [0,841 ; 0,882] ; 0,874 [0,839 ; 0,888] | 1,066 | passe      |
+
+j1 géré est plus rapide encore sur chaque charge (0,50 à 0,67 de j0 dans Node), et TypeScript plus rapide que tous (0,20 à 0,75).
+
+- **W3 échoue dans les deux moteurs.** Sur un texte de 140 octets, le coût n’est pas la lecture : faire passer le texte dans le module et le résultat dehors, puis le travail fixe du lecteur généré (le curseur, la clé comparée champ par champ, chaque feuille d’abord mise à zéro), là où j0 fait passer un objet que V8 tient déjà. Le profil par retrait du 2026-12-09 mettait la comparaison des champs et la mise à zéro chacune à environ un dixième de W3. Un aperçu de neuf tours sur un autre processeur, avant la machine de cette session, avait donné 0,695 pour le même module (identique octet pour octet) : le ratio de W3 dépend du processeur, ce que cette grille, sur un seul processeur, ne peut trancher (G10).
+- **Mémoire**, celle du module à la fin, qui est son pic : W1 29 760 Kio contre 22 272 (1,34), W2 39 296 contre 22 912 (1,72), W4 2 240 contre 1 856 (1,21), W3 la même. Le critère (1,10 ou une page de plus) échoue tel qu’écrit, mais il ne compte pas pareil (constat M006) : l’objet de j0 vit dans le tas de V8, qu’aucune colonne ne compte, alors que le texte de j1w et sa valeur sont dans le module. La mémoire n’est donc **pas montrée**, ni dans un sens ni dans l’autre.
+- **Charge CPU** : j1w occupe un cœur, 0,99 à 1,02 du temps réel ; j0 1,20 à 1,24 sur W1 et W2, où V8 ramasse les déchets de l’objet sur d’autres fils.
+- **Octets** : les modules de j1w sont plus gros de 41 à 45 % bruts (P1 26 118 contre 19 153 ; P2 24 808 contre 17 096 ; A4 36 090 contre 27 257), le lecteur et l’écrivain de chaque type ; compressés, de 34 à 48 %.
+- **Le compilateur** : `node scripts/check-regression.mjs 4df1c18 PERAS_PROTO_JSON_OWNED=j1w`, chaque module des bancs et des exemples identique (351 comparés, aucun plus gros, aucun plus petit), le temps de compilation 0,987 (0,873 à 1,108), le compilateur plus gros de 134 208 octets.
+- **Facilité**, lignes de code (lignes vides et commentaires exclus), le JavaScript compté avec j0 :
+
+| Programme                      | j0, Peras + JavaScript | j1w, Peras seul |
+| ------------------------------ | ---------------------: | --------------: |
+| P1, réglages                   |                 20 + 1 |              25 |
+| P2, enregistrements sommés     |                 19 + 1 |              23 |
+| P3, un résumé                  |                 15 + 1 |              15 |
+| W2, enregistrements écrits     |                 13 + 1 |              13 |
+| A4, le chercheur d’itinéraires |                152 + 1 |             159 |
+
+j1w ne demande aucun JavaScript mais plus de Peras là où un texte est lu : le `match` de `Ok` et `Err` dont j0 n’a pas l’usage, puisque j0 ne vérifie rien (F326). Une erreur rencontrée en écrivant, le constat F325 (`e.copy()` là où l’erreur sort d’un temporaire). Le critère, au plus les lignes de j0, échoue tel qu’écrit sur P1, P2 et A4 ; ce que ces lignes achètent, c’est P4.
+
+- **Grille** : G1 à G8 tenues (protocole et écarts enregistrés avant les passes, script et tours bruts committés, constructions et machine nommées, A/A en trois passes, intervalles à 95 %, ordre en miroir et échauffement dit, résultats vérifiés) ; G9 et G10 non, donc aucune affirmation publique.
+
+**Verdict de la grille** : j1w n’est pas une amélioration sur chaque axe, donc il n’est pas adopté tel quel : il est plus rapide que ce qu’a un utilisateur sur W1, W2 et W4 dans les deux moteurs, et c’est la seule option possédée qui refuse les textes de P4, mais il est 1,20 à 1,26 fois plus lent sur W3, beaucoup de petits textes, ses modules sont plus gros de 41 à 45 %, et sa mémoire n’est pas montrée. Selon la règle du projet, l’option est retirée du compilateur à moins que le propriétaire ne choisisse un autre tour, visant le coût fixe de W3 par texte, ses chiffres gardés ici. La décision attend le propriétaire.

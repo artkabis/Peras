@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0067-json-in-owned-modules.md](../../fr/decisions/0067-json-in-owned-modules.md)._
 
-_Status: floors measured on 2026-12-09: j1h not built, j1w's floor passes and its prototype waits for the owner. Protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers what finding F120 leaves open, the first friction [decision 0046](0046-what-to-build-next-again.md) ranks, and takes up the two ways in an owned module that [decision 0038](0038-json.md) left to a later decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: the grid measured on 2026-12-09, j1w not an improvement on every axis (W3 1.20 to 1.26 of j0), waiting for the owner; floors measured on 2026-12-09: j1h not built, j1w's floor passes and its prototype waits for the owner. Protocol registered on 2026-12-08, before any floor, prototype or measure, as the rule of the project asks. It answers what finding F120 leaves open, the first friction [decision 0046](0046-what-to-build-next-again.md) ranks, and takes up the two ways in an owned module that [decision 0038](0038-json.md) left to a later decision. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -119,3 +119,41 @@ At the owner's word of 2026-12-09, j1w's prototype was built, `toJson` with it, 
 - **P4**: each of the five texts holds one error, and every version is asked what it tells. Two differences from managed j1 are known before the run and not reached by these texts: where a text holds several errors, j1w names the first in the text's order, managed j1 the first in the type's order; and of a text that is not JSON, j1w says "unexpected end" or "unexpected text at byte N" where V8 gives its own words.
 - **The round trip**: W2's array, written by j1w's `toJson`, is read back by P2's j1w under `items` (`{"items": …}`), P2's `Records` holding the array there, and its prices summed against the sum computed.
 - **`--check`** runs everything at a hundredth of the scale, one round and one run, nothing written; `--preview` gives a look in fewer rounds, told with its A/A's margin (finding M066).
+
+### The grid measured (2026-12-09, at `a781298`)
+
+`node scripts/bench-json-grid.mjs`, then with `--browser chromium`: three runs of 24 rounds in mirror each, Intel Xeon at 2.30 GHz, 4 cores, Node v22.23.5 and Chromium 158.0.8127.36; owned modules built with `--allocator tlsf`. Results in [bench/json/grid/RESULTS.md](../../../bench/json/grid/RESULTS.md) and [RESULTS-chromium.md](../../../bench/json/grid/RESULTS-chromium.md), the raw rounds beside them. A first run at `9fd9470` gave the same figures within a few hundredths (W3 1.223 in Node, 1.192 in Chromium); it was run again because `check-regression` then found finding F327, whose fix changed j1w's modules.
+
+**Correctness**: every version gives TypeScript's result on W1 to W4, both instances, both engines; P3 is the same text under every version; 1,010 records written by j1w's `toJson` and read back by its `fromJson` give the sum computed. P4: j1w refuses the five texts with managed j1's path and words, but for the text that is not JSON (`the text: not JSON, unexpected end` against V8's words). j0 refuses two, and reads three as wrong values: a missing `retries` and `"three"` as 0, `3000000000` as -1294967296 (finding F326, both modes, any number crossing into an integer).
+
+**Speed**, j1w against j0, median [95 %] of each run; the bound is 1.02 widened by the A/A's margin:
+
+| Workload                                 | Node                                                             | bound | Chromium                                                         | bound | Verdict   |
+| ---------------------------------------- | ---------------------------------------------------------------- | ----- | ---------------------------------------------------------------- | ----- | --------- |
+| W1, 100,000 records read, a field summed | 0.921 [0.915, 0.942]; 0.911 [0.897, 0.919]; 0.949 [0.927, 0.974] | 1.064 | 0.646 [0.636, 0.665]; 0.670 [0.659, 0.696]; 0.687 [0.652, 0.722] | 1.094 | passes    |
+| W2, 100,000 records written              | 0.597 [0.587, 0.608]; 0.604 [0.583, 0.625]; 0.588 [0.576, 0.616] | 1.055 | 0.299 [0.285, 0.319]; 0.287 [0.272, 0.301]; 0.293 [0.283, 0.308] | 1.185 | passes    |
+| W3, P1's settings read 100,000 times     | 1.260 [1.252, 1.269]; 1.263 [1.250, 1.269]; 1.262 [1.252, 1.267] | 1.030 | 1.203 [1.194, 1.211]; 1.194 [1.188, 1.202]; 1.207 [1.200, 1.214] | 1.045 | **fails** |
+| W4, A4's network read, then three routes | 0.991 [0.972, 1.000]; 0.977 [0.966, 0.987]; 0.975 [0.966, 0.988] | 1.044 | 0.868 [0.838, 0.891]; 0.859 [0.841, 0.882]; 0.874 [0.839, 0.888] | 1.066 | passes    |
+
+Managed j1 is faster still on every workload (0.50 to 0.67 of j0 in Node), and TypeScript faster than all (0.20 to 0.75).
+
+- **W3 fails in both engines.** On a text of 140 bytes the cost is not the reading: crossing the text in and the result out, then the generated reader's fixed work (the cursor, the key compared field by field, every leaf set to zero first), where j0 crosses an object V8 already holds. The profile by removal of 2026-12-09 put the fields' compare and the zeroing at about a tenth of W3 each. A look of nine rounds on another processor, before this session's machine, had given 0.695 for the same module (identical byte for byte): W3's ratio depends on the processor, which this grid, on one processor, cannot settle (G10).
+- **Memory**, the module's at the end, which is its peak: W1 29,760 KiB against 22,272 (1.34), W2 39,296 against 22,912 (1.72), W4 2,240 against 1,856 (1.21), W3 the same. The criterion (1.10 or one page more) fails as written, but it does not count alike (finding M006): j0's object lives in V8's heap, which no column counts, while j1w's text and its value are in the module. Memory is therefore **not shown** either way.
+- **CPU load**: j1w keeps one core busy, 0.99 to 1.02 of the wall time; j0 1.20 to 1.24 on W1 and W2, where V8 collects the object's garbage on other threads.
+- **Bytes**: j1w's modules are 41 to 45 % larger raw (P1 26,118 against 19,153; P2 24,808 against 17,096; A4 36,090 against 27,257), the reader and writer of each type; gzipped, 34 to 48 %.
+- **The compiler**: `node scripts/check-regression.mjs 4df1c18 PERAS_PROTO_JSON_OWNED=j1w`, every module of the benchmarks and examples identical (351 compared, none larger, none smaller), the compile time 0.987 (0.873 to 1.108), the compiler 134,208 bytes larger.
+- **Ease**, lines of code (blank lines and comments left out), JavaScript counted with j0:
+
+| Program              | j0, Peras + JavaScript | j1w, Peras alone |
+| -------------------- | ---------------------: | ---------------: |
+| P1, settings         |                 20 + 1 |               25 |
+| P2, records summed   |                 19 + 1 |               23 |
+| P3, a summary        |                 15 + 1 |               15 |
+| W2, records written  |                 13 + 1 |               13 |
+| A4, the route finder |                152 + 1 |              159 |
+
+j1w needs no JavaScript but more Peras where a text is read: the `match` of `Ok` and `Err` that j0 has no use for, since j0 checks nothing (F326). One error met while writing, finding F325 (`e.copy()` where the error is moved out of a temporary). The criterion, at most j0's lines, fails on P1, P2 and A4 as written; what those lines buy is P4.
+
+- **Grid**: G1 to G8 met (protocol and departures registered before the runs, script and raw rounds committed, builds and machine named, A/A in three runs, 95 % intervals, order mirrored and warm-up said, results checked); G9 and G10 not, so no public claim.
+
+**Verdict of the grid**: j1w is not an improvement on every axis, so it does not land as it is: it is faster than what a user has on W1, W2 and W4 in both engines, and the only owned option that refuses P4's texts, but it is 1.20 to 1.26 times slower on W3, many small texts, its modules are 41 to 45 % larger, and its memory is not shown. Under the rule of the project, the option is removed from the compiler unless the owner chooses another round, aimed at W3's fixed cost per text, its figures kept here. The decision waits for the owner.
