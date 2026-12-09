@@ -99,6 +99,7 @@ function build(source, version) {
     ["build", join(root, source), "--allocator", "tlsf", "--out", dir, "--color", "never"],
     { encoding: "utf8" },
   );
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`${version}, ${source}: ${r.stdout}${r.stderr}`);
   return join(dir, `${name}.js`);
 }

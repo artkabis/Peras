@@ -72,6 +72,7 @@ function build(file, name, option) {
   const dir = join(work, `${name}-${option}`);
   const args = ["build", file, "--out", dir, "--color", "never", "--allocator", "tlsf"];
   const r = spawnSync(perasc, args, { encoding: "utf8", env: envOf(option) });
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`${name}, ${option}: ${r.stderr}`);
   const text = readFileSync(join(dir, `${name}.js`), "utf8").replace(
     "export const __perasHeap = {",

@@ -71,6 +71,7 @@ async function managed(source, option) {
     ["build", file, "--out", dir, "--allocator", "tlsf", "--color", "never"],
     { encoding: "utf8", env: process.env },
   );
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`${source}, ${option}: ${r.stderr}`);
   const js = readFileSync(join(dir, `${name}.js`));
   /** @type {unknown} */

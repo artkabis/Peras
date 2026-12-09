@@ -50,6 +50,7 @@ for (const [out, threads] of /** @type {[string, boolean][]} */ ([
   const r = spawnSync(perasc, [...args, "--out", join(work, out), "--color", "never"], {
     encoding: "utf8",
   });
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`plasma-rows, ${out}: ${r.stderr}`);
 }
 

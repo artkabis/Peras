@@ -37,6 +37,7 @@ mkdirSync(work, { recursive: true });
 /** @param {string} cmd @param {string[]} args */
 function sh(cmd, args) {
   const r = spawnSync(cmd, args, { encoding: "utf8" });
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`${cmd}: ${r.stderr.slice(-800)}`);
   return r;
 }

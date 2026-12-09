@@ -165,6 +165,7 @@ for (let p = 1; p <= 6; p++) {
       const file = join(dir, `p${String(p)}-${v}.${ext}`);
       cpSync(join(same, `p${String(p)}-${v}.${ext}`), file);
       const r = fmt(option, dir, [file]);
+      if (r.error !== undefined) throw r.error;
       if (r.status !== 0) throw new Error(`P${String(p)}${v}, ${option}: ${r.stderr}`);
       return readFileSync(file, "utf8").split("\n");
     });

@@ -173,6 +173,7 @@ if (check) {
   const gif = join(root, "docs", "assets", "demo.gif");
   const ffmpeg = (/** @type {string[]} */ args) => {
     const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", ...args], { encoding: "utf8" });
+    if (r.error !== undefined) throw r.error;
     if (r.status !== 0) throw new Error(`ffmpeg ${args.join(" ")}\n${r.stderr}`);
   };
   // The first second of each, the page loading, is cut.

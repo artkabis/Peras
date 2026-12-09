@@ -68,6 +68,7 @@ async function built(option, program) {
     ],
     { encoding: "utf8", env: process.env },
   );
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`${option} ${program}: ${r.stderr}`);
   if (option === "j0") copyFileSync(join(ease, "j0", "json.js"), join(dir, "json.js"));
   const js = readFileSync(join(dir, `${program}.js`));

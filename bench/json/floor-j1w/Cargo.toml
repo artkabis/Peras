@@ -1,0 +1,25 @@
+# Decision 0067's floor of j1w: a JSON reader in WebAssembly, serde_json's
+# Deserialize derived for each type, reading P2's records and P1's settings
+# from the bytes the page writes into its memory. Its own workspace, built
+# for wasm32-unknown-unknown; not part of the compiler.
+[package]
+name = "floor-j1w"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "1.0.154"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

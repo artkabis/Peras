@@ -49,6 +49,7 @@ function build(source, as) {
     ["build", join(root, source), "--out", dir, "--allocator", "tlsf", "--color", "never"],
     { encoding: "utf8" },
   );
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`${source}: ${r.stderr}`);
   const name =
     source

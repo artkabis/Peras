@@ -64,6 +64,7 @@ function build(name, file) {
     ["build", join(bench, file), "--out", out, "--allocator", "tlsf", "--color", "never"],
     { encoding: "utf8" },
   );
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`${name}: ${r.stderr}`);
   return join(out, `${name}.js`);
 }

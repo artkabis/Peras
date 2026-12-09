@@ -44,6 +44,7 @@ mkdirSync(work, { recursive: true });
 /** @param {string[]} args */
 function build(args) {
   const r = spawnSync(perasc, args, { encoding: "utf8" });
+  if (r.error !== undefined) throw r.error;
   if (r.status !== 0) throw new Error(`perasc ${args.join(" ")}\n${r.stderr}`);
 }
 
