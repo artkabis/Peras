@@ -23,6 +23,7 @@ Ce qu’offre Claude Code, lu dans sa documentation le 2026-12-08 : un hook à c
 - **k2, un hook à chaque prompt** : les constats dont le prompt contient les mots, une ligne chacun (identifiant et première phrase), trois au plus, rien quand aucun ne correspond (la première voie d’I027).
 - **k3, des hooks aux moments** : avant un commit, un push, le lancement d’un benchmark, l’écriture d’une décision ou d’un protocole, et une estimation donnée au propriétaire là où un outil la marque, les leçons étiquetées pour ce moment, une ligne chacune ; et un refus là où une règle peut être vérifiée par du code (un commit dont le journal des vérifications ne finit pas par `all checks pass` et `exit 0`). Alimenté par un moment donné à chaque erreur de méthode dans `findings.md`, que lit `findings.mjs --moment <nom>` (la troisième voie d’I027).
 - **k4, une skill lue avant une estimation, un plan ou une promesse au propriétaire** (la deuxième voie d’I027) : son chargement est le choix du modèle, qu’un rejeu ne peut pas montrer ; mesurée en phase 2 seulement.
+- **k5, un plafond sur ce que rend une commande** (idée I028, ajoutée par le propriétaire le 2026-12-08, avant toute mesure) : un hook avant chaque commande du shell garde sa sortie entière dans un fichier et rend ses premières et dernières lignes au-delà d’un budget d’octets, avec le chemin du fichier. Son coût est la deuxième lecture qu’impose une sortie coupée ; le rejeu compte les sorties qu’il couperait et la commande suivante de la session qui relit la même chose.
 - Chaque combinaison gardée est mesurée comme une option, et chaque partie seule (constat M043).
 
 ## Phase 1, le rejeu (des minutes, rien d’autre que le dépôt)
@@ -45,6 +46,7 @@ La voie d’I021 : trois tâches fixes, chacune avec un piège des constats sur 
 - **Bruit** : au plus une ligne non demandée à un moment, médiane sur les moments, et rien de montré à neuf appels sur dix du journal.
 - **Tokens** : ce qui est porté à chaque appel pas plus que k0 ; ce qu’ajoutent les hooks sur le journal au plus 300 octets par appel en moyenne, 2 000 au plus.
 - **Temps** : un hook au plus 100 ms par appel en médiane, mesuré deux fois, la borne essayée deux fois sur le même code avant de compter.
+- **k5** : au moins 15 % des octets pesés du shell gagnés une fois comptées les deuxièmes lectures qu’il impose, au budget que le rejeu trouve le meilleur parmi 2 000, 4 000 et 8 000 octets ; aucune sortie des vérifications, dont les dernières lignes décident d’un commit, coupée.
 - **Rien de perdu** : chaque règle de `CLAUDE.md` aujourd’hui atteignable à son moment, par le fichier, une skill ou un hook.
 - **Phase 2**, si elle est lancée : pas plus de tokens par tâche que k0, et chaque piège évité là où k0 l’a rencontré.
 
@@ -55,3 +57,7 @@ La voie d’I021 : trois tâches fixes, chacune avec un piège des constats sur 
 - Les tokens sont comptés en octets ; le tokenizer du modèle n’est pas lancé ici.
 
 ## Registre
+
+### L’estimation derrière k5 (2026-12-08, avant qu’aucune option soit construite)
+
+Lu dans le journal de cette session, 1 059 sorties du shell, 1,32 Mo, sur 16 résumés. Chaque octet pèse autant de fois que d’appels du modèle le suivent avant le résumé suivant : ainsi pesées, les sorties du shell font environ 66 millions de tokens sur les quelque 615 millions de contexte que lisent les appels de la session, environ 11 %. La lecture en fait l’essentiel (`grep` 36 %, `sed -n` 21 %, `cat` 3 % des octets), puis la sortie des benchmarks (22 %) ; les vérifications, déjà écrites dans un journal, font 2 %. Une sortie sur dix fait la moitié des octets. Un plafond à 2 000 octets retirerait 43 % des octets pesés, à 4 000 octets 24 %, à 8 000 octets 9 % : au plus 2,5 à 4,6 % du contexte de la session, avant les deuxièmes lectures qu’il impose. Une estimation, pas une mesure : les tokens comptés comme le quart des octets.

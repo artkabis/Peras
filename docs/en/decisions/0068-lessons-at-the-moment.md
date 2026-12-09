@@ -23,6 +23,7 @@ What Claude Code offers, read in its documentation on 2026-12-08: a hook on each
 - **k2, a hook on each prompt**: the findings whose words the prompt holds, a line each (id and first sentence), at most three, nothing when none matches (I027's first way).
 - **k3, hooks at the moments**: before a commit, a push, a benchmark run, the writing of a decision or a protocol, and an estimate given to the owner where a tool marks it, the lessons tagged for that moment, a line each; and a refusal where a rule can be checked by code (a commit whose checks' log does not end with `all checks pass` and `exit 0`). Fed by a moment given to each error of method in `findings.md`, which `findings.mjs --moment <name>` reads (I027's third way).
 - **k4, a skill read before an estimate, a plan or a promise to the owner** (I027's second way): its loading is the model's choice, which a replay cannot show; measured in phase 2 only.
+- **k5, a cap on what a command returns** (idea I028, added by the owner on 2026-12-08, before any measure): a hook before each shell command keeps its whole output in a file and gives back its first and last lines beyond a budget of bytes, with the file's path. Its cost is the second read a cut output forces; the replay counts the outputs it would cut and the session's next command that reads the same thing again.
 - Each combination kept is measured as one option, and each part alone (finding M043).
 
 ## Phase 1, the replay (minutes, nothing but the repository)
@@ -45,6 +46,7 @@ I021's way: three fixed tasks, each with a trap of the findings in its way (a sc
 - **Noise**: at most one line not asked for at a moment, median over the moments, and nothing shown at nine calls in ten of the record.
 - **Tokens**: what is carried at every call no more than k0's; what hooks add over the record at most 300 bytes a call on average, 2,000 at most.
 - **Time**: a hook at most 100 ms a call at the median, measured twice, the bound tried on the same code twice before it counts.
+- **k5**: at least 15 % of the shell's weighed bytes saved once the second reads it forces are counted, at the budget the replay finds best among 2,000, 4,000 and 8,000 bytes; no output of the checks, whose last lines decide a commit, cut.
 - **Nothing lost**: every rule of `CLAUDE.md` today reachable at its moment, by the file, a skill or a hook.
 - **Phase 2**, if run: no more tokens a task than k0, and each trap avoided where k0 met it.
 
@@ -55,3 +57,7 @@ I021's way: three fixed tasks, each with a trap of the findings in its way (a sc
 - Tokens are counted in bytes; the model's tokenizer is not run here.
 
 ## Record
+
+### The estimate behind k5 (2026-12-08, before any option is built)
+
+Read from this session's record, 1,059 shell outputs, 1.32 MB, over 16 summaries. Each byte weighs as many times as calls of the model follow it before the next summary: so weighed, the shell's outputs are about 66 million tokens of the roughly 615 million of context the session's calls read, about 11 %. Reading is most of it (`grep` 36 %, `sed -n` 21 %, `cat` 3 % of the bytes), then the benchmarks' output (22 %); the checks, already written to a log, are 2 %. One output in ten is half the bytes. A cap at 2,000 bytes would remove 43 % of the weighed bytes, at 4,000 bytes 24 %, at 8,000 bytes 9 %: at most 2.5 to 4.6 % of the session's context, before the second reads it forces. An estimate, not a measure: tokens counted as a quarter of the bytes.
