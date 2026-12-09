@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0068-lessons-at-the-moment.md](../../fr/decisions/0068-lessons-at-the-moment.md)._
 
-_Status: protocol registered on 2026-12-08, before any prototype or measure, as the rule of the project asks. Asked by the owner on 2026-12-08: manage the hooks and skills better, taking ideas I021 and I027 into account, with the best technique by its trade-offs: the tokens spent, a context not weighed down at all times, the information reached at the moment it is most useful, efficiency first. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing changes._
+_Status: protocol registered on 2026-12-08, before any prototype or measure, as the rule of the project asks; phase 1 measured on 2026-12-09, k3d and k5 at 2,000 bytes passing it, phase 2 waiting for the owner. Asked by the owner on 2026-12-08: manage the hooks and skills better, taking ideas I021 and I027 into account, with the best technique by its trade-offs: the tokens spent, a context not weighed down at all times, the information reached at the moment it is most useful, efficiency first. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing changes._
 
 ## Context
 
@@ -65,3 +65,30 @@ The first replay found k3's lessons at 89 % of the moments when every line tagge
 ### The estimate behind k5 (2026-12-08, before any option is built)
 
 Read from this session's record, 1,059 shell outputs, 1.32 MB, over 16 summaries. Each byte weighs as many times as calls of the model follow it before the next summary: so weighed, the shell's outputs are about 66 million tokens of the roughly 615 million of context the session's calls read, about 11 %. Reading is most of it (`grep` 36 %, `sed -n` 21 %, `cat` 3 % of the bytes), then the benchmarks' output (22 %); the checks, already written to a log, are 2 %. One output in ten is half the bytes. A cap at 2,000 bytes would remove 43 % of the weighed bytes, at 4,000 bytes 24 %, at 8,000 bytes 9 %: at most 2.5 to 4.6 % of the session's context, before the second reads it forces. An estimate, not a measure: tokens counted as a quarter of the bytes.
+
+### Phase 1, measured (2026-12-09)
+
+`node scripts/bench-lessons.mjs --record <the session's transcript> --out bench/lessons` at `0c982c9` and the scripts of this commit, Node 24.22.3, the machine idle; [`bench/lessons/results.json`](../../../bench/lessons/results.json). The record: 2,705 calls of the model, 16 summaries, 649 million tokens of context read, 1,111 shell outputs. The hooks' times measured twice, 100 starts each.
+
+| Option                        | Recall at the moments | Lines not asked, median | Calls with nothing shown | Bytes added a call, mean (max) | A hook's time, median (twice) | Phase 1                      |
+| ----------------------------- | --------------------: | ----------------------: | -----------------------: | -----------------------------: | ----------------------------: | ---------------------------- |
+| k0, the skill taken as loaded |                  84 % |                       – |                        – |                              0 |                             – | baseline                     |
+| k0, `CLAUDE.md` alone         |                12.5 % |                       – |                        – |                              0 |                             – | –                            |
+| k2, a hook on each prompt     |                  17 % |                       0 |                     35 % |                       12 (666) |                     46, 43 ms | fails recall and silence     |
+| k3, three lines               |                  30 % |                       3 |                     60 % |                       45 (402) |                     41, 42 ms | fails recall, noise, silence |
+| k3, every line                |                  89 % |                       9 |                     60 % |                              – |                             – | fails noise, silence         |
+| **k3d**                       |              **91 %** |                   **0** |                 **96 %** |                  **5.7 (814)** |                 **40, 39 ms** | **passes**                   |
+
+k5, the checks never cut, a cut output counted as read again when one of the next three commands names one of its paths, as registered (and, for the worst case, every cut read again):
+
+|          Budget | Outputs cut | Read again | Net share of the shell's weighed bytes (worst) | Phase 1    |
+| --------------: | ----------: | ---------: | ---------------------------------------------: | ---------- |
+| **2,000 bytes** |         196 |        122 |                                **25 % (14 %)** | **passes** |
+|     4,000 bytes |          77 |         50 |                                     7 % (−2 %) | fails      |
+|     8,000 bytes |          19 |         10 |                                     2 % (−5 %) | fails      |
+
+- **k3d passes every criterion of phase 1**: more recall than k0 (91 % against 84 %, k0 counted as if its skill were always loaded), one line a moment, silent at 96 % of the calls, 5.7 bytes a call, 40 ms. Six moments are missed by its detection, not by its lines: a test file written under `crates/` taken for code, a verdict asked through `findings.mjs`, and the like.
+- **k5 at 2,000 bytes passes**, 25 % of the shell's weighed bytes net of its second reads; the shell's outputs being about 10 % of the context, about 2.6 % of the session's context. Its first count, which took every cut to be read again, gave 14 %; the registered count replaced it before any verdict, and both are kept.
+- **k3d with k5**: k5 saves about 17.1 million weighed tokens of the record, k3d adds 0.9 million: about 2.5 % of the context read, and the lessons at 91 % of their moments.
+- **k2 and k3 as built fail**; k1 was not built: `CLAUDE.md` is about 1 % of a call's context, and k3d's gain does not need it lighter.
+- **Not shown by phase 1**: that a line put before the model is followed (M064). Phase 2 alone can show it, on the owner's go.

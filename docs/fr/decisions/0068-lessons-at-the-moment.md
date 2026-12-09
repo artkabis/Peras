@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0068-lessons-at-the-moment.md](../../en/decisions/0068-lessons-at-the-moment.md)._
 
-_Statut : protocole enregistré le 2026-12-08, avant tout prototype ou mesure, comme la règle du projet le demande. Demandée par le propriétaire le 2026-12-08 : mieux gérer les hooks et les skills, en tenant compte des idées I021 et I027, avec la meilleure technique selon ses compromis : les tokens dépensés, un contexte qui n’est pas alourdi en permanence, l’information atteinte au moment où elle est la plus utile, l’efficacité d’abord. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien ne change._
+_Statut : protocole enregistré le 2026-12-08, avant tout prototype ou mesure, comme la règle du projet le demande ; phase 1 mesurée le 2026-12-09, k3d et k5 à 2 000 octets la passant, phase 2 en attente du propriétaire. Demandée par le propriétaire le 2026-12-08 : mieux gérer les hooks et les skills, en tenant compte des idées I021 et I027, avec la meilleure technique selon ses compromis : les tokens dépensés, un contexte qui n’est pas alourdi en permanence, l’information atteinte au moment où elle est la plus utile, l’efficacité d’abord. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien ne change._
 
 ## Contexte
 
@@ -65,3 +65,30 @@ Le premier rejeu a trouvé les leçons de k3 à 89 % des moments quand chaque li
 ### L’estimation derrière k5 (2026-12-08, avant qu’aucune option soit construite)
 
 Lu dans le journal de cette session, 1 059 sorties du shell, 1,32 Mo, sur 16 résumés. Chaque octet pèse autant de fois que d’appels du modèle le suivent avant le résumé suivant : ainsi pesées, les sorties du shell font environ 66 millions de tokens sur les quelque 615 millions de contexte que lisent les appels de la session, environ 11 %. La lecture en fait l’essentiel (`grep` 36 %, `sed -n` 21 %, `cat` 3 % des octets), puis la sortie des benchmarks (22 %) ; les vérifications, déjà écrites dans un journal, font 2 %. Une sortie sur dix fait la moitié des octets. Un plafond à 2 000 octets retirerait 43 % des octets pesés, à 4 000 octets 24 %, à 8 000 octets 9 % : au plus 2,5 à 4,6 % du contexte de la session, avant les deuxièmes lectures qu’il impose. Une estimation, pas une mesure : les tokens comptés comme le quart des octets.
+
+### Phase 1, mesurée (2026-12-09)
+
+`node scripts/bench-lessons.mjs --record <le journal de la session> --out bench/lessons` à `0c982c9` et les scripts de ce commit, Node 24.22.3, la machine au repos ; [`bench/lessons/results.json`](../../../bench/lessons/results.json). Le journal : 2 705 appels du modèle, 16 résumés, 649 millions de tokens de contexte lus, 1 111 sorties du shell. Les temps des hooks mesurés deux fois, 100 démarrages chacun.
+
+| Option                        | Rappel aux moments | Lignes non demandées, médiane | Appels sans rien montrer | Octets ajoutés par appel, moyenne (max) | Temps d’un hook, médiane (deux fois) | Phase 1                                |
+| ----------------------------- | -----------------: | ----------------------------: | -----------------------: | --------------------------------------: | -----------------------------------: | -------------------------------------- |
+| k0, la skill supposée chargée |               84 % |                             – |                        – |                                       0 |                                    – | référence                              |
+| k0, `CLAUDE.md` seul          |             12,5 % |                             – |                        – |                                       0 |                                    – | –                                      |
+| k2, un hook à chaque prompt   |               17 % |                             0 |                     35 % |                                12 (666) |                            46, 43 ms | échoue au rappel et au silence         |
+| k3, trois lignes              |               30 % |                             3 |                     60 % |                                45 (402) |                            41, 42 ms | échoue au rappel, au bruit, au silence |
+| k3, toutes les lignes         |               89 % |                             9 |                     60 % |                                       – |                                    – | échoue au bruit, au silence            |
+| **k3d**                       |           **91 %** |                         **0** |                 **96 %** |                           **5,7 (814)** |                        **40, 39 ms** | **passe**                              |
+
+k5, les vérifications jamais coupées, une sortie coupée comptée comme relue quand une des trois commandes suivantes nomme un de ses chemins, comme enregistré (et, pour le pire cas, chaque coupure relue) :
+
+|           Budget | Sorties coupées | Relues | Part nette des octets pesés du shell (pire cas) | Phase 1   |
+| ---------------: | --------------: | -----: | ----------------------------------------------: | --------- |
+| **2 000 octets** |             196 |    122 |                                 **25 % (14 %)** | **passe** |
+|     4 000 octets |              77 |     50 |                                      7 % (−2 %) | échoue    |
+|     8 000 octets |              19 |     10 |                                      2 % (−5 %) | échoue    |
+
+- **k3d passe chaque critère de la phase 1** : plus de rappel que k0 (91 % contre 84 %, k0 compté comme si sa skill était toujours chargée), une ligne par moment, silencieuse à 96 % des appels, 5,7 octets par appel, 40 ms. Six moments sont manqués par sa détection, pas par ses lignes : un fichier de test écrit sous `crates/` pris pour du code, un verdict demandé par `findings.mjs`, et ainsi de suite.
+- **k5 à 2 000 octets passe**, 25 % des octets pesés du shell nets de ses deuxièmes lectures ; les sorties du shell faisant environ 10 % du contexte, environ 2,6 % du contexte de la session. Son premier compte, qui supposait chaque coupure relue, donnait 14 % ; le compte enregistré l’a remplacé avant tout verdict, et les deux sont gardés.
+- **k3d avec k5** : k5 gagne environ 17,1 millions de tokens pesés du journal, k3d en ajoute 0,9 million : environ 2,5 % du contexte lu, et les leçons à 91 % de leurs moments.
+- **k2 et k3 tels que construits échouent** ; k1 n’a pas été construite : `CLAUDE.md` fait environ 1 % du contexte d’un appel, et le gain de k3d n’a pas besoin qu’il soit allégé.
+- **Non montré par la phase 1** : qu’une ligne mise devant le modèle soit suivie (M064). Seule la phase 2 peut le montrer, sur le feu vert du propriétaire.
