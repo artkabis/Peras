@@ -77,3 +77,13 @@ Those of decision 0038, written as owned modules (`bench/json/owned/`), and one 
 - The texts are made by the measure, as decision 0038's were; a real API's text is not measured.
 
 ## Record
+
+### Departure: the floors on W1 and W3 only (2026-12-09, at the owner's word, before any floor)
+
+The owner, 2026-12-09: five to seven hours is too much for so small a part of the language. The floors are measured on what decides between j1h and j1w, the rest kept for the prototype of the option chosen:
+
+- **Kept**: both floors; W1 (P2's 100,000 records read, one field summed) and W3 (P1's settings read 100,000 times); j0 and the reference beside them; the A/A of j0 against itself in the same rounds; correctness, CPU load, bytes and the module's memory at the end.
+- **Left to the prototype**: W2 and W4, P3, P4 and A4, Chromium, the 24 rounds in blocks and in mirror (21 rounds alternating, as decision 0038 measured), the ease counted.
+- **Why j1w stays**: j1h's floor does j0's work and more (the text's crossing, its reading back, the check against `T`), so it can at best equal j0; only j1w, which fills `T`'s layout from the bytes and makes no JavaScript object, can beat what a user has. Leaving it out would miss the one option that can gain.
+- **The floors as written**: j1h's glue crosses the text into the owned module as s3b does, decodes the same UTF-8 bytes with `TextDecoder` (as `$readStr` does), parses them, checks each field against `T` as the reference does by hand (managed j1's reader, made in the module's JavaScript, cannot be called alone), then calls j0's exported function with the object. j1w's floor is a crate of `serde_json` compiled for `wasm32-unknown-unknown` (`bench/json/floor-j1w/`), the text written into its memory as the glue writes a string; its result string read back the same way.
+- **The criterion unchanged**: an option's floor at most 1.02 of j0's time on W1 and W3, widened by the A/A's margin.

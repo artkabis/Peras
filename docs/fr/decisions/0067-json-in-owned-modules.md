@@ -77,3 +77,13 @@ Ceux de la décision 0038, écrits en modules owned (`bench/json/owned/`), et un
 - Les textes sont faits par la mesure, comme ceux de la décision 0038 ; le texte d’une vraie API n’est pas mesuré.
 
 ## Registre
+
+### Écart : les planchers sur W1 et W3 seulement (2026-12-09, sur la parole du propriétaire, avant tout plancher)
+
+Le propriétaire, 2026-12-09 : cinq à sept heures, c’est trop pour une si petite partie du langage. Les planchers sont mesurés sur ce qui départage j1h et j1w, le reste gardé pour le prototype de l’option choisie :
+
+- **Gardé** : les deux planchers ; W1 (les 100 000 enregistrements de P2 lus, un champ sommé) et W3 (les réglages de P1 lus 100 000 fois) ; j0 et la référence à côté ; l’A/A de j0 contre lui-même dans les mêmes tours ; l’exactitude, la charge du processeur, les octets et la mémoire du module à la fin.
+- **Laissé au prototype** : W2 et W4, P3, P4 et A4, Chromium, les 24 tours en blocs et en miroir (21 tours alternés, comme la décision 0038 a mesuré), la facilité comptée.
+- **Pourquoi j1w reste** : le plancher de j1h fait le travail de j0 et davantage (le passage du texte, sa relecture, la vérification contre `T`), donc il peut au mieux égaler j0 ; seule j1w, qui remplit la disposition de `T` depuis les octets sans faire d’objet JavaScript, peut battre ce qu’un utilisateur a. La laisser de côté manquerait la seule option qui peut gagner.
+- **Les planchers tels qu’écrits** : le glue de j1h fait passer le texte dans le module possédé comme s3b le fait, décode les mêmes octets UTF-8 avec `TextDecoder` (comme `$readStr`), les analyse, vérifie chaque champ contre `T` comme la référence le fait à la main (le lecteur de j1 géré, fait dans le JavaScript du module, ne peut pas être appelé seul), puis appelle la fonction exportée de j0 avec l’objet. Le plancher de j1w est une crate de `serde_json` compilée pour `wasm32-unknown-unknown` (`bench/json/floor-j1w/`), le texte écrit dans sa mémoire comme le glue écrit une chaîne ; sa chaîne de résultat relue de la même façon.
+- **Le critère inchangé** : le plancher d’une option à au plus 1,02 du temps de j0 sur W1 et W3, élargi par la marge de l’A/A.
