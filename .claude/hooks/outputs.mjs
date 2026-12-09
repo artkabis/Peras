@@ -1,11 +1,11 @@
-// Decision 0068, option k5: after a shell command, an output over the budget
+// After a shell command, an output over the budget
 // is kept whole in a file and Claude is given its first and last bytes and
 // the file's path. The checks are never cut: their last lines decide a
 // commit. Reads Claude Code's PostToolUse input on stdin.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseJson } from "./hook-k3.mjs";
+import { parseJson } from "./lessons.mjs";
 
 export const BUDGET = 2000;
 

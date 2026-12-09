@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/lessons/hook-k3d.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/lessons.mjs\""
           }
         ]
       }
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/lessons/hook-k5.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/outputs.mjs\""
           }
         ]
       }
