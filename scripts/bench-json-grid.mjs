@@ -21,7 +21,7 @@
 // workload at most 1.02 of j0's time widened by that margin.
 //
 // Usage: node scripts/bench-json-grid.mjs [--check | --preview] [--rounds N]
-//        [--runs N] [--browser chromium] [--before <perasc>]
+//        [--runs N] [--browser chromium] [--before <perasc>] [--floor]
 //        [--only W1|W2|W3|W4]
 //        --check: one round, one run, workloads a hundredth, results
 //        checked, nothing written. --preview: the whole workloads, the
@@ -29,6 +29,9 @@
 //        margin (finding M066). --browser chromium: timed in Chromium.
 //        --before: j1w built by another compiler too, `j1w before`, written
 //        apart in RESULTS-before[-chromium].md. --only: one workload.
+//        --floor: I024's floor on W3 (decision 0067), h2c-floor.wat over
+//        j1w's P1, and its half, written apart in RESULTS-floor[-…].md; it
+//        needs the `wasm:js-string` builtins (Chromium, Node 24).
 // Writes bench/json/grid/RESULTS[-chromium].md and results[-chromium].json.
 import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
@@ -60,6 +63,7 @@ const option = (flag) => {
 // of j1w is told against (decision 0067's second round: the runtime before L2).
 const before = option("--before");
 const only = option("--only");
+const floor = args.includes("--floor");
 const browserAt = args.indexOf("--browser");
 const browser = browserAt >= 0 ? (args[browserAt + 1] ?? "") : null;
 if (browser !== null && browser !== "chromium") throw new Error("--browser: chromium only");
@@ -173,12 +177,72 @@ for (const p of programs) {
     join(work, "managed"),
   );
 }
+// --floor: I024's floor on W3 (decision 0067), the copy made by the module
+// over j1w's own P1, whose compiled `describe` it calls; `h2c-floor in`
+// leaves the result to j1w's glue. Each other program is j1w's.
+const floors = floor ? ["h2c-floor", "h2c-floor in"] : [];
+if (floor) {
+  const wasmFloor = join(work, "h2c-floor.wasm");
+  run("cargo", [
+    "run",
+    "-q",
+    "--release",
+    "-p",
+    "perasc-runtime",
+    "--example",
+    "wat2wasm",
+    "--",
+    join(owned, "h2c-floor.wat"),
+    wasmFloor,
+  ]);
+  const floorBytes = readFileSync(wasmFloor);
+  const j1wP1 = /** @type {Built} */ (/** @type {Record<string, Built>} */ (built.j1w).p1);
+  const source = readFileSync(j1wP1.file, "utf8");
+  const head = "export const describe = (text) => {";
+  if (!source.includes(head)) throw new Error("--floor: no describe in j1w's glue");
+  const calls = {
+    "h2c-floor": "$floor.exports.describe",
+    "h2c-floor in": "(text) => $takeStr($floor.exports.describeIn(text))",
+  };
+  for (const [v, call] of Object.entries(calls)) {
+    const dir = join(work, v.replace(" ", "-"));
+    mkdirSync(dir, { recursive: true });
+    copyFileSync(join(work, "j1w", "p1-j1w.wasm"), join(dir, "p1-j1w.wasm"));
+    copyFileSync(wasmFloor, join(dir, "h2c-floor.wasm"));
+    const added = `
+const $floorUrl = new URL("./h2c-floor.wasm", import.meta.url);
+const $floorBytes = $floorUrl.protocol === "file:"
+  ? await (await import("node:fs/promises")).readFile($floorUrl)
+  : await (await fetch($floorUrl)).arrayBuffer();
+const { instance: $floor } = await WebAssembly.instantiate($floorBytes, {
+  j1w: { memory: $runtime.memory, describe: $wasm.describe, buf_new: $runtime.buf_new, buf_reserve: $runtime.buf_reserve, buf_release: $runtime.buf_release },
+  glue: {
+    slow: $describe0,
+    slowIn: (text) => { const $a0 = $lendStr(text, 0); try { return $wasm.describe($a0); } finally { $endStr(0, $a0); } },
+  },
+}, { builtins: ["js-string"] });
+export const describe = ${call};
+`;
+    const glue = source.replace(head, "const $describe0 = (text) => {") + added;
+    const file = join(dir, "p1-j1w.open.mjs");
+    writeFileSync(file, glue);
+    built[v] = {
+      .../** @type {Record<string, Built>} */ (built.j1w),
+      p1: {
+        file,
+        raw: j1wP1.raw + floorBytes.length + Buffer.byteLength(added),
+        gzip: j1wP1.gzip + gzipSync(floorBytes).length + gzipSync(added).length,
+      },
+    };
+  }
+}
 const versions = [
   "TypeScript",
   "j0",
   "j0 again",
   ...(before === null ? [] : ["j1w before"]),
   "j1w",
+  ...floors,
   "managed j1",
 ];
 /** @param {string} v @returns {"TypeScript" | "j0" | "j1"} */
@@ -546,7 +610,7 @@ console.log(lines.join("\n"));
 
 if (!check && !preview) {
   mkdirSync(out, { recursive: true });
-  const tag = `${before === null ? "" : "-before"}${browser === null ? "" : `-${browser}`}`;
+  const tag = `${before === null ? "" : "-before"}${floor ? `-floor${browser === null ? `-node${process.versions.node.split(".")[0] ?? ""}` : ""}` : ""}${browser === null ? "" : `-${browser}`}`;
   const p4 = /** @type {Record<string, Record<string, string>>} */ (correctness.p4);
   const p4Lines = [
     "### P4, what each version tells the program",
