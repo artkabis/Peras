@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0064-bounded-inlining.md](../../en/decisions/0064-bounded-inlining.md)._
 
-_Statut : protocole enregistré le 2026-12-07, avant tout prototype et toute mesure, comme le demande la règle du projet ; prototypes construits le 2026-12-07 ; les octets de chaque module et le temps du compilateur lus le 2026-12-10, avant tout chronométrage : n1 et n2 échouent sur les octets (65 et 81 modules plus grands, constat M038), n3 sur le temps du compilateur (1,252) ; aucune vitesse mesurée encore. Il répond au constat F230, avec F222 à côté : la décision 0051 n’a gardé aucune option sur P2 et A3, mais a mesuré le jardin plus rapide sous ses options bornées dans ses deux séries, ce que ses critères ne jugeaient pas. Demandé par le propriétaire le 2026-12-07. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’aboutit._
+_Statut : protocole enregistré le 2026-12-07, avant tout prototype et toute mesure, comme le demande la règle du projet ; prototypes construits le 2026-12-07 ; les octets de chaque module et le temps du compilateur lus le 2026-12-10, avant tout chronométrage : n1 et n2 échouent sur les octets (65 et 81 modules plus grands, constat M038), n3 sur le temps du compilateur (1,252) ; le jardin et l’étang chronométrés le 2026-12-10 à `a62c941`, planchers compris : aucun plancher n’atteint 0,95 (le jardin 1,050, l’étang 0,984), si bien qu’aucune option ne peut non plus passer le critère de vitesse. Proposition : n0 reste, rien n’aboutit, les prototypes retirés une fois que le propriétaire aura décidé. Il répond au constat F230, avec F222 à côté : la décision 0051 n’a gardé aucune option sur P2 et A3, mais a mesuré le jardin plus rapide sous ses options bornées dans ses deux séries, ce que ses critères ne jugeaient pas. Demandé par le propriétaire le 2026-12-07. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’aboutit._
 
 ## Contexte
 
@@ -101,3 +101,28 @@ La mesure est faite par [`scripts/bench-inline.mjs`](../../../scripts/bench-inli
 - **n1 et n2 échouent au critère des octets**, quelle que soit leur vitesse : parmi les modules qui grandissent, les noyaux, `bench/chars`, `bench/options`, `bench/tests` et `bench/parallel`, qu’aucun programme de cette décision ne chronomètre, si bien qu’ils ne peuvent pas chacun être « mesurés plus rapides » (constat M038). La taille du compilateur est la même, le prototype y étant déjà derrière sa variable.
 - **n3 échoue au temps du compilateur** : 1,252 de n0, chaque manche au-dessus de 1,05, puisqu’il construit le module une fois par feuille pour le peser. Ses sept modules plus petits sont de `bench/frame` (canvas, méthodes du framebuffer, lignes et plancher du plasma, 62 à 120 octets de moins chacun, `byteAt` retiré) ; les cinq qui changent à taille égale sont les `f2` et `f3` de P2 et A3 et `plasma-methods`, un bouchon à la place d’un corps. Sur le jardin et l’étang, il ne garde aucune feuille, comme lu le 2026-12-07.
 - **Aucune option ne peut donc être gardée selon les critères enregistrés**, avant tout chronométrage. La mesure de vitesse dirait encore ce qu’une intégration bornée pourrait gagner, par les planchers, et si une option d’une autre forme vaut d’être enregistrée : n1 ou n2 limitée aux modules chronométrés plus rapides n’en est pas une, puisque la règle demande qu’un module ne grandisse que là où son temps est mesuré plus rapide, et que le compilateur ne peut pas savoir lesquels.
+
+### Le jardin et l’étang, chronométrés (2026-12-10)
+
+`node scripts/bench-inline.mjs --aa --only garden,pond`, puis `node scripts/bench-inline.mjs --only garden,pond`, à `a62c941`, Intel Xeon à 2,30 GHz, 4 cœurs, Node 24.22.3, 21 manches, rien d’autre en cours ([AA.md](../../../bench/inline/bounded/AA.md), [RESULTS.md](../../../bench/inline/bounded/RESULTS.md), chaque manche dans leur JSON). P2, A3, le grand livre et les noyaux n’ont pas été chronométrés : une fois les planchers en échec, ils ne pouvaient changer aucun verdict (constat M041), un écart au protocole dit ici.
+
+**Le bruit d’abord** : le plus petit effet détectable à 21 manches est de 0,0131 sur le jardin et de 0,0115 sur l’étang, la plus grande demi-largeur de trois séries A/A, sous les 0,025 que le protocole permet ; les manches restent 21.
+
+| Version    | Jardin, / n0 (95 %)   | Jardin, ms | Étang, / n0 (95 %)    | Étang, ms | Octets, jardin / étang |
+| ---------- | --------------------- | ---------: | --------------------- | --------: | ---------------------- |
+| n0         | 1,000                 |      900,4 | 1,000                 |     47,05 | 6 166 / 14 652         |
+| n0 again   | 0,998 (0,991 à 1,004) |      898,4 | 0,986 (0,975 à 1,015) |     46,16 | les mêmes              |
+| n1         | 0,993 (0,983 à 0,998) |      895,4 | 0,958 (0,932 à 0,983) |     44,72 | 6 595 / 16 002         |
+| n2         | 1,009 (1,002 à 1,012) |      907,5 | 0,936 (0,928 à 0,976) |     44,32 | 6 997 / 16 002         |
+| n3         | 1,002 (0,990 à 1,013) |      897,5 | 0,992 (0,945 à 1,006) |     45,19 | ceux de n0             |
+| plancher   | 1,050 (1,028 à 1,054) |      940,9 | 0,984 (0,954 à 0,998) |     46,35 | 6 526 / 15 503         |
+| TypeScript | 1,091 (1,086 à 1,108) |      986,1 | 1,137 (1,106 à 1,180) |     53,37 | –                      |
+
+Chaque version a donné deux fois le résultat de n0 avant tout chronométrage ; la mémoire est celle de n0 pour chaque version (4 160 Kio et 46 144 Kio) ; le temps processeur sur le temps réel, de 0,99 à 1,03.
+
+### Verdict, selon les critères enregistrés
+
+- **Les planchers bornent le gain, et aucun n’atteint 0,95** : les feuilles écrites à la main rendent le jardin plus lent, 1,050, et l’étang 0,984, son intervalle ne descendant qu’à 0,954. Selon le constat M041, aucune option ne peut passer le critère de vitesse.
+- **n2 sur l’étang**, 0,936, est la seule médiane sous 0,95, et son intervalle atteint 0,976 : non montré (constat M001). Elle est plus rapide que son propre plancher, qui copie les mêmes feuilles ; les deux diffèrent par ce que V8 fait ensuite du module, ce que ces chiffres n’expliquent pas.
+- **Le gain du jardin de la décision 0051 n’est pas retrouvé** : c1 de 0,942 à 0,964 et c2 de 0,925 à 0,941 là-bas, sur un autre Xeon à 2,10 GHz et un Node plus ancien, quand n1 est ici à 0,993 et n2 à 1,009. Les 6 % du constat F230 ne sont pas montrés sur cette machine.
+- Avec les octets et le compilateur lus avant, **aucune option n’est gardée**. Proposition : n0 reste, rien n’aboutit, et les prototypes (`crates/perasc-ir/src/leaves.rs`, `PERAS_PROTO_INLINE`, leurs tests) quittent le compilateur comme la règle le demande une fois que le propriétaire aura décidé, leur code dans git à `a62c941`.

@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0064-bounded-inlining.md](../../fr/decisions/0064-bounded-inlining.md)._
 
-_Status: protocol registered on 2026-12-07, before any prototype and any measure, as the rule of the project asks; prototypes built on 2026-12-07; every module's bytes and the compiler's time read on 2026-12-10, before any time is taken: n1 and n2 fail on bytes (65 and 81 modules larger, finding M038), n3 on the compiler's time (1.252); no speed measured yet. It answers finding F230, with F222 beside it: decision 0051 kept no option on P2 and A3, but measured the garden faster under its bounded options in both its runs, which its criteria did not judge. Asked by the owner on 2026-12-07. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-07, before any prototype and any measure, as the rule of the project asks; prototypes built on 2026-12-07; every module's bytes and the compiler's time read on 2026-12-10, before any time is taken: n1 and n2 fail on bytes (65 and 81 modules larger, finding M038), n3 on the compiler's time (1.252); the garden and the pond timed on 2026-12-10 at `a62c941`, the floors included: neither floor reaches 0.95 (the garden 1.050, the pond 0.984), so no option can meet the criterion of speed either. Proposal: n0 stays, nothing lands, the prototypes removed once the owner decides. It answers finding F230, with F222 beside it: decision 0051 kept no option on P2 and A3, but measured the garden faster under its bounded options in both its runs, which its criteria did not judge. Asked by the owner on 2026-12-07. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -101,3 +101,28 @@ The measure is made by [`scripts/bench-inline.mjs`](../../../scripts/bench-inlin
 - **n1 and n2 fail the criterion on bytes**, whatever their speed: the modules that grow include the kernels, `bench/chars`, `bench/options`, `bench/tests` and `bench/parallel`, which no program of this decision times, so they cannot each be "measured faster" (finding M038). The compiler's size is the same, as the prototype is already in it behind its variable.
 - **n3 fails the compiler's time**: 1.252 of n0, every round over 1.05, as it builds the module once a leaf to weigh it. Its seven smaller modules are of `bench/frame` (canvas, framebuffer methods, plasma's rows and floor, 62 to 120 bytes less each, `byteAt` taken out); the five that change at the same size are P2's and A3's `f2` and `f3` and `plasma-methods`, a stub in place of a body. On the garden and the pond it keeps no leaf, as read on 2026-12-07.
 - **So no option can be kept by the registered criteria**, before any time is taken. The speed measure would still say what a bounded inlining could win, by the floors, and whether an option of another shape is worth registering: n1 or n2 limited to the modules timed faster is not one, as the rule asks a module to grow only where its time is measured faster, and the compiler cannot know which.
+
+### The garden and the pond, timed (2026-12-10)
+
+`node scripts/bench-inline.mjs --aa --only garden,pond`, then `node scripts/bench-inline.mjs --only garden,pond`, at `a62c941`, Intel Xeon at 2.30 GHz, 4 cores, Node 24.22.3, 21 rounds, nothing else running ([AA.md](../../../bench/inline/bounded/AA.md), [RESULTS.md](../../../bench/inline/bounded/RESULTS.md), every round in their JSON). P2, A3, the ledger and the kernels were not timed: once the floors failed, they could change no verdict (finding M041), a departure from the protocol said here.
+
+**The noise first**: the smallest detectable effect at 21 rounds is 0.0131 on the garden and 0.0115 on the pond, the largest half-width of three A/A runs, under the 0.025 the protocol allows; the rounds stay 21.
+
+| Version    | Garden, / n0 (95 %)    | Garden, ms | Pond, / n0 (95 %)      | Pond, ms | Bytes, garden / pond |
+| ---------- | ---------------------- | ---------: | ---------------------- | -------: | -------------------- |
+| n0         | 1.000                  |      900.4 | 1.000                  |    47.05 | 6,166 / 14,652       |
+| n0 again   | 0.998 (0.991 to 1.004) |      898.4 | 0.986 (0.975 to 1.015) |    46.16 | the same             |
+| n1         | 0.993 (0.983 to 0.998) |      895.4 | 0.958 (0.932 to 0.983) |    44.72 | 6,595 / 16,002       |
+| n2         | 1.009 (1.002 to 1.012) |      907.5 | 0.936 (0.928 to 0.976) |    44.32 | 6,997 / 16,002       |
+| n3         | 1.002 (0.990 to 1.013) |      897.5 | 0.992 (0.945 to 1.006) |    45.19 | n0's                 |
+| floor      | 1.050 (1.028 to 1.054) |      940.9 | 0.984 (0.954 to 0.998) |    46.35 | 6,526 / 15,503       |
+| TypeScript | 1.091 (1.086 to 1.108) |      986.1 | 1.137 (1.106 to 1.180) |    53.37 | –                    |
+
+Every version gave n0's result twice before any time was taken; memory is n0's for every version (4,160 KiB and 46,144 KiB); CPU over wall time 0.99 to 1.03.
+
+### Verdict, by the registered criteria
+
+- **The floors bound the gain, and neither reaches 0.95**: the leaves written by hand make the garden slower, 1.050, and the pond 0.984, its interval down to 0.954 only. By finding M041, no option can meet the criterion of speed.
+- **n2 on the pond**, 0.936, is the only median under 0.95, and its interval reaches 0.976: not shown (finding M001). It is faster than its own floor, which copies the same leaves; the two differ in what V8 then does with the module, which these figures do not explain.
+- **The garden's gain of decision 0051 is not met again**: c1 0.942 to 0.964 and c2 0.925 to 0.941 there, on another Xeon at 2.10 GHz and an earlier Node, where n1 is 0.993 and n2 1.009 here. Finding F230's 6 % is not shown on this machine.
+- With the bytes and the compiler read before, **no option is kept**. Proposal: n0 stays, nothing lands, and the prototypes (`crates/perasc-ir/src/leaves.rs`, `PERAS_PROTO_INLINE`, their tests) leave the compiler as the rule asks once the owner decides, their code in git at `a62c941`.
