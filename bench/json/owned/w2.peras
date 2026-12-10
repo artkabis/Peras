@@ -1,0 +1,17 @@
+// W2 of decision 0067 in an owned module, as a user writes JSON today (j0):
+// the module makes the records and gives them back, the loader copies them
+// out by their shape, and the page writes them with `JSON.stringify`.
+struct Record {
+  id: i32,
+  name: String,
+  price: f64,
+  tags: Array<String>,
+}
+
+export fn records(n: i32): Array<Record> {
+  let out: Array<Record> = [];
+  for (let i = 0; i < n; i++) {
+    out.push(Record(i, `item ${i}`, i.toF64() * 0.25, ["a", "b"]));
+  }
+  return out;
+}

@@ -1,0 +1,20 @@
+// P3 of decision 0038 in an owned module with decision 0067's j1w: the
+// module writes the summary as JSON itself, `toJson`. Built with
+// `PERAS_PROTO_JSON_OWNED=j1w` (prototype).
+struct Pair {
+  country: String,
+  category: String,
+  count: i32,
+}
+
+struct Summary {
+  rows: i32,
+  total: f64,
+  pairs: Array<Pair>,
+  countries: Array<String>,
+}
+
+export fn summary(rows: i32): String {
+  const pairs = [Pair("FR", "books", rows / 2), Pair("JP", "games", rows - rows / 2)];
+  return Summary(rows, rows.toF64() * 1.5, pairs, ["FR", "JP"]).toJson();
+}

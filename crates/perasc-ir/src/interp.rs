@@ -84,6 +84,7 @@ pub fn run_with_heap(
                 deep: std::collections::BTreeSet::new(),
                 allocated: 0,
                 maps: std::collections::BTreeMap::new(),
+                json: std::collections::BTreeMap::new(),
                 globals: module
                     .globals
                     .iter()
@@ -115,6 +116,8 @@ const MAX_DEPTH: usize = 5_000;
 /// are never released, and never reported as left on the heap.
 const STATIC: u32 = 0x8000_0000;
 
+mod json;
+
 struct Machine<'a> {
     module: &'a Module,
     fuel: u64,
@@ -127,6 +130,8 @@ struct Machine<'a> {
     /// The entries of each map, in insertion order, by its block: its block's
     /// elements, one per live entry, give its `size`.
     maps: std::collections::BTreeMap<u32, Table>,
+    /// The reads of JSON under way, by their cursor (decision 0067, j1w).
+    json: std::collections::BTreeMap<u32, json::Cursor>,
     /// The module variables, from their initial values (decision 0023).
     globals: Vec<Value>,
     /// How many hold each environment made by [`EnvOp::New`], as the
@@ -1060,7 +1065,8 @@ impl Machine<'_> {
             };
             return Ok(Value::Bool(self.buf_equal(*a, *b)?));
         }
-        if let Some(value) = self.array_runtime(f, operands)? {
+        // The JSON scanner's functions, then the arrays'.
+        if let Some(value) = self.json_runtime(f, operands)? {
             return Ok(value);
         }
         if let Some(value) = self.map_runtime(f, operands)? {

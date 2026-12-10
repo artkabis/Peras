@@ -976,11 +976,52 @@ pub enum RuntimeFn {
     /// `(bytes, column, index)`: the shared value held at this element of a
     /// column of handles, [`Self::SharedUnique`] where it is held.
     SharedUniqueElem,
+    /// `(text, pieces) -> owned`: a cursor on the text, to read JSON (decision 0067, j1w); `pieces` the literal of the messages' pieces.
+    JsonOpen,
+    /// `(cursor, byte) -> bool`: steps over `byte` when it is next, after blanks.
+    JsonEat,
+    /// `(cursor) -> bool`: whether a string is next, noted as the name, not stepped over.
+    JsonName,
+    /// `(cursor)`: steps over the name noted.
+    JsonTake,
+    /// `(cursor) -> bool`: a key and its `:`, noted as the name.
+    JsonKey,
+    /// `(cursor, name) -> bool`: whether the name noted is `name`.
+    JsonKeyIs,
+    /// `(cursor, what)`: the value next is not `what`: the read fails.
+    JsonExpected,
+    /// `(cursor, name)`: the field `name` is missing: the read fails.
+    JsonMissing,
+    /// `(cursor, what) -> f64`: a number.
+    JsonFloat,
+    /// `(cursor, what, code) -> f64`: an integer of the type `code` names (F327).
+    JsonInt,
+    /// `(cursor, what) -> bool`: `true` or `false`.
+    JsonBool,
+    /// `(cursor) -> bool`: steps over `null` when it is next.
+    JsonNull,
+    /// `(cursor, what) -> owned`: a string, its escapes read.
+    JsonStr,
+    /// `(cursor)`: steps over a value the type does not name.
+    JsonSkip,
+    /// `(cursor) -> bool`: whether the read failed.
+    JsonFailed,
+    /// `(cursor, name)`: `name` put before the path of the failure.
+    JsonPathKey,
+    /// `(cursor, i: i32)`: `[i]` put before the path of the failure.
+    JsonPathIndex,
+    /// `(cursor)`: nothing but blanks is left.
+    JsonEnd,
+    /// `(cursor) -> owned`: the error of a read that failed.
+    JsonError,
+    /// `(out, s)`: appends `s` to `out` in quotes, escaped as
+    /// `JSON.stringify` escapes it (decision 0067, `toJson`).
+    JsonQuote,
 }
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 62] = [
+    pub const ALL: [Self; 82] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1043,6 +1084,26 @@ impl RuntimeFn {
         Self::SharedUnique,
         Self::SharedUniqueSlot,
         Self::SharedUniqueElem,
+        Self::JsonOpen,
+        Self::JsonEat,
+        Self::JsonName,
+        Self::JsonTake,
+        Self::JsonKey,
+        Self::JsonKeyIs,
+        Self::JsonExpected,
+        Self::JsonMissing,
+        Self::JsonFloat,
+        Self::JsonInt,
+        Self::JsonBool,
+        Self::JsonNull,
+        Self::JsonStr,
+        Self::JsonSkip,
+        Self::JsonFailed,
+        Self::JsonPathKey,
+        Self::JsonPathIndex,
+        Self::JsonEnd,
+        Self::JsonError,
+        Self::JsonQuote,
     ];
 
     /// Its name, in the runtime's exports and in the text form.
@@ -1111,6 +1172,26 @@ impl RuntimeFn {
             Self::SharedUnique => "shared_unique",
             Self::SharedUniqueSlot => "shared_unique_slot",
             Self::SharedUniqueElem => "shared_unique_elem",
+            Self::JsonOpen => "json_open",
+            Self::JsonEat => "json_eat",
+            Self::JsonName => "json_name",
+            Self::JsonTake => "json_take",
+            Self::JsonKey => "json_key",
+            Self::JsonKeyIs => "json_key_is",
+            Self::JsonExpected => "json_expected",
+            Self::JsonMissing => "json_missing",
+            Self::JsonFloat => "json_float",
+            Self::JsonInt => "json_int",
+            Self::JsonBool => "json_bool",
+            Self::JsonNull => "json_null",
+            Self::JsonStr => "json_str",
+            Self::JsonSkip => "json_skip",
+            Self::JsonFailed => "json_failed",
+            Self::JsonPathKey => "json_path_key",
+            Self::JsonPathIndex => "json_path_index",
+            Self::JsonEnd => "json_end",
+            Self::JsonError => "json_error",
+            Self::JsonQuote => "json_quote",
         }
     }
 
@@ -1148,7 +1229,16 @@ impl RuntimeFn {
             | Self::MapFindS
             | Self::MapDeleteS
             | Self::MapPutSLent
-            | Self::ArrPermute => &[Ty::Borrowed],
+            | Self::ArrPermute
+            | Self::JsonOpen
+            | Self::JsonKeyIs
+            | Self::JsonExpected
+            | Self::JsonMissing
+            | Self::JsonFloat
+            | Self::JsonBool
+            | Self::JsonStr
+            | Self::JsonPathKey
+            | Self::JsonQuote => &[Ty::Borrowed],
             Self::Slice
             | Self::ArrSlice
             | Self::ArrSortIndex
@@ -1168,7 +1258,15 @@ impl RuntimeFn {
             | Self::FmtInt
             | Self::FmtBool
             | Self::ParseInt
-            | Self::MapClear => &[],
+            | Self::MapClear
+            | Self::JsonName
+            | Self::JsonTake
+            | Self::JsonKey
+            | Self::JsonNull
+            | Self::JsonSkip
+            | Self::JsonFailed
+            | Self::JsonEnd
+            | Self::JsonError => &[],
             Self::Repeat
             | Self::ArrSort
             | Self::IsInt
@@ -1176,7 +1274,9 @@ impl RuntimeFn {
             | Self::MapNew
             | Self::MapNext
             | Self::MapKeyI
-            | Self::MapKeyS => &[Ty::I32],
+            | Self::MapKeyS
+            | Self::JsonEat
+            | Self::JsonPathIndex => &[Ty::I32],
             Self::Replace | Self::ReplaceAll => &[Ty::Borrowed, Ty::Borrowed],
             Self::MapFindI
             | Self::MapDeleteI
@@ -1191,6 +1291,7 @@ impl RuntimeFn {
             Self::MapStore => &[Ty::I32, Ty::I32, Ty::I64],
             Self::MapStoreF => &[Ty::I32, Ty::I32, Ty::F64],
             Self::MapStoreH => &[Ty::I32, Ty::I32, Ty::Owned],
+            Self::JsonInt => &[Ty::Borrowed, Ty::I32],
         }
     }
 
@@ -1218,10 +1319,21 @@ impl RuntimeFn {
             | Self::IsInt
             | Self::MapDeleteI
             | Self::MapDeleteS
-            | Self::BufEqual => Ty::Bool,
+            | Self::BufEqual
+            | Self::JsonEat
+            | Self::JsonName
+            | Self::JsonKey
+            | Self::JsonKeyIs
+            | Self::JsonBool
+            | Self::JsonNull
+            | Self::JsonFailed => Ty::Bool,
             Self::ParseInt | Self::MapValue | Self::MapKeyI => Ty::I64,
             Self::MapKeyS | Self::MapValueH => Ty::Borrowed,
-            Self::MapValueF | Self::ParseFloat | Self::FloatRem => Ty::F64,
+            Self::MapValueF
+            | Self::ParseFloat
+            | Self::FloatRem
+            | Self::JsonFloat
+            | Self::JsonInt => Ty::F64,
             Self::ArrReverse
             | Self::ArrSort
             | Self::ArrPermute
@@ -1233,7 +1345,15 @@ impl RuntimeFn {
             | Self::FmtIntAppend
             | Self::FmtUintAppend
             | Self::SharedUniqueSlot
-            | Self::SharedUniqueElem => Ty::Void,
+            | Self::SharedUniqueElem
+            | Self::JsonTake
+            | Self::JsonExpected
+            | Self::JsonMissing
+            | Self::JsonSkip
+            | Self::JsonPathKey
+            | Self::JsonPathIndex
+            | Self::JsonEnd
+            | Self::JsonQuote => Ty::Void,
             _ => Ty::Owned,
         }
     }

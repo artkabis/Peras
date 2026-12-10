@@ -550,6 +550,9 @@ impl Lowering<'_> {
                 self.shared_new(state, id, value, mode)
             }
             AstExpr::Field { base, name } => {
+                if let Some(values) = self.json_call(state, id, base, args, mode) {
+                    return values;
+                }
                 let method = self.ast.name(name.symbol);
                 if let Some(values) = self.map_new(state, id, base, method, mode) {
                     return values;

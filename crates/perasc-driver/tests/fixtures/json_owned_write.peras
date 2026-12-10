@@ -1,0 +1,184 @@
+// The cases of decision 0067's prototype j1w for `toJson`, each with what
+// the managed module's j1 writes for it.
+enum Mode {
+  Light,
+  Dark,
+}
+
+struct Record {
+  id: i32,
+  name: String,
+  price: f64,
+  tags: Array<String>,
+  note: Option<String>,
+  mode: Mode,
+  ok: bool,
+}
+
+struct Records {
+  items: Array<Record>,
+}
+
+fn total(text: String): String {
+  match (Records.fromJson(text)) {
+    Ok(r) => {
+      let sum = 0.0;
+      let s = "";
+      for (const item of r.items) {
+        sum += item.price;
+        s += item.name + ":" + item.tags.length.toString() + ",";
+        match (item.note) {
+          Some(n) => {
+            s += n;
+          }
+          None => {
+            s += "-";
+          }
+        }
+        match (item.mode) {
+          Mode.Light => {
+            s += "L";
+          }
+          Mode.Dark => {
+            s += "D";
+          }
+        }
+      }
+      return sum.toString() + " " + s;
+    }
+    Err(e) => {
+      return "ERR " + e.copy();
+    }
+  }
+}
+
+fn back(text: String): String {
+  match (Records.fromJson(text)) {
+    Ok(r) => {
+      return r.toJson();
+    }
+    Err(e) => {
+      return "ERR " + e.copy();
+    }
+  }
+}
+
+struct Odd {
+  a: u8,
+  b: u32,
+  c: i64,
+  d: f32,
+  e: f64,
+  f: String,
+  g: Array<Array<i16>>,
+  h: Option<Array<bool>>,
+  i: Array<Mode>,
+}
+
+fn odd(k: i32): String {
+  let s = "q\"\\/\n\r\t\u{1}\u{1f}é😀";
+  let x = 0.0;
+  let e = x / x;
+  if (k == 1) {
+    e = 1.0 / x;
+  }
+  if (k == 2) {
+    e = 0.0 - x;
+  }
+  if (k == 3) {
+    e = 0.1 + 0.2;
+  }
+  const o = Odd(
+    255,
+    4000000000,
+    9007199254740993,
+    0.1,
+    e,
+    s,
+    [[1, -2], [], [3]],
+    Some([true, false]),
+    [Mode.Dark, Mode.Light],
+  );
+  return o.toJson();
+}
+
+fn got(n: i32): String {
+  if (n == 0) {
+    return back(
+      "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1.5,\"tags\":[\"a\",\"b\"],\"mode\":\"Dark\",\"ok\":true},{\"id\":2,\"name\":\"y\\u0001\\\\\",\"price\":1.5,\"tags\":[\"a\",\"b\"],\"mode\":\"Dark\",\"ok\":true,\"note\":\"n\\\"q\"}]}",
+    );
+  }
+  if (n == 1) {
+    return back("{\"items\":[]}");
+  }
+  if (n == 2) {
+    return back(
+      "{\"items\":[{\"id\":-7,\"name\":\"\",\"price\":1e21,\"tags\":[],\"mode\":\"Light\",\"ok\":false,\"note\":null}]}",
+    );
+  }
+  if (n == 3) {
+    return back(
+      "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":-0,\"tags\":[\"é😀\"],\"mode\":\"Light\",\"ok\":true}]}",
+    );
+  }
+  if (n == 4) {
+    return back(
+      "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":0.000001234,\"tags\":[],\"mode\":\"Light\",\"ok\":true}]}",
+    );
+  }
+  if (n == 5) {
+    return odd(0);
+  }
+  if (n == 6) {
+    return odd(1);
+  }
+  if (n == 7) {
+    return odd(2);
+  }
+  if (n == 8) {
+    return odd(3);
+  }
+  return "";
+}
+
+fn want(n: i32): String {
+  if (n == 0) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":1.5,\"tags\":[\"a\",\"b\"],\"note\":null,\"mode\":\"Dark\",\"ok\":true},{\"id\":2,\"name\":\"y\\u0001\\\\\",\"price\":1.5,\"tags\":[\"a\",\"b\"],\"note\":\"n\\\"q\",\"mode\":\"Dark\",\"ok\":true}]}";
+  }
+  if (n == 1) {
+    return "{\"items\":[]}";
+  }
+  if (n == 2) {
+    return "{\"items\":[{\"id\":-7,\"name\":\"\",\"price\":1e+21,\"tags\":[],\"note\":null,\"mode\":\"Light\",\"ok\":false}]}";
+  }
+  if (n == 3) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":0,\"tags\":[\"é😀\"],\"note\":null,\"mode\":\"Light\",\"ok\":true}]}";
+  }
+  if (n == 4) {
+    return "{\"items\":[{\"id\":1,\"name\":\"x\",\"price\":0.000001234,\"tags\":[],\"note\":null,\"mode\":\"Light\",\"ok\":true}]}";
+  }
+  if (n == 5) {
+    return "{\"a\":255,\"b\":4000000000,\"c\":9007199254740992,\"d\":0.10000000149011612,\"e\":null,\"f\":\"q\\\"\\\\/\\n\\r\\t\\u0001\\u001fé😀\",\"g\":[[1,-2],[],[3]],\"h\":[true,false],\"i\":[\"Dark\",\"Light\"]}";
+  }
+  if (n == 6) {
+    return "{\"a\":255,\"b\":4000000000,\"c\":9007199254740992,\"d\":0.10000000149011612,\"e\":null,\"f\":\"q\\\"\\\\/\\n\\r\\t\\u0001\\u001fé😀\",\"g\":[[1,-2],[],[3]],\"h\":[true,false],\"i\":[\"Dark\",\"Light\"]}";
+  }
+  if (n == 7) {
+    return "{\"a\":255,\"b\":4000000000,\"c\":9007199254740992,\"d\":0.10000000149011612,\"e\":0,\"f\":\"q\\\"\\\\/\\n\\r\\t\\u0001\\u001fé😀\",\"g\":[[1,-2],[],[3]],\"h\":[true,false],\"i\":[\"Dark\",\"Light\"]}";
+  }
+  if (n == 8) {
+    return "{\"a\":255,\"b\":4000000000,\"c\":9007199254740992,\"d\":0.10000000149011612,\"e\":0.30000000000000004,\"f\":\"q\\\"\\\\/\\n\\r\\t\\u0001\\u001fé😀\",\"g\":[[1,-2],[],[3]],\"h\":[true,false],\"i\":[\"Dark\",\"Light\"]}";
+  }
+  return "";
+}
+
+export fn check(n: i32): i32 {
+  if (got(n) == want(n)) {
+    return 1;
+  }
+  return 0;
+}
+
+export fn count(n: i32): i32 {
+  return 9 + n - n;
+}
