@@ -26,7 +26,11 @@
 //        --out DIR writes under bench/strings/DIR (crossing by default),
 //        --decision the decision its pages link to (0065 by default).
 //        Decision 0066's X6 (x6-shout-<bytes>-<text>, x6-joined-…) is among
-//        the workloads; --only x6 takes every one of them.
+//        the workloads; --only x6 takes every one of them, and any name the
+//        programs whose name it begins (x5-joined). Under --decision 0068,
+//        the floors d1 and d2 (scripts/decode-floors.mjs): s3b's glue, a
+//        short ASCII string given back made without TextDecoder; their
+//        edges, and strings of 63 to 65 bytes, give s3b's results.
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
@@ -38,6 +42,7 @@ import { TextEncoder } from "node:util";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import ts from "typescript";
+import { decodeFloor } from "./decode-floors.mjs";
 import { bootstrapMedian, median, ratios } from "./stats.mjs";
 import { needs, runProgram, shortest, workloads as makeWorkloads } from "./strings-runner.mjs";
 
@@ -73,8 +78,9 @@ const decision = arg("--decision", "0065");
 const decisionDoc = {
   "0065": "0065-strings-across-the-wall.md",
   "0066": "0066-strings-read-in-place.md",
+  "0068": "0068-short-strings-given-back.md",
 }[decision];
-if (decisionDoc === undefined) throw new Error(`--decision: 0065 or 0066`);
+if (decisionDoc === undefined) throw new Error(`--decision: 0065, 0066 or 0068`);
 // The glue the compiler writes, s3b since decision 0065 landed; its
 // options measured and not chosen left the compiler, their figures kept in
 // the decision and in bench/strings/crossing.
@@ -220,6 +226,29 @@ const reference = /** @type {unknown[]} */ (referenceJson);
   }
 }
 console.log("decision 0065, step 1: the glue keeps every edge.");
+// Decision 0068: d1 and d2 keep every edge, and give s3b's strings of 63, 64
+// and 65 bytes, ASCII and accented, on both sides of their bound.
+if (decision === "0068") {
+  const ref = /** @type {Edges} */ (await load(build("bench/strings/edges.peras", "d0-edges").js));
+  const around = [63, 64, 65].flatMap((n) => ["x".repeat(n), `${"x".repeat(n - 2)}é`]);
+  const of = (/** @type {Edges} */ m) => around.map((t) => [m.same(t), m.echo(t)]);
+  const want = JSON.stringify(of(ref));
+  for (const way of /** @type {const} */ (["d1", "d2"])) {
+    const b = build("bench/strings/edges.peras", `${way}-edges`);
+    writeFileSync(b.js, decodeFloor(readFileSync(b.js, "utf8"), way));
+    const m = /** @type {Edges} */ (await load(b.js));
+    const r = edges(m);
+    const same = JSON.stringify(r.results) === JSON.stringify(reference);
+    const bound = JSON.stringify(of(m)) === want;
+    console.log(
+      `${way}: ${same ? "s0's results" : "results NOT s0's"}, ${bound ? "s3b's strings around the bound" : "strings around the bound NOT s3b's"}, ${String(r.left)} block(s) left`,
+    );
+    if (!same || !bound || r.left !== 0) {
+      console.error(`decision 0068: ${way} does not keep every edge`);
+      process.exit(1);
+    }
+  }
+}
 
 // Step 2: the workloads (scripts/strings-runner.mjs, the same in Node and in
 // Chromium).
@@ -244,7 +273,16 @@ function transpile() {
 const everyVersion = (
   aa
     ? [REF, `${REF} again`]
-    : [REF, `${REF} again`, "s4 floor", "h2 floor", "h3 floor", "h2c floor", "typescript"]
+    : [
+        REF,
+        `${REF} again`,
+        "s4 floor",
+        "h2 floor",
+        "h3 floor",
+        "h2c floor",
+        ...(decision === "0068" ? ["d1 floor", "d2 floor"] : []),
+        "typescript",
+      ]
 ).filter((k) => kept.length === 0 || k === REF || kept.includes(k));
 
 // Decision 0066's bound B, in UTF-16 units, read on the profile of X6.
@@ -455,6 +493,23 @@ for (const k of everyVersion) {
     versions[k] = { modules: [], heap: null, size: f.size };
     continue;
   }
+  if (k === "d1 floor" || k === "d2 floor") {
+    const b = build("bench/strings/workloads.peras", k.replace(" ", "-"));
+    const glue = readFileSync(b.js, "utf8");
+    const rewritten = decodeFloor(glue, k === "d1 floor" ? "d1" : "d2");
+    writeFileSync(b.js, rewritten);
+    files[k] = b.js;
+    versions[k] = {
+      modules: [],
+      heap: null,
+      size: {
+        ...b.size,
+        glue: b.size.glue + rewritten.length - glue.length,
+        glueGzip: b.size.glueGzip + gzipSync(rewritten).length - gzipSync(glue).length,
+      },
+    };
+    continue;
+  }
   // The reference "again" is it built a second time, in a folder of its own.
   const b = build("bench/strings/workloads.peras", k.replace(" ", "-"));
   files[k] = b.js;
@@ -613,7 +668,7 @@ const md = [
   "",
 ];
 const chosen = Object.keys(workloads).filter(
-  (p) => only.length === 0 || only.includes(p) || (only.includes("x6") && p.startsWith("x6-")),
+  (p) => only.length === 0 || only.some((o) => p === o || p.startsWith(`${o}-`)),
 );
 let mismatch = false;
 for (const name of chosen) {

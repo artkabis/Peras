@@ -5,7 +5,8 @@
 ;; unchanged; the string given back is made here, through
 ;; `fromCharCodeArray` from an array of units kept between calls
 ;; (`describe`), or read by j1w's glue (`describeIn`, which gives the
-;; handle). A unit over 0x7F sends the call to j1w's glue (`slow`): the
+;; handle). `describeOut`, decision 0068's d3: the text copied by j1w's glue
+;; as today, its handle given, the result made here. A unit over 0x7F sends the call to j1w's glue (`slow`): the
 ;; floor is ASCII's, as W3's text is. Its least cost: no glue around the
 ;; call, no check a compiler would add.
 ;; Assembled by `cargo run --release -p perasc-runtime --example wat2wasm`,
@@ -50,11 +51,20 @@
     (global.get $area))
 
   (func (export "describe") (param $s externref) (result externref)
-    (local $h i32) (local $r i32) (local $m i32) (local $data i32) (local $j i32)
-    (local $b i32) (local $a (ref null $chars)) (local $text externref)
+    (local $h i32)
     (local.set $h (call $copy (local.get $s)))
     (if (i32.eqz (local.get $h)) (then (return (call $slow (local.get $s)))))
-    (local.set $r (call $describe (local.get $h)))
+    (call $made (call $describe (local.get $h)) (local.get $s)))
+
+  ;; Decision 0068's d3: the text's handle from j1w's glue, the result made here.
+  (func (export "describeOut") (param $h i32) (param $s externref) (result externref)
+    (call $made (call $describe (local.get $h)) (local.get $s)))
+
+  ;; The string of the result `r`, made here and `r` released; j1w's glue
+  ;; for `s` when a byte is over 0x7F.
+  (func $made (param $r i32) (param $s externref) (result externref)
+    (local $m i32) (local $data i32) (local $j i32)
+    (local $b i32) (local $a (ref null $chars)) (local $text externref)
     (local.set $m (i32.load (local.get $r)))
     (local.set $data (i32.load offset=8 (local.get $r)))
     (local.set $a (global.get $out))

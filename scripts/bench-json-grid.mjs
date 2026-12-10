@@ -32,6 +32,8 @@
 //        --floor: I024's floor on W3 (decision 0067), h2c-floor.wat over
 //        j1w's P1, and its half, written apart in RESULTS-floor[-…].md; it
 //        needs the `wasm:js-string` builtins (Chromium, Node 24).
+//        --decode: decision 0068's floors on W3 (j1w d1, j1w d2, h2c-floor
+//        out), written apart in RESULTS-decode[-…].md.
 // Writes bench/json/grid/RESULTS[-chromium].md and results[-chromium].json.
 import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
@@ -42,6 +44,7 @@ import { extname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
+import { decodeFloor } from "./decode-floors.mjs";
 import { adapt, describeRef, workloads } from "./json-runner.mjs";
 import { bootstrapMedian, median, ratios } from "./stats.mjs";
 import { runProgram } from "./strings-runner.mjs";
@@ -64,6 +67,7 @@ const option = (flag) => {
 const before = option("--before");
 const only = option("--only");
 const floor = args.includes("--floor");
+const decode = args.includes("--decode");
 const browserAt = args.indexOf("--browser");
 const browser = browserAt >= 0 ? (args[browserAt + 1] ?? "") : null;
 if (browser !== null && browser !== "chromium") throw new Error("--browser: chromium only");
@@ -180,8 +184,33 @@ for (const p of programs) {
 // --floor: I024's floor on W3 (decision 0067), the copy made by the module
 // over j1w's own P1, whose compiled `describe` it calls; `h2c-floor in`
 // leaves the result to j1w's glue. Each other program is j1w's.
-const floors = floor ? ["h2c-floor", "h2c-floor in"] : [];
-if (floor) {
+// --decode: decision 0068's floors on W3, j1w's P1 with its way back
+// rewritten (d1, d2, scripts/decode-floors.mjs), and d3, the result made by
+// the module (`h2c-floor out`), the text copied by j1w's glue as today.
+const floors = [
+  ...(floor ? ["h2c-floor", "h2c-floor in"] : []),
+  ...(decode ? ["j1w d1", "j1w d2", "h2c-floor out"] : []),
+];
+if (decode)
+  for (const way of /** @type {const} */ (["d1", "d2"])) {
+    const j1wP1 = /** @type {Built} */ (/** @type {Record<string, Built>} */ (built.j1w).p1);
+    const dir = join(work, `j1w-${way}`);
+    mkdirSync(dir, { recursive: true });
+    copyFileSync(join(work, "j1w", "p1-j1w.wasm"), join(dir, "p1-j1w.wasm"));
+    const source = readFileSync(j1wP1.file, "utf8");
+    const glue = decodeFloor(source, way);
+    const file = join(dir, "p1-j1w.open.mjs");
+    writeFileSync(file, glue);
+    built[`j1w ${way}`] = {
+      .../** @type {Record<string, Built>} */ (built.j1w),
+      p1: {
+        file,
+        raw: j1wP1.raw + Buffer.byteLength(glue) - Buffer.byteLength(source),
+        gzip: j1wP1.gzip + gzipSync(glue).length - gzipSync(source).length,
+      },
+    };
+  }
+if (floor || decode) {
   const wasmFloor = join(work, "h2c-floor.wasm");
   run("cargo", [
     "run",
@@ -201,8 +230,18 @@ if (floor) {
   const head = "export const describe = (text) => {";
   if (!source.includes(head)) throw new Error("--floor: no describe in j1w's glue");
   const calls = {
-    "h2c-floor": "$floor.exports.describe",
-    "h2c-floor in": "(text) => $takeStr($floor.exports.describeIn(text))",
+    ...(floor
+      ? {
+          "h2c-floor": "$floor.exports.describe",
+          "h2c-floor in": "(text) => $takeStr($floor.exports.describeIn(text))",
+        }
+      : {}),
+    ...(decode
+      ? {
+          "h2c-floor out":
+            "(text) => { const $a0 = $lendStr(text, 0); try { return $floor.exports.describeOut($a0, text); } finally { $endStr(0, $a0); } }",
+        }
+      : {}),
   };
   for (const [v, call] of Object.entries(calls)) {
     const dir = join(work, v.replace(" ", "-"));
@@ -610,7 +649,8 @@ console.log(lines.join("\n"));
 
 if (!check && !preview) {
   mkdirSync(out, { recursive: true });
-  const tag = `${before === null ? "" : "-before"}${floor ? `-floor${browser === null ? `-node${process.versions.node.split(".")[0] ?? ""}` : ""}` : ""}${browser === null ? "" : `-${browser}`}`;
+  const node = browser === null ? `-node${process.versions.node.split(".")[0] ?? ""}` : "";
+  const tag = `${before === null ? "" : "-before"}${floor ? `-floor${node}` : ""}${decode ? `-decode${node}` : ""}${browser === null ? "" : `-${browser}`}`;
   const p4 = /** @type {Record<string, Record<string, string>>} */ (correctness.p4);
   const p4Lines = [
     "### P4, what each version tells the program",
