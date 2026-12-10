@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0069-values-lent-from-a-map.md](../../fr/decisions/0069-values-lent-from-a-map.md)._
 
-_Status: protocol registered on 2026-12-10, before any floor, prototype or measure, as the rule of the project asks; the floors measured on 2026-12-10 at `e63f828`, each under 0.80 (W3 0.535, W4 0.682, W5 0.465): the options may be built. It answers idea I029 and finding F220, started by the owner on 2026-12-10 ("Oui"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-10, before any floor, prototype or measure, as the rule of the project asks; the floors measured on 2026-12-10 at `e63f828`, each under 0.80 (W3 0.535, W4 0.682, W5 0.465): the options may be built. Built as l1a and l2a, a lend only when the fallback is itself lent (a departure the owner chose), and measured on 2026-12-10 at `8389a33`: l2a passes every criterion, l1a's gain is not shown (its A/A control misses 1 on W3le); the rule registered would choose l2a too, 0.425 of l1a's time on W3l, 0.43 of l0's on W3l, W3le and W5 in Node 24, 0.40 in Chromium. Waiting for the owner to land it. It answers idea I029 and finding F220, started by the owner on 2026-12-10 ("Oui"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -111,3 +111,42 @@ The rule that keeps a lend valid is l2's, applied to both: nothing from the read
 Extending the generator found a bug of the compiler under l0, F330, fixed in the same change: a variable moved into a lazy fallback, `m.get(k).unwrapOr(Pair(name, 0))`, was moved on the fallback's path only, and the verifier refused the module.
 
 `bench-lend.mjs` builds l1a and l2a under `--options`, and under `--check` too, so the CI checks the options' results on every program.
+
+### The options, measured (2026-12-10)
+
+`node scripts/bench-lend.mjs --aa --only w3l,w3le --tag lit`, then `--options --tag options`, then both again with `--browser chromium` on W3l and W3le, at `8389a33`, Intel Xeon at 2.10 GHz, 4 cores, Node 24.22.3 and Chromium 158.0.8127.36, 21 rounds, nothing else running ([AA-lit.md](../../../bench/lend/AA-lit.md), [RESULTS-options.md](../../../bench/lend/RESULTS-options.md), [AA-lit-chromium.md](../../../bench/lend/AA-lit-chromium.md), [RESULTS-options-chromium.md](../../../bench/lend/RESULTS-options-chromium.md), every round in their JSON). Before any time: the differential test passed at 2,000 seeds under l0, l1a and l2a, its three tests each (1,394 to 1,540 s); every version gave l0's result twice at 1,000 and 1,000,000 in each engine.
+
+**A departure, a run kept with its flaw**: the first run of the Node part was made in Node 22.23.5, the background shell having not been given the newest Node; the protocol names Node 24. It is kept as it was ([RESULTS-options-node22.md](../../../bench/lend/RESULTS-options-node22.md), [AA-lit-node22.md](../../../bench/lend/AA-lit-node22.md)) and the part run again in Node 24, which the verdict reads. It said the same: W3l under l2a 0.560, W3le under l1a 0.550, W5 under l2a 0.643, every module unchanged within its noise.
+
+**The noise first**: the smallest detectable effect at 21 rounds is 0.018 on W3l and 0.016 on W3le in Node, 0.016 and 0.020 in Chromium; W3, W3e, W4 and W5 keep the floors' 0.024, 0.024, 0.020 and 0.014. The rounds stay 21.
+
+In Node 24, each version against l0, median (95 % interval):
+
+| Program | l0, ms | l0 again               | l1a                        | l2a                        | Floor                  | Bytes, l0 / l1a / l2a |
+| ------- | -----: | ---------------------- | -------------------------- | -------------------------- | ---------------------- | --------------------- |
+| W3      |  50.28 | 1.000 (0.991 to 1.021) | 0.996 (0.979 to 1.010)     | 0.997 (0.982 to 1.014)     | 0.550 (0.529 to 0.554) | 6,257 / same / same   |
+| W3e     |  50.81 | 0.982 (0.957 to 0.997) | 0.984 (0.961 to 1.014)     | 1.000 (0.986 to 1.013)     | 0.529 (0.518 to 0.538) | 6,251 / same / same   |
+| W3l     |  50.11 | 1.001 (0.997 to 1.040) | 1.004 (0.988 to 1.013)     | **0.426** (0.414 to 0.437) | 0.454 (0.448 to 0.458) | 6,168 / 6,168 / 6,147 |
+| W3le    |  49.49 | 1.018 (1.014 to 1.029) | **0.429** (0.419 to 0.435) | **0.428** (0.419 to 0.434) | 0.460 (0.455 to 0.466) | 6,162 / 6,147 / 6,147 |
+| W4      |  72.41 | 0.997 (0.972 to 1.017) | 0.993 (0.956 to 1.014)     | 0.979 (0.962 to 0.996)     | 0.699 (0.686 to 0.709) | 6,769 / same / same   |
+| W5      |  43.11 | 0.992 (0.984 to 1.008) | 1.007 (0.986 to 1.013)     | **0.432** (0.425 to 0.451) | 0.460 (0.445 to 0.469) | 6,316 / 6,316 / 6,289 |
+
+In Chromium: W3l, l1a 0.989 (0.978 to 0.999), l2a **0.399** (0.387 to 0.405), floor 0.418; W3le, l1a **0.413** (0.399 to 0.417), l2a **0.400** (0.391 to 0.412), floor 0.427; l0 against itself 0.978 and 1.007.
+
+Memory is l0's under every option (64 or 128 KiB); CPU over wall time 1.00 in Node (not read in Chromium).
+
+`node scripts/check-regression.mjs 2ea0402 PERAS_PROTO_LEND=l1a`: 387 modules compared, none larger, 2 smaller (W3le, 62 bytes under each allocator); compiler time 1.009 (0.951 to 1.068); `PERAS_PROTO_LEND=l2a`: none larger, 6 smaller (W3l, W3le and W5, 62 to 74 bytes); time 0.984 (0.877 to 1.050). The compiler is 16,776 bytes larger, both options and F330's fix in it. The dashboard and the ledger, guarded, are identical modules under both, which the protocol counts at 1.000.
+
+**Against the criteria**:
+
+- the same results everywhere, the differential test passing and failing when broken (l2a's rule, seed 8; l1a's read, seed 6), nothing left alive under the debug allocator: both options;
+- W3l or W3le at most 0.80 of l0, the whole interval under it, the A/A control's interval containing 1: **l2a on W3l in Node 24** (0.426, its control 1.001, 0.997 to 1.040). On W3le the control misses 1, 1.018 (1.014 to 1.029) in Node and 1.007 (1.001 to 1.025) in Chromium, and on W3l in Chromium, 0.978 (0.955 to 0.985): there the gain, 0.40 to 0.43, is far beyond the control's drift, but the line asks the control to contain 1, so W3le shows nothing by the letter (finding M001). **l1a, whose only program is W3le, has its gain not shown**; l2a's is shown by W3l;
+- every other program at most 1.02, the upper end included: both; a program an option does not reach is an identical module, and its intervals are the A/A's (W3e under l1a reaches 1.014, its A/A 0.997);
+- no module larger, those smaller timed faster with their interval under 1: both;
+- memory: identical; the compiler: 1.009 and 0.984.
+
+**l2a passes every criterion; l1a passes all but the gain, not shown by the letter.** The rule registered to choose between two options kept gives the same answer: l1a, unless l2a takes at most 0.90 of l1a's time on the registered program, its interval under it. On W3l, l2a takes **0.425 of l1a's time (0.423 to 0.430)**, round by round, and 0.400 in Chromium; on W5, 0.429; on W3le, where both lend, 1.006 (0.997 to 1.013). **l2a is the option the measure chooses.**
+
+What it gives a user: a value read from a map with a literal, a variable or a structure of them as its fallback, `const p = products.get(id).unwrapOr(Product("none", 0))`, costs what the index and the array written by hand cost, 0.43 to 0.46 of the copy's time in Node 24, without a line changed; the floor's 6 lines and its second structure kept in step are no longer needed for it. A fallback the program makes, a template or a copy, keeps the copy: W3 and W4 gain nothing, and finding F220 stays open for them.
+
+The decision lands when the owner says so: l2a made the compiler's behaviour, the variable and l1a's separate path removed, `check-regression` run again without an option.

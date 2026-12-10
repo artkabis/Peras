@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0069-values-lent-from-a-map.md](../../en/decisions/0069-values-lent-from-a-map.md)._
 
-_Statut : protocole enregistré le 2026-12-10, avant tout plancher, prototype ou mesure, comme la règle du projet le demande ; les planchers mesurés le 2026-12-10 à `e63f828`, chacun sous 0,80 (W3 0,535, W4 0,682, W5 0,465) : les options peuvent être construites. Elle répond à l’idée I029 et au constat F220, lancée par le propriétaire le 2026-12-10 (« Oui »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
+_Statut : protocole enregistré le 2026-12-10, avant tout plancher, prototype ou mesure, comme la règle du projet le demande ; les planchers mesurés le 2026-12-10 à `e63f828`, chacun sous 0,80 (W3 0,535, W4 0,682, W5 0,465) : les options peuvent être construites. Construites en l1a et l2a, un prêt seulement quand le repli est lui-même prêté (un écart choisi par le propriétaire), et mesurées le 2026-12-10 à `8389a33` : l2a passe chaque critère, le gain de l1a n’est pas montré (son contrôle A/A manque 1 sur W3le) ; la règle enregistrée choisirait aussi l2a, 0,425 du temps de l1a sur W3l, 0,43 de celui de l0 sur W3l, W3le et W5 sous Node 24, 0,40 dans Chromium. En attente du propriétaire pour atterrir. Elle répond à l’idée I029 et au constat F220, lancée par le propriétaire le 2026-12-10 (« Oui »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
 
 ## Contexte
 
@@ -111,3 +111,42 @@ La règle qui garde un prêt valide est celle de l2, appliquée aux deux : rien,
 Étendre le générateur a trouvé un bogue du compilateur sous l0, F330, corrigé dans le même changement : une variable déplacée dans un repli paresseux, `m.get(k).unwrapOr(Pair(name, 0))`, n’était déplacée que sur le chemin du repli, et le vérificateur refusait le module.
 
 `bench-lend.mjs` construit l1a et l2a sous `--options`, et sous `--check` aussi, si bien que la CI vérifie les résultats des options sur chaque programme.
+
+### Les options, mesurées (2026-12-10)
+
+`node scripts/bench-lend.mjs --aa --only w3l,w3le --tag lit`, puis `--options --tag options`, puis les deux de nouveau avec `--browser chromium` sur W3l et W3le, à `8389a33`, Intel Xeon à 2,10 GHz, 4 cœurs, Node 24.22.3 et Chromium 158.0.8127.36, 21 tours, rien d’autre en cours ([AA-lit.md](../../../bench/lend/AA-lit.md), [RESULTS-options.md](../../../bench/lend/RESULTS-options.md), [AA-lit-chromium.md](../../../bench/lend/AA-lit-chromium.md), [RESULTS-options-chromium.md](../../../bench/lend/RESULTS-options-chromium.md), chaque tour dans leur JSON). Avant tout temps : le test différentiel a passé à 2 000 graines sous l0, l1a et l2a, ses trois tests chacun (1 394 à 1 540 s) ; chaque version a donné deux fois le résultat de l0 à 1 000 et 1 000 000 dans chaque moteur.
+
+**Un écart, une série gardée avec son défaut** : la première série de la partie Node a été faite sous Node 22.23.5, le shell d’arrière-plan n’ayant pas reçu le Node le plus récent ; le protocole nomme Node 24. Elle est gardée telle quelle ([RESULTS-options-node22.md](../../../bench/lend/RESULTS-options-node22.md), [AA-lit-node22.md](../../../bench/lend/AA-lit-node22.md)) et la partie refaite sous Node 24, que le verdict lit. Elle disait la même chose : W3l sous l2a 0,560, W3le sous l1a 0,550, W5 sous l2a 0,643, chaque module inchangé dans son bruit.
+
+**Le bruit d’abord** : le plus petit effet détectable à 21 tours est 0,018 sur W3l et 0,016 sur W3le en Node, 0,016 et 0,020 dans Chromium ; W3, W3e, W4 et W5 gardent les 0,024, 0,024, 0,020 et 0,014 des planchers. Les tours restent 21.
+
+Sous Node 24, chaque version contre l0, médiane (intervalle à 95 %) :
+
+| Programme | l0, ms | l0 de nouveau         | l1a                       | l2a                       | Plancher              | Octets, l0 / l1a / l2a |
+| --------- | -----: | --------------------- | ------------------------- | ------------------------- | --------------------- | ---------------------- |
+| W3        |  50,28 | 1,000 (0,991 à 1,021) | 0,996 (0,979 à 1,010)     | 0,997 (0,982 à 1,014)     | 0,550 (0,529 à 0,554) | 6 257 / idem / idem    |
+| W3e       |  50,81 | 0,982 (0,957 à 0,997) | 0,984 (0,961 à 1,014)     | 1,000 (0,986 à 1,013)     | 0,529 (0,518 à 0,538) | 6 251 / idem / idem    |
+| W3l       |  50,11 | 1,001 (0,997 à 1,040) | 1,004 (0,988 à 1,013)     | **0,426** (0,414 à 0,437) | 0,454 (0,448 à 0,458) | 6 168 / 6 168 / 6 147  |
+| W3le      |  49,49 | 1,018 (1,014 à 1,029) | **0,429** (0,419 à 0,435) | **0,428** (0,419 à 0,434) | 0,460 (0,455 à 0,466) | 6 162 / 6 147 / 6 147  |
+| W4        |  72,41 | 0,997 (0,972 à 1,017) | 0,993 (0,956 à 1,014)     | 0,979 (0,962 à 0,996)     | 0,699 (0,686 à 0,709) | 6 769 / idem / idem    |
+| W5        |  43,11 | 0,992 (0,984 à 1,008) | 1,007 (0,986 à 1,013)     | **0,432** (0,425 à 0,451) | 0,460 (0,445 à 0,469) | 6 316 / 6 316 / 6 289  |
+
+Dans Chromium : W3l, l1a 0,989 (0,978 à 0,999), l2a **0,399** (0,387 à 0,405), plancher 0,418 ; W3le, l1a **0,413** (0,399 à 0,417), l2a **0,400** (0,391 à 0,412), plancher 0,427 ; l0 contre lui-même 0,978 et 1,007.
+
+La mémoire est celle de l0 sous chaque option (64 ou 128 Kio) ; le CPU sur le temps réel 1,00 en Node (non lu dans Chromium).
+
+`node scripts/check-regression.mjs 2ea0402 PERAS_PROTO_LEND=l1a` : 387 modules comparés, aucun plus grand, 2 plus petits (W3le, 62 octets sous chaque allocateur) ; temps du compilateur 1,009 (0,951 à 1,068) ; `PERAS_PROTO_LEND=l2a` : aucun plus grand, 6 plus petits (W3l, W3le et W5, 62 à 74 octets) ; temps 0,984 (0,877 à 1,050). Le compilateur grandit de 16 776 octets, les deux options et le correctif de F330 dedans. Le tableau de bord et le registre, gardés, sont des modules identiques sous les deux, que le protocole compte à 1,000.
+
+**Face aux critères** :
+
+- les mêmes résultats partout, le test différentiel qui passe et échoue quand on le casse (la règle de l2a, graine 8 ; la lecture de l1a, graine 6), rien de laissé en vie sous l’allocateur de débogage : les deux options ;
+- W3l ou W3le au plus 0,80 de l0, tout l’intervalle dessous, l’intervalle du contrôle A/A contenant 1 : **l2a sur W3l sous Node 24** (0,426, son contrôle 1,001, 0,997 à 1,040). Sur W3le le contrôle manque 1, 1,018 (1,014 à 1,029) en Node et 1,007 (1,001 à 1,025) dans Chromium, et sur W3l dans Chromium, 0,978 (0,955 à 0,985) : là, le gain, 0,40 à 0,43, dépasse de loin la dérive du contrôle, mais la ligne demande que le contrôle contienne 1, si bien que W3le ne montre rien à la lettre (constat M001). **l1a, dont le seul programme est W3le, a son gain non montré** ; celui de l2a est montré par W3l ;
+- chaque autre programme au plus 1,02, borne haute comprise : les deux ; un programme qu’une option n’atteint pas est un module identique, et ses intervalles sont ceux de l’A/A (W3e sous l1a atteint 1,014, son A/A 0,997) ;
+- aucun module plus grand, ceux plus petits chronométrés plus rapides avec leur intervalle sous 1 : les deux ;
+- la mémoire : identique ; le compilateur : 1,009 et 0,984.
+
+**l2a passe chaque critère ; l1a tous sauf le gain, non montré à la lettre.** La règle enregistrée pour choisir entre deux options gardées donne la même réponse : l1a, à moins que l2a ne prenne au plus 0,90 du temps de l1a sur le programme enregistré, son intervalle dessous. Sur W3l, l2a prend **0,425 du temps de l1a (0,423 à 0,430)**, tour par tour, et 0,400 dans Chromium ; sur W5, 0,429 ; sur W3le, où les deux prêtent, 1,006 (0,997 à 1,013). **l2a est l’option que la mesure choisit.**
+
+Ce qu’elle donne à un utilisateur : une valeur lue dans une table avec un littéral, une variable ou une structure faite d’eux pour repli, `const p = products.get(id).unwrapOr(Product("none", 0))`, coûte ce que coûtent l’index et le tableau écrits à la main, 0,43 à 0,46 du temps de la copie sous Node 24, sans une ligne changée ; les 6 lignes du plancher et sa seconde structure tenue en accord ne sont plus nécessaires pour cela. Un repli que le programme fabrique, un gabarit ou une copie, garde la copie : W3 et W4 ne gagnent rien, et le constat F220 reste ouvert pour eux.
+
+La décision atterrit quand le propriétaire le dit : l2a fait comportement du compilateur, la variable et le chemin séparé de l1a retirés, `check-regression` relancé sans option.
