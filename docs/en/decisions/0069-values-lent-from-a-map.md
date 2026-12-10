@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0069-values-lent-from-a-map.md](../../fr/decisions/0069-values-lent-from-a-map.md)._
 
-_Status: protocol registered on 2026-12-10, before any floor, prototype or measure, as the rule of the project asks. It answers idea I029 and finding F220, started by the owner on 2026-12-10 ("Oui"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-10, before any floor, prototype or measure, as the rule of the project asks; the floors measured on 2026-12-10 at `e63f828`, each under 0.80 (W3 0.535, W4 0.682, W5 0.465): the options may be built. It answers idea I029 and finding F220, started by the owner on 2026-12-10 ("Oui"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -67,3 +67,23 @@ An interval that straddles a threshold gives "not shown", never a pass (finding 
 - **One family of engines**: Node and Chromium are both V8; Firefox and WebKit are not run (G10 for V8 only).
 - **The programs are small and of this decision's writing**, but W3: a real application whose lookups are read-only is not in the repository; the dashboard is its nearest, and it changes what it reads.
 - **A lend's safety is shown by tests and the differential test**, not proved; an option that relies on a rule the tests do not reach is not kept.
+
+## Record
+
+### The floors, measured (2026-12-10)
+
+`node scripts/bench-lend.mjs --aa`, then `node scripts/bench-lend.mjs`, at `e63f828`, Intel Xeon at 2.10 GHz, 4 cores, Node 24.22.3, 21 rounds, nothing else running ([AA.md](../../../bench/lend/AA.md), [RESULTS.md](../../../bench/lend/RESULTS.md), every round in their JSON). Every version gave l0's result twice at 1,000 and 1,000,000 before any time was taken.
+
+**The noise first**: the smallest detectable effect at 21 rounds is 0.024 on W3 and W3e, 0.020 on W4 and 0.014 on W5, the largest half-width of three A/A runs, under the 0.10 the protocol allows; the rounds stay 21.
+
+| Program | l0, ms | l0 again, / l0 (95 %)  | Floor, / l0 (95 %)         | Floor, ms | Bytes, l0 / floor |
+| ------- | -----: | ---------------------- | -------------------------- | --------: | ----------------- |
+| W3      |  49.22 | 1.012 (0.984 to 1.038) | **0.535** (0.524 to 0.540) |     26.32 | 6,257 / 6,415     |
+| W3e     |  48.65 | 0.992 (0.974 to 1.010) | **0.525** (0.520 to 0.542) |     25.70 | 6,251 / 6,415     |
+| W4      |  67.91 | 1.001 (0.988 to 1.028) | **0.682** (0.669 to 0.695) |     46.74 | 6,769 / 7,028     |
+| W5      |  42.50 | 1.005 (0.977 to 1.011) | **0.465** (0.460 to 0.474) |     19.59 | 6,316 / 6,439     |
+
+Memory is l0's under every floor (64 or 128 KiB); CPU over wall time 1.00.
+
+- **Every floor is under the gain's bound of 0.80**, its whole interval with it: the options are worth building (finding M041). What a copy costs is 0.32 to 0.54 of the loop's time, the least on W4, where each label is also appended to the text.
+- **The floors are what a user writes today**: an index and an array beside the map, kept in step with it, and the fallback in a branch; 6 lines more a program, and a module 123 to 259 bytes larger. The options would give the same without a line changed.

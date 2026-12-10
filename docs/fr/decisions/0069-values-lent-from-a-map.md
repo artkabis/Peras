@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0069-values-lent-from-a-map.md](../../en/decisions/0069-values-lent-from-a-map.md)._
 
-_Statut : protocole enregistré le 2026-12-10, avant tout plancher, prototype ou mesure, comme la règle du projet le demande. Elle répond à l’idée I029 et au constat F220, lancée par le propriétaire le 2026-12-10 (« Oui »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
+_Statut : protocole enregistré le 2026-12-10, avant tout plancher, prototype ou mesure, comme la règle du projet le demande ; les planchers mesurés le 2026-12-10 à `e63f828`, chacun sous 0,80 (W3 0,535, W4 0,682, W5 0,465) : les options peuvent être construites. Elle répond à l’idée I029 et au constat F220, lancée par le propriétaire le 2026-12-10 (« Oui »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
 
 ## Contexte
 
@@ -67,3 +67,23 @@ Un intervalle qui chevauche un seuil donne « non montré », jamais un succès 
 - **Une seule famille de moteurs** : Node et Chromium sont tous deux V8 ; Firefox et WebKit ne sont pas lancés (G10 pour V8 seul).
 - **Les programmes sont petits et écrits pour cette décision**, sauf W3 : une application réelle dont les recherches ne font que lire n’est pas dans le dépôt ; le tableau de bord en est la plus proche, et il change ce qu’il lit.
 - **La sûreté d’un prêt est montrée par des tests et par le test différentiel**, pas prouvée ; une option qui repose sur une règle que les tests n’atteignent pas n’est pas gardée.
+
+## Registre
+
+### Les planchers, mesurés (2026-12-10)
+
+`node scripts/bench-lend.mjs --aa`, puis `node scripts/bench-lend.mjs`, à `e63f828`, Intel Xeon à 2,10 GHz, 4 cœurs, Node 24.22.3, 21 manches, rien d’autre en cours ([AA.md](../../../bench/lend/AA.md), [RESULTS.md](../../../bench/lend/RESULTS.md), chaque manche dans leur JSON). Chaque version a donné deux fois le résultat de l0 à 1 000 et à 1 000 000 avant tout chronométrage.
+
+**Le bruit d’abord** : le plus petit effet détectable à 21 manches est de 0,024 sur W3 et W3e, 0,020 sur W4 et 0,014 sur W5, la plus grande demi-largeur de trois séries A/A, sous les 0,10 que le protocole permet ; les manches restent 21.
+
+| Programme | l0, ms | l0 again, / l0 (95 %) | Plancher, / l0 (95 %)     | Plancher, ms | Octets, l0 / plancher |
+| --------- | -----: | --------------------- | ------------------------- | -----------: | --------------------- |
+| W3        |  49,22 | 1,012 (0,984 à 1,038) | **0,535** (0,524 à 0,540) |        26,32 | 6 257 / 6 415         |
+| W3e       |  48,65 | 0,992 (0,974 à 1,010) | **0,525** (0,520 à 0,542) |        25,70 | 6 251 / 6 415         |
+| W4        |  67,91 | 1,001 (0,988 à 1,028) | **0,682** (0,669 à 0,695) |        46,74 | 6 769 / 7 028         |
+| W5        |  42,50 | 1,005 (0,977 à 1,011) | **0,465** (0,460 à 0,474) |        19,59 | 6 316 / 6 439         |
+
+La mémoire est celle de l0 sous chaque plancher (64 ou 128 Kio) ; le temps processeur sur le temps réel, 1,00.
+
+- **Chaque plancher est sous la borne du gain de 0,80**, tout son intervalle avec lui : les options valent d’être construites (constat M041). Ce que coûte une copie est de 0,32 à 0,54 du temps de la boucle, le moins sur W4, où chaque libellé est aussi ajouté au texte.
+- **Les planchers sont ce qu’un utilisateur écrit aujourd’hui** : un index et un tableau à côté de la table, tenus en accord avec elle, et le repli dans une branche ; 6 lignes de plus par programme, et un module plus grand de 123 à 259 octets. Les options donneraient la même chose sans une ligne changée.
