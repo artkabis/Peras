@@ -1,0 +1,69 @@
+# 0069: A value read from a map, lent rather than copied
+
+_French translation: [../../fr/decisions/0069-values-lent-from-a-map.md](../../fr/decisions/0069-values-lent-from-a-map.md)._
+
+_Status: protocol registered on 2026-12-10, before any floor, prototype or measure, as the rule of the project asks. It answers idea I029 and finding F220, started by the owner on 2026-12-10 ("Oui"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+
+## Context
+
+What Peras does today, read before writing this (findings M019, M020):
+
+- **`m.get(k).unwrapOr(fallback)` copies the value it finds.** Decision 0017's step 2 lowers it as one lookup, the value read where it is and copied once (`map_get_or`, `crates/perasc-ir/src/lower/maps.rs`): a string or an array is cloned out of the entry (`BufOp::Clone`) and released at the end of its scope, because the map keeps its own. The fallback is made only when the key is missing.
+- **The copy is the same in an expression and in a binding.** `total + names.get(id).unwrapOr(…).length`, the value never named, builds a module 6 bytes smaller than the same with `const label = …`, and takes the same time (70.5 against 69.1 ms in one run of 15 rounds, a probe of 2026-12-10, not a measure under this protocol).
+- **What it costs, by removal** (finding F220, `node scripts/profile-options.mjs` at `e63366c`, Node 24, 21 rounds): on decision 0028's W3, a million lookups in a map of 900 strings found nine times in ten, the copy is 0.52 of the time: with lengths in the map in place of the strings, 0.480 (0.467 to 0.495); the lookup alone, 0.412; the managed module, 0.269.
+- **A user can avoid it today, by hand**: an index from the key to a position in an array, the element read in place (`labels[at].length`, which does not copy). On W3 it took 31.2 ms against 52.8 for W3 as written, about 0.59, in one run of 15 rounds (a probe of 2026-12-10). Binding the element, `const label = labels[at]`, is refused (E0209): an element is moved or copied with `.copy()`, never lent to a name.
+- **Lent values exist in Peras already**: a literal only read is lent from a static header and never copied (decision 0016, finding F211); a parameter that is not `sink` borrows its argument. A value read from a map would be lent the same way, for as long as nothing can change the map.
+- **What a lend risks**: a write to the map (`set`, `delete`, `clear`) may move or release the entry, and a lend kept past it would read freed memory, in silence in production. Every option is judged first on that.
+
+## What a user has without it (finding M053)
+
+Two ways: the copy, as written (`m.get(k).unwrapOr(…)`), the reference; or the index and the array written by hand, which is each program's floor below and costs lines, a second structure kept in step with the map, and the fallback written in a branch. The unit a user meets is the time of the loop, in milliseconds, given beside every ratio.
+
+## The options
+
+- **l0, the copy**: today's lowering, the reference.
+- **l1, lent within one expression**: the value found is lent when `m.get(k).unwrapOr(f)` is read inside the expression that contains it and goes no further: a field, `.length`, a comparison, a concatenation, a template, an argument to a parameter that borrows. The fallback, when made, is released after the expression, as a copy is today. Nothing can write the map inside one expression but a call, and a call that takes the map (`inout` or `sink`) or that is not a function of the module's own makes the lowering copy as l0 does.
+- **l2, lent to a binding**: l1, and a `const` bound to `m.get(k).unwrapOr(f)` is lent when every use of it until the end of its scope is a read as above, and no statement between the binding and its last use writes the map, passes it `inout` or `sink`, or calls a function that is not the module's own; a flag set when the fallback was made says what to release. A `let`, or a binding passed `sink`, copies as l0.
+- **Not built, said now**: a string shared by a count (decision 0032's `Rc` already gives that contract to whoever asks for it; making every string counted changes the layout of all of them, idea I030's ground, not this one's); a lend across a call (it needs to know what each function may write, a pass of its own); `get` returning a view the user names as one (a change of the language, which l1 and l2 do not make).
+
+## The floors first (finding M041)
+
+Each program's floor is written by hand in Peras with the index and the array, the element read in place, its result the program's, byte for byte, committed before any measure in `bench/lend/`. It is the least the options can cost, and also what a user writes today; if no floor's interval reaches under the gain's bound below, no option is built, and the decision records the floors as its measure.
+
+## The programs
+
+- **W3**, decision 0028's lookup with a string fallback (`bench/options/profile/w3v0.peras`): the value's length read, a binding (`const label`). l1 reaches it once written as one expression, which the program also gives (W3e).
+- **W4, labels**, written for this decision (`bench/lend/w4.peras`): a map of 200 keys to their labels, as a page's translations are kept, and 1,000,000 lines each made of two labels and a number in a template; the labels read, never kept. One label in twenty is missing and falls back to its key.
+- **W5, records**, written for this decision (`bench/lend/w5.peras`): a map from an id to a structure of a name and a price, 1,000,000 reads of the price and the name's length; the structure's string is what would be copied.
+- **Guarded, none may be slower**: decision 0014's dashboard (`bench/data/dashboard.peras`), whose `pairs.get(key).unwrapOr(…)` is changed and set back and must keep its copy; the ledger (`bench/next/ledger.peras`); every module of the repository by `check-regression`.
+
+## What is measured, registered now
+
+The measure is made by a committed script, `scripts/bench-lend.mjs`, at a named commit; it writes `bench/lend/results.json`, with the commit, the machine, the versions of Node and Rust and every round's raw time, and `RESULTS.md` beside it (decision 0054, C1); every interval by `scripts/stats.mjs`.
+
+1. **Correctness, before any time is taken**: every version gives l0's result twice on one instance; the differential test passes with `PERAS_DIFFERENTIAL_SEEDS=2000` under each option, its generator extended with maps of strings read and written in one scope, and fails with each option broken on purpose (finding M015): a lend kept across a `set`, under l2, must be caught. Tests that a write to the map, a `sink` of it and a call to a function that is not the module's own each make the lowering copy, on both allocators, the debug allocator's use-after-free check included.
+2. **The noise, first**: three A/A runs, l0 against itself, at 21 rounds; the smallest detectable effect is the largest half-width of their 95 % intervals (decision 0054, C2). If it is more than half the distance from 1 to the gain's bound, 0.10 for 0.80, the rounds are raised until it is not, and the number used is written here before the options are timed.
+3. **Speed**: in Node 24, in one process, l0, l0 again, l1, l2 and the floor, the order alternating round by round, two calls of warm-up a version each round, nothing else running (decision 0054, G7). The ratio to l0 taken round by round, its median and 95 % interval by a bootstrap of 10,000 draws. W3 and W4 again in Chromium, a second engine (G10), which decides nothing alone.
+4. **CPU load**: the time a core is kept busy over each version's loop, `process.cpuUsage` over wall time, as decision 0012 measures it.
+5. **Memory and bytes**: each module's size, raw and gzipped, under each option, by `check-regression`; memory at the end of the loop, and the blocks left alive under the debug allocator, for every program timed.
+6. **The compiler**: its time by `check-regression` (median ratio at most 1.05) and its size, the pass in it.
+7. **Ease**: what a user writes does not change under l1 or l2; the floor's lines against the program's say what the options save a user, counted.
+
+## The criteria, registered now
+
+An option is kept when all of these hold:
+
+- every result is the same, the differential test passes and fails when the option is broken, and no block is read after it is released, under the debug allocator, on every program and test;
+- W3 or W4 takes at most 0.80 of l0's time, the whole 95 % interval under 0.80, the A/A control's interval containing 1;
+- every other program timed, and the guarded ones, at most 1.02 of l0's time, the upper end of the interval at most 1.02;
+- no module is larger, but those whose time is measured faster, each named with its interval entirely under 1 (finding M038);
+- memory at most 1.10 times l0's or one page of 64 KiB more (finding M037);
+- the compiler no slower than 1.05.
+
+An interval that straddles a threshold gives "not shown", never a pass (finding M001). Of the options kept, the one that lends in fewer places: l1 before l2, unless l2 takes at most 0.90 of l1's time on W3 or W4, its interval under it.
+
+## What this cannot show, said now
+
+- **One family of engines**: Node and Chromium are both V8; Firefox and WebKit are not run (G10 for V8 only).
+- **The programs are small and of this decision's writing**, but W3: a real application whose lookups are read-only is not in the repository; the dashboard is its nearest, and it changes what it reads.
+- **A lend's safety is shown by tests and the differential test**, not proved; an option that relies on a rule the tests do not reach is not kept.
