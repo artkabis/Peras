@@ -1,0 +1,62 @@
+// F330: a variable moved into the fallback of a lazy `unwrapOr`, of a map's
+// `get` or of an option, moved on the fallback's path only.
+struct Pair {
+  name: String;
+  count: i32;
+}
+
+fn some(i: i32): Option<Pair> {
+  if (i % 2 == 0) {
+    return Some(Pair("s", i));
+  }
+  return None;
+}
+
+export fn a(n: i32): i32 {
+  let names: Map<i32, String> = Map.new();
+  let acc = 0;
+  for (let i = 0; i < n; i++) {
+    const dl = "dflt";
+    acc += names.get(i % 7).unwrapOr(dl).length;
+  }
+  return acc;
+}
+
+export fn b(n: i32): i32 {
+  let acc = 0;
+  for (let i = 0; i < n; i++) {
+    const dl = "dflt";
+    acc += some(i).unwrapOr(Pair(dl, 3)).count;
+  }
+  return acc;
+}
+
+export fn c(n: i32): i32 {
+  let goods: Map<i32, Pair> = Map.new();
+  const dl = "dflt";
+  return goods.get(n).unwrapOr(Pair(dl, 3)).count;
+}
+
+fn made(i: i32): Pair {
+  return Pair("m", i % 4);
+}
+
+// A structure a call gives, its results stored by the fallback's path: made
+// there, released by nothing on the other.
+export fn d(n: i32): i32 {
+  let pairs: Map<String, Pair> = Map.new();
+  pairs.set("b", Pair("bb", 10));
+  let acc = 0;
+  for (let i = 0; i < n; i++) {
+    const k = if_b(i);
+    acc += pairs.get(k).unwrapOr(made(i)).count;
+  }
+  return acc;
+}
+
+fn if_b(i: i32): String {
+  if (i % 2 == 0) {
+    return "b";
+  }
+  return "a";
+}

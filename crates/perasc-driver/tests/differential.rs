@@ -13,6 +13,8 @@
 #[path = "fixtures/link.rs"]
 mod link;
 
+use std::io::Write as _;
+
 use perasc_diag::i18n::Localizer;
 use perasc_diag::messages::Language;
 use perasc_driver::DirectOptions;
@@ -58,14 +60,36 @@ fn value(r: &mut XorShift) -> &'static str {
 }
 
 /// One statement of the loop's body, at most `depth` branches deep.
+/// Decision 0069: three statements that read a value from a map, lent under
+/// its prototypes where nothing changes the map afterwards, and one that
+/// changes it while the value is still to be read.
+const LENT: [&str; 3] = [
+    "const lb = labels.get(i % 7).unwrapOr(\"none\"); acc += lb.length * 3 + labels.get(i % 9).unwrapOr(\"zz\").length;",
+    "const gd = goods.get(i % 6).unwrapOr(Pair(\"spare\", 4)); acc += gd.count + gd.name.length; const dl = \"dflt\"; acc += goods.get(i % 8).unwrapOr(Pair(\"dz\", 2)).name.length + goods.get(i % 7).unwrapOr(Pair(dl, i % 3)).count;",
+    "const lc = labels.get(i % 5).unwrapOr(\"fresh\"); labels.set(i % 5, `l${acc % 7}`); acc += lc.length;",
+];
+
+/// Decision 0069: maps filled before the loop, which the statements of
+/// [`LENT`] read.
+const LENT_MAPS: &str = "  let labels: Map<i32, String> = Map.new();
+  let goods: Map<i32, Pair> = Map.new();
+  for (let j = 0; j < 5; j++) {
+    labels.set(j, `label ${j}`);
+    goods.set(j, Pair(`good ${j}`, j));
+  }
+";
+
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0045: two statements more that narrow an option through
     // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
     let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
-    let choices = if depth == 0 { 66 } else { 67 } + 2 * usize::from(narrows);
+    // Decision 0069: the three statements of `LENT`.
+    let base = if depth == 0 { 66 } else { 67 };
+    let choices = base + 3 + 2 * usize::from(narrows);
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
+        c if c >= base && c < base + 3 => LENT[c - base].to_owned(),
         c if narrows && c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
         c if narrows && c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),
@@ -364,7 +388,7 @@ export fn f(n: i32): i32 {{
   let names: Map<i32, String> = Map.new();
   let lists: Map<i32, Array<i32>> = Map.new();
   let texts: Map<String, String> = Map.new();
-  let b8: u8 = 7;
+{LENT_MAPS}  let b8: u8 = 7;
   let h16: u16 = 0;
   let u: u32 = 4000000000;
   let big: u64 = 1;
@@ -729,5 +753,70 @@ fn generator_reach() {
     );
     if let Ok(out) = std::env::var("PERAS_REACH_OUT") {
         std::fs::write(out, json).unwrap_or_else(|e| unreachable!("{e}"));
+    }
+}
+
+/// What each seed's `f(n)` gives in the interpreter under the option the
+/// process was started with, one line a seed and an `n`.
+fn interpreted_lines(seeds: u64) -> Vec<String> {
+    let mut lines = Vec::new();
+    for seed in 0..seeds {
+        let source = program(seed);
+        let module = perasc_driver::compile_ir(&source)
+            .unwrap_or_else(|e| unreachable!("seed {seed} does not compile: {e:?}\n{source}"));
+        for n in [0, 1, 7, 40] {
+            lines.push(format!("{seed} {n} {:?}", interpret(&module, n)));
+        }
+    }
+    lines
+}
+
+/// Decision 0069: under a prototype that lends a value read from a map
+/// (`PERAS_PROTO_LEND`), every program gives what it gives with the copy.
+/// The test above takes the lowered IR as its oracle, which a lend kept too
+/// long changes alike on both sides (finding M026); here the copy's results
+/// come from this test run again with the option unset. Without the option
+/// there is nothing to compare.
+#[test]
+fn lent_programs_compute_what_copied_ones_do() {
+    const NAME: &str = "lent_programs_compute_what_copied_ones_do";
+    let seeds = std::env::var("PERAS_DIFFERENTIAL_SEEDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(150_u64);
+    if std::env::var("PERAS_LEND_ORACLE").is_ok() {
+        let mut out = std::io::stdout().lock();
+        for line in interpreted_lines(seeds) {
+            writeln!(out, "copied {line}").unwrap_or_else(|e| unreachable!("{e}"));
+        }
+        return;
+    }
+    let option = std::env::var("PERAS_PROTO_LEND").unwrap_or_default();
+    if option.is_empty() || option == "l0" {
+        return;
+    }
+    let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
+    let out = std::process::Command::new(me)
+        .args(["--exact", NAME, "--nocapture", "--test-threads", "1"])
+        .env_remove("PERAS_PROTO_LEND")
+        .env("PERAS_LEND_ORACLE", "1")
+        .output()
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "the copy: {text}");
+    let copied: Vec<&str> = text
+        .lines()
+        // The harness may print its own words before the first line.
+        .filter_map(|l| l.split_once("copied ").map(|(_, rest)| rest))
+        .collect();
+    let lent = interpreted_lines(seeds);
+    assert_eq!(
+        copied.len(),
+        lent.len(),
+        "the copy gave {} lines",
+        copied.len()
+    );
+    for (copy, lend) in copied.iter().zip(&lent) {
+        assert_eq!(*copy, lend.as_str(), "under {option}, seed and n first");
     }
 }

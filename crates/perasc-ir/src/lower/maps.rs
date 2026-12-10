@@ -406,6 +406,11 @@ impl Lowering<'_> {
         if table.slots.is_empty() {
             return None;
         }
+        if mode == Mode::Borrow
+            && let Some(lent) = self.map_get_lent(state, base, args)
+        {
+            return Some(lent);
+        }
         let handle = self.value_as(state, map, Mode::Borrow).into_iter().next()?;
         let mark = state.pre.len();
         let k = self.map_key(state, k, &table, false);
@@ -589,5 +594,215 @@ impl Lowering<'_> {
         out.extend(lowered);
         state.close(out);
         state.end_statement(out);
+    }
+}
+
+/// Whether a lowered fallback is a buffer lent in a form the verifier takes
+/// as a buffer operand, or a scalar.
+fn lent_operand(value: &Expr, slot: Ty) -> bool {
+    if slot != Ty::Owned {
+        return value.ty == slot;
+    }
+    value.ty == Ty::Borrowed
+        && matches!(
+            &value.kind,
+            ExprKind::Borrow(_)
+                | ExprKind::Local(_)
+                | ExprKind::Env(crate::EnvOp::LoadHandle(_), _)
+                | ExprKind::Buf(
+                    BufOp::Static(..)
+                        | BufOp::Get(Elem::Handle)
+                        | BufOp::Runtime(F::MapKeyS | F::MapValueH | F::MapValueOrH),
+                    _
+                )
+        )
+}
+
+impl Lowering<'_> {
+    /// `const v = m.get(k).unwrapOr(f)` lent rather than copied, under
+    /// decision 0069's prototype l2a: the values, each read again at every
+    /// use, or `None` with nothing emitted.
+    pub(super) fn lent_map_local(
+        &mut self,
+        state: &mut FnState,
+        local: &perasc_syntax::ast::Local,
+    ) -> Option<Vec<Expr>> {
+        let init = local.init?;
+        if perasc_check::proto_lend() < 2 || local.mutable || local.ty.is_some() {
+            return None;
+        }
+        let AstExpr::Call { callee, args, .. } = &self.ast.expr(init).kind else {
+            return None;
+        };
+        let AstExpr::Field { base, name } = &self.ast.expr(*callee).kind else {
+            return None;
+        };
+        if self.ast.name(name.symbol) != "unwrapOr" {
+            return None;
+        }
+        let (base, args) = (*base, args.clone());
+        self.map_get_lent(state, base, &args)
+    }
+
+    /// `m.get(k).unwrapOr(f)` lent, under decision 0069's prototypes l1a and
+    /// l2a: `m` a variable, `f` a literal, a variable or a structure made of
+    /// them, and nothing from there to the end of the function changes or
+    /// moves a variable it reads. Each buffer is the one inside or the
+    /// fallback, both lent ([`F::MapValueOrH`]); each scalar is chosen once.
+    /// `None`, with nothing emitted, when it cannot be lent.
+    pub(super) fn map_get_lent(
+        &mut self,
+        state: &mut FnState,
+        base: ExprId,
+        args: &[ExprId],
+    ) -> Option<Vec<Expr>> {
+        if perasc_check::proto_lend() == 0 {
+            return None;
+        }
+        let AstExpr::Call {
+            callee,
+            args: get_args,
+            ..
+        } = &self.ast.expr(base).kind
+        else {
+            return None;
+        };
+        let AstExpr::Field { base: map, name } = &self.ast.expr(*callee).kind else {
+            return None;
+        };
+        let (&[k], &[fallback]) = (get_args.as_slice(), args) else {
+            return None;
+        };
+        let map = *map;
+        if self.ast.name(name.symbol) != "get"
+            || !self.is_map(map)
+            || !matches!(self.ast.expr(map).kind, AstExpr::Name(_))
+            || !self.lent_fallback(fallback)
+            || !self.unchanged_after(base, fallback)
+        {
+            return None;
+        }
+        let table = self.table(&self.check_type(map)?).ok()?;
+        if !table.slots.contains(&Ty::Owned) {
+            return None;
+        }
+        // The fallback first: literals and variables, which emit nothing.
+        let (mark, drops) = (state.pre.len(), state.drops.len());
+        let lent = self.fallback_leaves(state, fallback);
+        if state.pre.len() != mark
+            || state.drops.len() != drops
+            || lent.len() != table.slots.len()
+            || !lent
+                .iter()
+                .zip(&table.slots)
+                .all(|(value, &slot)| lent_operand(value, slot))
+        {
+            state.pre.truncate(mark);
+            state.drops.truncate(drops);
+            return None;
+        }
+        let handle = self.value_as(state, map, Mode::Borrow).into_iter().next()?;
+        let mark = state.pre.len();
+        let k = self.map_key(state, k, &table, false);
+        let mut operands = [handle];
+        state.keep_before(mark, &mut operands);
+        let [handle] = operands;
+        let found = runtime(
+            table.pick(F::MapFindI, F::MapFindS),
+            vec![handle.clone(), k],
+        );
+        let entry = state.temp(Ty::I32);
+        state.pre.push(Stmt::Set(entry, found));
+        let entry = super::local_expr(state, entry);
+        let mut out = Vec::new();
+        for (slot, (&ty, fallback)) in table.slots.iter().zip(lent).enumerate() {
+            let at = int(i64::try_from(slot).unwrap_or(0), Ty::I32);
+            if ty == Ty::Owned {
+                out.push(runtime(
+                    F::MapValueOrH,
+                    vec![handle.clone(), entry.clone(), at, fallback],
+                ));
+                continue;
+            }
+            let temp = state.temp(ty);
+            state.pre.push(Stmt::If {
+                cond: super::binary(BinOp::Ge, entry.clone(), int(0, Ty::I32)),
+                then: vec![Stmt::Set(temp, read(&handle, &entry, slot, ty))],
+                otherwise: vec![Stmt::Set(temp, fallback)],
+            });
+            out.push(super::local_expr(state, temp));
+        }
+        Some(out)
+    }
+
+    /// Whether a fallback is lent as it is: a literal, a variable, or a
+    /// structure built of them.
+    fn lent_fallback(&self, id: ExprId) -> bool {
+        match &self.ast.expr(id).kind {
+            AstExpr::Paren(inner) => self.lent_fallback(*inner),
+            AstExpr::Call { callee, args, .. } => {
+                let Some(CheckTy::Struct(_, name)) = self.check_type(id) else {
+                    return false;
+                };
+                matches!(&self.ast.expr(*callee).kind,
+                    AstExpr::Name(s) if *self.ast.name(*s) == *name)
+                    && args.iter().all(|&a| self.plain_fallback(a))
+            }
+            _ => self.plain_fallback(id),
+        }
+    }
+
+    /// A literal, or a variable of the function.
+    fn plain_fallback(&self, id: ExprId) -> bool {
+        match &self.ast.expr(id).kind {
+            AstExpr::Int(_) | AstExpr::Float(_) | AstExpr::String(_) | AstExpr::Bool(_) => true,
+            AstExpr::Paren(inner) => self.plain_fallback(*inner),
+            AstExpr::Name(_) => self.analysis.names.contains_key(&id),
+            _ => false,
+        }
+    }
+
+    /// The leaves of a fallback [`Self::lent_fallback`] takes, lent.
+    fn fallback_leaves(&mut self, state: &mut FnState, id: ExprId) -> Vec<Expr> {
+        match &self.ast.expr(id).kind {
+            AstExpr::Paren(inner) => self.fallback_leaves(state, *inner),
+            AstExpr::Call { args, .. } => {
+                let args = args.clone();
+                args.iter()
+                    .flat_map(|&a| self.value_as(state, a, Mode::Borrow))
+                    .collect()
+            }
+            _ => self.value_as(state, id, Mode::Borrow),
+        }
+    }
+
+    /// Whether nothing from `from` to the end of the function changes or
+    /// moves a variable `from` to `to` reads: a lent value stays valid while
+    /// it is used (as [`Self::lent_shared`] asks of a place).
+    fn unchanged_after(&self, from: ExprId, to: ExprId) -> bool {
+        let (start, end) = (self.ast.expr(from).span.start, self.ast.expr(to).span.end);
+        let within = |s: Span, a: u32, b: u32| a <= s.start && s.end <= b;
+        let read: std::collections::HashSet<usize> = self
+            .analysis
+            .names
+            .iter()
+            .filter(|(id, _)| within(self.ast.expr(**id).span, start, end))
+            .map(|(_, &binding)| binding)
+            .collect();
+        let last = self.body_span.end;
+        let changed = self
+            .analysis
+            .mutations
+            .iter()
+            .any(|(binding, span)| read.contains(binding) && within(*span, start, last));
+        let moved = self.analysis.moves.iter().any(|id| {
+            within(self.ast.expr(*id).span, start, last)
+                && self
+                    .analysis
+                    .names
+                    .get(id)
+                    .is_some_and(|b| read.contains(b))
+        });
+        !changed && !moved
     }
 }

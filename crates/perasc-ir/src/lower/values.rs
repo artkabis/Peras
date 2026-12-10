@@ -1046,6 +1046,14 @@ impl Lowering<'_> {
             otherwise.push(Stmt::Set(temp, fallback));
             out.push(super::local_expr(state, temp));
         }
+        // A variable the fallback moves, as `Pair(name, 0)` does, is moved
+        // on its path only: released on the other, so that both leave it
+        // empty, as the checker holds it after the call (F330).
+        then.extend(
+            moved_from_before(&otherwise)
+                .into_iter()
+                .map(heap::release_stmt),
+        );
         // The temporaries the fallback made, once it is stored.
         otherwise.extend(late.into_iter().map(heap::release_stmt));
         state.pre.push(Stmt::If {
@@ -1400,6 +1408,43 @@ fn quiet_value(e: &Expr) -> bool {
                 args
             ) if args.iter().all(heap::pure)
         )
+}
+
+/// The locals `stmts` move without setting them first: variables made
+/// before them, in the order first moved.
+fn moved_from_before(stmts: &[Stmt]) -> Vec<LocalId> {
+    fn assigned(stmts: &[Stmt], out: &mut std::collections::HashSet<LocalId>) {
+        for stmt in stmts {
+            match stmt {
+                Stmt::Set(local, _) => {
+                    out.insert(*local);
+                }
+                Stmt::If {
+                    then, otherwise, ..
+                } => {
+                    assigned(then, out);
+                    assigned(otherwise, out);
+                }
+                Stmt::CallMany { targets, .. } | Stmt::CallManyIndirect { targets, .. } => {
+                    out.extend(targets.iter().copied());
+                }
+                Stmt::Block(body) | Stmt::Loop { body, .. } => assigned(body, out),
+                _ => {}
+            }
+        }
+    }
+    let mut made = std::collections::HashSet::new();
+    assigned(stmts, &mut made);
+    let mut moved = Vec::new();
+    crate::each_expr(stmts, &mut |e| {
+        if let ExprKind::Move(local) = e.kind
+            && !made.contains(&local)
+            && !moved.contains(&local)
+        {
+            moved.push(local);
+        }
+    });
+    moved
 }
 
 impl FnState {

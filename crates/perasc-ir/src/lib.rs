@@ -907,6 +907,11 @@ pub enum RuntimeFn {
     MapValueF,
     /// `(map, entry, slot) -> borrowed`: [`Self::MapValue`] for a buffer, lent.
     MapValueH,
+    /// `(map, entry, slot, fallback: borrowed) -> borrowed`:
+    /// [`Self::MapValueH`] when `entry` is one, else the fallback, both lent:
+    /// `m.get(k).unwrapOr("none")` read without a copy (decision 0069,
+    /// prototype l1a).
+    MapValueOrH,
     /// `(map, entry, slot) -> owned`: [`Self::MapValueH`] taken: the slot
     /// still names the buffer, which a store replaces before any read
     /// (decision 0050, `crate::putback`).
@@ -1018,7 +1023,7 @@ pub enum RuntimeFn {
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 82] = [
+    pub const ALL: [Self; 83] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1055,6 +1060,7 @@ impl RuntimeFn {
         Self::MapValue,
         Self::MapValueF,
         Self::MapValueH,
+        Self::MapValueOrH,
         Self::MapTakeH,
         Self::MapDeleteI,
         Self::MapDeleteS,
@@ -1159,6 +1165,7 @@ impl RuntimeFn {
             Self::MapValue => "map_value",
             Self::MapValueF => "map_value_f",
             Self::MapValueH => "map_value_h",
+            Self::MapValueOrH => "map_value_or_h",
             Self::MapTakeH => "map_take_h",
             Self::MapDeleteI => "map_delete_i",
             Self::MapDeleteS => "map_delete_s",
@@ -1211,6 +1218,7 @@ impl RuntimeFn {
     #[must_use]
     pub const fn operands(self) -> &'static [Ty] {
         match self {
+            Self::MapValueOrH => &[Ty::I32, Ty::I32, Ty::Borrowed],
             Self::NextPart | Self::NextChar => &[Ty::Borrowed, Ty::Borrowed, Ty::I32],
             Self::IndexOf | Self::BufEqual | Self::SharedUniqueSlot | Self::SharedUniqueElem => {
                 &[Ty::Borrowed, Ty::I32]
@@ -1325,7 +1333,7 @@ impl RuntimeFn {
             | Self::JsonNull
             | Self::JsonFailed => Ty::Bool,
             Self::ParseInt | Self::MapValue | Self::MapKeyI => Ty::I64,
-            Self::MapKeyS | Self::MapValueH => Ty::Borrowed,
+            Self::MapKeyS | Self::MapValueH | Self::MapValueOrH => Ty::Borrowed,
             Self::MapValueF
             | Self::ParseFloat
             | Self::FloatRem

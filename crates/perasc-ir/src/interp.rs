@@ -941,6 +941,14 @@ impl Machine<'_> {
                 *live.slots.get_mut(slot).ok_or(Trap::Unchecked)? = stored;
                 Value::Void
             }
+            F::MapValueOrH => {
+                let at = operand(1)?;
+                if matches!(at, Value::I32(e) if e < 0) {
+                    operand(3)?
+                } else {
+                    self.map_read(F::MapValueH, block()?, index(1)?, index(2)?)?
+                }
+            }
             F::MapValue | F::MapValueF | F::MapValueH | F::MapTakeH | F::MapKeyI | F::MapKeyS => {
                 let slot = if matches!(f, F::MapKeyI | F::MapKeyS) {
                     0

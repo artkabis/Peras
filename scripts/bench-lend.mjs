@@ -1,8 +1,10 @@
 // Decision 0069, a value read from a map lent rather than copied: its
 // registered measure. Each program of bench/lend built for production
 // (`--allocator tlsf`) under l0, l0 again (the A/A control) and, with
-// --options, l1 and l2 (`PERAS_PROTO_LEND`), and its floor written by hand
-// (the index and the array, built under l0); then, in Node, in one process:
+// --options, l1a and l2a (`PERAS_PROTO_LEND`, the departure the decision
+// records: a lend only when the fallback is itself lent), and its floor
+// written by hand (the index and the array, built under l0); then, in Node,
+// in one process:
 //   1. The same result: every version gives l0's twice on one instance, at
 //      two sizes, before any time is taken.
 //   2. The time: the versions alternating their order round by round, two
@@ -13,8 +15,9 @@
 // largest half-width: the smallest detectable effect the protocol asks first.
 //
 // Usage: node scripts/bench-lend.mjs [--check] [--aa] [--options] [--rounds N] [--only a,b]
-//        --check: small sizes, the same results checked, one round, nothing
-//        written. --only: the programs named (w3, w3e, w4, w5).
+//        --check: small sizes, the same results checked under every option,
+//        one round, nothing written. --only: the programs named (w3, w3e,
+//        w3l, w3le, w4, w5).
 // Writes bench/lend/results.json (every round's raw time) and RESULTS.md, or
 // aa.json and AA.md with --aa, unless --check.
 import { spawnSync } from "node:child_process";
@@ -33,7 +36,7 @@ const perasc = join(root, "target", "release", "perasc");
 const args = process.argv.slice(2);
 const check = args.includes("--check");
 const aa = args.includes("--aa");
-const options = args.includes("--options");
+const options = args.includes("--options") || check;
 /** @param {string} name @param {string} fallback */
 const arg = (name, fallback) => {
   const at = args.indexOf(name);
@@ -49,6 +52,8 @@ rmSync(work, { recursive: true, force: true });
 const programs = [
   ["w3", "W3, 1,000,000 lookups, the value bound to a const", "w3.peras", "w3-floor.peras"],
   ["w3e", "W3e, the value read inside one expression", "w3e.peras", "w3-floor.peras"],
+  ["w3l", "W3l, W3 with a literal fallback, bound to a const", "w3l.peras", "w3l-floor.peras"],
+  ["w3le", "W3le, W3l read inside one expression", "w3le.peras", "w3l-floor.peras"],
   ["w4", "W4, labels appended, 1,000,000 lines", "w4.peras", "w4-floor.peras"],
   ["w5", "W5, records read, 1,000,000 lookups", "w5.peras", "w5-floor.peras"],
 ];
@@ -123,8 +128,8 @@ for (const [key, label, source, floor] of programs) {
   ];
   if (!aa) {
     if (options) {
-      versions.push(["l1", await build(source, "l1", "l1")]);
-      versions.push(["l2", await build(source, "l2", "l2")]);
+      versions.push(["l1a", await build(source, "l1a", "l1a")]);
+      versions.push(["l2a", await build(source, "l2a", "l2a")]);
     }
     versions.push(["floor", await build(floor, `floor-${key}`, "l0")]);
   }

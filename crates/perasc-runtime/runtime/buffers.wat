@@ -2528,6 +2528,14 @@
   (func (export "map_value_h") (param $m i32) (param $e i32) (param $slot i32) (result i32)
     (i32.load (call $map_at (local.get $m) (local.get $e) (local.get $slot))))
 
+  ;; A buffer of entry `e`, lent, or the fallback, lent, when there is no
+  ;; entry: `m.get(k).unwrapOr("none")` read without a copy (decision 0069,
+  ;; prototype l1a).
+  (func (export "map_value_or_h") (param $m i32) (param $e i32) (param $slot i32) (param $fallback i32) (result i32)
+    (if (result i32) (i32.lt_s (local.get $e) (i32.const 0))
+      (then (local.get $fallback))
+      (else (i32.load (call $map_at (local.get $m) (local.get $e) (local.get $slot))))))
+
   ;; The buffer of a slot, taken: the slot still names it until a store
   ;; replaces it, before the map is read again (decision 0050).
   (func (export "map_take_h") (param $m i32) (param $e i32) (param $slot i32) (result i32)

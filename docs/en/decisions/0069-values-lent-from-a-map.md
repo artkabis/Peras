@@ -87,3 +87,27 @@ Memory is l0's under every floor (64 or 128 KiB); CPU over wall time 1.00.
 
 - **Every floor is under the gain's bound of 0.80**, its whole interval with it: the options are worth building (finding M041). What a copy costs is 0.32 to 0.54 of the loop's time, the least on W4, where each label is also appended to the text.
 - **The floors are what a user writes today**: an index and an array beside the map, kept in step with it, and the fallback in a branch; 6 lines more a program, and a module 123 to 259 bytes larger. The options would give the same without a line changed.
+
+### A departure before any option is timed: l1a and l2a (2026-12-10)
+
+l1 and l2 as registered cannot be built without a change to the IR's rules, said here before any time is taken. Their value is the one inside the map, lent, or a fallback the lowering makes, owned: one variable that holds a block on one path and not on the other. The release verifier (`own.rs`) refuses it, rightly: an owned local must hold its block on every path that meets or on none; and only a parameter may be a borrowed local, so the value cannot be named either. A flag that says what to release, as l2 planned, is a new kind of local the verifier would have to learn.
+
+The owner chose, on 2026-12-10, to build first the case that needs no such change: **a lend only when the fallback is itself lent**, a literal, a variable or a structure built of them. Both sides are then lent, and the lowering reads them through one new function of the runtime, `map_value_or_h(map, entry, slot, fallback)`, the buffer inside when the entry exists, else the fallback, re-read at each use; a scalar of the value is chosen once. The options timed become:
+
+- **l1a**: l1 restricted to such fallbacks, within one expression (`PERAS_PROTO_LEND=l1a`);
+- **l2a**: l1a, and a `const` bound to such a read (`PERAS_PROTO_LEND=l2a`);
+- l1 and l2 for any fallback stay unbuilt; a fallback made by the program, as W3's template or W4's copy, keeps the copy under both.
+
+The rule that keeps a lend valid is l2's, applied to both: nothing from the read to the end of the function changes or moves the map, the key's variables or the fallback's (the ownership analysis's `mutations` and `moves`, as decision 0032's shared values are lent). Inside one expression, the checker already refuses any change of a map an argument reads (E0207, `joined(m.get(k).unwrapOr("x"), touch(&m, k))`), so l1a cannot be broken by a change within its expression.
+
+**Programs added, written before any time**: W3 and W4 make their fallback (a template, a copy), so neither option reaches them. W3l (`bench/lend/w3l.peras`) is W3 with the literal fallback `"unknown"`, bound to a `const` (l2a's case); W3le (`w3le.peras`) is the same read inside one expression (l1a's); their floor (`w3l-floor.peras`) is W3's with the same literal. W5's fallback, `Product("none", 0)`, is a structure of literals: l2a reaches it. The criterion's "W3 or W4" reads "W3l or W3le" for this departure, the registered program with the one change that lets an option reach it; W5 keeps its registered role, at most 1.02 of l0's time. A look was taken before this was written, said here so that it is not taken for a measure (finding M066): nine rounds of one process with no A/A, W5 and W3l under l2a at 0.60 and 0.58 of l0; it decides nothing.
+
+**Correctness, checked before any time** (measure 1 of the protocol):
+
+- the fixture `crates/perasc-driver/tests/fixtures/lend.peras`, twelve functions: five `lent_` ones lent where their option reaches (a `const`, an expression, a variable as fallback, a structure, a read after a `set` in a loop), seven `copied_` ones that keep the copy (`set`, `delete`, `clear`, a `sink` of the map, the map reassigned, the fallback changed, a template), each at seven sizes, in WebAssembly on the debug allocator and in the interpreter, nothing left alive (`a_value_read_from_a_map_is_lent_only_where_nothing_changes_it`); with the rule broken on purpose (every lend kept), each `copied_` function gives a wrong value and the test fails;
+- the differential test, its generator extended with two maps filled before the loop and read with lent fallbacks, and a statement that writes one of them between the read and the use. Its oracle is the lowered IR, which a lend kept too long changes alike on both sides (finding M026): broken on purpose, it passed. A test is added, `lent_programs_compute_what_copied_ones_do`, which compares every program under the option with the same program under l0, run again in a child process; with l2a's rule broken it fails (seed 8), and with l1a's read broken in the interpreter it fails (seed 6);
+- the debug allocator does not stop a read of a released block's length: it reads its poison (finding F331); a lend kept too long is caught by the values, not by a trap.
+
+Extending the generator found a bug of the compiler under l0, F330, fixed in the same change: a variable moved into a lazy fallback, `m.get(k).unwrapOr(Pair(name, 0))`, was moved on the fallback's path only, and the verifier refused the module.
+
+`bench-lend.mjs` builds l1a and l2a under `--options`, and under `--check` too, so the CI checks the options' results on every program.

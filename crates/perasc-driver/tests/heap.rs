@@ -314,3 +314,116 @@ fn json_cases(source: &str) {
         assert!(heap.live.is_empty(), "case {n} leaves {:?}", heap.live);
     }
 }
+
+/// Decision 0069's prototypes l1a and l2a: every function of the fixture
+/// gives under each option what it gives under l0, in the interpreter and in
+/// WebAssembly on the debug allocator, with nothing left on the heap; a
+/// `lent_` function lends where its option reaches (`MapValueOrH`), a
+/// `copied_` one never does. The option is read when the module is lowered:
+/// the test runs itself again with each set.
+#[test]
+fn a_value_read_from_a_map_is_lent_only_where_nothing_changes_it() {
+    const OPTION: &str = "PERAS_PROTO_LEND";
+    const NAME: &str = "a_value_read_from_a_map_is_lent_only_where_nothing_changes_it";
+    let option = std::env::var(OPTION).unwrap_or_default();
+    if option.is_empty() {
+        lend_cases("l0");
+        for option in ["l1a", "l2a"] {
+            let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
+            let out = std::process::Command::new(me)
+                .args(["--exact", NAME, "--nocapture"])
+                .env(OPTION, option)
+                .output()
+                .unwrap_or_else(|e| unreachable!("{e}"));
+            let text = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                out.status.success() && text.contains("1 passed"),
+                "{option}: {text}{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+        return;
+    }
+    lend_cases(&option);
+}
+
+/// Every function of the lend fixture under `option`, against l0's results.
+fn lend_cases(option: &str) {
+    // l0's results, n from 0 to 6: found for 0 to 4, the fallback after.
+    let expected: [(&str, [i32; 7]); 12] = [
+        ("lent_const", [13, 13, 13, 13, 13, 4, 4]),
+        ("lent_expr", [26, 26, 26, 26, 26, 8, 8]),
+        ("lent_name", [25, 25, 25, 25, 25, 24, 24]),
+        ("lent_struct", [9, 12, 15, 18, 21, 104, 104]),
+        ("lent_loop", [0, 5, 12, 19, 26, 33, 40]),
+        ("copied_set", [13, 13, 13, 13, 13, 4, 4]),
+        ("copied_delete", [17, 17, 17, 17, 17, 9, 9]),
+        ("copied_clear", [13, 13, 13, 13, 13, 4, 4]),
+        ("copied_sink", [18, 18, 18, 18, 18, 9, 9]),
+        ("copied_reassigned", [13, 13, 13, 13, 13, 4, 4]),
+        ("copied_fallback_changed", [26, 26, 26, 26, 26, 17, 17]),
+        ("copied_template", [13, 13, 13, 13, 13, 6, 6]),
+    ];
+    let module = perasc_driver::compile_ir(include_str!("fixtures/lend.peras"))
+        .unwrap_or_else(|e| unreachable!("does not compile under {option}: {e:?}"));
+    verify(&module).unwrap_or_else(|e| unreachable!("refused under {option}: {e:?}"));
+    for (name, values) in expected {
+        let (at, function) = module
+            .functions
+            .iter()
+            .enumerate()
+            .find(|(_, f)| f.name == name)
+            .unwrap_or_else(|| unreachable!("no {name}"));
+        let lends = format!("{:?}", function.body).contains("MapValueOrH");
+        let reached = match option {
+            "l1a" => name == "lent_expr",
+            "l2a" => name.starts_with("lent_"),
+            _ => false,
+        };
+        assert_eq!(lends, reached, "{name} under {option}: lent {lends}");
+        let id = perasc_ir::FnId(u32::try_from(at).unwrap_or(0));
+        for (n, &value) in (0..).zip(values.iter()) {
+            let mut m = linked(&module);
+            assert_eq!(
+                m.call(name, n),
+                Ok(Some(value)),
+                "{name}({n}) under {option}"
+            );
+            assert_eq!(m.runtime("live_count"), Ok(0), "{name}({n}) under {option}");
+            assert_eq!(m.check_leaks(), Ok(()), "{name}({n}) under {option}");
+            let ran =
+                perasc_ir::interp::run_with_heap(&module, id, &[perasc_ir::interp::Value::I32(n)]);
+            let Ok((got, heap)) = ran else {
+                unreachable!("{name}({n}) in the interpreter under {option}: {ran:?}")
+            };
+            assert_eq!(
+                got,
+                perasc_ir::interp::Value::I32(value),
+                "{name}({n}) interpreted"
+            );
+            assert!(heap.live.is_empty(), "{name}({n}) leaves {:?}", heap.live);
+        }
+    }
+}
+
+/// F330: a variable moved into a lazy fallback, `m.get(k).unwrapOr(Pair(name,
+/// 0))` or the same of an option, is moved on the fallback's path only; the
+/// verifier refused the module, the other path holding it still. Each
+/// function gives its result with nothing left on the heap.
+#[test]
+fn a_variable_moved_into_a_lazy_fallback_is_released_on_the_other_path() {
+    let module = perasc_driver::compile_ir(include_str!("fixtures/moved_into_fallback.peras"))
+        .unwrap_or_else(|e| unreachable!("refused: {e:?}"));
+    for (name, n, expected) in [
+        ("a", 5, 20),
+        ("b", 0, 0),
+        ("b", 5, 12),
+        ("c", 1, 3),
+        ("d", 4, 24),
+    ] {
+        let mut m = linked(&module);
+        assert_eq!(m.call(name, n), Ok(Some(expected)), "{name}({n})");
+        assert_eq!(m.runtime("live_count"), Ok(0), "{name}({n})");
+        assert_eq!(m.check_leaks(), Ok(()), "{name}({n})");
+    }
+}
