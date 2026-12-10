@@ -909,8 +909,7 @@ pub enum RuntimeFn {
     MapValueH,
     /// `(map, entry, slot, fallback: borrowed) -> borrowed`:
     /// [`Self::MapValueH`] when `entry` is one, else the fallback, both lent:
-    /// `m.get(k).unwrapOr("none")` read without a copy (decision 0069,
-    /// prototype l1a).
+    /// `m.get(k).unwrapOr("none")` read without a copy (decision 0069).
     MapValueOrH,
     /// `(map, entry, slot) -> owned`: [`Self::MapValueH`] taken: the slot
     /// still names the buffer, which a store replaces before any read

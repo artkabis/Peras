@@ -619,16 +619,16 @@ fn lent_operand(value: &Expr, slot: Ty) -> bool {
 }
 
 impl Lowering<'_> {
-    /// `const v = m.get(k).unwrapOr(f)` lent rather than copied, under
-    /// decision 0069's prototype l2a: the values, each read again at every
-    /// use, or `None` with nothing emitted.
+    /// `const v = m.get(k).unwrapOr(f)` lent rather than copied (decision
+    /// 0069, l2a): the values, each read again at every use, or `None` with
+    /// nothing emitted.
     pub(super) fn lent_map_local(
         &mut self,
         state: &mut FnState,
         local: &perasc_syntax::ast::Local,
     ) -> Option<Vec<Expr>> {
         let init = local.init?;
-        if perasc_check::proto_lend() < 2 || local.mutable || local.ty.is_some() {
+        if local.mutable || local.ty.is_some() {
             return None;
         }
         let AstExpr::Call { callee, args, .. } = &self.ast.expr(init).kind else {
@@ -644,8 +644,7 @@ impl Lowering<'_> {
         self.map_get_lent(state, base, &args)
     }
 
-    /// `m.get(k).unwrapOr(f)` lent, under decision 0069's prototypes l1a and
-    /// l2a: `m` a variable, `f` a literal, a variable or a structure made of
+    /// `m.get(k).unwrapOr(f)` lent (decision 0069, l2a): `m` a variable, `f` a literal, a variable or a structure made of
     /// them, and nothing from there to the end of the function changes or
     /// moves a variable it reads. Each buffer is the one inside or the
     /// fallback, both lent ([`F::MapValueOrH`]); each scalar is chosen once.
@@ -656,9 +655,6 @@ impl Lowering<'_> {
         base: ExprId,
         args: &[ExprId],
     ) -> Option<Vec<Expr>> {
-        if perasc_check::proto_lend() == 0 {
-            return None;
-        }
         let AstExpr::Call {
             callee,
             args: get_args,

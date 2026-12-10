@@ -315,41 +315,19 @@ fn json_cases(source: &str) {
     }
 }
 
-/// Decision 0069's prototypes l1a and l2a: every function of the fixture
-/// gives under each option what it gives under l0, in the interpreter and in
-/// WebAssembly on the debug allocator, with nothing left on the heap; a
-/// `lent_` function lends where its option reaches (`MapValueOrH`), a
-/// `copied_` one never does. The option is read when the module is lowered:
-/// the test runs itself again with each set.
+/// Decision 0069: every function of the fixture gives what the copy gave,
+/// in the interpreter and in WebAssembly on the debug allocator, with nothing
+/// left on the heap; a `lent_` function lends (`MapValueOrH`), a `copied_`
+/// one, whose map or fallback changes or moves while the value could still
+/// be read, never does.
 #[test]
 fn a_value_read_from_a_map_is_lent_only_where_nothing_changes_it() {
-    const OPTION: &str = "PERAS_PROTO_LEND";
-    const NAME: &str = "a_value_read_from_a_map_is_lent_only_where_nothing_changes_it";
-    let option = std::env::var(OPTION).unwrap_or_default();
-    if option.is_empty() {
-        lend_cases("l0");
-        for option in ["l1a", "l2a"] {
-            let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
-            let out = std::process::Command::new(me)
-                .args(["--exact", NAME, "--nocapture"])
-                .env(OPTION, option)
-                .output()
-                .unwrap_or_else(|e| unreachable!("{e}"));
-            let text = String::from_utf8_lossy(&out.stdout);
-            assert!(
-                out.status.success() && text.contains("1 passed"),
-                "{option}: {text}{}",
-                String::from_utf8_lossy(&out.stderr)
-            );
-        }
-        return;
-    }
-    lend_cases(&option);
+    lend_cases();
 }
 
-/// Every function of the lend fixture under `option`, against l0's results.
-fn lend_cases(option: &str) {
-    // l0's results, n from 0 to 6: found for 0 to 4, the fallback after.
+/// Every function of the lend fixture, against the copy's results.
+fn lend_cases() {
+    // The copy's results, n from 0 to 6: found for 0 to 4, the fallback after.
     let expected: [(&str, [i32; 7]); 12] = [
         ("lent_const", [13, 13, 13, 13, 13, 4, 4]),
         ("lent_expr", [26, 26, 26, 26, 26, 8, 8]),
@@ -365,8 +343,8 @@ fn lend_cases(option: &str) {
         ("copied_template", [13, 13, 13, 13, 13, 6, 6]),
     ];
     let module = perasc_driver::compile_ir(include_str!("fixtures/lend.peras"))
-        .unwrap_or_else(|e| unreachable!("does not compile under {option}: {e:?}"));
-    verify(&module).unwrap_or_else(|e| unreachable!("refused under {option}: {e:?}"));
+        .unwrap_or_else(|e| unreachable!("does not compile: {e:?}"));
+    verify(&module).unwrap_or_else(|e| unreachable!("refused: {e:?}"));
     for (name, values) in expected {
         let (at, function) = module
             .functions
@@ -375,26 +353,17 @@ fn lend_cases(option: &str) {
             .find(|(_, f)| f.name == name)
             .unwrap_or_else(|| unreachable!("no {name}"));
         let lends = format!("{:?}", function.body).contains("MapValueOrH");
-        let reached = match option {
-            "l1a" => name == "lent_expr",
-            "l2a" => name.starts_with("lent_"),
-            _ => false,
-        };
-        assert_eq!(lends, reached, "{name} under {option}: lent {lends}");
+        assert_eq!(lends, name.starts_with("lent_"), "{name}: lent {lends}");
         let id = perasc_ir::FnId(u32::try_from(at).unwrap_or(0));
         for (n, &value) in (0..).zip(values.iter()) {
             let mut m = linked(&module);
-            assert_eq!(
-                m.call(name, n),
-                Ok(Some(value)),
-                "{name}({n}) under {option}"
-            );
-            assert_eq!(m.runtime("live_count"), Ok(0), "{name}({n}) under {option}");
-            assert_eq!(m.check_leaks(), Ok(()), "{name}({n}) under {option}");
+            assert_eq!(m.call(name, n), Ok(Some(value)), "{name}({n})");
+            assert_eq!(m.runtime("live_count"), Ok(0), "{name}({n})");
+            assert_eq!(m.check_leaks(), Ok(()), "{name}({n})");
             let ran =
                 perasc_ir::interp::run_with_heap(&module, id, &[perasc_ir::interp::Value::I32(n)]);
             let Ok((got, heap)) = ran else {
-                unreachable!("{name}({n}) in the interpreter under {option}: {ran:?}")
+                unreachable!("{name}({n}) in the interpreter: {ran:?}")
             };
             assert_eq!(
                 got,

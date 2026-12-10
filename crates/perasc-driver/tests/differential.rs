@@ -13,8 +13,6 @@
 #[path = "fixtures/link.rs"]
 mod link;
 
-use std::io::Write as _;
-
 use perasc_diag::i18n::Localizer;
 use perasc_diag::messages::Language;
 use perasc_driver::DirectOptions;
@@ -60,13 +58,16 @@ fn value(r: &mut XorShift) -> &'static str {
 }
 
 /// One statement of the loop's body, at most `depth` branches deep.
-/// Decision 0069: three statements that read a value from a map, lent under
-/// its prototypes where nothing changes the map afterwards, and one that
-/// changes it while the value is still to be read.
+/// Decision 0069: three statements that read a value from a map, lent where
+/// nothing changes the map afterwards, and one that changes it while the
+/// value is still to be read, and checks it itself: the IR the oracle runs
+/// is the lowering's, which a lend kept too long changes alike on both sides
+/// (finding M026), so the statement divides by zero, stopping the oracle,
+/// when the value read is no longer the one found.
 const LENT: [&str; 3] = [
     "const lb = labels.get(i % 7).unwrapOr(\"none\"); acc += lb.length * 3 + labels.get(i % 9).unwrapOr(\"zz\").length;",
     "const gd = goods.get(i % 6).unwrapOr(Pair(\"spare\", 4)); acc += gd.count + gd.name.length; const dl = \"dflt\"; acc += goods.get(i % 8).unwrapOr(Pair(\"dz\", 2)).name.length + goods.get(i % 7).unwrapOr(Pair(dl, i % 3)).count;",
-    "const lc = labels.get(i % 5).unwrapOr(\"fresh\"); labels.set(i % 5, `l${acc % 7}`); acc += lc.length;",
+    "const before = labels.get(i % 5).unwrapOr(\"fresh\").length; const lc = labels.get(i % 5).unwrapOr(\"fresh\"); labels.set(i % 5, `l${acc % 7}`); acc += lc.length; if (lc.length != before) { const zero = acc - acc; acc = acc / zero; }",
 ];
 
 /// Decision 0069: maps filled before the loop, which the statements of
@@ -753,70 +754,5 @@ fn generator_reach() {
     );
     if let Ok(out) = std::env::var("PERAS_REACH_OUT") {
         std::fs::write(out, json).unwrap_or_else(|e| unreachable!("{e}"));
-    }
-}
-
-/// What each seed's `f(n)` gives in the interpreter under the option the
-/// process was started with, one line a seed and an `n`.
-fn interpreted_lines(seeds: u64) -> Vec<String> {
-    let mut lines = Vec::new();
-    for seed in 0..seeds {
-        let source = program(seed);
-        let module = perasc_driver::compile_ir(&source)
-            .unwrap_or_else(|e| unreachable!("seed {seed} does not compile: {e:?}\n{source}"));
-        for n in [0, 1, 7, 40] {
-            lines.push(format!("{seed} {n} {:?}", interpret(&module, n)));
-        }
-    }
-    lines
-}
-
-/// Decision 0069: under a prototype that lends a value read from a map
-/// (`PERAS_PROTO_LEND`), every program gives what it gives with the copy.
-/// The test above takes the lowered IR as its oracle, which a lend kept too
-/// long changes alike on both sides (finding M026); here the copy's results
-/// come from this test run again with the option unset. Without the option
-/// there is nothing to compare.
-#[test]
-fn lent_programs_compute_what_copied_ones_do() {
-    const NAME: &str = "lent_programs_compute_what_copied_ones_do";
-    let seeds = std::env::var("PERAS_DIFFERENTIAL_SEEDS")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(150_u64);
-    if std::env::var("PERAS_LEND_ORACLE").is_ok() {
-        let mut out = std::io::stdout().lock();
-        for line in interpreted_lines(seeds) {
-            writeln!(out, "copied {line}").unwrap_or_else(|e| unreachable!("{e}"));
-        }
-        return;
-    }
-    let option = std::env::var("PERAS_PROTO_LEND").unwrap_or_default();
-    if option.is_empty() || option == "l0" {
-        return;
-    }
-    let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
-    let out = std::process::Command::new(me)
-        .args(["--exact", NAME, "--nocapture", "--test-threads", "1"])
-        .env_remove("PERAS_PROTO_LEND")
-        .env("PERAS_LEND_ORACLE", "1")
-        .output()
-        .unwrap_or_else(|e| unreachable!("{e}"));
-    let text = String::from_utf8_lossy(&out.stdout);
-    assert!(out.status.success(), "the copy: {text}");
-    let copied: Vec<&str> = text
-        .lines()
-        // The harness may print its own words before the first line.
-        .filter_map(|l| l.split_once("copied ").map(|(_, rest)| rest))
-        .collect();
-    let lent = interpreted_lines(seeds);
-    assert_eq!(
-        copied.len(),
-        lent.len(),
-        "the copy gave {} lines",
-        copied.len()
-    );
-    for (copy, lend) in copied.iter().zip(&lent) {
-        assert_eq!(*copy, lend.as_str(), "under {option}, seed and n first");
     }
 }

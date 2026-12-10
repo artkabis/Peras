@@ -500,19 +500,6 @@ pub fn proto(variable: &str) -> String {
         .unwrap_or_else(|| chosen.to_owned())
 }
 
-/// Decision 0069's prototypes for a value read from a map: 1 for
-/// `PERAS_PROTO_LEND=l1a`, `m.get(k).unwrapOr(f)` lent within one expression
-/// when its fallback is itself lent; 2 for `l2a`, to a `const` too; 0, the
-/// copy, otherwise. For `scripts/bench-lend.mjs` only.
-#[must_use]
-pub fn proto_lend() -> u8 {
-    match std::env::var("PERAS_PROTO_LEND").as_deref() {
-        Ok("l1a") => 1,
-        Ok("l2a") => 2,
-        _ => 0,
-    }
-}
-
 /// Whether an option is narrowed through `!`, `&&`, `||`, `else` and
 /// `while`: decision 0045's n2, chosen; `PERAS_PROTO_NARROW=n0` builds the
 /// compiler before it, for `scripts/bench-narrow.mjs` only. Read once.

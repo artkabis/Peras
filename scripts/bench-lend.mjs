@@ -1,10 +1,10 @@
 // Decision 0069, a value read from a map lent rather than copied: its
 // registered measure. Each program of bench/lend built for production
-// (`--allocator tlsf`) under l0, l0 again (the A/A control) and, with
-// --options, l1a and l2a (`PERAS_PROTO_LEND`, the departure the decision
-// records: a lend only when the fallback is itself lent), and its floor
-// written by hand (the index and the array, built under l0); then, in Node,
-// in one process:
+// (`--allocator tlsf`) by today's compiler, which lends since l2a landed, as
+// "l0", the same again (the A/A control) and its floor written by hand (the
+// index and the array); then, in Node, in one process. The options l1a and
+// l2a were built by `--options` and `PERAS_PROTO_LEND`, removed when l2a
+// landed (in git at `abe0722`, their figures in RESULTS-options.md):
 //   1. The same result: every version gives l0's twice on one instance, at
 //      two sizes, before any time is taken.
 //   2. The time: the versions alternating their order round by round, two
@@ -14,10 +14,10 @@
 // With --aa, only l0 and l0 again, three runs, each A/A's interval and the
 // largest half-width: the smallest detectable effect the protocol asks first.
 //
-// Usage: node scripts/bench-lend.mjs [--check] [--aa] [--options] [--rounds N] [--only a,b]
+// Usage: node scripts/bench-lend.mjs [--check] [--aa] [--rounds N] [--only a,b]
 //        [--browser chromium] [--tag name]
-//        --check: small sizes, the same results checked under every option,
-//        one round, nothing written. --only: the programs named (w3, w3e,
+//        --check: small sizes, the same results checked, one round, nothing
+//        written. --only: the programs named (w3, w3e,
 //        w3l, w3le, w4, w5).
 //        --browser chromium: timed in Chromium (PERAS_CHROMIUM), a second
 //        engine; CPU is not read there. --tag: the files written are
@@ -42,7 +42,6 @@ const perasc = join(root, "target", "release", "perasc");
 const args = process.argv.slice(2);
 const check = args.includes("--check");
 const aa = args.includes("--aa");
-const options = args.includes("--options") || check;
 /** @param {string} name @param {string} fallback */
 const arg = (name, fallback) => {
   const at = args.indexOf(name);
@@ -198,23 +197,22 @@ globalThis.pageBench = () => globalThis.bench;
 }
 
 /**
- * Builds a program under an option and loads it.
+ * Builds a program and loads it.
  * @param {string} file
  * @param {string} tag
- * @param {string} option
  * @returns {Promise<Built>}
  */
-async function build(file, tag, option) {
+async function build(file, tag) {
   const name = file.replace(/\.peras$/, "");
   const dir = join(work, `${name}-${tag}`);
   mkdirSync(dir, { recursive: true });
   const r = spawnSync(
     perasc,
     ["build", join(bench, file), "--allocator", "tlsf", "--out", dir, "--color", "never"],
-    { encoding: "utf8", env: { ...process.env, PERAS_PROTO_LEND: option } },
+    { encoding: "utf8" },
   );
   if (r.error) throw r.error;
-  if (r.status !== 0) throw new Error(`${file} under ${option} does not build:\n${r.stderr}`);
+  if (r.status !== 0) throw new Error(`${file} does not build:\n${r.stderr}`);
   const js = join(dir, `${name}.js`);
   const text = readFileSync(js, "utf8").replace(
     "export const __perasHeap = {",
@@ -266,16 +264,10 @@ for (const [key, label, source, floor] of programs) {
   if (only.length > 0 && !only.includes(key)) continue;
   /** @type {[string, Built][]} */
   const versions = [
-    ["l0", await build(source, "l0", "l0")],
-    ["l0 again", await build(source, "again", "l0")],
+    ["l0", await build(source, "l0")],
+    ["l0 again", await build(source, "again")],
   ];
-  if (!aa) {
-    if (options) {
-      versions.push(["l1a", await build(source, "l1a", "l1a")]);
-      versions.push(["l2a", await build(source, "l2a", "l2a")]);
-    }
-    versions.push(["floor", await build(floor, `floor-${key}`, "l0")]);
-  }
+  if (!aa) versions.push(["floor", await build(floor, `floor-${key}`)]);
   plan.push([key, label, versions]);
 }
 
