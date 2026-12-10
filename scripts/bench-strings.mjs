@@ -105,7 +105,7 @@ function build(source, as) {
   if (r.status !== 0) throw new Error(`${as}: ${r.stdout}${r.stderr}`);
   const glue = readFileSync(join(dir, `${name}.js`), "utf8");
   const wasm = readFileSync(join(dir, `${name}.wasm`));
-  // The module's memory, read by the measure only, as bench-inline.mjs reads it.
+  // The module's memory, read by the measure only, as decision 0064's bench-inline.mjs read it.
   const measured = glue.replace(
     "export const __perasHeap = {",
     "export const __perasHeap = {\n  memory: () => $runtime.memory.buffer.byteLength,",

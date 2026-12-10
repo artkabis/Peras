@@ -353,7 +353,7 @@ fn reads_only(e: &Expr, assigned: &HashSet<u32>) -> bool {
 }
 
 /// Statements and expressions, to bound the growth.
-pub(crate) fn size(stmts: &[Stmt]) -> usize {
+fn size(stmts: &[Stmt]) -> usize {
     stmts
         .iter()
         .map(|stmt| match stmt {

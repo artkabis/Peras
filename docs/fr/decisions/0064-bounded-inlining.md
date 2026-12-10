@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0064-bounded-inlining.md](../../en/decisions/0064-bounded-inlining.md)._
 
-_Statut : protocole enregistré le 2026-12-07, avant tout prototype et toute mesure, comme le demande la règle du projet ; prototypes construits le 2026-12-07 ; les octets de chaque module et le temps du compilateur lus le 2026-12-10, avant tout chronométrage : n1 et n2 échouent sur les octets (65 et 81 modules plus grands, constat M038), n3 sur le temps du compilateur (1,252) ; le jardin et l’étang chronométrés le 2026-12-10 à `a62c941`, planchers compris : aucun plancher n’atteint 0,95 (le jardin 1,050, l’étang 0,984), si bien qu’aucune option ne peut non plus passer le critère de vitesse. Proposition : n0 reste, rien n’aboutit, les prototypes retirés une fois que le propriétaire aura décidé. Il répond au constat F230, avec F222 à côté : la décision 0051 n’a gardé aucune option sur P2 et A3, mais a mesuré le jardin plus rapide sous ses options bornées dans ses deux séries, ce que ses critères ne jugeaient pas. Demandé par le propriétaire le 2026-12-07. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’aboutit._
+_Statut : protocole enregistré le 2026-12-07, avant tout prototype et toute mesure, comme le demande la règle du projet ; prototypes construits le 2026-12-07 ; les octets de chaque module et le temps du compilateur lus le 2026-12-10, avant tout chronométrage : n1 et n2 échouent sur les octets (65 et 81 modules plus grands, constat M038), n3 sur le temps du compilateur (1,252) ; le jardin et l’étang chronométrés le 2026-12-10 à `a62c941`, planchers compris : aucun plancher n’atteint 0,95 (le jardin 1,050, l’étang 0,984), si bien qu’aucune option ne peut non plus passer le critère de vitesse. Aucune choisie, n0 gardé, par le propriétaire le 2026-12-10 ; les prototypes retirés du compilateur le même jour, leur code dans git à `a62c941`. Il répond au constat F230, avec F222 à côté : la décision 0051 n’a gardé aucune option sur P2 et A3, mais a mesuré le jardin plus rapide sous ses options bornées dans ses deux séries, ce que ses critères ne jugeaient pas. Demandé par le propriétaire le 2026-12-07. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’aboutit._
 
 ## Contexte
 
@@ -86,7 +86,7 @@ Justesse : les suites de `perasc-ir` et `perasc-driver` passent sous n0, n1, n2 
 
 Mutations (constat M015), chacune attrapée : chaque argument mis à la place de son paramètre, sous n2, fait échouer le test différentiel et deux des tests de l’optimiseur ; une feuille remplacée par un bouchon alors qu’un appel la nomme encore, sous n3, fait échouer le test différentiel ; une feuille gardée bien que le module grossisse, sous n3, fait échouer `leaves_kept_by_size_keep_every_result_and_every_trap`, que le test différentiel ne peut pas voir, puisqu’il ne lit aucune taille.
 
-La mesure est faite par [`scripts/bench-inline.mjs`](../../../scripts/bench-inline.mjs), commité avant que le moindre temps soit pris ; son `--check` tourne dans la CI.
+La mesure est faite par `scripts/bench-inline.mjs` (dans git à `a62c941`), commité avant que le moindre temps soit pris ; son `--check` tourne dans la CI.
 
 ### Les octets et le compilateur, lus avant tout chronométrage (2026-12-10)
 
@@ -126,3 +126,7 @@ Chaque version a donné deux fois le résultat de n0 avant tout chronométrage ;
 - **n2 sur l’étang**, 0,936, est la seule médiane sous 0,95, et son intervalle atteint 0,976 : non montré (constat M001). Elle est plus rapide que son propre plancher, qui copie les mêmes feuilles ; les deux diffèrent par ce que V8 fait ensuite du module, ce que ces chiffres n’expliquent pas.
 - **Le gain du jardin de la décision 0051 n’est pas retrouvé** : c1 de 0,942 à 0,964 et c2 de 0,925 à 0,941 là-bas, sur un autre Xeon à 2,10 GHz et un Node plus ancien, quand n1 est ici à 0,993 et n2 à 1,009. Les 6 % du constat F230 ne sont pas montrés sur cette machine.
 - Avec les octets et le compilateur lus avant, **aucune option n’est gardée**. Proposition : n0 reste, rien n’aboutit, et les prototypes (`crates/perasc-ir/src/leaves.rs`, `PERAS_PROTO_INLINE`, leurs tests) quittent le compilateur comme la règle le demande une fois que le propriétaire aura décidé, leur code dans git à `a62c941`.
+
+### Les prototypes retirés (2026-12-10)
+
+`crates/perasc-ir/src/leaves.rs`, `PERAS_PROTO_INLINE` et leurs tests quittent le compilateur, et `scripts/bench-inline.mjs` le dépôt, son `--check` la CI. `node scripts/check-regression.mjs 5100192` : les 351 modules identiques, le temps du compilateur 0,995 (0,864 à 1,035), le compilateur 5 298 776 → 5 196 360 octets (−102 416).

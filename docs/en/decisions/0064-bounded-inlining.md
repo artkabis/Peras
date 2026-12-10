@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0064-bounded-inlining.md](../../fr/decisions/0064-bounded-inlining.md)._
 
-_Status: protocol registered on 2026-12-07, before any prototype and any measure, as the rule of the project asks; prototypes built on 2026-12-07; every module's bytes and the compiler's time read on 2026-12-10, before any time is taken: n1 and n2 fail on bytes (65 and 81 modules larger, finding M038), n3 on the compiler's time (1.252); the garden and the pond timed on 2026-12-10 at `a62c941`, the floors included: neither floor reaches 0.95 (the garden 1.050, the pond 0.984), so no option can meet the criterion of speed either. Proposal: n0 stays, nothing lands, the prototypes removed once the owner decides. It answers finding F230, with F222 beside it: decision 0051 kept no option on P2 and A3, but measured the garden faster under its bounded options in both its runs, which its criteria did not judge. Asked by the owner on 2026-12-07. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-07, before any prototype and any measure, as the rule of the project asks; prototypes built on 2026-12-07; every module's bytes and the compiler's time read on 2026-12-10, before any time is taken: n1 and n2 fail on bytes (65 and 81 modules larger, finding M038), n3 on the compiler's time (1.252); the garden and the pond timed on 2026-12-10 at `a62c941`, the floors included: neither floor reaches 0.95 (the garden 1.050, the pond 0.984), so no option can meet the criterion of speed either. None chosen, n0 kept, by the owner on 2026-12-10; the prototypes removed from the compiler the same day, their code in git at `a62c941`. It answers finding F230, with F222 beside it: decision 0051 kept no option on P2 and A3, but measured the garden faster under its bounded options in both its runs, which its criteria did not judge. Asked by the owner on 2026-12-07. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -86,7 +86,7 @@ Correctness: the suites of `perasc-ir` and `perasc-driver` pass under n0, n1, n2
 
 Mutations (finding M015), each caught: every argument put in its parameter's place, under n2, fails the differential test and two of the optimizer's tests; a leaf stubbed while a call still names it, under n3, fails the differential test; a leaf kept though the module grows, under n3, fails `leaves_kept_by_size_keep_every_result_and_every_trap`, which the differential test cannot see, as it reads no size.
 
-The measure is made by [`scripts/bench-inline.mjs`](../../../scripts/bench-inline.mjs), committed before any time is taken; its `--check` runs in the CI.
+The measure is made by `scripts/bench-inline.mjs` (in git at `a62c941`), committed before any time is taken; its `--check` runs in the CI.
 
 ### Bytes and the compiler, read before any time (2026-12-10)
 
@@ -126,3 +126,7 @@ Every version gave n0's result twice before any time was taken; memory is n0's f
 - **n2 on the pond**, 0.936, is the only median under 0.95, and its interval reaches 0.976: not shown (finding M001). It is faster than its own floor, which copies the same leaves; the two differ in what V8 then does with the module, which these figures do not explain.
 - **The garden's gain of decision 0051 is not met again**: c1 0.942 to 0.964 and c2 0.925 to 0.941 there, on another Xeon at 2.10 GHz and an earlier Node, where n1 is 0.993 and n2 1.009 here. Finding F230's 6 % is not shown on this machine.
 - With the bytes and the compiler read before, **no option is kept**. Proposal: n0 stays, nothing lands, and the prototypes (`crates/perasc-ir/src/leaves.rs`, `PERAS_PROTO_INLINE`, their tests) leave the compiler as the rule asks once the owner decides, their code in git at `a62c941`.
+
+### The prototypes removed (2026-12-10)
+
+`crates/perasc-ir/src/leaves.rs`, `PERAS_PROTO_INLINE` and their tests leave the compiler, and `scripts/bench-inline.mjs` the repository, its `--check` the CI. `node scripts/check-regression.mjs 5100192`: the 351 modules identical, the compiler's time 0.995 (0.864 to 1.035), the compiler 5,298,776 → 5,196,360 bytes (−102,416).

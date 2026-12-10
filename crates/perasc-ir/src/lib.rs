@@ -16,7 +16,6 @@ mod inline;
 /// computed without any backend.
 #[doc(hidden)]
 pub mod interp;
-mod leaves;
 mod licm;
 mod lookups;
 mod lower;
@@ -26,8 +25,6 @@ mod putback;
 pub mod text;
 mod verify;
 
-#[doc(hidden)]
-pub use leaves::inline_leaves_sized;
 pub use lower::{Unit, lower, lower_units, lower_with};
 pub use opt::optimize;
 pub use verify::verify;
