@@ -1,0 +1,20 @@
+// Decision 0069's W5, records: a map from an id to a product, its price and
+// the length of its name read, the record bound to a `const`.
+struct Product {
+  name: String;
+  price: i32;
+}
+
+export fn w(n: i32): i32 {
+  let products: Map<i32, Product> = Map.new();
+  for (let k = 0; k < 500; k++) {
+    products.set(k, Product(`product ${k}`, k % 97));
+  }
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const id = (i * 7919) % 550;
+    const p = products.get(id).unwrapOr(Product("none", 0));
+    total = (total + p.price + p.name.length) % 1000003;
+  }
+  return total;
+}

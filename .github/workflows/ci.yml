@@ -197,6 +197,8 @@ jobs:
         run: node scripts/bench-chars.mjs --check
       - name: A string given to a module and given back keeps every edge and every workload's result under each option and s4's floor (decision 0065)
         run: node scripts/bench-strings.mjs --check
+      - name: A value read from a map, its floors and the reference give the same results (decision 0069)
+        run: node scripts/bench-lend.mjs --check
       - name: A generic stack imported from another file gives one file's results (decision 0059)
         run: node scripts/bench-generics.mjs --check
       - name: The dashboard gives the same summary in TypeScript and Peras (decision 0014)
