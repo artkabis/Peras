@@ -15,18 +15,24 @@
 // largest half-width: the smallest detectable effect the protocol asks first.
 //
 // Usage: node scripts/bench-lend.mjs [--check] [--aa] [--options] [--rounds N] [--only a,b]
+//        [--browser chromium] [--tag name]
 //        --check: small sizes, the same results checked under every option,
 //        one round, nothing written. --only: the programs named (w3, w3e,
 //        w3l, w3le, w4, w5).
+//        --browser chromium: timed in Chromium (PERAS_CHROMIUM), a second
+//        engine; CPU is not read there. --tag: the files written are
+//        RESULTS-<tag>.md and the rest, beside the floors'.
 // Writes bench/lend/results.json (every round's raw time) and RESULTS.md, or
 // aa.json and AA.md with --aa, unless --check.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
-import { join } from "node:path";
+import { createServer } from "node:http";
+import { extname, join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { chromium } from "playwright";
 import { bootstrapMedian, median, ratios } from "./stats.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -44,6 +50,11 @@ const arg = (name, fallback) => {
 };
 const rounds = check ? 1 : Number(arg("--rounds", "21"));
 const only = arg("--only", "").split(",").filter(Boolean);
+const browser = arg("--browser", "");
+if (browser !== "" && browser !== "chromium") throw new Error("--browser: chromium only");
+// A measure's own files beside the floors': RESULTS-<tag>.md and the rest.
+const tag = arg("--tag", "");
+const suffix = tag === "" ? "" : `-${tag}`;
 const n = check ? 10_000 : 1_000_000;
 const runs = aa && !check ? 3 : 1;
 rmSync(work, { recursive: true, force: true });
@@ -58,12 +69,140 @@ const programs = [
   ["w5", "W5, records read, 1,000,000 lookups", "w5.peras", "w5-floor.peras"],
 ];
 
+/** @typedef {{ file: string, w: (n: number) => number, memory: () => number, bytes: { raw: number, gzip: number } }} Built */
+
+/**
+ * The rounds of one run, in Node or, as its source, in the page: the
+ * versions alternating their order round by round, two calls of warm-up a
+ * version each round, the wall time of the third and, when `cpu` reads it,
+ * the CPU used over it.
+ * @param {((n: number) => number)[]} ws
+ * @param {number} rounds
+ * @param {number} size
+ * @param {(() => number) | null} cpu
+ * @returns {{ times: number[][], loads: (number | null)[][] }}
+ */
+function timeVersions(ws, rounds, size, cpu) {
+  /** @type {number[][]} */
+  const times = ws.map(() => []);
+  /** @type {(number | null)[][]} */
+  const loads = ws.map(() => []);
+  for (let round = 0; round < rounds; round++) {
+    const order = ws.map((_, i) => i);
+    if (round % 2 === 1) order.reverse();
+    for (const i of order) {
+      const w = ws[i];
+      if (w === undefined) continue;
+      w(size);
+      w(size);
+      const used = cpu === null ? 0 : cpu();
+      const start = performance.now();
+      w(size);
+      const wall = performance.now() - start;
+      times[i]?.push(wall);
+      loads[i]?.push(cpu === null ? null : (cpu() - used) / wall);
+    }
+  }
+  return { times, loads };
+}
+
+/**
+ * The page's bench, reached by name inside a function given to `evaluate`,
+ * which runs in the page; here for its type alone.
+ * @returns {{ check(k: string, names: string[], size: number): number[][], time(k: string, names: string[], rounds: number, size: number): { times: number[][], loads: (number | null)[][] }, memory(k: string, name: string): number }}
+ */
+function pageBench() {
+  /** @type {unknown} */
+  const bench = Reflect.get(globalThis, "bench");
+  return /** @type {never} */ (bench);
+}
+
+/**
+ * Chromium, a page served from the work folder, which imports every
+ * version of every program and times them there with `timeVersions`.
+ * @param {[string, string, [string, Built][]][]} plan
+ */
+async function openPage(plan) {
+  const urls = Object.fromEntries(
+    plan.map(([key, , versions]) => [
+      key,
+      Object.fromEntries(versions.map(([name, v]) => [name, `/${relative(work, v.file)}`])),
+    ]),
+  );
+  writeFileSync(
+    join(work, "page.html"),
+    `<!doctype html><meta charset="utf-8"><script type="module">
+const urls = ${JSON.stringify(urls)};
+const mods = {};
+for (const [key, versions] of Object.entries(urls)) {
+  mods[key] = {};
+  for (const [name, url] of Object.entries(versions)) mods[key][name] = await import(url);
+}
+${timeVersions.toString()}
+globalThis.bench = {
+  check: (k, names, size) => names.map((n) => [mods[k][n].w(size), mods[k][n].w(size)]),
+  time: (k, names, rounds, size) => timeVersions(names.map((n) => mods[k][n].w), rounds, size, null),
+  memory: (k, n) => mods[k][n].__perasHeap.memory(),
+};
+globalThis.pageBench = () => globalThis.bench;
+</script>`,
+  );
+  const types = {
+    ".html": "text/html",
+    ".mjs": "text/javascript",
+    ".js": "text/javascript",
+    ".wasm": "application/wasm",
+  };
+  const server = createServer((request, response) => {
+    const path = join(work, decodeURIComponent(new URL(request.url ?? "/", "http://x").pathname));
+    try {
+      if (relative(work, path).startsWith("..")) throw new Error("outside");
+      const body = readFileSync(path);
+      // Isolated, so that performance.now() is not coarsened to 0.1 ms.
+      response.writeHead(200, {
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-embedder-policy": "require-corp",
+        "content-type": /** @type {Record<string, string>} */ (types)[extname(path)] ?? "",
+      });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise((done) => {
+    server.listen(0, "127.0.0.1", () => {
+      done(null);
+    });
+  });
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  const executablePath = process.env.PERAS_CHROMIUM;
+  const handle = await chromium.launch(executablePath === undefined ? {} : { executablePath });
+  const page = await (await handle.newContext()).newPage();
+  /** @type {string[]} */
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`http://127.0.0.1:${String(port)}/page.html`);
+  await page.waitForFunction(() => "bench" in globalThis || null, null, { timeout: 120_000 });
+  if (errors.length > 0) throw new Error(`the page: ${errors.join("; ")}`);
+  if (!(await page.evaluate(() => Boolean(Reflect.get(globalThis, "crossOriginIsolated")))))
+    throw new Error("the page is not isolated: its clock is coarsened");
+  return {
+    page,
+    version: handle.version(),
+    close: async () => {
+      await handle.close();
+      server.close();
+    },
+  };
+}
+
 /**
  * Builds a program under an option and loads it.
  * @param {string} file
  * @param {string} tag
  * @param {string} option
- * @returns {Promise<{ w: (n: number) => number, memory: () => number, bytes: { raw: number, gzip: number } }>}
+ * @returns {Promise<Built>}
  */
 async function build(file, tag, option) {
   const name = file.replace(/\.peras$/, "");
@@ -90,6 +229,7 @@ async function build(file, tag, option) {
   );
   const wasm = readFileSync(join(dir, `${name}.wasm`));
   return {
+    file: measured,
     w: m.w,
     memory: () => m.__perasHeap.memory(),
     bytes: { raw: wasm.length, gzip: gzipSync(wasm).length },
@@ -114,14 +254,17 @@ const results = {
 const lines = [
   `# ${aa ? "A value read from a map, lent: the A/A first" : "A value read from a map, lent rather than copied"}`,
   "",
-  `Generated by \`node scripts/bench-lend.mjs${aa ? " --aa" : ""}\`, for [decision 0069](../../docs/en/decisions/0069-values-lent-from-a-map.md); every round's raw time is in [${aa ? "aa.json" : "results.json"}](${aa ? "aa.json" : "results.json"}).`,
+  `Generated by \`${["node scripts/bench-lend.mjs", ...args].join(" ")}\`, for [decision 0069](../../docs/en/decisions/0069-values-lent-from-a-map.md); every round's raw time is in [${aa ? "aa" : "results"}${suffix}.json](${aa ? "aa" : "results"}${suffix}.json).`,
   "",
   `Machine: ${String(results.machine)}; Node ${process.version}; ${rustc}; commit \`${commit}\`; ${String(rounds)} rounds, the order alternating, two calls of warm-up a version each round.`,
 ];
 
+/** Each program's versions, built before any time is taken. */
+/** @type {[string, string, [string, Built][]][]} */
+const plan = [];
 for (const [key, label, source, floor] of programs) {
   if (only.length > 0 && !only.includes(key)) continue;
-  /** @type {[string, Awaited<ReturnType<typeof build>>][]} */
+  /** @type {[string, Built][]} */
   const versions = [
     ["l0", await build(source, "l0", "l0")],
     ["l0 again", await build(source, "again", "l0")],
@@ -133,44 +276,51 @@ for (const [key, label, source, floor] of programs) {
     }
     versions.push(["floor", await build(floor, `floor-${key}`, "l0")]);
   }
-  const reference = versions[0]?.[1];
-  if (reference === undefined) continue;
+  plan.push([key, label, versions]);
+}
+
+const inPage = browser === "" ? null : await openPage(plan);
+results.engine = inPage === null ? `Node ${process.version}` : `Chromium ${inPage.version}`;
+lines.push(`Timed in ${String(results.engine)}.`);
+
+for (const [key, label, versions] of plan) {
+  const names = versions.map(([name]) => name);
   for (const size of [1000, n]) {
-    const want = reference.w(size);
-    for (const [name, v] of versions) {
-      const got = [v.w(size), v.w(size)];
-      if (got[0] !== want || got[1] !== want) {
+    const got =
+      inPage === null
+        ? versions.map(([, v]) => [v.w(size), v.w(size)])
+        : await inPage.page.evaluate(
+            ([k, ns, z]) => pageBench().check(k, ns, z),
+            [key, names, size],
+          );
+    const want = got[0]?.[0];
+    got.forEach((pair, i) => {
+      if (pair[0] !== want || pair[1] !== want) {
         throw new Error(
-          `${key}, ${name} gives ${got.join(" then ")} at ${String(size)}, not ${String(want)}`,
+          `${key}, ${String(names[i])} gives ${pair.join(" then ")} at ${String(size)}, not ${String(want)}`,
         );
       }
-    }
+    });
   }
   /** @type {Record<string, unknown>[]} */
   const series = [];
   for (let run = 0; run < runs; run++) {
-    /** @type {number[][]} */
-    const times = versions.map(() => []);
-    /** @type {number[][]} */
-    const loads = versions.map(() => []);
-    for (let round = 0; round < rounds; round++) {
-      const order = versions.map((_, i) => i);
-      if (round % 2 === 1) order.reverse();
-      for (const i of order) {
-        const v = versions[i]?.[1];
-        if (v === undefined) continue;
-        v.w(n);
-        v.w(n);
-        const cpu = process.cpuUsage();
-        const start = performance.now();
-        v.w(n);
-        const wall = performance.now() - start;
-        const used = process.cpuUsage(cpu);
-        times[i]?.push(wall);
-        loads[i]?.push((used.user + used.system) / 1000 / wall);
-      }
-    }
-    series.push({ times: Object.fromEntries(versions.map(([name], i) => [name, times[i]])) });
+    const { times, loads } =
+      inPage === null
+        ? timeVersions(
+            versions.map(([, v]) => v.w),
+            rounds,
+            n,
+            () => {
+              const c = process.cpuUsage();
+              return (c.user + c.system) / 1000;
+            },
+          )
+        : await inPage.page.evaluate(
+            ([k, ns, r, z]) => pageBench().time(k, ns, r, z),
+            [key, names, rounds, n],
+          );
+    series.push({ times: Object.fromEntries(names.map((name, i) => [name, times[i]])) });
     const base = times[0] ?? [];
     lines.push(
       "",
@@ -179,13 +329,18 @@ for (const [key, label, source, floor] of programs) {
       "| Version | ms, median | / l0, median (95 % interval) | CPU / wall | Memory at the end | Bytes raw (gzip) |",
       "| --- | --: | --- | --: | --: | --: |",
     );
-    versions.forEach(([name, v], i) => {
+    for (const [i, [name, v]] of versions.entries()) {
       const t = times[i] ?? [];
       const b = bootstrapMedian(ratios(t, base));
+      const load = (loads[i] ?? []).filter((x) => x !== null);
+      const memory =
+        inPage === null
+          ? v.memory()
+          : await inPage.page.evaluate(([k, nm]) => pageBench().memory(k, nm), [key, name]);
       lines.push(
-        `| ${name} | ${median(t).toFixed(2)} | ${b.median.toFixed(3)} (${b.low.toFixed(3)} to ${b.high.toFixed(3)}) | ${median(loads[i] ?? []).toFixed(2)} | ${String(v.memory() / 1024)} KiB | ${String(v.bytes.raw)} (${String(v.bytes.gzip)}) |`,
+        `| ${name} | ${median(t).toFixed(2)} | ${b.median.toFixed(3)} (${b.low.toFixed(3)} to ${b.high.toFixed(3)}) | ${load.length > 0 ? median(load).toFixed(2) : "not read"} | ${String(memory / 1024)} KiB | ${String(v.bytes.raw)} (${String(v.bytes.gzip)}) |`,
       );
-    });
+    }
   }
   if (aa) {
     const widths = series.map((s) => {
@@ -199,12 +354,13 @@ for (const [key, label, source, floor] of programs) {
   }
   /** @type {Record<string, unknown>} */ (results.programs)[key] = { label, series };
 }
+await inPage?.close();
 
 console.log(lines.join("\n"));
 if (!check) {
   writeFileSync(
-    join(bench, aa ? "aa.json" : "results.json"),
+    join(bench, `${aa ? "aa" : "results"}${suffix}.json`),
     `${JSON.stringify(results, null, 2)}\n`,
   );
-  writeFileSync(join(bench, aa ? "AA.md" : "RESULTS.md"), `${lines.join("\n")}\n`);
+  writeFileSync(join(bench, `${aa ? "AA" : "RESULTS"}${suffix}.md`), `${lines.join("\n")}\n`);
 }
