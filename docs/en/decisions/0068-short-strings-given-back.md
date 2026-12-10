@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0068-short-strings-given-back.md](../../fr/decisions/0068-short-strings-given-back.md)._
 
-_Status: protocol registered on 2026-12-10, before any floor, prototype or measure, as the rule of the project asks. It answers finding F329 and idea I028, started by the owner on 2026-12-10 ("Go"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: concluded on 2026-12-10, nothing lands: no option passes its criteria. d1 and d2 cost up to 1.30 to 1.86 of s3b on strings of 64 bytes, in both engines, and are slower than s3b on W3; d3's floor takes W3 to 0.89 of j1w in Chromium, the bound of 0.90 inside its interval widened by the A/A, and was not measured on X3. Protocol registered on 2026-12-10, before any floor, as the rule of the project asks; it answers finding F329 and idea I028, started by the owner on 2026-12-10 ("Go")._
 
 ## Context
 
@@ -60,3 +60,55 @@ d1 and d2 are a change of the glue alone: their floor is the compiler's glue wit
 - V8 decides most of it: `TextDecoder`, `String.fromCharCode` and the builtins are the engine's; a figure holds for the versions written in the results.
 
 ## Record
+
+### Departure from the protocol
+
+`bench-strings.mjs` makes one run a launch and has no `--runs`: the three runs of each engine were three launches, into `--out decode-1`, `decode-2` and `decode-3` (`bench/strings/decode-*`), not one folder. Every other line is as registered: floors at `9c2d066`, Chromium 158.0.8127.36 and Node 24, an Intel Xeon of 4 cores at 2.30 GHz, 24 rounds in mirror, two calls of warm-up, nothing else running.
+
+### Correctness
+
+Every version gave s3b's result on every program, both instances, in both engines; d1 and d2 kept every edge of decision 0065, 63, 64 and 65 bytes included, in ASCII and accented text. On W3, every version gives P1 to P4 as j1w does.
+
+### X3 to X6, the floors d1 and d2 against s3b
+
+The median ratio to s3b of each run, round by round ([decode-1](../../../bench/strings/decode-1/RESULTS-b10-m-chromium.md) and its twins). Only the programs where an option moves are shown. X6's `shout` of 16 accented bytes follows the ASCII line (d1 0.78 to 0.80 and d2 0.75 to 0.78 in Chromium, 1.02 to 1.05 and 0.99 to 1.03 in Node 24); every other program, X4, X5, X6's `joined` and X6's `shout` from 256 bytes on, is within 0.97 to 1.04 for every version, the A/A's own range.
+
+| Program                       | Engine   | A/A          | d1               | d2               |
+| ----------------------------- | -------- | ------------ | ---------------- | ---------------- |
+| X3 ASCII                      | Chromium | 0.99 to 1.02 | 0.98 to 1.01     | **0.81 to 0.83** |
+| X3 ASCII                      | Node 24  | 0.99 to 1.01 | 1.31 to 1.35     | 1.16 to 1.20     |
+| X3 accented                   | Chromium | 0.99 to 1.01 | 1.04 to 1.06     | 1.12 to 1.15     |
+| X3 accented                   | Node 24  | 0.98 to 1.00 | 1.03 to 1.06     | 1.12 to 1.14     |
+| X6 `shout`, 16 bytes ASCII    | Chromium | 0.99 to 1.00 | 0.79 to 0.81     | 0.75 to 0.77     |
+| X6 `shout`, 16 bytes ASCII    | Node 24  | 1.00         | 1.03 to 1.10     | 1.02 to 1.04     |
+| X6 `shout`, 64 bytes ASCII    | Chromium | 0.99 to 1.01 | **1.31 to 1.40** | **1.31 to 1.33** |
+| X6 `shout`, 64 bytes ASCII    | Node 24  | 0.99 to 1.01 | **1.82 to 1.87** | **1.70 to 1.71** |
+| X6 `shout`, 64 bytes accented | Chromium | 1.00 to 1.01 | 1.23             | 1.06 to 1.07     |
+| X6 `shout`, 64 bytes accented | Node 24  | 0.99 to 1.00 | 1.31 to 1.34     | 1.13 to 1.14     |
+
+Memory is s3b's for every version (64 or 128 KiB, the same page count); the `.wasm` is the same, 9,553 bytes; the glue grows by 222 bytes for d1 (52 gzipped) and 189 for d2 (61 gzipped).
+
+### W3, the three floors against j1w
+
+`scripts/bench-json-grid.mjs --decode --only W3`, three runs of 24 rounds ([RESULTS-decode-chromium.md](../../../bench/json/grid/RESULTS-decode-chromium.md), [RESULTS-decode-node24.md](../../../bench/json/grid/RESULTS-decode-node24.md)). The ratio to j0 as the grid gives it, and d3's to j1w taken round by round from the same raw rounds (`scripts/stats.mjs`). The A/A's margin, j0 again, is 0.013 in Chromium.
+
+| Version                  | Chromium, / j0                                 | Node 24, / j0                                  | Bytes (gzip)    |
+| ------------------------ | ---------------------------------------------- | ---------------------------------------------- | --------------- |
+| j1w (s3b's glue)         | 1.195 to 1.211                                 | 0.701 to 0.707                                 | 26,736 (10,477) |
+| j1w d1                   | 1.229 to 1.250                                 | 0.734 to 0.742                                 | 26,958 (10,528) |
+| j1w d2                   | 1.216 to 1.252                                 | 0.741 to 0.746                                 | 26,925 (10,537) |
+| d3, `h2c-floor out`      | 1.064 to 1.077                                 | 0.605 to 0.609                                 | 28,440 (11,461) |
+| d3 / j1w, round by round | 0.889 to 0.892, intervals up to 0.885 to 0.897 | 0.862 to 0.863, intervals up to 0.860 to 0.865 |                 |
+
+### Verdict, by the registered criteria
+
+- **d1** fails: no gain on X3 ASCII in Chromium (0.98 to 1.01), and up to 1.87 of s3b on 64 bytes, 1.35 on X3 ASCII in Node 24, slower than j1w on W3 in both engines.
+- **d2** gains on X3 ASCII in Chromium (0.81 to 0.83), and fails the rest: 1.31 to 1.71 of s3b on 64 bytes in both engines, 1.12 to 1.20 on X3 in Node 24 and on accented text, and slower than j1w on W3 in both engines. An option that gains in one engine and costs in the other fails.
+- **d3** is not shown: on W3 in Chromium its median is 0.89 of j1w, and its intervals, widened by the A/A's 0.013, reach 0.907 to 0.910, over the bound of 0.90; X3 was not measured for it, as registered, so the gain's other half is not shown either (finding M001). It gains in Node 24 too, 0.86. Its cost, the builtins, a second module for an engine without them and a change of the code generation, is not measured by any floor.
+- **Nothing lands**: the glue stays s3b's, `TextDecoder` for every string given back.
+
+### What the figures show beyond the verdict
+
+- A loop of `String.fromCharCode` is cheaper than `TextDecoder` for a few bytes in Chromium and dearer from some tens on, in both engines: 0.75 to 0.81 at 16 bytes, 1.31 to 1.87 at 64. The bound _L_ registered, 64, is on the wrong side of that crossing; a lower bound is a new option, to register before it is measured.
+- W3's result, 26 characters, is no faster by d1 or d2 in Chromium, where X3's labels of 8 to 32 are, by d2: the strings and the calls differ, and these floors do not say why.
+- The halves of decision 0067's floor do not add up: on W3 in Chromium, j1w is at 1.20 of j0, the text copied by the module alone (`h2c-floor in`) was at 1.39, the result made by the module alone (d3) is at 1.07, and both together (`h2c-floor`) at 0.745. Finding F329's figure, 1.39 to 0.745, compares both against the copy alone; the result made by the module alone is worth 0.89 of j1w.
