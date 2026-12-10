@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0064-bounded-inlining.md](../../en/decisions/0064-bounded-inlining.md)._
 
-_Statut : protocole enregistré le 2026-12-07, avant tout prototype et toute mesure, comme le demande la règle du projet ; prototypes construits le 2026-12-07, rien de mesuré encore. Il répond au constat F230, avec F222 à côté : la décision 0051 n’a gardé aucune option sur P2 et A3, mais a mesuré le jardin plus rapide sous ses options bornées dans ses deux séries, ce que ses critères ne jugeaient pas. Demandé par le propriétaire le 2026-12-07. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’aboutit._
+_Statut : protocole enregistré le 2026-12-07, avant tout prototype et toute mesure, comme le demande la règle du projet ; prototypes construits le 2026-12-07 ; les octets de chaque module et le temps du compilateur lus le 2026-12-10, avant tout chronométrage : n1 et n2 échouent sur les octets (65 et 81 modules plus grands, constat M038), n3 sur le temps du compilateur (1,252) ; aucune vitesse mesurée encore. Il répond au constat F230, avec F222 à côté : la décision 0051 n’a gardé aucune option sur P2 et A3, mais a mesuré le jardin plus rapide sous ses options bornées dans ses deux séries, ce que ses critères ne jugeaient pas. Demandé par le propriétaire le 2026-12-07. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’aboutit._
 
 ## Contexte
 
@@ -87,3 +87,17 @@ Justesse : les suites de `perasc-ir` et `perasc-driver` passent sous n0, n1, n2 
 Mutations (constat M015), chacune attrapée : chaque argument mis à la place de son paramètre, sous n2, fait échouer le test différentiel et deux des tests de l’optimiseur ; une feuille remplacée par un bouchon alors qu’un appel la nomme encore, sous n3, fait échouer le test différentiel ; une feuille gardée bien que le module grossisse, sous n3, fait échouer `leaves_kept_by_size_keep_every_result_and_every_trap`, que le test différentiel ne peut pas voir, puisqu’il ne lit aucune taille.
 
 La mesure est faite par [`scripts/bench-inline.mjs`](../../../scripts/bench-inline.mjs), commité avant que le moindre temps soit pris ; son `--check` tourne dans la CI.
+
+### Les octets et le compilateur, lus avant tout chronométrage (2026-12-10)
+
+`node scripts/check-regression.mjs 1deb65a PERAS_PROTO_INLINE=<option>`, à `1deb65a`, sur les 351 modules du dépôt (161 refusés exprès par les deux compilateurs), le temps du compilateur sur 11 manches, rien d’autre en cours :
+
+| Option | Modules plus grands | Plus petits | Changés, même taille | Temps du compilateur, médiane (plage) | Taille du compilateur |
+| ------ | ------------------: | ----------: | -------------------: | ------------------------------------- | --------------------- |
+| n1     |                  65 |           0 |                    0 | 1,014 (0,931 à 1,127)                 | +0                    |
+| n2     |                  81 |           0 |                    0 | 1,041 (0,935 à 1,132)                 | +0                    |
+| n3     |                   0 |           7 |                    5 | 1,252 (1,225 à 1,307)                 | +0                    |
+
+- **n1 et n2 échouent au critère des octets**, quelle que soit leur vitesse : parmi les modules qui grandissent, les noyaux, `bench/chars`, `bench/options`, `bench/tests` et `bench/parallel`, qu’aucun programme de cette décision ne chronomètre, si bien qu’ils ne peuvent pas chacun être « mesurés plus rapides » (constat M038). La taille du compilateur est la même, le prototype y étant déjà derrière sa variable.
+- **n3 échoue au temps du compilateur** : 1,252 de n0, chaque manche au-dessus de 1,05, puisqu’il construit le module une fois par feuille pour le peser. Ses sept modules plus petits sont de `bench/frame` (canvas, méthodes du framebuffer, lignes et plancher du plasma, 62 à 120 octets de moins chacun, `byteAt` retiré) ; les cinq qui changent à taille égale sont les `f2` et `f3` de P2 et A3 et `plasma-methods`, un bouchon à la place d’un corps. Sur le jardin et l’étang, il ne garde aucune feuille, comme lu le 2026-12-07.
+- **Aucune option ne peut donc être gardée selon les critères enregistrés**, avant tout chronométrage. La mesure de vitesse dirait encore ce qu’une intégration bornée pourrait gagner, par les planchers, et si une option d’une autre forme vaut d’être enregistrée : n1 ou n2 limitée aux modules chronométrés plus rapides n’en est pas une, puisque la règle demande qu’un module ne grandisse que là où son temps est mesuré plus rapide, et que le compilateur ne peut pas savoir lesquels.

@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0064-bounded-inlining.md](../../fr/decisions/0064-bounded-inlining.md)._
 
-_Status: protocol registered on 2026-12-07, before any prototype and any measure, as the rule of the project asks; prototypes built on 2026-12-07, nothing measured yet. It answers finding F230, with F222 beside it: decision 0051 kept no option on P2 and A3, but measured the garden faster under its bounded options in both its runs, which its criteria did not judge. Asked by the owner on 2026-12-07. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-07, before any prototype and any measure, as the rule of the project asks; prototypes built on 2026-12-07; every module's bytes and the compiler's time read on 2026-12-10, before any time is taken: n1 and n2 fail on bytes (65 and 81 modules larger, finding M038), n3 on the compiler's time (1.252); no speed measured yet. It answers finding F230, with F222 beside it: decision 0051 kept no option on P2 and A3, but measured the garden faster under its bounded options in both its runs, which its criteria did not judge. Asked by the owner on 2026-12-07. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -87,3 +87,17 @@ Correctness: the suites of `perasc-ir` and `perasc-driver` pass under n0, n1, n2
 Mutations (finding M015), each caught: every argument put in its parameter's place, under n2, fails the differential test and two of the optimizer's tests; a leaf stubbed while a call still names it, under n3, fails the differential test; a leaf kept though the module grows, under n3, fails `leaves_kept_by_size_keep_every_result_and_every_trap`, which the differential test cannot see, as it reads no size.
 
 The measure is made by [`scripts/bench-inline.mjs`](../../../scripts/bench-inline.mjs), committed before any time is taken; its `--check` runs in the CI.
+
+### Bytes and the compiler, read before any time (2026-12-10)
+
+`node scripts/check-regression.mjs 1deb65a PERAS_PROTO_INLINE=<option>`, at `1deb65a`, on the 351 modules of the repository (161 refused by both compilers on purpose), the compiler's time over 11 rounds, nothing else running:
+
+| Option | Modules larger | Smaller | Changed, same size | Compiler's time, median (range) | Compiler's size |
+| ------ | -------------: | ------: | -----------------: | ------------------------------- | --------------- |
+| n1     |             65 |       0 |                  0 | 1.014 (0.931 to 1.127)          | +0              |
+| n2     |             81 |       0 |                  0 | 1.041 (0.935 to 1.132)          | +0              |
+| n3     |              0 |       7 |                  5 | 1.252 (1.225 to 1.307)          | +0              |
+
+- **n1 and n2 fail the criterion on bytes**, whatever their speed: the modules that grow include the kernels, `bench/chars`, `bench/options`, `bench/tests` and `bench/parallel`, which no program of this decision times, so they cannot each be "measured faster" (finding M038). The compiler's size is the same, as the prototype is already in it behind its variable.
+- **n3 fails the compiler's time**: 1.252 of n0, every round over 1.05, as it builds the module once a leaf to weigh it. Its seven smaller modules are of `bench/frame` (canvas, framebuffer methods, plasma's rows and floor, 62 to 120 bytes less each, `byteAt` taken out); the five that change at the same size are P2's and A3's `f2` and `f3` and `plasma-methods`, a stub in place of a body. On the garden and the pond it keeps no leaf, as read on 2026-12-07.
+- **So no option can be kept by the registered criteria**, before any time is taken. The speed measure would still say what a bounded inlining could win, by the floors, and whether an option of another shape is worth registering: n1 or n2 limited to the modules timed faster is not one, as the rule asks a module to grow only where its time is measured faster, and the compiler cannot know which.
