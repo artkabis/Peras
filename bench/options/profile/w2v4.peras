@@ -1,0 +1,9 @@
+// W2's number written into text alone, with no template.
+export fn w(n: i32): i32 {
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const s = (i % 100).toString();
+    total = (total + i % 7 + s.length + 1) % 1000003;
+  }
+  return total;
+}

@@ -1,0 +1,9 @@
+// W2's template alone, with no row and no option.
+export fn w(n: i32): i32 {
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const s = `r${i % 100}`;
+    total = (total + i % 7 + s.length) % 1000003;
+  }
+  return total;
+}
