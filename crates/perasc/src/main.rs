@@ -7,7 +7,6 @@
 
 mod build;
 mod fmt;
-mod packages;
 mod query;
 
 use std::io::{self, IsTerminal, Write};
@@ -251,11 +250,6 @@ fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write, err_is_termina
     // `perasc serve` (decision 0042) speaks JSON on its standard streams.
     if args.first().map(String::as_str) == Some("serve") {
         return query::serve(out).unwrap_or(USAGE_OR_IO);
-    }
-    // Decision 0073's prototypes: `add`, `resolve` and `publish`, only with
-    // `PERAS_PROTO_PACKAGES` set to `p2` or `p3`.
-    if let Some(code) = packages::run(args, out, err) {
-        return code;
     }
     let options = match parse_args(args) {
         Ok(options) => options,

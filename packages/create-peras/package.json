@@ -1,6 +1,6 @@
 {
   "name": "create-peras",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Starts a new Peras project in one command: `pnpm create peras <folder>` (decision 0071).",
   "license": "MIT OR Apache-2.0",

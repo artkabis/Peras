@@ -145,9 +145,8 @@ fn owned_exports(
 /// never `../` nor an absolute path.
 #[must_use]
 pub fn import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
-    // A bare name, `"geometry"`, is a package: decision 0073's prototypes
-    // resolve it when `PERAS_PROTO_PACKAGES` names one, and nothing does
-    // otherwise.
+    // A bare name, `"geometry"`, is a package, found in `node_modules`
+    // (decision 0073).
     let Some(relative) = from.strip_prefix("./") else {
         return packages::resolve(path, from);
     };
@@ -164,35 +163,18 @@ pub fn import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
     )
 }
 
-/// `E0244` for a package decision 0073's prototypes do not find, with what
-/// installs it under the option measured.
+/// `E0244` for a package not found, or a file it does not expose
+/// (decision 0073).
 fn package_problem(failure: &packages::Failure, from: &str, span: perasc_diag::Span) -> Diagnostic {
-    let scheme = packages::scheme();
-    let (reason, name, hint) = match failure {
-        packages::Failure::Missing { name } => (
-            "package",
-            name.clone(),
-            match scheme {
-                Some(packages::Scheme::Npm) => format!("install it: `pnpm add {name}`"),
-                Some(packages::Scheme::Index) => format!("add it: `perasc add {name}`"),
-                _ => format!("add it: `perasc add <repository>#<tag>` for `{name}`"),
-            },
-        ),
-        packages::Failure::NotExposed { name, file } => (
-            "exposed",
-            from.to_owned(),
-            match scheme {
-                Some(packages::Scheme::Npm) => format!(
-                    "import its entry, `\"{name}\"`, or a file its package.json lists under `\"peras\"`; `{file}` is not one"
-                ),
-                _ => format!(
-                    "import its entry, `\"{name}\"`, or a file its peras.toml lists under `[exports]`; `{file}` is not one"
-                ),
-            },
-        ),
-        packages::Failure::BadName => ("module", from.to_owned(), String::new()),
-    };
-    perasc_check::import_package(span, reason, &name, &hint)
+    match failure {
+        packages::Failure::Missing { name } => {
+            perasc_check::import_package(span, "package", name, name)
+        }
+        packages::Failure::NotExposed { name, .. } => {
+            perasc_check::import_package(span, "exposed", from, name)
+        }
+        packages::Failure::BadName => perasc_check::import_package(span, "module", from, from),
+    }
 }
 
 /// What a managed module is checked against: the exported functions of each

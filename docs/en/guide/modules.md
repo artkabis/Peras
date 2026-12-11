@@ -53,7 +53,7 @@ export fn surface(shapes: Array<Shape>): f64 {
 
 Both files have a private `half`: a name not exported is the file's own.
 
-- **The path** starts with `./`, names a `.peras` file, extension included, and stays in the folder of the importing file or below it: `./shapes.peras`, `./lib/shapes.peras`.
+- **The path** starts with `./`, names a `.peras` file, extension included, and stays in the folder of the importing file or below it: `./shapes.peras`, `./lib/shapes.peras`. A bare name, `"geometry"`, is a package (below).
 - **An imported structure or enumeration** is the one of the file that declares it. Imported twice, through two files, it is one type.
 - **A name is taken once.** An imported name that the file declares too, or imports from another file, is refused ([E0244](../errors/E0244.md)).
 
@@ -69,6 +69,37 @@ Both files have a private `half`: a name not exported is the file's own.
 ## Cycles are refused
 
 Each file is checked against what the files it imports export, so those are checked first. A file that depends on itself, directly or through others, is refused, with the path of the cycle ([E0250](../errors/E0250.md)). Move what the files of the cycle share into a third file, which each of them imports.
+
+## Packages
+
+Code another project wrote comes as a package of npm, installed by pnpm as any other ([decision 0073](../decisions/0073-packages.md)):
+
+```sh
+pnpm add geometry
+```
+
+A file imports it by its bare name, for its entry, or by its name and a file it lists:
+
+```text
+import { Vec2, distance } from "geometry";
+import { Rect } from "geometry/shapes.peras";
+```
+
+- **Where it is found.** As Node finds a package: in the `node_modules` of the importing file's folder, or of a folder above it, from the file's real path. A package that imports another finds the version it asked for, through pnpm's links; two versions of a package in one build are compiled side by side, as two types.
+- **What it exposes** is what its `package.json` lists under `"peras"`: one entry, or its entry and other files.
+
+  ```json
+  {
+    "name": "geometry",
+    "version": "2.0.0",
+    "peras": { ".": "./src/index.peras", "./shapes.peras": "./src/shapes.peras" },
+    "files": ["src"]
+  }
+  ```
+
+- **One build, one module** still: a package's files are compiled into the module of the file that imports them, as the project's own.
+- **Refused**, with what to do ([E0244](../errors/E0244.md)): a package not installed (`pnpm add` and its name), a file the package does not list. A package whose files changed under the same version is refused by pnpm itself, from the integrity its lockfile holds.
+- **Not yet**: a package that exports a generic function (generic functions do not cross files yet), and a managed module (`.apeiron`) importing a package of Peras, whose bare imports Vite resolves as JavaScript.
 
 ## Not yet
 

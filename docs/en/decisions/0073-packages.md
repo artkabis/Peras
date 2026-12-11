@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0073-packages.md](../../fr/decisions/0073-packages.md)._
 
-_Status: protocol registered on 2026-12-11, before any prototype and any measure, as the rule of the project asks. It is the last item of phase 5 of the [roadmap](../reference/roadmap.md), "Packages: a manifest, versions, a registry", chosen by the owner on 2026-12-11 as the next work. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-11, before any prototype and any measure, as the rule of the project asks; prototypes p1, p2 and p3 built and measured on 2026-12-11; **p1 landed on 2026-12-11**, chosen by the rule and by the owner, p2 and p3 removed ([the verdict](#the-verdict-2026-12-11)). It is the last item of phase 5 of the [roadmap](../reference/roadmap.md), "Packages: a manifest, versions, a registry", chosen by the owner on 2026-12-11 as the next work. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## What is asked
 
@@ -88,4 +88,55 @@ Among the options that hold every bound: the one a TypeScript developer uses wit
 
 ## Record
 
-Nothing measured yet.
+### What was built (commit `fdbf7ae`)
+
+- **One place in the compiler.** `import_path` of `perasc-driver` gave `None` for every name that did not start with `./`; a bare name now goes to `packages.rs`, which splits it into the package and the file asked of it (`"geometry"`, `"geometry/shapes.peras"`), finds the package and returns the file it exposes. `build`, `check`, `build --json` and `perasc serve` all go through `import_path`, so each follows a package without a line of its own.
+- **p1**: the package is found as Node finds one, in the `node_modules` of the importing file's folder or of a folder above it, from the file's real path, so that pnpm's links lead a package to the versions it asked for; its `package.json` lists what it exposes under `"peras"`, one entry or a map from `"."` and `"./shapes.peras"` to its files. Installing is pnpm's.
+- **p2 and p3**: `perasc add`, `perasc resolve` and, for p2, `perasc publish`; `peras.toml` (written by `perasc add`), `peras.lock`, each package under `.peras/packages/name@version/`; p2 read an index of a JSON line per version and uncompressed archives from a folder, p3 cloned a tag with `git`. SHA-256, an archive reader and writer and the part of TOML a manifest uses were written in Rust, with no crate added: 1,033 lines for p2 and p3 together (tests included), where p1 is 144.
+- **Errors.** A package not found and a file a package does not expose are `E0244`, with what installs it.
+- **The project** of `bench/packages/`: an application of three files importing `geometry` 2.0.0 (structures with methods, a generic structure, a second file `shapes.peras`), `palette` 1.0.0 (an enumeration and functions) and `scene` 2.0.0, which imports `geometry`; its variant asks `scene` 1.0.0, which imports `geometry` 1.0.0, beside the project's `geometry` 2.0.0. Every registry is local (B-3): a server of the script for npm, a folder for p2, bare repositories for p3.
+
+### The bounds
+
+- **B-1, the same module**: every option builds the project, and its variant, into the bytes p0 gives with the files copied by hand, 1,407 and 1,514 bytes.
+- **B-2**: `check-regression` against `eff0cad`: every one of the 406 modules identical (0 larger, 0 smaller, 0 changed; 170 refused by both, as written), the compiler's time 1.002 of its time before (median of 11 rounds, 0.952 to 1.108), the compiler 5,215,520 → 5,241,392 bytes (+25,872, +0.5 %), the cost of p1's resolution and its messages, kept open as F336.
+- **B-3**: nothing published; npm's registry served by the script on 127.0.0.1, the others folders.
+- **B-4**: no script runs at install (no package of the project has one, and pnpm runs none it has not been allowed to); nothing is fetched by a build. A package whose files changed under the same version is refused: pnpm by the integrity its lockfile holds (`ERR_PNPM_TARBALL_INTEGRITY`), p2 and p3 by the hash `peras.lock` holds, p3 also when the tag is moved.
+- **B-5**: `pnpm audit` clean; no dependency added to `perasc` (`serde_json` was already in it); `minimumReleaseAge` kept, the script's registry dating its versions 2026-12-01.
+
+### The measure (three runs of 21 rounds, `bench/packages/run-1` to `run-3`)
+
+Intel Xeon at 2.10 GHz, 4 cores, Node 24.22.3, pnpm 12.16.1. A build of the project takes about 8 ms, most of it the process starting.
+
+| Ratio to p0 (95 %) | Run 1                  | Run 2                  | Run 3                  |
+| ------------------ | ---------------------- | ---------------------- | ---------------------- |
+| p0 again (A/A)     | 1.026 (0.924 to 1.075) | 0.994 (0.912 to 1.106) | 0.945 (0.889 to 1.001) |
+| p1                 | 1.067 (0.997 to 1.118) | 1.014 (0.913 to 1.111) | 1.023 (0.944 to 1.095) |
+| p2                 | 1.038 (0.998 to 1.116) | 1.087 (1.013 to 1.219) | 1.015 (0.924 to 1.139) |
+| p3                 | 1.030 (0.938 to 1.119) | 0.994 (0.944 to 1.041) | 0.974 (0.868 to 1.069) |
+
+- **Speed.** The A/A's interval is about ±10 %: the bound of 1.05 lies inside it and decides nothing (M042, M054). No option is above it in all three runs; each is above it once at most.
+- **CPU**, from a cgroup each build runs in: the same picture, every ratio between 0.99 and 1.10, inside the A/A's interval.
+- **Memory**, the cgroup's peak: 1.76 to 1.96 MiB for every version, p0 included, far inside 1.10 times or 1 MiB more.
+- **Ready**, the median of the three runs: from an empty folder p1 takes about 0.5 s (pnpm), p2 12 ms, p3 150 ms; after `palette` goes from 1.0.0 to 1.1.0, 0.5 s, 10 ms and 60 ms. p2 reads its registry from a folder on the same disk, with no network.
+- **On the disk**: 11.7 KB for p1 (`node_modules` and pnpm's store), 2.2 KB for p2 and p3, 1.9 KB for p0's copies.
+- **Ease**, the same project. p0: copy five files, edit five imports, and `scene`'s file moved to `vendor/` itself, since a file cannot import `../`. p1: `pnpm add geometry palette scene`, the one notion new to a TypeScript developer the `"peras"` field of a package's `package.json`. p2: `perasc add geometry palette scene`, and `peras.toml`, `peras.lock`, `perasc add`, `perasc resolve` and a registry of Peras's own to learn. p3: `perasc add` with each repository and tag, the same files, and tags as versions. The errors read the same in all three, but the command they give.
+- **Tools.** `build --json` lists the packages' files, which `vite-plugin-peras` watches; `perasc serve` answers the definition of `Vec2` with the package's file. Both alike in the three options.
+- **Two versions.** In every option, `geometry` 1.0.0 and 2.0.0 are compiled side by side, as two types, as Cargo does; the module is p0's with both copied.
+
+### Departures from the protocol
+
+1. p2's archives are not signed: the index holds each archive's SHA-256, and the lock each package's; signing (decision 0062, E) and an HTTPS client were not built, their costs not measured. p2's registry is a folder, which favours its time to be ready.
+2. p3 needs `git` on the user's machine.
+3. The peak of memory is the cgroup v1's `memory.max_usage_in_bytes`, which counts the page cache the build reads, not the resident memory alone.
+4. Vite's rebuild is checked through `build --json`'s `inputs`, which the plugin watches, not by running Vite.
+5. The prototypes' hints were in English in both languages; p1's are now in the catalogues of both.
+6. The project starts from `palette` 1.0.0 in every option, typed `palette@1.0.0`, so that its module is p0's; 1.1.0 serves the change of version.
+
+## The verdict (2026-12-11)
+
+Every option holds every bound, and speed, CPU and memory do not tell them apart: each is inside the noise of p0 against itself. The rule's first criterion decides: **p1** asks a TypeScript developer one new notion, the `"peras"` field, and a command already known, `pnpm add`; p2 and p3 each ask a manifest, a lock, two commands and a registry or tags of their own. p1 also keeps what the repository asks of every dependency (`minimumReleaseAge`, `pnpm audit`, the integrity pnpm checks) without Peras writing it again. The owner chose p1 on 2026-12-11.
+
+p2 and p3 are removed from the compiler: their code is in git at `fdbf7ae`, their figures above and in `bench/packages/run-1` to `run-3`. `scripts/bench-packages.mjs` keeps p0 and p1, its `--check` the bounds. Phase 5 of the roadmap is done: the version becomes 0.5.0 ([decision 0063](0063-versions.md)).
+
+What comes next, not in this decision: a package that exports a generic function waits for step (c) of [decision 0059](0059-generics-and-methods-across-files.md); a managed module (`.apeiron`) importing a package of Peras is not resolved yet, Vite resolving its bare imports as JavaScript; publishing `perasc` itself on npm is [decision 0062](0062-perasc-through-npm.md).

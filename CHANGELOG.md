@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 Nothing yet.
 
+## 0.5.0 — 2026-12-11
+
+Phase 5 of the roadmap, modules and packages, is done: five phases of seven, so 0.5 ([decision 0063](docs/en/decisions/0063-versions.md)). Not tagged nor published: both are the owner's.
+
+### Language and compiler
+
+- **Packages, with npm as the registry** ([decision 0073](docs/en/decisions/0073-packages.md), p1): `pnpm add geometry`, then `import { Vec2 } from "geometry"` or `"geometry/shapes.peras"`; a package is found in the `node_modules` of the importing file's folder or of a folder above it, and its `package.json` names its Peras files under `"peras"`. Versions, the lockfile, integrity and the registry are npm's and pnpm's; a package not installed, or a file it does not list, is E0244 with what installs it. Its own registry and lockfile (p2) and git tags (p3) were measured and not landed, their figures kept. The compiler grows by 25,872 bytes, every module identical: the open finding F336.
+
+### Project
+
+- **Peras's logo** in the README and the VS Code extension, and every mockup of its search kept in `design/logo/`.
+
 ## 0.4.0 — 2026-12-11
 
 Phase 7 of the roadmap, tooling, is done: four phases of seven, so 0.4 ([decision 0063](docs/en/decisions/0063-versions.md)). Not tagged nor published: both are the owner's.

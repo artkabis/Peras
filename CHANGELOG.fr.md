@@ -8,6 +8,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 Rien encore.
 
+## 0.5.0 — 11 décembre 2026
+
+La phase 5 de la feuille de route, modules et paquets, est faite : cinq phases sur sept, donc 0.5 ([décision 0063](docs/fr/decisions/0063-versions.md)). Ni étiquetée ni publiée : les deux sont au propriétaire.
+
+### Langage et compilateur
+
+- **Des paquets, avec npm comme registre** ([décision 0073](docs/fr/decisions/0073-packages.md), p1) : `pnpm add geometry`, puis `import { Vec2 } from "geometry"` ou `"geometry/shapes.peras"` ; un paquet est trouvé dans le `node_modules` du dossier du fichier qui importe ou d’un dossier au-dessus, et son `package.json` nomme ses fichiers Peras sous `"peras"`. Les versions, le fichier de verrouillage, l’intégrité et le registre sont ceux de npm et de pnpm ; un paquet non installé, ou un fichier qu’il ne liste pas, est E0244 avec ce qui l’installe. Son propre registre et son fichier de verrouillage (p2) et les étiquettes git (p3) ont été mesurés et non retenus, leurs chiffres gardés. Le compilateur grandit de 25 872 octets, chaque module identique : le constat ouvert F336.
+
+### Projet
+
+- **Le logo de Peras** dans le README et l’extension VS Code, et chaque maquette de sa recherche gardée dans `design/logo/`.
+
 ## 0.4.0 — 11 décembre 2026
 
 La phase 7 de la feuille de route, l’outillage, est faite : quatre phases sur sept, donc 0.4 ([décision 0063](docs/fr/decisions/0063-versions.md)). Ni étiquetée ni publiée : les deux sont au propriétaire.
