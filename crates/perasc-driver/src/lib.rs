@@ -112,7 +112,9 @@ fn not_compiled_yet(graph: &Graph) -> Vec<perasc_diag::Diagnostic> {
         })
         .collect();
     let root = graph.units.len().saturating_sub(1);
-    match perasc_ir::lower_units(&units, false) {
+    // Lowered as the default `perasc build` lowers, overflow checked: a
+    // refusal that only the checks cause is reported too (finding F333).
+    match perasc_ir::lower_units(&units, DirectOptions::default().overflow_checks) {
         Ok(_) => Vec::new(),
         Err(failed) => failed
             .into_iter()

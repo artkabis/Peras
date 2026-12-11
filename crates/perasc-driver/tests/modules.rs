@@ -3,6 +3,7 @@
 //! computes what the same program in one file computes, in a module of the
 //! same size.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use perasc_diag::i18n::Localizer;
@@ -749,4 +750,47 @@ fn check_reports_what_build_refuses() {
             .collect()
     };
     assert_eq!(spans(&checked.diagnostics), spans(&refused));
+}
+
+/// Finding F333: `perasc check` reports what the default `perasc build`
+/// refuses, overflow checked, on every parallel program of `bench/`, where
+/// a refusal that only the overflow checks caused was not reported.
+#[test]
+fn check_lowers_as_the_default_build() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bench/parallel");
+    let mut files: Vec<PathBuf> = fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "peras"))
+        .collect();
+    files.sort();
+    assert!(files.len() >= 5, "{files:?}");
+    let localizer = Localizer::new(Language::English);
+    for path in files {
+        let text = fs::read_to_string(&path).unwrap_or_default();
+        let built = perasc_driver::build_direct_file(
+            &path,
+            &text,
+            "out.wasm",
+            perasc_driver::DirectOptions::default(),
+            &localizer,
+        );
+        let refused: Vec<String> = match built {
+            Ok(_) => Vec::new(),
+            Err(ToolError::Diagnostics(checked) | ToolError::InFile { checked, .. }) => checked
+                .diagnostics
+                .iter()
+                .map(|d| d.code.to_string())
+                .collect(),
+            Err(other) => unreachable!("{}: {other:?}", path.display()),
+        };
+        let checked: Vec<String> = perasc_driver::check_file(&path, &text)
+            .diagnostics
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect();
+        assert_eq!(checked, refused, "{}", path.display());
+    }
 }
