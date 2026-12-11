@@ -8,6 +8,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 Nothing yet.
 
+## 0.4.0 — 2026-12-11
+
+Phase 7 of the roadmap, tooling, is done: four phases of seven, so 0.4 ([decision 0063](docs/en/decisions/0063-versions.md)). Not tagged nor published: both are the owner's.
+
+### Tooling
+
+- **An open VS Code extension** ([decision 0061](docs/en/decisions/0061-an-open-editor-extension.md)), `packages/vscode-peras`: errors as you type, with their cause and fix, explained from the light bulb; hover, go to definition, references, renaming within a file, the outline, completion, formatting; on save, the module's bytes and the functions that use SIMD; the project's commands; a welcome and help page, dark with a bright blue glow, Peras's measured strengths read from the README, and its licences (idea I031). It asks `perasc serve`, with no package at run time; a `.vsix` of 44 KiB packed with Node alone. Not published: the owner's.
+- **The site's grammar agrees with the lexer** on every token of every `.peras` and `.apeiron` of the repository, checked by `scripts/bench-vscode.mjs`: `of`, `None` and `Some` are names, templates, single quotes and octal numbers are read.
+- **A playground in the documentation** ([decision 0072](docs/en/decisions/0072-playground.md)): `perasc` built for WASI runs in a worker of the page _Try Peras_, its module byte for byte that of `perasc build`, its errors as you type.
+- **`create-peras`** ([decision 0071](docs/en/decisions/0071-create-peras.md)): a project of Vite, Peras and Vitest in one command, which builds, tests and passes its audit.
+
+### Language and compiler
+
+- **A value read from a map is lent rather than copied** where it is only read before the map changes ([decision 0069](docs/en/decisions/0069-values-lent-from-a-map.md)).
+- **Strings cross the wall between JavaScript and WebAssembly faster** ([decision 0065](docs/en/decisions/0065-strings-across-the-wall.md), s3b).
+- **JSON read in owned modules** behind an option, not the default ([decision 0067](docs/en/decisions/0067-json-in-owned-modules.md)).
+- **`perasc check` reports what the default build refuses** (finding F333): it lowers with the overflow checks, as `perasc build` does; its cost, about 5 % on `check`, is the open finding F334.
+- Measured and not landed, their figures kept: small functions inlined (0064), strings read by the engine's builtins (0066), short strings without `TextDecoder` (0068); short strings without a block of the heap (0070) waits for the owner.
+
 ## 0.3.0 — 2026-12-02
 
 The version follows the roadmap from now on ([decision 0063](docs/en/decisions/0063-versions.md)): phases 1, 2 and 4 done, so 0.3. Everything since 0.0.1 is in this entry. Not tagged nor published: both are the owner's.

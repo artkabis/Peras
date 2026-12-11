@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import type { Backend, Item } from "./backend.ts";
-import { Lsp } from "./lsp.ts";
 import { Serve } from "./serve.ts";
 import { vectorized } from "./wasm.ts";
 import { showWelcome } from "./welcome.ts";
@@ -17,6 +16,13 @@ import { showWelcome } from "./welcome.ts";
 export { welcomeHtml } from "./welcome.ts";
 
 const languages = ["peras", "apeiron"];
+
+/** Peras's words, which a name cannot be (perasc's lexer). */
+const words = new Set(
+  "async await break class const continue else enum export false fn for if impl import inout interface let match return sink struct trait true type while".split(
+    " ",
+  ),
+);
 
 /** The column VS Code counts, UTF-16 units from 0, of a character column from 1. */
 function toUnits(line: string, column: number): number {
@@ -102,12 +108,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   const start = (): void => {
     backend?.dispose();
     const which = settings().get<string>("backend") ?? "serve";
-    backend =
-      which === "none"
-        ? undefined
-        : which === "lsp"
-          ? new Lsp(settings().get<string>("lsp") ?? "perasc-lsp", perasc(), cwd)
-          : new Serve(perasc(), cwd);
+    backend = which === "none" ? undefined : new Serve(perasc(), cwd);
     errors.clear();
     for (const document of vscode.workspace.textDocuments) void refresh(document);
   };
@@ -199,6 +200,30 @@ export function activate(context: vscode.ExtensionContext): Api {
       },
       ".",
     ),
+    // Renaming, within the file: every place `perasc serve`'s `references`
+    // gives the declaration read at, its own included.
+    vscode.languages.registerRenameProvider(selector, {
+      prepareRename(document, p) {
+        const range = document.getWordRangeAtPosition(p, /[A-Za-z_][A-Za-z0-9_]*/);
+        if (!range || words.has(document.getText(range)))
+          throw new Error("Only a name can be renamed.");
+        return range;
+      },
+      async provideRenameEdits(document, p, name) {
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || words.has(name))
+          throw new Error(`${name} cannot be a name in Peras.`);
+        await backend?.change(document.uri.fsPath, document.getText());
+        const found = (await backend?.references(document.uri.fsPath, at(document, p))) ?? [];
+        if (found.length === 0) throw new Error("Nothing declared here to rename.");
+        const edit = new vscode.WorkspaceEdit();
+        for (const a of found) {
+          const start = parseAt(document, a);
+          const range = document.getWordRangeAtPosition(start, /[A-Za-z_][A-Za-z0-9_]*/);
+          if (range) edit.replace(document.uri, range, name);
+        }
+        return edit;
+      },
+    }),
     vscode.languages.registerDocumentFormattingEditProvider(selector, {
       async provideDocumentFormattingEdits(document) {
         await backend?.change(document.uri.fsPath, document.getText());

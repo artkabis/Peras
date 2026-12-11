@@ -1,28 +1,30 @@
-// Decision 0061: an open VS Code extension (packages/vscode-peras). Options:
-// A, the extension asks `perasc serve`; B, a language server in Rust,
-// crates/perasc-lsp, the extension its client; C, a grammar alone. Every
-// figure is taken in a VS Code started by this script, its extension asked
-// through VS Code's own commands as a user's editor asks it.
+// Decision 0061: an open VS Code extension (packages/vscode-peras). A lands,
+// the extension asking `perasc serve`; C, the grammar alone, is its floor. B,
+// a language server in Rust (crates/perasc-lsp), and the highlighting read
+// by VS Code (P1b) and by shiki (P1c) were measured at commit af9f5dd and
+// removed once not chosen: their figures are in the decision and in
+// bench/vscode/RESULTS.md. Every figure is taken in a VS Code started by this
+// script, its extension asked through VS Code's own commands as a user's
+// editor asks it.
 //
-// 1. Speed: one keystroke to the error drawn, A, B and A again (the A/A)
+// 1. Speed: one keystroke to the error drawn, A and A again (the A/A)
 //    alternated in one VS Code, on the three largest .peras files of the
 //    repository, beside the baseline's `perasc check`; the extension's delay
 //    after a keystroke (100 ms as shipped) set to 0, so that the backends
 //    are timed, not the delay.
 // 2. CPU: core time of the extension host and of the backend while typing a
-//    scripted stretch, then at rest; A, B, C, then A again.
+//    scripted stretch, then at rest; A, C, then A again.
 // 3. Memory and bytes: resident memory with six files open; the .vsix of A
-//    and B, of C, and B's binary.
+//    and of C.
 // 5. Highlighting: on every .peras and .apeiron of the repository, the class
 //    the grammar gives each token against the class perasc's lexer gives it,
-//    read three ways: P1a, this script's own reading of the grammar, no
-//    dependency; P1b, VS Code's TextMate engine; P1c, shiki's JavaScript
-//    engine, the site's development dependency.
-// 6. Answers: bench/query's fifty, through the extension, with A and with B.
+//    the grammar read by this script (P1a), no dependency.
+// 6. Answers: bench/query's fifty through the extension, and a renaming.
 //
 // Usage: node scripts/bench-vscode.mjs [--check] [--rounds N] [--seconds S] [--only 5,6]
-//        --check: criteria 5 (P1a and P1c) and 6 required, one round of the
-//        rest, nothing written in bench/vscode.
+//        --check: criteria 5 and 6 required, one round of the rest,
+//        nothing written in bench/vscode. A full run writes CURRENT.md and
+//        current.json there; RESULTS.md and results.json keep the decision.
 // VS Code: VSCODE_BIN, or the version pinned below downloaded into
 // target/vscode and checked by its SHA-256. It runs under xvfb-run.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -36,10 +38,8 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import { cpus } from "node:os";
 import { basename, join } from "node:path";
-import { pathToFileURL } from "node:url";
 
 const check = process.argv.includes("--check");
 /** @param {string} name @param {number} fallback */
@@ -57,7 +57,6 @@ const root = join(import.meta.dirname, "..");
 const work = join(root, "target", "bench-vscode");
 const extension = join(root, "packages", "vscode-peras");
 const perasc = join(root, "target", "release", "perasc");
-const lsp = join(root, "target", "release", "perasc-lsp");
 
 const VSCODE_VERSION = "1.150.0";
 const VSCODE_SHA256 = "eec9b2fef7f202ea964c29f4ad27a0925f5980e4b9932207a6555cd875661105";
@@ -77,8 +76,8 @@ const step = (what) => {
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 
-step("build: perasc, perasc-lsp and the lexer's tokens for release; the extension");
-run("cargo", ["build", "--release", "--locked", "-p", "perasc", "-p", "perasc-lsp"]);
+step("build: perasc and the lexer's tokens for release; the extension");
+run("cargo", ["build", "--release", "--locked", "-p", "perasc"]);
 run("cargo", ["build", "--release", "--locked", "-p", "perasc-syntax", "--example", "tokens"]);
 run("pnpm", ["--filter", "vscode-peras", "run", "build"]);
 const vsixAB = join(work, "ab.vsix");
@@ -148,7 +147,6 @@ function inVscode(name, task, settings = {}) {
     join(dir, "user", "User", "settings.json"),
     JSON.stringify({
       "peras.perasc": perasc,
-      "peras.lsp": lsp,
       "peras.delay": 0,
       "peras.optimize": false,
       "peras.showWelcome": false,
@@ -247,7 +245,7 @@ const asked = queries.map((q) => ({
 }));
 /** @type {Record<string, { right: number, wrong: string[] }>} */
 const answers = {};
-for (const backend of runs(6) ? ["serve", "lsp"] : []) {
+for (const backend of runs(6) ? ["serve"] : []) {
   step(`6. answers through the extension, backend ${backend}`);
   const found = /** @type {unknown[]} */ (
     inVscode(`answers-${backend}`, { answers: asked }, { "peras.backend": backend }).answers
@@ -257,6 +255,33 @@ for (const backend of runs(6) ? ["serve", "lsp"] : []) {
   );
   answers[backend] = { right: queries.length - wrong.length, wrong };
 }
+
+// Renaming (the roadmap's phase 7): `sum` of stats.peras renamed through
+// VS Code's command, each place its references give.
+/** @type {{ at: string, text: string }[]} */
+let renamed = [];
+/** @type {string[]} */
+let referencesOfSum = [];
+if (runs(6)) {
+  step("renaming through the extension");
+  const sumAt = "10:5";
+  renamed = /** @type {{ at: string, text: string }[]} */ (
+    inVscode("rename", { rename: { file: join(programs, "stats.peras"), at: sumAt, to: "total2" } })
+      .rename
+  );
+  const r = spawnSync(perasc, ["serve"], {
+    input: `${JSON.stringify({ id: 1, method: "query", file: join(programs, "stats.peras"), kind: "references", at: sumAt })}\n`,
+    encoding: "utf8",
+  });
+  if (r.error) throw r.error;
+  /** @type {unknown} */
+  const answer = JSON.parse(r.stdout.split("\n")[0] ?? "{}");
+  referencesOfSum = /** @type {{ result: { at: string[] } }} */ (answer).result.at;
+}
+const renameRight =
+  renamed.length > 0 &&
+  renamed.every((e) => e.text === "total2") &&
+  JSON.stringify(renamed.map((e) => e.at).sort()) === JSON.stringify([...referencesOfSum].sort());
 
 // ---------- 5. Highlighting ----------
 
@@ -493,69 +518,6 @@ const p1a = !runs(5)
   : mismatches(new Map(files.map((f) => [f, tokenizeP1a(readFileSync(join(root, f), "utf8"))])));
 const p1aTime = performance.now() - t0;
 
-step("5. P1c: shiki's JavaScript engine");
-/** @type {{ tokens: number, wrong: string[] }} */
-let p1c = none;
-let p1cTime = 0;
-if (runs(5)) {
-  const require = createRequire(join(root, "website", "package.json"));
-  /** @type {unknown} */
-  const coreModule = await import(pathToFileURL(require.resolve("shiki/core")).href);
-  /** @type {unknown} */
-  const engineModule = await import(pathToFileURL(require.resolve("shiki/engine/javascript")).href);
-  const core =
-    /** @type {{ createHighlighterCore: (o: unknown) => Promise<{ codeToTokens: (code: string, o: unknown) => { tokens: { content: string, offset: number, explanation?: { content: string, scopes: { scopeName: string }[] }[] }[][] } }> }} */ (
-      coreModule
-    );
-  const engine = /** @type {{ createJavaScriptRegexEngine: () => unknown }} */ (engineModule);
-  const start = performance.now();
-  const highlighter = await core.createHighlighterCore({
-    langs: [{ ...grammar, name: "peras" }],
-    themes: [{ name: "plain", settings: [] }],
-    engine: engine.createJavaScriptRegexEngine(),
-  });
-  /** @type {Map<string, [number, number, string][]>} */
-  const pieces = new Map();
-  for (const f of files) {
-    const text = readFileSync(join(root, f), "utf8");
-    /** @type {[number, number, string][]} */
-    const out = [];
-    for (const line of highlighter.codeToTokens(text, {
-      lang: "peras",
-      theme: "plain",
-      includeExplanation: true,
-    }).tokens)
-      for (const token of line) {
-        let at = token.offset;
-        for (const part of token.explanation ?? []) {
-          out.push([at, at + part.content.length, part.scopes.map((s) => s.scopeName).join(" ")]);
-          at += part.content.length;
-        }
-      }
-    pieces.set(f, out);
-  }
-  p1c = mismatches(pieces);
-  p1cTime = performance.now() - start;
-}
-
-step("5. P1b: VS Code's TextMate engine");
-const p1bStart = performance.now();
-// P1b takes VS Code minutes to read every file: measured, not checked.
-const captured = /** @type {{ file: string, tokens: [number, number, string][] }[]} */ (
-  !runs(5) || check
-    ? []
-    : inVscode(
-        "highlight",
-        { highlight: files.map((f) => join(root, f)) },
-        { "peras.backend": "none" },
-      ).highlight
-);
-const p1b =
-  captured.length === 0
-    ? none
-    : mismatches(new Map(captured.map((c) => [c.file.slice(root.length + 1), c.tokens])));
-const p1bTime = performance.now() - p1bStart;
-
 // ---------- 1, 2, 3. Speed, CPU, memory ----------
 
 step(`1. a keystroke to the error drawn, ${String(ROUNDS)} rounds on ${largest.join(", ")}`);
@@ -565,7 +527,7 @@ const typing = /** @type {Record<string, Record<string, number[]>>} */ (
     : inVscode("typing", { typing: { files: typedFiles, rounds: ROUNDS, perasc } }).typing
 );
 
-step(`2. CPU: ${String(SECONDS)} s typed, ${String(REST)} s at rest, for A, B, C and A again`);
+step(`2. CPU: ${String(SECONDS)} s typed, ${String(REST)} s at rest, for A, C and A again`);
 const cpu =
   /** @type {{ option: string, keystrokes: number, wall: number, typing: { host: number, backend: number }, rest: { host: number, backend: number } }[]} */ (
     !runs(2)
@@ -575,7 +537,7 @@ const cpu =
             file: typedFiles[0],
             seconds: SECONDS,
             rest: REST,
-            options: ["serve", "lsp", "none", "serve again"],
+            options: ["serve", "none", "serve again"],
           },
         }).cpu
   );
@@ -590,7 +552,7 @@ const memory = /** @type {{ option: string, host: number, backend: number }[]} *
   !runs(3)
     ? []
     : inVscode("memory", {
-        memory: { files: six, options: ["serve", "lsp", "none", "serve again"] },
+        memory: { files: six, options: ["serve", "none", "serve again"] },
       }).memory
 );
 
@@ -619,50 +581,34 @@ const kib = (/** @type {number} */ x) => `${(x / 1024).toFixed(0)} KiB`;
 const mib = (/** @type {number} */ x) => `${(x / 1048576).toFixed(1)} MiB`;
 
 const report = [
-  `Machine: ${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores; Node ${process.version}; VS Code ${VSCODE_VERSION} under xvfb-run; ${String(ROUNDS)} rounds; perasc and perasc-lsp built for release.`,
+  `Machine: ${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores; Node ${process.version}; VS Code ${VSCODE_VERSION} under xvfb-run; ${String(ROUNDS)} rounds; perasc built for release.`,
   "",
   "### 6. The answers through the extension",
   "",
   ...Object.entries(answers).map(
-    ([b, a]) =>
-      `- ${b === "serve" ? "A, perasc serve" : "B, perasc-lsp"}: ${String(a.right)} of ${String(queries.length)} right.`,
+    ([, a]) => `- A, perasc serve: ${String(a.right)} of ${String(queries.length)} right.`,
   ),
+  "",
+  `- Renaming \`sum\` in stats.peras: ${String(renamed.length)} places changed, ${renameRight ? "each place its references give" : "not the places its references give"}.`,
   "",
   "### 5. Highlighting: the grammar's class against the lexer's",
   "",
-  "| Reading | Tokens | Mismatches | Time | Needs |",
-  "| --- | --: | --: | --: | --- |",
-  `| P1a, this script | ${String(p1a.tokens)} | ${String(p1a.wrong.length)} | ${(p1aTime / 1000).toFixed(1)} s | nothing |`,
-  captured.length === 0
-    ? "| P1b, VS Code | not run with --check | | | VS Code downloaded |"
-    : `| P1b, VS Code | ${String(p1b.tokens)} | ${String(p1b.wrong.length)} | ${(p1bTime / 1000).toFixed(1)} s | VS Code downloaded |`,
-  `| P1c, shiki's JavaScript engine | ${String(p1c.tokens)} | ${String(p1c.wrong.length)} | ${(p1cTime / 1000).toFixed(1)} s | shiki |`,
+  `- ${String(p1a.tokens)} tokens and comments, ${String(p1a.wrong.length)} mismatches, read in ${(p1aTime / 1000).toFixed(1)} s.`,
   "",
-  ...(p1a.wrong.length + p1b.wrong.length + p1c.wrong.length > 0
-    ? [
-        "Mismatches, the first ten of each:",
-        "",
-        ...[
-          { n: "P1a", r: p1a },
-          { n: "P1b", r: p1b },
-          { n: "P1c", r: p1c },
-        ].flatMap(({ n, r }) => r.wrong.slice(0, 10).map((w) => `- ${n}: \`${w}\``)),
-        "",
-      ]
+  ...(p1a.wrong.length > 0
+    ? ["Mismatches, the first ten:", "", ...p1a.wrong.slice(0, 10).map((w) => `- \`${w}\``), ""]
     : []),
   "### 1. A keystroke to the error drawn",
   "",
-  "| File | A, serve | B, perasc-lsp | A again | perasc check | B/A | A again/A (A/A) | A/check |",
-  "| --- | --: | --: | --: | --: | --: | --: | --: |",
+  "| File | A, serve | A again | perasc check | A again/A (A/A) | A/check |",
+  "| --- | --: | --: | --: | --: | --: |",
   ...Object.entries(typing).map(([file, t]) => {
     const a = t.serve ?? [];
-    const b = t.lsp ?? [];
     const aa = t["serve again"] ?? [];
     const c = t["perasc check"] ?? [];
-    const ba = ratio(b, a);
     const aaa = ratio(aa, a);
     const ac = ratio(a, c);
-    return `| ${file} | ${f2(median(a))} ms | ${f2(median(b))} ms | ${f2(median(aa))} ms | ${f2(median(c))} ms | ${f3(ba.median)} (${f3(ba.low)}–${f3(ba.high)}) | ${f3(aaa.median)} (${f3(aaa.low)}–${f3(aaa.high)}) | ${f3(ac.median)} (${f3(ac.low)}–${f3(ac.high)}) |`;
+    return `| ${file} | ${f2(median(a))} ms | ${f2(median(aa))} ms | ${f2(median(c))} ms | ${f3(aaa.median)} (${f3(aaa.low)}–${f3(aaa.high)}) | ${f3(ac.median)} (${f3(ac.low)}–${f3(ac.high)}) |`;
   }),
   "",
   `### 2. CPU: ${String(SECONDS)} s typed, then ${String(REST)} s at rest`,
@@ -682,8 +628,7 @@ const report = [
     (m) => `| ${m.option} | ${mib(m.host)} | ${mib(m.backend)} | ${mib(m.host + m.backend)} |`,
   ),
   "",
-  `- The .vsix of A and B: ${kib(statSync(vsixAB).size)} (${String(statSync(vsixAB).size)} bytes); of C, the grammar alone: ${kib(statSync(vsixC).size)} (${String(statSync(vsixC).size)} bytes).`,
-  `- B's binary, perasc-lsp, beside perasc: ${kib(statSync(lsp).size)} (${String(statSync(lsp).size)} bytes); perasc: ${kib(statSync(perasc).size)}.`,
+  `- The .vsix of A: ${kib(statSync(vsixAB).size)} (${String(statSync(vsixAB).size)} bytes); of C, the grammar alone: ${kib(statSync(vsixC).size)} (${String(statSync(vsixC).size)} bytes).`,
 ];
 console.log(report.join("\n"));
 
@@ -691,8 +636,10 @@ const failed = [
   ...Object.entries(answers).flatMap(([b, a]) =>
     a.right === queries.length ? [] : [`${b}: ${a.wrong.join("; ")}`],
   ),
+  ...(runs(6) && !renameRight
+    ? [`renaming: ${JSON.stringify(renamed)} against ${JSON.stringify(referencesOfSum)}`]
+    : []),
   ...(p1a.wrong.length > 0 ? [`P1a: ${String(p1a.wrong.length)} mismatches`] : []),
-  ...(p1c.wrong.length > 0 ? [`P1c: ${String(p1c.wrong.length)} mismatches`] : []),
 ];
 if (check) {
   if (failed.length > 0) throw new Error(`bench-vscode: ${failed.join("\n")}`);
@@ -701,7 +648,7 @@ if (check) {
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "CURRENT.md"), `${report.join("\n")}\n`);
   writeFileSync(
-    join(out, "results.json"),
-    `${JSON.stringify({ machine: cpus()[0]?.model, vscode: VSCODE_VERSION, rounds: ROUNDS, seconds: SECONDS, answers, highlight: { p1a, p1b, p1c, p1aTime, p1bTime, p1cTime }, typing, cpu, memory, bytes: { ab: statSync(vsixAB).size, c: statSync(vsixC).size, lsp: statSync(lsp).size, perasc: statSync(perasc).size } }, null, 2)}\n`,
+    join(out, "current.json"),
+    `${JSON.stringify({ machine: cpus()[0]?.model, vscode: VSCODE_VERSION, rounds: ROUNDS, seconds: SECONDS, answers, highlight: { p1a, p1aTime }, typing, cpu, memory, bytes: { ab: statSync(vsixAB).size, c: statSync(vsixC).size } }, null, 2)}\n`,
   );
 }

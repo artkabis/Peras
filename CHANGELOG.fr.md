@@ -8,6 +8,25 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 Rien encore.
 
+## 0.4.0 — 11 décembre 2026
+
+La phase 7 de la feuille de route, l’outillage, est faite : quatre phases sur sept, donc 0.4 ([décision 0063](docs/fr/decisions/0063-versions.md)). Ni étiquetée ni publiée : les deux sont au propriétaire.
+
+### Outillage
+
+- **Une extension VS Code ouverte** ([décision 0061](docs/fr/decisions/0061-an-open-editor-extension.md)), `packages/vscode-peras` : les erreurs pendant la frappe, avec leur cause et leur correction, expliquées depuis l’ampoule ; survol, aller à la définition, références, renommage dans un fichier, structure, complétion, formatage ; à l’enregistrement, les octets du module et les fonctions en SIMD ; les commandes du projet ; une page d’accueil et d’aide, sombre et d’un bleu lumineux, les forces mesurées de Peras lues dans le README, et ses licences (idée I031). Elle interroge `perasc serve`, sans aucun paquet à l’exécution ; un `.vsix` de 44 Kio empaqueté avec Node seul. Non publiée : c’est au propriétaire.
+- **La grammaire du site s’accorde avec le lexer** sur chaque jeton de chaque `.peras` et `.apeiron` du dépôt, vérifiée par `scripts/bench-vscode.mjs` : `of`, `None` et `Some` sont des noms, les gabarits, les guillemets simples et les nombres octaux sont lus.
+- **Un terrain de jeu dans la documentation** ([décision 0072](docs/fr/decisions/0072-playground.md)) : `perasc` compilé pour WASI tourne dans un worker de la page _Essayer Peras_, son module octet pour octet celui de `perasc build`, ses erreurs pendant la frappe.
+- **`create-peras`** ([décision 0071](docs/fr/decisions/0071-create-peras.md)) : un projet Vite, Peras et Vitest en une commande, qui compile, teste et passe son audit.
+
+### Langage et compilateur
+
+- **Une valeur lue dans une table est prêtée plutôt que copiée** là où elle n’est que lue avant que la table ne change ([décision 0069](docs/fr/decisions/0069-values-lent-from-a-map.md)).
+- **Les chaînes traversent plus vite le mur entre JavaScript et WebAssembly** ([décision 0065](docs/fr/decisions/0065-strings-across-the-wall.md), s3b).
+- **JSON lu dans les modules possédés** derrière une option, pas par défaut ([décision 0067](docs/fr/decisions/0067-json-in-owned-modules.md)).
+- **`perasc check` signale ce que la compilation par défaut refuse** (constat F333) : il abaisse avec les contrôles de débordement, comme `perasc build` ; son coût, environ 5 % sur `check`, est le constat ouvert F334.
+- Mesurées et non retenues, leurs chiffres gardés : les petites fonctions en ligne (0064), les chaînes lues par les fonctions intégrées du moteur (0066), les chaînes courtes sans `TextDecoder` (0068) ; les chaînes courtes sans bloc du tas (0070) attendent le propriétaire.
+
 ## 0.3.0 — 2 décembre 2026
 
 La version suit désormais la feuille de route ([décision 0063](docs/fr/decisions/0063-versions.md)) : phases 1, 2 et 4 faites, donc 0.3. Tout ce qui a changé depuis la 0.0.1 est dans cette entrée. Ni étiquetée ni publiée : l’une et l’autre reviennent au propriétaire.

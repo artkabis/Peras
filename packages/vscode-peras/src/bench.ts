@@ -18,10 +18,10 @@ interface Query {
 
 interface Task {
   answers?: Query[];
-  highlight?: string[];
   typing?: { files: string[]; rounds: number; perasc: string };
   cpu?: { file: string; seconds: number; rest: number; options: string[] };
   memory?: { files: string[]; options: string[] };
+  rename?: { file: string; at: string; to: string };
 }
 
 const settle = (ms: number): Promise<void> =>
@@ -184,42 +184,6 @@ async function answers(queries: Query[]): Promise<unknown[]> {
   return found;
 }
 
-interface Captured {
-  c: string;
-  t: string;
-}
-
-/** P1b: the scopes VS Code's own TextMate engine gives each piece of each file, offsets in UTF-16 units. */
-async function highlight(
-  files: string[],
-): Promise<{ file: string; tokens: [number, number, string][] }[]> {
-  const out = [];
-  for (const file of files) {
-    const document = await vscode.workspace.openTextDocument(file);
-    await vscode.window.showTextDocument(document);
-    const captured = await vscode.commands.executeCommand<Captured[]>(
-      "_workbench.captureSyntaxTokens",
-      document.uri,
-    );
-    const text = document.getText();
-    const tokens: [number, number, string][] = [];
-    let offset = 0;
-    for (const piece of captured) {
-      while (
-        offset < text.length &&
-        (text[offset] === "\n" || text[offset] === "\r") &&
-        !piece.c.startsWith(text[offset] ?? "")
-      )
-        offset++;
-      tokens.push([offset, offset + piece.c.length, piece.t]);
-      offset += piece.c.length;
-    }
-    out.push({ file, tokens });
-    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-  }
-  return out;
-}
-
 async function api(): Promise<Api> {
   const extension = vscode.extensions.getExtension<Api>("peras.vscode-peras");
   if (!extension) throw new Error("the extension is not loaded");
@@ -272,21 +236,19 @@ async function typing(
 ): Promise<Record<string, Record<string, number[]>>> {
   const times: Record<string, Record<string, number[]>> = {};
   const orders = [
-    ["serve", "lsp", "serve again"],
-    ["lsp", "serve again", "serve"],
-    ["serve again", "serve", "lsp"],
+    ["serve", "serve again"],
+    ["serve again", "serve"],
   ];
   for (const file of t.files) {
     const document = await vscode.workspace.openTextDocument(file);
     const editor = await vscode.window.showTextDocument(document);
     const row: Record<string, number[]> = {
       serve: [],
-      lsp: [],
       "serve again": [],
       "perasc check": [],
     };
     // Warm-up, not recorded: each option once, and the baseline.
-    for (const option of ["serve", "lsp"]) {
+    for (const option of ["serve"]) {
       await use(option, document);
       await keystroke(editor);
     }
@@ -447,10 +409,6 @@ export async function run(): Promise<void> {
     step("answers");
     out.answers = await answers(task.answers);
   }
-  if (task.highlight) {
-    step("highlight");
-    out.highlight = await highlight(task.highlight);
-  }
   if (task.typing) {
     step("typing");
     out.typing = await typing(task.typing);
@@ -462,6 +420,20 @@ export async function run(): Promise<void> {
   if (task.memory) {
     step("memory");
     out.memory = await memory(task.memory);
+  }
+  if (task.rename) {
+    step("rename");
+    const document = await vscode.workspace.openTextDocument(task.rename.file);
+    const edit = await vscode.commands.executeCommand<vscode.WorkspaceEdit | undefined>(
+      "vscode.executeDocumentRenameProvider",
+      document.uri,
+      position(document, task.rename.at),
+      task.rename.to,
+    );
+    out.rename = (edit?.get(document.uri) ?? []).map((e) => ({
+      at: at(document, e.range.start),
+      text: e.newText,
+    }));
   }
   writeFileSync(process.env.PERAS_BENCH_OUT ?? "", JSON.stringify(out));
 }
