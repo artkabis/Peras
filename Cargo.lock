@@ -421,6 +421,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "perasc-web"
+version = "0.3.0"
+dependencies = [
+ "perasc-diag",
+ "perasc-driver",
+ "serde_json",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"

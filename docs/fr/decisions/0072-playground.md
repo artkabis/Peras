@@ -62,4 +62,12 @@ Parmi les options gardées, celle qui change le moins `perasc` (w2, si elle tien
 
 ## Registre
 
-Rien de construit ni de mesuré encore.
+**2026-12-11, les prototypes construits, pas encore mesurés.** Les deux options tournent dans la page `docs/*/try.md` par le même worker et les mêmes fonctions (`website/src/try/`) : w1 est `crates/perasc-web`, w2 `perasc` pour `wasm32-wasip1` sous `website/src/try/wasi.ts`, qui écrit exactement les dix-huit appels WASI que `perasc` importe. Le site ne charge le script de la page que là où elle tient le bac à sable, et le compilateur que depuis elle.
+
+Écarts au protocole, dits avant la mesure :
+
+- **w2 change `perasc` aussi, et w1 de même.** Les deux refusaient toute variable de module avec une valeur, là où `perasc` natif la compile (constat F332) : l’interpréteur qui calcule une valeur initiale pendant la compilation lance un fil, que WebAssembly n’a pas. Sur WebAssembly il tourne désormais sur le fil courant ; les constructions natives sont inchangées. La règle « l’option qui change `perasc` le moins » se lit avec ce changement compté dans les deux.
+- **La vérification d’exactitude a trouvé un bogue du guide** (constat F333) : son exemple des parts, étiqueté `peras build`, était refusé par `perasc build` avec l’allocateur de débogage par défaut. Corrigé dans la règle des parts ; le test de la documentation abaisse désormais avec vérification de débordement, comme `perasc build` par défaut, et échouait avant.
+- **Les sources de l’exactitude** : les blocs `peras build` et `peras error` qui n’importent rien, dans les deux langues, les blocs identiques comptés une fois, et les `.peras` de `examples/*/src` ; les blocs `peras file` et `peras main`, qui importent, ne sont pas compilés dans la page.
+- **La charge CPU** est le temps du worker sur la compilation, qui tourne sur son seul fil du début à la fin.
+- **`wasm32-wasip1`** rejoint les cibles de `rust-toolchain.toml`, dont w2 a besoin.

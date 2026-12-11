@@ -71,42 +71,51 @@ pub fn run_with_heap(
     id: FnId,
     args: &[Value],
 ) -> Result<(Value, HeapReport), Trap> {
+    // WebAssembly has no thread to start (finding F332): the compiler built
+    // for a page runs on its own stack, where a module variable's initial
+    // value, the one run while compiling, is shallow.
+    if cfg!(target_family = "wasm") {
+        return execute(module, id, args);
+    }
     let module = module.clone();
     let args = args.to_vec();
     let worker = std::thread::Builder::new()
         .stack_size(512 << 20)
-        .spawn(move || {
-            let mut machine = Machine {
-                module: &module,
-                fuel: 50_000_000,
-                depth: 0,
-                heap: std::collections::BTreeMap::new(),
-                deep: std::collections::BTreeSet::new(),
-                allocated: 0,
-                maps: std::collections::BTreeMap::new(),
-                json: std::collections::BTreeMap::new(),
-                globals: module
-                    .globals
-                    .iter()
-                    .map(|g| constant(g.init, g.ty))
-                    .collect(),
-                counts: std::collections::BTreeMap::new(),
-            };
-            let value = machine.call(id, &args)?;
-            let report = HeapReport {
-                allocated: machine.allocated,
-                live: machine
-                    .heap
-                    .into_keys()
-                    .filter(|k| k & STATIC == 0)
-                    .collect(),
-            };
-            Ok((value, report))
-        });
+        .spawn(move || execute(&module, id, &args));
     worker
         .ok()
         .and_then(|handle| handle.join().ok())
         .unwrap_or(Err(Trap::Depth))
+}
+
+/// Calls function `id` on the current thread.
+fn execute(module: &Module, id: FnId, args: &[Value]) -> Result<(Value, HeapReport), Trap> {
+    let mut machine = Machine {
+        module,
+        fuel: 50_000_000,
+        depth: 0,
+        heap: std::collections::BTreeMap::new(),
+        deep: std::collections::BTreeSet::new(),
+        allocated: 0,
+        maps: std::collections::BTreeMap::new(),
+        json: std::collections::BTreeMap::new(),
+        globals: module
+            .globals
+            .iter()
+            .map(|g| constant(g.init, g.ty))
+            .collect(),
+        counts: std::collections::BTreeMap::new(),
+    };
+    let value = machine.call(id, args)?;
+    let report = HeapReport {
+        allocated: machine.allocated,
+        live: machine
+            .heap
+            .into_keys()
+            .filter(|k| k & STATIC == 0)
+            .collect(),
+    };
+    Ok((value, report))
 }
 
 const MAX_DEPTH: usize = 5_000;

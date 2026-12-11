@@ -16,6 +16,7 @@ export const sections: Section[] = [
       "guide/overview",
       "guide/introduction",
       "guide/getting-started",
+      "try",
       "guide/basics",
       "guide/functions",
       "guide/control-flow",
@@ -118,6 +119,17 @@ export interface Words {
   checked: string;
   planned: string;
   error: string;
+  /** The playground's words (decision 0072). */
+  tryExample: string;
+  trySource: string;
+  tryRun: string;
+  tryLoading: string;
+  tryBuilt: string;
+  tryBytes: string;
+  tryErrors: string;
+  tryNoCompiler: string;
+  tryNoExports: string;
+  tryStopped: string;
 }
 
 /** Words of the interface, in each language. */
@@ -142,6 +154,16 @@ export const words: Record<Lang, Words> = {
     checked: "checked, not compiled yet",
     planned: "planned: not in the language yet",
     error: "refused with",
+    tryExample: "Example",
+    trySource: "Peras source",
+    tryRun: "Run",
+    tryLoading: "Loading the compiler…",
+    tryBuilt: "Compiled",
+    tryBytes: "bytes",
+    tryErrors: "Not compiled: see the diagnostics",
+    tryNoCompiler: "The compiler could not be loaded",
+    tryNoExports: "No exported function without parameters to run",
+    tryStopped: "Stopped after 5 seconds",
   },
   fr: {
     search: "Rechercher",
@@ -163,5 +185,15 @@ export const words: Record<Lang, Words> = {
     checked: "vérifié, pas encore compilé",
     planned: "prévu : pas encore dans le langage",
     error: "refusé avec",
+    tryExample: "Exemple",
+    trySource: "Source Peras",
+    tryRun: "Exécuter",
+    tryLoading: "Chargement du compilateur…",
+    tryBuilt: "Compilé",
+    tryBytes: "octets",
+    tryErrors: "Non compilé : voir les diagnostics",
+    tryNoCompiler: "Le compilateur n’a pas pu être chargé",
+    tryNoExports: "Aucune fonction exportée sans paramètre à exécuter",
+    tryStopped: "Arrêté après 5 secondes",
   },
 };

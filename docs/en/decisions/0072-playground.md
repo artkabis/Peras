@@ -62,4 +62,12 @@ Of the options kept, the one that changes `perasc` least (w2, if it holds, chang
 
 ## Record
 
-Nothing built or measured yet.
+**2026-12-11, the prototypes built, not yet measured.** Both options run in the page `docs/*/try.md` through the same worker and the same functions (`website/src/try/`): w1 is `crates/perasc-web`, w2 `perasc` for `wasm32-wasip1` under `website/src/try/wasi.ts`, which implements exactly the eighteen WASI calls `perasc` imports. The site fetches the page's script only where the page holds the playground, and the compiler only from it.
+
+Departures from the protocol, said before the measure:
+
+- **w2 changes `perasc` too, and so does w1.** Both refused every module variable with a value, where native `perasc` compiles it (finding F332): the interpreter that computes an initial value while compiling starts a thread, which WebAssembly has not. On WebAssembly it now runs on the current thread; native builds are unchanged. The rule "the option that changes `perasc` least" is read with this change counted in both.
+- **The correctness check found a bug of the guide** (finding F333): its example of parts, labelled `peras build`, was refused by `perasc build` under the default debug allocator. Fixed in the rule of parts; the documentation's test now lowers with overflow checks, as `perasc build` does by default, and failed before.
+- **The sources of correctness**: the `peras build` and `peras error` blocks that import nothing, in both languages, identical blocks counted once, and the `.peras` of `examples/*/src`; the `peras file` and `peras main` blocks, which import, are not compiled in the page.
+- **The CPU load** is the worker's time on the compile, which runs on its one thread from start to end.
+- **`wasm32-wasip1`** joins the targets of `rust-toolchain.toml`, which w2 needs.
