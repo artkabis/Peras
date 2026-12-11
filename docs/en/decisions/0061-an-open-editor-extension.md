@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0061-an-open-editor-extension.md](../../fr/decisions/0061-an-open-editor-extension.md)._
 
-_Status: protocol registered on 2026-12-02; prototypes A, B and C built on 2026-12-11 (`packages/vscode-peras`, `crates/perasc-lsp`, `scripts/bench-vscode.mjs`), not yet measured. Ordered by [decision 0060](0060-a-permissive-licence.md), point 4._
+_Status: protocol registered on 2026-12-02; prototypes A, B and C built and measured on 2026-12-11; **A landed on 2026-12-11**, B removed ([the verdict](#the-verdict-2026-12-11)). Ordered by [decision 0060](0060-a-permissive-licence.md), point 4._
 
 ## What is asked
 
@@ -64,3 +64,40 @@ Among the options that hold B1 to B3, the one that changes the compiler least is
 ## Measure noise and bounds (M042, M054, M055)
 
 A/A in every series; each bound tried twice on the same code before registering; every call bounded in time, the run says where it is.
+
+## The measure, 2026-12-11
+
+Run once at commit `af9f5dd` by `node scripts/bench-vscode.mjs`, in VS Code 1.150.0 under `xvfb-run`, on an Intel Xeon at 2.10 GHz, 4 cores; 21 rounds, the options alternated in one VS Code, a round of warm-up not recorded. Figures and raw rounds: [bench/vscode/RESULTS.md](../../../bench/vscode/RESULTS.md).
+
+| Criterion                                                    | A, `perasc serve`                       | B, `perasc-lsp`                                               | C, grammar alone        |
+| ------------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------- | ----------------------- |
+| 6. bench/query's fifty answers through VS Code's commands    | 50 of 50                                | 50 of 50                                                      | none                    |
+| 5. grammar against lexer, 127,603 tokens and comments        | 0 mismatches                            | 0                                                             | 0                       |
+| 1. a keystroke to the error drawn, median of the three files | 47.4 to 48.2 ms                         | 50.3 to 60.6 ms                                               | no error drawn          |
+| 1. B/A, 95 % interval; A/A beside it                         |                                         | 1.118 (0.321–1.294), 1.123 (1.028–1.290), 1.045 (0.908–1.086) | A/A 0.995, 0.973, 1.013 |
+| 2. a minute typed, core time host + backend                  | 2,040 + 2,400 ms; A again 1,340 + 2,250 | 1,510 + 2,590 ms                                              | 700 + 0 ms              |
+| 2. ten seconds at rest                                       | 20 + 0 ms; A again 10 + 0               | 20 + 0 ms                                                     | 20 + 0 ms               |
+| 3. memory, six files open, host + backend                    | 221.6 + 6.3 MiB                         | 223.3 + 8.8 MiB                                               | 224.5 + 0 MiB           |
+| 3. bytes                                                     | `.vsix` 45,448 bytes                    | the same, and a binary of 615,304                             | `.vsix` 31,196 bytes    |
+
+- **1.** B is slower than A on the second file (its interval above 1), no faster on the others; A/A within 0.97–1.01. Against the baseline, `perasc check` alone takes 13 to 15 ms, 3.1 to 3.8 times less than A's keystroke to the error drawn; the user of the baseline still switches to a terminal and types the command, 25 keys, where A asks nothing. The extension's delay after a keystroke, 100 ms as shipped, was set to 0 for the measure, so that the backends are timed and not the delay: a departure from the protocol, said here.
+- **2.** At rest, every option is within the A/A's noise, the backend at 0 ms. While typing, A's host took 2,040 ms then 1,340 ms the second time: a difference between A and B smaller than that is not shown.
+- **3.** B holds 2.5 MiB more in its backend and ships a binary of 601 KiB; A's `.vsix` is 14 KiB more than C's, within the bound of 64 KiB.
+- **4. Ease**, counted by hand on the four tasks: see an error, A 0 keys, the baseline 25 (`perasc check <file>` and Enter in a terminal); read its fix, A one click on the light bulb, the baseline 20 (`perasc explain E0210`); whether a loop is vectorized, A one save, the baseline none (the module read by hand); run the tests, A the command palette, about 14 keys, the baseline 20. B the same as A; C the baseline's.
+- **5.** The site's grammar had 1,233 mismatches with the lexer at first: `of`, `None` and `Some` taken as words where the lexer reads names, templates, single quotes, octal numbers, a string not closed on its line; corrected, 0, read the same by P1a, P1b and P1c.
+
+### The parries
+
+- **P1a is retained**: the script's own reading of the grammar, no dependency, 0.3 s on every file, the same mismatches as VS Code's engine before and after the correction. P1b, VS Code's engine, took 157 s and VS Code downloaded; P1c, shiki's JavaScript engine, 0.3 s but a dependency: both removed from the script, their figures kept here.
+- **P2a is retained**: on save, the extension builds the file and reads in the module which exported functions use 128-bit instructions. **P2b was not built**: a change of `simd.rs` and of `perasc build`, which the owner's request of 2026-12-11 to close phase 7 quickly put aside; a departure from the protocol, kept as idea I033 for a decision of its own.
+- **P3a is retained** with A; P3b, `crates/perasc-lsp`, is removed, in git at `af9f5dd`.
+
+## The verdict, 2026-12-11
+
+**A lands**: the extension asks `perasc serve` itself, `packages/vscode-peras`. It meets criteria 5 and 6 entirely, holds every bound with `perasc` unchanged, and B, measured beside it, is no faster, holds more memory and ships a binary more; the owner had chosen A on 2026-12-02, and the rule retains the option that changes the compiler least. B is removed. C stays what it measures: the floor, highlighting alone.
+
+At landing, renaming within a file was added, from `perasc serve`'s `references`, which the roadmap's phase 7 lists; it is checked by the script (`sum` in `stats.peras`, each place its references give). Across files and for a field, not yet (F313).
+
+`check-regression` against 3f0e012, the commit before the landing: 396 modules compared, none larger, none smaller, none changed; compile time 1.008 (0.946 to 1.047); compiler 5,215,848 → 5,215,520 bytes (−328).
+
+The measure is one run on one machine: it meets lines G1 to G7 of decision 0054, not G8's check by a second run, and no public claim rests on it.

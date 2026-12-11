@@ -1,7 +1,7 @@
 {
   "name": "vscode-peras",
   "displayName": "Peras",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Peras in VS Code: highlighting, errors as you type and their explanation, hover, definition, references, symbols, completion, formatting, the module's size and SIMD on save, the project's commands (decision 0061).",
   "license": "MIT OR Apache-2.0",
@@ -69,16 +69,10 @@
           "type": "string",
           "enum": [
             "serve",
-            "lsp",
             "none"
           ],
           "default": "serve",
-          "description": "How the extension asks Peras: serve (`perasc serve`), lsp (the language server perasc-lsp), none (highlighting alone)."
-        },
-        "peras.lsp": {
-          "type": "string",
-          "default": "perasc-lsp",
-          "description": "The perasc-lsp the extension runs when peras.backend is lsp."
+          "description": "How the extension asks Peras: serve (`perasc serve`), or none (highlighting alone)."
         },
         "peras.delay": {
           "type": "number",

@@ -113,7 +113,7 @@ _**The fireflies.** Ten thousand fireflies on a pond, moving as the workload mov
 
 ## Status
 
-- Version 0.3.0, its middle number the roadmap's phases done ([decision 0063](docs/en/decisions/0063-versions.md)), in phases 6 and 7 of the [roadmap](docs/en/reference/roadmap.md), performance and tooling; of phase 5 only packages remain ([changelog](CHANGELOG.md), [what is compiled today](docs/en/reference/status.md)).
+- Version 0.4.0, its middle number the roadmap's phases done ([decision 0063](docs/en/decisions/0063-versions.md)), in phase 6 of the [roadmap](docs/en/reference/roadmap.md), performance, phase 7, tooling, done; of phase 5 only packages remain ([changelog](CHANGELOG.md), [what is compiled today](docs/en/reference/status.md)).
 - `perasc` checks the syntax, names, types and ownership of a source, and compiles it to WebAssembly without a Rust toolchain: every integer and float type, written as JavaScript writes them, structures, enumerations and `match`, options narrowed by a test as in TypeScript, through `&&`, `||` and `!`, and results, generics, methods and interfaces, arrays and strings with their methods, functions as values and closures, template literals, `Map` and `Set`, module variables, imports between `.peras` files, a type's methods and generic structures and enumerations crossing with it, values shared by a count, `Rc<T>`, durations and instants, `Math` as JavaScript writes it, and `parallel for` loops on every core with `--threads on`.
 - Every block of memory is released by the compiler, checked by a verifier, with a debug allocator in development and TLSF in production.
 - `vite-plugin-peras` runs modules in the browser.

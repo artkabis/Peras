@@ -83,7 +83,7 @@ if (major !== 0 || minor !== doneCount) {
     `Cargo.toml says ${version}; ${String(doneCount)} phases of the roadmap are done, so 0.${String(doneCount)}.x (decision 0063)`,
   );
 }
-for (const pkg of ["create-peras", "vite-plugin-peras", "vitest-peras"]) {
+for (const pkg of ["create-peras", "vite-plugin-peras", "vitest-peras", "vscode-peras"]) {
   /** @type {unknown} */
   const manifest = JSON.parse(read(`packages/${pkg}/package.json`));
   const v =

@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0061-an-open-editor-extension.md](../../en/decisions/0061-an-open-editor-extension.md)._
 
-_Statut : protocole enregistré le 2026-12-02 ; prototypes A, B et C construits le 2026-12-11 (`packages/vscode-peras`, `crates/perasc-lsp`, `scripts/bench-vscode.mjs`), pas encore mesurés. Ordonnée par la [décision 0060](0060-a-permissive-licence.md), point 4._
+_Statut : protocole enregistré le 2026-12-02 ; prototypes A, B et C construits et mesurés le 2026-12-11 ; **A entrée le 2026-12-11**, B retirée ([le verdict](#le-verdict-2026-12-11)). Ordonnée par la [décision 0060](0060-a-permissive-licence.md), point 4._
 
 ## Ce qui est demandé
 
@@ -64,3 +64,40 @@ Parmi les options qui tiennent B1 à B3, celle qui change le moins le compilateu
 ## Bruit de mesure et bornes (M042, M054, M055)
 
 Un A/A dans chaque série ; chaque borne essayée deux fois sur le même code avant d’être enregistrée ; chaque appel borné dans le temps, la série dit où elle en est.
+
+## La mesure, 2026-12-11
+
+Lancée une fois au commit `af9f5dd` par `node scripts/bench-vscode.mjs`, dans VS Code 1.150.0 sous `xvfb-run`, sur un Intel Xeon à 2,10 GHz, 4 cœurs ; 21 tours, les options alternées dans un même VS Code, un tour de chauffe non compté. Chiffres et tours bruts : [bench/vscode/RESULTS.md](../../../bench/vscode/RESULTS.md).
+
+| Critère                                                               | A, `perasc serve`                            | B, `perasc-lsp`                                               | C, la grammaire seule    |
+| --------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------- | ------------------------ |
+| 6. les cinquante réponses de bench/query par les commandes de VS Code | 50 sur 50                                    | 50 sur 50                                                     | aucune                   |
+| 5. grammaire face au lexer, 127 603 jetons et commentaires            | 0 différence                                 | 0                                                             | 0                        |
+| 1. une frappe jusqu’à l’erreur dessinée, médiane des trois fichiers   | 47,4 à 48,2 ms                               | 50,3 à 60,6 ms                                                | aucune erreur dessinée   |
+| 1. B/A, intervalle à 95 % ; A/A à côté                                |                                              | 1,118 (0,321–1,294), 1,123 (1,028–1,290), 1,045 (0,908–1,086) | A/A 0,995, 0,973, 1,013  |
+| 2. une minute de frappe, temps de cœur hôte + moteur                  | 2 040 + 2 400 ms ; A à nouveau 1 340 + 2 250 | 1 510 + 2 590 ms                                              | 700 + 0 ms               |
+| 2. dix secondes au repos                                              | 20 + 0 ms ; A à nouveau 10 + 0               | 20 + 0 ms                                                     | 20 + 0 ms                |
+| 3. mémoire, six fichiers ouverts, hôte + moteur                       | 221,6 + 6,3 Mio                              | 223,3 + 8,8 Mio                                               | 224,5 + 0 Mio            |
+| 3. octets                                                             | `.vsix` de 45 448 octets                     | le même, et un binaire de 615 304                             | `.vsix` de 31 196 octets |
+
+- **1.** B est plus lent que A sur le deuxième fichier (son intervalle au-dessus de 1), pas plus rapide sur les autres ; l’A/A reste entre 0,97 et 1,01. Face à la référence, `perasc check` seul prend 13 à 15 ms, 3,1 à 3,8 fois moins que la frappe jusqu’à l’erreur dessinée de A ; l’utilisateur de la référence passe encore à un terminal et tape la commande, 25 touches, là où A ne demande rien. Le délai de l’extension après une frappe, 100 ms tel que livré, a été mis à 0 pour la mesure, pour chronométrer les moteurs et non le délai : un écart au protocole, dit ici.
+- **2.** Au repos, chaque option reste dans le bruit de l’A/A, le moteur à 0 ms. Pendant la frappe, l’hôte de A a pris 2 040 ms puis 1 340 ms la seconde fois : une différence entre A et B plus petite que cela n’est pas montrée.
+- **3.** B garde 2,5 Mio de plus dans son moteur et livre un binaire de 601 Kio ; le `.vsix` de A fait 14 Kio de plus que celui de C, dans la borne de 64 Kio.
+- **4. Facilité**, comptée à la main sur les quatre tâches : voir une erreur, A 0 touche, la référence 25 (`perasc check <fichier>` et Entrée dans un terminal) ; lire sa correction, A un clic sur l’ampoule, la référence 20 (`perasc explain E0210`) ; savoir si une boucle est vectorisée, A un enregistrement, la référence rien (le module lu à la main) ; lancer les tests, A la palette de commandes, environ 14 touches, la référence 20. B comme A ; C comme la référence.
+- **5.** La grammaire du site avait d’abord 1 233 différences avec le lexer : `of`, `None` et `Some` pris pour des mots-clés là où le lexer lit des noms, les gabarits, les guillemets simples, les nombres octaux, une chaîne non fermée sur sa ligne ; corrigée, 0, lue de même par P1a, P1b et P1c.
+
+### Les parades
+
+- **P1a est retenue** : la lecture de la grammaire par le script lui-même, sans dépendance, 0,3 s sur tous les fichiers, les mêmes différences que le moteur de VS Code avant et après la correction. P1b, le moteur de VS Code, a pris 157 s et VS Code téléchargé ; P1c, le moteur JavaScript de shiki, 0,3 s mais une dépendance : les deux retirées du script, leurs chiffres gardés ici.
+- **P2a est retenue** : à l’enregistrement, l’extension compile le fichier et lit dans le module quelles fonctions exportées utilisent des instructions de 128 bits. **P2b n’a pas été construite** : un changement de `simd.rs` et de `perasc build`, que la demande du propriétaire du 2026-12-11 de clore vite la phase 7 a mis de côté ; un écart au protocole, gardé comme idée I033 pour une décision à elle.
+- **P3a est retenue** avec A ; P3b, `crates/perasc-lsp`, est retirée, dans git à `af9f5dd`.
+
+## Le verdict, 2026-12-11
+
+**A entre** : l’extension interroge elle-même `perasc serve`, `packages/vscode-peras`. Elle remplit entièrement les critères 5 et 6, tient chaque borne avec `perasc` inchangé, et B, mesurée à côté, n’est pas plus rapide, garde plus de mémoire et livre un binaire de plus ; le propriétaire avait choisi A le 2026-12-02, et la règle retient l’option qui change le moins le compilateur. B est retirée. C reste ce qu’elle mesure : le plancher, la coloration seule.
+
+À l’entrée, le renommage dans un fichier a été ajouté, à partir de `references` de `perasc serve`, que la phase 7 de la feuille de route demande ; le script le vérifie (`sum` dans `stats.peras`, chaque endroit que donnent ses références). Entre fichiers et pour un champ, pas encore (F313).
+
+`check-regression` contre 3f0e012, le commit avant l’entrée : 396 modules comparés, aucun plus grand, aucun plus petit, aucun changé ; temps de compilation 1,008 (0,946 à 1,047) ; compilateur 5 215 848 → 5 215 520 octets (−328).
+
+La mesure est une seule série sur une seule machine : elle remplit les lignes G1 à G7 de la décision 0054, pas la vérification par une seconde série de G8, et aucune affirmation publique ne repose sur elle.

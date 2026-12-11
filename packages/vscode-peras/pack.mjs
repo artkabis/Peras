@@ -26,6 +26,7 @@ const shipped = grammarOnly
       "language-configuration.json",
       "dist/peras.tmLanguage.json",
       "media/icon.png",
+      "media/logo.svg",
       "README.md",
       "LICENSE-MIT",
       "LICENSE-APACHE",
@@ -100,6 +101,7 @@ const files = [
   <Default Extension=".json" ContentType="application/json"/>
   <Default Extension=".cjs" ContentType="application/javascript"/>
   <Default Extension=".png" ContentType="image/png"/>
+  <Default Extension=".svg" ContentType="image/svg+xml"/>
   <Default Extension=".md" ContentType="text/markdown"/>
   <Default Extension=".vsixmanifest" ContentType="text/xml"/>
   <Default Extension="" ContentType="text/plain"/>
