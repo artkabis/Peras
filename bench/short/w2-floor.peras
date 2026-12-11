@@ -1,0 +1,38 @@
+// I030's floor on W2 of decision 0028 (finding F220): the row's short string
+// held in a word, its bytes written into an i64 and its length beside them,
+// no block of the heap, as a representation of short strings without a block
+// would hold it. The bytes are written as the template `r${i % 100}` writes
+// them, UTF-8, the first byte lowest; the result is W2's, byte for byte.
+struct Row {
+  bytes: i64;
+  len: i32;
+  qty: i32;
+}
+
+fn parse(i: i32): Option<Row> {
+  if (i % 10 == -1) {
+    return None;
+  }
+  const v = i % 100;
+  let bytes: i64 = 114;
+  let len = 1;
+  if (v >= 10) {
+    bytes = bytes | ((48 + v / 10).toI64() << 8);
+    len = 2;
+  }
+  bytes = bytes | ((48 + v % 10).toI64() << (len * 8).toI64());
+  len = len + 1;
+  return Some(Row(bytes, len, i % 7));
+}
+
+export fn w(n: i32): i32 {
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const r = parse(i);
+    if (r.isNone()) {
+      continue;
+    }
+    total = (total + r.qty + r.len + (r.bytes >> 60).toI32()) % 1000003;
+  }
+  return total;
+}

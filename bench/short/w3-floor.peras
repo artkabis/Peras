@@ -1,0 +1,49 @@
+// I030's floor on decision 0069's W3 (finding F220): the map's short names
+// held in a word, their bytes written into an i64 and their length beside
+// them, no block of the heap, as a representation of short strings without
+// a block would hold them; read out of the map, a name is a copy of the word.
+// The fallback, `unknown ${id}`, is longer than a word holds and keeps its
+// block, as it would under such a representation. The result is W3's.
+struct Short {
+  bytes: i64;
+  len: i32;
+}
+
+// `name${k}` for k under 1,000, its bytes UTF-8, the first lowest.
+fn named(k: i32): Short {
+  let bytes: i64 = 110 | (97 << 8) | (109 << 16) | (101 << 24);
+  let len = 4;
+  let digits = 1;
+  if (k >= 10) {
+    digits = 2;
+  }
+  if (k >= 100) {
+    digits = 3;
+  }
+  let rest = k;
+  for (let d = digits - 1; d >= 0; d--) {
+    bytes = bytes | ((48 + rest % 10).toI64() << ((len + d) * 8).toI64());
+    rest = rest / 10;
+  }
+  len = len + digits;
+  return Short(bytes, len);
+}
+
+export fn w(n: i32): i32 {
+  let names: Map<i32, Short> = Map.new();
+  for (let k = 0; k < 900; k++) {
+    names.set(k, named(k));
+  }
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const id = ((i % 1000) * 7919) % 1000;
+    const name = names.get(id).unwrapOr(Short(0, 0));
+    if (name.len > 0) {
+      total = (total + name.len + (name.bytes >> 60).toI32()) % 1000003;
+    } else {
+      const label = `unknown ${id}`;
+      total = (total + label.length) % 1000003;
+    }
+  }
+  return total;
+}
