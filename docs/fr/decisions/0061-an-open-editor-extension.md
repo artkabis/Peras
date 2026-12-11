@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0061-an-open-editor-extension.md](../../en/decisions/0061-an-open-editor-extension.md)._
 
-_Statut : protocole enregistré le 2026-12-02, rien de construit ni de mesuré. Ordonnée par la [décision 0060](0060-a-permissive-licence.md), point 4._
+_Statut : protocole enregistré le 2026-12-02 ; prototypes A, B et C construits le 2026-12-11 (`packages/vscode-peras`, `crates/perasc-lsp`, `scripts/bench-vscode.mjs`), pas encore mesurés. Ordonnée par la [décision 0060](0060-a-permissive-licence.md), point 4._
 
 ## Ce qui est demandé
 
