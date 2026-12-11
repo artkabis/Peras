@@ -1,0 +1,65 @@
+# 0072: A playground, the compiler running in the page
+
+_French translation: [../../fr/decisions/0072-playground.md](../../fr/decisions/0072-playground.md)._
+
+_Status: protocol registered on 2026-12-11, before any prototype and any measure, as the rule of the project asks. It is the item "a playground in this documentation" of phase 7 of the [roadmap](../reference/roadmap.md), started by the owner on 2026-12-11 ("Finissons la phase 7"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+
+## What is asked
+
+The roadmap: "a playground in this documentation: the compiler itself compiled to WebAssembly, running in the page". A reader writes Peras in a page of the site, sees its diagnostics as `perasc` gives them, and runs what it exports, with nothing installed.
+
+## What Peras has today, read before writing this (findings M019, M020)
+
+- **The compiler is Rust alone**: `perasc-driver` and every crate it uses build for `wasm32-unknown-unknown` unchanged (tried on 2026-12-11: `cargo build --target wasm32-unknown-unknown -p perasc-driver`, no error). The driver reads files (`std::fs`) and can call `cargo` (`std::process::Command`) for the Rust backend; the WebAssembly backend needs neither, its runtime written into the compiler at its build (`perasc-runtime/build.rs`).
+- **The command line builds for WASI too**: `cargo build --target wasm32-wasip1 -p perasc` gives a module of 3,735,900 bytes (tried on 2026-12-11, raw, not gzipped, one build).
+- **`/playground/` is the garden** (decision 0013), a demo built by the compiler, not a place to write Peras; it keeps its address. The new page is a page of the documentation, `docs/*/try.md`, "Try Peras".
+- **The site already ships large chunks**: its largest script is 1,498,941 bytes raw (`elk`, a layout of mermaid's diagrams), loaded where a diagram is drawn.
+
+## What a reader has without it (finding M053)
+
+Clone the repository, install Rust, `cargo build --release -p perasc` (minutes), then `perasc build` in a terminal. The unit a reader meets: the time from opening the page to a first result, and the time from a keystroke to the diagnostics shown.
+
+## The options
+
+- **w1, a crate of its own with a small ABI**: `crates/perasc-web`, a `cdylib` for `wasm32-unknown-unknown` over `perasc-driver`'s functions on a text, its functions exported by hand (`alloc`, `compile`, the result read from the module's memory: the diagnostics as `perasc --json` gives them, the module's bytes, its loader); no `wasm-bindgen`, no dependency. The page's script, plain TypeScript of the site, calls it in a worker.
+- **w2, the command line as it is, on WASI**: `perasc` built for `wasm32-wasip1`, run in a worker by a WASI layer written by hand in the site's script (its arguments, an in-memory file system for the source and `--out`, standard output and error). `perasc` is unchanged.
+- **Not built, said now**: a server that compiles (the site is static, on GitHub Pages); `wasm-bindgen` or a WASI library from npm (a dependency and a tool; w1's ABI and w2's layer are small enough to write); the Rust backend in the page (it calls `cargo`).
+
+Both give the same page: an editor (a `textarea`, the site's highlighting under it), the diagnostics under it as `perasc` renders them, a button that runs every exported function without parameters and shows what each returns, the module's size; a few examples to start from. Owned modules only; a managed module is said to be next.
+
+## Hard bounds, before any other criterion
+
+- **B1, modules identical**: every module of the benchmarks and examples built by `perasc` the same, byte for byte, with the option and without (`check-regression`); w1 adds a crate and must change none.
+- **B2, the compiler no slower**: `check-regression`'s median ratio at most 1.05.
+- **B3, the site no heavier where the playground is not**: every other page loads what it loaded; the compiler's module is fetched by the playground's page alone.
+
+## What is measured, registered now
+
+A committed script, `scripts/bench-playground.mjs`, at a named commit, in Chromium, writing `bench/playground/RESULTS.md` and its raw rounds:
+
+1. **Correctness, before any time**: for every `peras build` example of the guide's pages (those `cargo test -p perasc-ir --test docs` compiles) and every `.peras` of `examples/`, the module the page's compiler gives equals the bytes `perasc build` gives natively, and its diagnostics equal `perasc check --json`'s; for every `peras error` example, the same code reported. A function run in the page returns what the native module returns.
+2. **Speed**: in Chromium, in one page, w1 and w2 alternating round by round, 21 rounds, two compiles of warm-up each, an A/A beside them (w1 twice): the time from a source given to the diagnostics and the module returned, on three sources, the guide's first example, `examples/fib/src/fib.peras` and the largest `.peras` of `examples/`; and the time from the page opened to the first result, cold cache, once per round.
+3. **CPU load**: the worker's busy time over the compile.
+4. **Memory and bytes**: the compiler's module raw and gzipped; the page's memory after 100 compiles of the largest source against after 1 (no growth beyond one page of 64 KiB, nothing kept between compiles).
+5. **Ease**: the lines of each option's glue (Rust and TypeScript), the notions it needs (an ABI, WASI's calls), and what each changes in `perasc`.
+
+## The criteria, registered now
+
+An option is kept when B1 to B3 hold and:
+
+- every example gives the native bytes and diagnostics, every function run the native result;
+- a compile of the guide's first example takes at most 100 ms in Chromium on this machine, the upper end of its 95 % interval included (an answer read as immediate); the bound is tried twice on the same code before the options are timed (finding M054), and written again here if the noise asks for it;
+- the compiler's module is at most 2 MiB gzipped (about the size of the scripts the site already loads for a diagram);
+- memory after 100 compiles at most one page of 64 KiB above memory after 1.
+
+Of the options kept, the one that changes `perasc` least (w2, if it holds, changes nothing), unless the other is at most 0.80 of its time on every source or 0.80 of its bytes gzipped, the whole interval under it.
+
+## What this cannot show, said now
+
+- **One engine**: Chromium; Firefox and WebKit run WebAssembly and workers too, and are not timed here.
+- **A static page**: nothing is saved or shared from it; a link that carries the source is a later step.
+- **Owned modules only** in the page; the managed mode, which gives JavaScript, is next.
+
+## Record
+
+Nothing built or measured yet.
