@@ -1,3 +1,5 @@
+<p align="center"><img src="packages/vscode-peras/media/logo.svg" width="200" height="200" alt="Peras's logo, animated: the letter Π at the centre, and at its edge Mercury, Venus, the Earth and Mars turning at the ratio of their true periods"></p>
+
 # Peras
 
 _Version française : [README.fr.md](README.fr.md)_

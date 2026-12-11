@@ -4,22 +4,13 @@
       <stop offset="0" stop-color="#0a1626"/>
       <stop offset="1" stop-color="#03060b"/>
     </radialGradient>
-    <filter id="halo" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="4" result="wide"/>
-      <feMerge><feMergeNode in="wide"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <filter id="spark" x="-200%" y="-200%" width="500%" height="500%">
-      <feGaussianBlur stdDeviation="6" result="wide"/>
-      <feGaussianBlur in="SourceGraphic" stdDeviation="1.6" result="near"/>
-      <feMerge><feMergeNode in="wide"/><feMergeNode in="wide"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
   </defs>
   <rect width="256" height="256" rx="56" fill="url(#night)"/>
-  <circle cx="128" cy="128" r="84" fill="none" stroke="#38bdf8" stroke-width="3.2" filter="url(#halo)"/>
-  <g transform="rotate(-90 128 128)">
-    <circle cx="128" cy="128" r="84" fill="none" stroke="#7dd3fc" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 8 80 440" stroke-opacity="0.25"/>
-    <circle cx="128" cy="128" r="84" fill="none" stroke="#bae6fd" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 48 40 440" stroke-opacity="0.55"/>
-    <circle cx="128" cy="128" r="84" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 78 10 440" stroke-opacity="0.85"/>
-  </g>
-  <circle cx="128" cy="44" r="8" fill="#f0f9ff" filter="url(#spark)" transform="rotate(60 128 128)"/>
+  <g transform="translate(28 28)"><title>Peras</title>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="5"/>
+  <circle cx="100" cy="100" r="74" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="4"/>
+  <circle cx="66.8" cy="18.5" r="9" fill="#f0f9ff"/>
+  <circle cx="113.6" cy="27.3" r="11" fill="#f0f9ff"/>
+  <path d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="#e0f2fe" stroke-width="9.47" stroke-linecap="square" transform="translate(100 100) scale(0.95) translate(-100 -101)"/>
+</g>
 </svg>

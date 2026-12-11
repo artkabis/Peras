@@ -201,7 +201,7 @@ a { color: var(--led-soft); text-decoration: none; }
 a:hover { color: var(--ice); text-shadow: var(--glow); }
 code { color: var(--ice); background: rgba(56, 189, 248, 0.1); padding: 1px 5px; border-radius: 4px; }
 header { display: flex; gap: 24px; align-items: center; margin-bottom: 28px; }
-header img { width: 96px; height: 96px; }
+header img { width: 120px; height: 120px; }
 h1 { margin: 0; color: var(--ice); font-size: 40px; letter-spacing: 0.04em; text-shadow: var(--glow); }
 .tagline { margin: 2px 0 0; color: var(--led-soft); font-size: 16px; }
 .led { display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%;
@@ -313,7 +313,7 @@ export function showWelcome(context: vscode.ExtensionContext): void {
     },
   );
   panel.iconPath = vscode.Uri.joinPath(media, "icon.png");
-  // The logo, animated: a thin ring, a point of light running along it.
+  // The logo, animated: the limit, Π, at the centre; at its edge the inner planets, at the ratio of their true periods.
   const icon = panel.webview.asWebviewUri(vscode.Uri.joinPath(media, "logo.svg")).toString();
   panel.webview.html = welcomeHtml(vscode.env.language, panel.webview.cspSource, icon);
 }

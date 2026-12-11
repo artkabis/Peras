@@ -1,3 +1,5 @@
+<p align="center"><img src="packages/vscode-peras/media/logo.svg" width="200" height="200" alt="Le logo de Peras, animé : la lettre Π au centre, et à son bord Mercure, Vénus, la Terre et Mars qui tournent au rapport de leurs vraies périodes"></p>
+
 # Peras
 
 _English version: [README.md](README.md), qui fait foi._
