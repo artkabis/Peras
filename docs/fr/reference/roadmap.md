@@ -87,7 +87,7 @@ export async fn render(canvas: HTMLCanvasElement): Promise<void> {
 
 - ~~`import` et `export` entre modules Peras~~ : fait pour les fonctions, structures et énumérations, chaque fichier d’un build compilé dans un seul module WebAssembly, cycles refusés ([décision 0022](../decisions/0022-owned-modules.md), [modules](../guide/modules.md)) ; les méthodes d’un type passent avec lui, et une structure ou une énumération générique sans contrainte, pour tout argument de type, un type du fichier qui importe compris ([décision 0059](../decisions/0059-generics-and-methods-across-files.md)) ; les fonctions génériques et les génériques avec contrainte ensuite.
 - ~~L’utilisation typée des bibliothèques JavaScript~~ : fait avec les blocs `extern`, chaque valeur venue de JavaScript vérifiée contre les types déclarés ([décision 0010](../decisions/0010-calling-javascript.md)) ; des blocs `extern` proposés à partir des déclarations `.d.ts` ensuite.
-- Des paquets : un manifeste, des versions, un registre.
+- Des paquets : un manifeste, des versions, un registre ; protocole enregistré, trois options à mesurer ([décision 0073](../decisions/0073-packages.md)).
 
 ## Phase 6 : graphisme et performance
 
