@@ -1,0 +1,125 @@
+<title>Logo Peras, trois pistes</title>
+<meta name="claude:search" content="Le logo animé de Peras : un grand Π lumineux au centre, comme un soleil, et autour, au bord, les orbites de Mercure, Vénus, la Terre et Mars, chaque planète une ouverture de lumière qui tourne avec le rapport réel de sa période. Une table donne les périodes et diamètres, et la page montre l’icône en plusieurs tailles et le logotype.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@400;500;600&display=swap">
+<style>
+/* VOICE occasion, hushed: one mark, explained
+   IDEA an orrery at night: the limit at the centre, the planets turning at their true pace
+   PICTURE the animated logo large
+   COLOUR night #070b14, ink #e6f1fb, electric blue #38bdf8
+   TYPE Space Grotesk + Inter
+   LAYOUT logo left, text, table and declensions right on a laptop; stacked on a phone */
+:root{color-scheme:dark;--bg:#070b14;--panel:#0b1220;--edge:#16233a;--ink:#e6f1fb;--soft:#93a8c2;--blue:#38bdf8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.stage{background:radial-gradient(90% 80% at 50% 50%,#0c1832 0%,#070b14 70%);border:1px solid var(--edge);border-radius:20px;display:grid;place-items:center;padding:clamp(12px,3vw,32px);position:sticky;top:16px}
+.stage svg{width:min(100%,460px);height:auto;display:block}
+h1{font:600 clamp(32px,4.4vw,46px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 14px}
+p{margin:0 0 12px;max-width:62ch}.soft{color:var(--soft);font-size:14px}
+.scroll{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--edge)}th{color:var(--soft);font-weight:600;font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dec{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap;padding:16px;background:var(--panel);border:1px solid var(--edge);border-radius:14px;margin-top:8px}
+.dec figure{margin:0;display:grid;justify-items:center;gap:6px}.dec figcaption{color:var(--soft);font-size:13px;white-space:nowrap}
+.dec svg{display:block;width:100%;height:auto}
+.lock{display:flex;align-items:center;gap:14px;margin-left:auto}
+.word{display:grid;line-height:1.1}.word b{font:500 30px/1 "Space Grotesk",Inter,sans-serif}.word span{color:var(--soft);font-size:13px;margin-top:4px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.lock{margin-left:0}}
+</style>
+<div class="band"><div class="wrap">
+<div class="stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Peras">
+  <title>Peras</title>
+  <defs>
+    <filter id="bigglow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="bigfire" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2.6" result="w"/><feGaussianBlur in="SourceGraphic" stdDeviation="0.6" result="n"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="n"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <radialGradient id="bigsun"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.22"/><stop offset="0.6" stop-color="#38bdf8" stop-opacity="0.05"/><stop offset="1" stop-color="#38bdf8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bigray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0f2fe" stop-opacity="0.8"/><stop offset="1" stop-color="#38bdf8" stop-opacity="0"/></linearGradient>
+    <linearGradient id="bigsheen" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="80" y2="0"><stop offset="0" stop-color="#bae6fd"/><stop offset="0.5" stop-color="#ffffff"/><stop offset="1" stop-color="#bae6fd"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-60 0; 140 0; 140 0" keyTimes="0; 0.3; 1" dur="8s" begin="2.8s" repeatCount="indefinite"/></linearGradient>
+  </defs>
+  <style>
+    .bigp { transform-box: view-box; transform-origin: 100px 100px; animation: big-orbit linear infinite; }
+    @keyframes big-orbit { to { transform: rotate(-360deg); } }
+    .bigpi { stroke-dasharray: 100; stroke-dashoffset: 100; animation: big-draw 2.4s cubic-bezier(.6,0,.2,1) .4s forwards; }
+    @keyframes big-draw { to { stroke-dashoffset: 0; } }
+    @media (prefers-reduced-motion: reduce) { .bigp { animation: none; } .bigpi { animation: none; stroke-dashoffset: 0; } }
+  </style>
+  <circle cx="100" cy="100" r="62" fill="url(#bigsun)"/>
+  <circle cx="100" cy="100" r="70" fill="none" stroke="#38bdf8" stroke-opacity="0.3" stroke-width="0.5"/>
+  <g transform="rotate(-203 100 100)"><g class="bigp" style="animation-duration:4.82s">
+    <circle cx="100" cy="100" r="70" fill="none" stroke="#7dd3fc" stroke-opacity="0.4" stroke-width="0.8" stroke-dasharray="30.8 439.8"/>
+    <rect x="99.6" y="168.6" width="0.8" height="0" fill="none"/>
+    <line x1="168.4" y1="100" x2="160.468" y2="100" stroke="#bae6fd" stroke-opacity="0.55" stroke-width="0.6"/>
+    <circle cx="170" cy="100" r="1.47" fill="#f8fdff" filter="url(#bigfire)"><title>Mercure</title></circle>
+  </g></g>
+  <circle cx="100" cy="100" r="77" fill="none" stroke="#38bdf8" stroke-opacity="0.36" stroke-width="0.5"/>
+  <g transform="rotate(-107.7 100 100)"><g class="bigp" style="animation-duration:12.30s">
+    <circle cx="100" cy="100" r="77" fill="none" stroke="#7dd3fc" stroke-opacity="0.4" stroke-width="0.8" stroke-dasharray="33.9 483.8"/>
+    <rect x="99.6" y="175.6" width="0.8" height="0" fill="none"/>
+    <line x1="175.4" y1="100" x2="165.204" y2="100" stroke="#bae6fd" stroke-opacity="0.55" stroke-width="0.6"/>
+    <circle cx="177" cy="100" r="2.32" fill="#f8fdff" filter="url(#bigfire)"><title>Vénus</title></circle>
+  </g></g>
+  <circle cx="100" cy="100" r="84" fill="none" stroke="#38bdf8" stroke-opacity="0.42" stroke-width="0.5"/>
+  <g transform="rotate(-79.4 100 100)"><g class="bigp" style="animation-duration:20.00s">
+    <circle cx="100" cy="100" r="84" fill="none" stroke="#7dd3fc" stroke-opacity="0.4" stroke-width="0.8" stroke-dasharray="36.9 527.8"/>
+    <rect x="99.6" y="182.6" width="0.8" height="0" fill="none"/>
+    <line x1="182.4" y1="100" x2="172" y2="100" stroke="#bae6fd" stroke-opacity="0.55" stroke-width="0.6"/>
+    <circle cx="184" cy="100" r="2.40" fill="#f8fdff" filter="url(#bigfire)"><title>Terre</title></circle>
+  </g></g>
+  <circle cx="100" cy="100" r="91" fill="none" stroke="#38bdf8" stroke-opacity="0.48" stroke-width="0.5"/>
+  <g transform="rotate(-112.2 100 100)"><g class="bigp" style="animation-duration:37.62s">
+    <circle cx="100" cy="100" r="91" fill="none" stroke="#7dd3fc" stroke-opacity="0.4" stroke-width="0.8" stroke-dasharray="40.0 571.8"/>
+    <rect x="99.6" y="189.6" width="0.8" height="0" fill="none"/>
+    <line x1="189.4" y1="100" x2="180.872" y2="100" stroke="#bae6fd" stroke-opacity="0.55" stroke-width="0.6"/>
+    <circle cx="191" cy="100" r="1.70" fill="#f8fdff" filter="url(#bigfire)"><title>Mars</title></circle>
+  </g></g>
+  <path class="bigpi" d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="url(#bigsheen)" stroke-width="4.11" stroke-linecap="square" filter="url(#bigglow)" pathLength="100" transform="translate(100 100) scale(1.12) translate(-100 -101)"/>
+</svg></div>
+<div>
+<h1>Le Π au centre, les planètes au bord</h1>
+<p>Le Π de πέρας prend la place du soleil : grand, gravé d’un trait, parcouru d’un reflet. Les anneaux de feu d’Anaximandre sont repoussés au bord, et chacun ne laisse voir sa lumière que par une ouverture : Mercure, Vénus, la Terre et Mars.</p>
+<p>Elles tournent avec le rapport réel de leurs périodes, une année terrestre durant 20 s, dans le sens réel, vu du nord. Leur taille suit leur diamètre, et elles partent de la place qu’elles occupent le 11 décembre 2026.</p>
+<div class="scroll"><table><thead><tr><th>Planète</th><th class="n">Période réelle</th><th class="n">Dans le logo</th><th class="n">Diamètre</th><th class="n">Le 11/12/2026</th></tr></thead><tbody><tr><td>Mercure</td><td class="n">88,0 j</td><td class="n">4,8 s</td><td class="n">0,38</td><td class="n">203°</td></tr><tr><td>Vénus</td><td class="n">224,7 j</td><td class="n">12,3 s</td><td class="n">0,95</td><td class="n">108°</td></tr><tr><td>Terre</td><td class="n">365,3 j</td><td class="n">20,0 s</td><td class="n">1,00</td><td class="n">79°</td></tr><tr><td>Mars</td><td class="n">687,0 j</td><td class="n">37,6 s</td><td class="n">0,53</td><td class="n">112°</td></tr></tbody></table></div>
+<p class="soft">Seuls les rayons des orbites ne sont pas à l’échelle : à l’échelle, l’orbite de Mercure ne ferait que le quart de celle de Mars et passerait dans le Π. Les positions sont des longitudes moyennes (éléments J2000), à quelques degrés près.</p>
+<div class="dec">
+<figure><div style="width:96px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Peras"><title>Peras</title>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="5"/>
+  <circle cx="100" cy="100" r="74" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="4"/>
+  <circle cx="66.8" cy="18.5" r="9" fill="#f0f9ff"/>
+  <circle cx="113.6" cy="27.3" r="11" fill="#f0f9ff"/>
+  <path d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="#e0f2fe" stroke-width="9.47" stroke-linecap="square" transform="translate(100 100) scale(0.95) translate(-100 -101)"/>
+</svg></div><figcaption>96 px</figcaption></figure>
+<figure><div style="width:48px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Peras"><title>Peras</title>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="5"/>
+  <circle cx="100" cy="100" r="74" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="4"/>
+  <circle cx="66.8" cy="18.5" r="9" fill="#f0f9ff"/>
+  <circle cx="113.6" cy="27.3" r="11" fill="#f0f9ff"/>
+  <path d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="#e0f2fe" stroke-width="9.47" stroke-linecap="square" transform="translate(100 100) scale(0.95) translate(-100 -101)"/>
+</svg></div><figcaption>48 px</figcaption></figure>
+<figure><div style="width:32px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Peras"><title>Peras</title>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="5"/>
+  <circle cx="100" cy="100" r="74" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="4"/>
+  <circle cx="66.8" cy="18.5" r="9" fill="#f0f9ff"/>
+  <circle cx="113.6" cy="27.3" r="11" fill="#f0f9ff"/>
+  <path d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="#e0f2fe" stroke-width="9.47" stroke-linecap="square" transform="translate(100 100) scale(0.95) translate(-100 -101)"/>
+</svg></div><figcaption>32 px</figcaption></figure>
+<figure><div style="width:16px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Peras"><title>Peras</title>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="5"/>
+  <circle cx="100" cy="100" r="74" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="4"/>
+  <circle cx="66.8" cy="18.5" r="9" fill="#f0f9ff"/>
+  <circle cx="113.6" cy="27.3" r="11" fill="#f0f9ff"/>
+  <path d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="#e0f2fe" stroke-width="9.47" stroke-linecap="square" transform="translate(100 100) scale(0.95) translate(-100 -101)"/>
+</svg></div><figcaption>16 px</figcaption></figure>
+<div class="lock"><div style="width:52px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Peras"><title>Peras</title>
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="5"/>
+  <circle cx="100" cy="100" r="74" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="4"/>
+  <circle cx="66.8" cy="18.5" r="9" fill="#f0f9ff"/>
+  <circle cx="113.6" cy="27.3" r="11" fill="#f0f9ff"/>
+  <path d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="#e0f2fe" stroke-width="9.47" stroke-linecap="square" transform="translate(100 100) scale(0.95) translate(-100 -101)"/>
+</svg></div><div class="word"><b>Peras</b><span>πέρας · ἄπειρον</span></div></div>
+</div>
+</div></div></div>

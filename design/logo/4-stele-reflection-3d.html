@@ -1,0 +1,241 @@
+<title>Logo Peras, trois pistes</title>
+<meta name="claude:search" content="Le logo animé retenu pour le langage Peras, la Stèle : un Π gravé dans un anneau bleu lumineux, une inscription grecque qui tourne et une étincelle en orbite, avec son reflet en miroir et en perspective sur un sol sombre, animé en même temps, où la lettre devient un Α inversé. Grand format et petites tailles, sur fond nuit.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* VOICE occasion, hushed: the chosen mark shown alone
+   IDEA a museum plinth at night, the piece lit on a black glass floor
+   PICTURE the animated emblem large, its mirror image on the floor
+   COLOUR night #070b14, ink #e6f1fb, electric blue #38bdf8
+   TYPE Space Grotesk + Inter
+   LAYOUT emblem left and large, text and sizes right on a laptop; stacked on a phone */
+:root{color-scheme:dark;--bg:#070b14;--panel:#0b1220;--edge:#16233a;--ink:#e6f1fb;--soft:#93a8c2;--blue:#38bdf8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+.wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.stage{background:radial-gradient(90% 60% at 50% 32%,#0d1a33 0%,#070b14 72%);border:1px solid var(--edge);border-radius:20px;display:grid;place-items:center;padding:28px 12px 8px}
+.stage .peras-logo{--size:min(360px,78vw)!important}
+h1{font:600 clamp(32px,4.4vw,48px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 14px}
+p{margin:0 0 12px;max-width:62ch}.soft{color:var(--soft);font-size:15px}
+.sizes{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap;margin:22px 0;padding:16px;background:var(--panel);border:1px solid var(--edge);border-radius:14px}
+.sizes figure{margin:0;display:grid;justify-items:center;gap:6px}.sizes figcaption{color:var(--soft);font-size:13px;white-space:nowrap}
+button{font:600 14px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid #23466d;border-radius:999px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--blue)}button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.peras-logo { width: var(--size, 320px); position: relative; }
+.peras-logo .emblem { display: block; width: 100%; height: auto; overflow: visible; }
+.peras-logo .floor { height: 1px; margin: -2px 8% 0; background: linear-gradient(90deg, transparent, rgba(125,211,252,.5), transparent); }
+.peras-logo .mirror { perspective: calc(var(--size, 320px) * 1.6); perspective-origin: 50% -40%; height: calc(var(--size, 320px) * 0.46); overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.42), rgba(0,0,0,.14) 45%, transparent 92%); mask-image: linear-gradient(to bottom, rgba(0,0,0,.42), rgba(0,0,0,.14) 45%, transparent 92%); }
+.peras-logo .mirror .emblem { transform-origin: 50% 0; transform: rotateX(-48deg) translateY(100%) scaleY(-1); filter: blur(.5px); }
+.peras-logo .orbit, .peras-logo .ins { transform-box: view-box; transform-origin: 100px 100px; }
+.peras-logo .orbit { animation: peras-turn 9s linear infinite; }
+.peras-logo .ins { animation: peras-back 80s linear infinite; }
+.peras-logo .letter { stroke-dasharray: 100; stroke-dashoffset: 100; animation: peras-draw 2.4s cubic-bezier(.6,0,.2,1) .2s forwards; }
+@keyframes peras-turn { to { transform: rotate(360deg); } }
+@keyframes peras-back { to { transform: rotate(-360deg); } }
+@keyframes peras-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .peras-logo .orbit, .peras-logo .ins, .peras-logo .letter { animation: none; } .peras-logo .letter { stroke-dashoffset: 0; } }
+</style>
+<div class="band"><div class="wrap">
+<div class="stage" id="stage"><div class="peras-logo" style="--size:360px"><svg class="emblem " xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 182" role="img" aria-label="Peras">
+  <defs>
+    <filter id="bigmhalo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="bigmglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="bigmspark" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="4.5" result="w"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="n"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="n"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <path id="bigmins" d="M100 38 a62 62 0 1 1 -0.01 0" fill="none"/>
+    <linearGradient id="bigmsheen" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="80" y2="0">
+      <stop offset="0" stop-color="#bae6fd"/><stop offset="0.5" stop-color="#ffffff"/><stop offset="1" stop-color="#bae6fd"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-60 0; 140 0; 140 0" keyTimes="0; 0.35; 1" dur="6s" begin="2.4s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="76" fill="none" stroke="#38bdf8" stroke-opacity="0.85" stroke-width="1.2" filter="url(#bigmhalo)"/>
+  <circle cx="100" cy="100" r="53" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="0.6"/>
+  <g class="ins"><text font-family="'FreeSerif','Georgia','Times New Roman',serif" font-size="8.2" fill="#7dd3fc" fill-opacity="0.6" textLength="385" lengthAdjust="spacing"><textPath href="#bigmins">ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · </textPath></text></g>
+  <path class="letter" d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="url(#bigmsheen)" stroke-width="4" filter="url(#bigmglow)" pathLength="100"/>
+  <g class="orbit">
+    <g transform="rotate(-90 100 100)" fill="none" stroke-linecap="round" stroke-width="2.2">
+      <circle cx="100" cy="100" r="76" stroke="#7dd3fc" stroke-opacity="0.16" stroke-dasharray="0 224.4 95.5 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#bae6fd" stroke-opacity="0.4" stroke-dasharray="0 272.2 47.8 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#f0f9ff" stroke-opacity="0.85" stroke-dasharray="0 308.0 11.9 477.5"/>
+    </g>
+    <circle cx="100" cy="24" r="3.8" fill="#f8fdff" filter="url(#bigmspark)" transform="rotate(120 100 100)"/>
+  </g>
+</svg><div class="floor"></div><div class="mirror" aria-hidden="true"><svg class="emblem " xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 182" role="img" aria-label="Peras">
+  <defs>
+    <filter id="bigrhalo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="bigrglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="bigrspark" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="4.5" result="w"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="n"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="n"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <path id="bigrins" d="M100 38 a62 62 0 1 1 -0.01 0" fill="none"/>
+    <linearGradient id="bigrsheen" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="80" y2="0">
+      <stop offset="0" stop-color="#bae6fd"/><stop offset="0.5" stop-color="#ffffff"/><stop offset="1" stop-color="#bae6fd"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-60 0; 140 0; 140 0" keyTimes="0; 0.35; 1" dur="6s" begin="2.4s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="76" fill="none" stroke="#38bdf8" stroke-opacity="0.85" stroke-width="1.2" filter="url(#bigrhalo)"/>
+  <circle cx="100" cy="100" r="53" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="0.6"/>
+  <g class="ins"><text font-family="'FreeSerif','Georgia','Times New Roman',serif" font-size="8.2" fill="#7dd3fc" fill-opacity="0.6" textLength="385" lengthAdjust="spacing"><textPath href="#bigrins">ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · </textPath></text></g>
+  <path class="letter" d="M76 130 L100 72 L124 130 M85 109 H115 M70 130 H82 M118 130 H130" fill="none" stroke="url(#bigrsheen)" stroke-width="4" filter="url(#bigrglow)" pathLength="100"/>
+  <g class="orbit">
+    <g transform="rotate(-90 100 100)" fill="none" stroke-linecap="round" stroke-width="2.2">
+      <circle cx="100" cy="100" r="76" stroke="#7dd3fc" stroke-opacity="0.16" stroke-dasharray="0 224.4 95.5 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#bae6fd" stroke-opacity="0.4" stroke-dasharray="0 272.2 47.8 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#f0f9ff" stroke-opacity="0.85" stroke-dasharray="0 308.0 11.9 477.5"/>
+    </g>
+    <circle cx="100" cy="24" r="3.8" fill="#f8fdff" filter="url(#bigrspark)" transform="rotate(120 100 100)"/>
+  </g>
+</svg></div></div></div>
+<div>
+<h1>La Stèle et son reflet</h1>
+<p>Le Π de πέρας, la limite, se grave d’un trait puis un reflet le parcourt ; l’inscription ΠΕΡΑΣ · ΑΠΕΙΡΟΝ tourne à rebours de l’étincelle.</p>
+<p>Sous la ligne de sol, son image en miroir : renversée autour du sol, couchée en perspective, elle s’éloigne et s’efface. Tout y bouge au même instant que le logo, le tracé de la lettre, le reflet qui la parcourt, l’inscription, l’étincelle, qui y tourne en sens inverse comme dans un vrai miroir. Seule la lettre change : l’Α d’ἄπειρον, la pointe en bas, ses deux jambes partant du sol.</p>
+<div class="sizes" id="sizes">
+<figure><div class="peras-logo" style="--size:128px"><svg class="emblem " xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 182" role="img" aria-label="Peras">
+  <defs>
+    <filter id="mmhalo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="mmglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="mmspark" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="4.5" result="w"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="n"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="n"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <path id="mmins" d="M100 38 a62 62 0 1 1 -0.01 0" fill="none"/>
+    <linearGradient id="mmsheen" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="80" y2="0">
+      <stop offset="0" stop-color="#bae6fd"/><stop offset="0.5" stop-color="#ffffff"/><stop offset="1" stop-color="#bae6fd"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-60 0; 140 0; 140 0" keyTimes="0; 0.35; 1" dur="6s" begin="2.4s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="76" fill="none" stroke="#38bdf8" stroke-opacity="0.85" stroke-width="1.2" filter="url(#mmhalo)"/>
+  <circle cx="100" cy="100" r="53" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="0.6"/>
+  <g class="ins"><text font-family="'FreeSerif','Georgia','Times New Roman',serif" font-size="8.2" fill="#7dd3fc" fill-opacity="0.6" textLength="385" lengthAdjust="spacing"><textPath href="#mmins">ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · </textPath></text></g>
+  <path class="letter" d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="url(#mmsheen)" stroke-width="4" filter="url(#mmglow)" pathLength="100"/>
+  <g class="orbit">
+    <g transform="rotate(-90 100 100)" fill="none" stroke-linecap="round" stroke-width="2.2">
+      <circle cx="100" cy="100" r="76" stroke="#7dd3fc" stroke-opacity="0.16" stroke-dasharray="0 224.4 95.5 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#bae6fd" stroke-opacity="0.4" stroke-dasharray="0 272.2 47.8 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#f0f9ff" stroke-opacity="0.85" stroke-dasharray="0 308.0 11.9 477.5"/>
+    </g>
+    <circle cx="100" cy="24" r="3.8" fill="#f8fdff" filter="url(#mmspark)" transform="rotate(120 100 100)"/>
+  </g>
+</svg><div class="floor"></div><div class="mirror" aria-hidden="true"><svg class="emblem " xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 182" role="img" aria-label="Peras">
+  <defs>
+    <filter id="mrhalo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="mrglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="mrspark" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="4.5" result="w"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="n"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="n"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <path id="mrins" d="M100 38 a62 62 0 1 1 -0.01 0" fill="none"/>
+    <linearGradient id="mrsheen" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="80" y2="0">
+      <stop offset="0" stop-color="#bae6fd"/><stop offset="0.5" stop-color="#ffffff"/><stop offset="1" stop-color="#bae6fd"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-60 0; 140 0; 140 0" keyTimes="0; 0.35; 1" dur="6s" begin="2.4s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="76" fill="none" stroke="#38bdf8" stroke-opacity="0.85" stroke-width="1.2" filter="url(#mrhalo)"/>
+  <circle cx="100" cy="100" r="53" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="0.6"/>
+  <g class="ins"><text font-family="'FreeSerif','Georgia','Times New Roman',serif" font-size="8.2" fill="#7dd3fc" fill-opacity="0.6" textLength="385" lengthAdjust="spacing"><textPath href="#mrins">ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · </textPath></text></g>
+  <path class="letter" d="M76 130 L100 72 L124 130 M85 109 H115 M70 130 H82 M118 130 H130" fill="none" stroke="url(#mrsheen)" stroke-width="4" filter="url(#mrglow)" pathLength="100"/>
+  <g class="orbit">
+    <g transform="rotate(-90 100 100)" fill="none" stroke-linecap="round" stroke-width="2.2">
+      <circle cx="100" cy="100" r="76" stroke="#7dd3fc" stroke-opacity="0.16" stroke-dasharray="0 224.4 95.5 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#bae6fd" stroke-opacity="0.4" stroke-dasharray="0 272.2 47.8 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#f0f9ff" stroke-opacity="0.85" stroke-dasharray="0 308.0 11.9 477.5"/>
+    </g>
+    <circle cx="100" cy="24" r="3.8" fill="#f8fdff" filter="url(#mrspark)" transform="rotate(120 100 100)"/>
+  </g>
+</svg></div></div><figcaption>128 px</figcaption></figure>
+<figure><div class="peras-logo" style="--size:64px"><svg class="emblem " xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 182" role="img" aria-label="Peras">
+  <defs>
+    <filter id="smhalo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="smglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="smspark" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="4.5" result="w"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="n"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="n"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <path id="smins" d="M100 38 a62 62 0 1 1 -0.01 0" fill="none"/>
+    <linearGradient id="smsheen" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="80" y2="0">
+      <stop offset="0" stop-color="#bae6fd"/><stop offset="0.5" stop-color="#ffffff"/><stop offset="1" stop-color="#bae6fd"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-60 0; 140 0; 140 0" keyTimes="0; 0.35; 1" dur="6s" begin="2.4s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="76" fill="none" stroke="#38bdf8" stroke-opacity="0.85" stroke-width="1.2" filter="url(#smhalo)"/>
+  <circle cx="100" cy="100" r="53" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="0.6"/>
+  <g class="ins"><text font-family="'FreeSerif','Georgia','Times New Roman',serif" font-size="8.2" fill="#7dd3fc" fill-opacity="0.6" textLength="385" lengthAdjust="spacing"><textPath href="#smins">ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · </textPath></text></g>
+  <path class="letter" d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="url(#smsheen)" stroke-width="4" filter="url(#smglow)" pathLength="100"/>
+  <g class="orbit">
+    <g transform="rotate(-90 100 100)" fill="none" stroke-linecap="round" stroke-width="2.2">
+      <circle cx="100" cy="100" r="76" stroke="#7dd3fc" stroke-opacity="0.16" stroke-dasharray="0 224.4 95.5 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#bae6fd" stroke-opacity="0.4" stroke-dasharray="0 272.2 47.8 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#f0f9ff" stroke-opacity="0.85" stroke-dasharray="0 308.0 11.9 477.5"/>
+    </g>
+    <circle cx="100" cy="24" r="3.8" fill="#f8fdff" filter="url(#smspark)" transform="rotate(120 100 100)"/>
+  </g>
+</svg><div class="floor"></div><div class="mirror" aria-hidden="true"><svg class="emblem " xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 182" role="img" aria-label="Peras">
+  <defs>
+    <filter id="srhalo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="srglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="srspark" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="4.5" result="w"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="n"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="n"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <path id="srins" d="M100 38 a62 62 0 1 1 -0.01 0" fill="none"/>
+    <linearGradient id="srsheen" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="80" y2="0">
+      <stop offset="0" stop-color="#bae6fd"/><stop offset="0.5" stop-color="#ffffff"/><stop offset="1" stop-color="#bae6fd"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-60 0; 140 0; 140 0" keyTimes="0; 0.35; 1" dur="6s" begin="2.4s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="76" fill="none" stroke="#38bdf8" stroke-opacity="0.85" stroke-width="1.2" filter="url(#srhalo)"/>
+  <circle cx="100" cy="100" r="53" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="0.6"/>
+  <g class="ins"><text font-family="'FreeSerif','Georgia','Times New Roman',serif" font-size="8.2" fill="#7dd3fc" fill-opacity="0.6" textLength="385" lengthAdjust="spacing"><textPath href="#srins">ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · </textPath></text></g>
+  <path class="letter" d="M76 130 L100 72 L124 130 M85 109 H115 M70 130 H82 M118 130 H130" fill="none" stroke="url(#srsheen)" stroke-width="4" filter="url(#srglow)" pathLength="100"/>
+  <g class="orbit">
+    <g transform="rotate(-90 100 100)" fill="none" stroke-linecap="round" stroke-width="2.2">
+      <circle cx="100" cy="100" r="76" stroke="#7dd3fc" stroke-opacity="0.16" stroke-dasharray="0 224.4 95.5 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#bae6fd" stroke-opacity="0.4" stroke-dasharray="0 272.2 47.8 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#f0f9ff" stroke-opacity="0.85" stroke-dasharray="0 308.0 11.9 477.5"/>
+    </g>
+    <circle cx="100" cy="24" r="3.8" fill="#f8fdff" filter="url(#srspark)" transform="rotate(120 100 100)"/>
+  </g>
+</svg></div></div><figcaption>64 px</figcaption></figure>
+<figure><div class="peras-logo" style="--size:32px"><svg class="emblem " xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 182" role="img" aria-label="Peras">
+  <defs>
+    <filter id="xsmhalo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="xsmglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="xsmspark" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="4.5" result="w"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="n"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="n"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <path id="xsmins" d="M100 38 a62 62 0 1 1 -0.01 0" fill="none"/>
+    <linearGradient id="xsmsheen" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="80" y2="0">
+      <stop offset="0" stop-color="#bae6fd"/><stop offset="0.5" stop-color="#ffffff"/><stop offset="1" stop-color="#bae6fd"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-60 0; 140 0; 140 0" keyTimes="0; 0.35; 1" dur="6s" begin="2.4s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="76" fill="none" stroke="#38bdf8" stroke-opacity="0.85" stroke-width="1.2" filter="url(#xsmhalo)"/>
+  <circle cx="100" cy="100" r="53" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="0.6"/>
+  <g class="ins"><text font-family="'FreeSerif','Georgia','Times New Roman',serif" font-size="8.2" fill="#7dd3fc" fill-opacity="0.6" textLength="385" lengthAdjust="spacing"><textPath href="#xsmins">ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · </textPath></text></g>
+  <path class="letter" d="M70 72 H130 M70 72 V68 M130 72 V68 M83 72 V130 M117 72 V130 M76 130 H90 M110 130 H124" fill="none" stroke="url(#xsmsheen)" stroke-width="4" filter="url(#xsmglow)" pathLength="100"/>
+  <g class="orbit">
+    <g transform="rotate(-90 100 100)" fill="none" stroke-linecap="round" stroke-width="2.2">
+      <circle cx="100" cy="100" r="76" stroke="#7dd3fc" stroke-opacity="0.16" stroke-dasharray="0 224.4 95.5 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#bae6fd" stroke-opacity="0.4" stroke-dasharray="0 272.2 47.8 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#f0f9ff" stroke-opacity="0.85" stroke-dasharray="0 308.0 11.9 477.5"/>
+    </g>
+    <circle cx="100" cy="24" r="3.8" fill="#f8fdff" filter="url(#xsmspark)" transform="rotate(120 100 100)"/>
+  </g>
+</svg><div class="floor"></div><div class="mirror" aria-hidden="true"><svg class="emblem " xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 182" role="img" aria-label="Peras">
+  <defs>
+    <filter id="xsrhalo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="xsrglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="xsrspark" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="4.5" result="w"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="n"/><feMerge><feMergeNode in="w"/><feMergeNode in="w"/><feMergeNode in="n"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <path id="xsrins" d="M100 38 a62 62 0 1 1 -0.01 0" fill="none"/>
+    <linearGradient id="xsrsheen" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="80" y2="0">
+      <stop offset="0" stop-color="#bae6fd"/><stop offset="0.5" stop-color="#ffffff"/><stop offset="1" stop-color="#bae6fd"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-60 0; 140 0; 140 0" keyTimes="0; 0.35; 1" dur="6s" begin="2.4s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="76" fill="none" stroke="#38bdf8" stroke-opacity="0.85" stroke-width="1.2" filter="url(#xsrhalo)"/>
+  <circle cx="100" cy="100" r="53" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="0.6"/>
+  <g class="ins"><text font-family="'FreeSerif','Georgia','Times New Roman',serif" font-size="8.2" fill="#7dd3fc" fill-opacity="0.6" textLength="385" lengthAdjust="spacing"><textPath href="#xsrins">ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · ΠΕΡΑΣ · ΑΠΕΙΡΟΝ · </textPath></text></g>
+  <path class="letter" d="M76 130 L100 72 L124 130 M85 109 H115 M70 130 H82 M118 130 H130" fill="none" stroke="url(#xsrsheen)" stroke-width="4" filter="url(#xsrglow)" pathLength="100"/>
+  <g class="orbit">
+    <g transform="rotate(-90 100 100)" fill="none" stroke-linecap="round" stroke-width="2.2">
+      <circle cx="100" cy="100" r="76" stroke="#7dd3fc" stroke-opacity="0.16" stroke-dasharray="0 224.4 95.5 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#bae6fd" stroke-opacity="0.4" stroke-dasharray="0 272.2 47.8 477.5"/>
+      <circle cx="100" cy="100" r="76" stroke="#f0f9ff" stroke-opacity="0.85" stroke-dasharray="0 308.0 11.9 477.5"/>
+    </g>
+    <circle cx="100" cy="24" r="3.8" fill="#f8fdff" filter="url(#xsrspark)" transform="rotate(120 100 100)"/>
+  </g>
+</svg></div></div><figcaption>32 px</figcaption></figure>
+</div>
+<p class="soft">En 32 px, l’inscription devient une texture ; l’icône de l’extension partira du 128 px.</p>
+<button type="button" id="replay">Rejouer l’animation</button>
+</div></div></div>
+<script>{
+document.getElementById("replay").addEventListener("click",()=>{for(const id of ["stage","sizes"]){const el=document.getElementById(id);el.innerHTML=el.innerHTML;}});
+}</script>
