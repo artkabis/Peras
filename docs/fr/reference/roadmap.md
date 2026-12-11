@@ -107,7 +107,8 @@ Ce que la spécification appelle la rastérisation ([spécification](../spec.md#
 - Un lanceur de tests : des tests écrits en Peras, lancés par Vitest : fait, des blocs `test` et `expect(a).toBe(b)` ([décision 0040](../decisions/0040-tests.md)).
 - `create-peras`, pour démarrer un projet en une commande.
 - Un bac à sable dans cette documentation : le compilateur lui-même compilé en WebAssembly, qui tourne dans la page.
-- Les outils qui étudient une application restent propriétaires ([décision 0060](../decisions/0060-a-permissive-licence.md)) : un analyseur de fuites mémoire, construit sur ce que Peras publie. Les contrôles de fuites de l’allocateur de débogage restent dans le langage.
+
+Hors de cette liste, par le choix du propriétaire le 2026-12-11, puisque rien n’en est construit dans ce dépôt : les outils qui étudient une application restent propriétaires ([décision 0060](../decisions/0060-a-permissive-licence.md)) : un analyseur de fuites mémoire, construit sur ce que Peras publie. Les contrôles de fuites de l’allocateur de débogage restent dans le langage.
 
 ## Avant d’utiliser Peras en production
 

@@ -107,7 +107,8 @@ What the spec calls rasterization ([spec](../spec.md#rasterization)).
 - A test runner: tests written in Peras, run by Vitest: done, `test` blocks and `expect(a).toBe(b)` ([decision 0040](../decisions/0040-tests.md)).
 - `create-peras`, to start a project in one command.
 - A playground in this documentation: the compiler itself compiled to WebAssembly, running in the page.
-- The tools that study an application stay proprietary ([decision 0060](../decisions/0060-a-permissive-licence.md)): a memory leak analyzer, built on what Peras publishes. The leak checks of the debug allocator stay in the language.
+
+Out of this list, by the owner's choice on 2026-12-11, since nothing of it is built in this repository: the tools that study an application stay proprietary ([decision 0060](../decisions/0060-a-permissive-licence.md)): a memory leak analyzer, built on what Peras publishes. The leak checks of the debug allocator stay in the language.
 
 ## Before using Peras in production
 
