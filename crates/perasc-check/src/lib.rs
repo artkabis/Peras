@@ -402,11 +402,12 @@ pub fn import_cycle(span: Span, path: &str) -> Diagnostic {
     errors::import_cycle(span, path)
 }
 
-/// `E0244` for a package the driver does not find (decision 0073's
-/// prototypes): `reason` `package` or `exposed`, `hint` what installs it.
+/// `E0244` for a package the driver does not find (decision 0073):
+/// `reason` `package` or `exposed`, `name` what the import names, `package`
+/// the package's name.
 #[must_use]
-pub fn import_package(span: Span, reason: &str, name: &str, hint: &str) -> Diagnostic {
-    errors::import_package(span, reason, name, hint)
+pub fn import_package(span: Span, reason: &str, name: &str, package: &str) -> Diagnostic {
+    errors::import_package(span, reason, name, package)
 }
 
 /// What a closure does with a string, an array, a map, a set or a function

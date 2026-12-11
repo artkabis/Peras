@@ -794,3 +794,63 @@ fn check_lowers_as_the_default_build() {
         assert_eq!(checked, refused, "{}", path.display());
     }
 }
+
+// Packages (decision 0073): a bare name is a package found in a
+// `node_modules` folder above the importing file, from what its
+// `package.json` lists under `"peras"`; a package not there, or a file it
+// does not list, is refused with what installs it.
+const GEOMETRY: &str = "export struct Vec2 {\n  x: f64;\n  y: f64;\n}\n\
+                        export fn dot(a: Vec2, b: Vec2): f64 {\n  return a.x * b.x + a.y * b.y;\n}\n";
+const GEOMETRY_JSON: &str = "{\n  \"name\": \"geometry\",\n  \"version\": \"1.0.0\",\n  \
+                             \"peras\": { \".\": \"./src/index.peras\", \"./half.peras\": \"./src/half.peras\" }\n}\n";
+const HALF: &str = "export fn half(x: f64): f64 {\n  return x / 2.0;\n}\n";
+
+#[test]
+fn a_package_is_found_in_node_modules_above_the_file() {
+    let root = write(
+        "package",
+        &[
+            (
+                "src/main.peras",
+                "import { Vec2, dot } from \"geometry\";\nimport { half } from \"geometry/half.peras\";\n\
+                 export fn f(): f64 {\n  return half(dot(Vec2(1.0, 2.0), Vec2(3.0, 4.0)));\n}\n",
+            ),
+            ("node_modules/geometry/package.json", GEOMETRY_JSON),
+            ("node_modules/geometry/src/index.peras", GEOMETRY),
+            ("node_modules/geometry/src/half.peras", HALF),
+        ],
+    );
+    let (module, files) = compile(&root).unwrap_or_else(|e| unreachable!("{e:?}"));
+    assert_eq!(files.len(), 3, "{files:?}");
+    let got = interp::run(&module, exported(&module, "f"), &[]);
+    assert!(
+        matches!(got, Ok(Value::F64(v)) if (v - 5.5).abs() < 1e-12),
+        "{got:?}"
+    );
+}
+
+#[test]
+fn a_package_not_installed_or_a_file_not_listed_is_refused() {
+    assert_refused(
+        "no-package",
+        &[(
+            "main.peras",
+            "import { dot } from \"geometry\";\nexport fn f(): i32 {\n  return 1;\n}\n",
+        )],
+        "main.peras",
+        &["E0244", &import("package", "geometry")],
+    );
+    assert_refused(
+        "not-listed",
+        &[
+            (
+                "main.peras",
+                "import { dot } from \"geometry/src/index.peras\";\nexport fn f(): i32 {\n  return 1;\n}\n",
+            ),
+            ("node_modules/geometry/package.json", GEOMETRY_JSON),
+            ("node_modules/geometry/src/index.peras", GEOMETRY),
+        ],
+        "main.peras",
+        &["E0244", &import("exposed", "geometry/src/index.peras")],
+    );
+}

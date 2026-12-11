@@ -758,7 +758,7 @@ check-import-label = { $reason ->
     [exposed] pas exposé
    *[other] ici
 }
-check-import-why = Un module owned importe les fonctions, structures et énumérations que d’autres modules owned exportent, et ils sont compilés ensemble en un seul module WebAssembly (décision 0022), une structure ou une énumération avec ses méthodes ; une structure ou une énumération générique sans contrainte est refaite pour chaque type où elle sert, les structures et énumérations de ce fichier comprises, que son fichier reprend de leurs champs, et les fonctions génériques ne s’importent pas encore (décision 0059). Un module managed importe des fonctions, des structures et des énumérations de modules owned (`.peras`), dans le même dossier ou en dessous, et appelle les fonctions à travers des conversions vérifiées : les nombres, les booléens, les chaînes, les structures et énumérations du module owned, et les tableaux, options, résultats, tables et ensembles de ceux-ci passent de l’un à l’autre. Une structure générique, une fonction ou un type du navigateur ne passe pas. Une structure ou une énumération importée est celle du module owned, sous son nom : ce module ne peut pas en déclarer une autre de ce nom.
+check-import-why = Un module owned importe les fonctions, structures et énumérations que d’autres modules owned exportent, et ils sont compilés ensemble en un seul module WebAssembly (décision 0022), une structure ou une énumération avec ses méthodes ; une structure ou une énumération générique sans contrainte est refaite pour chaque type où elle sert, les structures et énumérations de ce fichier comprises, que son fichier reprend de leurs champs, et les fonctions génériques ne s’importent pas encore (décision 0059). Un nom nu, `"geometry"` ou `"geometry/shapes.peras"`, importe un paquet, trouvé comme Node en trouve un dans un dossier `node_modules`, depuis ce que son `package.json` liste sous `"peras"` (décision 0073). Un module managed importe des fonctions, des structures et des énumérations de modules owned (`.peras`), dans le même dossier ou en dessous, et appelle les fonctions à travers des conversions vérifiées : les nombres, les booléens, les chaînes, les structures et énumérations du module owned, et les tableaux, options, résultats, tables et ensembles de ceux-ci passent de l’un à l’autre. Une structure générique, une fonction ou un type du navigateur ne passe pas. Une structure ou une énumération importée est celle du module owned, sous son nom : ce module ne peut pas en déclarer une autre de ce nom.
 check-import-fix = { $reason ->
     [module] importez un fichier `.peras` par son chemin relatif, comme `"./maths.peras"`, et corrigez d’abord ses erreurs
     [name] marquez-la `export` dans son module, ou vérifiez son orthographe
@@ -767,8 +767,8 @@ check-import-fix = { $reason ->
     [generic] écrivez-en une version pour les types dont ce module a besoin, dans son module ou dans celui-ci
     [argument] donnez-lui des nombres, des booléens, des chaînes, des structures, des énumérations ou des collections de ceux-ci
     [managed] déplacez ce dont les deux modules ont besoin dans un fichier `.peras`, que chacun peut importer
-    [package] { $hint }
-    [exposed] { $hint }
+    [package] installez-le, `pnpm add { $package }` : un paquet est cherché dans le `node_modules` du dossier de ce fichier ou d’un dossier au-dessus
+    [exposed] importez son entrée, `"{ $package }"`, ou un fichier que son `package.json` liste sous `"peras"`
    *[other] vérifiez l’import
 }
 

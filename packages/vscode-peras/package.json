@@ -1,7 +1,7 @@
 {
   "name": "vscode-peras",
   "displayName": "Peras",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Peras in VS Code: highlighting, errors as you type and their explanation, hover, definition, references, symbols, completion, formatting, the module's size and SIMD on save, the project's commands (decision 0061).",
   "license": "MIT OR Apache-2.0",

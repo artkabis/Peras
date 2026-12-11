@@ -53,7 +53,7 @@ export fn surface(shapes: Array<Shape>): f64 {
 
 Les deux fichiers ont un `half` privé : un nom non exporté appartient au fichier.
 
-- **Le chemin** commence par `./`, nomme un fichier `.peras`, extension comprise, et reste dans le dossier du fichier qui importe ou en dessous : `./shapes.peras`, `./lib/shapes.peras`.
+- **Le chemin** commence par `./`, nomme un fichier `.peras`, extension comprise, et reste dans le dossier du fichier qui importe ou en dessous : `./shapes.peras`, `./lib/shapes.peras`. Un nom nu, `"geometry"`, est un paquet (plus bas).
 - **Une structure ou une énumération importée** est celle du fichier qui la déclare. Importée deux fois, par deux fichiers, elle est un seul type.
 - **Un nom se prend une fois.** Un nom importé que le fichier déclare aussi, ou importe d’un autre fichier, est refusé ([E0244](../errors/E0244.md)).
 
@@ -69,6 +69,37 @@ Les deux fichiers ont un `half` privé : un nom non exporté appartient au fichi
 ## Les cycles sont refusés
 
 Chaque fichier est vérifié contre ce qu’exportent les fichiers qu’il importe, donc ceux-ci sont vérifiés d’abord. Un fichier qui dépend de lui-même, directement ou par d’autres, est refusé, avec le chemin du cycle ([E0250](../errors/E0250.md)). Déplacez ce que les fichiers du cycle partagent dans un troisième fichier, que chacun d’eux importe.
+
+## Paquets
+
+Le code qu’un autre projet a écrit vient comme un paquet npm, installé par pnpm comme tout autre ([décision 0073](../decisions/0073-packages.md)) :
+
+```sh
+pnpm add geometry
+```
+
+Un fichier l’importe par son nom nu, pour son entrée, ou par son nom et un fichier qu’il liste :
+
+```text
+import { Vec2, distance } from "geometry";
+import { Rect } from "geometry/shapes.peras";
+```
+
+- **Où il est trouvé.** Comme Node trouve un paquet : dans le `node_modules` du dossier du fichier qui importe, ou d’un dossier au-dessus, depuis le chemin réel du fichier. Un paquet qui en importe un autre trouve la version qu’il a demandée, par les liens de pnpm ; deux versions d’un paquet dans un build sont compilées côte à côte, comme deux types.
+- **Ce qu’il expose** est ce que son `package.json` liste sous `"peras"` : une entrée, ou son entrée et d’autres fichiers.
+
+  ```json
+  {
+    "name": "geometry",
+    "version": "2.0.0",
+    "peras": { ".": "./src/index.peras", "./shapes.peras": "./src/shapes.peras" },
+    "files": ["src"]
+  }
+  ```
+
+- **Un build, un module** toujours : les fichiers d’un paquet sont compilés dans le module du fichier qui les importe, comme ceux du projet.
+- **Refusés**, avec ce qu’il faut faire ([E0244](../errors/E0244.md)) : un paquet non installé (`pnpm add` et son nom), un fichier que le paquet ne liste pas. Un paquet dont les fichiers ont changé sous la même version est refusé par pnpm lui-même, d’après l’intégrité que garde son fichier de verrou.
+- **Pas encore** : un paquet qui exporte une fonction générique (les fonctions génériques ne passent pas encore d’un fichier à l’autre), et un module managed (`.apeiron`) qui importe un paquet de Peras, dont Vite résout les imports nus comme du JavaScript.
 
 ## Pas encore
 

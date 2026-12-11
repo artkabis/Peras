@@ -1231,8 +1231,9 @@ pub fn import(span: Span, reason: &str, name: &str) -> Diagnostic {
     )
 }
 
-/// `E0244` for a package decision 0073's prototypes do not find.
-pub fn import_package(span: Span, reason: &str, name: &str, hint: &str) -> Diagnostic {
+/// `E0244` for a package not found in `node_modules`, or a file it does not
+/// expose (decision 0073).
+pub fn import_package(span: Span, reason: &str, name: &str, package: &str) -> Diagnostic {
     simple(
         codes::IMPORT,
         Message::new("check-import")
@@ -1242,7 +1243,7 @@ pub fn import_package(span: Span, reason: &str, name: &str, hint: &str) -> Diagn
         Message::new("check-import-label").text("reason", reason),
         Message::new("check-import-fix")
             .text("reason", reason)
-            .text("hint", hint),
+            .text("package", package),
     )
 }
 

@@ -1,10 +1,11 @@
 // Decision 0073, packages: its registered measure. The baseline p0 copies the
-// packages' files into the project by hand; p1 takes them from npm
-// (node_modules, a "peras" field in package.json), p2 from an index and
-// archives of Peras's own (peras.toml, peras.lock, `perasc add`), p3 from a
-// repository and a tag (the same files, git underneath). Every registry is
-// local (bound B-3): a server of this script for p1, a folder for p2, bare
-// repositories for p3. Run from the repository, perasc built for release:
+// packages' files into the project by hand; p1, chosen and landed, takes them
+// from npm (node_modules, a "peras" field in package.json), from a registry
+// this script serves on this machine alone (bound B-3). p2 (an index and
+// archives of Peras's own) and p3 (a repository and a tag), measured and not
+// chosen, are removed; their code and this script's parts for them are in git
+// at `fdbf7ae`, their figures in bench/packages/run-1 to run-3. Run from the
+// repository, perasc built for release:
 //   1. The bounds, before any time: each option builds the project of
 //      bench/packages/app into the bytes p0 gives (B-1), and its variant
 //      with two versions of `geometry` into the bytes p0 gives for it; the
@@ -51,6 +52,16 @@ const registry = join(bench, "registry");
 const perasc = join(root, "target", "release", "perasc");
 const args = process.argv.slice(2);
 const check = args.includes("--check");
+// An argument it does not know stops it before any work: `--help` once
+// started a whole measure (finding M067).
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === "--check") continue;
+  if ((args[i] === "--rounds" || args[i] === "--out") && i + 1 < args.length) {
+    i++;
+    continue;
+  }
+  throw new Error(`unknown argument ${String(args[i])}; usage: [--check] [--rounds N] [--out DIR]`);
+}
 const flag = (/** @type {string} */ name, /** @type {string} */ fallback) => {
   const at = args.indexOf(name);
   return at >= 0 ? (args[at + 1] ?? fallback) : fallback;
@@ -253,57 +264,6 @@ function p1settings(/** @type {string} */ dir) {
   writeFileSync(join(dir, "package.json"), '{\n  "name": "app",\n  "private": true\n}\n');
 }
 
-// p2's registry: each package published by `perasc publish`.
-const p2reg = join(work, "p2-registry");
-const env2 = { PERAS_PROTO_PACKAGES: "p2", PERAS_REGISTRY: p2reg };
-for (const p of packages.toSorted((a, b) => semver(a.version, b.version))) {
-  const src = join(work, "p2-src", p.dir);
-  mkdirSync(src, { recursive: true });
-  cpSync(join(registry, p.dir, "src"), join(src, "src"), { recursive: true });
-  cpSync(join(registry, p.dir, "peras.toml"), join(src, "peras.toml"));
-  run(src, [perasc, "publish"], { env: env2 });
-}
-
-// p3's repositories: one a package, a commit and a tag a version.
-const p3repos = join(work, "p3-repos");
-const env3 = { PERAS_PROTO_PACKAGES: "p3" };
-const git = [
-  "git",
-  "-c",
-  "user.name=bench",
-  "-c",
-  "user.email=bench@localhost",
-  "-c",
-  "init.defaultBranch=main",
-];
-/** A p3 manifest: each range `^x.y.z` becomes the repository's tag `vx.y.z`. */
-const toGit = (/** @type {string} */ toml) =>
-  toml.replace(
-    /^(\w+) = "\^([\d.]+)"$/gm,
-    (_, n, v) => `${String(n)} = "git+file://${join(p3repos, String(n))}.git#v${String(v)}"`,
-  );
-for (const name of new Set(packages.map((p) => p.name))) {
-  const src = join(work, "p3-src", name);
-  mkdirSync(src, { recursive: true });
-  run(src, [...git, "init", "-q"]);
-  for (const p of packages
-    .filter((q) => q.name === name)
-    .toSorted((a, b) => semver(a.version, b.version))) {
-    rmSync(join(src, "src"), { recursive: true, force: true });
-    cpSync(join(registry, p.dir, "src"), join(src, "src"), { recursive: true });
-    writeFileSync(
-      join(src, "peras.toml"),
-      toGit(readFileSync(join(registry, p.dir, "peras.toml"), "utf8")),
-    );
-    run(src, [...git, "add", "-A"]);
-    run(src, [...git, "commit", "-q", "-m", `${name} ${p.version}`]);
-    run(src, [...git, "tag", `v${p.version}`]);
-  }
-  run(work, [...git, "clone", "-q", "--bare", src, join(p3repos, `${name}.git`)]);
-}
-const repo = (/** @type {string} */ n, /** @type {string} */ v) =>
-  `file://${join(p3repos, n)}.git#v${v}`;
-
 /** What a user types in an empty folder for each option, then the build. */
 const setups = {
   /** @param {string} dir @param {boolean} two */
@@ -318,41 +278,13 @@ const setups = {
       two ? "scene@^1.0.0" : "scene",
     ]);
   },
-  /** @param {string} dir @param {boolean} two */
-  p2: (dir, two) => {
-    copyApp(dir);
-    run(dir, [perasc, "add", "geometry", "palette@1.0.0", two ? "scene@^1.0.0" : "scene"], {
-      env: env2,
-    });
-    return Promise.resolve();
-  },
-  /** @param {string} dir @param {boolean} two */
-  p3: (dir, two) => {
-    copyApp(dir);
-    run(
-      dir,
-      [
-        perasc,
-        "add",
-        repo("geometry", "2.0.0"),
-        repo("palette", "1.0.0"),
-        repo("scene", two ? "1.0.0" : "2.0.0"),
-      ],
-      {
-        env: env3,
-      },
-    );
-    return Promise.resolve();
-  },
 };
 /** @type {Record<string, Record<string, string>>} */
-const envs = { p0: {}, p1: { PERAS_PROTO_PACKAGES: "p1" }, p2: env2, p3: env3 };
+const envs = { p0: {}, p1: {} };
 /** What the user types, as written for each option's measure (criterion 4). */
 const typed = {
   p0: ["copy 5 files of 3 packages into vendor/", "edit the 5 imports that name them"],
   p1: ["pnpm add geometry palette@1.0.0 scene"],
-  p2: ["perasc add geometry palette@1.0.0 scene"],
-  p3: [`perasc add <geometry's repository>#v2.0.0 <palette's>#v1.0.0 <scene's>#v2.0.0`],
 };
 
 /** Builds `main.peras` in `dir` under the option, its module's bytes. */
@@ -369,8 +301,8 @@ p0((dirs.aa = join(work, "p0-aa")), false);
 p0((dirs.p0two = join(work, "p0-two")), true);
 const reference = build(dirs.p0, "p0");
 const referenceTwo = build(dirs.p0two, "p0");
-for (const option of ["p1", "p2", "p3"]) {
-  const setup = setups[/** @type {"p1" | "p2" | "p3"} */ (option)];
+for (const option of ["p1"]) {
+  const setup = setups.p1;
   await setup((dirs[option] = join(work, option)), false);
   await setup((dirs[`${option}two`] = join(work, `${option}-two`)), true);
   const same = Buffer.compare(build(dirs[option], option), reference) === 0;
@@ -390,10 +322,7 @@ for (const option of ["p1", "p2", "p3"]) {
 report.p0 = { faults: faults("p0", dirs.p0) };
 /** @type {{ faults: Record<string, string> }} */ (report.p0).faults.two =
   "builds once scene's copy imports geometry 1.0.0 from its own folder, by hand";
-for (const option of ["p1", "p2", "p3"]) {
-  const r = /** @type {{ faults: Record<string, string> }} */ (report[option]);
-  r.faults.hash = await hashFault(option);
-}
+/** @type {{ faults: Record<string, string> }} */ (report.p1).faults.hash = await hashFault();
 
 /**
  * The faults a build meets, each one's first lines: a package not installed,
@@ -434,82 +363,36 @@ function faults(option, dir) {
   return out;
 }
 
-/** Files of a package whose hash differs from the lock's: each option must refuse them. */
-async function hashFault(/** @type {string} */ option) {
-  const dir = join(work, `${option}-hash`);
-  if (option === "p1") {
-    await setups.p1(dir, false);
-    // The archive of palette changes in the registry, its metadata with it,
-    // as a registry that serves other files would: the lock still holds the
-    // first archive's integrity.
-    const tgz = join(p1reg, "palette-1.0.0.tgz");
-    const kept = readFileSync(tgz);
-    const src = join(work, "p1-src", "palette-1.0.0");
-    writeFileSync(
-      join(src, "src", "index.peras"),
-      `${readFileSync(join(src, "src", "index.peras"), "utf8")}\n// changed\n`,
-    );
-    run(src, ["pnpm", "pack", "--pack-destination", p1reg]);
-    packument();
-    rmSync(join(dir, "node_modules"), { recursive: true, force: true });
-    rmSync(join(dir, ".store"), { recursive: true, force: true });
-    const r = await runAsync(
-      dir,
-      ["pnpm", "install", "--frozen-lockfile", "--fetch-retries", "0"],
-      {
-        fail: true,
-      },
-    );
-    writeFileSync(tgz, kept);
-    cpSync(join(registry, "palette-1.0.0", "src", "index.peras"), join(src, "src", "index.peras"));
-    packument();
-    if (r.status === 0) throw new Error("p1: a changed archive installs");
-    return `${r.out}\n${r.err}`
-      .split("\n")
-      .filter((l) => /ERR|integrity|checksum/i.test(l))
-      .slice(0, 3)
-      .join("\n");
-  }
-  const env = option === "p2" ? env2 : env3;
-  await setups[/** @type {"p2" | "p3"} */ (option)](dir, false);
-  let restore = () => undefined;
-  if (option === "p2") {
-    // The registry serves other files under the same version, its index
-    // agreeing: only the lock can tell.
-    const index = join(p2reg, "index", "palette");
-    const archive = join(p2reg, "archives", "palette-1.0.0.tar");
-    const [keptIndex, keptArchive] = [readFileSync(index), readFileSync(archive)];
-    const src = join(work, "p2-src", "palette-1.0.0");
-    const tmp = join(work, "p2-fault");
-    mkdirSync(join(tmp, "index"), { recursive: true });
-    cpSync(join(src), join(tmp, "src-palette"), { recursive: true });
-    const file = join(tmp, "src-palette", "src", "index.peras");
-    writeFileSync(file, `${readFileSync(file, "utf8")}\n// changed\n`);
-    run(join(tmp, "src-palette"), [perasc, "publish"], { env: { ...env2, PERAS_REGISTRY: tmp } });
-    const line = readFileSync(join(tmp, "index", "palette"), "utf8");
-    writeFileSync(index, keptIndex.toString().replace(/\{[^\n]*"vers":"1\.0\.0"[^\n]*\}\n/, line));
-    cpSync(join(tmp, "archives", "palette-1.0.0.tar"), archive);
-    restore = () => {
-      writeFileSync(index, keptIndex);
-      writeFileSync(archive, keptArchive);
-    };
-  } else {
-    // The tag moves to other files, as a force push would move it.
-    const src = join(work, "p3-src", "palette");
-    run(src, [...git, "checkout", "-q", "v1.0.0"]);
-    writeFileSync(
-      join(src, "src", "index.peras"),
-      `${readFileSync(join(src, "src", "index.peras"), "utf8")}\n// changed\n`,
-    );
-    run(src, [...git, "commit", "-q", "-am", "changed"]);
-    run(src, [...git, "tag", "-f", "v1.0.0"]);
-    run(src, [...git, "push", "-q", "-f", join(p3repos, "palette.git"), "v1.0.0"]);
-  }
-  rmSync(join(dir, ".peras"), { recursive: true, force: true });
-  const r = run(dir, [perasc, "resolve"], { env, fail: true });
-  restore();
-  if (r.status === 0) throw new Error(`${option}: changed files resolve`);
-  return r.err.trim();
+/** Files of a package whose hash differs from the lock's: pnpm must refuse them. */
+async function hashFault() {
+  const dir = join(work, "p1-hash");
+  await setups.p1(dir, false);
+  // The archive of palette changes in the registry, its metadata with it,
+  // as a registry that serves other files would: the lock still holds the
+  // first archive's integrity.
+  const tgz = join(p1reg, "palette-1.0.0.tgz");
+  const kept = readFileSync(tgz);
+  const src = join(work, "p1-src", "palette-1.0.0");
+  writeFileSync(
+    join(src, "src", "index.peras"),
+    `${readFileSync(join(src, "src", "index.peras"), "utf8")}\n// changed\n`,
+  );
+  run(src, ["pnpm", "pack", "--pack-destination", p1reg]);
+  packument();
+  rmSync(join(dir, "node_modules"), { recursive: true, force: true });
+  rmSync(join(dir, ".store"), { recursive: true, force: true });
+  const r = await runAsync(dir, ["pnpm", "install", "--frozen-lockfile", "--fetch-retries", "0"], {
+    fail: true,
+  });
+  writeFileSync(tgz, kept);
+  cpSync(join(registry, "palette-1.0.0", "src", "index.peras"), join(src, "src", "index.peras"));
+  packument();
+  if (r.status === 0) throw new Error("p1: a changed archive installs");
+  return `${r.out}\n${r.err}`
+    .split("\n")
+    .filter((l) => /ERR|integrity|checksum/i.test(l))
+    .slice(0, 3)
+    .join("\n");
 }
 
 /** `build --json` lists the packages' files; `serve` finds `Vec2` in its package. */
@@ -571,7 +454,7 @@ function timed(option, dir) {
       }
     : { ms, cpu: Number.NaN, peak: Number.NaN };
 }
-const versions = ["p0", "aa", "p1", "p2", "p3"];
+const versions = ["p0", "aa", "p1"];
 const optionOf = (/** @type {string} */ v) => (v === "aa" ? "p0" : v);
 /** @type {Record<string, { ms: number[], cpu: number[], peak: number[] }>} */
 const raw = Object.fromEntries(versions.map((v) => [v, { ms: [], cpu: [], peak: [] }]));
@@ -592,27 +475,17 @@ if (cg) {
 // 3. Ready from an empty folder, and after a version changes (palette
 // 1.0.0 to 1.1.0).
 /** @type {Record<string, { ready: number[], bump: number[] }>} */
-const ready = {
-  p1: { ready: [], bump: [] },
-  p2: { ready: [], bump: [] },
-  p3: { ready: [], bump: [] },
-};
+const ready = { p1: { ready: [], bump: [] } };
 for (let round = 0; round < readyRounds; round++) {
-  for (const option of ["p1", "p2", "p3"]) {
+  for (const option of ["p1"]) {
     const dir = join(work, `${option}-ready`);
     rmSync(dir, { recursive: true, force: true });
     const t0 = performance.now();
-    await setups[/** @type {"p1" | "p2" | "p3"} */ (option)](dir, false);
+    await setups.p1(dir, false);
     build(dir, option);
     ready[option]?.ready.push(performance.now() - t0);
     const t1 = performance.now();
-    if (option === "p1") {
-      await runAsync(dir, ["pnpm", "add", "palette@1.1.0"]);
-    } else if (option === "p2") {
-      run(dir, [perasc, "add", "palette@1.1.0"], { env: env2 });
-    } else {
-      run(dir, [perasc, "add", repo("palette", "1.1.0")], { env: env3 });
-    }
+    await runAsync(dir, ["pnpm", "add", "palette@1.1.0"]);
     build(dir, option);
     ready[option]?.bump.push(performance.now() - t1);
   }
@@ -630,8 +503,6 @@ function bytes(path) {
 const disk = {
   p0: bytes(join(dirs.p0, "vendor")),
   p1: bytes(join(dirs.p1 ?? "", "node_modules")) + bytes(join(dirs.p1 ?? "", ".store")),
-  p2: bytes(join(dirs.p2 ?? "", ".peras")),
-  p3: bytes(join(dirs.p3 ?? "", ".peras")),
 };
 const written = {
   p0: ["the 5 files copied", "5 imports edited"],
@@ -639,16 +510,6 @@ const written = {
     "package.json, written by pnpm",
     "pnpm-lock.yaml, written by pnpm",
     'a package\'s package.json: "peras"',
-  ],
-  p2: [
-    "peras.toml, written by perasc add",
-    "peras.lock, written by perasc",
-    "a package's peras.toml: [exports]",
-  ],
-  p3: [
-    "peras.toml, written by perasc add",
-    "peras.lock, written by perasc",
-    "a package's peras.toml: [exports], a tag a version",
   ],
 };
 
@@ -661,7 +522,7 @@ const times = versions.map((v) => ({
   cpuRatio: cg ? bootstrapMedian(ratios(raw[v]?.cpu ?? [], raw.p0?.cpu ?? [])) : null,
   peak: median(raw[v]?.peak ?? []),
 }));
-const machine = `${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores; Node ${process.version}; pnpm ${run(root, ["pnpm", "--version"]).out.trim()}; ${run(root, ["git", "--version"]).out.trim()}`;
+const machine = `${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores; Node ${process.version}; pnpm ${run(root, ["pnpm", "--version"]).out.trim()}`;
 const commit = run(root, ["git", "rev-parse", "--short", "HEAD"]).out.trim();
 
 const lines = [
@@ -687,14 +548,14 @@ const lines = [
   "| Option | From an empty folder, ms | After palette 1.0.0 → 1.1.0, ms | On disk, bytes |",
   "| ------ | -----------------------: | ------------------------------: | -------------: |",
   `| p0 | by hand: ${typed.p0.join(", ")} | by hand | ${String(disk.p0)} |`,
-  ...["p1", "p2", "p3"].map(
+  ...["p1"].map(
     (o) =>
       `| ${o} | ${median(ready[o]?.ready ?? []).toFixed(0)} | ${median(ready[o]?.bump ?? []).toFixed(0)} | ${String(disk[/** @type {"p1"} */ (o)])} |`,
   ),
   "",
   "## What the user writes and reads",
   "",
-  ...["p0", "p1", "p2", "p3"].flatMap((o) => {
+  ...["p0", "p1"].flatMap((o) => {
     const r = /** @type {{ faults: Record<string, string>, tools?: unknown }} */ (report[o]);
     return [
       `### ${o}`,

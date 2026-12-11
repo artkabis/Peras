@@ -1,9 +1,0 @@
-[package]
-name = "scene"
-version = "2.0.0"
-
-[dependencies]
-geometry = "^2.0.0"
-
-[exports]
-"." = "src/index.peras"
