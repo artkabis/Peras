@@ -181,7 +181,8 @@ fn compile(source: &str) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
     if !analysis.diagnostics.is_empty() {
         return (analysis.diagnostics, Vec::new());
     }
-    match perasc_ir::lower(&parsed.ast, &analysis) {
+    // Overflow checked, as `perasc build` lowers by default (finding F333).
+    match perasc_ir::lower_with(&parsed.ast, &analysis, true) {
         Ok(module) => {
             assert_eq!(perasc_ir::verify(&module), Ok(()), "{module}");
             (Vec::new(), Vec::new())

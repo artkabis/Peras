@@ -144,7 +144,11 @@ impl<'a> Verifier<'a> {
             // A map's string key or a buffer of its values, lent.
             Some((
                 ExprKind::Buf(
-                    BufOp::Runtime(f @ (crate::RuntimeFn::MapKeyS | crate::RuntimeFn::MapValueH)),
+                    BufOp::Runtime(
+                        f @ (crate::RuntimeFn::MapKeyS
+                        | crate::RuntimeFn::MapValueH
+                        | crate::RuntimeFn::MapValueOrH),
+                    ),
                     args,
                 ),
                 Ty::Borrowed,

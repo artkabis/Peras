@@ -1,0 +1,142 @@
+{
+  "name": "vscode-peras",
+  "displayName": "Peras",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Peras in VS Code: highlighting, errors as you type and their explanation, hover, definition, references, symbols, completion, formatting, the module's size and SIMD on save, the project's commands (decision 0061).",
+  "license": "MIT OR Apache-2.0",
+  "publisher": "peras",
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "engines": {
+    "vscode": "^1.146.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "scripts": {
+    "build": "vite build && node pack.mjs"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "peras",
+        "aliases": [
+          "Peras"
+        ],
+        "extensions": [
+          ".peras"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "apeiron",
+        "aliases": [
+          "Apeiron"
+        ],
+        "extensions": [
+          ".apeiron"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "peras",
+        "scopeName": "source.peras",
+        "path": "./dist/peras.tmLanguage.json"
+      },
+      {
+        "language": "apeiron",
+        "scopeName": "source.peras",
+        "path": "./dist/peras.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Peras",
+      "properties": {
+        "peras.perasc": {
+          "type": "string",
+          "default": "perasc",
+          "description": "The perasc the extension runs."
+        },
+        "peras.backend": {
+          "type": "string",
+          "enum": [
+            "serve",
+            "lsp",
+            "none"
+          ],
+          "default": "serve",
+          "description": "How the extension asks Peras: serve (`perasc serve`), lsp (the language server perasc-lsp), none (highlighting alone)."
+        },
+        "peras.lsp": {
+          "type": "string",
+          "default": "perasc-lsp",
+          "description": "The perasc-lsp the extension runs when peras.backend is lsp."
+        },
+        "peras.delay": {
+          "type": "number",
+          "default": 100,
+          "description": "Milliseconds after the last keystroke before the errors are asked again."
+        },
+        "peras.optimize": {
+          "type": "boolean",
+          "default": true,
+          "description": "On save, build the file and show its module's size and the functions that use SIMD."
+        },
+        "peras.showWelcome": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the welcome and help page the first time the extension starts."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "peras.welcome",
+        "title": "Peras: Welcome and Help"
+      },
+      {
+        "command": "peras.explain",
+        "title": "Peras: Explain an Error"
+      },
+      {
+        "command": "peras.build",
+        "title": "Peras: Build This File"
+      },
+      {
+        "command": "peras.test",
+        "title": "Peras: Run the Tests"
+      },
+      {
+        "command": "peras.create",
+        "title": "Peras: Create a Project"
+      },
+      {
+        "command": "peras.restart",
+        "title": "Peras: Restart"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@types/vscode": "1.146.0",
+    "vite": "^8.3.5"
+  },
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#04070d",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/artkabis/Peras",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/artkabis/Peras",
+    "directory": "packages/vscode-peras"
+  }
+}

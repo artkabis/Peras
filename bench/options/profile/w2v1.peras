@@ -1,0 +1,25 @@
+// W2 with a literal in place of the template: the row still holds a string,
+// copied from the literal, with no number written into text.
+struct Row {
+  name: String;
+  qty: i32;
+}
+
+fn parse(i: i32): Option<Row> {
+  if (i % 10 == -1) {
+    return None;
+  }
+  return Some(Row("r42", i % 7));
+}
+
+export fn w(n: i32): i32 {
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const r = parse(i);
+    if (r.isNone()) {
+      continue;
+    }
+    total = (total + r.qty + r.name.length) % 1000003;
+  }
+  return total;
+}

@@ -86,6 +86,10 @@ async function drawDiagrams(): Promise<void> {
 void drawDiagrams();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => void drawDiagrams());
 
+// The playground (decision 0072): its script, and the compiler it fetches,
+// are loaded only by the page that holds it.
+if (document.getElementById("peras-try")) void import("./try/playground.ts");
+
 // Menu, on small screens.
 document.querySelector(".menu")?.addEventListener("click", () => {
   document.body.classList.toggle("menu-open");

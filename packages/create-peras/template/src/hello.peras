@@ -1,0 +1,9 @@
+// A function compiled to WebAssembly, imported by src/main.ts. Its `test`
+// blocks run with `pnpm test` and are left out of the module that ships.
+export fn square(n: i32): i32 {
+  return n * n;
+}
+
+test "a square" {
+  expect(square(12)).toBe(144);
+}

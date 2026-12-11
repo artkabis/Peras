@@ -54,6 +54,9 @@ export default defineConfig(
       "bench/browser/parallel.d.ts",
       // AssemblyScript: TypeScript's syntax, its own types (usize, changetype), checked by asc.
       "bench/browser/assemblyscript/**",
+      // create-peras's template imports packages it is not installed beside here:
+      // linted and type-checked in the project it makes (scripts/bench-create.mjs).
+      "packages/create-peras/template/**",
       // Prototypes run once to decide, then kept so the measure can be run again.
       "bench/prototypes/**",
     ],

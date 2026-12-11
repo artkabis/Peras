@@ -1,0 +1,25 @@
+// W2 of decision 0028, every line good, in today's narrowed form: the reference
+// of the profile (finding F220). A row holds a string made by a template.
+struct Row {
+  name: String;
+  qty: i32;
+}
+
+fn parse(i: i32): Option<Row> {
+  if (i % 10 == -1) {
+    return None;
+  }
+  return Some(Row(`r${i % 100}`, i % 7));
+}
+
+export fn w(n: i32): i32 {
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const r = parse(i);
+    if (r.isNone()) {
+      continue;
+    }
+    total = (total + r.qty + r.name.length) % 1000003;
+  }
+  return total;
+}

@@ -1,0 +1,107 @@
+// Decision 0069's prototypes l1a and l2a: each `lent_` function's value
+// read from a map is lent under the option that reaches it, each `copied_`
+// function's copied, its map or fallback changed or moved while the value
+// could still be read. Every function gives the same under each option.
+struct Product {
+  name: String;
+  price: i32;
+}
+
+fn names(): Map<i32, String> {
+  let m: Map<i32, String> = Map.new();
+  for (let k = 0; k < 5; k++) {
+    m.set(k, `name number ${k}`);
+  }
+  return m;
+}
+
+fn size(m: sink Map<i32, String>): i32 {
+  return m.size;
+}
+
+export fn lent_const(n: i32): i32 {
+  let m = names();
+  const v = m.get(n).unwrapOr("none");
+  return v.length;
+}
+
+export fn lent_expr(n: i32): i32 {
+  let m = names();
+  return m.get(n).unwrapOr("none").length * 2;
+}
+
+export fn lent_name(n: i32): i32 {
+  let m = names();
+  const d = "the fallback";
+  const v = m.get(n).unwrapOr(d);
+  return v.length + d.length;
+}
+
+export fn lent_struct(n: i32): i32 {
+  let m: Map<i32, Product> = Map.new();
+  for (let k = 0; k < 5; k++) {
+    m.set(k, Product(`product ${k}`, k * 3));
+  }
+  const p = m.get(n).unwrapOr(Product("none", 100));
+  return p.price + p.name.length;
+}
+
+export fn lent_loop(n: i32): i32 {
+  let m: Map<i32, String> = Map.new();
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    m.set(i, `value ${i}`);
+    const v = m.get(i - 1).unwrapOr("first");
+    total = total + v.length;
+  }
+  return total;
+}
+
+export fn copied_set(n: i32): i32 {
+  let m = names();
+  const v = m.get(n).unwrapOr("none");
+  m.set(n, "a much longer value than before");
+  return v.length;
+}
+
+export fn copied_delete(n: i32): i32 {
+  let m = names();
+  const v = m.get(n).unwrapOr("none");
+  m.delete(n);
+  return v.length + m.size;
+}
+
+export fn copied_clear(n: i32): i32 {
+  let m = names();
+  const v = m.get(n).unwrapOr("none");
+  m.clear();
+  return v.length + m.size;
+}
+
+export fn copied_sink(n: i32): i32 {
+  let m = names();
+  const v = m.get(n).unwrapOr("none");
+  const s = size(m);
+  return v.length + s;
+}
+
+export fn copied_reassigned(n: i32): i32 {
+  let m = names();
+  const v = m.get(n).unwrapOr("none");
+  m = Map.new();
+  return v.length + m.size;
+}
+
+export fn copied_fallback_changed(n: i32): i32 {
+  let m = names();
+  let d = "dflt";
+  const v = m.get(n).unwrapOr(d);
+  d += " and more";
+  return v.length + d.length;
+}
+
+export fn copied_template(n: i32): i32 {
+  let m = names();
+  const v = m.get(n).unwrapOr(`none ${n}`);
+  return v.length;
+}

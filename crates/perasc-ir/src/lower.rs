@@ -1529,7 +1529,10 @@ impl Lowering<'_> {
         if self.part_local(state, local, out) {
             return;
         }
-        if let Some(values) = self.lent_shared(state, local) {
+        if let Some(values) = self
+            .lent_map_local(state, local)
+            .or_else(|| self.lent_shared(state, local))
+        {
             state.flush(out);
             if let Some(scope) = state.scopes.last_mut() {
                 scope.insert(local.name.symbol, Binding::Lent(values));

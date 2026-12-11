@@ -481,19 +481,6 @@ pub fn proto_par() -> String {
     }
 }
 
-/// Decision 0064's prototype: which calls to small leaf functions are
-/// inlined. `n0`, none, today's; `n1`, the calls inside a loop, the callee at
-/// most 40 nodes; `n2`, every call, at most 40 nodes; `n3`, every call to the
-/// leaves that leave the module no larger. Read from `PERAS_PROTO_INLINE`,
-/// for the measure only.
-#[must_use]
-pub fn proto_inline() -> String {
-    std::env::var("PERAS_PROTO_INLINE")
-        .ok()
-        .filter(|v| matches!(v.as_str(), "n1" | "n2" | "n3"))
-        .unwrap_or_else(|| "n0".to_owned())
-}
-
 /// The option of decisions 0028 and 0030 a build follows for one of their
 /// questions: the one chosen, 1b for `PERAS_PROTO_MOVE`, 2e for
 /// `PERAS_PROTO_TAKE`, 3b for `PERAS_PROTO_FALLBACK`, b for

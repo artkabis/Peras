@@ -1,0 +1,21 @@
+// Decision 0069's floor of W3l and W3le, written by hand as a user can today:
+// an index from the key to a position in an array, the element read where it is.
+export fn w(n: i32): i32 {
+  let index: Map<i32, i32> = Map.new();
+  let labels: Array<String> = [];
+  for (let k = 0; k < 900; k++) {
+    index.set(k, labels.length);
+    labels.push(`name${k}`);
+  }
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const id = ((i % 1000) * 7919) % 1000;
+    const at = index.get(id).unwrapOr(-1);
+    if (at >= 0) {
+      total = (total + labels[at].length) % 1000003;
+    } else {
+      total = (total + "unknown".length) % 1000003;
+    }
+  }
+  return total;
+}

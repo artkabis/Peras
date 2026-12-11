@@ -627,3 +627,73 @@ dialog.search input {
     font-size: 1.8rem;
   }
 }
+
+/* The playground (decision 0072) */
+#peras-try {
+  margin: 1.25rem 0;
+}
+
+#peras-try .try-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+#peras-try select,
+#peras-try button {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+  color: var(--fg);
+  font: inherit;
+}
+
+#peras-try button {
+  border-color: var(--accent);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+#peras-try button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#peras-try textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 16rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  color: var(--fg);
+  font: 0.88rem/1.6 var(--mono);
+  tab-size: 2;
+  resize: vertical;
+}
+
+#peras-try .try-status {
+  margin: 0.5rem 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+#peras-try pre {
+  margin: 0.5rem 0;
+  padding: 0.75rem 1.1rem;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  font: 0.85rem/1.5 var(--mono);
+  white-space: pre-wrap;
+}
+
+#peras-try pre:empty {
+  display: none;
+}
+
+#peras-try .try-report {
+  color: var(--error);
+}

@@ -36,6 +36,10 @@ jobs:
       - name: Install the pinned toolchain from rust-toolchain.toml
         run: rustup toolchain install
       - run: cargo build --release --locked -p perasc
+      # The compiler of the page "Try Peras" (decision 0072), served at
+      # /try/perasc.wasm: perasc itself, for WASI.
+      - run: cargo build --release --locked --target wasm32-wasip1 -p perasc
+      - run: mkdir -p website/dist/try && cp target/wasm32-wasip1/release/perasc.wasm website/dist/try/
       - run: pnpm --filter peras-example-garden build --outDir ../../website/dist/playground
       # The stream of sensors, the same way, at /stream/.
       - run: pnpm --filter peras-example-stream build --outDir ../../website/dist/stream

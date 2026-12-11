@@ -105,9 +105,10 @@ Ce que la spécification appelle la rastérisation ([spécification](../spec.md#
 - Une extension d’éditeur et un serveur de langage : erreurs à la frappe, complétion, survol, aller à la définition, renommage. Partie du langage depuis la [décision 0060](../decisions/0060-a-permissive-licence.md) : les requêtes dont ils ont besoin sont publiées, `perasc serve` ([décision 0042](../decisions/0042-queries.md)) ; une extension VS Code ouverte doit être construite ici, son protocole enregistré dans la [décision 0061](../decisions/0061-an-open-editor-extension.md). Une première version, privée, est décrite dans [éditeurs](../guide/editors.md) ; un champ sera renommé quand `perasc serve` résoudra ses lectures (F313).
 - Un formateur, pour que tous les fichiers Peras se ressemblent : fait, `perasc fmt` à une largeur de 100 ([décision 0041](../decisions/0041-formatter.md)).
 - Un lanceur de tests : des tests écrits en Peras, lancés par Vitest : fait, des blocs `test` et `expect(a).toBe(b)` ([décision 0040](../decisions/0040-tests.md)).
-- `create-peras`, pour démarrer un projet en une commande.
-- Un bac à sable dans cette documentation : le compilateur lui-même compilé en WebAssembly, qui tourne dans la page.
-- Les outils qui étudient une application restent propriétaires ([décision 0060](../decisions/0060-a-permissive-licence.md)) : un analyseur de fuites mémoire, construit sur ce que Peras publie. Les contrôles de fuites de l’allocateur de débogage restent dans le langage.
+- `create-peras`, pour démarrer un projet en une commande : fait, `node packages/create-peras/index.mjs <dossier>` (`pnpm create peras` une fois publié), un projet Vite, Peras et Vitest qui se construit, se teste et passe son audit ([décision 0071](../decisions/0071-create-peras.md)) ; `--from` lie les paquets et le `perasc` de ce dépôt jusqu’à leur publication.
+- Un bac à sable dans cette documentation : fait, la page [Essayer Peras](../try.md) : `perasc` lui-même, construit pour WASI, tourne dans un worker de la page et donne le module de `perasc build` octet pour octet, ses diagnostics pendant la frappe ([décision 0072](../decisions/0072-playground.md)) ; modules possédés seulement, les modules gérés ensuite.
+
+Hors de cette liste, par le choix du propriétaire le 2026-12-11, puisque rien n’en est construit dans ce dépôt : les outils qui étudient une application restent propriétaires ([décision 0060](../decisions/0060-a-permissive-licence.md)) : un analyseur de fuites mémoire, construit sur ce que Peras publie. Les contrôles de fuites de l’allocateur de débogage restent dans le langage.
 
 ## Avant d’utiliser Peras en production
 

@@ -1,0 +1,26 @@
+// Decision 0069's floor of W5, written by hand: an index from the id to a
+// position in an array of products, the fields read where they are.
+struct Product {
+  name: String;
+  price: i32;
+}
+
+export fn w(n: i32): i32 {
+  let index: Map<i32, i32> = Map.new();
+  let products: Array<Product> = [];
+  for (let k = 0; k < 500; k++) {
+    index.set(k, products.length);
+    products.push(Product(`product ${k}`, k % 97));
+  }
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const id = (i * 7919) % 550;
+    const at = index.get(id).unwrapOr(-1);
+    if (at >= 0) {
+      total = (total + products[at].price + products[at].name.length) % 1000003;
+    } else {
+      total = (total + 4) % 1000003;
+    }
+  }
+  return total;
+}

@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0061-an-open-editor-extension.md](../../fr/decisions/0061-an-open-editor-extension.md)._
 
-_Status: protocol registered on 2026-12-02, nothing built or measured. Ordered by [decision 0060](0060-a-permissive-licence.md), point 4._
+_Status: protocol registered on 2026-12-02; prototypes A, B and C built on 2026-12-11 (`packages/vscode-peras`, `crates/perasc-lsp`, `scripts/bench-vscode.mjs`), not yet measured. Ordered by [decision 0060](0060-a-permissive-licence.md), point 4._
 
 ## What is asked
 

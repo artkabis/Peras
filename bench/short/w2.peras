@@ -1,0 +1,26 @@
+// Decision 0070's W2: decision 0028's W2, every line good, as profiled for
+// finding F220 (bench/options/profile/w2v0.peras); a row holds a short string
+// made by a template, one block of the heap a row today.
+struct Row {
+  name: String;
+  qty: i32;
+}
+
+fn parse(i: i32): Option<Row> {
+  if (i % 10 == -1) {
+    return None;
+  }
+  return Some(Row(`r${i % 100}`, i % 7));
+}
+
+export fn w(n: i32): i32 {
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const r = parse(i);
+    if (r.isNone()) {
+      continue;
+    }
+    total = (total + r.qty + r.name.length) % 1000003;
+  }
+  return total;
+}

@@ -112,7 +112,9 @@ fn not_compiled_yet(graph: &Graph) -> Vec<perasc_diag::Diagnostic> {
         })
         .collect();
     let root = graph.units.len().saturating_sub(1);
-    match perasc_ir::lower_units(&units, false) {
+    // Lowered as the default `perasc build` lowers, overflow checked: a
+    // refusal that only the checks cause is reported too (finding F333).
+    match perasc_ir::lower_units(&units, DirectOptions::default().overflow_checks) {
         Ok(_) => Vec::new(),
         Err(failed) => failed
             .into_iter()
@@ -591,7 +593,6 @@ pub fn build_direct(
 ) -> Result<DirectOutput, ToolError> {
     let mut module = compile_ir_with(source, options.overflow_checks)?;
     if options.optimize {
-        inline_leaves_sized(&mut module, wasm_file, options, localizer);
         perasc_ir::optimize(&mut module);
         perasc_ir::verify(&module).map_err(ToolError::Internal)?;
     }
@@ -613,7 +614,6 @@ pub fn build_direct_file(
 ) -> Result<(DirectOutput, Vec<std::path::PathBuf>), ToolError> {
     let (mut module, inputs) = compile_graph_ir(path, source, options.overflow_checks)?;
     if options.optimize {
-        inline_leaves_sized(&mut module, wasm_file, options, localizer);
         perasc_ir::optimize(&mut module);
         perasc_ir::verify(&module).map_err(ToolError::Internal)?;
     }
@@ -621,24 +621,6 @@ pub fn build_direct_file(
         emit_direct_for(&module, wasm_file, options, localizer),
         inputs,
     ))
-}
-
-/// Decision 0064's `n3`: the leaves kept are those that leave the module
-/// this build writes no larger, measured by building it.
-fn inline_leaves_sized(
-    module: &mut perasc_ir::Module,
-    wasm_file: &str,
-    options: DirectOptions,
-    localizer: &Localizer,
-) {
-    let size = |m: &perasc_ir::Module| {
-        let mut m = m.clone();
-        perasc_ir::optimize(&mut m);
-        emit_direct_for(&m, wasm_file, options, localizer)
-            .wasm
-            .len()
-    };
-    perasc_ir::inline_leaves_sized(module, &size);
 }
 
 pub use perasc_runtime::Allocator;

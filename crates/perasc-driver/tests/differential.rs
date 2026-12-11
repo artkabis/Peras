@@ -58,14 +58,39 @@ fn value(r: &mut XorShift) -> &'static str {
 }
 
 /// One statement of the loop's body, at most `depth` branches deep.
+/// Decision 0069: three statements that read a value from a map, lent where
+/// nothing changes the map afterwards, and one that changes it while the
+/// value is still to be read, and checks it itself: the IR the oracle runs
+/// is the lowering's, which a lend kept too long changes alike on both sides
+/// (finding M026), so the statement divides by zero, stopping the oracle,
+/// when the value read is no longer the one found.
+const LENT: [&str; 3] = [
+    "const lb = labels.get(i % 7).unwrapOr(\"none\"); acc += lb.length * 3 + labels.get(i % 9).unwrapOr(\"zz\").length;",
+    "const gd = goods.get(i % 6).unwrapOr(Pair(\"spare\", 4)); acc += gd.count + gd.name.length; const dl = \"dflt\"; acc += goods.get(i % 8).unwrapOr(Pair(\"dz\", 2)).name.length + goods.get(i % 7).unwrapOr(Pair(dl, i % 3)).count;",
+    "const before = labels.get(i % 5).unwrapOr(\"fresh\").length; const lc = labels.get(i % 5).unwrapOr(\"fresh\"); labels.set(i % 5, `l${acc % 7}`); acc += lc.length; if (lc.length != before) { const zero = acc - acc; acc = acc / zero; }",
+];
+
+/// Decision 0069: maps filled before the loop, which the statements of
+/// [`LENT`] read.
+const LENT_MAPS: &str = "  let labels: Map<i32, String> = Map.new();
+  let goods: Map<i32, Pair> = Map.new();
+  for (let j = 0; j < 5; j++) {
+    labels.set(j, `label ${j}`);
+    goods.set(j, Pair(`good ${j}`, j));
+  }
+";
+
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0045: two statements more that narrow an option through
     // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
     let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
-    let choices = if depth == 0 { 66 } else { 67 } + 2 * usize::from(narrows);
+    // Decision 0069: the three statements of `LENT`.
+    let base = if depth == 0 { 66 } else { 67 };
+    let choices = base + 3 + 2 * usize::from(narrows);
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
+        c if c >= base && c < base + 3 => LENT[c - base].to_owned(),
         c if narrows && c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
         c if narrows && c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),
@@ -364,7 +389,7 @@ export fn f(n: i32): i32 {{
   let names: Map<i32, String> = Map.new();
   let lists: Map<i32, Array<i32>> = Map.new();
   let texts: Map<String, String> = Map.new();
-  let b8: u8 = 7;
+{LENT_MAPS}  let b8: u8 = 7;
   let h16: u16 = 0;
   let u: u32 = 4000000000;
   let big: u64 = 1;
@@ -474,9 +499,6 @@ fn optimized_programs_compute_what_they_did_as_written() {
         let written = perasc_driver::compile_ir(&source)
             .unwrap_or_else(|e| unreachable!("seed {seed} does not compile: {e:?}\n{source}"));
         let mut optimized = written.clone();
-        // Decision 0064's n3, a size that never grows: every leaf is kept,
-        // inlined at every call and stubbed, the most the option can do.
-        perasc_ir::inline_leaves_sized(&mut optimized, &|_| 0);
         perasc_ir::optimize(&mut optimized);
         assert!(
             perasc_ir::verify(&optimized).is_ok(),

@@ -50,8 +50,13 @@ impl Lowering<'_> {
         let (counter, mark) = state.turn.map_or((None, 0), |(c, m)| (Some(c), m));
         // Taken at the counter, of a size the turn does not compute.
         let at_counter = matches!(self.ast.expr(at).kind, AstExpr::Name(s) if Some(s) == counter);
+        // The temporaries the size's own computation makes, as the overflow
+        // check of `rows * width` does in a debug build, are its own: the
+        // size is fixed if what computes them reads only the outer function
+        // (finding F333).
+        let (first, from) = (state.locals.len(), state.pre.len());
         let size = self.expr(state, size);
-        let fixed = reads_before(&size, mark);
+        let fixed = reads_before(&state.pre[from..], &size, mark, first);
         let len = state.temp(Ty::I32);
         state.pre.push(Stmt::Set(len, size));
         let at = self.expr(state, at);
@@ -110,13 +115,16 @@ fn local_i32(local: LocalId) -> Expr {
     }
 }
 
-/// Whether an expression reads only locals declared before `mark`: the
-/// outer function's, which no turn changes.
-fn reads_before(e: &Expr, mark: usize) -> bool {
+/// Whether an expression, and the statements that compute it, read only
+/// locals declared before `mark`, the outer function's, which no turn
+/// changes, or from `own` on, the temporaries of that computation.
+fn reads_before(pre: &[Stmt], e: &Expr, mark: usize, own: usize) -> bool {
+    let mut stmts = pre.to_vec();
+    stmts.push(Stmt::Expr(e.clone()));
     let mut only = true;
-    crate::each_expr(&[Stmt::Expr(e.clone())], &mut |x| {
+    crate::each_expr(&stmts, &mut |x| {
         if let ExprKind::Local(l) | ExprKind::Borrow(l) = x.kind
-            && usize::try_from(l.0).is_ok_and(|i| i >= mark)
+            && usize::try_from(l.0).is_ok_and(|i| i >= mark && i < own)
         {
             only = false;
         }

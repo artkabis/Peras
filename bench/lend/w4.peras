@@ -1,0 +1,25 @@
+// Decision 0069's W4, labels: a map of 200 keys to their labels, as a page's
+// translations are kept, and lines of text appended label by label; one key
+// in twenty has no label and falls back to the key itself.
+export fn w(n: i32): i32 {
+  let labels: Map<String, String> = Map.new();
+  let keys: Array<String> = [];
+  for (let k = 0; k < 210; k++) {
+    keys.push(`key.${k}`);
+    if (k < 200) {
+      labels.set(`key.${k}`, `Label number ${k}`);
+    }
+  }
+  let total = 0;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const a = (i * 37) % 210;
+    out += labels.get(keys[a]).unwrapOr(keys[a].copy());
+    out += " ";
+    if (i % 100 == 99) {
+      total = (total + out.length) % 1000003;
+      out = "";
+    }
+  }
+  return (total + out.length) % 1000003;
+}

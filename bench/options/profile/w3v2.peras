@@ -1,0 +1,14 @@
+// W3 with no string in the loop: the map's lookup alone.
+export fn w(n: i32): i32 {
+  let names: Map<i32, i32> = Map.new();
+  for (let k = 0; k < 900; k++) {
+    names.set(k, `name${k}`.length);
+  }
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const id = ((i % 1000) * 7919) % 1000;
+    const label = names.get(id).unwrapOr(11);
+    total = (total + label) % 1000003;
+  }
+  return total;
+}

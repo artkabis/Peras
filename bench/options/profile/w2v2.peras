@@ -1,0 +1,24 @@
+// W2 with no string in the row: its length computed, the same result.
+struct Row {
+  len: i32;
+  qty: i32;
+}
+
+fn parse(i: i32): Option<Row> {
+  if (i % 10 == -1) {
+    return None;
+  }
+  return Some(Row(2 + ((i % 100) + 90) / 100, i % 7));
+}
+
+export fn w(n: i32): i32 {
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const r = parse(i);
+    if (r.isNone()) {
+      continue;
+    }
+    total = (total + r.qty + r.len) % 1000003;
+  }
+  return total;
+}

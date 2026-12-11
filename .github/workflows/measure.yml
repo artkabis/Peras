@@ -5,8 +5,8 @@
 # rounds included (decision 0054, C1), as an artifact; the results are
 # committed with the decision that reads them. The machine is named in the
 # results (G4); its ratios are never mixed with another machine's (M016, M048).
-# The defaults are the measure under way (decision 0064's A/A), so that it
-# starts in one click; the next measure changes them in its own commit.
+# No measure is under way: a measure sets its script, arguments and folder
+# as defaults in its own commit, so that it starts in one click.
 # Actions are pinned to a full commit SHA; Renovate updates SHA and version comment together.
 name: Measure
 
@@ -16,17 +16,14 @@ on:
       script:
         description: "A benchmark script of scripts/"
         required: true
-        default: scripts/bench-inline.mjs
         type: string
       args:
         description: "Its arguments"
         required: false
-        default: "--aa --only garden,pond"
         type: string
       results:
         description: "The folder the script writes, uploaded"
         required: true
-        default: bench/inline/bounded
         type: string
       chromium:
         description: "Install Chromium first, for a script that measures in a browser"
