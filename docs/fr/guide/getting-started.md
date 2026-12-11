@@ -69,6 +69,20 @@ En développement, le module est recompilé à chaque enregistrement, et une err
 
 L’exemple `examples/fib` du dépôt est une application complète : `pnpm --filter peras-example-fib dev`.
 
+## Un nouveau projet en une commande
+
+`create-peras` écrit un projet Vite, Peras et Vitest : une fonction dans `src/hello.peras` avec son bloc `test`, importée par `src/main.ts` ([décision 0071](../decisions/0071-create-peras.md)). Jusqu’à la publication des paquets, `--from` les prend, ainsi que `perasc`, dans votre copie du dépôt :
+
+```sh
+node Peras/packages/create-peras/index.mjs mon-app --from Peras
+cd mon-app
+pnpm install
+pnpm test     # les blocs test de src/*.peras
+pnpm dev      # la page, reconstruite à chaque enregistrement
+```
+
+Le projet porte la règle du dépôt : rien n’est installé qui ait été publié il y a moins de 24 heures.
+
 ## Quand quelque chose ne va pas
 
 ```peras error E0203

@@ -1,6 +1,7 @@
-// Decision 0071, `create-peras`: its registered measure. Each option, c1 (a
-// template folder copied, packages/create-peras/index.mjs) and c2 (the files
-// written from the script's texts, c2.mjs), writes a project into target/:
+// Decision 0071, `create-peras`: its registered measure. c1, the template
+// folder copied (packages/create-peras/index.mjs), chosen and landed; c2, the
+// files written from the script's texts, measured and removed (in git at
+// `90629fa`, its figures in the decision). It writes a project into target/:
 //   1. The spec's criterion, before any time: `pnpm install --prefer-offline`,
 //      `pnpm test` (the `test` block of src/hello.peras), `pnpm build`,
 //      `tsc --noEmit` and `pnpm audit`, then the page built opened in Chromium,
@@ -37,10 +38,7 @@ rmSync(work, { recursive: true, force: true });
 
 /** @typedef {(folder: string, options?: { from?: string }) => string[]} Create */
 /** Each option: its name, its script, the files of its package. @type {[string, string, string[]][]} */
-const options = [
-  ["c1", "index.mjs", ["index.mjs", "template"]],
-  ["c2", "c2.mjs", ["c2.mjs"]],
-];
+const options = [["c1", "index.mjs", ["index.mjs", "template"]]];
 /** @type {Record<string, Create>} */
 const creates = {};
 for (const [name, script] of options) {

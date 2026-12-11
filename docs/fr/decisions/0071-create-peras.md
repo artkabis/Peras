@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0071-create-peras.md](../../en/decisions/0071-create-peras.md)._
 
-_Statut : protocole enregistré le 2026-12-11, avant tout prototype et toute mesure, comme la règle du projet le demande. C’est l’élément `create-peras` de la phase 7 de la [feuille de route](../reference/roadmap.md), lancé par le propriétaire le 2026-12-11 (« Finissons la phase 7 »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
+_Statut : protocole enregistré le 2026-12-11, avant tout prototype et toute mesure, comme la règle du projet le demande ; c1 et c2 construites et mesurées le même jour à `90629fa`, toutes deux passent chaque critère ; **c1 choisie par la règle enregistrée et entrée** le même jour, c2 retirée (dans git à `90629fa`). C’est l’élément `create-peras` de la phase 7 de la [feuille de route](../reference/roadmap.md), lancé par le propriétaire le 2026-12-11 (« Finissons la phase 7 »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
 
 ## Ce qui est demandé
 
@@ -58,4 +58,24 @@ Parmi les options gardées, celle dont le gabarit est atteint par les contrôles
 
 ## Registre
 
-Rien de mesuré encore.
+### Les options, mesurées (2026-12-11)
+
+`node scripts/bench-create.mjs` à `90629fa`, Intel Xeon à 2,10 GHz, 4 cœurs, Node 24.22.3, Chromium 158, 21 tours, rien d’autre ne tournant ([RESULTS.md](../../../packages/create-peras/RESULTS.md), chaque tour dans son JSON).
+
+**Le critère de la spécification, avant tout temps** : le projet de chaque option, écrit avec `--from` ce dépôt, a passé `pnpm install --prefer-offline`, `pnpm test` (le bloc `test` de `src/hello.peras` lancé et réussi), `pnpm build`, `tsc --noEmit` et `pnpm audit` sans vulnérabilité, et sa page a montré `square(12) = 144` dans Chromium. Les deux écrivent les mêmes 10 fichiers, 3 523 octets (2 319 gzippés) ; l’installation a pris 816 et 818 ms, le chemin entier de la commande au build fini 2 307 et 2 274 ms, une fois chacune, ne décidant rien.
+
+| Option        | Commande, ms (médiane) | / c1, médiane (95 %)  | CPU / temps réel | Paquet, octets bruts (gzip) | Fichiers | Lignes de son script |
+| ------------- | ---------------------: | --------------------- | ---------------: | --------------------------- | -------: | -------------------: |
+| c1            |                   0,51 | 1,000                 |             1,02 | 6 833 (3 840)               |       11 |                   75 |
+| c2            |                   0,23 | 0,472 (0,426 à 0,524) |             1,02 | 6 975 (3 022)               |        1 |                  101 |
+| c1 de nouveau |                   0,53 | 1,017 (0,927 à 1,292) |             1,02 |                             |          |                      |
+
+**Face aux critères** : les deux projets remplissent le critère de la spécification ; la commande prend une demi-milliseconde, deux mille fois sous la borne de 1 s ; chaque paquet fait moins de 7 Ko, sous 64 Kio ; un utilisateur tape deux commandes, la commande et `pnpm install`, avant que le test et le build passent, et n’écrit aucun fichier à la main, là où la référence est `examples/fib` copié et sept fichiers changés à la main. **Les deux options passent.**
+
+**La règle enregistrée choisit c1** : son gabarit est fait de fichiers que les contrôles du dépôt atteignent, formatés par Prettier avec tous les autres, son `.peras` lu par un éditeur comme du Peras ; les textes de c2 sont des chaînes dans un script, qu’aucun formateur ne lit. Aucun gabarit n’est linté ni vérifié par les types par le dépôt lui-même, ses imports n’étant pas installés à côté (le lint laisse `packages/create-peras/template/` au projet qu’il fait) ; `scripts/bench-create.mjs --check` vérifie les types et construit le projet que fait chacune, ce qui les atteint pareillement. c2 est plus rapide d’un quart de milliseconde, son intervalle hors de celui de l’A/A, dans une commande qui n’attend rien qu’un utilisateur voie, et son paquet est 2,1 % plus gros brut et 21 % plus petit gzippé ; la règle met les contrôles d’abord, et un temps dans l’attente d’un utilisateur ne décide rien.
+
+**Ce que cela donne à un utilisateur** : `node packages/create-peras/index.mjs mon-app --from <le dépôt>`, puis `pnpm install`, et `pnpm test`, `pnpm build` et `pnpm dev` fonctionnent, là où sept fichiers étaient copiés et modifiés à la main. Le projet porte la règle du dépôt : aucune version de moins de 24 heures.
+
+### c1 entre (2026-12-11)
+
+c2 retirée ; `packages/create-peras/package.json` nomme `index.mjs` comme son `bin` et livre `index.mjs` et `template/`, toujours `private` : la publication est au propriétaire (décision 0062). L’élément de la feuille de route est fait, les [premiers pas](../guide/getting-started.md) du guide disent comment s’en servir, `agents/today.md` ce qu’il fait. `check-regression` est sans objet, comme enregistré : aucune crate ni aucun module de Peras ne change.

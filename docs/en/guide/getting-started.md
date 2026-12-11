@@ -69,6 +69,20 @@ During development the module is rebuilt when you save, and an error shows in Vi
 
 The repository's `examples/fib` is a complete application: `pnpm --filter peras-example-fib dev`.
 
+## A new project in one command
+
+`create-peras` writes a project of Vite, Peras and Vitest: a function in `src/hello.peras` with its `test` block, imported by `src/main.ts` ([decision 0071](../decisions/0071-create-peras.md)). Until the packages are published, `--from` takes them, and `perasc`, from your checkout of the repository:
+
+```sh
+node Peras/packages/create-peras/index.mjs my-app --from Peras
+cd my-app
+pnpm install
+pnpm test     # the test blocks of src/*.peras
+pnpm dev      # the page, rebuilt when you save
+```
+
+The project carries the repository's rule: nothing is installed that was published less than 24 hours ago.
+
 ## When something is wrong
 
 ```peras error E0203
