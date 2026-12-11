@@ -1,0 +1,196 @@
+{
+  "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores; Node v24.22.3; pnpm 12.16.1; git version 2.43.0",
+  "commit": "fdbf7ae",
+  "rounds": 21,
+  "readyRounds": 7,
+  "cgroup": true,
+  "raw": {
+    "p0": {
+      "ms": [
+        11.002908000000389, 7.50510100000065, 7.766383000000133, 6.90590500000053,
+        7.337730000000192, 7.885530999999901, 7.156492000000071, 7.914966000000277,
+        8.529309999999896, 7.442040999999335, 13.029637999999977, 8.798890999999458,
+        9.068663000000015, 9.143340000000535, 7.82626000000073, 9.068538000001354,
+        8.504316000000472, 8.512763999999152, 7.92992200000117, 6.9068979999992735,
+        7.3462929999986954
+      ],
+      "cpu": [
+        8.929514, 5.48885, 5.509135, 5.282, 5.177537, 5.544597, 5.057413, 5.735239, 5.501751,
+        5.210198, 5.691694, 5.995619, 5.144393, 5.446827, 5.804828, 5.530736, 5.207002, 4.314492,
+        4.509197, 5.222392, 4.208676
+      ],
+      "peak": [
+        1310720, 1683456, 1863680, 1781760, 1953792, 2121728, 1880064, 2072576, 1961984, 1867776,
+        1765376, 1814528, 1994752, 1912832, 1818624, 1978368, 1785856, 1716224, 1884160, 1789952,
+        1945600
+      ]
+    },
+    "aa": {
+      "ms": [
+        7.66783100000066, 7.1389030000000275, 7.337970000000496, 8.348133999999845,
+        9.181491000000278, 7.891705999999431, 7.909295999999813, 6.850523999999496,
+        7.687333000000763, 7.642609999999877, 8.069287999999688, 7.82038299999931,
+        7.665563000000475, 7.61362199999985, 7.2407759999996415, 7.225547000000006,
+        7.594407999999021, 9.989524000000529, 7.821593999999095, 7.29473500000131, 7.204400999999052
+      ],
+      "cpu": [
+        6.013413, 5.319109, 5.465583, 6.155863, 6.574488, 5.860012, 5.358816, 5.232297, 5.558399,
+        5.096159, 6.226691, 5.034605, 5.529379, 5.65508, 4.265595, 5.329109, 4.936785, 5.905116,
+        4.227293, 5.012958, 5.416525
+      ],
+      "peak": [
+        1564672, 1777664, 1835008, 1761280, 1933312, 1843200, 1998848, 1777664, 1933312, 1843200,
+        1744896, 1912832, 1974272, 1888256, 2060288, 1957888, 1609728, 1957888, 2129920, 1765376,
+        1921024
+      ]
+    },
+    "p1": {
+      "ms": [
+        9.983629999999721, 8.77643100000023, 8.310049000000618, 7.955317999999352,
+        7.558724999999868, 9.895223999999871, 7.821578000000045, 9.344913000000815,
+        8.729468999999881, 8.918884000000617, 7.505622000000585, 13.610368999999992,
+        8.19245200000023, 7.159300000000258, 7.872111999999106, 7.865506000000096,
+        7.746332000000621, 8.033943000000363, 7.876148999999714, 7.565087999999378,
+        7.472271000000546
+      ],
+      "cpu": [
+        6.401023, 6.55922, 5.491561, 5.456154, 5.804776, 6.557024, 5.563005, 6.159942, 6.131476,
+        5.721031, 5.498283, 5.766327, 5.601027, 5.381335, 5.620149, 4.895017, 4.821808, 5.946802,
+        5.971766, 4.94413, 5.565014
+      ],
+      "peak": [
+        1814528, 2015232, 1925120, 1998848, 1912832, 2338816, 1712128, 1867776, 1912832, 2342912,
+        1970176, 1888256, 2056192, 2125824, 1757184, 1937408, 1851392, 1765376, 2101248, 1740800,
+        1630208
+      ]
+    },
+    "p2": {
+      "ms": [
+        14.100405000000137, 7.570023999999648, 8.08003699999972, 9.043800000000374,
+        7.867290000000139, 7.8021230000003925, 8.38640999999916, 9.64176999999927,
+        6.8716599999997925, 11.19580599999972, 7.184548000000177, 10.024388999999246,
+        7.557214999999815, 8.186558000000332, 7.227606000000378, 7.518656999998711,
+        7.224140000000261, 7.972574999999779, 8.373803999998927, 8.24882400000024, 7.452816999999413
+      ],
+      "cpu": [
+        6.676489, 5.31794, 4.614951, 7.156746, 5.989927, 5.444678, 6.23796, 7.459008, 5.049517,
+        4.731198, 4.995298, 5.262167, 5.456371, 5.718003, 5.401183, 5.664621, 5.460345, 5.961703,
+        5.026371, 4.904268, 5.460809
+      ],
+      "peak": [
+        1540096, 1728512, 1896448, 1818624, 1892352, 2048000, 1679360, 1843200, 2011136, 2052096,
+        1691648, 2125824, 2031616, 1949696, 1994752, 2183168, 1826816, 2015232, 2195456, 1974272,
+        1863680
+      ]
+    },
+    "p3": {
+      "ms": [
+        7.875887000000148, 7.269516999999723, 7.56430999999975, 7.83013899999969, 7.69203700000071,
+        8.023097999999663, 7.2916800000002695, 7.641321000000062, 9.116530999999668,
+        8.725146999999197, 9.74572999999964, 7.975362000000132, 7.7445129999996425,
+        7.469042000000627, 8.67201599999953, 7.243714000000182, 7.380902999999307,
+        7.324873999999909, 10.211483000000953, 7.984027000000424, 8.091746999998577
+      ],
+      "cpu": [
+        5.563731, 5.506532, 4.807299, 5.665572, 5.761329, 5.031171, 5.333756, 4.389149, 5.514601,
+        5.955665, 5.795437, 5.727095, 5.372677, 5.620948, 5.234732, 5.53651, 5.585063, 4.396094,
+        5.286212, 5.848865, 5.810605
+      ],
+      "peak": [
+        1798144, 1974272, 1880064, 1798144, 1720320, 2023424, 1654784, 2093056, 1720320, 2158592,
+        1929216, 1843200, 2011136, 1933312, 2105344, 1630208, 1802240, 1732608, 1896448, 1806336,
+        1581056
+      ]
+    }
+  },
+  "ready": {
+    "p1": {
+      "ready": [
+        509.56966999999895, 493.25902099999985, 491.1316169999991, 489.9544050000004,
+        488.6920910000008, 486.58390900000086, 462.79467900000054
+      ],
+      "bump": [
+        490.37225300000136, 481.1165229999988, 493.7396740000004, 486.8422269999992,
+        486.5432689999998, 490.1085119999989, 473.2756690000024
+      ]
+    },
+    "p2": {
+      "ready": [
+        10.485276999999769, 10.950017999999545, 13.780024000001504, 9.930140000000392,
+        11.00321399999848, 10.312418999999863, 10.396837000000232
+      ],
+      "bump": [
+        9.85189100000025, 9.82962899999984, 10.892485000000306, 9.901575999998386,
+        11.082221000000573, 10.282228000000032, 10.639444000000367
+      ]
+    },
+    "p3": {
+      "ready": [
+        147.24446499999976, 158.54547599999933, 154.3879219999999, 161.46107299999858,
+        149.4721899999986, 152.7345719999994, 158.92732199999955
+      ],
+      "bump": [
+        58.044088000000556, 55.44488799999999, 72.74980800000048, 53.721802000000025,
+        59.0294159999994, 69.78296600000067, 58.51569300000119
+      ]
+    }
+  },
+  "disk": {
+    "p0": 1855,
+    "p1": 11711,
+    "p2": 2152,
+    "p3": 2224
+  },
+  "report": {
+    "p1": {
+      "b1": true,
+      "faults": {
+        "missing": "error[E0244]: no package `noise` is installed for this file\n   = fix: install it: `pnpm add noise`",
+        "name": "error[E0244]: `Vec3` is not an exported function, structure or enumeration of this module\n   = fix: mark it `export` in its module, or check its spelling",
+        "exposed": "error[E0244]: `geometry/index.peras` is not a file its package exposes\n   = fix: import its entry, `\"geometry\"`, or a file its package.json lists under `\"peras\"`; `index.peras` is not one",
+        "two": "builds: geometry 1.0.0 for scene and 2.0.0 for the project, compiled side by side as two types, the module p0 gives with both copied",
+        "hash": " ERR_PNPM_TARBALL_INTEGRITY  Got unexpected checksum for \"http://127.0.0.1:35363/palette/-/palette-1.0.0.tgz\". Wanted \"sha512-QE9i0x+ZhvCIpZrXvTfFIYLxZunVR76GDtorYHvYtde7vZcyjOrbaNdCjeIMnButv9LolCfCQpLLRrAr/iAL4Q==\". Got \"sha512-2/CUYw5NdfS6F7XAoYw/MkgeUyc7jvco8PgYbF9EuusOKFW8RWEOVPoF+Icp2RcbO1t4m8Y40wvilM7qiFn3yA==\".\nThis error may happen when a package is republished to the registry with the same version.\nIn this case, the metadata in the local pnpm cache will contain the old integrity checksum."
+      },
+      "tools": {
+        "buildJson": 7,
+        "definition": "node_modules/.pnpm/geometry@2.0.0/node_modules/geometry/src/index.peras"
+      }
+    },
+    "p2": {
+      "b1": true,
+      "faults": {
+        "missing": "error[E0244]: no package `noise` is installed for this file\n   = fix: add it: `perasc add noise`",
+        "name": "error[E0244]: `Vec3` is not an exported function, structure or enumeration of this module\n   = fix: mark it `export` in its module, or check its spelling",
+        "exposed": "error[E0244]: `geometry/index.peras` is not a file its package exposes\n   = fix: import its entry, `\"geometry\"`, or a file its peras.toml lists under `[exports]`; `index.peras` is not one",
+        "two": "builds: geometry 1.0.0 for scene and 2.0.0 for the project, compiled side by side as two types, the module p0 gives with both copied",
+        "hash": "error: `palette@1.0.0` does not match peras.lock: its files hash to sha256:d74bbfa499ef2f873bcf501cf01305c6ad9d10f7a50d91cc6fdcb333261cf1fd, the lock holds sha256:c5e18cf622452caf4d59821847faee3596db18ec84f3aff725ac1fb6ffcdc35c"
+      },
+      "tools": {
+        "buildJson": 7,
+        "definition": ".peras/packages/geometry@2.0.0/src/index.peras"
+      }
+    },
+    "p3": {
+      "b1": true,
+      "faults": {
+        "missing": "error[E0244]: no package `noise` is installed for this file\n   = fix: add it: `perasc add <repository>#<tag>` for `noise`",
+        "name": "error[E0244]: `Vec3` is not an exported function, structure or enumeration of this module\n   = fix: mark it `export` in its module, or check its spelling",
+        "exposed": "error[E0244]: `geometry/index.peras` is not a file its package exposes\n   = fix: import its entry, `\"geometry\"`, or a file its peras.toml lists under `[exports]`; `index.peras` is not one",
+        "two": "builds: geometry 1.0.0 for scene and 2.0.0 for the project, compiled side by side as two types, the module p0 gives with both copied",
+        "hash": "error: `palette@1.0.0` does not match peras.lock: its files hash to sha256:d74bbfa499ef2f873bcf501cf01305c6ad9d10f7a50d91cc6fdcb333261cf1fd, the lock holds sha256:c5e18cf622452caf4d59821847faee3596db18ec84f3aff725ac1fb6ffcdc35c"
+      },
+      "tools": {
+        "buildJson": 7,
+        "definition": ".peras/packages/geometry@2.0.0/src/index.peras"
+      }
+    },
+    "p0": {
+      "faults": {
+        "missing": "error[E0244]: cannot import from `./vendor/noise/index.peras`\n   = fix: import a `.peras` file by its relative path, such as `\"./maths.peras\"`, and fix its errors first",
+        "name": "error[E0244]: `Vec3` is not an exported function, structure or enumeration of this module\n   = fix: mark it `export` in its module, or check its spelling",
+        "exposed": "no such fault: every file copied can be imported",
+        "two": "builds once scene's copy imports geometry 1.0.0 from its own folder, by hand"
+      }
+    }
+  }
+}

@@ -17,6 +17,7 @@ perasc-diag.workspace = true
 perasc-ir.workspace = true
 perasc-runtime.workspace = true
 perasc-syntax.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 wasmi.workspace = true

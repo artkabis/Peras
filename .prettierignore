@@ -57,3 +57,7 @@ bench/worker/RESULTS.md
 bench/worker/results.json
 bench/generics/RESULTS.md
 bench/generics/results.json
+
+# The logo's mockups, kept as they were generated (design/logo/README.md).
+design/logo/*.html
+design/logo/*.svg

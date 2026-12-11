@@ -1,0 +1,15 @@
+// Decision 0073: the package `scene`, version 2.0.0, which depends on
+// `geometry` 2.
+import { Vec2 } from "geometry";
+
+export fn orbit(steps: i32, radius: f64): f64 {
+  let at = Vec2.of(radius, 0.0);
+  let total = 0.0;
+  for (let i = 0; i < steps; i++) {
+    const a = i.toF64() / steps.toF64() * 6.283185307179586;
+    const next = Vec2.of(radius * Math.cos(a), radius * Math.sin(a));
+    total += next.plus(at.scaled(-1.0)).length();
+    at = next;
+  }
+  return total;
+}

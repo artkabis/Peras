@@ -1,0 +1,9 @@
+{
+  "name": "palette",
+  "version": "1.1.0",
+  "license": "MIT",
+  "peras": "./src/index.peras",
+  "files": [
+    "src"
+  ]
+}

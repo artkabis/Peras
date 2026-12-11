@@ -1231,6 +1231,21 @@ pub fn import(span: Span, reason: &str, name: &str) -> Diagnostic {
     )
 }
 
+/// `E0244` for a package decision 0073's prototypes do not find.
+pub fn import_package(span: Span, reason: &str, name: &str, hint: &str) -> Diagnostic {
+    simple(
+        codes::IMPORT,
+        Message::new("check-import")
+            .text("reason", reason)
+            .text("name", name),
+        span,
+        Message::new("check-import-label").text("reason", reason),
+        Message::new("check-import-fix")
+            .text("reason", reason)
+            .text("hint", hint),
+    )
+}
+
 /// `E0250`: owned modules that import each other in a cycle, `path` the
 /// files of the cycle, `a.peras → b.peras → a.peras` (decision 0022).
 #[must_use]
