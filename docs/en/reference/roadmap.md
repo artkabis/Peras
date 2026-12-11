@@ -106,7 +106,7 @@ What the spec calls rasterization ([spec](../spec.md#rasterization)).
 - A formatter, so that every Peras file looks the same: done, `perasc fmt` at a width of 100 ([decision 0041](../decisions/0041-formatter.md)).
 - A test runner: tests written in Peras, run by Vitest: done, `test` blocks and `expect(a).toBe(b)` ([decision 0040](../decisions/0040-tests.md)).
 - `create-peras`, to start a project in one command: done, `node packages/create-peras/index.mjs <folder>` (`pnpm create peras` once it is published), a project of Vite, Peras and Vitest that builds, tests and passes its audit ([decision 0071](../decisions/0071-create-peras.md)); `--from` links the packages and `perasc` of this repository until they are published.
-- A playground in this documentation: the compiler itself compiled to WebAssembly, running in the page.
+- A playground in this documentation: done, the page [Try Peras](../try.md): `perasc` itself, built for WASI, runs in a worker of the page and gives the module of `perasc build` byte for byte, its diagnostics as you type ([decision 0072](../decisions/0072-playground.md)); owned modules only, managed modules next.
 
 Out of this list, by the owner's choice on 2026-12-11, since nothing of it is built in this repository: the tools that study an application stay proprietary ([decision 0060](../decisions/0060-a-permissive-licence.md)): a memory leak analyzer, built on what Peras publishes. The leak checks of the debug allocator stay in the language.
 

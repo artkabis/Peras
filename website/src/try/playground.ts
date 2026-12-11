@@ -3,7 +3,7 @@
 // installed. The compiler runs in a worker; the module built runs in a
 // worker of its own, stopped after five seconds.
 
-import type { Built, Option } from "./compilers.ts";
+import type { Built } from "./compilers.ts";
 
 const words = JSON.parse(document.body.dataset.words ?? "{}") as Record<string, string>;
 const word = (key: string): string => words[key] ?? key;
@@ -92,8 +92,8 @@ class Compiler {
     });
   }
 
-  async load(option: Option, url: string): Promise<number> {
-    const answer = await this.ask({ load: option, url });
+  async load(url: string): Promise<number> {
+    const answer = await this.ask({ url });
     if (answer.error !== undefined) throw new Error(answer.error);
     return answer.ms;
   }
@@ -114,8 +114,8 @@ interface Answer {
   error?: string;
 }
 
-/** The module's file a compiler of each option is published as. */
-const files: Record<Option, string> = { w1: "perasc-web.wasm", w2: "perasc.wasm" };
+/** The compiler's module, `perasc` for wasm32-wasip1, as the site publishes it. */
+const compilerUrl = `${root}try/perasc.wasm`;
 
 /** Runs every exported function without parameters of a module built. */
 function runExports(built: Built): Promise<[string, string][]> {
@@ -177,9 +177,9 @@ function diagnostics(report: string): string {
 }
 
 /** Builds the page's playground inside `mount`. */
-function mountPlayground(mount: HTMLElement, option: Option): void {
+function mountPlayground(mount: HTMLElement): void {
   const compiler = new Compiler();
-  const loaded = compiler.load(option, `${root}try/${files[option]}`);
+  const loaded = compiler.load(compilerUrl);
 
   const choose = document.createElement("select");
   choose.setAttribute("aria-label", word("tryExample"));
@@ -249,7 +249,7 @@ function mountPlayground(mount: HTMLElement, option: Option): void {
   void compile();
 
   // What the benchmark of decision 0072 drives: the same worker, the same
-  // functions, for either option.
+  // functions, under a key each.
   const drivers = new Map<string, { compiler: Compiler; last?: Built }>();
   const driver = (key: string): { compiler: Compiler; last?: Built } => {
     const found = drivers.get(key);
@@ -258,10 +258,10 @@ function mountPlayground(mount: HTMLElement, option: Option): void {
   };
   Object.assign(globalThis, {
     perasTry: {
-      load: (key: string, other: Option): Promise<number> => {
+      load: (key: string): Promise<number> => {
         const compiler = new Compiler();
         drivers.set(key, { compiler });
-        return compiler.load(other, `${root}try/${files[other]}`);
+        return compiler.load(compilerUrl);
       },
       compile: async (key: string, source: string) => {
         const held = driver(key);
@@ -285,5 +285,4 @@ function mountPlayground(mount: HTMLElement, option: Option): void {
 }
 
 const mount = document.getElementById("peras-try");
-const asked = new URLSearchParams(location.search).get("option") ?? mount?.dataset.option;
-if (mount) mountPlayground(mount, asked === "w1" ? "w1" : "w2");
+if (mount) mountPlayground(mount);

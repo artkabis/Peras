@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0072-playground.md](../../fr/decisions/0072-playground.md)._
 
-_Status: measured on 2026-12-11, the choice waiting for the owner; protocol registered the same day, before any prototype and any measure, as the rule of the project asks. It is the item "a playground in this documentation" of phase 7 of the [roadmap](../reference/roadmap.md), started by the owner on 2026-12-11 ("Finissons la phase 7"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: landed on 2026-12-11, w2 chosen by the owner: `perasc` for WASI runs in the page [Try Peras](../try.md). Protocol registered the same day, before any prototype and any measure, as the rule of the project asks. It is the item "a playground in this documentation" of phase 7 of the [roadmap](../reference/roadmap.md), started by the owner on 2026-12-11 ("Finissons la phase 7"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## What is asked
 
@@ -84,3 +84,7 @@ Departures from the protocol, said before the measure:
 - **Ease**: w1, 116 lines of Rust and a manifest of 36, three exports that need `unsafe` (`#[unsafe(no_mangle)]`, against the workspace's `unsafe_code = "forbid"`); w2, 292 lines of TypeScript, the eighteen calls of WASI.
 
 **What the rule gives, and why it does not decide alone.** Both options are kept. The rule keeps w2 unless w1 is at most 0.80 of its time on every source, the whole interval under it: on the first example and on fib it is, by far; on the largest the interval's upper end is 0.79999999997, the bound itself, where the A/A of the same w1 reaches 0.814. The script's comparison, strict, chose w1; the same code timed again would fail it (finding M054). On the largest source the verdict is inside the noise, and the times are counted in tenths of a millisecond, the resolution of the page's clock. w1 also needs the owner's exception to `unsafe_code = "forbid"`. The choice is therefore the owner's: nothing lands before it.
+
+**2026-12-11, the owner's choice: w2.** The owner chose w2 on the reading above: w1's lead, about a millisecond a compile and 8 ms at the page's opening, is not seen by a reader, while it costs an exception to `unsafe_code = "forbid"`, a second entry to the compiler to keep in step with the command line, and memory kept from compile to compile; w2 runs the command the guide documents, changes nothing in the compiler but F332's fix, and keeps nothing between compiles. w1 is removed (in git at `34296ed`); its figures stay above. The site's deployment, `docs.yml`, builds `perasc` for `wasm32-wasip1` and serves it at `/try/perasc.wasm`.
+
+**`check-regression` against `1ae0cc0`**, the commit before the decision's code: 395 modules compared, none larger, none smaller, none changed; one builds now only, `bench/parallel/pond-bands.peras` under the debug allocator, which F333's fix lets through, as it does the guide's example; the compiler's time 1.027 (0.921 to 1.073), within 1.05; the compiler 2,672 bytes larger (5,213,176 to 5,215,848), the fixes of F332 and F333. Nothing of the page reaches a module or the compiler's command line.
