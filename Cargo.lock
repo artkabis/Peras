@@ -386,6 +386,7 @@ dependencies = [
  "perasc-ir",
  "perasc-runtime",
  "perasc-syntax",
+ "serde_json",
  "wasmi",
  "wasmparser 0.263.0",
 ]

@@ -402,6 +402,13 @@ pub fn import_cycle(span: Span, path: &str) -> Diagnostic {
     errors::import_cycle(span, path)
 }
 
+/// `E0244` for a package the driver does not find (decision 0073's
+/// prototypes): `reason` `package` or `exposed`, `hint` what installs it.
+#[must_use]
+pub fn import_package(span: Span, reason: &str, name: &str, hint: &str) -> Diagnostic {
+    errors::import_package(span, reason, name, hint)
+}
+
 /// What a closure does with a string, an array, a map, a set or a function
 /// value it captures (decision 0027): `auto`, option F, copied into its
 /// environment unless the closure cannot escape, then lent. The other

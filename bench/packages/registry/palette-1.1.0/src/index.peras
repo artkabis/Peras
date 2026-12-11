@@ -1,0 +1,20 @@
+// Decision 0073: the package `palette`, version 1.1.0, with `contrast`.
+export enum Colour {
+  Grey(f64),
+  Rgb(f64, f64, f64),
+}
+
+export fn luminance(c: Colour): f64 {
+  return match (c) {
+    Colour.Grey(g) => g,
+    Colour.Rgb(r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b,
+  };
+}
+
+export fn mix(a: Colour, b: Colour, t: f64): f64 {
+  return luminance(a) * (1.0 - t) + luminance(b) * t;
+}
+
+export fn contrast(a: Colour, b: Colour): f64 {
+  return Math.abs(luminance(a) - luminance(b));
+}

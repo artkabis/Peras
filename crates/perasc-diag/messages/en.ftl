@@ -742,6 +742,8 @@ check-import = { $reason ->
     [generic] `{ $name }` is generic, and generics cannot be imported yet
     [argument] `{ $name }` is made in its own file, and one of its type arguments cannot be described to it
     [managed] an owned module cannot import a managed module, `{ $name }`
+    [package] no package `{ $name }` is installed for this file
+    [exposed] `{ $name }` is not a file its package exposes
    *[other] cannot import `{ $name }`
 }
 check-import-label = { $reason ->
@@ -752,6 +754,8 @@ check-import-label = { $reason ->
     [generic] generic
     [argument] used here
     [managed] a `.apeiron` file
+    [package] not installed
+    [exposed] not exposed
    *[other] here
 }
 check-import-why = An owned module imports the functions, structures and enumerations other owned modules export, and they are compiled together into one WebAssembly module (decision 0022), a structure or an enumeration with its methods; a generic structure or enumeration without constraints is made again for each type it is used with, this file's structures and enumerations included, which its file takes in from their fields, and generic functions cannot be imported yet (decision 0059). A managed module imports functions, structures and enumerations from owned modules (`.peras`), in the same folder or below it, and calls the functions through checked conversions: numbers, booleans, strings, the structures and enumerations of the owned module, and arrays, options, results, maps and sets of them cross between the two. A generic structure, a function or a type of the browser does not cross. A structure or an enumeration imported is the owned module's, under its name: this module cannot declare another of that name.
@@ -763,6 +767,8 @@ check-import-fix = { $reason ->
     [generic] write a version of it for the types this module uses, in its module or in this one
     [argument] give it numbers, booleans, strings, structures, enumerations or collections of them
     [managed] move what both modules need into a `.peras` file, which each can import
+    [package] { $hint }
+    [exposed] { $hint }
    *[other] check the import
 }
 

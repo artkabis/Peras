@@ -1,0 +1,10 @@
+// Decision 0073: the application's third file.
+import { Colour, mix } from "palette";
+
+export fn shade(n: i32): f64 {
+  let total = 0.0;
+  for (let i = 0; i < n; i++) {
+    total += mix(Colour.Grey(0.5), Colour.Rgb(1.0, 0.5, 0.25), (i % 10).toF64() * 0.1);
+  }
+  return total;
+}

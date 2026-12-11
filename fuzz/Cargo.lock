@@ -301,6 +301,7 @@ dependencies = [
  "perasc-ir",
  "perasc-runtime",
  "perasc-syntax",
+ "serde_json",
 ]
 
 [[package]]

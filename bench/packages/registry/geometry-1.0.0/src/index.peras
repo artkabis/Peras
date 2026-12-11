@@ -1,0 +1,20 @@
+// Decision 0073: the package `geometry`, version 1.0.0, before `Pair` and
+// with `norm` in place of `length`.
+export struct Vec2 {
+  x: f64;
+  y: f64;
+}
+
+impl Vec2 {
+  fn of(x: f64, y: f64): Vec2 {
+    return Vec2(x, y);
+  }
+
+  fn plus(self, o: Vec2): Vec2 {
+    return Vec2(self.x + o.x, self.y + o.y);
+  }
+
+  fn norm(self): f64 {
+    return Math.sqrt(self.x * self.x + self.y * self.y);
+  }
+}

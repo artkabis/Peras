@@ -1,0 +1,9 @@
+{
+  "name": "geometry",
+  "version": "1.0.0",
+  "license": "MIT",
+  "peras": "./src/index.peras",
+  "files": [
+    "src"
+  ]
+}

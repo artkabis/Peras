@@ -1,0 +1,13 @@
+// Decision 0073: the application's second file.
+import { Vec2, Pair } from "geometry";
+import { Rect } from "geometry/shapes.peras";
+
+export fn layout(n: i32): f64 {
+  let total = 0.0;
+  for (let i = 0; i < n; i++) {
+    const r = Rect(Vec2.of(i.toF64(), 0.0), Vec2.of(2.0, 3.0));
+    const p: Pair<f64> = Pair(r.area(), r.centre().x);
+    total += (p.first + p.second) / p.count().toF64();
+  }
+  return total;
+}

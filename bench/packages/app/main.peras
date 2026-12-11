@@ -1,0 +1,12 @@
+// Decision 0073: the application the options are measured on, three files
+// that import three packages.
+import { Vec2, distance } from "geometry";
+import { orbit } from "scene";
+import { layout } from "./layout.peras";
+import { shade } from "./paint.peras";
+
+export fn run(n: i32): f64 {
+  const a = Vec2.of(0.0, 0.0);
+  const b = Vec2.of(3.0, 4.0);
+  return distance(a, b) + orbit(n, 2.0) + layout(n) + shade(n);
+}

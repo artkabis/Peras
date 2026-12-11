@@ -2,6 +2,8 @@
 //!
 //! The pipeline: lexer, parser, then names and types; each new stage plugs into [`check`].
 
+pub mod packages;
+
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -143,7 +145,12 @@ fn owned_exports(
 /// never `../` nor an absolute path.
 #[must_use]
 pub fn import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
-    let relative = from.strip_prefix("./")?;
+    // A bare name, `"geometry"`, is a package: decision 0073's prototypes
+    // resolve it when `PERAS_PROTO_PACKAGES` names one, and nothing does
+    // otherwise.
+    let Some(relative) = from.strip_prefix("./") else {
+        return packages::resolve(path, from);
+    };
     let inside = Path::new(relative)
         .components()
         .all(|c| matches!(c, std::path::Component::Normal(_)));
@@ -155,6 +162,37 @@ pub fn import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
             .unwrap_or_else(|| Path::new(""))
             .join(relative),
     )
+}
+
+/// `E0244` for a package decision 0073's prototypes do not find, with what
+/// installs it under the option measured.
+fn package_problem(failure: &packages::Failure, from: &str, span: perasc_diag::Span) -> Diagnostic {
+    let scheme = packages::scheme();
+    let (reason, name, hint) = match failure {
+        packages::Failure::Missing { name } => (
+            "package",
+            name.clone(),
+            match scheme {
+                Some(packages::Scheme::Npm) => format!("install it: `pnpm add {name}`"),
+                Some(packages::Scheme::Index) => format!("add it: `perasc add {name}`"),
+                _ => format!("add it: `perasc add <repository>#<tag>` for `{name}`"),
+            },
+        ),
+        packages::Failure::NotExposed { name, file } => (
+            "exposed",
+            from.to_owned(),
+            match scheme {
+                Some(packages::Scheme::Npm) => format!(
+                    "import its entry, `\"{name}\"`, or a file its package.json lists under `\"peras\"`; `{file}` is not one"
+                ),
+                _ => format!(
+                    "import its entry, `\"{name}\"`, or a file its peras.toml lists under `[exports]`; `{file}` is not one"
+                ),
+            },
+        ),
+        packages::Failure::BadName => ("module", from.to_owned(), String::new()),
+    };
+    perasc_check::import_package(span, reason, &name, &hint)
 }
 
 /// What a managed module is checked against: the exported functions of each
@@ -375,6 +413,13 @@ impl Walk {
                 continue;
             };
             let file = import_path(path, &decl.from).filter(|f| f.is_file());
+            if file.is_none()
+                && let Some(failure) = packages::failure(path, &decl.from)
+            {
+                let problem = package_problem(&failure, &decl.from, decl.from_span);
+                self.stack.pop();
+                return Err(failed(source, vec![problem]));
+            }
             let mut module = perasc_check::ImportedModule {
                 from: decl.from.clone(),
                 functions: None,

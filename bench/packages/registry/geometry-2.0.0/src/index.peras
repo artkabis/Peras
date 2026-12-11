@@ -1,0 +1,38 @@
+// Decision 0073: the package `geometry`, version 2.0.0, its entry.
+export struct Vec2 {
+  x: f64;
+  y: f64;
+}
+
+impl Vec2 {
+  fn of(x: f64, y: f64): Vec2 {
+    return Vec2(x, y);
+  }
+
+  fn plus(self, o: Vec2): Vec2 {
+    return Vec2(self.x + o.x, self.y + o.y);
+  }
+
+  fn scaled(self, k: f64): Vec2 {
+    return Vec2(self.x * k, self.y * k);
+  }
+
+  fn length(self): f64 {
+    return Math.sqrt(self.x * self.x + self.y * self.y);
+  }
+}
+
+export struct Pair<T> {
+  first: T;
+  second: T;
+}
+
+impl<T> Pair<T> {
+  fn count(self): i32 {
+    return 2;
+  }
+}
+
+export fn distance(a: Vec2, b: Vec2): f64 {
+  return a.plus(b.scaled(-1.0)).length();
+}

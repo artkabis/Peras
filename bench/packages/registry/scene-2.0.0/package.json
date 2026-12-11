@@ -1,0 +1,12 @@
+{
+  "name": "scene",
+  "version": "2.0.0",
+  "license": "MIT",
+  "peras": "./src/index.peras",
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "geometry": "^2.0.0"
+  }
+}
