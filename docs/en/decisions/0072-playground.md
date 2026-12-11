@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0072-playground.md](../../fr/decisions/0072-playground.md)._
 
-_Status: protocol registered on 2026-12-11, before any prototype and any measure, as the rule of the project asks. It is the item "a playground in this documentation" of phase 7 of the [roadmap](../reference/roadmap.md), started by the owner on 2026-12-11 ("Finissons la phase 7"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: measured on 2026-12-11, the choice waiting for the owner; protocol registered the same day, before any prototype and any measure, as the rule of the project asks. It is the item "a playground in this documentation" of phase 7 of the [roadmap](../reference/roadmap.md), started by the owner on 2026-12-11 ("Finissons la phase 7"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## What is asked
 
@@ -71,3 +71,16 @@ Departures from the protocol, said before the measure:
 - **The sources of correctness**: the `peras build` and `peras error` blocks that import nothing, in both languages, identical blocks counted once, and the `.peras` of `examples/*/src`; the `peras file` and `peras main` blocks, which import, are not compiled in the page.
 - **The CPU load** is the worker's time on the compile, which runs on its one thread from start to end.
 - **`wasm32-wasip1`** joins the targets of `rust-toolchain.toml`, which w2 needs.
+
+**2026-12-11, measured at `404ea6c`**, 21 rounds in Chromium 158 on an Intel Xeon of 4 cores ([results](../../../bench/playground/RESULTS.md), every round in [results.json](../../../bench/playground/results.json)):
+
+- **Correctness**: 93 sources, 85 compiled and 8 refused with their code; w1 and w2 gave `perasc build`'s module byte for byte, its loader, its report and `perasc check --json`'s diagnostics for each; the 20 exported functions without parameters returned in the page what the native module returns.
+- **The bound tried twice**: the guide's first example by w2, 3.4 ms (3.2 to 3.7) then 3.1 ms (3.0 to 3.3); a bound of 100 ms is thirty times above the noise and stays.
+- **Speed**, from the source posted to the result back, w1 against w2: the first example 2.0 ms against 3.1, 0.607 (0.567 to 0.677); fib 2.1 against 3.2, 0.647 (0.600 to 0.690); the largest example, `markdown.peras`, 4.9 against 6.5, 0.768 (0.725 to **0.800**). The A/A, w1 against itself through w2, gives 0.647 (0.600 to 0.694), 0.645 (0.621 to 0.677) and 0.767 (0.712 to **0.814**). The page opened cold to its first result: w1 147 ms, w2 155 ms, 0.944 (0.921 to 0.955); the A/A 0.990 (0.945 to 1.010).
+- **CPU**: the worker is busy 0.80 to 0.92 of the time from the source posted to the result back, the rest the messages.
+- **Bytes**: w1 3,214,627 bytes, 951,577 gzipped; w2 3,723,234, 1,168,173 gzipped; w1 is 0.815 of w2 gzipped. Both under 2 MiB.
+- **Memory**: w1 2,097,152 bytes after 1 compile, 2,162,688 after 100, one page of 64 KiB more, the bound exactly; w2, an instance a compile, 2,293,760 then 2,228,224.
+- **B3**: only `en/try.html` and `fr/try.html` hold the playground; the home page fetched nothing of it.
+- **Ease**: w1, 116 lines of Rust and a manifest of 36, three exports that need `unsafe` (`#[unsafe(no_mangle)]`, against the workspace's `unsafe_code = "forbid"`); w2, 292 lines of TypeScript, the eighteen calls of WASI.
+
+**What the rule gives, and why it does not decide alone.** Both options are kept. The rule keeps w2 unless w1 is at most 0.80 of its time on every source, the whole interval under it: on the first example and on fib it is, by far; on the largest the interval's upper end is 0.79999999997, the bound itself, where the A/A of the same w1 reaches 0.814. The script's comparison, strict, chose w1; the same code timed again would fail it (finding M054). On the largest source the verdict is inside the noise, and the times are counted in tenths of a millisecond, the resolution of the page's clock. w1 also needs the owner's exception to `unsafe_code = "forbid"`. The choice is therefore the owner's: nothing lands before it.

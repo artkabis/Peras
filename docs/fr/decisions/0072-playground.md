@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0072-playground.md](../../en/decisions/0072-playground.md)._
 
-_Statut : protocole enregistré le 2026-12-11, avant tout prototype et toute mesure, comme la règle du projet le demande. C’est l’élément « un bac à sable dans cette documentation » de la phase 7 de la [feuille de route](../reference/roadmap.md), lancé par le propriétaire le 2026-12-11 (« Finissons la phase 7 »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
+_Statut : mesuré le 2026-12-11, le choix attend le propriétaire ; protocole enregistré le même jour, avant tout prototype et toute mesure, comme la règle du projet le demande. C’est l’élément « un bac à sable dans cette documentation » de la phase 7 de la [feuille de route](../reference/roadmap.md), lancé par le propriétaire le 2026-12-11 (« Finissons la phase 7 »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’entre._
 
 ## Ce qui est demandé
 
@@ -71,3 +71,16 @@ Parmi les options gardées, celle qui change le moins `perasc` (w2, si elle tien
 - **Les sources de l’exactitude** : les blocs `peras build` et `peras error` qui n’importent rien, dans les deux langues, les blocs identiques comptés une fois, et les `.peras` de `examples/*/src` ; les blocs `peras file` et `peras main`, qui importent, ne sont pas compilés dans la page.
 - **La charge CPU** est le temps du worker sur la compilation, qui tourne sur son seul fil du début à la fin.
 - **`wasm32-wasip1`** rejoint les cibles de `rust-toolchain.toml`, dont w2 a besoin.
+
+**2026-12-11, mesuré à `404ea6c`**, 21 tours dans Chromium 158 sur un Intel Xeon de 4 cœurs ([résultats](../../../bench/playground/RESULTS.md), chaque tour dans [results.json](../../../bench/playground/results.json)) :
+
+- **Exactitude** : 93 sources, 85 compilées et 8 refusées avec leur code ; w1 et w2 ont donné le module de `perasc build` octet pour octet, son chargeur, son rapport et les diagnostics de `perasc check --json` pour chacune ; les 20 fonctions exportées sans paramètre ont renvoyé dans la page ce que renvoie le module natif.
+- **La borne essayée deux fois** : le premier exemple du guide par w2, 3,4 ms (3,2 à 3,7) puis 3,1 ms (3,0 à 3,3) ; une borne de 100 ms est trente fois au-dessus du bruit et reste.
+- **Vitesse**, de la source envoyée au résultat revenu, w1 contre w2 : le premier exemple 2,0 ms contre 3,1, 0,607 (0,567 à 0,677) ; fib 2,1 contre 3,2, 0,647 (0,600 à 0,690) ; le plus gros exemple, `markdown.peras`, 4,9 contre 6,5, 0,768 (0,725 à **0,800**). L’A/A, w1 contre lui-même à travers w2, donne 0,647 (0,600 à 0,694), 0,645 (0,621 à 0,677) et 0,767 (0,712 à **0,814**). La page ouverte à froid jusqu’à son premier résultat : w1 147 ms, w2 155 ms, 0,944 (0,921 à 0,955) ; l’A/A 0,990 (0,945 à 1,010).
+- **CPU** : le worker est occupé 0,80 à 0,92 du temps entre la source envoyée et le résultat revenu, le reste les messages.
+- **Octets** : w1 3 214 627 octets, 951 577 compressés ; w2 3 723 234, 1 168 173 compressés ; w1 fait 0,815 de w2 compressé. Les deux sous 2 Mio.
+- **Mémoire** : w1 2 097 152 octets après 1 compilation, 2 162 688 après 100, une page de 64 Kio de plus, la borne exactement ; w2, une instance par compilation, 2 293 760 puis 2 228 224.
+- **B3** : seules `en/try.html` et `fr/try.html` tiennent le bac à sable ; la page d’accueil n’en a rien chargé.
+- **Facilité** : w1, 116 lignes de Rust et un manifeste de 36, trois exports qui demandent `unsafe` (`#[unsafe(no_mangle)]`, contre le `unsafe_code = "forbid"` de l’espace de travail) ; w2, 292 lignes de TypeScript, les dix-huit appels de WASI.
+
+**Ce que donne la règle, et pourquoi elle ne décide pas seule.** Les deux options sont gardées. La règle garde w2 sauf si w1 fait au plus 0,80 de son temps sur chaque source, l’intervalle entier en dessous : sur le premier exemple et sur fib, c’est le cas, de loin ; sur le plus gros, le haut de l’intervalle est 0,79999999997, la borne elle-même, là où l’A/A du même w1 atteint 0,814. La comparaison du script, stricte, a choisi w1 ; le même code mesuré à nouveau l’échouerait (constat M054). Sur la plus grosse source, le verdict est dans le bruit, et les temps se comptent en dixièmes de milliseconde, la résolution de l’horloge de la page. w1 demande aussi l’exception du propriétaire à `unsafe_code = "forbid"`. Le choix revient donc au propriétaire : rien n’entre avant lui.
