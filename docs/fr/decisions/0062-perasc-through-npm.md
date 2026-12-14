@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0062-perasc-through-npm.md](../../en/decisions/0062-perasc-through-npm.md)._
 
-_Statut : protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée, sa portée au-delà de Linux x64 à mesurer par la CI qui construit ses binaires ; l’entrée attend les choix du propriétaire (noms, compte, version) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
+_Statut : protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée et choisie par le propriétaire le jour même, sa portée au-delà de Linux x64 à mesurer par la CI qui construit ses binaires ; l’entrée attend les choix du propriétaire (noms, compte, version) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
 
 ## Contexte
 
@@ -183,10 +183,12 @@ La CI ne fait tourner que Linux x64 (`ubuntu-latest` dans chaque workflow). Aucu
 - **La vitesse :** A appelée par son chemin reste dans le bruit du natif, par fichier comme à travers Vite. C l’égale, car elle est A partout où un binaire convient. B1 est à 1,14 à 1,18 au premier build, et B2 est la plus lente.
 - **L’égalité entre A et C :** les deux sont dans le bruit, donc l’installation la plus petite l’emporte : A, 5 126 Kio sur le disque contre 8 786 Kio pour C.
 
+**Le choix du propriétaire, 2026-12-14 :** A, comme le dit la règle (« On garde A comme le dit la règle »). La fonction que `vite-plugin-peras` prenait comme `perasc` pour mesurer B1 est retirée le jour même, ses chiffres gardés ci-dessus et son code au commit `09b68a2` ; `scripts/bench-npm.mjs --vite` mesure depuis chaque option sauf B1.
+
 Ce que le verdict ne tranche pas, pour le propriétaire :
 
 - **La portée :** la portée de A au-delà de Linux x64 est démontrée par la CI qui construit ses binaires, avant toute publication. D’ici là, A sur un autre système n’est pas démontrée.
-- **C au lieu de A :** C atteindrait des systèmes que la CI ne fait pas tourner, par le WebAssembly, pour 3,6 Mio de plus à chaque installation et une interface que Node marque expérimentale. Ce choix revient au propriétaire ; la règle retient A.
+- **C au lieu de A :** C atteindrait des systèmes que la CI ne fait pas tourner, par le WebAssembly, pour 3,6 Mio de plus à chaque installation et une interface que Node marque expérimentale. Le propriétaire a gardé A.
 - **Les plugins appellent le binaire par son chemin, jamais la commande :** à travers la commande de Node, chaque reconstruction prend trois fois plus de temps.
 
 À l’entrée :

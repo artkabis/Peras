@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0062-perasc-through-npm.md](../../fr/decisions/0062-perasc-through-npm.md)._
 
-_Status: protocol registered on 2026-12-02; measured on 2026-12-14 ([`bench/npm`](../../../bench/npm), six runs of 21 rounds); A retained by the registered rule, with its reach beyond Linux x64 to be measured by the CI that builds its binaries; the landing waits for the owner's choices (names, account, version); nothing published. Asked by the owner on 2026-12-02: the step from npm to Peras is a friction for adopting the language._
+_Status: protocol registered on 2026-12-02; measured on 2026-12-14 ([`bench/npm`](../../../bench/npm), six runs of 21 rounds); A retained by the registered rule and chosen by the owner the same day, with its reach beyond Linux x64 to be measured by the CI that builds its binaries; the landing waits for the owner's choices (names, account, version); nothing published. Asked by the owner on 2026-12-02: the step from npm to Peras is a friction for adopting the language._
 
 ## Context
 
@@ -183,10 +183,12 @@ The CI runs Linux x64 alone (`ubuntu-latest` in every workflow). Every other sys
 - **The speed:** A called by its path stands in native's noise by file and through Vite. C equals it, for it is A wherever a binary fits. B1 is 1.14 to 1.18 at the first build, and B2 is slowest.
 - **The tie between A and C:** both are inside the noise, so the smaller install wins: A, 5,126 KiB on disk against C's 8,786 KiB.
 
+**The owner's choice, 2026-12-14:** A, as the rule says ("On garde A comme le dit la règle"). The function `vite-plugin-peras` took as its `perasc` to measure B1 is removed the same day, its figures kept above and its code at commit `09b68a2`; `scripts/bench-npm.mjs --vite` measures every option but B1 since.
+
 What the verdict does not settle, for the owner:
 
 - **Reach:** A's reach beyond Linux x64 is shown by the CI that builds its binaries, before anything is published. Until then, A on another system is not shown.
-- **C instead of A:** C would reach systems the CI does not run, through WebAssembly, for 3.6 MiB more on every install and an interface Node marks experimental. It is the owner's to choose; the rule picks A.
+- **C instead of A:** C would reach systems the CI does not run, through WebAssembly, for 3.6 MiB more on every install and an interface Node marks experimental. The owner kept A.
 - **The plugins call the binary by its path, never the command:** through Node's command, every rebuild takes three times as long.
 
 At the landing:

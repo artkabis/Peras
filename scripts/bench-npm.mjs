@@ -25,8 +25,9 @@
 //    median and 95 % interval; native twice (the A/A).
 // 5. With --vite, in place of 2 and 4: the project of create-peras's
 //    template, built through Vite with vite-plugin-peras packed as it would
-//    be published (finding F337), each option as the plugin's `perasc`
-//    (B1 a function that runs the module in Vite's process): its first
+//    be published (finding F337), each option but B1 as the plugin's
+//    `perasc` (B1 measured at 09b68a2, by a plugin that took a function,
+//    not kept once decision 0062 chose A): its first
 //    build, one `vite build` in a process of its own; then Vite's watch,
 //    one change of its `.peras` after another, each rebuild timed; every
 //    option's dist the bytes of native's.
@@ -123,20 +124,7 @@ if (args[0] === "--vite-series") {
   ) {
     throw new Error("usage: --vite-series PHASE VARIANT ENTRY APP REBUILDS [CPU]");
   }
-  /** @type {string | ((a: string[]) => Promise<{ code: number, stdout: string, stderr: string }>)} */
-  let perasc = entry;
-  if (variant === "b1") {
-    const warn = process.emitWarning.bind(process);
-    process.emitWarning = (/** @type {string | Error} */ w) => {
-      if (!String(w).startsWith("WASI is an experimental")) warn(w);
-    };
-    /** @type {{ run: (a: string[], o: { cwd: string }) => Promise<{ status: number, stdout: string, stderr: string }> }} */
-    const b = /** @type {typeof b} */ (await load(entry));
-    perasc = async (a) => {
-      const r = await b.run(a, { cwd: app });
-      return { code: r.status, stdout: r.stdout, stderr: r.stderr };
-    };
-  }
+  const perasc = entry;
   /** @type {{ default: (o: { perasc: typeof perasc }) => unknown }} */
   const plugin = /** @type {typeof plugin} */ (
     await load(join(app, "node_modules", "vite-plugin-peras", "dist", "index.js"))
@@ -580,7 +568,10 @@ if (viteMode) {
   run(join(root, "packages", "vite-plugin-peras"), ["pnpm", "pack", "--pack-destination", packs]);
   const [pluginTgz] = readdirSync(packs);
   if (pluginTgz === undefined) throw new Error("vite-plugin-peras: nothing packed");
-  const variants = Object.keys(entries);
+  // B1 ran in Vite's process through a plugin that took a function as its
+  // `perasc`; decision 0062 chose A and the plugin no longer takes one: its
+  // runs are bench/npm/vite-1 to vite-3, its code at commit 09b68a2.
+  const variants = Object.keys(entries).filter((v) => v !== "b1");
   /** @type {Record<string, string>} */
   const apps = {};
   for (const v of variants) {

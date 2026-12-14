@@ -36,13 +36,8 @@ function pathOf(id: string): string {
 
 /** Options of the plugin. */
 export interface PerasOptions {
-  /**
-   * The `perasc` executable. Default: the `PERASC` environment variable, then
-   * `perasc` on the `PATH`. A function runs `perasc` itself, in this process
-   * (decision 0062's B1, `perasc` compiled to WebAssembly): it is given the
-   * arguments, absolute paths, and gives back what the program would.
-   */
-  perasc?: string | PerascRunner;
+  /** The `perasc` executable. Default: the `PERASC` environment variable, then `perasc` on the `PATH`. */
+  perasc?: string;
   /** Language of the diagnostics. Default: chosen by `perasc` from the environment. */
   lang?: "en" | "fr";
   /**
@@ -136,19 +131,14 @@ interface Report {
   }[];
 }
 
-/** What a run of `perasc` gave: its exit code and its output. */
-export interface Run {
+interface Run {
   code: number;
   stdout: string;
   stderr: string;
 }
 
-/** Runs `perasc` with these arguments, in this process. */
-export type PerascRunner = (args: string[]) => Promise<Run>;
-
 /** Runs a program without a shell: a file name can never become a command. */
-function run(program: string | PerascRunner, args: string[]): Promise<Run> {
-  if (typeof program === "function") return program(args);
+function run(program: string, args: string[]): Promise<Run> {
   return new Promise((resolve, reject) => {
     execFile(program, args, { maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (error === null) {
