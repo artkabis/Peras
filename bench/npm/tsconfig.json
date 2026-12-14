@@ -1,0 +1,13 @@
+{
+  // The packages of decision 0062, plain JavaScript as they would be
+  // published, checked at TypeScript's strictest.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "lib": ["ES2024", "DOM"],
+    "paths": { "perasc-wasm": ["./b/perasc-wasm/index.mjs"] }
+  },
+  "include": ["**/*.mjs"]
+}

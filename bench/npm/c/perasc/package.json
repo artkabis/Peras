@@ -1,0 +1,22 @@
+{
+  "name": "perasc",
+  "version": "0.5.0",
+  "description": "The Peras compiler: the native binary of this system, or WebAssembly where there is none (decision 0062, option C).",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "bin": {
+    "perasc": "bin/perasc.mjs"
+  },
+  "files": [
+    "bin"
+  ],
+  "dependencies": {
+    "perasc-wasm": "0.5.0"
+  },
+  "optionalDependencies": {
+    "perasc-linux-x64": "0.5.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

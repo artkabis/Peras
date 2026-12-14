@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.6",
+    "perasc": "0.5.0",
     "typescript": "6.0.3",
     "vite": "8.3.5",
     "vite-plugin-peras": "0.5.0",

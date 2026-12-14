@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Plugin } from "vite";
 
 /** Extension of owned modules, compiled to WebAssembly. */
@@ -36,7 +38,11 @@ function pathOf(id: string): string {
 
 /** Options of the plugin. */
 export interface PerasOptions {
-  /** The `perasc` executable. Default: the `PERASC` environment variable, then `perasc` on the `PATH`. */
+  /**
+   * The `perasc` executable. Default: the `PERASC` environment variable, then
+   * the native binary of the package `perasc` installed in the project
+   * (decision 0062), then `perasc` on the `PATH`.
+   */
   perasc?: string;
   /** Language of the diagnostics. Default: chosen by `perasc` from the environment. */
   lang?: "en" | "fr";
@@ -66,6 +72,28 @@ export interface PerasOptions {
    * keeps its other modules as they are. Default: `false`.
    */
   threads?: boolean | ((file: string) => boolean);
+}
+
+/**
+ * The `perasc` a project builds with, when no option names one: the
+ * `PERASC` environment variable, then the native binary of the package
+ * `perasc` installed in the project, called by its path rather than through
+ * its command, which would start Node at each file (decision 0062), then
+ * `perasc` on the `PATH`. A package `perasc` with no binary for this system
+ * says so.
+ */
+export async function findPerasc(root: string): Promise<string> {
+  const fromEnv = process.env.PERASC;
+  if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
+  let entry: string;
+  try {
+    entry = createRequire(join(root, "package.json")).resolve("perasc");
+  } catch {
+    return "perasc";
+  }
+  const found = (await import(pathToFileURL(entry).href)) as { binary?: () => string };
+  if (typeof found.binary !== "function") return "perasc";
+  return found.binary();
 }
 
 /** Whether `file` is built with threads under `options`. */
@@ -324,11 +352,13 @@ async function writeDeclarations(file: string, dts: string): Promise<void> {
  */
 export default function peras(options: PerasOptions = {}): Plugin {
   let building = false;
+  let perasc = options.perasc;
   return {
     name: "vite-plugin-peras",
     enforce: "pre",
-    configResolved(config) {
+    async configResolved(config) {
       building = config.command === "build";
+      perasc ??= await findPerasc(config.root);
     },
     // Threads need a cross-origin isolated page: the dev server isolates it.
     configureServer(server) {
@@ -343,11 +373,15 @@ export default function peras(options: PerasOptions = {}): Plugin {
       const mode = modeOf(id);
       if (mode === null) return null;
       const file = pathOf(id);
+      // Vite's bundler watches the files it reads, not those a plugin loads:
+      // without this, a change of the file itself rebuilds nothing in watch.
+      this.addWatchFile(file);
       let compiled: Compiled;
       try {
         if (mode === "managed") {
           const managed = await compileManaged(file, {
             ...options,
+            ...(perasc !== undefined && { perasc }),
             allocator: options.allocator ?? (building ? "tlsf" : "debug"),
           });
           // Its checks read the signatures of the modules it imports.
@@ -357,6 +391,7 @@ export default function peras(options: PerasOptions = {}): Plugin {
         }
         compiled = await compile(file, {
           ...options,
+          ...(perasc !== undefined && { perasc }),
           allocator: options.allocator ?? (building ? "tlsf" : "debug"),
         });
         // The files it imports are compiled into it: a change rebuilds it.

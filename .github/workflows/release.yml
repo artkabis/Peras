@@ -1,0 +1,118 @@
+# Decision 0062, option A: the native perasc of each system, built on a
+# runner of that system, checked there, and packed as `@peras/perasc-<system>`.
+# Started by hand. It publishes nothing unless asked (`publish`) and the
+# repository variable NPM_PUBLISH is "true", which only the owner sets once
+# the organization `peras` exists on npm and trusts this workflow
+# (trusted publishing, with provenance); no token is stored.
+# Actions are pinned to a full commit SHA (immutable).
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to npm (needs the repository variable NPM_PUBLISH set to true)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  binary:
+    name: perasc for ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # glibc 2.35: the oldest Ubuntu runner, for the widest reach of a
+          # glibc binary (musl's was 1.076 times as slow, finding F341).
+          - system: linux-x64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - system: linux-arm64
+            runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+          - system: darwin-arm64
+            runner: macos-latest
+            target: aarch64-apple-darwin
+          # Built on Apple silicon for Intel, and run there under Rosetta.
+          - system: darwin-x64
+            runner: macos-latest
+            target: x86_64-apple-darwin
+          - system: win32-x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+    permissions:
+      contents: read
+      id-token: write # npm's provenance, when publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain and the target
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.target }}
+      - name: Build perasc
+        shell: bash
+        run: cargo build --release --locked -p perasc --target ${{ matrix.target }}
+      - name: Stage @peras/perasc-${{ matrix.system }}
+        shell: bash
+        run: |
+          ext=""
+          if [ "${{ matrix.system }}" = "win32-x64" ]; then ext=".exe"; fi
+          node scripts/npm-stage.mjs --system ${{ matrix.system }} \
+            --binary "target/${{ matrix.target }}/release/perasc$ext" --out staged
+      # The reach of decision 0062: the binary runs on its system and builds
+      # the template of create-peras.
+      - name: Run it on this system
+        shell: bash
+        run: |
+          ext=""
+          if [ "${{ matrix.system }}" = "win32-x64" ]; then ext=".exe"; fi
+          ./staged/perasc$ext --version
+          ./staged/perasc$ext build packages/create-peras/template/src/hello.peras --out reach --allocator tlsf
+          node -e "const h=require('node:crypto').createHash('sha256').update(require('node:fs').readFileSync('reach/hello.wasm')).digest('hex'); console.log('hello.wasm', h)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perasc-${{ matrix.system }}
+          path: staged
+          if-no-files-found: error
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: inputs.publish && vars.NPM_PUBLISH == 'true'
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Publish @peras/perasc-${{ matrix.system }}
+        if: inputs.publish && vars.NPM_PUBLISH == 'true'
+        working-directory: staged
+        run: npm publish --provenance --access public
+
+  perasc:
+    name: The package perasc
+    needs: binary
+    if: inputs.publish && vars.NPM_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Publish perasc
+        working-directory: npm/perasc
+        run: npm publish --provenance --access public

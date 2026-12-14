@@ -1,0 +1,11 @@
+{
+  // The package perasc as it is published, plain JavaScript checked at
+  // TypeScript's strictest (decision 0062).
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true
+  },
+  "include": ["**/*.mjs"]
+}

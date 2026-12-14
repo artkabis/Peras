@@ -1,0 +1,21 @@
+{
+  "name": "perasc-wasm",
+  "version": "0.5.0",
+  "description": "The Peras compiler as WebAssembly, run by Node's WASI (decision 0062, option B).",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "bin": {
+    "perasc": "bin/perasc.mjs"
+  },
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": [
+    "bin",
+    "index.mjs",
+    "perasc.wasm"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
+}
