@@ -23,7 +23,14 @@
 //    process of its own cgroup (CPU, peak of memory), the order turning,
 //    one series of warm-up each, the ratio to native round by round, its
 //    median and 95 % interval; native twice (the A/A).
-// Usage: node scripts/bench-npm.mjs [--check] [--rounds N] [--out DIR]
+// 5. With --vite, in place of 2 and 4: the project of create-peras's
+//    template, built through Vite with vite-plugin-peras packed as it would
+//    be published (finding F337), each option as the plugin's `perasc`
+//    (B1 a function that runs the module in Vite's process): its first
+//    build, one `vite build` in a process of its own; then Vite's watch,
+//    one change of its `.peras` after another, each rebuild timed; every
+//    option's dist the bytes of native's.
+// Usage: node scripts/bench-npm.mjs [--check] [--vite] [--rounds N] [--out DIR]
 //        --check: the bounds and one round, nothing written in the repository.
 // Writes bench/npm/results.json and RESULTS.md, or into --out.
 import { Buffer } from "node:buffer";
@@ -45,6 +52,7 @@ import { createServer } from "node:http";
 import { cpus } from "node:os";
 import { join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
+import { setTimeout, clearTimeout } from "node:timers";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { bootstrapMedian, median, ratios } from "./stats.mjs";
@@ -99,15 +107,116 @@ if (args[0] === "--series") {
   process.exit(0);
 }
 
+// A project's build through Vite, run by the parent in a child of its own
+// cgroup: `first`, one `vite build` as `pnpm build` runs it, timed by the
+// parent from the child's start; `rebuild`, Vite's watch, one build, then
+// REBUILDS changes of the project's `.peras`, each timed from the change to
+// the end of its build, with the cgroup's CPU over it.
+if (args[0] === "--vite-series") {
+  const [, phase, variant, entry, app, count, cgCpuFile] = args;
+  if (
+    phase === undefined ||
+    variant === undefined ||
+    entry === undefined ||
+    app === undefined ||
+    count === undefined
+  ) {
+    throw new Error("usage: --vite-series PHASE VARIANT ENTRY APP REBUILDS [CPU]");
+  }
+  /** @type {string | ((a: string[]) => Promise<{ code: number, stdout: string, stderr: string }>)} */
+  let perasc = entry;
+  if (variant === "b1") {
+    const warn = process.emitWarning.bind(process);
+    process.emitWarning = (/** @type {string | Error} */ w) => {
+      if (!String(w).startsWith("WASI is an experimental")) warn(w);
+    };
+    /** @type {{ run: (a: string[], o: { cwd: string }) => Promise<{ status: number, stdout: string, stderr: string }> }} */
+    const b = /** @type {typeof b} */ (await load(entry));
+    perasc = async (a) => {
+      const r = await b.run(a, { cwd: app });
+      return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+    };
+  }
+  /** @type {{ default: (o: { perasc: typeof perasc }) => unknown }} */
+  const plugin = /** @type {typeof plugin} */ (
+    await load(join(app, "node_modules", "vite-plugin-peras", "dist", "index.js"))
+  );
+  /** @type {{ build: (c: Record<string, unknown>) => Promise<unknown> }} */
+  const vite = /** @type {typeof vite} */ (await import("vite"));
+  const config = (/** @type {Record<string, unknown>} */ build) => ({
+    root: app,
+    configFile: false,
+    logLevel: "silent",
+    plugins: [plugin.default({ perasc })],
+    build: { outDir: join(app, "dist"), emptyOutDir: true, ...build },
+  });
+  if (phase === "first") {
+    await vite.build(config({}));
+    process.exit(0);
+  }
+  const source = join(app, "src", "hello.peras");
+  const original = readFileSync(source, "utf8");
+  const cpuNow = () => (cgCpuFile ? Number(readFileSync(cgCpuFile, "utf8")) / 1e6 : Number.NaN);
+  /** @type {{ on: (e: string, f: (ev: { code: string, error?: unknown, result?: { close?: () => void } }) => void) => void, close: () => Promise<void> }} */
+  const watcher = /** @type {typeof watcher} */ (await vite.build(config({ watch: {} })));
+  /** @type {(() => void) | undefined} */
+  let ended;
+  /** @type {((e: unknown) => void) | undefined} */
+  let failed;
+  watcher.on("event", (ev) => {
+    if (ev.code === "BUNDLE_END") ev.result?.close?.();
+    if (ev.code === "END") ended?.();
+    if (ev.code === "ERROR") failed?.(ev.error);
+  });
+  const next = () =>
+    new Promise((done, fail) => {
+      const timer = setTimeout(() => {
+        fail(new Error(`${variant}: no build within 60 s`));
+      }, 60_000);
+      ended = () => {
+        clearTimeout(timer);
+        done(undefined);
+      };
+      failed = (e) => {
+        clearTimeout(timer);
+        fail(e instanceof Error ? e : new Error(String(e)));
+      };
+    });
+  await next();
+  /** @type {number[]} */
+  const ms = [];
+  /** @type {number[]} */
+  const cpu = [];
+  try {
+    for (let k = 1; k <= Number(count); k++) {
+      const done = next();
+      const c0 = cpuNow();
+      const t0 = performance.now();
+      writeFileSync(source, `${original}\n// change ${String(k)}\n`);
+      await done;
+      ms.push(performance.now() - t0);
+      cpu.push(cpuNow() - c0);
+    }
+  } finally {
+    writeFileSync(source, original);
+    await watcher.close();
+  }
+  console.log(JSON.stringify({ ms, cpu }));
+  process.exit(0);
+}
+
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--check") continue;
+  if (args[i] === "--check" || args[i] === "--vite") continue;
   if ((args[i] === "--rounds" || args[i] === "--out") && i + 1 < args.length) {
     i++;
     continue;
   }
-  throw new Error(`unknown argument ${String(args[i])}; usage: [--check] [--rounds N] [--out DIR]`);
+  throw new Error(
+    `unknown argument ${String(args[i])}; usage: [--check] [--vite] [--rounds N] [--out DIR]`,
+  );
 }
 const check = args.includes("--check");
+const viteMode = args.includes("--vite");
 const flag = (/** @type {string} */ name, /** @type {string} */ fallback) => {
   const at = args.indexOf(name);
   return at >= 0 ? (args[at + 1] ?? fallback) : fallback;
@@ -408,6 +517,223 @@ const sameBinary = Object.fromEntries(
 sameBinary.d =
   sha256(readFileSync(join(projD, "node_modules", "perasc", "bin", "perasc"))) === sha256(binary);
 
+// The cgroup each series runs in, for its CPU and its peak of memory.
+const cgCpu = "/sys/fs/cgroup/cpuacct/bench-npm";
+const cgMem = "/sys/fs/cgroup/memory/bench-npm";
+let cg = false;
+try {
+  mkdirSync(cgCpu, { recursive: true });
+  mkdirSync(cgMem, { recursive: true });
+  cg =
+    existsSync(join(cgCpu, "cpuacct.usage")) &&
+    existsSync(join(cgMem, "memory.max_usage_in_bytes"));
+} catch {
+  cg = false;
+}
+/**
+ * Runs `node` with `call` in a child of the cgroup; gives what it printed,
+ * its time from start to exit, its CPU and its peak of memory.
+ * @param {string[]} call
+ */
+function inCgroup(call) {
+  if (cg) {
+    writeFileSync(join(cgCpu, "cpuacct.usage"), "0");
+    writeFileSync(join(cgMem, "memory.max_usage_in_bytes"), "0");
+  }
+  const node = process.execPath;
+  const command = cg
+    ? [
+        "sh",
+        "-c",
+        `echo $$ > ${cgCpu}/cgroup.procs; echo $$ > ${cgMem}/cgroup.procs; exec "$@"`,
+        "sh",
+        node,
+        ...call,
+      ]
+    : [node, ...call];
+  const t0 = performance.now();
+  const r = run(root, command);
+  const wall = performance.now() - t0;
+  return {
+    out: r.out,
+    wall,
+    cpu: cg ? Number(readFileSync(join(cgCpu, "cpuacct.usage"), "utf8")) / 1e6 : Number.NaN,
+    peak: cg ? Number(readFileSync(join(cgMem, "memory.max_usage_in_bytes"), "utf8")) : Number.NaN,
+  };
+}
+const machine = `${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores; Node ${process.version}; pnpm ${run(root, ["pnpm", "--version"]).out.trim()}`;
+const fmt = (/** @type {number} */ x, d = 3) => (Number.isNaN(x) ? "–" : x.toFixed(d));
+const kib = (/** @type {number} */ b) => `${(b / 1024).toFixed(0)} KiB`;
+/** @param {number[]} xs */
+const interval = (xs) => {
+  if (rounds < 3) return { median: median(xs), lo: Number.NaN, hi: Number.NaN };
+  const b = bootstrapMedian(xs);
+  return { median: b.median, lo: b.low, hi: b.high };
+};
+
+// 5. With --vite: the project of create-peras's template, through Vite.
+if (viteMode) {
+  const rebuilds = 5;
+  const template = join(root, "packages", "create-peras", "template");
+  const packs = join(work, "plugin");
+  mkdirSync(packs, { recursive: true });
+  run(join(root, "packages", "vite-plugin-peras"), ["pnpm", "pack", "--pack-destination", packs]);
+  const [pluginTgz] = readdirSync(packs);
+  if (pluginTgz === undefined) throw new Error("vite-plugin-peras: nothing packed");
+  const variants = Object.keys(entries);
+  /** @type {Record<string, string>} */
+  const apps = {};
+  for (const v of variants) {
+    const app = join(work, "vite", v);
+    mkdirSync(join(app, "node_modules", "vite-plugin-peras"), { recursive: true });
+    cpSync(join(template, "index.html"), join(app, "index.html"));
+    cpSync(join(template, "src"), join(app, "src"), { recursive: true });
+    writeFileSync(join(app, "package.json"), '{ "name": "peras-app", "type": "module" }\n');
+    run(join(app, "node_modules", "vite-plugin-peras"), [
+      "tar",
+      "xzf",
+      join(packs, pluginTgz),
+      "--strip-components=1",
+    ]);
+    apps[v] = app;
+  }
+  /** The files of a dist, by path. @param {string} dir @returns {Record<string, Buffer>} */
+  const dist = (dir) => {
+    /** @type {Record<string, Buffer>} */
+    const found = {};
+    for (const f of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+      if (!f.isFile()) continue;
+      const path = join(f.parentPath, f.name);
+      found[relative(dir, path)] = readFileSync(path);
+    }
+    return found;
+  };
+  const self = join(root, "scripts", "bench-npm.mjs");
+  /** @param {string} phase @param {string} v */
+  const call = (phase, v) => [
+    self,
+    "--vite-series",
+    phase,
+    v,
+    entries[v] ?? "",
+    apps[v] ?? "",
+    String(rebuilds),
+    ...(cg ? [join(cgCpu, "cpuacct.usage")] : []),
+  ];
+  /** @type {Record<string, { first: number[], firstCpu: number[], firstPeak: number[], rebuild: number[], rebuildCpu: number[], rebuildPeak: number[], rebuilds: number[][] }>} */
+  const vraw = Object.fromEntries(
+    variants.map((v) => [
+      v,
+      {
+        first: [],
+        firstCpu: [],
+        firstPeak: [],
+        rebuild: [],
+        rebuildCpu: [],
+        rebuildPeak: [],
+        rebuilds: [],
+      },
+    ]),
+  );
+  /** @type {Record<string, Record<string, Buffer>>} */
+  const dists = {};
+  for (let round = 0; round < rounds; round++) {
+    const order = variants.map((_, i) => variants[(i + round) % variants.length] ?? "native");
+    console.log(`vite round ${String(round + 1)} of ${String(rounds)}: ${order.join(" ")}`);
+    for (const v of order) {
+      const r = vraw[v];
+      if (r === undefined) continue;
+      inCgroup(call("first", v));
+      const f = inCgroup(call("first", v));
+      if (round === 0) dists[v] = dist(join(apps[v] ?? "", "dist"));
+      r.first.push(f.wall);
+      r.firstCpu.push(f.cpu);
+      r.firstPeak.push(f.peak);
+      const w = inCgroup(call("rebuild", v));
+      const got = /** @type {{ ms: number[], cpu: number[] }} */ (
+        parse(w.out.trim().split("\n").at(-1) ?? "{}")
+      );
+      r.rebuilds.push(got.ms);
+      r.rebuild.push(median(got.ms));
+      r.rebuildCpu.push(median(got.cpu));
+      r.rebuildPeak.push(w.peak);
+    }
+  }
+  if (cg) {
+    for (const g of [cgCpu, cgMem]) rmdirSync(g);
+  }
+  server.close();
+  const ref = dists.native ?? {};
+  /** Each option's dist against native's: the files that differ. */
+  const sameDist = Object.fromEntries(
+    variants.map((v) => {
+      const d = dists[v] ?? {};
+      const names = [...new Set([...Object.keys(ref), ...Object.keys(d)])];
+      return [v, names.filter((n) => !(ref[n] && d[n]?.equals(ref[n])))];
+    }),
+  );
+  const wasmFiles = Object.keys(ref).filter((n) => n.endsWith(".wasm"));
+  const vfig = Object.fromEntries(
+    variants.map((v) => {
+      const r = vraw[v];
+      if (r === undefined) throw new Error(v);
+      return [
+        v,
+        {
+          first: median(r.first),
+          firstRatio: interval(ratios(r.first, vraw.native?.first ?? [])),
+          firstCpu: median(r.firstCpu),
+          firstPeak: Math.max(...r.firstPeak),
+          rebuild: median(r.rebuild),
+          rebuildRatio: interval(ratios(r.rebuild, vraw.native?.rebuild ?? [])),
+          rebuildCpu: median(r.rebuildCpu),
+          rebuildPeak: Math.max(...r.rebuildPeak),
+        },
+      ];
+    }),
+  );
+  const vreport = {
+    machine,
+    commit,
+    rounds,
+    rebuilds,
+    plugin: pluginTgz,
+    dist: { files: Object.keys(ref), wasm: wasmFiles, differ: sameDist },
+    figures: vfig,
+    raw: vraw,
+  };
+  const vmd = [
+    "# Decision 0062, perasc through npm: a project through Vite",
+    "",
+    `Machine: ${machine}; commit \`${commit}\`; ${String(rounds)} rounds, the order turning. The project of create-peras's template (one \`.peras\`), \`vite-plugin-peras\` packed as it would be published and unpacked into its \`node_modules\`, Vite ${/** @type {{ version: string }} */ (parse(readFileSync(join(root, "node_modules", "vite", "package.json"), "utf8"))).version}. First build: one \`vite build\` in a process of its own, timed from its start to its exit, after one of warm-up. Rebuild: Vite's watch, then ${String(rebuilds)} changes of \`src/hello.peras\`, each timed from the write to the end of its build, their median. CPU and peak of memory from a cgroup v1 each process runs in; a rebuild's CPU is the cgroup's over it. Written by \`scripts/bench-npm.mjs --vite\`.`,
+    "",
+    `Every option's dist: ${variants.every((v) => (sameDist[v]?.length ?? 1) === 0) ? "the bytes of native's" : "DIFFERS"} (${String(Object.keys(ref).length)} files, ${wasmFiles.join(", ")}).`,
+    "",
+    "| Option | First build (ms) | Ratio | 95 % | CPU (ms) | Peak | Rebuild (ms) | Ratio | 95 % | CPU (ms) | Peak |",
+    "| ------ | ---------------: | ----: | ---- | -------: | ---: | -----------: | ----: | ---- | -------: | ---: |",
+    ...variants.map((v) => {
+      const f = vfig[v];
+      if (f === undefined) return "";
+      return `| ${v} | ${fmt(f.first, 0)} | ${fmt(f.firstRatio.median)} | ${fmt(f.firstRatio.lo)} to ${fmt(f.firstRatio.hi)} | ${fmt(f.firstCpu, 0)} | ${kib(f.firstPeak)} | ${fmt(f.rebuild, 1)} | ${fmt(f.rebuildRatio.median)} | ${fmt(f.rebuildRatio.lo)} to ${fmt(f.rebuildRatio.hi)} | ${fmt(f.rebuildCpu, 1)} | ${kib(f.rebuildPeak)} |`;
+    }),
+    "",
+  ];
+  if (!variants.every((v) => (sameDist[v]?.length ?? 1) === 0)) {
+    console.log(JSON.stringify(sameDist, null, 1));
+    throw new Error("a dist differs from native's");
+  }
+  if (check) {
+    console.log(vmd.join("\n"));
+    console.log("every dist is native's");
+  } else {
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(join(outDir, "results.json"), `${JSON.stringify(vreport, null, 2)}\n`);
+    writeFileSync(join(outDir, "RESULTS.md"), vmd.join("\n"));
+    console.log(`written to ${relative(root, outDir)}`);
+  }
+  process.exit(0);
+}
+
 // 2. B-1: every file built by each option into native's bytes.
 const corpus = run(root, [
   "git",
@@ -543,18 +869,6 @@ if (!bound1Holds || !bound4Holds || !Object.values(sameBinary).every(Boolean)) {
 // 4. The series, each in a child of its own cgroup.
 const list = join(work, "files.json");
 writeFileSync(list, JSON.stringify(timedFiles));
-const cgCpu = "/sys/fs/cgroup/cpuacct/bench-npm";
-const cgMem = "/sys/fs/cgroup/memory/bench-npm";
-let cg = false;
-try {
-  mkdirSync(cgCpu, { recursive: true });
-  mkdirSync(cgMem, { recursive: true });
-  cg =
-    existsSync(join(cgCpu, "cpuacct.usage")) &&
-    existsSync(join(cgMem, "memory.max_usage_in_bytes"));
-} catch {
-  cg = false;
-}
 /** @param {string} variant */
 function series(variant) {
   const out = join(work, "series", variant);
@@ -606,12 +920,6 @@ server.close();
 
 // The figures.
 const nativeMs = raw.native?.ms ?? [];
-/** @param {number[]} xs */
-const interval = (xs) => {
-  if (rounds < 3) return { median: median(xs), lo: Number.NaN, hi: Number.NaN };
-  const b = bootstrapMedian(xs);
-  return { median: b.median, lo: b.low, hi: b.high };
-};
 const figures = Object.fromEntries(
   versions.map((v) => {
     const r = raw[v] ?? { ms: [], cpu: [], peak: [] };
@@ -633,7 +941,6 @@ const sizes = {
   archiveGz: archive.length,
   tarballs: Object.fromEntries(Object.entries(packed).map(([d, p]) => [d, statSync(p.tgz).size])),
 };
-const machine = `${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores; Node ${process.version}; pnpm ${run(root, ["pnpm", "--version"]).out.trim()}`;
 const report = {
   machine,
   commit,
@@ -646,8 +953,6 @@ const report = {
   raw,
 };
 
-const fmt = (/** @type {number} */ x, d = 3) => (Number.isNaN(x) ? "–" : x.toFixed(d));
-const kib = (/** @type {number} */ b) => `${(b / 1024).toFixed(0)} KiB`;
 const md = [
   "# Decision 0062, perasc through npm: results",
   "",
