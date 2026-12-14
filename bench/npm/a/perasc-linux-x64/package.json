@@ -1,0 +1,15 @@
+{
+  "name": "perasc-linux-x64",
+  "version": "0.5.0",
+  "description": "The Peras compiler for Linux on x64 (decision 0062, option A).",
+  "license": "MIT OR Apache-2.0",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "perasc"
+  ]
+}

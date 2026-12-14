@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0062-perasc-through-npm.md](../../en/decisions/0062-perasc-through-npm.md)._
 
-_Statut : protocole enregistré le 2026-12-02, rien de mesuré, rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
+_Statut : protocole enregistré le 2026-12-02 ; le 2026-12-14, les cinq options construites en paquets locaux et un aperçu d’un tour mesuré ([`bench/npm`](../../../bench/npm)), les passes pas encore ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
 
 ## Contexte
 

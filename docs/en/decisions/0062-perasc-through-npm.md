@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0062-perasc-through-npm.md](../../fr/decisions/0062-perasc-through-npm.md)._
 
-_Status: protocol registered on 2026-12-02, nothing measured, nothing published. Asked by the owner on 2026-12-02: the step from npm to Peras is a friction for adopting the language._
+_Status: protocol registered on 2026-12-02; on 2026-12-14, the five options built as local packages and a preview of one round measured ([`bench/npm`](../../../bench/npm)), the runs not yet; nothing published. Asked by the owner on 2026-12-02: the step from npm to Peras is a friction for adopting the language._
 
 ## Context
 

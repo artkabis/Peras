@@ -1,0 +1,23 @@
+{
+  "name": "perasc",
+  "version": "0.5.0",
+  "description": "The Peras compiler, a native binary for this system (decision 0062, option A).",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "bin": {
+    "perasc": "bin/perasc.mjs"
+  },
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": [
+    "bin",
+    "index.mjs"
+  ],
+  "optionalDependencies": {
+    "perasc-linux-x64": "0.5.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

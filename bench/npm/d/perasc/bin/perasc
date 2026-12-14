@@ -1,0 +1,2 @@
+echo "perasc: the install script of the package perasc did not run, so its binary was not downloaded" >&2
+exit 1

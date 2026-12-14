@@ -59,6 +59,9 @@ export default defineConfig(
       "packages/create-peras/template/**",
       // Prototypes run once to decide, then kept so the measure can be run again.
       "bench/prototypes/**",
+      // The packages of decision 0062, packed and installed by scripts/bench-npm.mjs;
+      // their JavaScript checked by bench/npm/tsconfig.json.
+      "bench/npm/**",
     ],
   },
   js.configs.recommended,
