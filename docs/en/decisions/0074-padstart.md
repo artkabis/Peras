@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0074-padstart.md](../../fr/decisions/0074-padstart.md)._
 
-_Status: protocol registered on 2026-12-14, before any floor, prototype or measure, as the rule of the project asks. Its scope and estimate were written on 2026-12-09 as 0069 on a branch that was never merged; that number and the four after it were taken on `main` meanwhile, so it is 0074. Asked by the owner on 2026-12-14 ("Enregistre le protocole de la décision 0069"). It takes up the ninth friction [decision 0046](0046-what-to-build-next-again.md) ranks, "`String(month).padStart(2, "0")` → a pad2 written by hand". Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-14, before any floor, prototype or measure, as the rule of the project asks; the floors measured the same day at `96a0c01`: W1's fails (0.931 of p0's time in Node 24, its interval not under 0.90), so p3i is not built; W2's passes (0.272), so p3s may be; p1 and p2 are built whatever the floors give, the owner's go awaited. Its scope and estimate were written on 2026-12-09 as 0069 on a branch that was never merged; that number and the four after it were taken on `main` meanwhile, so it is 0074. Asked by the owner on 2026-12-14 ("Enregistre le protocole de la décision 0069"). It takes up the ninth friction [decision 0046](0046-what-to-build-next-again.md) ranks, "`String(month).padStart(2, "0")` → a pad2 written by hand". Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -120,4 +120,22 @@ An interval that straddles a threshold gives "not shown", never a pass (finding 
 
 ## Record
 
-Nothing yet: the floors come first.
+### A departure before any time is taken: W2's text against the TypeScript (2026-12-14)
+
+The protocol asked every version of every program to give the TypeScript's result. W2 cannot, by the meaning it registers: its "·" column is padded by bytes in an owned module and by UTF-16 units in TypeScript, the difference the reference cases show. Written before any time was taken, `scripts/bench-pad.mjs` compares W2's owned versions with p0's text, whole, and p0's text with the TypeScript's on the ASCII columns, the first and the third, line by line; W1, all ASCII, is compared whole, its checksum too. This is the decision's own "cannot show", applied to W2; nothing else changes.
+
+### The floors, measured (2026-12-14)
+
+At `96a0c01`, by `node scripts/bench-pad.mjs` ([RESULTS.md](../../../bench/pad/RESULTS.md), [A/A](../../../bench/pad/AA.md), [Chromium](../../../bench/pad/RESULTS-chromium.md)); Intel Xeon at 2.10 GHz, 4 cores; Node 24.22.3; rustc 1.99.1; 21 rounds, the order alternating, two calls of warm-up a version each round; each floor's IR read before any time (neither makes a string of a pad), and every version's text checked first.
+
+**The noise first**: three A/A runs, p0 against itself. The smallest detectable effect is 0.048 on W1 and 0.021 on W2, both under the 0.05 the floors' bound of 0.90 asks; each A/A interval contains 1. Neither is under the 0.01 K3's bound of 1.02 asks: the options' rounds are raised as step 2 says, before they are timed.
+
+| Program     | Floor / p0, Node 24 (95 % interval) | A/A control            | Chromium 158, a second engine | Verdict                                   |
+| ----------- | ----------------------------------- | ---------------------- | ----------------------------- | ----------------------------------------- |
+| W1, dates   | 0.931 (0.927 to 0.963)              | 0.995 (0.969 to 1.027) | 0.918 (0.894 to 0.939)        | **fails**: the interval is not under 0.90 |
+| W2, a table | 0.272 (0.266 to 0.273)              | 1.024 (0.983 to 1.066) | 0.256 (0.241 to 0.262)        | **passes**                                |
+
+- **p3i is not built**, by the registered rule: with no string of the month or the day at all, W1 gains at most 7 %. The floor is p3i's measure. Where W1's time goes instead: the generator's arithmetic in `f64` and, at each line, `` out += `…` `` making the line a buffer of its own before appending it, the same in every version (finding F343, entered today).
+- **p3s may be built**: with the pads lent into the row, W2 takes a quarter of p0's time; p0's `pad` makes a string by `repeat`, another by `+`, and the row copies it.
+- **p1 and p2 are built whatever the floors give**, as registered; then the options are timed against p0 in the same rounds as the floors (finding M048).
+- CPU over wall time is 0.99 to 1.00 for every version: one core, no thread. Memory at the end is the same for every version of a program in each engine.

@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0074-padstart.md](../../en/decisions/0074-padstart.md)._
 
-_Statut : protocole enregistré le 2026-12-14, avant tout plancher, prototype ou mesure, comme le demande la règle du projet. Sa portée et son estimation ont été écrites le 2026-12-09 sous le numéro 0069 sur une branche jamais fusionnée ; ce numéro et les quatre suivants ont été pris sur `main` entre-temps, elle est donc la 0074. Demandé par le propriétaire le 2026-12-14 (« Enregistre le protocole de la décision 0069 »). Elle reprend la neuvième friction que classe la [décision 0046](0046-what-to-build-next-again.md), « `String(month).padStart(2, "0")` → un pad2 écrit à la main ». Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’arrive._
+_Statut : protocole enregistré le 2026-12-14, avant tout plancher, prototype ou mesure, comme le demande la règle du projet ; les planchers mesurés le même jour à `96a0c01` : celui de W1 échoue (0,931 du temps de p0 dans Node 24, son intervalle pas sous 0,90), p3i n’est donc pas construite ; celui de W2 passe (0,272), p3s peut donc l’être ; p1 et p2 sont construites quoi que donnent les planchers, le feu vert du propriétaire attendu. Sa portée et son estimation ont été écrites le 2026-12-09 sous le numéro 0069 sur une branche jamais fusionnée ; ce numéro et les quatre suivants ont été pris sur `main` entre-temps, elle est donc la 0074. Demandé par le propriétaire le 2026-12-14 (« Enregistre le protocole de la décision 0069 »). Elle reprend la neuvième friction que classe la [décision 0046](0046-what-to-build-next-again.md), « `String(month).padStart(2, "0")` → un pad2 écrit à la main ». Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’arrive._
 
 ## Contexte
 
@@ -120,4 +120,22 @@ Un intervalle qui chevauche un seuil donne « non montré », jamais une réussi
 
 ## Registre
 
-Rien encore : les planchers d’abord.
+### Un écart avant tout temps pris : le texte de W2 contre le TypeScript (2026-12-14)
+
+Le protocole demandait que chaque version de chaque programme donne le résultat du TypeScript. W2 ne le peut pas, par le sens qu’il enregistre : sa colonne « · » est complétée en octets dans un module owned et en unités UTF-16 en TypeScript, la différence que montrent les cas de référence. Écrit avant tout temps pris, `scripts/bench-pad.mjs` compare les versions owned de W2 au texte de p0, en entier, et le texte de p0 à celui du TypeScript sur les colonnes ASCII, la première et la troisième, ligne par ligne ; W1, tout en ASCII, est comparé en entier, sa somme de contrôle aussi. C’est le « ne peut pas montrer » de la décision elle-même, appliqué à W2 ; rien d’autre ne change.
+
+### Les planchers, mesurés (2026-12-14)
+
+À `96a0c01`, par `node scripts/bench-pad.mjs` ([RESULTS.md](../../../bench/pad/RESULTS.md), [A/A](../../../bench/pad/AA.md), [Chromium](../../../bench/pad/RESULTS-chromium.md)) ; Intel Xeon à 2,10 GHz, 4 cœurs ; Node 24.22.3 ; rustc 1.99.1 ; 21 tours, l’ordre alterné, deux appels d’échauffement par version à chaque tour ; l’IR de chaque plancher lu avant tout temps (aucun ne fait de chaîne d’un complément), et le texte de chaque version vérifié d’abord.
+
+**Le bruit d’abord** : trois passes A/A, p0 contre lui-même. Le plus petit effet détectable est 0,048 sur W1 et 0,021 sur W2, tous deux sous les 0,05 que demande la borne de 0,90 des planchers ; chaque intervalle A/A contient 1. Aucun n’est sous les 0,01 que demande la borne de 1,02 de K3 : les tours des options sont augmentés comme le dit l’étape 2, avant qu’elles soient chronométrées.
+
+| Programme      | Plancher / p0, Node 24 (intervalle à 95 %) | Témoin A/A            | Chromium 158, un second moteur | Verdict                                       |
+| -------------- | ------------------------------------------ | --------------------- | ------------------------------ | --------------------------------------------- |
+| W1, des dates  | 0,931 (0,927 à 0,963)                      | 0,995 (0,969 à 1,027) | 0,918 (0,894 à 0,939)          | **échoue** : l’intervalle n’est pas sous 0,90 |
+| W2, un tableau | 0,272 (0,266 à 0,273)                      | 1,024 (0,983 à 1,066) | 0,256 (0,241 à 0,262)          | **passe**                                     |
+
+- **p3i n’est pas construite**, par la règle enregistrée : sans aucune chaîne du mois ni du jour, W1 gagne au plus 7 %. Le plancher est la mesure de p3i. Où va plutôt le temps de W1 : l’arithmétique du générateur en `f64` et, à chaque ligne, `` out += `…` `` qui fait de la ligne un tampon à elle avant de l’ajouter, de même dans chaque version (constat F343, inscrit aujourd’hui).
+- **p3s peut être construite** : avec les compléments prêtés dans la ligne, W2 prend le quart du temps de p0 ; le `pad` de p0 fait une chaîne par `repeat`, une autre par `+`, et la ligne la copie.
+- **p1 et p2 sont construites quoi que donnent les planchers**, comme enregistré ; puis les options sont chronométrées contre p0 dans les mêmes tours que les planchers (constat M048).
+- Le CPU sur le temps écoulé est de 0,99 à 1,00 pour chaque version : un cœur, aucun thread. La mémoire à la fin est la même pour chaque version d’un programme dans chaque moteur.
