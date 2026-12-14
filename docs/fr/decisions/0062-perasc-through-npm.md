@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0062-perasc-through-npm.md](../../en/decisions/0062-perasc-through-npm.md)._
 
-_Statut : protocole enregistré le 2026-12-02 ; le 2026-12-14, les cinq options construites en paquets locaux et un aperçu d’un tour mesuré ([`bench/npm`](../../../bench/npm)), les passes pas encore ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
+_Statut : protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée, sa portée au-delà de Linux x64 à mesurer par la CI qui construit ses binaires ; l’entrée attend les choix du propriétaire (noms, compte, version) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
 
 ## Contexte
 
@@ -63,3 +63,137 @@ Observé en enregistrant, au commit `8057450`, et pas une mesure (un seul passag
 ## Bruit et bornes (M042, M054, M055)
 
 Un A/A dans chaque série ; chaque borne essayée deux fois sur le même code avant d’être enregistrée ; chaque appel borné dans le temps, et la série dit où elle en est.
+
+## Registre
+
+Mesurée le 2026-12-14 par `scripts/bench-npm.mjs` : Intel Xeon à 2,30 GHz, 4 cœurs, Node 24.22.3, pnpm 12.16.1, Vite 8.3.5. Chaque paquet installé depuis le registre du script sur 127.0.0.1, rien de publié (B-3). Trois passes de 21 tours par fichier au commit `de85c30` ([`run-1`](../../../bench/npm/run-1/RESULTS.md), [`run-2`](../../../bench/npm/run-2/RESULTS.md), [`run-3`](../../../bench/npm/run-3/RESULTS.md)), et trois passes de 21 tours à travers Vite à `09b68a2` ([`vite-1`](../../../bench/npm/vite-1/RESULTS.md), [`vite-2`](../../../bench/npm/vite-2/RESULTS.md), [`vite-3`](../../../bench/npm/vite-3/RESULTS.md)). Chaque option est appelée comme un outil l’appellerait :
+
+- `a`, `c` : la commande `perasc` que pnpm met dans `node_modules/.bin`, un script de Node qui lance le binaire ;
+- `a-direct` : le chemin du binaire, résolu depuis le paquet de son système comme un plugin le ferait ;
+- `b1` : le WebAssembly compilé une fois et exécuté dans le processus de l’appelant ;
+- `b2`, `cw` : la commande, qui lance le WebAssembly à chaque appel (`cw`, C installée sans ses dépendances optionnelles, s’y replie) ;
+- `d` : la commande, un script `sh` que pnpm écrit devant le binaire que le script d’installation a récupéré ;
+- `e` : le binaire que l’installeur de E a écrit.
+
+### Les bornes
+
+- **B-1** tient dans chaque passe. Construites fichier par fichier, 406 constructions donnent les octets du natif et 170 sont refusées par les deux, pour chaque option. Les binaires de `a-direct`, `d` et `e` sont celui du natif. À travers Vite, le `dist` de chaque option a les octets de celui du natif (3 fichiers, dont le module `hello-Da5OZCGy.wasm`).
+- **B-2** tient : `perasc` se construit pour `wasm32-wasip1` sans changement.
+- **B-3** tient : rien n’a été publié.
+- **B-4** tient pour A, B et C, qui n’exécutent aucun script à l’installation. D exécute un `postinstall`, que pnpm 12 n’exécute pas sans l’accord du projet ; sans lui, `perasc --version` sort avec 1. Une archive modifiée sous son intégrité est refusée par pnpm (`ERR_PNPM_TARBALL_INTEGRITY`). E refuse une archive modifiée et un index modifié (« its signature does not hold »).
+
+### Une construction de chaque fichier
+
+219 constructions par série, la série de chaque option contre celle du natif dans le même tour, rapport tour par tour, médiane et intervalle à 95 %. Les rapports des passes 1, 2 et 3 :
+
+| Option                    | Rapport au natif    | CPU d’une série | Pic de mémoire |
+| ------------------------- | ------------------- | --------------- | -------------- |
+| A/A (le natif de nouveau) | 0,972, 0,976, 1,003 | 956 à 972 ms    | 67 Mio         |
+| a-direct                  | 0,963, 0,993, 0,994 | 924 à 961 ms    | 67 Mio         |
+| e                         | 1,004, 1,005, 0,981 | 941 à 985 ms    | 67 Mio         |
+| b1                        | 1,027, 1,025, 1,035 | 1,71 à 1,74 s   | 187 à 218 Mio  |
+| d                         | 2,09, 2,19, 2,14    | 2,04 à 2,14 s   | 68 Mio         |
+| a                         | 8,42, 8,58, 8,36    | 8,5 à 8,7 s     | 77 Mio         |
+| c                         | 8,36, 8,36, 8,44    | 8,4 à 8,5 s     | 77 Mio         |
+| b2                        | 23,4, 22,7, 23,2    | 37,3 à 37,5 s   | 155 à 158 Mio  |
+| cw                        | 24,1, 23,3, 23,7    | 36,9 à 37,3 s   | 151 à 152 Mio  |
+
+Le natif prend 4,34 à 4,36 ms par fichier. Ce qui coûte, c’est la façon de lancer le compilateur, pas le paquet qui le contient :
+
+- Node lancé devant le binaire coûte environ 33 ms par fichier ;
+- le `sh` de pnpm devant lui, environ 5 ms ;
+- le WebAssembly compilé à chaque appel, environ 97 ms.
+
+### Un projet à travers Vite
+
+Le projet du modèle de `create-peras` a un fichier `.peras`. `vite-plugin-peras` est empaqueté comme il serait publié et déballé dans le `node_modules` du projet ; chaque option lui est donnée comme son `perasc`. Le premier build est un `vite build` dans un processus à lui, chronométré de son démarrage à sa sortie, après un d’échauffement. La reconstruction est la surveillance de Vite, puis cinq changements de `src/hello.peras`, chacun chronométré de l’écriture à la fin de son build. Les rapports des passes 1, 2 et 3 :
+
+| Option   | Premier build       | Reconstruction      | Pic de mémoire, reconstruction |
+| -------- | ------------------- | ------------------- | ------------------------------ |
+| A/A      | 1,002, 1,003, 1,006 | 0,987, 0,989, 0,983 | 78 Mio                         |
+| a-direct | 1,022, 0,980, 1,007 | 0,932, 0,993, 0,975 | 75 à 79 Mio                    |
+| e        | 1,012, 0,996, 0,976 | 0,975, 0,998, 0,973 | 76 à 78 Mio                    |
+| d        | 1,018, 1,039, 1,056 | 1,329, 1,310, 1,309 | 78 à 79 Mio                    |
+| a        | 1,119, 1,120, 1,191 | 3,010, 3,021, 2,894 | 86 à 87 Mio                    |
+| c        | 1,106, 1,137, 1,142 | 3,075, 2,914, 2,917 | 85 à 87 Mio                    |
+| b1       | 1,178, 1,136, 1,181 | 0,959, 0,949, 0,942 | 115 à 116 Mio                  |
+| b2       | 1,377, 1,391, 1,435 | 6,472, 6,377, 6,560 | 126 à 129 Mio                  |
+| cw       | 1,384, 1,404, 1,429 | 6,851, 6,653, 6,741 | 129 à 130 Mio                  |
+
+Le premier build du natif prend 212 à 219 ms et sa reconstruction 16,0 à 16,7 ms. Dans les unités qu’un utilisateur rencontre :
+
+- **Premier build :** Vite en prend l’essentiel, et l’option la plus lente ajoute environ 85 ms.
+- **Reconstruction :** 16 ms avec le binaire appelé directement ou B1, 21 ms à travers le `sh` de pnpm, 48 ms à travers la commande de Node, 105 à 113 ms à travers le WebAssembly lancé à chaque appel.
+- **B1 :** il coûte environ 35 ms une fois, pour compiler le module, et environ 35 Mio de mémoire de plus dans le processus de Vite.
+
+### Installé depuis un dossier vide
+
+D’après la passe 1 ; les autres concordent à 30 ms près.
+
+| Option |  Temps | Téléchargé | Sur le disque | Commandes                                                                         |
+| ------ | -----: | ---------: | ------------: | --------------------------------------------------------------------------------- |
+| a      | 400 ms |  2 136 Kio |     5 126 Kio | `pnpm add -D perasc`                                                              |
+| b      | 406 ms |  1 167 Kio |     3 661 Kio | `pnpm add -D perasc-wasm`                                                         |
+| c      | 429 ms |  3 303 Kio |     8 786 Kio | `pnpm add -D perasc`                                                              |
+| d      | 657 ms |  5 121 Kio |     5 125 Kio | autoriser sa construction dans `pnpm-workspace.yaml`, `pnpm add -D perasc`        |
+| e      | 125 ms |  2 111 Kio |     5 120 Kio | récupérer `install.mjs`, `node install.mjs`, mettre `~/.peras/bin` dans le `PATH` |
+
+### Facilité
+
+D’un dossier vide à une page qui exécute Peras, compté sur ce qui a été exécuté ci-dessus. Les étapes propres au projet sont les mêmes pour chaque option, trois commandes : `pnpm create peras app`, `pnpm install` et `pnpm dev`. Ce que chaque option ajoute avant elles :
+
+| Voie      |                                                              Commandes en plus | Notions en plus                                                       | Erreurs rencontrées                                                                                                                        |
+| --------- | -----------------------------------------------------------------------------: | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Référence | 4 : installer Rust, cloner, `cargo build --release -p perasc`, régler `PERASC` | la chaîne d’outils de Rust, une construction du compilateur, `PERASC` | aucune ici ; la construction a pris 111 s, ses dépendances déjà téléchargées (une passe, non démontré), l’installation de Rust non mesurée |
+| A, B, C   |                                      0 une fois que le modèle dépend du paquet | aucune                                                                | aucune                                                                                                                                     |
+| D         |                                                  1 : autoriser sa construction | les constructions autorisées de pnpm                                  | sans elle, `perasc` sort avec 1                                                                                                            |
+| E         |                              3 : récupérer l’installeur, l’exécuter, le `PATH` | le `PATH`                                                             | aucune                                                                                                                                     |
+
+B et le repli de C ne disent que l’avertissement de Node selon lequel WASI « is an experimental feature », et leur commande le masque. La documentation de Node 26.15.0 marque encore WASI comme expérimental (stabilité 1, lue le 2026-12-14) : B, et C là où elle se replie, reposent sur une interface que Node ne tient pas pour stable.
+
+### Portée
+
+| Système                                      | A            | B            | C            | D            | E            |
+| -------------------------------------------- | ------------ | ------------ | ------------ | ------------ | ------------ |
+| Linux x64                                    | mesurée      | mesurée      | mesurée      | mesurée      | mesurée      |
+| macOS x64 et arm64, Windows x64, Linux arm64 | non atteinte | non atteinte | non atteinte | non atteinte | non atteinte |
+
+La CI ne fait tourner que Linux x64 (`ubuntu-latest` dans chaque workflow). Aucun autre système n’est atteint depuis ce conteneur, et aucun n’est estimé. A, C, D et E atteignent un système une fois que la CI construit son binaire sur une machine de ce système. B atteint tout système où Node exécute WASI.
+
+### Écarts au protocole
+
+- **La mesure à travers Vite** a été écrite après les passes par fichier et commitée avant ses propres passes (`09b68a2`). Son premier build est un `vite build`. Sa reconstruction est la surveillance de Vite, cinq changements, leur médiane.
+- **Trois constats ont été rencontrés en construisant cette mesure :**
+  - F337 : les plugins ne pouvaient pas être publiés tels quels ;
+  - F339 : la surveillance de Vite ne reconstruisait pas un `.peras` modifié ;
+  - F340 : le lanceur de B écrivait sous son dossier courant un module demandé hors de ce dossier, et sortait avec 0.
+
+  Les trois sont corrigés, chacun avec un test qui échouait avant. La correction de F340 a changé le lanceur de B après les passes par fichier, dont toutes les sorties étaient sous le dossier courant : B-1 y tenait, et les passes à travers Vite utilisent le lanceur corrigé.
+
+- **B1 demande un plugin qui accepte une fonction :** le `perasc` de `vite-plugin-peras` peut désormais en être une.
+- **À travers Vite, le `dist` n’est comparé qu’au premier tour.**
+- **Node :** la machine exécute Node 24.22.3, sous les `engines` de l’espace de travail (26.13.0 ou plus).
+
+## Le verdict (2026-12-14)
+
+**A, par la règle enregistrée** : le binaire natif dans un paquet de son système, appelé par son chemin.
+
+- **Les bornes :** A, B et C tiennent B-1 à B-4 et atteignent le système que la CI fait tourner. D échoue à B-4 par son script d’installation, comme prévu. E tient les bornes mais demande trois commandes et le `PATH` en plus, hors de npm.
+- **La facilité :** A, B et C sont égales et les meilleures.
+- **La vitesse :** A appelée par son chemin reste dans le bruit du natif, par fichier comme à travers Vite. C l’égale, car elle est A partout où un binaire convient. B1 est à 1,14 à 1,18 au premier build, et B2 est la plus lente.
+- **L’égalité entre A et C :** les deux sont dans le bruit, donc l’installation la plus petite l’emporte : A, 5 126 Kio sur le disque contre 8 786 Kio pour C.
+
+Ce que le verdict ne tranche pas, pour le propriétaire :
+
+- **La portée :** la portée de A au-delà de Linux x64 est démontrée par la CI qui construit ses binaires, avant toute publication. D’ici là, A sur un autre système n’est pas démontrée.
+- **C au lieu de A :** C atteindrait des systèmes que la CI ne fait pas tourner, par le WebAssembly, pour 3,6 Mio de plus à chaque installation et une interface que Node marque expérimentale. Ce choix revient au propriétaire ; la règle retient A.
+- **Les plugins appellent le binaire par son chemin, jamais la commande :** à travers la commande de Node, chaque reconstruction prend trois fois plus de temps.
+
+À l’entrée :
+
+- les plugins résolvent le binaire depuis le paquet `perasc`, et la fonction mesurée pour B1 s’en va, ses chiffres gardés ici ;
+- le modèle dépend de `perasc` ;
+- un workflow construit le binaire de chaque système sur sa machine et publie avec provenance ;
+- les prototypes de B et de C restent dans `bench/npm` comme sources de la mesure.
+
+Non démontré au sens de G9 et G10 de la décision 0054 : aucune affirmation publique ne repose sur ces chiffres.
