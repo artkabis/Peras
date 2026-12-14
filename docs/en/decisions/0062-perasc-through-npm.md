@@ -185,6 +185,8 @@ The CI runs Linux x64 alone (`ubuntu-latest` in every workflow). Every other sys
 
 **The owner's choice, 2026-12-14:** A, as the rule says ("On garde A comme le dit la règle"). The function `vite-plugin-peras` took as its `perasc` to measure B1 is removed the same day, its figures kept above and its code at commit `09b68a2`; `scripts/bench-npm.mjs --vite` measures every option but B1 since.
 
+**The names, chosen by the owner on 2026-12-14:** the packages a user types stay short and unscoped, `perasc`, `create-peras` (which `pnpm create peras` needs), `vite-plugin-peras` (the prefix Vite's documentation asks of a plugin) and `vitest-peras`; the native binaries go under the scope `@peras`, as esbuild, Biome and SWC ship theirs: `@peras/perasc-linux-x64`, `@peras/perasc-linux-arm64`, `@peras/perasc-darwin-x64`, `@peras/perasc-darwin-arm64`, `@peras/perasc-win32-x64`, so that no one but the scope's owner publishes a package `perasc` installs by itself. `peras` is to be reserved. On 2026-12-14 the registry had none of these names; whether the organization `peras` is free could not be read from this container (npmjs.com is not reached), and `@peras-lang` takes its place if it is not.
+
 What the verdict does not settle, for the owner:
 
 - **Reach:** A's reach beyond Linux x64 is shown by the CI that builds its binaries, before anything is published. Until then, A on another system is not shown.
