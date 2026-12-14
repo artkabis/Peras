@@ -44,6 +44,9 @@ export default defineConfig(
       // The workloads of decision 0065, measured as written (scripts/bench-strings.mjs);
       // the TypeScript checked by bench/strings/tsconfig.json.
       "bench/strings/**",
+      // The programs of decision 0074, measured as written (scripts/bench-pad.mjs);
+      // the TypeScript checked by bench/pad/tsconfig.json.
+      "bench/pad/**",
       // The modules and tests of decision 0040, measured as written (scripts/bench-tests.mjs).
       "bench/tests/**",
       // The versions of decision 0015, measured as written (scripts/bench-stream.mjs).
