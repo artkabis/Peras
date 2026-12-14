@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0062-perasc-through-npm.md](../../fr/decisions/0062-perasc-through-npm.md)._
 
-_Status: protocol registered on 2026-12-02; measured on 2026-12-14 ([`bench/npm`](../../../bench/npm), six runs of 21 rounds); A retained by the registered rule and chosen by the owner the same day, with its reach beyond Linux x64 to be measured by the CI that builds its binaries; the landing waits for the owner's choices (names, account, version); nothing published. Asked by the owner on 2026-12-02: the step from npm to Peras is a friction for adopting the language._
+_Status: protocol registered on 2026-12-02; measured on 2026-12-14 ([`bench/npm`](../../../bench/npm), six runs of 21 rounds); A retained by the registered rule and chosen by the owner the same day, landed the same day; its binary built and run by the CI on its five systems the same day (Release run 49344825754); nothing published. Asked by the owner on 2026-12-02: the step from npm to Peras is a friction for adopting the language._
 
 ## Context
 
@@ -153,12 +153,14 @@ Only Node's warning that WASI "is an experimental feature" is said by B and C's 
 
 ### Reach
 
-| System                                        | A           | B           | C           | D           | E           |
-| --------------------------------------------- | ----------- | ----------- | ----------- | ----------- | ----------- |
-| Linux x64                                     | measured    | measured    | measured    | measured    | measured    |
-| macOS x64 and arm64, Windows x64, Linux arm64 | not reached | not reached | not reached | not reached | not reached |
+| System                                        | A                       | B           | C           | D           | E           |
+| --------------------------------------------- | ----------------------- | ----------- | ----------- | ----------- | ----------- |
+| Linux x64                                     | measured                | measured    | measured    | measured    | measured    |
+| macOS x64 and arm64, Windows x64, Linux arm64 | built and run by the CI | not reached | not reached | not reached | not reached |
 
 The CI runs Linux x64 alone (`ubuntu-latest` in every workflow). Every other system is not reached from this container, and none is estimated. A, C, D and E reach a system once the CI builds its binary on a runner of that system. B reaches any system where Node runs WASI.
+
+**A's reach, read on 2026-12-14** (the Release workflow, run 49344825754 on commit `cbc8b92`, started by the owner without publication): each of the five jobs built `perasc` for release on a runner of its system, staged `@peras/perasc-<system>`, ran `perasc --version` (`perasc 0.5.0` on all five) and built the template's `hello.peras`. Linux x64 and Linux arm64 ran on `ubuntu-22.04` and `ubuntu-22.04-arm`, macOS arm64 on `macos-latest`, macOS x64 on `macos-latest` for the target `x86_64-apple-darwin` (run under Rosetta, not on an Intel processor), Windows x64 on `windows-latest`. The five `hello.wasm` have the same sha256, `1e0322a008afb5857ac3719546ebc79ea5bca0262f3727e5aed0825a7c1bfa42`: the compiler gives the same module on every system. What this does not show: an install through npm on these systems (the packages are not on the registry yet), and any time: no figure of speed, load or memory is measured beyond Linux x64.
 
 ### Departures from the protocol
 
@@ -191,7 +193,7 @@ The CI runs Linux x64 alone (`ubuntu-latest` in every workflow). Every other sys
 
 What the verdict does not settle, for the owner:
 
-- **Reach:** A's reach beyond Linux x64 is shown by the CI that builds its binaries, before anything is published. Until then, A on another system is not shown.
+- **Reach:** A's reach beyond Linux x64 is shown by the CI that builds its binaries, before anything is published: done on 2026-12-14 for its five systems (Reach, above); an install through npm there waits for the publication.
 - **C instead of A:** C would reach systems the CI does not run, through WebAssembly, for 3.6 MiB more on every install and an interface Node marks experimental. The owner kept A.
 - **The plugins call the binary by its path, never the command:** through Node's command, every rebuild takes three times as long.
 

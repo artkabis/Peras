@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0062-perasc-through-npm.md](../../en/decisions/0062-perasc-through-npm.md)._
 
-_Statut : protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée et choisie par le propriétaire le jour même, sa portée au-delà de Linux x64 à mesurer par la CI qui construit ses binaires ; l’entrée attend les choix du propriétaire (noms, compte, version) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
+_Statut : protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée et choisie par le propriétaire le jour même, entrée le jour même ; son binaire construit et exécuté par la CI sur ses cinq systèmes le jour même (passe 49344825754 de Release) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
 
 ## Contexte
 
@@ -153,12 +153,14 @@ B et le repli de C ne disent que l’avertissement de Node selon lequel WASI « 
 
 ### Portée
 
-| Système                                      | A            | B            | C            | D            | E            |
-| -------------------------------------------- | ------------ | ------------ | ------------ | ------------ | ------------ |
-| Linux x64                                    | mesurée      | mesurée      | mesurée      | mesurée      | mesurée      |
-| macOS x64 et arm64, Windows x64, Linux arm64 | non atteinte | non atteinte | non atteinte | non atteinte | non atteinte |
+| Système                                      | A                                | B            | C            | D            | E            |
+| -------------------------------------------- | -------------------------------- | ------------ | ------------ | ------------ | ------------ |
+| Linux x64                                    | mesurée                          | mesurée      | mesurée      | mesurée      | mesurée      |
+| macOS x64 et arm64, Windows x64, Linux arm64 | construite et exécutée par la CI | non atteinte | non atteinte | non atteinte | non atteinte |
 
 La CI ne fait tourner que Linux x64 (`ubuntu-latest` dans chaque workflow). Aucun autre système n’est atteint depuis ce conteneur, et aucun n’est estimé. A, C, D et E atteignent un système une fois que la CI construit son binaire sur une machine de ce système. B atteint tout système où Node exécute WASI.
+
+**La portée de A, lue le 2026-12-14** (le workflow Release, passe 49344825754 sur le commit `cbc8b92`, lancée par le propriétaire sans publication) : chacun des cinq jobs a construit `perasc` en release sur une machine de son système, préparé `@peras/perasc-<système>`, exécuté `perasc --version` (`perasc 0.5.0` sur les cinq) et construit le `hello.peras` du modèle. Linux x64 et Linux arm64 ont tourné sur `ubuntu-22.04` et `ubuntu-22.04-arm`, macOS arm64 sur `macos-latest`, macOS x64 sur `macos-latest` pour la cible `x86_64-apple-darwin` (exécutée sous Rosetta, pas sur un processeur Intel), Windows x64 sur `windows-latest`. Les cinq `hello.wasm` ont le même sha256, `1e0322a008afb5857ac3719546ebc79ea5bca0262f3727e5aed0825a7c1bfa42` : le compilateur donne le même module sur chaque système. Ce que cela ne démontre pas : une installation par npm sur ces systèmes (les paquets ne sont pas encore sur le registre), ni aucun temps : aucun chiffre de vitesse, de charge ou de mémoire n’est mesuré au-delà de Linux x64.
 
 ### Écarts au protocole
 
@@ -191,7 +193,7 @@ La CI ne fait tourner que Linux x64 (`ubuntu-latest` dans chaque workflow). Aucu
 
 Ce que le verdict ne tranche pas, pour le propriétaire :
 
-- **La portée :** la portée de A au-delà de Linux x64 est démontrée par la CI qui construit ses binaires, avant toute publication. D’ici là, A sur un autre système n’est pas démontrée.
+- **La portée :** la portée de A au-delà de Linux x64 est démontrée par la CI qui construit ses binaires, avant toute publication : fait le 2026-12-14 pour ses cinq systèmes (Portée, plus haut) ; une installation par npm y attend la publication.
 - **C au lieu de A :** C atteindrait des systèmes que la CI ne fait pas tourner, par le WebAssembly, pour 3,6 Mio de plus à chaque installation et une interface que Node marque expérimentale. Le propriétaire a gardé A.
 - **Les plugins appellent le binaire par son chemin, jamais la commande :** à travers la commande de Node, chaque reconstruction prend trois fois plus de temps.
 
