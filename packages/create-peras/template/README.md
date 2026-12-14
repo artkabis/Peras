@@ -10,6 +10,6 @@ pnpm test     # the test blocks of src/*.peras
 pnpm build    # dist/, failing on any error
 ```
 
-`perasc` is read from the `PERASC` environment variable, else from `vite.config.ts` and
-`vitest.config.ts`. Write your Peras in `src/`; the guide is at
+`perasc`, the compiler, comes from the package `perasc`, which installs the binary of your
+system; the `PERASC` environment variable names another. Write your Peras in `src/`; the guide is at
 https://github.com/artkabis/Peras/blob/main/docs/en/guide/getting-started.md.

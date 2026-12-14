@@ -92,6 +92,19 @@ for (const pkg of ["create-peras", "vite-plugin-peras", "vitest-peras", "vscode-
       : "none";
   if (v !== version) problems.push(`packages/${pkg} is ${v}, the compiler ${version}`);
 }
+// The package perasc of decision 0062 and the binaries it depends on.
+{
+  /** @type {unknown} */
+  const manifest = JSON.parse(read("npm/perasc/package.json"));
+  const m = /** @type {{ version?: string, optionalDependencies?: Record<string, string> }} */ (
+    manifest
+  );
+  if (m.version !== version)
+    problems.push(`npm/perasc is ${String(m.version)}, the compiler ${version}`);
+  for (const [name, v] of Object.entries(m.optionalDependencies ?? {})) {
+    if (v !== version) problems.push(`npm/perasc depends on ${name} ${v}, the compiler ${version}`);
+  }
+}
 for (const p of en) {
   console.log(
     `${p.done ? "done" : "open"}  ${p.name}${p.done ? "" : ` (${String(p.open.length)} left)`}`,

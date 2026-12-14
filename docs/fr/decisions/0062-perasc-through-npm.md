@@ -202,4 +202,14 @@ Ce que le verdict ne tranche pas, pour le propriétaire :
 - un workflow construit le binaire de chaque système sur sa machine et publie avec provenance ;
 - les prototypes de B et de C restent dans `bench/npm` comme sources de la mesure.
 
+**Entrée le 2026-12-14, rien de publié :**
+
+- le paquet `perasc` est dans `npm/perasc`, hors de l’espace de travail, dont le registre n’a pas encore les dépendances optionnelles ; son `binary()` donne le chemin de `@peras/perasc-<système>` ;
+- `scripts/npm-stage.mjs` prépare le paquet du binaire d’un système ;
+- `vite-plugin-peras` et `vitest-peras` prennent, quand aucune option n’en nomme un, `PERASC`, puis le binaire du paquet `perasc` du projet par son chemin, puis `perasc` dans le `PATH` (`packages/vite-plugin-peras/e2e/perasc-package.test.ts`) ;
+- le modèle de `create-peras` dépend de `perasc` et ne nomme aucun compilateur ;
+- `.github/workflows/release.yml`, lancé à la main, construit les cinq binaires sur des machines de leurs systèmes, exécute chacun sur le modèle, et ne publie que sur demande et quand la variable du dépôt `NPM_PUBLISH` vaut `true`, ce que le propriétaire règle une fois que l’organisation `peras` fait confiance au workflow.
+
+Le binaire de Linux est construit contre la glibc 2.35 plutôt que musl, qui était plus lent (constat F341). Les plugins et `create-peras` restent `private` jusqu’au feu vert du propriétaire.
+
 Non démontré au sens de G9 et G10 de la décision 0054 : aucune affirmation publique ne repose sur ces chiffres.

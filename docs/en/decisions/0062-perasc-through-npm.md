@@ -202,4 +202,14 @@ At the landing:
 - a workflow builds the binary of each system on its runner and publishes with provenance;
 - B's and C's prototypes stay in `bench/npm` as the measure's sources.
 
+**Landed on 2026-12-14, nothing published:**
+
+- the package `perasc` is in `npm/perasc`, outside the workspace, whose optional dependencies the registry does not have yet; its `binary()` gives the path of `@peras/perasc-<system>`;
+- `scripts/npm-stage.mjs` stages the package of one system's binary;
+- `vite-plugin-peras` and `vitest-peras` take, when no option names one, `PERASC`, then the binary of the project's package `perasc` by its path, then `perasc` on the `PATH` (`packages/vite-plugin-peras/e2e/perasc-package.test.ts`);
+- the template of `create-peras` depends on `perasc` and names no compiler;
+- `.github/workflows/release.yml`, started by hand, builds the five binaries on runners of their systems, runs each on the template, and publishes only when asked and when the repository variable `NPM_PUBLISH` is `true`, which the owner sets once the organization `peras` trusts the workflow.
+
+The binary of Linux is built against glibc 2.35 rather than musl, which was slower (finding F341). The plugins and `create-peras` stay `private` until the owner's go.
+
 Not shown under decision 0054's G9 and G10: no public claim rests on these figures.

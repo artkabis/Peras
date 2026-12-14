@@ -34,16 +34,15 @@ export function create(folder, options = {}) {
     for (const name of ["vite-plugin-peras", "vitest-peras"]) {
       pkg.devDependencies[name] = `link:${relative(target, join(repo, "packages", name))}`;
     }
-    const perasc = JSON.stringify(join(repo, "target", "release", "perasc"));
-    for (const config of ["vite.config.ts", "vitest.config.ts"]) {
+    // The compiler of the checkout, not the package `perasc` of npm.
+    delete pkg.devDependencies.perasc;
+    const perasc = `{ perasc: process.env.PERASC ?? ${JSON.stringify(join(repo, "target", "release", "perasc"))} }`;
+    for (const [config, call] of /** @type {[string, string][]} */ ([
+      ["vite.config.ts", "peras("],
+      ["vitest.config.ts", "perasTests("],
+    ])) {
       const file = join(target, config);
-      writeFileSync(
-        file,
-        readFileSync(file, "utf8").replace(
-          'process.env.PERASC ?? "perasc"',
-          `process.env.PERASC ?? ${perasc}`,
-        ),
-      );
+      writeFileSync(file, readFileSync(file, "utf8").replace(`${call})`, `${call}${perasc})`));
     }
   }
   writeFileSync(manifest, `${JSON.stringify(pkg, null, 2)}\n`);

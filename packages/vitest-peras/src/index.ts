@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Plugin } from "vite";
@@ -13,7 +14,11 @@ import type { Plugin } from "vite";
  * tests, one a block, each failing with that message.
  */
 export interface PerasTestOptions {
-  /** The `perasc` executable. Default: the `PERASC` environment variable, then `perasc`. */
+  /**
+   * The `perasc` executable. Default: the `PERASC` environment variable,
+   * then the native binary of the package `perasc` installed in the
+   * project (decision 0062), then `perasc` on the `PATH`.
+   */
   perasc?: string;
   /** Which files are test files. Default: every `.peras` and `.apeiron` file. */
   include?: RegExp;
@@ -36,13 +41,33 @@ function build(perasc: string, path: string): Promise<string> {
   );
 }
 
+/**
+ * The `perasc` of a project when no option names one: `PERASC`, then the
+ * binary of the package `perasc` by its path (decision 0062), then the `PATH`.
+ */
+async function findPerasc(root: string): Promise<string> {
+  const fromEnv = process.env.PERASC;
+  if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
+  let entry: string;
+  try {
+    entry = createRequire(join(root, "package.json")).resolve("perasc");
+  } catch {
+    return "perasc";
+  }
+  const found = (await import(pathToFileURL(entry).href)) as { binary?: () => string };
+  return typeof found.binary === "function" ? found.binary() : "perasc";
+}
+
 /** The plugin: a Peras test file becomes a module of Vitest's tests. */
 export default function perasTests(options: PerasTestOptions = {}): Plugin {
-  const perasc = options.perasc ?? process.env.PERASC ?? "perasc";
+  let perasc = options.perasc ?? "perasc";
   const include = options.include ?? /\.(peras|apeiron)$/;
   return {
     name: "vitest-peras",
     enforce: "pre",
+    async configResolved(config) {
+      if (options.perasc === undefined) perasc = await findPerasc(config.root);
+    },
     async transform(_code, id) {
       const path = id.split("?", 1)[0] ?? id;
       if (!include.test(path)) return null;
