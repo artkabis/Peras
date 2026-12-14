@@ -1,0 +1,123 @@
+# 0074: `padStart` on strings
+
+_French translation: [../../fr/decisions/0074-padstart.md](../../fr/decisions/0074-padstart.md)._
+
+_Status: protocol registered on 2026-12-14, before any floor, prototype or measure, as the rule of the project asks. Its scope and estimate were written on 2026-12-09 as 0069 on a branch that was never merged; that number and the four after it were taken on `main` meanwhile, so it is 0074. Asked by the owner on 2026-12-14 ("Enregistre le protocole de la décision 0069"). It takes up the ninth friction [decision 0046](0046-what-to-build-next-again.md) ranks, "`String(month).padStart(2, "0")` → a pad2 written by hand". Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+
+## Context
+
+What was read before writing this (findings M019, M064), at `cbc8b92`:
+
+- **The friction**: decision 0046's ledger, translated from `bench/next/ledger.ts`, met `E0200` twice on `String(month).padStart(2, "0")`; the developer wrote `pad2` by hand (`bench/next/ledger.peras`, six lines, [ledger](../../../bench/next/ease/ledger.md)). `String(x)` has an answer today, `x.toString()`; `padStart` has none, in either mode: it is not in `STRING_METHODS` (`crates/perasc-check/src/builtins.rs`).
+- **Its nearest neighbour is `repeat`**, followed end to end: the checker's `string_method` (one line), `RuntimeFn::Repeat` in `crates/perasc-ir/src/lib.rs` (its place in `ALL`, 83 functions today, its name, its operands, its result), `text_method` in `crates/perasc-ir/src/lower/functional.rs` (one line), the interpreter's oracle (`crates/perasc-ir/src/interp.rs`, four lines), `str_repeat` in `crates/perasc-runtime/runtime/buffers.wat` (17 lines), the managed module's `$repeat` (`crates/perasc-codegen-js/src/runtime.rs`, one line). The direct backend imports a runtime function by its name and needs no change (`crates/perasc-codegen-wasm/src/lib.rs`, `BufOp::Runtime`); the Rust backend compiles no string.
+- **The IR, printed before this protocol was written** (M064; `perasc_driver::compile_ir`, then `perasc_ir::optimize`, the same before and after here), of the ways a user pads today:
+  - by hand on an integer, `` `0${n}` `` under an `if`: one buffer, the digits written into it (`fmt_int_len`, `fmt_int_append`, decision 0017), no string of their own;
+  - by hand on a float, as the ledger's `pad2(n: f64)`: `fmt_float` makes a string, the template a second into which the first is copied, then the first is released, two buffers where one would do (finding F342, recorded with this decision); and the caller's template copies `pad2`'s result a third time;
+  - with `fill.repeat(width - s.length) + s`: `str_repeat` makes a buffer, the `+` a second, the first is released;
+  - in a template, `` `2026-${"0".repeat(2 - ms.length)}${ms}` ``, the same: each `repeat` a buffer of its own, released after the template's buffer is filled.
+    A `padStart` has an obvious place in that IR: `ExprKind::Buf(BufOp::Runtime(RuntimeFn::PadStart), [s, width, fill])`, operands a lent string, an `i32`, a lent string, result an owned string, the same shape as `Replace`'s with an integer in the middle. No new kind of place, no new type, no ownership rule: the lowering's paths that write are not touched (the trap of F016).
+- **Pruning** (`crates/perasc-runtime/src/prune.rs`) keeps only the runtime functions a module calls: a module that does not call `padStart` keeps the bytes it has today.
+- **`length` counts bytes in an owned module, UTF-16 units in a managed one** (decision 0008, finding F309, decision 0056): `padStart`'s width inherits it. On ASCII the two agree; beyond it they differ, as `length` already does.
+- **[Decision 0070](0070-short-strings-without-a-block.md)**, short strings held in a word with no block, has its floors measured and no option designed: if it lands before this protocol runs, the two-byte pads of W1 and W3 allocate nothing in p0 either, and the ratios here change. This protocol runs at a named commit and says which.
+
+## What a user has without it (finding M053)
+
+`pad2` written by hand for a width known and small, or `fill.repeat(width - s.length) + s` for any width, which takes the fill whole (no cut when it is longer than one character) and costs two allocations. p0 below is what a user writes, the way decision 0046's translation wrote it.
+
+## The meaning, the same in every option
+
+- `s.padStart(width: i32, fill: String): String`: when `s.length >= width` or `fill` is empty, a copy of `s`; otherwise `fill` repeated and cut to `width - s.length`, then `s`; as JavaScript's.
+- In an owned module, a cut inside a character of `fill` moves back to its start, as `slice` does, so the result is valid text and can be up to three bytes shorter than `width`.
+- A width beyond what one block holds stops the program as `repeat` does (`TOO_LARGE`).
+- **Both arguments required**: a built-in method has a fixed list of parameters (`Method { params }`); a second arity is a change of the checker of its own. The one-argument form, `padStart(8)`, gives a diagnostic that writes `padStart(8, " ")`.
+- **Not in this decision**: `padEnd` (the same function with one operand more; added in the same step if `padStart` lands, its own A/B otherwise), and `String(x)` (`x.toString()` exists; making `E0200` name it is a diagnostic's change).
+
+**Checked by code before it was registered** (finding M003): the rule above, written twice in JavaScript, by UTF-16 units and by UTF-8 bytes with the cut moved back, gives `String.prototype.padStart`'s result on 100,000 random ASCII cases (widths from -5 to 24, fills of 0 to 3 characters), both ways. Its first version cut the bytes wrongly on a fill of two bytes and wrote a replacement character; the rule as written is the second. Four cases beyond ASCII are the reference, owned and managed:
+
+| `s`    | `width` | `fill` | Owned (bytes) | Managed, JavaScript's |
+| ------ | ------: | ------ | ------------- | --------------------- |
+| `"ab"` |       5 | `"·"`  | `"·ab"`, 4    | `"···ab"`             |
+| `"ab"` |       6 | `"·"`  | `"··ab"`, 6   | `"····ab"`            |
+| `"é"`  |       4 | `"x"`  | `"xxé"`, 4    | `"xxxé"`              |
+| `"ab"` |       7 | `"é·"` | `"é·ab"`, 6   | `"é·é·éab"`           |
+
+## The options
+
+- **p0. As today**: `pad2` by hand, or `repeat` and `+`.
+- **p1, a runtime function**: `str_pad_start(s, width, fill) -> owned` in `buffers.wat`, one allocation of exactly the size; `padStart` in the managed module is JavaScript's own (`PERAS_PROTO_PAD=p1`).
+- **p2, lowered into what exists**: the compiler writes p0's `repeat`, `slice` (for the cut) and `+` itself; no byte of runtime more, three allocations where the fill is cut, two otherwise (`PERAS_PROTO_PAD=p2`).
+- **p3s, a string padded into the template**: p1, and when `padStart`'s result goes straight into a template or a `+`, a piece of its own in `template()` (`crates/perasc-ir/src/lower/format.rs`, `enum Piece`): its room is `max(width, s.length)`, the fill and `s` appended into the template's buffer by `str_pad_append`, no string of its own (`PERAS_PROTO_PAD=p3s`).
+- **p3i, an integer's digits padded into the template**: p1, and `n.toString().padStart(w, f)` on an integer in a template writes the digits padded (`fmt_int_pad_len`, `fmt_int_pad_append`), as decision 0017 writes them unpadded, no string at all (`PERAS_PROTO_PAD=p3i`).
+- **p3**: p3s and p3i together (`PERAS_PROTO_PAD=p3`). Each part is measured alone and both together (finding M043).
+
+The managed module gets JavaScript's `padStart` under every option but p0; its only alternative, a helper of the glue, is not an option: it would be slower than the engine's own and grow the glue (F320).
+
+## The estimate, before any prototype
+
+From the code read and the IR printed above; a figure here is a sizing, one build on one machine, "not shown" under decision 0054's grid until this protocol measures it.
+
+| Option | Files touched                                                                                                            | Lines, about                                       | Work, about      | Runtime bytes in a module that calls it                                                                                                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| p1     | checker (2 lines), IR (`RuntimeFn`, 6), lowering (1), interpreter and `text` (20), `buffers.wat` (35 to 40), managed (1) | 70 of code, 80 to 120 of tests, docs in both langs | one session      | 200 to 400: at `cbc8b92`, `str_repeat`'s use measured 380 more than `toString()` alone (3,791 and 3,411 bytes, TLSF linked), `toUpperCase()`'s 191, `slice()`'s 247; `str_pad_start` reads two lengths more and cuts once |
+| p2     | checker, lowering (30, a conditional and up to three operations)                                                         | 40 of code, the same tests                         | half a session   | none more than `repeat` and `slice`                                                                                                                                                                                       |
+| p3s    | p1, and `format.rs`'s `Piece` (a variant, its room, its append), one runtime function                                    | p1 and 60 to 90                                    | one session more | p1's and 100 to 200                                                                                                                                                                                                       |
+| p3i    | p1, and `format.rs`'s `Piece`, two runtime functions beside `fmt_int_len` and `fmt_int_append`                           | p1 and 60 to 90                                    | one session more | p1's and 100 to 200                                                                                                                                                                                                       |
+| all    | a module that does not call `padStart`                                                                                   |                                                    |                  | 0, by pruning; `check-regression` must read every such module identical                                                                                                                                                   |
+
+The compiler grows by the assembled functions (the allocator module holds every runtime function) and the checker's lines: a few hundred bytes for p1. Its speed is not expected to move: one name more in a `match`, one function more in a runtime already parsed once; `used_helpers`'s trap (F320) does not apply, `padStart` adds no helper to the managed glue. p3's pieces change the template's lowering, which the differential test does not see (M026): their tests are end to end.
+
+## The floors first (finding M041)
+
+Each floor is written by hand in Peras with the layout an option would have the compiler produce, its result the program's, byte for byte, committed in `bench/pad/` before any prototype:
+
+- **W1's floor, p3i's layout**: the date written by four templates under `if`, one for each of `m < 10` and `d < 10`, the integers' digits written into the line's buffer and the `"0"` a piece of static text; no string of the month or the day.
+- **W2's floor, p3s's layout**: the pads of each width and fill made once, before the loop, in an array, and each cell written `` `${pads[k]}${s}` ``, both lent into the row's buffer; no string of the padded cell.
+
+p3i is built only if W1's floor takes at most 0.90 of p0's time, and p3s only if W2's floor does, the whole 95 % interval under 0.90; a floor that fails is the measure of its option, recorded, and the option is not built. p1 and p2 are built whatever the floors give: they bring the capability, and the floors do not bound them.
+
+## The programs
+
+Each written in TypeScript first, as a developer does, then translated into Peras under each option as decision 0046 translated, by `perasc check` runs until it builds; every version gives the TypeScript's result.
+
+- **W1, dates** (`bench/pad/w1.peras`, `w1.ts`): 1,000,000 dates `yyyy-mm-dd` made from three `i32` drawn by decision 0046's generator, each line padded twice, `String(m).padStart(2, "0")` in TypeScript; the result the number of lines and a hash of their bytes, so that no string crosses to JavaScript in the loop. p0 is a `pad2(n: i32): String` as a user writes it.
+- **W2, a table** (`bench/pad/w2.peras`, `w2.ts`): 100,000 rows of three cells read from an array of 64 words, padded to widths 8, 12 and 20, two with the fill `" "` and one with `"·"` (two bytes in UTF-8, cut at odd widths in an owned module); the result a hash. p0 is `fill.repeat(k / fill.length) + s` under `if (k > 0)`, which gives the cut rule's result for a fill of one character.
+- **W3, the ledger** (`bench/next/ledger.peras`): `pad2(month)` written `month.toString().padStart(2, "0")`, the rest unchanged, against the version with `pad2` (p0) and `ledger.ts`, with decision 0046's inputs (`scripts/bench-next.mjs`: 20,000 lines). Its month is an `f64`: this is the float's case of the context, where p1 makes as many strings as p0.
+- **Guarded, none may change**: every module of the repository by `check-regression`, none of which calls `padStart`.
+
+## What is measured, registered now
+
+The measure is made by a committed script, `scripts/bench-pad.mjs`, at a named commit; it writes `bench/pad/results.json`, with the commit, the machine, the versions of Node and Rust and every round's raw time, and `RESULTS.md` beside it (decision 0054, C1); every interval by `scripts/stats.mjs`. Its `--check` runs every line of the measure with one small round (finding M060). Every owned module is built by `target/release/perasc` of that commit, optimized, with the TLSF allocator, each option by its `PERAS_PROTO_PAD` (finding M029); the TypeScript by the same build as `scripts/bench-next.mjs`.
+
+1. **Correctness, before any time is taken**: every version of every program gives the TypeScript's result, twice on one instance (finding M035), in both modes; the four reference cases above give their row in each mode; 100,000 random ASCII `(s, width, fill)`, widths from -5 to 24 and fills of 0 to 3 characters, give JavaScript's `padStart` in both modes, the owned module beside the interpreter's oracle; the differential test passes with `PERAS_DIFFERENTIAL_SEEDS=2000` under each option, its generator extended with `padStart` on strings of the program and on an integer's `toString()`, and fails with each option's runtime function broken on purpose (finding M015); no block is left alive or read after it is released, under the debug allocator (`__perasHeap.checkLeaks()`).
+2. **The noise, first**: three A/A runs, p0 against itself at 21 rounds, on W1 and W2, each instance loaded in turn in each place (finding M061); the smallest detectable effect is the largest half-width of their 95 % intervals (decision 0054, C2). If it is more than 0.01, half the distance from 1 to the bound of 1.02 below, the rounds are raised until it is not, to 101 at most, and the number used is written here before the options are timed; if 101 rounds do not bring it under 0.01, the bound of 1.02 stays and an interval that straddles it gives "not shown".
+3. **Speed**: in Node 24, in one process, p0, p0 again, each option built and each floor, the order alternating round by round, two calls of warm-up a version each round, nothing else running (decision 0054, G7). The ratio to p0 taken round by round, its median and 95 % interval by a bootstrap of 10,000 draws. W1 and W2 again in Chromium, a second engine (G10), which decides nothing alone. The managed module of W1 and W2 is timed against the TypeScript as a guard, which decides nothing: under p1, it calls the same function.
+4. **CPU load**: the time a core is kept busy over each version's loop, `process.cpuUsage` over wall time, as decision 0012 measures it.
+5. **Memory and bytes**: each module's size, raw and gzipped, under each option, by `check-regression`; the module's memory at the end of the loop, and the blocks left alive under the debug allocator, for every program timed.
+6. **The compiler**: its time by `check-regression` (median ratio at most 1.05) and its size, under each option.
+7. **Ease**: W1, W2 and W3 written in p0 and with `padStart`: lines, notions to learn beyond the TypeScript, errors met at each `perasc check` run, counted as decision 0046 counts them (`bench/next/ease/`).
+
+## The criteria, registered now
+
+An option is kept when all of these hold:
+
+- **K1, correctness**: every result is the same, the reference cases and the random ones included; the differential test passes and fails when the option is broken; no block is left alive or read after it is released, on every program and test.
+- **K2, ease**: W1, W2 and W3 with `padStart` meet no error of `padStart` or of `String`, and each is shorter than its p0, in lines; no notion is learned that the TypeScript does not have.
+- **K3, speed**: W1, W2 and W3 each take at most 1.02 of p0's time, the upper end of the interval at most 1.02, the A/A control's interval containing 1: a user who writes as in TypeScript pays no more than one who pads by hand.
+- **K4, bytes**: every module that does not call `padStart` is identical (`check-regression`, finding M038); a module that calls it grows by at most p1's 400 bytes, p2's nothing beyond `repeat` and `slice`, and 200 more for p3s or p3i each.
+- **K5, memory**: at most 1.10 times p0's, or one page of 64 KiB more (finding M037).
+- **K6, the compiler**: no slower than 1.05; its size reported, and its growth entered as an open finding the day the option lands (F231's rule).
+
+An interval that straddles a threshold gives "not shown", never a pass (finding M001). Of the options kept, the one that adds fewest bytes to a module that calls it: p2, then p1, then p3s or p3i, then p3; a larger one is chosen only if it takes at most 0.90 of the smaller's time on W1 or W2, its whole interval under 0.90. If no option is kept, nothing lands and the decision records why.
+
+**Expected, not deciding**: p1 on W1 makes a string of the digits and one of the pad, where p0's `pad2` makes one: p1 may fail K3 there, and p3i is what would pass it. On W3, a float's month, p1 makes as many strings as p0.
+
+## What this cannot show, said now
+
+- **One family of engines**: Node and Chromium are both V8; Firefox and WebKit are not run (G10 for V8 only).
+- **The width's unit differs between the modes beyond ASCII**; this decision does not change it (decision 0056's), and the reference cases say how.
+- **The one-argument form** is left to a change of the checker that gives built-in methods a default; its absence is a friction that stays.
+- **W1 and W2 are of this decision's writing**; W3 is the only program written before it, and its pads are a small part of its time: K3 guards it, it is not expected to show a gain.
+
+## Record
+
+Nothing yet: the floors come first.
