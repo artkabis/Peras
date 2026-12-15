@@ -474,14 +474,15 @@ impl Builder<'_, '_> {
     /// says that a token precedes it, whose line holds the others.
     fn leading(&self, i: usize, docs: &mut Vec<Doc>, after_token: bool) {
         let item = &self.items[i];
-        let inside = after_token;
         let mut own = !after_token;
         for (n, c) in item.comments.iter().enumerate() {
             if !own && c.breaks == 0 {
                 continue;
             }
             own = true;
-            if n > 0 && c.breaks > 1 && inside {
+            // A blank line between two comments is kept at the head of a
+            // file too, where no token precedes them (finding F350).
+            if n > 0 && c.breaks > 1 {
                 docs.push(Doc::Blank);
             }
             docs.push(Doc::Hard);

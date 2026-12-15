@@ -1,0 +1,100 @@
+// The harmony of the spheres (decision 0075), C: Peras, owned. The same
+// layout as B: every state in arrays made in the module's memory by the
+// processor and lent at each call, as the garden takes its pixels (a module
+// variable cannot be an array, decision 0023). osc holds, sphere after
+// sphere and partial after partial, (c, s, cos θ, sin θ); orbit eight
+// numbers a sphere (c, s, cos, sin, age). It must give the same bits as A
+// and B; scripts/bench-spheres.mjs checks it before any time is taken.
+
+// A rung of the chain of fifths, brought into the octave, then its octave.
+fn fundamental(i: i32): f64 {
+  let ratio = 1.0;
+  for (let k = 0; k < i % 12; k++) {
+    ratio *= 1.5;
+    if (ratio >= 2.0) {
+      ratio /= 2.0;
+    }
+  }
+  let octave = 1.0;
+  for (let o = 0; o < (i / 12) % 4; o++) {
+    octave *= 2.0;
+  }
+  return 55.0 * ratio * octave;
+}
+
+// The birth of sphere i: its twelve partials and its orbit.
+export fn birth(osc: inout Array<f64>, orbit: inout Array<f64>, i: i32): void {
+  const f = fundamental(i);
+  for (let p = 1; p <= 12; p++) {
+    const theta = 2.0 * Math.PI * p.toF64() * f / 48000.0;
+    const at = (i * 12 + p - 1) * 4;
+    osc[at] = 1.0;
+    osc[at + 1] = 0.0;
+    osc[at + 2] = Math.cos(theta);
+    osc[at + 3] = Math.sin(theta);
+  }
+  const turn = 2.0 * Math.PI * 128.0 / (48000.0 * (3 + i % 7).toF64());
+  const o = i * 8;
+  orbit[o] = 1.0;
+  orbit[o + 1] = 0.0;
+  orbit[o + 2] = Math.cos(turn);
+  orbit[o + 3] = Math.sin(turn);
+  orbit[o + 4] = 0.0;
+}
+
+// One quantum of n spheres into mixL and mixR, 128 samples each.
+export fn render(
+  mixL: inout Array<f64>,
+  mixR: inout Array<f64>,
+  voice: inout Array<f64>,
+  osc: inout Array<f64>,
+  orbit: inout Array<f64>,
+  n: i32,
+): void {
+  const g = 0.1 / Math.sqrt(n.toF64());
+  for (let j = 0; j < 128; j++) {
+    mixL[j] = 0.0;
+    mixR[j] = 0.0;
+  }
+  for (let i = 0; i < n; i++) {
+    const o = i * 8;
+    const co = orbit[o];
+    const so = orbit[o + 1];
+    const age = orbit[o + 4];
+    const gme = g * (0.75 + 0.25 * so) * Math.min(1.0, age / 38.0);
+    const gl = gme * (0.5 - 0.4 * co);
+    const gr = gme * (0.5 + 0.4 * co);
+    for (let j = 0; j < 128; j++) {
+      voice[j] = 0.0;
+    }
+    for (let p = 0; p < 12; p++) {
+      const at = (i * 12 + p) * 4;
+      let c = osc[at];
+      let s = osc[at + 1];
+      const dc = osc[at + 2];
+      const ds = osc[at + 3];
+      const amp = 1.0 / (p + 1).toF64();
+      for (let j = 0; j < 128; j++) {
+        const c2 = c * dc - s * ds;
+        s = s * dc + c * ds;
+        c = c2;
+        voice[j] += amp * s;
+      }
+      const r = 1.5 - 0.5 * (c * c + s * s);
+      osc[at] = c * r;
+      osc[at + 1] = s * r;
+    }
+    for (let j = 0; j < 128; j++) {
+      mixL[j] += gl * voice[j];
+      mixR[j] += gr * voice[j];
+    }
+    const r = 1.5 - 0.5 * (co * co + so * so);
+    const nc = co * r;
+    const ns = so * r;
+    const dco = orbit[o + 2];
+    const dso = orbit[o + 3];
+    orbit[o] = nc * dco - ns * dso;
+    orbit[o + 1] = ns * dco + nc * dso;
+    orbit[o + 4] = age + 1.0;
+  }
+}

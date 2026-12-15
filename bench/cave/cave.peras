@@ -1,0 +1,154 @@
+// Decision 0076, Plato's cave, version C: Peras, from the specification
+// (cave-written.ts) and B's structure (cave-fast.ts), the same pixels bit for
+// bit. The canvas's pixels are an Array<i32> the page makes in the module's
+// memory, lent at each frame and shown through its view, no copy (decision
+// 0047). A module variable cannot be an array (decision 0023), so the planes
+// are made in the call, each frame. The pass down adds rows into a row
+// through `addRow`, a loop at the index itself, which the compiler turns into
+// WebAssembly's vectors; the pass across reads neighbours, which it does not.
+
+const W = 480;
+const H = 270;
+const SW = 240;
+const SH = 135;
+
+// lowbias32 (Wellons, 2018); `>>` is arithmetic on an `i32`, so each logical
+// shift is masked.
+fn hash(n: i32): i32 {
+  let h = n.wrappingMul(374761393);
+  h = h ^ ((h >> 16) & 65535);
+  h = h.wrappingMul(2146121005);
+  h = h ^ ((h >> 15) & 131071);
+  h = h.wrappingMul(-2073254261);
+  h = h ^ ((h >> 16) & 65535);
+  return h;
+}
+
+// A triangle wave of period 2p, from 0 to p; x is never negative.
+fn tri(x: i32, p: i32): i32 {
+  return Math.abs((x % (2 * p)) - p);
+}
+
+fn clamp(v: i32, low: i32, high: i32): i32 {
+  if (v < low) {
+    return low;
+  }
+  if (v > high) {
+    return high;
+  }
+  return v;
+}
+
+// Adds `row`, weighted by `w`, into `sum`.
+fn addRow(sum: inout Array<i32>, row: Array<i32>, w: i32): void {
+  for (let i = 0; i < sum.length; i++) {
+    sum[i] = sum[i] + row[i] * w;
+  }
+}
+
+export fn draw(pixels: inout Array<i32>, t: i32, r: i32): void {
+  // 1. The fire and the figures, at half size.
+  const fx = SW / 2 + tri(t * 5, 6) - 3;
+  const fy = SH - 4;
+  const flame = 200 + (hash(t * 7 + 3) & 31) - 16;
+  let figures: Array<i32> = [];
+  for (let i = 0; i < 5; i++) {
+    const hi = hash(i + 1);
+    const rx = 12 + ((hi >> 4) & 7);
+    const ry = 34 + ((hi >> 8) & 15);
+    const cx = 24 + i * 42 + (hi & 15) + tri(t * (1 + ((hi >> 12) & 3)) + ((hi >> 16) & 255), 40) - 20;
+    figures.push(cx);
+    figures.push(90);
+    figures.push(rx);
+    figures.push(ry);
+    figures.push(cx);
+    figures.push(90 - ry - 8 + tri(t * 3 + i * 17, 4));
+    figures.push(9);
+    figures.push(9);
+  }
+  let shadows: Array<i32> = [];
+  for (let y = 0; y < SH; y++) {
+    const dy = y - fy;
+    for (let x = 0; x < SW; x++) {
+      const dx = x - fx;
+      let light = clamp(flame - ((dx * dx + dy * dy) >> 7) + (hash(y * SW + x) & 15) - 8, 0, 255);
+      for (let j = 0; j < 40; j += 4) {
+        const ex = x - figures[j];
+        const ey = y - figures[j + 1];
+        const rx = figures[j + 2];
+        const ry = figures[j + 3];
+        if (ex * ex * ry * ry + ey * ey * rx * rx <= rx * rx * ry * ry) {
+          light = light >> 2;
+          break;
+        }
+      }
+      shadows.push(light);
+    }
+  }
+  // 2. The wall: twice the size, each row swayed by the warm air.
+  let wall: Array<i32> = [];
+  for (let y = 0; y < H; y++) {
+    const sway = (tri(y + t * 3, 48) >> 2) - 6;
+    const so = (y >> 1) * SW;
+    for (let x = 0; x < W; x++) {
+      wall.push(shadows[so + clamp((x + sway) >> 1, 0, SW - 1)]);
+    }
+  }
+  // 3. The blur across, a row at a time: the edges clamped, the middle read straight.
+  const inv = 4194304 / ((r + 1) * (r + 1));
+  let rows: Array<Array<i32>> = [];
+  for (let y = 0; y < H; y++) {
+    const o = y * W;
+    let row: Array<i32> = [];
+    for (let x = 0; x < W; x++) {
+      let s = 0;
+      let w = 1;
+      if (x >= r && x + r < W) {
+        for (let k = -r; k <= r; k++) {
+          s += w * wall[o + x + k];
+          if (k < 0) {
+            w += 1;
+          } else {
+            w -= 1;
+          }
+        }
+      } else {
+        for (let k = -r; k <= r; k++) {
+          s += w * wall[o + clamp(x + k, 0, W - 1)];
+          if (k < 0) {
+            w += 1;
+          } else {
+            w -= 1;
+          }
+        }
+      }
+      row.push((s * inv + 2097152) >> 22);
+    }
+    rows.push(row);
+  }
+  // 4. The blur down, rows added into a row, then the colour of the fire.
+  let sum: Array<i32> = [];
+  for (let x = 0; x < W; x++) {
+    sum.push(0);
+  }
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      sum[x] = 0;
+    }
+    let w = 1;
+    for (let k = -r; k <= r; k++) {
+      addRow(& sum, rows[clamp(y + k, 0, H - 1)], w);
+      if (k < 0) {
+        w += 1;
+      } else {
+        w -= 1;
+      }
+    }
+    const o = y * W;
+    for (let x = 0; x < W; x++) {
+      const v = (sum[x] * inv + 2097152) >> 22;
+      const red = (v * 300) >> 8;
+      pixels[o + x] = clamp(red, 0, 255) | (((v * 180) >> 8) << 8) | (((v * 90) >> 8) << 16) | -16777216;
+    }
+  }
+}

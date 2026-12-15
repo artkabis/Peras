@@ -28,6 +28,8 @@ export default defineConfig(
       // Decision 0047's specification and versions, kept as written; the
       // TypeScript checked by bench/frame/tsconfig.json.
       "bench/frame/**",
+      // Decision 0076's versions, measured as written; checked by bench/cave/tsconfig.json.
+      "bench/cave/**",
       // The versions of decision 0031, measured as written (scripts/bench-parallel.mjs).
       "bench/parallel/**",
       // The versions of decision 0014, measured as written (scripts/bench-data.mjs).
@@ -63,6 +65,9 @@ export default defineConfig(
       // create-peras's template imports packages it is not installed beside here:
       // linted and type-checked in the project it makes (scripts/bench-create.mjs).
       "packages/create-peras/template/**",
+      // The spheres' versions, measured as written (scripts/bench-spheres.mjs);
+      // their TypeScript checked by bench/spheres/tsconfig.json.
+      "bench/spheres/**",
       // Prototypes run once to decide, then kept so the measure can be run again.
       "bench/prototypes/**",
       // The packages of decision 0062, packed and installed by scripts/bench-npm.mjs;
