@@ -380,7 +380,7 @@
         (br $next)))
     (local.get $out))
 
-  ;; Decision 0074's prototype (`PERAS_PROTO_PAD`): `missing` bytes of `fill`
+  ;; Decision 0074: `missing` bytes of `fill`
   ;; repeated, appended to `out`, the last one cut and the cut moved back to
   ;; the start of a character, as `str_slice` does; nothing when `missing` is
   ;; not positive or `fill` is empty.
@@ -422,17 +422,6 @@
     (if (i32.gt_s (local.get $width) (local.get $len))
       (then (call $pad_fill (local.get $out) (i32.sub (local.get $width) (local.get $len)) (local.get $fill))))
     (call $str_add (local.get $out) (i32.load offset=8 (local.get $h)) (local.get $len)))
-
-  ;; The digits of `x`, its sign among them, padded at their start to `width`
-  ;; bytes with `fill`, appended to `out`, with no string of their own:
-  ;; decision 0074's p3i.
-  (func (export "fmt_int_pad_append")
-    (param $out i32) (param $x i64) (param $width i32) (param $fill i32)
-    (local $len i32)
-    (local.set $len (call $fmt_int_len (local.get $x)))
-    (if (i32.gt_s (local.get $width) (local.get $len))
-      (then (call $pad_fill (local.get $out) (i32.sub (local.get $width) (local.get $len)) (local.get $fill))))
-    (call $fmt_int_append (local.get $out) (local.get $x)))
 
   ;; `h` padded as `str_pad_append` pads it, in a new string of the size.
   (func (export "str_pad_start") (param $h i32) (param $width i32) (param $fill i32) (result i32)
@@ -1813,6 +1802,19 @@
       (br_if $digit (i64.ne (local.get $x) (i64.const 0))))
     (if (local.get $neg)
       (then (i32.store8 (i32.sub (local.get $p) (i32.const 1)) (i32.const 45)))))
+
+  ;; The digits of `x`, its sign among them, padded at their start to `width`
+  ;; bytes with `fill`, appended to `out`, with no string of their own:
+  ;; decision 0074's p3i. The integer comes last, `(i32, i32, i32, i64)`, a
+  ;; signature the runtime already has (F327), written after `$sort64`, its
+  ;; first, so that the runtime's types keep their order (F355).
+  (func (export "fmt_int_pad_append")
+    (param $out i32) (param $width i32) (param $fill i32) (param $x i64)
+    (local $len i32)
+    (local.set $len (call $fmt_int_len (local.get $x)))
+    (if (i32.gt_s (local.get $width) (local.get $len))
+      (then (call $pad_fill (local.get $out) (i32.sub (local.get $width) (local.get $len)) (local.get $fill))))
+    (call $fmt_int_append (local.get $out) (local.get $x)))
 
   ;; The digits of `x` read as unsigned, a `u64` (decision 0024): `fmt_int`
   ;; without its sign.

@@ -1,5 +1,4 @@
-// Decision 0074's prototype, `padStart` on strings, built under each option
-// of `PERAS_PROTO_PAD`. The oracle is the way a user pads by hand today: the
+// Decision 0074, `padStart` on strings, alone and in a template. The oracle is the way a user pads by hand today: the
 // fills that cover what is missing, cut by `slice`, whose cut moves back to
 // the start of a character, the rule the decision registers.
 fn byHand(s: String, width: i32, fill: String): String {

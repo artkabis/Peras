@@ -1021,14 +1021,15 @@ pub enum RuntimeFn {
     /// `(s, width, fill) -> owned`: `fill` repeated and cut to `width` less
     /// `s`'s length, a cut inside a character moved back to its start, then
     /// `s`; a copy of `s` when it is as long or `fill` is empty. Decision
-    /// 0074's prototype (`PERAS_PROTO_PAD`).
+    /// 0074.
     PadStart,
     /// `(out, s, width, fill)`: [`Self::PadStart`]'s text appended to `out`,
-    /// with no string of its own. Decision 0074's p3s.
+    /// with no string of its own. Decision 0074.
     PadAppend,
-    /// `(out, n, width, fill)`: the digits of the `i64` `n`, its sign among
+    /// `(out, width, fill, n)`: the digits of the `i64` `n`, its sign among
     /// them, padded as [`Self::PadStart`] pads a string and appended to
-    /// `out`, with no string at all. Decision 0074's p3i.
+    /// `out`, with no string at all, `n` last for a signature the runtime
+    /// has (F327). Decision 0074.
     FmtIntPadAppend,
 }
 
@@ -1301,7 +1302,7 @@ impl RuntimeFn {
             | Self::JsonPathIndex => &[Ty::I32],
             Self::Replace | Self::ReplaceAll => &[Ty::Borrowed, Ty::Borrowed],
             Self::PadAppend => &[Ty::Borrowed, Ty::I32, Ty::Borrowed],
-            Self::FmtIntPadAppend => &[Ty::I64, Ty::I32, Ty::Borrowed],
+            Self::FmtIntPadAppend => &[Ty::I32, Ty::Borrowed, Ty::I64],
             Self::MapFindI
             | Self::MapDeleteI
             | Self::MapPutI

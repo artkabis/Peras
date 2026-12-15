@@ -487,9 +487,6 @@ impl Lowering<'_> {
         views: bool,
     ) -> Option<Vec<Expr>> {
         use crate::RuntimeFn as F;
-        if method == "padStart" && perasc_check::proto_pad() == "p2" {
-            return self.pad_lowered(state, receiver, args, mode);
-        }
         let f = match method {
             "split" if views => F::SplitViews,
             "indexOf" | "includes" => F::IndexOf,
@@ -529,116 +526,6 @@ impl Lowering<'_> {
             call
         };
         Some(Self::fresh(state, vec![value], mode))
-    }
-
-    /// `s.padStart(width, fill)` under decision 0074's p2: lowered into what
-    /// the runtime has, as a user writes it by hand. When something is
-    /// missing and `fill` is not empty, `fill.repeat(q)` with `q` the fills
-    /// that cover it, cut by `slice` when they cover more (`slice` moves a
-    /// cut inside a character back to its start), then `s` appended into a
-    /// new string; a copy of `s` otherwise.
-    fn pad_lowered(
-        &mut self,
-        state: &mut FnState,
-        receiver: &Expr,
-        args: &[ExprId],
-        mode: Mode,
-    ) -> Option<Vec<Expr>> {
-        use crate::RuntimeFn as F;
-        let [width, fill] = args else {
-            return None;
-        };
-        let width = self.expr(state, *width);
-        let fill = self
-            .value_as(state, *fill, Mode::Borrow)
-            .into_iter()
-            .next()?;
-        let len = |e: &Expr| Expr {
-            kind: ExprKind::Buf(BufOp::Len, vec![e.clone()]),
-            ty: Ty::I32,
-        };
-        let runtime = |f: F, operands: Vec<Expr>| Expr {
-            kind: ExprKind::Buf(BufOp::Runtime(f), operands),
-            ty: f.result(),
-        };
-        // The width read once: compared with the length before the
-        // subtraction, which would wrap for a width far below zero.
-        let width_local = state.temp(Ty::I32);
-        state.pre.push(Stmt::Set(width_local, width));
-        let width = super::local_expr(state, width_local);
-        let missing = state.temp(Ty::I32);
-        state.pre.push(Stmt::Set(
-            missing,
-            super::binary(BinOp::Sub, width.clone(), len(receiver)),
-        ));
-        let fill_len = state.temp(Ty::I32);
-        state.pre.push(Stmt::Set(fill_len, len(&fill)));
-        let (fills, whole, cut, out) = (
-            state.temp(Ty::I32),
-            state.temp(Ty::Owned),
-            state.temp(Ty::Owned),
-            state.temp(Ty::Owned),
-        );
-        let k = super::local_expr(state, missing);
-        let n = super::local_expr(state, fill_len);
-        let mut uncut = pad_joined(out, whole, receiver);
-        uncut.push(state.release(whole));
-        let mut sliced = vec![Stmt::Set(
-            cut,
-            runtime(
-                F::Slice,
-                vec![super::heap::borrowed(whole), int(0), k.clone()],
-            ),
-        )];
-        sliced.extend(pad_joined(out, cut, receiver));
-        sliced.push(state.release(cut));
-        sliced.push(state.release(whole));
-        let padded = vec![
-            // The fills that cover what is missing: (k + n - 1) / n.
-            Stmt::Set(
-                fills,
-                super::binary(
-                    BinOp::Div,
-                    super::binary(
-                        BinOp::Sub,
-                        super::binary(BinOp::Add, k.clone(), n.clone()),
-                        int(1),
-                    ),
-                    n.clone(),
-                ),
-            ),
-            Stmt::Set(
-                whole,
-                runtime(F::Repeat, vec![fill, super::local_expr(state, fills)]),
-            ),
-            Stmt::If {
-                cond: super::binary(
-                    BinOp::Ne,
-                    super::binary(BinOp::Mul, super::local_expr(state, fills), n.clone()),
-                    k.clone(),
-                ),
-                then: sliced,
-                otherwise: uncut,
-            },
-        ];
-        let copy = vec![Stmt::Set(
-            out,
-            Expr {
-                kind: ExprKind::Buf(BufOp::Clone, vec![receiver.clone()]),
-                ty: Ty::Owned,
-            },
-        )];
-        state.pre.push(Stmt::If {
-            cond: super::binary(BinOp::Gt, width, len(receiver)),
-            then: vec![Stmt::If {
-                cond: super::binary(BinOp::Gt, n, int(0)),
-                then: padded,
-                otherwise: copy.clone(),
-            }],
-            otherwise: copy,
-        });
-        let out = super::local_expr(state, out);
-        Some(Self::fresh(state, vec![out], mode))
     }
 
     /// `slice`, `concat`, `reverse`, `sort`, `includes` and `indexOf` on an
@@ -968,36 +855,6 @@ fn new_buffer(capacity: Expr, elem: Elem) -> Expr {
         kind: ExprKind::Buf(BufOp::New(elem), vec![capacity]),
         ty: Ty::Owned,
     }
-}
-
-/// Decision 0074's p2: the pad, then `s`, appended into `out`, a new string
-/// of their size.
-fn pad_joined(out: LocalId, pad: LocalId, receiver: &Expr) -> Vec<Stmt> {
-    let len = |e: &Expr| Expr {
-        kind: ExprKind::Buf(BufOp::Len, vec![e.clone()]),
-        ty: Ty::I32,
-    };
-    let pad = super::heap::borrowed(pad);
-    vec![
-        Stmt::Set(
-            out,
-            Expr {
-                kind: ExprKind::Buf(
-                    BufOp::New(Elem::U8),
-                    vec![super::binary(BinOp::Add, len(&pad), len(receiver))],
-                ),
-                ty: Ty::Owned,
-            },
-        ),
-        Stmt::Buf(
-            BufStmt::Append(Elem::U8),
-            vec![super::heap::borrowed(out), pad],
-        ),
-        Stmt::Buf(
-            BufStmt::Append(Elem::U8),
-            vec![super::heap::borrowed(out), receiver.clone()],
-        ),
-    ]
 }
 
 fn int(value: i64) -> Expr {

@@ -95,9 +95,15 @@ const probes = [
   },
   {
     what: "`padStart` on a string",
-    source: "decision 0046, rank 9; decision 0074, a prototype behind PERAS_PROTO_PAD",
-    today: "E0215",
+    source: "decision 0046, rank 9; decision 0074, landed (p3), closed",
+    today: "builds",
     program: 'export fn f(s: String): String {\n  return s.padStart(4, "0");\n}\n',
+  },
+  {
+    what: "`padStart` without its fill",
+    source: 'decision 0074: the fill is written, E0214 inserts `, " "`',
+    today: "E0214",
+    program: "export fn f(s: String): String {\n  return s.padStart(4);\n}\n",
   },
   {
     what: "`padEnd` on a string",
