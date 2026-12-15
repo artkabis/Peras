@@ -1,0 +1,257 @@
+// The Shield of Achilles (idea I050): the cosmos Hephaestus forged on the
+// shield, held by the ring of the river Ocean, drawn pixel by pixel, one tile
+// at a time. The shield is the disc of radius 1 around (0, 0), y downward:
+//
+// - at the centre, Anaximander's Earth, a cylinder seen from above, and the
+//   letter of Peras in gold;
+// - around it, the wheels of fire, rings of flame pierced where the stars,
+//   the Moon and the Sun shine through;
+// - outward, the vortex of the apeiron, nebulae and stars, richer toward the
+//   edge: each doubling of the zoom adds an octave and a level of stars;
+// - at the edge, the river Ocean, the border nothing crosses.
+//
+// The page keeps a fixed budget of tiles and asks for the ones the viewer is
+// about to see: limit, peras, giving form to the unlimited, apeiron.
+
+struct Color {
+  r: f64,
+  g: f64,
+  b: f64,
+}
+
+// lowbias32 (Wellons, 2018) of a lattice point and a seed, as the garden's.
+fn hash(x: i32, y: i32, seed: i32): i32 {
+  let h = x
+    .wrappingMul(374761393)
+    .wrappingAdd(y.wrappingMul(668265263))
+    .wrappingAdd(seed.wrappingMul(1274126177));
+  h = h ^ ((h >> 16) & 65535);
+  h = h.wrappingMul(2146121005);
+  h = h ^ ((h >> 15) & 131071);
+  h = h.wrappingMul(-2073254261);
+  h = h ^ ((h >> 16) & 65535);
+  return h;
+}
+
+fn unit(h: i32): f64 {
+  return (h & 16777215).toF64() / 16777216.0;
+}
+
+fn noise(x: f64, y: f64, seed: i32): f64 {
+  const fx = x.floor();
+  const fy = y.floor();
+  const ix = fx.toI32();
+  const iy = fy.toI32();
+  const tx = x - fx;
+  const ty = y - fy;
+  const ux = tx * tx * (3.0 - 2.0 * tx);
+  const uy = ty * ty * (3.0 - 2.0 * ty);
+  const a = unit(hash(ix, iy, seed));
+  const b = unit(hash(ix + 1, iy, seed));
+  const c = unit(hash(ix, iy + 1, seed));
+  const d = unit(hash(ix + 1, iy + 1, seed));
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+fn fbm(x: f64, y: f64, seed: i32, octaves: i32): f64 {
+  let sum = 0.0;
+  let amp = 0.5;
+  let f = 1.0;
+  for (let k = 0; k < octaves; k++) {
+    sum += amp * noise(x * f, y * f, seed + k);
+    f *= 2.0;
+    amp *= 0.5;
+  }
+  return sum;
+}
+
+fn mix(a: f64, b: f64, t: f64): f64 {
+  return a + (b - a) * t;
+}
+
+fn clamp(c: f64): f64 {
+  if (c < 0.0) {
+    return 0.0;
+  }
+  if (c > 1.0) {
+    return 1.0;
+  }
+  return c;
+}
+
+fn byte(c: f64): i32 {
+  return (clamp(c) * 255.0 + 0.5).floor().toI32();
+}
+
+// 1 at the centre of a band of half-width `w` around `at`, 0 outside it.
+fn band(v: f64, at: f64, w: f64): f64 {
+  const d = (v - at).abs() / w;
+  if (d >= 1.0) {
+    return 0.0;
+  }
+  return 1.0 - d * d;
+}
+
+// Gold, lit from the upper left, for the letter and the rims.
+fn gold(x: f64, y: f64): Color {
+  const light = clamp(0.75 - 0.9 * (x + y));
+  return Color(mix(0.62, 1.0, light), mix(0.42, 0.86, light), mix(0.12, 0.42, light));
+}
+
+// The letter of Peras, a capital pi, at the centre of the Earth.
+fn letter(x: f64, y: f64): bool {
+  const top = y > -0.05 && y < -0.034 && x.abs() < 0.056;
+  const legs = y >= -0.034 && y < 0.05 && x.abs() > 0.022 && x.abs() < 0.038;
+  return top || legs;
+}
+
+// Anaximander's Earth seen from above: land and sea, and its bronze rim.
+fn earth(x: f64, y: f64, r: f64, octaves: i32): Color {
+  if (letter(x, y)) {
+    return gold(x * 8.0, y * 8.0);
+  }
+  if (r > 0.112) {
+    return gold(x * 3.0, y * 3.0);
+  }
+  const land = fbm(x * 18.0 + 3.0, y * 18.0 + 7.0, 3, octaves);
+  if (land > 0.52) {
+    const t = clamp((land - 0.52) * 4.0);
+    return Color(mix(0.36, 0.62, t), mix(0.5, 0.52, t), mix(0.22, 0.3, t));
+  }
+  const depth = clamp((0.52 - land) * 3.0);
+  return Color(mix(0.16, 0.04, depth), mix(0.42, 0.18, depth), mix(0.6, 0.42, depth));
+}
+
+// The air between the wheels, a dark mist, and the wheels of fire: rings of
+// flame, each pierced at one angle by the body that shines through it.
+fn heavens(x: f64, y: f64, r: f64, octaves: i32): Color {
+  const mist = fbm(x * 6.0, y * 6.0, 11, octaves);
+  let c = Color(0.03 + 0.06 * mist, 0.04 + 0.07 * mist, 0.1 + 0.12 * mist);
+  const radii = [0.21, 0.33, 0.47];
+  const holes = [0.6, 2.4, -1.9];
+  const bodies = [Color(0.9, 0.92, 1.0), Color(0.86, 0.88, 0.94), Color(1.0, 0.86, 0.42)];
+  for (let i = 0; i < 3; i++) {
+    const ring = band(r, radii[i], 0.022);
+    if (ring > 0.0) {
+      const flame = fbm(x * 30.0 + i.toF64() * 5.0, y * 30.0, 21 + i, octaves);
+      const heat = clamp(ring * (0.55 + 0.9 * flame));
+      c = Color(mix(c.r, 1.0, heat), mix(c.g, 0.32 + 0.5 * heat, heat), mix(c.b, 0.05, heat));
+      // The aperture: where the body shines through the wheel.
+      const dx = x - radii[i] * holes[i].cos();
+      const dy = y - radii[i] * holes[i].sin();
+      const d = (dx * dx + dy * dy).sqrt();
+      if (d < 0.03) {
+        const glow = clamp(1.0 - d / 0.03);
+        const b = bodies[i].copy();
+        c = Color(mix(c.r, b.r, glow), mix(c.g, b.g, glow), mix(c.b, b.b, glow));
+      }
+    }
+  }
+  return c;
+}
+
+// The apeiron: a vortex of nebulae, the plane turned more the nearer the
+// centre (a logarithmic spiral), warped by itself, with stars of every size;
+// `level` adds a size of stars. Turning the plane, rather than reading the
+// angle, keeps the nebula whole where the angle jumps from -pi to pi.
+fn apeiron(x: f64, y: f64, r: f64, octaves: i32, level: i32): Color {
+  const turn = 2.6 * r.log();
+  const u = x * turn.cos() - y * turn.sin();
+  const v = x * turn.sin() + y * turn.cos();
+  const q = fbm(u * 4.0, v * 4.0, 31, octaves);
+  const n = fbm(u * 3.0 + q * 2.0, v * 3.0 + q * 1.5, 41, octaves);
+  const t = clamp((n - 0.28) * 2.2);
+  let c = Color(mix(0.05, 0.62, t * t), mix(0.03, 0.2, t), mix(0.14, 0.5, t));
+  // Filaments, folded noise finer than the nebula, brighter toward the
+  // edge: the further out, the more there is to see.
+  const fold = 1.0 - (2.0 * fbm(u * 24.0 + q * 3.0, v * 24.0, 45, octaves) - 1.0).abs();
+  const thread = clamp((fold - 0.72) * 4.0) * clamp((r - 0.56) * 2.6);
+  c = Color(
+    mix(c.r, 0.98, 0.55 * thread),
+    mix(c.g, 0.55, 0.55 * thread),
+    mix(c.b, 0.86, 0.55 * thread),
+  );
+  // Gold where the nebula is densest, toward the edge.
+  const dense = clamp((n - 0.62) * 5.0) * clamp((r - 0.6) * 3.0);
+  c = Color(mix(c.r, 1.0, dense), mix(c.g, 0.78, dense), mix(c.b, 0.42, dense));
+  // Stars: on a grid twice as fine at each level, one cell in some holds one.
+  let f = 24.0;
+  for (let k = 0; k <= level; k++) {
+    const gx = (x * f).floor();
+    const gy = (y * f).floor();
+    const h = hash(gx.toI32(), gy.toI32(), 97 + k);
+    if (unit(h) > 0.93) {
+      const sx = gx + 0.5 + 0.3 * (unit(hash(gx.toI32(), gy.toI32(), 7)) - 0.5);
+      const sy = gy + 0.5 + 0.3 * (unit(hash(gx.toI32(), gy.toI32(), 8)) - 0.5);
+      const dx = x * f - sx;
+      const dy = y * f - sy;
+      const d = (dx * dx + dy * dy).sqrt();
+      const shine = clamp(1.0 - d * 6.0);
+      c = Color(mix(c.r, 1.0, shine), mix(c.g, 0.96, shine), mix(c.b, 0.9, shine));
+    }
+    f *= 2.0;
+  }
+  return c;
+}
+
+// The river Ocean, the border: waves running round the rim, between two
+// gold edges; the swell rises and falls with the distance to the rim.
+fn ocean(x: f64, y: f64, r: f64, octaves: i32): Color {
+  if (r < 0.946 || r > 0.994) {
+    return gold(x * 2.0, y * 2.0);
+  }
+  const v = (r - 0.946) / 0.048;
+  const swell = (v * 18.0 + fbm(x * 20.0, y * 20.0, 51, octaves) * 6.0).sin();
+  const wave = 0.5 + 0.35 * swell + 0.3 * (fbm(x * 70.0, y * 70.0, 61, octaves) - 0.5);
+  const crest = clamp((wave - 0.62) * 5.0);
+  return Color(mix(0.04, 0.82, crest), mix(0.28, 0.94, crest), mix(0.36, 0.96, crest));
+}
+
+// Beyond the shield: the dark of the forge.
+fn forge(x: f64, y: f64, octaves: i32): Color {
+  const n = fbm(x * 3.0, y * 3.0, 71, octaves);
+  return Color(0.05 + 0.05 * n, 0.04 + 0.035 * n, 0.035 + 0.02 * n);
+}
+
+fn point(x: f64, y: f64, octaves: i32, level: i32): Color {
+  const r = (x * x + y * y).sqrt();
+  if (r > 1.0) {
+    return forge(x, y, octaves);
+  }
+  if (r > 0.94) {
+    return ocean(x, y, r, octaves);
+  }
+  if (r > 0.56) {
+    return apeiron(x, y, r, octaves, level);
+  }
+  if (r > 0.12) {
+    return heavens(x, y, r, octaves);
+  }
+  return earth(x, y, r, octaves);
+}
+
+// Draws one tile of `side` × `side` pixels into slot `slot` of `pixels`, the
+// pixel (px, py) at (x0 + (px + 0.5) × step, y0 + (py + 0.5) × step); `level`
+// is the zoom's level, an octave and a size of stars each. Gives the number
+// of pixels drawn.
+export fn tile(
+  pixels: inout Array<i32>,
+  slot: i32,
+  side: i32,
+  x0: f64,
+  y0: f64,
+  step: f64,
+  level: i32,
+): i32 {
+  const base = slot * side * side;
+  const octaves = 5 + level;
+  for (let py = 0; py < side; py++) {
+    const y = y0 + (py.toF64() + 0.5) * step;
+    for (let px = 0; px < side; px++) {
+      const x = x0 + (px.toF64() + 0.5) * step;
+      const c = point(x, y, octaves, level);
+      pixels[base + py * side + px] = byte(c.r) + byte(c.g) * 256 + byte(c.b) * 65536 - 16777216;
+    }
+  }
+  return side * side;
+}

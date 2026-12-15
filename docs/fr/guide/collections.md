@@ -220,7 +220,7 @@ half(7); // undefined
 
 La déclaration TypeScript le dit : `half(n: number): number | undefined`.
 
-> Un ensemble complet de méthodes sur les chaînes et les tableaux (`split`, `slice`, `map`, `filter`…) est prévu : voir la [feuille de route](../reference/roadmap.md).
+> Les chaînes et les tableaux ont leurs méthodes, `split`, `slice`, `map`, `filter`, `reduce`, `sortBy` et d’autres : voir les [méthodes](../reference/methods.md) ; ce qui manque encore à un développeur venu de TypeScript est listé par `node scripts/gaps.mjs`, et le reste est dans la [feuille de route](../reference/roadmap.md).
 
 Ensuite : [la mémoire](memory.md).
 

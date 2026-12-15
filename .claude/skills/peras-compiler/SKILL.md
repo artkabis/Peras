@@ -5,7 +5,7 @@ description: Change the Peras compiler or its runtime (crates/, lowering, passes
 
 # Changing the compiler
 
-`node scripts/map.mjs` says where each part is. What a program can rely on today is in `agents/today.md`; read it before writing Peras or saying what it can do. An optimization passes the differential test (`crates/perasc-driver/tests/differential.rs`) with `PERAS_DIFFERENTIAL_SEEDS=2000`, and fails it when broken on purpose (M015).
+`node scripts/map.mjs` says where each part is; `node scripts/gaps.mjs` what a TypeScript developer still misses, asked of the compiler. A change that closes a gap moves its probe and updates `agents/today.md`, or `scripts/checks.sh` fails. What a program can rely on today is in `agents/today.md`; read it before writing Peras or saying what it can do. An optimization passes the differential test (`crates/perasc-driver/tests/differential.rs`) with `PERAS_DIFFERENTIAL_SEEDS=2000`, and fails it when broken on purpose (M015).
 
 ## Traps already fallen into
 

@@ -94,7 +94,7 @@ export fn tiny(): f64 {
 }
 ```
 
-> Aujourd’hui, `i32`, `i64`, `f32` et `f64` sont compilés en WebAssembly ; les types sur 8 et 16 bits et les non signés sont vérifiés, pas encore compilés.
+> Chaque type entier est compilé en WebAssembly, ceux sur 8 et 16 bits et les non signés aussi, comme `f32` et `f64` ([décision 0024](../decisions/0024-integer-types.md)).
 
 ## Les littéraux prennent le type auquel ils servent
 

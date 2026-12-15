@@ -144,6 +144,11 @@ impl Lowering<'_> {
             let Some(&value) = exprs.get(k) else {
                 continue;
             };
+            // Decision 0074's p3s: a pad written into the template's buffer.
+            if let Some(piece) = self.pad_piece(state, value) {
+                pieces.push(piece);
+                continue;
+            }
             if self.is_aggregate(value) {
                 pieces.extend(self.buffer(state, value).into_iter().map(Piece::Text));
                 continue;
@@ -180,6 +185,16 @@ impl Lowering<'_> {
                     };
                     runtime(f, vec![n.clone()])
                 }
+                Piece::Pad(text, width, _) => {
+                    let length = Expr {
+                        kind: ExprKind::Buf(BufOp::Len, vec![text.clone()]),
+                        ty: Ty::I32,
+                    };
+                    pad_room(state, length, width)
+                }
+                Piece::IntPad(n, width, _) => {
+                    pad_room(state, runtime(RuntimeFn::FmtIntLen, vec![n.clone()]), width)
+                }
             })
             .reduce(|a, b| super::binary(BinOp::Add, a, b))
             .unwrap_or(Expr {
@@ -204,6 +219,14 @@ impl Lowering<'_> {
                     },
                     vec![super::heap::borrowed(joined), n],
                 )),
+                Piece::Pad(text, width, fill) => Stmt::Expr(runtime(
+                    RuntimeFn::PadAppend,
+                    vec![super::heap::borrowed(joined), text, width, fill],
+                )),
+                Piece::IntPad(n, width, fill) => Stmt::Expr(runtime(
+                    RuntimeFn::FmtIntPadAppend,
+                    vec![super::heap::borrowed(joined), n, width, fill],
+                )),
             });
         }
         let joined = Expr {
@@ -211,6 +234,98 @@ impl Lowering<'_> {
             ty: Ty::Owned,
         };
         Self::fresh(state, vec![joined], mode)
+    }
+
+    /// Decision 0074's p3s: `s.padStart(width, fill)` in a template as a piece
+    /// of its own, the string and the fill lent, the width read once; `None`
+    /// for another value, or under another option.
+    fn pad_piece(&mut self, state: &mut FnState, value: ExprId) -> Option<Piece> {
+        let option = perasc_check::proto_pad();
+        let strings = matches!(option.as_str(), "p3s" | "p3");
+        let ints = matches!(option.as_str(), "p3i" | "p3");
+        if !strings && !ints {
+            return None;
+        }
+        let (text, width, fill) = self.pad_of(value)?;
+        // p3i: an integer's `toString()`, its digits written padded.
+        if ints && let Some(n) = self.int_text_of(text) {
+            let kind = self.int_kind(n);
+            let receiver = self.expr(state, n);
+            let n_local = state.temp(Ty::I64);
+            state
+                .pre
+                .push(Stmt::Set(n_local, widened_int(receiver, kind)));
+            let width = self.expr(state, width);
+            let width_local = state.temp(Ty::I32);
+            state.pre.push(Stmt::Set(width_local, width));
+            let fill = self.buffer(state, fill)?;
+            return Some(Piece::IntPad(
+                super::local_expr(state, n_local),
+                super::local_expr(state, width_local),
+                fill,
+            ));
+        }
+        if !strings {
+            return None;
+        }
+        let text = self.buffer(state, text)?;
+        let width = self.expr(state, width);
+        let width_local = state.temp(Ty::I32);
+        state.pre.push(Stmt::Set(width_local, width));
+        let fill = self.buffer(state, fill)?;
+        Some(Piece::Pad(
+            text,
+            super::local_expr(state, width_local),
+            fill,
+        ))
+    }
+
+    /// The integer of `n.toString()`, for any integer type a template writes
+    /// without a string, all but `u64` (decision 0074's p3i); else `None`.
+    fn int_text_of(&self, id: ExprId) -> Option<ExprId> {
+        use perasc_syntax::ast::ExprKind as AstExpr;
+        match &self.ast.expr(id).kind {
+            AstExpr::Paren(inner) => self.int_text_of(*inner),
+            AstExpr::Call { callee, args, .. } if args.is_empty() => {
+                match &self.ast.expr(*callee).kind {
+                    AstExpr::Field { base, name }
+                        if self.ast.name(name.symbol) == "toString"
+                            && matches!(
+                                self.check_type(*base),
+                                Some(perasc_check::ty::Ty::Int(kind)) if kind != IntTy::U64
+                            ) =>
+                    {
+                        Some(*base)
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The string, the width and the fill of `s.padStart(width, fill)` on a
+    /// string, else `None`.
+    fn pad_of(&self, id: ExprId) -> Option<(ExprId, ExprId, ExprId)> {
+        use perasc_syntax::ast::ExprKind as AstExpr;
+        match &self.ast.expr(id).kind {
+            AstExpr::Paren(inner) => self.pad_of(*inner),
+            AstExpr::Call { callee, args, .. } => {
+                match (&self.ast.expr(*callee).kind, args.as_slice()) {
+                    (AstExpr::Field { base, name }, &[width, fill])
+                        if self.ast.name(name.symbol) == "padStart"
+                            && matches!(
+                                self.check_type(*base),
+                                Some(perasc_check::ty::Ty::String)
+                            ) =>
+                    {
+                        Some((*base, width, fill))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
 
     /// `s.parseF64()` on the lent string `s`: whether it is a decimal number,
@@ -309,8 +424,29 @@ fn widened_int(receiver: Expr, kind: Option<IntTy>) -> Expr {
     }
 }
 
+/// The room of a pad in a template: at most the larger of its width and
+/// its text's length, a cut fill being shorter (decision 0074's p3s, p3i).
+fn pad_room(state: &mut FnState, length: Expr, width: &Expr) -> Expr {
+    let room = state.temp(Ty::I32);
+    state.pre.push(Stmt::Set(room, length));
+    let at_least = super::local_expr(state, room);
+    state.pre.push(Stmt::If {
+        cond: super::binary(BinOp::Gt, width.clone(), at_least),
+        then: vec![Stmt::Set(room, width.clone())],
+        otherwise: Vec::new(),
+    });
+    super::local_expr(state, room)
+}
+
 enum Piece {
     Text(Expr),
     /// An integer of 64 bits, and whether it is read as unsigned, a `u64`.
     Int(Expr, bool),
+    /// A string lent, its width and its fill lent: `s.padStart(width, fill)`
+    /// written into the template's buffer (decision 0074's p3s).
+    Pad(Expr, Expr, Expr),
+    /// An integer of 64 bits, its width and its fill lent:
+    /// `n.toString().padStart(width, fill)`, its digits written padded into
+    /// the template's buffer (decision 0074's p3i).
+    IntPad(Expr, Expr, Expr),
 }

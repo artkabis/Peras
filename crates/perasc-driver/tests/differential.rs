@@ -80,17 +80,41 @@ const LENT_MAPS: &str = "  let labels: Map<i32, String> = Map.new();
   }
 ";
 
+/// Decision 0074's prototype: `padStart` alone, with a fill of two
+/// characters beyond ASCII and an empty one, in a template, and on an
+/// integer's `toString()` in a template, negative, an `i64` among them.
+const PADS: [&str; 3] = [
+    "acc += k.padStart(i % 9 - 2, \"é·\").length + k.padStart(i % 6, \"\").length * 5; if (k.padStart(5, \"·\").startsWith(\"·\")) { acc += 3; }",
+    "const t = `<${k.padStart(i % 7 + 1, \"-=\")}|${s.padStart(acc % 11, \"é\")}>`; acc += t.length + t.indexOf(\"=\") * 3 + t.indexOf(\"é\") * 7;",
+    "const pz = `(${(i - 4).toString().padStart(i % 5, \"0\")}|${acc.toString().padStart(acc % 13, \"é\")}|${(i * 7).toI64().toString().padStart(9, \"\")})`; acc += pz.length + pz.indexOf(\"0\") * 3 + pz.indexOf(\"-\") * 5;",
+];
+
+/// Whether `PERAS_PROTO_PAD` names an option of decision 0074: only then are
+/// the statements of `PADS` drawn, so that without it every seed draws the
+/// program it drew before.
+fn pads_on() -> bool {
+    matches!(
+        std::env::var("PERAS_PROTO_PAD").as_deref(),
+        Ok("p1" | "p2" | "p3s" | "p3i" | "p3")
+    )
+}
+
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0045: two statements more that narrow an option through
     // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
     let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
     // Decision 0069: the three statements of `LENT`.
     let base = if depth == 0 { 66 } else { 67 };
-    let choices = base + 3 + 2 * usize::from(narrows);
+    // Decision 0074's prototype: the two statements of `PADS`.
+    let pads = pads_on();
+    let choices = base + 3 + PADS.len() * usize::from(pads) + 2 * usize::from(narrows);
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
         c if c >= base && c < base + 3 => LENT[c - base].to_owned(),
+        c if pads && (base + 3..base + 3 + PADS.len()).contains(&c) => {
+            PADS[c - base - 3].to_owned()
+        }
         c if narrows && c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
         c if narrows && c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),

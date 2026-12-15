@@ -205,9 +205,49 @@ Work found by a review of the state of the art on 2026-11-25, asked by the owner
 
 Not papers: proposals of the WebAssembly Community Group, whose state in browsers is read from their records and changes; checked on 2026-11-25.
 
-- **JavaScript string builtins**: a module calls JavaScript's own string operations and holds its strings, without copying text across the boundary. Shipped in Chrome 130 (October 2024) and Safari 26.2; Firefox not confirmed ([web features](https://web-platform-dx.github.io/web-features-explorer/features/wasm-string-builtins), [MDN](https://developer.mozilla.org/en-US/docs/WebAssembly/JavaScript_builtins)). In Peras: [decision 0004](decisions/0004-strings-without-allocation.md) found the text crossing into a module more than half of what remained of its cost; not measured.
+- **JavaScript string builtins**: a module calls JavaScript's own string operations and holds its strings, without copying text across the boundary. Shipped in Chrome 130 (October 2024), Firefox 134 (January 2025, read on 2026-12-15) and Safari 26.2 ([web features](https://web-platform-dx.github.io/web-features-explorer/features/wasm-string-builtins), [MDN](https://developer.mozilla.org/en-US/docs/WebAssembly/JavaScript_builtins)). In Peras: [decision 0004](decisions/0004-strings-without-allocation.md) found the text crossing into a module more than half of what remained of its cost; [decision 0066](decisions/0066-strings-read-in-place.md) measured strings read in place by these builtins, and kept the copy of decision 0065 (s3b).
 - **Memory control**, `memory.discard`: a module gives pages of its memory back without shrinking it. In Firefox since version 112, not in the standard in March 2026 ([Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1804310), [proposals](https://github.com/WebAssembly/proposals)). In Peras: memory never shrinks ([spec](spec.md)); the study of memory streamed by proximity depends on it.
 - **Relaxed SIMD**: instructions whose result the engine may take from the processor's fastest instruction, a multiply and add fused or not (`relaxed_madd`), a lane select (`relaxed_laneselect`), a truncation whose NaN and overflow are left to the machine. In Chrome and Edge, in Firefox since version 145 or 146 by its records, not in Safari, iOS included, on 2026-11-25 ([caniuse](https://caniuse.com/wf-wasm-simd-relaxed), [Chrome's intent](https://groups.google.com/a/chromium.org/g/blink-dev/c/HzLlEGLSx7E), [Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1706922)). In Peras: a result that changes with the processor is not TypeScript's, which every benchmark checks bit for bit (finding F127); a fused multiply and add only where a program asks for it, a truncation only where its value is proven in range; a lane select over a comparison's mask gives what `bitselect` gives, the one used freely, and [decision 0048](decisions/0048-choices-and-small-structures.md) found a select gaining nothing on P2. Without Safari, two modules shipped and the loader choosing; an option of the decision on vectorization, not measured.
+
+### Read on 2026-12-15, for what remains
+
+Asked by the owner on 2026-12-15 (idea I039): recent work that could make what remains (the gaps of `node scripts/gaps.mjs`, phases 3 and 6) faster, lighter or easier to write. None is measured in Peras; each is a hypothesis for a decision.
+
+**Dates in a few multiplications.** Neri and Schneider, _Euclidean Affine Functions and their Application to Calendar Algorithms_, Software: Practice and Experience 53(4), 2023, pp. 937–970 ([arXiv 2102.06959](https://arxiv.org/abs/2102.06959)).
+
+- **Shows**: conversions between a day count and a Gregorian date by functions `(a·n + b) / d`, with no table and no loop; speedups of a factor of two or more are common, and the algorithms are in GCC, the Linux kernel and .NET.
+- **Does not show**: anything about time zones, which need data, not arithmetic.
+- **In Peras**: dates are phase 3's, after `Duration` and `Instant` ([decision 0039](decisions/0039-durations-and-instants.md)); the way to compute them in WebAssembly without asking JavaScript's `Date`. Not measured.
+
+**Sorts of the Rust standard library since 2024.** Bergdoll and Peters, driftsort and ipnsort ([design and benchmarks](https://github.com/Voultapher/sort-research-rs/blob/main/writeup/ipnsort_introduction/text.md), [rust-lang/rust#124032](https://github.com/rust-lang/rust/pull/124032)).
+
+- **Shows**: a stable and an unstable comparison sort sharing their code, with an insertion sort for up to 20 elements and a branchless partition, measured against the previous sorts in their design documents.
+- **Does not show**: a peer-reviewed result; the figures are the authors'.
+- **In Peras**: numbers are sorted by an LSD radix sort, with an insertion sort for a few keys (`perasc-runtime/runtime/buffers.wat`), which no comparison sort beats on large arrays of numbers; the work bears on `sortBy` by strings alone. Not measured.
+
+**Open addressing without moving what is stored.** Farach-Colton, Krapivin and Kuszmaul, _Optimal Bounds for Open Addressing Without Reordering_, 2025 ([arXiv 2501.02305](https://arxiv.org/abs/2501.02305)).
+
+- **Shows**: open-addressing tables that never move an element once stored and still reach a small expected number of probes, which disproves the conjecture of Yao's _Uniform Hashing is Optimal_ (1985).
+- **Does not show**: a constant factor or a measure on a processor; it is a bound, not a table to adopt.
+- **In Peras**: the maps of [decision 0005](decisions/0005-maps-and-sets.md) and [decision 0018](decisions/0018-large-maps.md), and finding F202, open. A table built on it would be an option measured against them, not a change made on its result.
+
+**Updates in place guaranteed by the compiler.** Lorenzen and Leijen, _Reference Counting with Frame Limited Reuse_, ICFP 2022, Proc. ACM Program. Lang. 6 ([publication](https://www.microsoft.com/en-us/research/publication/reference-counting-with-frame-limited-reuse/)).
+
+- **Shows**: a reuse of memory guided by where values are dropped, simpler and more robust than Perceus's, with a definition of what "frame limited" may keep; in Koka, significant speedups.
+- **Does not show**: anything about a language whose values are owned and lent, as Peras's are, rather than counted.
+- **In Peras**: Perceus is cited by decisions [0016](decisions/0016-faster-from-the-literature.md), [0017](decisions/0017-aggregating-without-copies.md) and [0050](decisions/0050-taken-and-put-back.md); this work bears on idea I007, ownership as a friction for whoever comes from TypeScript: the `copy()` a user writes, made by the compiler where it can prove it costs nothing. Not measured.
+
+**Floats as text, compared.** Champagne Gareau and Lemire, an experimental review of Dragon4, Schubfach and Dragonbox, 2026 ([arXiv 2603.06581](https://arxiv.org/abs/2603.06581)).
+
+- **Shows**: Schubfach and Dragonbox up to ten times faster than Dragon4, as few as 210 instructions a conversion, and standard libraries (C++, Swift) executing significantly more.
+- **Does not show**: a measure in WebAssembly.
+- **In Peras**: `toString()` and `toFixed` on floats are written by the host, JavaScript's `String()` (`fmt_float`, a crossing a float); Ryū is the planned way above, and this review says which of its successors to measure. Not measured.
+
+**The platform, shipped since the last review.** Read from their records on 2026-12-15:
+
+- **WebAssembly 3.0**, the standard since September 2025 ([announcement](https://webassembly.org/news/2025-09-17-wasm-3.0/)): exceptions, tail calls, 64-bit memories and garbage collection in the standard, most of it already in the browsers. In Peras: an owned module stops the program through the glue today; native exceptions are the way a `Result` could cross without it. Not measured.
+- **JavaScript Promise Integration** (JSPI), phase 4, in Chrome 137 (May 2025); Firefox intends to ship it in version 153 ([V8](https://v8.dev/blog/jspi-newapi), [web features](https://web-platform-dx.github.io/web-features-explorer/features/wasm-jspi)): a module waits on a promise without its code cut into callbacks. In Peras: the responsiveness of an owned module that calls the browser. Not measured.
+- **WebGPU** in Chrome, Edge, Safari 26 and Firefox (Windows from 141, Apple silicon from 145, the rest in progress), November 2025 ([web.dev](https://web.dev/blog/webgpu-supported-major-browsers)): the WebGPU bindings of phase 6 can reach every major browser, not one.
 
 ## Adoption and its risks
 

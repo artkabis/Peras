@@ -234,6 +234,8 @@ fn string_method(name: &str) -> Option<Method> {
         "includes" | "startsWith" | "endsWith" => (vec![Ty::String], Ty::Bool),
         "slice" => (vec![int.clone(), int], Ty::String),
         "repeat" => (vec![int], Ty::String),
+        // Decision 0074's prototype, only under `PERAS_PROTO_PAD`.
+        "padStart" if crate::proto_pad() != "p0" => (vec![int.clone(), Ty::String], Ty::String),
         "replace" | "replaceAll" => (vec![Ty::String, Ty::String], Ty::String),
         "split" => (vec![Ty::String], Ty::Array(Box::new(Ty::String))),
         "parseI32" => (Vec::new(), Ty::Option(Box::new(int))),

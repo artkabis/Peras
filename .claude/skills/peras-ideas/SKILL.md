@@ -23,4 +23,4 @@ Anything Peras does not do yet that the owner proposes or a conversation reaches
 
 ## Before answering "what next"
 
-Run `node scripts/ideas.mjs` and `node scripts/findings.mjs`: the work waiting is there, not in what the session remembers.
+Run `node scripts/ideas.mjs` and `node scripts/findings.mjs`: the work waiting is there, not in what the session remembers. What a TypeScript developer still misses is `node scripts/gaps.mjs`, asked of the compiler (idea I038); a gap closed or added changes its probe there.

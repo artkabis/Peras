@@ -1,0 +1,218 @@
+<title>Le Bouclier d’Achille</title>
+<meta
+  name="claude:search"
+  content="Une fresque interactive : le cosmos forgé sur le bouclier d’Achille, de la Terre d’Anaximandre et ses roues de feu jusqu’au tourbillon sans fin de l’apeiron, enfermé par l’anneau du fleuve Océan. On s’y déplace et on zoome à travers une fenêtre, tandis qu’une jauge montre les tuiles calculées devant le regard et rendues derrière lui. Une démonstration du langage Peras compilé en WebAssembly, à comparer avec TypeScript."
+/>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  href="https://fonts.googleapis.com/css2?family=Marcellus&family=Hanken+Grotesk:wght@400;600&display=swap"
+  rel="stylesheet"
+/>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f0b08;
+    --panel: #17110c;
+    --ink: #efe6d6;
+    --dim: #a89b86;
+    --gold: #e2b450;
+    --sea: #3fa3ae;
+    --ember: #e0603a;
+    --line: #3a2c1e;
+  }
+  * {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font:
+      15px/1.5 "Hanken Grotesk",
+      system-ui,
+      sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    padding: 10px max(4vw, 16px, env(safe-area-inset-left, 0px));
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  h1 {
+    font:
+      400 clamp(22px, 3.2vw, 32px)/1.05 Marcellus,
+      serif;
+    margin: 0;
+    color: var(--gold);
+    letter-spacing: 0.01em;
+  }
+  .sub {
+    color: var(--dim);
+    font-size: 13px;
+    flex: 1 1 260px;
+  }
+  .ctl {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button {
+    font:
+      600 14px "Hanken Grotesk",
+      sans-serif;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: #21180f;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  button[aria-pressed="true"] {
+    background: var(--gold);
+    color: #1a1209;
+    border-color: var(--gold);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--sea);
+    outline-offset: 2px;
+  }
+  main {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  canvas#view {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+    display: block;
+  }
+  canvas#view.drag {
+    cursor: grabbing;
+  }
+  .gauge {
+    position: absolute;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: 12px;
+    width: min(190px, 42vw);
+    background: rgba(15, 11, 8, 0.82);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px;
+    backdrop-filter: blur(4px);
+  }
+  .gauge canvas {
+    width: 100%;
+    aspect-ratio: 1;
+    display: block;
+  }
+  .gauge p {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--dim);
+    text-align: center;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 2px 24px;
+    padding: 8px max(4vw, 16px, env(safe-area-inset-left, 0px));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .stats div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .stats span {
+    color: var(--dim);
+  }
+  .stats b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .note {
+    position: absolute;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    top: 10px;
+    max-width: min(420px, 60vw);
+    font-size: 12px;
+    color: var(--dim);
+    background: rgba(15, 11, 8, 0.72);
+    padding: 6px 10px;
+    border-radius: 10px;
+    pointer-events: none;
+  }
+  @media (max-width: 520px) {
+    .note {
+      display: none;
+    }
+    .sub {
+      display: none;
+    }
+  }
+</style>
+<header>
+  <h1>Le Bouclier d’Achille</h1>
+  <p class="sub">
+    Héphaïstos y forge le cosmos entier, enfermé par l’anneau du fleuve Océan : l’illimité rendu
+    visible par une limite.
+  </p>
+  <div class="ctl" role="group" aria-label="Moteur">
+    <button id="peras" aria-pressed="true">Peras · budget fixe</button>
+    <button id="ts" aria-pressed="false">TypeScript · sans limite</button>
+    <button id="voyage">Voyage</button>
+    <button id="home" aria-label="Revenir au bouclier entier">Bouclier entier</button>
+  </div>
+</header>
+<main>
+  <canvas
+    id="view"
+    aria-label="Le bouclier, à explorer : glisser pour se déplacer, molette ou pincement pour zoomer"
+  ></canvas>
+  <p class="note" id="note">
+    Glissez pour vous déplacer, zoomez vers le bord : le monde s’y enrichit sans fin. Démonstration,
+    pas une mesure : les chiffres viennent de votre machine.
+  </p>
+  <div class="gauge">
+    <canvas
+      id="gauge"
+      width="360"
+      height="360"
+      aria-label="Jauge mémoire : les emplacements de tuiles"
+    ></canvas>
+    <p id="gaugeText">Chargement…</p>
+  </div>
+</main>
+<section class="stats" aria-live="off">
+  <div><span>Tuiles tenues</span><b id="sHeld">–</b></div>
+  <div><span>Mémoire</span><b id="sMem">–</b></div>
+  <div><span>Calculées</span><b id="sMade">0</b></div>
+  <div><span>Dont devant</span><b id="sAhead">0</b></div>
+  <div><span>Rendues</span><b id="sGone">0</b></div>
+  <div><span>Par tuile</span><b id="sMs">–</b></div>
+  <div><span>Images incomplètes</span><b id="sMiss">–</b></div>
+  <div><span>Niveau</span><b id="sLevel">0</b></div>
+</section>
+<script type="module" src="app.js"></script>
