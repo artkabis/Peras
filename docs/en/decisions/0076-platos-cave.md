@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0076-platos-cave.md](../../fr/decisions/0076-platos-cave.md)._
 
-_Status: protocol registered on 2026-12-15 (commit `d8b02d6`), before any version but the reference and before any measure, as the rule of the project asks; measured the same day at `81fbbf0`: H1, H2, H3, H6, H7 and H8 hold, H4 is undetermined, H5 is refuted by a criterion that measured the collector (M071). Results and record below. Asked by the owner on 2026-12-15 (idea I041): a scene where Peras could lead JavaScript in the browser by its structure, WebAssembly's vectors, which JavaScript does not have. A study, not a change of the compiler: nothing lands, and the verdicts say where an advantage is shown, where it is not, and where it is undetermined._
+_Status: protocol registered on 2026-12-15 (commit `d8b02d6`), before any version but the reference and before any measure, as the rule of the project asks; measured the same day at `81fbbf0`: H1, H2, H3, H6, H7 and H8 hold, H4 is undetermined, H5 is refuted by a criterion that measured the collector (M071). Run again in WebKit on 2026-12-15 at `34475eb`, for G10: H1, H2 and H3 hold there too (C's radius 3.5 times B's), H4 to H6 undetermined. Results and record below. Asked by the owner on 2026-12-15 (idea I041): a scene where Peras could lead JavaScript in the browser by its structure, WebAssembly's vectors, which JavaScript does not have. A study, not a change of the compiler: nothing lands, and the verdicts say where an advantage is shown, where it is not, and where it is undetermined._
 
 ## Context
 
@@ -162,3 +162,20 @@ Asked by the owner on 2026-12-15, so that the figure may be shown among the READ
 - **What WebKit cannot give**: it has no CDP, so the main thread's busy time (measure 2's column) and the heap (measure 4) are not read; measure 4 gives the bytes outside the heap only. H5 and H6, which rest on the heap, are undetermined in WebKit, never held (M001); the busy time decides no hypothesis.
 - **What a public claim may say**: a figure is shown only where both engines give a verdict on the same side; it quotes both engines and the lesser of their intervals. Where WebKit does not confirm Chromium, the README says so, and the claim keeps to Chromium with its engine named.
 - `--check --browser webkit` ran every line once at a small size before this was written, to see that the harness works there; its figures are a check's and are not read.
+
+### The measure in WebKit (2026-12-15)
+
+At `34475eb`, by `node scripts/bench-cave.mjs --browser webkit` ([RESULTS-webkit.md](../../../bench/cave/RESULTS-webkit.md), every round in [results-webkit.json](../../../bench/cave/results-webkit.json)), in WebKit 27.2, the build of the pinned Playwright, on another processor than Chromium's run (a Xeon at 2.10 GHz against 2.30 GHz). The same pixels were checked before any time. **The noise first** ([AA-webkit.md](../../../bench/cave/AA-webkit.md)): three runs of measure 2, every A/A interval containing 1, the smallest detectable effect 0.047 at _r_ = 0 and 0.028 at most at _r_ = 8 and 32.
+
+| Hypothesis                                    | Verdict in WebKit | The figures                                                                                                                          |
+| --------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| H1, a larger radius at sixty frames a second  | **holds**         | R60 of C 15, of B 4: C/B 3.500 (3.000 to 3.750), threshold 1.25; C′/C 1.000 (0.867 to 1.143), within 0.80 to 1.25                    |
+| H2, a cheaper radius                          | **holds**         | slope C/B 0.374 (0.371 to 0.381), threshold 0.75; C′/C 0.979 (0.974 to 1.027)                                                        |
+| H3, a faster frame where the blur is the work | **holds**         | at _r_ = 32, C/B 0.418 (0.415 to 0.423), threshold 0.80; C′/C 0.991 (0.975 to 1.010), A′/A 0.992 (0.976 to 1.014)                    |
+| H4, shorter worst frames                      | **undetermined**  | C's 99th percentile 0.588 of B's (0.517 to 0.630), but its 99th over median 1.899 against B's 1.746, and C′/C 0.941 (0.829 to 0.996) |
+| H5, no drift                                  | **undetermined**  | the heap is not read in WebKit; the bytes outside it do not move (1,984 KiB from the second chunk to the end)                        |
+| H6, no more memory                            | **undetermined**  | the heap is not read in WebKit                                                                                                       |
+| H7, few bytes more                            | **holds**         | the same modules as in Chromium: 7,001 bytes gzipped, 5,358 more than B                                                              |
+| H8, as easy to write as JavaScript for speed  | **holds**         | the same sources: 132 lines against 106, 1.245                                                                                       |
+
+**What both engines say together.** H1, H2 and H3 hold in Chromium and in WebKit, on two processors: by the rule registered for a public claim, the figure may be shown, quoting both engines. Peras holds a blur **2.6 times as wide** at sixty frames a second as JavaScript written for speed in Chromium (2.3 to 3.5) and **3.5 times** in WebKit (3.0 to 3.75), and against JavaScript as usually written 6.0 times in Chromium and 14 times in WebKit (6.5 to 15, A holding a radius of one or two there). The floor F stays 2.2 times beyond C in WebKit, as in Chromium: the room left to the compiler's vectorizer, idea I043's. Measure 4's last column, C's last chunk 1.252 times its third in WebKit, is a time read beside memory and decides nothing; it is reported.
