@@ -8,6 +8,11 @@ bench/case-study/RESULTS.md
 bench/demo/RESULTS.md
 bench/garden/RESULTS.md
 bench/garden/results.json
+# Written by scripts/bench-cave.mjs (decision 0076).
+bench/cave/RESULTS.md
+bench/cave/AA.md
+bench/cave/results.json
+bench/cave/aa.json
 bench/data/RESULTS.md
 bench/data/results.json
 bench/data/run-1/
