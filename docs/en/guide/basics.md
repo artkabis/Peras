@@ -94,7 +94,7 @@ export fn tiny(): f64 {
 }
 ```
 
-> Today, `i32`, `i64`, `f32` and `f64` compile to WebAssembly; the 8-, 16-bit and unsigned types are checked, not compiled yet.
+> Every integer type compiles to WebAssembly, the 8-, 16-bit and unsigned ones too, as do `f32` and `f64` ([decision 0024](../decisions/0024-integer-types.md)).
 
 ## Literals take the type they are used as
 

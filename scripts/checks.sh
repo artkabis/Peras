@@ -15,6 +15,8 @@ cargo fmt --manifest-path fuzz/Cargo.toml --check
 cargo clippy -q --manifest-path fuzz/Cargo.toml --all-targets -- -D warnings
 cargo test -q --workspace
 cargo build -q --release -p perasc
+# What a TypeScript developer misses, asked of the compiler just built (I038).
+node scripts/gaps.mjs --check
 pnpm run docs
 pnpm run check
 echo "all checks pass"

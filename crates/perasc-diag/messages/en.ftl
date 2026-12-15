@@ -465,6 +465,7 @@ check-argument-count-declared-label = { $expected ->
     [one] takes 1 argument
    *[other] takes { $expected } arguments
 }
+check-pad-fill-fix = write the fill too: `padStart(width, " ")` pads with spaces, as JavaScript does when it is left out
 check-argument-count-why = Every parameter receives exactly one argument, in order: Peras has no optional parameters and no implicit `undefined`.
 check-argument-count-fix = pass exactly { $expected ->
     [one] 1 argument

@@ -1018,11 +1018,24 @@ pub enum RuntimeFn {
     /// `(out, s)`: appends `s` to `out` in quotes, escaped as
     /// `JSON.stringify` escapes it (decision 0067, `toJson`).
     JsonQuote,
+    /// `(s, width, fill) -> owned`: `fill` repeated and cut to `width` less
+    /// `s`'s length, a cut inside a character moved back to its start, then
+    /// `s`; a copy of `s` when it is as long or `fill` is empty. Decision
+    /// 0074.
+    PadStart,
+    /// `(out, s, width, fill)`: [`Self::PadStart`]'s text appended to `out`,
+    /// with no string of its own. Decision 0074.
+    PadAppend,
+    /// `(out, width, fill, n)`: the digits of the `i64` `n`, its sign among
+    /// them, padded as [`Self::PadStart`] pads a string and appended to
+    /// `out`, with no string at all, `n` last for a signature the runtime
+    /// has (F327). Decision 0074.
+    FmtIntPadAppend,
 }
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 83] = [
+    pub const ALL: [Self; 86] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1106,6 +1119,9 @@ impl RuntimeFn {
         Self::JsonEnd,
         Self::JsonError,
         Self::JsonQuote,
+        Self::PadStart,
+        Self::PadAppend,
+        Self::FmtIntPadAppend,
     ];
 
     /// Its name, in the runtime's exports and in the text form.
@@ -1195,6 +1211,9 @@ impl RuntimeFn {
             Self::JsonEnd => "json_end",
             Self::JsonError => "json_error",
             Self::JsonQuote => "json_quote",
+            Self::PadStart => "str_pad_start",
+            Self::PadAppend => "str_pad_append",
+            Self::FmtIntPadAppend => "fmt_int_pad_append",
         }
     }
 
@@ -1282,6 +1301,8 @@ impl RuntimeFn {
             | Self::JsonEat
             | Self::JsonPathIndex => &[Ty::I32],
             Self::Replace | Self::ReplaceAll => &[Ty::Borrowed, Ty::Borrowed],
+            Self::PadAppend => &[Ty::Borrowed, Ty::I32, Ty::Borrowed],
+            Self::FmtIntPadAppend => &[Ty::I32, Ty::Borrowed, Ty::I64],
             Self::MapFindI
             | Self::MapDeleteI
             | Self::MapPutI
@@ -1290,7 +1311,7 @@ impl RuntimeFn {
             Self::MapPutS | Self::SharedUnique => &[Ty::Owned],
             Self::MapPutAtI => &[Ty::I32, Ty::I64],
             Self::MapPutAtS => &[Ty::I32, Ty::Owned],
-            Self::MapPutAtSLent => &[Ty::I32, Ty::Borrowed],
+            Self::MapPutAtSLent | Self::PadStart => &[Ty::I32, Ty::Borrowed],
             Self::FloatRem => &[Ty::F64],
             Self::MapStore => &[Ty::I32, Ty::I32, Ty::I64],
             Self::MapStoreF => &[Ty::I32, Ty::I32, Ty::F64],
@@ -1357,7 +1378,9 @@ impl RuntimeFn {
             | Self::JsonPathKey
             | Self::JsonPathIndex
             | Self::JsonEnd
-            | Self::JsonQuote => Ty::Void,
+            | Self::JsonQuote
+            | Self::PadAppend
+            | Self::FmtIntPadAppend => Ty::Void,
             _ => Ty::Owned,
         }
     }
