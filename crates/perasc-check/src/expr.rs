@@ -1118,7 +1118,15 @@ impl Checker<'_> {
             self.check_args(args, &[]);
             return Ty::Error;
         };
-        self.arity(span, text, method.params.len(), args.len(), None);
+        if text == "padStart"
+            && let [width] = args
+        {
+            // The width alone, as JavaScript allows: the fill is written.
+            let end = self.ast.expr(*width).span.end;
+            self.report(errors::pad_fill(span, end));
+        } else {
+            self.arity(span, text, method.params.len(), args.len(), None);
+        }
         self.check_args(args, &method.params);
         method.ret
     }

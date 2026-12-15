@@ -995,7 +995,37 @@ impl Machine<'_> {
         Ok(Some(value))
     }
 
-    /// The functions of the runtime that write numbers and booleans as text.
+    /// Decision 0074's prototype: `padStart`, into a new string or appended
+    /// to a buffer; `None` for another function.
+    fn pad_runtime(
+        &mut self,
+        f: crate::RuntimeFn,
+        operands: &[Value],
+    ) -> Result<Option<Value>, Trap> {
+        use crate::RuntimeFn as F;
+        // The string, the width and the fill, after the buffer appended to.
+        let at = match f {
+            F::PadStart => 0,
+            F::PadAppend => 1,
+            _ => return Ok(None),
+        };
+        let (Some(&s), Some(Value::I32(width)), Some(&fill)) =
+            (operands.get(at), operands.get(at + 1), operands.get(at + 2))
+        else {
+            return Err(Trap::Unreachable);
+        };
+        let padded = crate::text::pad_start(&self.bytes(s)?, *width, &self.bytes(fill)?);
+        if f == F::PadStart {
+            return Ok(Some(self.string(&padded)));
+        }
+        let out = *operands.first().ok_or(Trap::Unreachable)?;
+        self.elements(out)?
+            .extend(padded.into_iter().map(|b| Value::I32(i32::from(b))));
+        Ok(Some(Value::Void))
+    }
+
+    /// The functions of the runtime that write numbers and booleans as text,
+    /// and `padStart`'s.
     fn format_runtime(
         &mut self,
         f: crate::RuntimeFn,
@@ -1056,7 +1086,8 @@ impl Machine<'_> {
             ) => {
                 return Err(Trap::Unreachable);
             }
-            _ => return Ok(None),
+            // Decision 0074's prototype, `padStart`, else `None`.
+            _ => return self.pad_runtime(f, operands),
         }))
     }
 

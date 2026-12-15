@@ -396,3 +396,97 @@ fn a_variable_moved_into_a_lazy_fallback_is_released_on_the_other_path() {
         assert_eq!(m.check_leaks(), Ok(()), "{name}({n})");
     }
 }
+
+/// Decision 0074's prototype, `padStart` on strings, under each of its
+/// options: the reference cases and the edges give their text, called alone
+/// and in a template, in the interpreter and in WebAssembly on the debug
+/// allocator, with nothing left on the heap; 2,000 random cases of ASCII
+/// give the oracle's, 100 in the interpreter (scripts/bench-pad.mjs checks
+/// 100,000 in V8 before any time is taken). The option is read from the environment when the
+/// module is lowered: the test runs itself again with each set.
+#[test]
+fn pad_start_gives_the_registered_text_under_each_option() {
+    const OPTION: &str = "PERAS_PROTO_PAD";
+    if std::env::var(OPTION).is_err() {
+        for option in ["p1", "p2", "p3s"] {
+            let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
+            let out = std::process::Command::new(me)
+                .args([
+                    "--exact",
+                    "pad_start_gives_the_registered_text_under_each_option",
+                    "--nocapture",
+                ])
+                .env(OPTION, option)
+                .output()
+                .unwrap_or_else(|e| unreachable!("{e}"));
+            let text = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                out.status.success() && text.contains("1 passed"),
+                "{option}: {text}{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+        return;
+    }
+    let module = perasc_driver::compile_ir(include_str!("fixtures/pad.peras"))
+        .unwrap_or_else(|e| unreachable!("does not compile: {e:?}"));
+    verify(&module).unwrap_or_else(|e| unreachable!("refused by the verifier: {e:?}"));
+    let id = |name: &str| {
+        module
+            .functions
+            .iter()
+            .position(|f| f.name == name)
+            .and_then(|i| u32::try_from(i).ok())
+            .map_or_else(|| unreachable!("no {name}"), perasc_ir::FnId)
+    };
+    let count = linked(&module).call("count", 0);
+    let Ok(Some(count)) = count else {
+        unreachable!("count: {count:?}")
+    };
+    for n in 0..count {
+        let mut m = linked(&module);
+        assert_eq!(m.call("check", n), Ok(Some(1)), "case {n} in WebAssembly");
+        assert_eq!(m.runtime("live_count"), Ok(0), "case {n}");
+        assert_eq!(m.check_leaks(), Ok(()), "case {n}");
+        let ran = perasc_ir::interp::run_with_heap(
+            &module,
+            id("check"),
+            &[perasc_ir::interp::Value::I32(n)],
+        );
+        let Ok((value, heap)) = ran else {
+            unreachable!("case {n} in the interpreter: {ran:?}")
+        };
+        assert_eq!(
+            value,
+            perasc_ir::interp::Value::I32(1),
+            "case {n} in the interpreter"
+        );
+        assert!(heap.live.is_empty(), "case {n} leaves {:?}", heap.live);
+    }
+    let mut m = linked(&module);
+    assert_eq!(
+        m.call("random", 2_000),
+        Ok(Some(0)),
+        "random cases in WebAssembly"
+    );
+    assert_eq!(m.runtime("live_count"), Ok(0));
+    assert_eq!(m.check_leaks(), Ok(()));
+    let ran = perasc_ir::interp::run_with_heap(
+        &module,
+        id("random"),
+        &[perasc_ir::interp::Value::I32(100)],
+    );
+    let Ok((value, heap)) = ran else {
+        unreachable!("random cases in the interpreter: {ran:?}")
+    };
+    assert_eq!(
+        value,
+        perasc_ir::interp::Value::I32(0),
+        "random cases in the interpreter"
+    );
+    assert!(
+        heap.live.is_empty(),
+        "the random cases leave {:?}",
+        heap.live
+    );
+}

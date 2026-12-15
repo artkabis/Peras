@@ -380,6 +380,54 @@
         (br $next)))
     (local.get $out))
 
+  ;; Decision 0074's prototype (`PERAS_PROTO_PAD`): `h` padded at its start
+  ;; to `width` bytes with `fill` repeated, appended to `out`. The fill is cut
+  ;; to what is missing, a cut inside a character moved back to its start, as
+  ;; `str_slice` does; `h` alone when it is as long or `fill` is empty.
+  (func $str_pad_append (export "str_pad_append")
+    (param $out i32) (param $h i32) (param $width i32) (param $fill i32)
+    (local $len i32) (local $flen i32) (local $data i32) (local $missing i32) (local $cut i32)
+    (local.set $len (i32.load (local.get $h)))
+    (local.set $flen (i32.load (local.get $fill)))
+    (local.set $data (i32.load offset=8 (local.get $fill)))
+    ;; More than one block can hold is refused, as `str_repeat` refuses it.
+    (if (i32.gt_s (local.get $width) (i32.const 0x40000000))
+      (then (call $raise (global.get $TOO_LARGE) (i32.const 0x40000001) (i32.const 0) (i32.const 0))))
+    (local.set $missing (i32.sub (local.get $width) (local.get $len)))
+    (if (i32.and (i32.gt_s (local.get $missing) (i32.const 0)) (i32.ne (local.get $flen) (i32.const 0)))
+      (then
+        ;; Whole fills first.
+        (block $whole
+          (loop $next
+            (br_if $whole (i32.lt_s (local.get $missing) (local.get $flen)))
+            (call $str_add (local.get $out) (local.get $data) (local.get $flen))
+            (local.set $missing (i32.sub (local.get $missing) (local.get $flen)))
+            (br $next)))
+        ;; Then less than one fill, moved back while the byte after the cut
+        ;; continues a character.
+        (local.set $cut (local.get $missing))
+        (block $found
+          (loop $back
+            (br_if $found (i32.eqz (local.get $cut)))
+            (br_if $found (i32.ne
+              (i32.and (i32.load8_u (i32.add (local.get $data) (local.get $cut))) (i32.const 0xc0))
+              (i32.const 0x80)))
+            (local.set $cut (i32.sub (local.get $cut) (i32.const 1)))
+            (br $back)))
+        (call $str_add (local.get $out) (local.get $data) (local.get $cut))))
+    (call $str_add (local.get $out) (i32.load offset=8 (local.get $h)) (local.get $len)))
+
+  ;; `h` padded as `str_pad_append` pads it, in a new string of the size.
+  (func (export "str_pad_start") (param $h i32) (param $width i32) (param $fill i32) (result i32)
+    (local $out i32) (local $cap i32)
+    (local.set $cap (i32.load (local.get $h)))
+    (if (i32.and (i32.gt_s (local.get $width) (local.get $cap))
+          (i32.le_s (local.get $width) (i32.const 0x40000000)))
+      (then (local.set $cap (local.get $width))))
+    (local.set $out (call $buf_new (local.get $cap) (i32.const 1) (i32.const 0)))
+    (call $str_pad_append (local.get $out) (local.get $h) (local.get $width) (local.get $fill))
+    (local.get $out))
+
   ;; `h` with `from` replaced by `to`: the first one, or all when `all`. An
   ;; empty `from` replaces nothing.
   (func $str_replace_in (param $h i32) (param $from i32) (param $to i32) (param $all i32) (result i32)

@@ -1,9 +1,15 @@
-// Decision 0074, `padStart` on strings: its registered measure, the floors
-// first. Each program of bench/pad built for production (`--allocator tlsf`)
-// by today's compiler, as "p0" (what a user writes without `padStart`), the
-// same again (the A/A control) and its floor written by hand with the layout
-// an option would produce (p3i's for W1, p3s's for W2); then, in Node, in one
-// process:
+// Decision 0074, `padStart` on strings: its registered measure. Each program
+// of bench/pad built for production (`--allocator tlsf`) by today's compiler,
+// as "p0" (what a user writes without `padStart`), the same again (the A/A
+// control), its version with `padStart` built under each option of
+// `PERAS_PROTO_PAD` (p1, p2, p3s), and its floor written by hand with the
+// layout an option would produce (p3i's for W1, p3s's for W2; W3 has none);
+// with --floors, p0, p0 again and the floors alone, as they were measured
+// first. Before any time, the prototype's fixture
+// (crates/perasc-driver/tests/fixtures/pad.peras) is built under each option:
+// its cases and 100,000 random cases of ASCII give their text on the debug
+// allocator with no block left alive, and its ASCII cases in a managed
+// module. Then, in Node, in one process:
 //   1. The same result: every version gives p0's twice on one instance, at
 //      two sizes, and its `text` p0's; W1's text is also the TypeScript's
 //      (w1.ts). W2's is not: its "·" column is padded by bytes in an owned
@@ -16,8 +22,8 @@
 // With --aa, only p0 and p0 again, three runs, each A/A's interval and the
 // largest half-width: the smallest detectable effect the protocol asks first.
 //
-// Usage: node scripts/bench-pad.mjs [--check] [--aa] [--rounds N] [--only w1,w2]
-//        [--browser chromium] [--tag name]
+// Usage: node scripts/bench-pad.mjs [--check] [--aa] [--floors] [--rounds N]
+//        [--only w1,w2,w3] [--browser chromium] [--tag name]
 //        --check: small sizes, the same results checked, one round, nothing
 //        written. --browser chromium: timed in Chromium (PERAS_CHROMIUM), a
 //        second engine; CPU is not read there. --tag: the files written are
@@ -33,6 +39,7 @@ import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
+import * as prettier from "prettier";
 import ts from "typescript";
 import { bootstrapMedian, median, ratios } from "./stats.mjs";
 
@@ -62,7 +69,10 @@ rmSync(work, { recursive: true, force: true });
 const programs = [
   ["w1", "W1, dates, 1,000,000 lines padded twice", "w1", "w1-floor", 1_000_000, true],
   ["w2", "W2, a table, 100,000 rows of three padded cells", "w2", "w2-floor", 100_000, false],
+  ["w3", "W3, the ledger, 20,000 lines", "w3", "", 20_000, true],
 ];
+const floorsOnly = args.includes("--floors");
+const options = ["p1", "p2", "p3s"];
 const decision = { id: "0074", file: "0074-padstart.md", title: "`padStart` on strings" };
 
 /** @typedef {{ file: string, w: (n: number) => number, text: (n: number) => string, memory: () => number, bytes: { raw: number, gzip: number } }} Built */
@@ -199,14 +209,18 @@ globalThis.pageBench = () => globalThis.bench;
  * @param {string} tag
  * @returns {Promise<Built>}
  */
-async function build(file, tag) {
-  const name = file.replace(/\.peras$/, "");
+async function build(file, tag, option = "", from = bench, allocator = "tlsf") {
+  const name = file.replace(/\.(peras|apeiron)$/, "");
   const dir = join(work, `${name}-${tag}`);
   mkdirSync(dir, { recursive: true });
+  /** @type {NodeJS.ProcessEnv} */
+  const env = { ...process.env };
+  delete env.PERAS_PROTO_PAD;
+  if (option !== "") env.PERAS_PROTO_PAD = option;
   const r = spawnSync(
     perasc,
-    ["build", join(bench, file), "--allocator", "tlsf", "--out", dir, "--color", "never"],
-    { encoding: "utf8" },
+    ["build", join(from, file), "--allocator", allocator, "--out", dir, "--color", "never"],
+    { encoding: "utf8", env },
   );
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(`${file} does not build:\n${r.stderr}`);
@@ -224,7 +238,10 @@ async function build(file, tag) {
     /** @type {{ w: (n: number) => number, text: (n: number) => string, __perasHeap?: { memory: () => number } }} */ (
       loaded
     );
-  const wasm = readFileSync(join(dir, `${name}.wasm`));
+  // A managed module is JavaScript alone: no WebAssembly to count.
+  const wasm = file.endsWith(".apeiron")
+    ? new Uint8Array(0)
+    : readFileSync(join(dir, `${name}.wasm`));
   return {
     file: measured,
     w: m.w,
@@ -288,7 +305,12 @@ for (const [key, label, source, floor, size, same] of programs) {
     ["p0", await build(`${source}.peras`, "p0")],
     ["p0 again", await build(`${source}.peras`, "again")],
   ];
-  if (!aa) versions.push(["floor", await build(`${floor}.peras`, `floor-${key}`)]);
+  if (!aa && !floorsOnly) {
+    for (const option of options) {
+      versions.push([option, await build(`${source}-pad.peras`, option, option)]);
+    }
+  }
+  if (!aa && floor !== "") versions.push(["floor", await build(`${floor}.peras`, `floor-${key}`)]);
   // The text: every version gives p0's, and p0 the TypeScript's where the
   // width counts alike (ASCII); W2's "·" column is padded by bytes here.
   const script = await transpiled(source);
@@ -309,6 +331,51 @@ for (const [key, label, source, floor, size, same] of programs) {
     throw new Error(`${key}: p0's checksum is not the TypeScript's`);
   }
   plan.push([key, label, versions]);
+}
+
+// The prototype's fixture under each option, before any time: its cases
+// and 100,000 random cases of ASCII, on the debug allocator, nothing left
+// alive; then its ASCII cases in a managed module, JavaScript's own
+// `padStart`, whose width counts UTF-16 units (the reference cases differ
+// there by design).
+if (!aa && !floorsOnly) {
+  const fixtures = join(root, "crates", "perasc-driver", "tests", "fixtures");
+  const random = check ? 2_000 : 100_000;
+  for (const option of options) {
+    const built = await build("pad.peras", `fixture-${option}`, option, fixtures, "debug");
+    /** @type {unknown} */
+    const loaded = await import(pathToFileURL(built.file).href);
+    const m =
+      /** @type {{ check(n: number): number, count(n: number): number, random(n: number): number, __perasHeap: { checkLeaks(): void } }} */ (
+        loaded
+      );
+    for (let n = 0; n < m.count(0); n++) {
+      if (m.check(n) !== 1) throw new Error(`the fixture under ${option}: case ${String(n)}`);
+    }
+    const wrong = m.random(random);
+    if (wrong !== 0) throw new Error(`the fixture under ${option}: ${String(wrong)} random cases`);
+    m.__perasHeap.checkLeaks();
+    // Managed: the same fixture as a managed module, its ASCII cases.
+    mkdirSync(join(work, "managed"), { recursive: true });
+    const source = readFileSync(join(fixtures, "pad.peras"), "utf8");
+    writeFileSync(join(work, "managed", "pad.apeiron"), source);
+    const managed = await build("pad.apeiron", `managed-${option}`, option, join(work, "managed"));
+    /** @type {unknown} */
+    const loadedManaged = await import(pathToFileURL(managed.file).href);
+    const js = /** @type {{ check(n: number): number, random(n: number): number }} */ (
+      loadedManaged
+    );
+    for (let n = 4; n < m.count(0); n++) {
+      if (js.check(n) !== 1)
+        throw new Error(`the managed fixture under ${option}: case ${String(n)}`);
+    }
+    if (js.random(random) !== 0)
+      throw new Error(`the managed fixture under ${option}: random cases`);
+  }
+  lines.push(
+    "",
+    `Before any time: the fixture's cases and ${String(random)} random cases of ASCII give their text under p1, p2 and p3s, on the debug allocator with no block left alive, and its ASCII cases in a managed module.`,
+  );
 }
 
 const inPage = browser === "" ? null : await openPage(plan);
@@ -391,9 +458,12 @@ await inPage?.close();
 
 console.log(lines.join("\n"));
 if (!check) {
+  // Written as Prettier writes it, so that the checks of the repository pass.
+  const json = join(bench, `${aa ? "aa" : "results"}${suffix}.json`);
+  const config = (await prettier.resolveConfig(json)) ?? {};
   writeFileSync(
-    join(bench, `${aa ? "aa" : "results"}${suffix}.json`),
-    `${JSON.stringify(results, null, 2)}\n`,
+    json,
+    await prettier.format(JSON.stringify(results), { ...config, filepath: json }),
   );
   writeFileSync(join(bench, `${aa ? "AA" : "RESULTS"}${suffix}.md`), `${lines.join("\n")}\n`);
 }
