@@ -28,6 +28,8 @@ export default defineConfig(
       // Decision 0047's specification and versions, kept as written; the
       // TypeScript checked by bench/frame/tsconfig.json.
       "bench/frame/**",
+      // Decision 0076's versions, measured as written; checked by bench/cave/tsconfig.json.
+      "bench/cave/**",
       // The versions of decision 0031, measured as written (scripts/bench-parallel.mjs).
       "bench/parallel/**",
       // The versions of decision 0014, measured as written (scripts/bench-data.mjs).
