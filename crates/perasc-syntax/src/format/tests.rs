@@ -95,3 +95,12 @@ fn an_inout_marker_is_a_prefix() {
     let source = "fn f(n: inout i32, m: i32): i32 {\n  g(&n, &self.frame);\n  return m & 255;\n}\n";
     assert_eq!(fmt(source), source);
 }
+
+/// The comments at the head of a file keep the blank line between them: a
+/// file's header and the comment of its first function were merged into one
+/// (finding F350, met by decision 0075's spheres.peras and by bench/pad/w3.peras of decision 0074).
+#[test]
+fn a_file_head_keeps_the_blank_line_between_its_comments() {
+    let source = "// header\n\n// doc of f\nfn f(): i32 {\n  return 1;\n}\n";
+    assert_eq!(fmt(source), source);
+}

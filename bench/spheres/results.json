@@ -1,0 +1,4480 @@
+{
+  "protocol": "docs/en/decisions/0075-harmony-of-the-spheres.md",
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cores": 4,
+    "chromium": "158.0.8127.88",
+    "node": "v24.22.3",
+    "perasc": "perasc 0.5.0",
+    "commit": "8721523b235cefe1062e9247bf57e274c98449c4",
+    "dirty": false,
+    "date": "2026-12-15T06:31:13.626Z"
+  },
+  "same": {
+    "A": {
+      "hash": "da10bfb5a3402d4d56e2d4cc13a8de037dd9504c196c18424c21e684335537e9",
+      "rms": 0.041286453400072046
+    },
+    "A2": {
+      "hash": "da10bfb5a3402d4d56e2d4cc13a8de037dd9504c196c18424c21e684335537e9",
+      "rms": 0.041286453400072046
+    },
+    "B": {
+      "hash": "da10bfb5a3402d4d56e2d4cc13a8de037dd9504c196c18424c21e684335537e9",
+      "rms": 0.041286453400072046
+    },
+    "C": {
+      "hash": "da10bfb5a3402d4d56e2d4cc13a8de037dd9504c196c18424c21e684335537e9",
+      "rms": 0.041286453400072046
+    },
+    "C2": {
+      "hash": "da10bfb5a3402d4d56e2d4cc13a8de037dd9504c196c18424c21e684335537e9",
+      "rms": 0.041286453400072046
+    },
+    "F": {
+      "hash": "da10bfb5a3402d4d56e2d4cc13a8de037dd9504c196c18424c21e684335537e9",
+      "rms": 0.041286453400072046
+    }
+  },
+  "runs": [
+    {
+      "run": 1,
+      "spheres": 163,
+      "p1": [
+        {
+          "A": {
+            "held": 375,
+            "quanta": 3007,
+            "time": 8.010209999999963
+          },
+          "A2": {
+            "held": 376,
+            "quanta": 3011,
+            "time": 8.020219999999972
+          },
+          "B": {
+            "held": 797,
+            "quanta": 6380,
+            "time": 17.020209999999963
+          },
+          "C": {
+            "held": 844,
+            "quanta": 6755,
+            "time": 18.010254999999887
+          },
+          "C2": {
+            "held": 838,
+            "quanta": 6712,
+            "time": 18.030189999999944
+          },
+          "F": {
+            "held": 703,
+            "quanta": 5632,
+            "time": 15.020280000000028
+          }
+        },
+        {
+          "A": {
+            "held": 326,
+            "quanta": 2614,
+            "time": 7.000165000000037
+          },
+          "F": {
+            "held": 750,
+            "quanta": 6005,
+            "time": 16.010229999999982
+          },
+          "C2": {
+            "held": 791,
+            "quanta": 6334,
+            "time": 17.010194999999833
+          },
+          "C": {
+            "held": 742,
+            "quanta": 5938,
+            "time": 16.010220000000206
+          },
+          "B": {
+            "held": 749,
+            "quanta": 5996,
+            "time": 16.02024499999988
+          },
+          "A2": {
+            "held": 325,
+            "quanta": 2609,
+            "time": 7.000200000000186
+          }
+        },
+        {
+          "B": {
+            "held": 794,
+            "quanta": 6357,
+            "time": 17.030199999999954
+          },
+          "C": {
+            "held": 657,
+            "quanta": 5259,
+            "time": 14.000270000000018
+          },
+          "C2": {
+            "held": 699,
+            "quanta": 5596,
+            "time": 15.020205000000075
+          },
+          "F": {
+            "held": 610,
+            "quanta": 4883,
+            "time": 13.020190000000177
+          },
+          "A": {
+            "held": 366,
+            "quanta": 2934,
+            "time": 8.010334999999962
+          },
+          "A2": {
+            "held": 326,
+            "quanta": 2609,
+            "time": 7.0102099999999625
+          }
+        },
+        {
+          "B": {
+            "held": 751,
+            "quanta": 6012,
+            "time": 16.020159999999915
+          },
+          "A2": {
+            "held": 328,
+            "quanta": 2628,
+            "time": 7.000219999999972
+          },
+          "A": {
+            "held": 328,
+            "quanta": 2625,
+            "time": 7.000270000000018
+          },
+          "F": {
+            "held": 840,
+            "quanta": 6723,
+            "time": 18.03014500000002
+          },
+          "C2": {
+            "held": 516,
+            "quanta": 4133,
+            "time": 11.00026000000001
+          },
+          "C": {
+            "held": 703,
+            "quanta": 5629,
+            "time": 15.010199999999953
+          }
+        },
+        {
+          "C2": {
+            "held": 608,
+            "quanta": 4867,
+            "time": 13.010219999999972
+          },
+          "F": {
+            "held": 751,
+            "quanta": 6016,
+            "time": 16.030149999999907
+          },
+          "A": {
+            "held": 280,
+            "quanta": 2248,
+            "time": 6.010160000000149
+          },
+          "A2": {
+            "held": 328,
+            "quanta": 2632,
+            "time": 7.010225000000093
+          },
+          "B": {
+            "held": 702,
+            "quanta": 5618,
+            "time": 15.020165000000038
+          },
+          "C": {
+            "held": 656,
+            "quanta": 5251,
+            "time": 14.020200000000186
+          }
+        },
+        {
+          "C2": {
+            "held": 562,
+            "quanta": 4502,
+            "time": 12.000245000000112
+          },
+          "C": {
+            "held": 748,
+            "quanta": 5990,
+            "time": 16.01023999999999
+          },
+          "B": {
+            "held": 658,
+            "quanta": 5267,
+            "time": 14.030235000000335
+          },
+          "A2": {
+            "held": 281,
+            "quanta": 2250,
+            "time": 6.010169999999926
+          },
+          "A": {
+            "held": 325,
+            "quanta": 2602,
+            "time": 7.000234999999869
+          },
+          "F": {
+            "held": 469,
+            "quanta": 3754,
+            "time": 9.990180000000167
+          }
+        },
+        {
+          "A": {
+            "held": 279,
+            "quanta": 2239,
+            "time": 6.000375
+          },
+          "A2": {
+            "held": 328,
+            "quanta": 2625,
+            "time": 7.000165000000037
+          },
+          "B": {
+            "held": 702,
+            "quanta": 5624,
+            "time": 15.02015500000026
+          },
+          "C": {
+            "held": 610,
+            "quanta": 4888,
+            "time": 13.020270000000018
+          },
+          "C2": {
+            "held": 610,
+            "quanta": 4888,
+            "time": 13.020214999999851
+          },
+          "F": {
+            "held": 750,
+            "quanta": 6005,
+            "time": 16.020455000000073
+          }
+        }
+      ],
+      "p2": [
+        {
+          "A": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 675316,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 5785,
+            "worstHeld": 5785,
+            "worstStart": 3288,
+            "p99": 2378,
+            "p999": 4124,
+            "p99Held": 2378,
+            "p999Held": 4124,
+            "median": 1128,
+            "late": 49,
+            "gcCount": 33,
+            "gcSum": 5009,
+            "gcLongest": 932,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 2,
+            "voices": 163,
+            "heap": {
+              "usedSize": 999520,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 21832,
+            "worstHeld": 21832,
+            "worstStart": 2062,
+            "p99": 2286,
+            "p999": 4057,
+            "p99Held": 2324,
+            "p999Held": 4150,
+            "median": 1147,
+            "late": 43,
+            "gcCount": 30,
+            "gcSum": 4650,
+            "gcLongest": 655,
+            "gcQuanta": 2,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 879012,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 6193,
+            "worstHeld": 5883,
+            "worstStart": 724,
+            "p99": 1040,
+            "p999": 2912,
+            "p99Held": 1102,
+            "p999Held": 2912,
+            "median": 534,
+            "late": 11,
+            "gcCount": 3,
+            "gcSum": 606,
+            "gcLongest": 601,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 501232,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 10479,
+            "worstHeld": 10479,
+            "worstStart": 992,
+            "p99": 1230,
+            "p999": 3369,
+            "p99Held": 1303,
+            "p999Held": 3369,
+            "median": 538,
+            "late": 17,
+            "gcCount": 6,
+            "gcSum": 2196,
+            "gcLongest": 1477,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 512032,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 3988,
+            "worstHeld": 3988,
+            "worstStart": 657,
+            "p99": 1205,
+            "p999": 2555,
+            "p99Held": 1299,
+            "p999Held": 2637,
+            "median": 551,
+            "late": 7,
+            "gcCount": 6,
+            "gcSum": 1608,
+            "gcLongest": 814,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 1,
+            "voices": 163,
+            "heap": {
+              "usedSize": 541324,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8807,
+            "worst": 5958,
+            "worstHeld": 5958,
+            "worstStart": 432,
+            "p99": 1204,
+            "p999": 2918,
+            "p99Held": 1237,
+            "p999Held": 3239,
+            "median": 552,
+            "late": 11,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "A": {
+            "underruns": 3,
+            "voices": 163,
+            "heap": {
+              "usedSize": 999244,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 7609,
+            "worstHeld": 7609,
+            "worstStart": 2116,
+            "p99": 2618,
+            "p999": 5196,
+            "p99Held": 2644,
+            "p999Held": 4600,
+            "median": 1255,
+            "late": 83,
+            "gcCount": 36,
+            "gcSum": 4830,
+            "gcLongest": 698,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 1,
+            "voices": 163,
+            "heap": {
+              "usedSize": 541324,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8805,
+            "worst": 12454,
+            "worstHeld": 12454,
+            "worstStart": 346,
+            "p99": 1109,
+            "p999": 3024,
+            "p99Held": 1216,
+            "p999Held": 3752,
+            "median": 554,
+            "late": 15,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 526072,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8805,
+            "worst": 3847,
+            "worstHeld": 3847,
+            "worstStart": 789,
+            "p99": 978,
+            "p999": 2350,
+            "p99Held": 984,
+            "p999Held": 2327,
+            "median": 541,
+            "late": 4,
+            "gcCount": 6,
+            "gcSum": 1666,
+            "gcLongest": 839,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 525592,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 10603,
+            "worstHeld": 10603,
+            "worstStart": 1139,
+            "p99": 1280,
+            "p999": 2849,
+            "p99Held": 1350,
+            "p999Held": 2769,
+            "median": 552,
+            "late": 10,
+            "gcCount": 6,
+            "gcSum": 1819,
+            "gcLongest": 904,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 855780,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 3305,
+            "worstHeld": 3305,
+            "worstStart": 2231,
+            "p99": 1026,
+            "p999": 2231,
+            "p99Held": 1029,
+            "p999Held": 2361,
+            "median": 536,
+            "late": 3,
+            "gcCount": 3,
+            "gcSum": 481,
+            "gcLongest": 477,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 650296,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 6757,
+            "worstHeld": 6757,
+            "worstStart": 1763,
+            "p99": 2425,
+            "p999": 4457,
+            "p99Held": 2519,
+            "p999Held": 4749,
+            "median": 1208,
+            "late": 64,
+            "gcCount": 33,
+            "gcSum": 5773,
+            "gcLongest": 817,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "B": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 855780,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 5524,
+            "worstHeld": 5524,
+            "worstStart": 884,
+            "p99": 1092,
+            "p999": 2541,
+            "p99Held": 1110,
+            "p999Held": 2541,
+            "median": 552,
+            "late": 7,
+            "gcCount": 3,
+            "gcSum": 743,
+            "gcLongest": 737,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 508432,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 4784,
+            "worstHeld": 4784,
+            "worstStart": 713,
+            "p99": 961,
+            "p999": 2619,
+            "p99Held": 968,
+            "p999Held": 2631,
+            "median": 558,
+            "late": 7,
+            "gcCount": 6,
+            "gcSum": 1466,
+            "gcLongest": 728,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 522952,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8805,
+            "worst": 3862,
+            "worstHeld": 3862,
+            "worstStart": 420,
+            "p99": 1079,
+            "p999": 2645,
+            "p99Held": 1165,
+            "p999Held": 2648,
+            "median": 546,
+            "late": 7,
+            "gcCount": 6,
+            "gcSum": 1738,
+            "gcLongest": 888,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 541324,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8805,
+            "worst": 9122,
+            "worstHeld": 5079,
+            "worstStart": 332,
+            "p99": 1281,
+            "p999": 3049,
+            "p99Held": 1256,
+            "p999Held": 3049,
+            "median": 553,
+            "late": 15,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 683252,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 6954,
+            "worstHeld": 6954,
+            "worstStart": 1763,
+            "p99": 2523,
+            "p999": 5084,
+            "p99Held": 2602,
+            "p999Held": 5414,
+            "median": 1453,
+            "late": 73,
+            "gcCount": 33,
+            "gcSum": 4898,
+            "gcLongest": 690,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 983196,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8807,
+            "worst": 5625,
+            "worstHeld": 5563,
+            "worstStart": 1665,
+            "p99": 2457,
+            "p999": 4306,
+            "p99Held": 2421,
+            "p999Held": 3695,
+            "median": 1161,
+            "late": 58,
+            "gcCount": 33,
+            "gcSum": 4341,
+            "gcLongest": 630,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "B": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 879012,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 11718,
+            "worstHeld": 11718,
+            "worstStart": 691,
+            "p99": 1129,
+            "p999": 3074,
+            "p99Held": 1197,
+            "p999Held": 3412,
+            "median": 551,
+            "late": 12,
+            "gcCount": 3,
+            "gcSum": 575,
+            "gcLongest": 570,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 2,
+            "voices": 163,
+            "heap": {
+              "usedSize": 1006756,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 10586,
+            "worstHeld": 10586,
+            "worstStart": 2135,
+            "p99": 2300,
+            "p999": 4568,
+            "p99Held": 2325,
+            "p999Held": 4576,
+            "median": 1239,
+            "late": 33,
+            "gcCount": 32,
+            "gcSum": 4233,
+            "gcLongest": 578,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 11,
+            "voices": 163,
+            "heap": {
+              "usedSize": 679408,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8806,
+            "worst": 26627,
+            "worstHeld": 26627,
+            "worstStart": 1615,
+            "p99": 2892,
+            "p999": 4250,
+            "p99Held": 2936,
+            "p999Held": 4334,
+            "median": 1267,
+            "late": 162,
+            "gcCount": 33,
+            "gcSum": 4907,
+            "gcLongest": 718,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 541324,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 5009,
+            "worstHeld": 5009,
+            "worstStart": 438,
+            "p99": 977,
+            "p999": 2598,
+            "p99Held": 1000,
+            "p999Held": 2697,
+            "median": 552,
+            "late": 8,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 526912,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 7315,
+            "worstHeld": 7315,
+            "worstStart": 571,
+            "p99": 1025,
+            "p999": 2535,
+            "p99Held": 1079,
+            "p999Held": 2564,
+            "median": 546,
+            "late": 5,
+            "gcCount": 6,
+            "gcSum": 1425,
+            "gcLongest": 753,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 519712,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 4983,
+            "worstHeld": 4983,
+            "worstStart": 809,
+            "p99": 1096,
+            "p999": 3150,
+            "p99Held": 1190,
+            "p999Held": 3269,
+            "median": 552,
+            "late": 14,
+            "gcCount": 6,
+            "gcSum": 1289,
+            "gcLongest": 659,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "C2": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 504352,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 2744,
+            "worstHeld": 2744,
+            "worstStart": 961,
+            "p99": 1033,
+            "p999": 2071,
+            "p99Held": 1066,
+            "p999Held": 2102,
+            "median": 556,
+            "late": 3,
+            "gcCount": 6,
+            "gcSum": 1228,
+            "gcLongest": 654,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 541324,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8805,
+            "worst": 5943,
+            "worstHeld": 5943,
+            "worstStart": 491,
+            "p99": 1203,
+            "p999": 2990,
+            "p99Held": 1228,
+            "p999Held": 3109,
+            "median": 544,
+            "late": 14,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 13,
+            "voices": 163,
+            "heap": {
+              "usedSize": 682288,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8808,
+            "worst": 9167,
+            "worstHeld": 9167,
+            "worstStart": 1684,
+            "p99": 2908,
+            "p999": 6490,
+            "p99Held": 2946,
+            "p999Held": 6490,
+            "median": 1304,
+            "late": 128,
+            "gcCount": 33,
+            "gcSum": 6034,
+            "gcLongest": 1185,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 1017852,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8808,
+            "worst": 9390,
+            "worstHeld": 9390,
+            "worstStart": 2489,
+            "p99": 3388,
+            "p999": 7533,
+            "p99Held": 3416,
+            "p999Held": 7661,
+            "median": 1251,
+            "late": 150,
+            "gcCount": 33,
+            "gcSum": 4652,
+            "gcLongest": 685,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 879012,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8808,
+            "worst": 4549,
+            "worstHeld": 4549,
+            "worstStart": 1516,
+            "p99": 1397,
+            "p999": 3150,
+            "p99Held": 1440,
+            "p999Held": 3150,
+            "median": 547,
+            "late": 14,
+            "gcCount": 3,
+            "gcSum": 1224,
+            "gcLongest": 1214,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 530992,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8805,
+            "worst": 3322,
+            "worstHeld": 3322,
+            "worstStart": 3245,
+            "p99": 1124,
+            "p999": 2725,
+            "p99Held": 1179,
+            "p999Held": 2596,
+            "median": 567,
+            "late": 9,
+            "gcCount": 6,
+            "gcSum": 1365,
+            "gcLongest": 727,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "C2": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 505672,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 4417,
+            "worstHeld": 4417,
+            "worstStart": 2141,
+            "p99": 1041,
+            "p999": 2733,
+            "p99Held": 1125,
+            "p999Held": 2739,
+            "median": 547,
+            "late": 10,
+            "gcCount": 6,
+            "gcSum": 1324,
+            "gcLongest": 685,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 520072,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 4417,
+            "worstHeld": 4417,
+            "worstStart": 466,
+            "p99": 1200,
+            "p999": 3104,
+            "p99Held": 1293,
+            "p999Held": 3119,
+            "median": 559,
+            "late": 18,
+            "gcCount": 6,
+            "gcSum": 1738,
+            "gcLongest": 866,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 879012,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 5795,
+            "worstHeld": 5795,
+            "worstStart": 1968,
+            "p99": 1261,
+            "p999": 3283,
+            "p99Held": 1288,
+            "p999Held": 3283,
+            "median": 565,
+            "late": 19,
+            "gcCount": 3,
+            "gcSum": 863,
+            "gcLongest": 855,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 9,
+            "voices": 163,
+            "heap": {
+              "usedSize": 1035428,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 8232,
+            "worstHeld": 8232,
+            "worstStart": 1368,
+            "p99": 2708,
+            "p999": 7423,
+            "p99Held": 2779,
+            "p999Held": 7951,
+            "median": 1151,
+            "late": 95,
+            "gcCount": 33,
+            "gcSum": 4501,
+            "gcLongest": 711,
+            "gcQuanta": 2,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 1,
+            "voices": 163,
+            "heap": {
+              "usedSize": 1013728,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8807,
+            "worst": 9076,
+            "worstHeld": 9076,
+            "worstStart": 1163,
+            "p99": 2874,
+            "p999": 4631,
+            "p99Held": 2930,
+            "p999Held": 4631,
+            "median": 1210,
+            "late": 129,
+            "gcCount": 33,
+            "gcSum": 4342,
+            "gcLongest": 612,
+            "gcQuanta": 2,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 541324,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8805,
+            "worst": 4442,
+            "worstHeld": 4442,
+            "worstStart": 451,
+            "p99": 1188,
+            "p999": 2975,
+            "p99Held": 1194,
+            "p999Held": 2975,
+            "median": 534,
+            "late": 12,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "A": {
+            "underruns": 38,
+            "voices": 163,
+            "heap": {
+              "usedSize": 1002648,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8807,
+            "worst": 14262,
+            "worstHeld": 14262,
+            "worstStart": 1304,
+            "p99": 3010,
+            "p999": 6310,
+            "p99Held": 3119,
+            "p999Held": 6452,
+            "median": 1192,
+            "late": 175,
+            "gcCount": 33,
+            "gcSum": 4407,
+            "gcLongest": 830,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 19,
+            "voices": 163,
+            "heap": {
+              "usedSize": 644068,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 11609,
+            "worstHeld": 11609,
+            "worstStart": 1485,
+            "p99": 3255,
+            "p999": 6446,
+            "p99Held": 3330,
+            "p999Held": 6464,
+            "median": 1233,
+            "late": 161,
+            "gcCount": 33,
+            "gcSum": 4843,
+            "gcLongest": 803,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 855780,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8805,
+            "worst": 4419,
+            "worstHeld": 4419,
+            "worstStart": 661,
+            "p99": 1159,
+            "p999": 2880,
+            "p99Held": 1201,
+            "p999Held": 2913,
+            "median": 574,
+            "late": 11,
+            "gcCount": 3,
+            "gcSum": 509,
+            "gcLongest": 503,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 522352,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 4032,
+            "worstHeld": 4032,
+            "worstStart": 707,
+            "p99": 1143,
+            "p999": 2740,
+            "p99Held": 1261,
+            "p999Held": 2746,
+            "median": 560,
+            "late": 9,
+            "gcCount": 6,
+            "gcSum": 1471,
+            "gcLongest": 743,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 513352,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 6304,
+            "worstHeld": 6304,
+            "worstStart": 911,
+            "p99": 1114,
+            "p999": 2951,
+            "p99Held": 1187,
+            "p999Held": 3032,
+            "median": 558,
+            "late": 11,
+            "gcCount": 6,
+            "gcSum": 1760,
+            "gcLongest": 974,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 163,
+            "heap": {
+              "usedSize": 541324,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8804,
+            "worst": 5148,
+            "worstHeld": 5148,
+            "worstStart": 1258,
+            "p99": 1017,
+            "p999": 2902,
+            "p99Held": 1045,
+            "p999Held": 2902,
+            "median": 541,
+            "late": 12,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "spheres": 140,
+      "p1": [
+        {
+          "A": {
+            "held": 281,
+            "quanta": 2249,
+            "time": 6.010240000000223
+          },
+          "A2": {
+            "held": 328,
+            "quanta": 2628,
+            "time": 7.000239999999758
+          },
+          "B": {
+            "held": 750,
+            "quanta": 6006,
+            "time": 16.020259999999777
+          },
+          "C": {
+            "held": 469,
+            "quanta": 3760,
+            "time": 10.000370000000112
+          },
+          "C2": {
+            "held": 469,
+            "quanta": 3755,
+            "time": 9.990305000000168
+          },
+          "F": {
+            "held": 704,
+            "quanta": 5637,
+            "time": 15.020169999999926
+          }
+        },
+        {
+          "A": {
+            "held": 233,
+            "quanta": 1867,
+            "time": 5.010234999999869
+          },
+          "F": {
+            "held": 797,
+            "quanta": 6381,
+            "time": 17.020205000000075
+          },
+          "C2": {
+            "held": 797,
+            "quanta": 6384,
+            "time": 17.020240000000225
+          },
+          "C": {
+            "held": 423,
+            "quanta": 3386,
+            "time": 9.000240000000224
+          },
+          "B": {
+            "held": 799,
+            "quanta": 6395,
+            "time": 17.040209999999963
+          },
+          "A2": {
+            "held": 281,
+            "quanta": 2255,
+            "time": 6.000234999999869
+          }
+        },
+        {
+          "B": {
+            "held": 651,
+            "quanta": 5214,
+            "time": 14.020259999999777
+          },
+          "C": {
+            "held": 797,
+            "quanta": 6381,
+            "time": 17.010185000000057
+          },
+          "C2": {
+            "held": 704,
+            "quanta": 5636,
+            "time": 15.020220000000204
+          },
+          "F": {
+            "held": 702,
+            "quanta": 5624,
+            "time": 15.020240000000223
+          },
+          "A": {
+            "held": 281,
+            "quanta": 2254,
+            "time": 6.000149999999907
+          },
+          "A2": {
+            "held": 281,
+            "quanta": 2255,
+            "time": 6.0002299999999815
+          }
+        },
+        {
+          "B": {
+            "held": 795,
+            "quanta": 6366,
+            "time": 17.020165000000038
+          },
+          "A2": {
+            "held": 235,
+            "quanta": 1881,
+            "time": 5.000220000000205
+          },
+          "A": {
+            "held": 281,
+            "quanta": 2249,
+            "time": 6.000235000000336
+          },
+          "F": {
+            "held": 745,
+            "quanta": 5967,
+            "time": 16.020125
+          },
+          "C2": {
+            "held": 751,
+            "quanta": 6012,
+            "time": 16.010229999999982
+          },
+          "C": {
+            "held": 797,
+            "quanta": 6381,
+            "time": 17.010239999999758
+          }
+        },
+        {
+          "C2": {
+            "held": 843,
+            "quanta": 6748,
+            "time": 18.02025499999989
+          },
+          "F": {
+            "held": 704,
+            "quanta": 5638,
+            "time": 15.020180000000167
+          },
+          "A": {
+            "held": 328,
+            "quanta": 2626,
+            "time": 7.000510000000242
+          },
+          "A2": {
+            "held": 326,
+            "quanta": 2615,
+            "time": 7.010200000000186
+          },
+          "B": {
+            "held": 704,
+            "quanta": 5636,
+            "time": 15.03025
+          },
+          "C": {
+            "held": 609,
+            "quanta": 4878,
+            "time": 13.000330000000075
+          }
+        },
+        {
+          "C2": {
+            "held": 798,
+            "quanta": 6388,
+            "time": 17.020194999999834
+          },
+          "C": {
+            "held": 609,
+            "quanta": 4876,
+            "time": 13.010239999999758
+          },
+          "B": {
+            "held": 609,
+            "quanta": 4873,
+            "time": 13.020244999999646
+          },
+          "A2": {
+            "held": 141,
+            "quanta": 1135,
+            "time": 3.010219999999739
+          },
+          "A": {
+            "held": 371,
+            "quanta": 2976,
+            "time": 8.010239999999758
+          },
+          "F": {
+            "held": 750,
+            "quanta": 6006,
+            "time": 16.030205000000073
+          }
+        },
+        {
+          "A": {
+            "held": 326,
+            "quanta": 2616,
+            "time": 7.000215000000317
+          },
+          "A2": {
+            "held": 322,
+            "quanta": 2578,
+            "time": 7.0003149999999446
+          },
+          "B": {
+            "held": 704,
+            "quanta": 5634,
+            "time": 15.030185000000056
+          },
+          "C": {
+            "held": 657,
+            "quanta": 5263,
+            "time": 14.020214999999851
+          },
+          "C2": {
+            "held": 704,
+            "quanta": 5641,
+            "time": 15.030185000000056
+          },
+          "F": {
+            "held": 704,
+            "quanta": 5633,
+            "time": 15.020304999999702
+          }
+        }
+      ],
+      "p2": [
+        {
+          "A": {
+            "underruns": 6,
+            "voices": 140,
+            "heap": {
+              "usedSize": 539452,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 7806,
+            "worstHeld": 7806,
+            "worstStart": 1620,
+            "p99": 2290,
+            "p999": 6070,
+            "p99Held": 2350,
+            "p999Held": 6835,
+            "median": 996,
+            "late": 51,
+            "gcCount": 30,
+            "gcSum": 4156,
+            "gcLongest": 588,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 527796,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 6745,
+            "worstHeld": 6745,
+            "worstStart": 1518,
+            "p99": 1994,
+            "p999": 3776,
+            "p99Held": 1973,
+            "p999Held": 3482,
+            "median": 1026,
+            "late": 32,
+            "gcCount": 30,
+            "gcSum": 3863,
+            "gcLongest": 620,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 855780,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 6954,
+            "worstHeld": 6954,
+            "worstStart": 784,
+            "p99": 849,
+            "p999": 1979,
+            "p99Held": 854,
+            "p999Held": 1979,
+            "median": 469,
+            "late": 4,
+            "gcCount": 3,
+            "gcSum": 653,
+            "gcLongest": 647,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 508912,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 5753,
+            "worstHeld": 5753,
+            "worstStart": 454,
+            "p99": 878,
+            "p999": 2645,
+            "p99Held": 930,
+            "p999Held": 2841,
+            "median": 464,
+            "late": 8,
+            "gcCount": 6,
+            "gcSum": 1291,
+            "gcLongest": 768,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 479152,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 5673,
+            "worstHeld": 5673,
+            "worstStart": 428,
+            "p99": 884,
+            "p999": 2559,
+            "p99Held": 919,
+            "p999Held": 2565,
+            "median": 478,
+            "late": 7,
+            "gcCount": 6,
+            "gcSum": 1199,
+            "gcLongest": 615,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 526964,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 5987,
+            "worstHeld": 5987,
+            "worstStart": 1287,
+            "p99": 969,
+            "p999": 2563,
+            "p99Held": 985,
+            "p999Held": 2563,
+            "median": 464,
+            "late": 6,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "A": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 910292,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 7130,
+            "worstHeld": 6218,
+            "worstStart": 1197,
+            "p99": 2480,
+            "p999": 4155,
+            "p99Held": 2534,
+            "p999Held": 4155,
+            "median": 1010,
+            "late": 59,
+            "gcCount": 33,
+            "gcSum": 4294,
+            "gcLongest": 604,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 526964,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 4333,
+            "worstHeld": 4333,
+            "worstStart": 381,
+            "p99": 957,
+            "p999": 2491,
+            "p99Held": 1009,
+            "p999Held": 2493,
+            "median": 467,
+            "late": 7,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 484912,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 8185,
+            "worstHeld": 7987,
+            "worstStart": 8185,
+            "p99": 1626,
+            "p999": 3628,
+            "p99Held": 1748,
+            "p999Held": 3524,
+            "median": 493,
+            "late": 31,
+            "gcCount": 6,
+            "gcSum": 1335,
+            "gcLongest": 679,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 503872,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8621,
+            "worst": 5141,
+            "worstHeld": 5141,
+            "worstStart": 2467,
+            "p99": 1063,
+            "p999": 2640,
+            "p99Held": 1063,
+            "p999Held": 2640,
+            "median": 475,
+            "late": 8,
+            "gcCount": 6,
+            "gcSum": 1581,
+            "gcLongest": 920,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 855780,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 5287,
+            "worstHeld": 5287,
+            "worstStart": 1054,
+            "p99": 1003,
+            "p999": 2849,
+            "p99Held": 1034,
+            "p999Held": 2901,
+            "median": 480,
+            "late": 11,
+            "gcCount": 3,
+            "gcSum": 925,
+            "gcLongest": 920,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 3,
+            "voices": 140,
+            "heap": {
+              "usedSize": 905456,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 5412,
+            "worstHeld": 5412,
+            "worstStart": 1722,
+            "p99": 2624,
+            "p999": 3974,
+            "p99Held": 2724,
+            "p999Held": 4067,
+            "median": 1030,
+            "late": 83,
+            "gcCount": 33,
+            "gcSum": 4893,
+            "gcLongest": 624,
+            "gcQuanta": 2,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "B": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 855780,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 6375,
+            "worstHeld": 6375,
+            "worstStart": 634,
+            "p99": 1162,
+            "p999": 3076,
+            "p99Held": 1282,
+            "p999Held": 3159,
+            "median": 480,
+            "late": 14,
+            "gcCount": 3,
+            "gcSum": 509,
+            "gcLongest": 503,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 479152,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 4517,
+            "worstHeld": 4517,
+            "worstStart": 412,
+            "p99": 969,
+            "p999": 2716,
+            "p99Held": 993,
+            "p999Held": 2849,
+            "median": 477,
+            "late": 9,
+            "gcCount": 6,
+            "gcSum": 1301,
+            "gcLongest": 732,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 478672,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 5038,
+            "worstHeld": 5038,
+            "worstStart": 564,
+            "p99": 1022,
+            "p999": 3054,
+            "p99Held": 1068,
+            "p999Held": 3054,
+            "median": 466,
+            "late": 12,
+            "gcCount": 6,
+            "gcSum": 1690,
+            "gcLongest": 926,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 526964,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8621,
+            "worst": 9655,
+            "worstHeld": 9655,
+            "worstStart": 1359,
+            "p99": 1088,
+            "p999": 2446,
+            "p99Held": 1153,
+            "p999Held": 2523,
+            "median": 464,
+            "late": 6,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 596368,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 6562,
+            "worstHeld": 6562,
+            "worstStart": 1519,
+            "p99": 2036,
+            "p999": 3570,
+            "p99Held": 2078,
+            "p999Held": 3666,
+            "median": 1002,
+            "late": 31,
+            "gcCount": 33,
+            "gcSum": 6718,
+            "gcLongest": 1823,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 11,
+            "voices": 140,
+            "heap": {
+              "usedSize": 908884,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8621,
+            "worst": 14089,
+            "worstHeld": 14089,
+            "worstStart": 1174,
+            "p99": 3067,
+            "p999": 6008,
+            "p99Held": 3168,
+            "p999Held": 6077,
+            "median": 1083,
+            "late": 156,
+            "gcCount": 33,
+            "gcSum": 4421,
+            "gcLongest": 626,
+            "gcQuanta": 2,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "B": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 675504,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8624,
+            "worst": 3704,
+            "worstHeld": 3704,
+            "worstStart": 1014,
+            "p99": 969,
+            "p999": 2699,
+            "p99Held": 1009,
+            "p999Held": 2939,
+            "median": 463,
+            "late": 9,
+            "gcCount": 3,
+            "gcSum": 873,
+            "gcLongest": 867,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 1,
+            "voices": 140,
+            "heap": {
+              "usedSize": 567944,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 5762,
+            "worstHeld": 5762,
+            "worstStart": 1277,
+            "p99": 2046,
+            "p999": 4270,
+            "p99Held": 2077,
+            "p999Held": 4598,
+            "median": 990,
+            "late": 32,
+            "gcCount": 30,
+            "gcSum": 4149,
+            "gcLongest": 845,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 933208,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8622,
+            "worst": 7719,
+            "worstHeld": 7719,
+            "worstStart": 1844,
+            "p99": 2152,
+            "p999": 4158,
+            "p99Held": 2182,
+            "p999Held": 4206,
+            "median": 1028,
+            "late": 38,
+            "gcCount": 30,
+            "gcSum": 5442,
+            "gcLongest": 1140,
+            "gcQuanta": 2,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 526964,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 3724,
+            "worstHeld": 3724,
+            "worstStart": 1717,
+            "p99": 863,
+            "p999": 2271,
+            "p99Held": 892,
+            "p999Held": 2378,
+            "median": 460,
+            "late": 4,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 471472,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 12194,
+            "worstHeld": 12194,
+            "worstStart": 1401,
+            "p99": 883,
+            "p999": 2546,
+            "p99Held": 907,
+            "p999Held": 2592,
+            "median": 474,
+            "late": 5,
+            "gcCount": 6,
+            "gcSum": 1682,
+            "gcLongest": 861,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 485392,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 4578,
+            "worstHeld": 4578,
+            "worstStart": 1602,
+            "p99": 778,
+            "p999": 2079,
+            "p99Held": 812,
+            "p999Held": 2099,
+            "median": 459,
+            "late": 4,
+            "gcCount": 6,
+            "gcSum": 3447,
+            "gcLongest": 1891,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "C2": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 470512,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8621,
+            "worst": 10033,
+            "worstHeld": 10033,
+            "worstStart": 1563,
+            "p99": 838,
+            "p999": 2239,
+            "p99Held": 883,
+            "p999Held": 2251,
+            "median": 461,
+            "late": 4,
+            "gcCount": 6,
+            "gcSum": 1197,
+            "gcLongest": 598,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 526964,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 3365,
+            "worstHeld": 2947,
+            "worstStart": 466,
+            "p99": 751,
+            "p999": 1922,
+            "p99Held": 751,
+            "p999Held": 1858,
+            "median": 455,
+            "late": 5,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 926856,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 14190,
+            "worstHeld": 14190,
+            "worstStart": 1367,
+            "p99": 1991,
+            "p999": 3456,
+            "p99Held": 2046,
+            "p999Held": 3518,
+            "median": 985,
+            "late": 35,
+            "gcCount": 33,
+            "gcSum": 4003,
+            "gcLongest": 689,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 911656,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 8784,
+            "worstHeld": 8784,
+            "worstStart": 1737,
+            "p99": 2209,
+            "p999": 4018,
+            "p99Held": 2270,
+            "p999Held": 3675,
+            "median": 988,
+            "late": 38,
+            "gcCount": 33,
+            "gcSum": 4383,
+            "gcLongest": 857,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 855780,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 8340,
+            "worstHeld": 8340,
+            "worstStart": 930,
+            "p99": 973,
+            "p999": 3306,
+            "p99Held": 1092,
+            "p999Held": 3494,
+            "median": 474,
+            "late": 12,
+            "gcCount": 3,
+            "gcSum": 750,
+            "gcLongest": 744,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 475912,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 4490,
+            "worstHeld": 4490,
+            "worstStart": 837,
+            "p99": 866,
+            "p999": 2359,
+            "p99Held": 893,
+            "p999Held": 2359,
+            "median": 474,
+            "late": 4,
+            "gcCount": 6,
+            "gcSum": 1603,
+            "gcLongest": 852,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "C2": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 475072,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 5948,
+            "worstHeld": 5948,
+            "worstStart": 2181,
+            "p99": 753,
+            "p999": 1825,
+            "p99Held": 781,
+            "p999Held": 1825,
+            "median": 461,
+            "late": 4,
+            "gcCount": 6,
+            "gcSum": 1316,
+            "gcLongest": 685,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 479992,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 3435,
+            "worstHeld": 3435,
+            "worstStart": 703,
+            "p99": 808,
+            "p999": 1726,
+            "p99Held": 830,
+            "p999Held": 1933,
+            "median": 468,
+            "late": 4,
+            "gcCount": 6,
+            "gcSum": 1220,
+            "gcLongest": 693,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 675504,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 3314,
+            "worstHeld": 3314,
+            "worstStart": 2803,
+            "p99": 929,
+            "p999": 2359,
+            "p99Held": 946,
+            "p999Held": 2336,
+            "median": 457,
+            "late": 6,
+            "gcCount": 3,
+            "gcSum": 1051,
+            "gcLongest": 1039,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 1,
+            "voices": 140,
+            "heap": {
+              "usedSize": 975772,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 6503,
+            "worstHeld": 6503,
+            "worstStart": 1215,
+            "p99": 1858,
+            "p999": 4433,
+            "p99Held": 1932,
+            "p999Held": 4579,
+            "median": 987,
+            "late": 39,
+            "gcCount": 33,
+            "gcSum": 4748,
+            "gcLongest": 677,
+            "gcQuanta": 2,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 553464,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 6929,
+            "worstHeld": 6929,
+            "worstStart": 1602,
+            "p99": 1954,
+            "p999": 3426,
+            "p99Held": 2025,
+            "p999Held": 3591,
+            "median": 1253,
+            "late": 27,
+            "gcCount": 30,
+            "gcSum": 4143,
+            "gcLongest": 648,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 526964,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 4858,
+            "worstHeld": 4858,
+            "worstStart": 250,
+            "p99": 773,
+            "p999": 2279,
+            "p99Held": 790,
+            "p999Held": 2288,
+            "median": 456,
+            "late": 5,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "A": {
+            "underruns": 2,
+            "voices": 140,
+            "heap": {
+              "usedSize": 910612,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 5442,
+            "worstHeld": 5442,
+            "worstStart": 1704,
+            "p99": 2011,
+            "p999": 3830,
+            "p99Held": 2142,
+            "p999Held": 3843,
+            "median": 968,
+            "late": 51,
+            "gcCount": 30,
+            "gcSum": 3666,
+            "gcLongest": 526,
+            "gcQuanta": 2,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 904264,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8621,
+            "worst": 5937,
+            "worstHeld": 5937,
+            "worstStart": 1432,
+            "p99": 1876,
+            "p999": 3430,
+            "p99Held": 1956,
+            "p999Held": 3561,
+            "median": 972,
+            "late": 25,
+            "gcCount": 33,
+            "gcSum": 4178,
+            "gcLongest": 644,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 879012,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8620,
+            "worst": 4902,
+            "worstHeld": 4902,
+            "worstStart": 2574,
+            "p99": 901,
+            "p999": 2213,
+            "p99Held": 906,
+            "p999Held": 2213,
+            "median": 457,
+            "late": 2,
+            "gcCount": 3,
+            "gcSum": 612,
+            "gcLongest": 607,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 460672,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 3280,
+            "worstHeld": 3280,
+            "worstStart": 3107,
+            "p99": 892,
+            "p999": 2319,
+            "p99Held": 920,
+            "p999Held": 2319,
+            "median": 460,
+            "late": 5,
+            "gcCount": 6,
+            "gcSum": 1712,
+            "gcLongest": 940,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 481312,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 7086,
+            "worstHeld": 7086,
+            "worstStart": 1305,
+            "p99": 845,
+            "p999": 2858,
+            "p99Held": 845,
+            "p999Held": 2858,
+            "median": 467,
+            "late": 10,
+            "gcCount": 6,
+            "gcSum": 1464,
+            "gcLongest": 729,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 140,
+            "heap": {
+              "usedSize": 526964,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8620,
+            "worst": 4833,
+            "worstHeld": 4833,
+            "worstStart": 285,
+            "p99": 804,
+            "p999": 2034,
+            "p99Held": 816,
+            "p999Held": 2302,
+            "median": 488,
+            "late": 6,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "spheres": 158,
+      "p1": [
+        {
+          "A": {
+            "held": 234,
+            "quanta": 1880,
+            "time": 5.000200000000186
+          },
+          "A2": {
+            "held": 327,
+            "quanta": 2618,
+            "time": 7.02019000000041
+          },
+          "B": {
+            "held": 695,
+            "quanta": 5565,
+            "time": 15.020235000000335
+          },
+          "C": {
+            "held": 703,
+            "quanta": 5631,
+            "time": 15.010254999999889
+          },
+          "C2": {
+            "held": 797,
+            "quanta": 6382,
+            "time": 17.020200000000187
+          },
+          "F": {
+            "held": 750,
+            "quanta": 6007,
+            "time": 16.030240000000223
+          }
+        },
+        {
+          "A": {
+            "held": 328,
+            "quanta": 2631,
+            "time": 7.000209999999963
+          },
+          "F": {
+            "held": 564,
+            "quanta": 4513,
+            "time": 12.020284999999218
+          },
+          "C2": {
+            "held": 795,
+            "quanta": 6365,
+            "time": 17.010185000000522
+          },
+          "C": {
+            "held": 796,
+            "quanta": 6370,
+            "time": 17.020245000000113
+          },
+          "B": {
+            "held": 701,
+            "quanta": 5616,
+            "time": 15.02022000000067
+          },
+          "A2": {
+            "held": 370,
+            "quanta": 2968,
+            "time": 8.010160000000148
+          }
+        },
+        {
+          "B": {
+            "held": 703,
+            "quanta": 5626,
+            "time": 15.040169999999925
+          },
+          "C": {
+            "held": 750,
+            "quanta": 6002,
+            "time": 16.01049499999918
+          },
+          "C2": {
+            "held": 795,
+            "quanta": 6361,
+            "time": 17.00031500000041
+          },
+          "F": {
+            "held": 563,
+            "quanta": 4506,
+            "time": 12.01027499999944
+          },
+          "A": {
+            "held": 420,
+            "quanta": 3366,
+            "time": 9.010260000000708
+          },
+          "A2": {
+            "held": 280,
+            "quanta": 2248,
+            "time": 6.000235000000336
+          }
+        },
+        {
+          "B": {
+            "held": 795,
+            "quanta": 6362,
+            "time": 17.0401950000003
+          },
+          "A2": {
+            "held": 327,
+            "quanta": 2625,
+            "time": 7.010290000000038
+          },
+          "A": {
+            "held": 235,
+            "quanta": 1881,
+            "time": 5.000234999999404
+          },
+          "F": {
+            "held": 750,
+            "quanta": 6007,
+            "time": 16.02029000000004
+          },
+          "C2": {
+            "held": 749,
+            "quanta": 6000,
+            "time": 16.00029000000004
+          },
+          "C": {
+            "held": 841,
+            "quanta": 6734,
+            "time": 18.020289999999108
+          }
+        },
+        {
+          "C2": {
+            "held": 657,
+            "quanta": 5263,
+            "time": 14.01025
+          },
+          "F": {
+            "held": 751,
+            "quanta": 6012,
+            "time": 16.020209999999963
+          },
+          "A": {
+            "held": 327,
+            "quanta": 2622,
+            "time": 7.010310000000522
+          },
+          "A2": {
+            "held": 363,
+            "quanta": 2909,
+            "time": 8.010205000000074
+          },
+          "B": {
+            "held": 657,
+            "quanta": 5258,
+            "time": 14.020274999999442
+          },
+          "C": {
+            "held": 844,
+            "quanta": 6756,
+            "time": 18.020259999999777
+          }
+        },
+        {
+          "C2": {
+            "held": 609,
+            "quanta": 4873,
+            "time": 12.990239999999293
+          },
+          "C": {
+            "held": 703,
+            "quanta": 5632,
+            "time": 15.000315000000409
+          },
+          "B": {
+            "held": 751,
+            "quanta": 6015,
+            "time": 16.030264999999666
+          },
+          "A2": {
+            "held": 234,
+            "quanta": 1880,
+            "time": 5.00181500000041
+          },
+          "A": {
+            "held": 317,
+            "quanta": 2537,
+            "time": 7.000174999999814
+          },
+          "F": {
+            "held": 794,
+            "quanta": 6359,
+            "time": 17.020200000000187
+          }
+        },
+        {
+          "A": {
+            "held": 281,
+            "quanta": 2251,
+            "time": 6.000199999999255
+          },
+          "A2": {
+            "held": 375,
+            "quanta": 3008,
+            "time": 8.010469999999739
+          },
+          "B": {
+            "held": 704,
+            "quanta": 5633,
+            "time": 15.02016000000015
+          },
+          "C": {
+            "held": 751,
+            "quanta": 6010,
+            "time": 16.010309999999592
+          },
+          "C2": {
+            "held": 703,
+            "quanta": 5627,
+            "time": 15.000280000000261
+          },
+          "F": {
+            "held": 797,
+            "quanta": 6379,
+            "time": 17.020205000000075
+          }
+        }
+      ],
+      "p2": [
+        {
+          "A": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 981860,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 8421,
+            "worstHeld": 8421,
+            "worstStart": 2559,
+            "p99": 2481,
+            "p999": 4647,
+            "p99Held": 2545,
+            "p999Held": 4698,
+            "median": 1262,
+            "late": 65,
+            "gcCount": 33,
+            "gcSum": 4223,
+            "gcLongest": 631,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 7,
+            "voices": 158,
+            "heap": {
+              "usedSize": 1025436,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 12124,
+            "worstHeld": 12124,
+            "worstStart": 1729,
+            "p99": 2416,
+            "p999": 5954,
+            "p99Held": 2531,
+            "p999Held": 5954,
+            "median": 1110,
+            "late": 71,
+            "gcCount": 30,
+            "gcSum": 3727,
+            "gcLongest": 501,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 698676,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 4984,
+            "worstHeld": 4984,
+            "worstStart": 1110,
+            "p99": 997,
+            "p999": 2368,
+            "p99Held": 1039,
+            "p999Held": 2397,
+            "median": 528,
+            "late": 7,
+            "gcCount": 3,
+            "gcSum": 818,
+            "gcLongest": 808,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 503752,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 4823,
+            "worstHeld": 4027,
+            "worstStart": 656,
+            "p99": 1196,
+            "p999": 2864,
+            "p99Held": 1232,
+            "p999Held": 2849,
+            "median": 531,
+            "late": 12,
+            "gcCount": 6,
+            "gcSum": 1616,
+            "gcLongest": 845,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 499432,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 5376,
+            "worstHeld": 4749,
+            "worstStart": 549,
+            "p99": 1027,
+            "p999": 2815,
+            "p99Held": 1043,
+            "p999Held": 2668,
+            "median": 535,
+            "late": 10,
+            "gcCount": 6,
+            "gcSum": 1415,
+            "gcLongest": 712,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 538204,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 5446,
+            "worstHeld": 5446,
+            "worstStart": 349,
+            "p99": 923,
+            "p999": 2703,
+            "p99Held": 935,
+            "p999Held": 2820,
+            "median": 538,
+            "late": 9,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "A": {
+            "underruns": 2,
+            "voices": 158,
+            "heap": {
+              "usedSize": 1004048,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 8186,
+            "worstHeld": 8186,
+            "worstStart": 2324,
+            "p99": 2246,
+            "p999": 4787,
+            "p99Held": 2290,
+            "p999Held": 4801,
+            "median": 1163,
+            "late": 43,
+            "gcCount": 33,
+            "gcSum": 4830,
+            "gcLongest": 1382,
+            "gcQuanta": 2,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 538204,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 5729,
+            "worstHeld": 5729,
+            "worstStart": 610,
+            "p99": 949,
+            "p999": 2448,
+            "p99Held": 978,
+            "p999Held": 2580,
+            "median": 527,
+            "late": 5,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 526072,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 4939,
+            "worstHeld": 4939,
+            "worstStart": 618,
+            "p99": 993,
+            "p999": 2787,
+            "p99Held": 1029,
+            "p999Held": 2839,
+            "median": 522,
+            "late": 9,
+            "gcCount": 6,
+            "gcSum": 1448,
+            "gcLongest": 765,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 510232,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 5657,
+            "worstHeld": 5657,
+            "worstStart": 595,
+            "p99": 1026,
+            "p999": 2426,
+            "p99Held": 1065,
+            "p999Held": 2571,
+            "median": 532,
+            "late": 5,
+            "gcCount": 6,
+            "gcSum": 1433,
+            "gcLongest": 796,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 698736,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 12132,
+            "worstHeld": 12132,
+            "worstStart": 1956,
+            "p99": 1036,
+            "p999": 2798,
+            "p99Held": 1036,
+            "p999Held": 2661,
+            "median": 530,
+            "late": 9,
+            "gcCount": 3,
+            "gcSum": 1756,
+            "gcLongest": 1749,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 1051876,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8768,
+            "worst": 4050,
+            "worstHeld": 4050,
+            "worstStart": 1466,
+            "p99": 2181,
+            "p999": 3399,
+            "p99Held": 2209,
+            "p999Held": 3399,
+            "median": 1203,
+            "late": 18,
+            "gcCount": 29,
+            "gcSum": 5099,
+            "gcLongest": 951,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "B": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 879012,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 9079,
+            "worstHeld": 9079,
+            "worstStart": 880,
+            "p99": 993,
+            "p999": 3127,
+            "p99Held": 1024,
+            "p999Held": 3127,
+            "median": 537,
+            "late": 14,
+            "gcCount": 3,
+            "gcSum": 744,
+            "gcLongest": 737,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 501712,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 3849,
+            "worstHeld": 3221,
+            "worstStart": 538,
+            "p99": 1082,
+            "p999": 2766,
+            "p99Held": 1116,
+            "p999Held": 2766,
+            "median": 525,
+            "late": 10,
+            "gcCount": 6,
+            "gcSum": 1359,
+            "gcLongest": 728,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 511192,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 3753,
+            "worstHeld": 3255,
+            "worstStart": 3753,
+            "p99": 838,
+            "p999": 1937,
+            "p99Held": 838,
+            "p999Held": 1875,
+            "median": 516,
+            "late": 2,
+            "gcCount": 6,
+            "gcSum": 1200,
+            "gcLongest": 645,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 538204,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 10644,
+            "worstHeld": 10644,
+            "worstStart": 1154,
+            "p99": 971,
+            "p999": 2699,
+            "p99Held": 974,
+            "p999Held": 2743,
+            "median": 517,
+            "late": 9,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 1,
+            "voices": 158,
+            "heap": {
+              "usedSize": 986500,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 6636,
+            "worstHeld": 6636,
+            "worstStart": 2012,
+            "p99": 2266,
+            "p999": 4642,
+            "p99Held": 2310,
+            "p999Held": 4642,
+            "median": 1134,
+            "late": 37,
+            "gcCount": 29,
+            "gcSum": 4914,
+            "gcLongest": 805,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 1001204,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 6764,
+            "worstHeld": 6764,
+            "worstStart": 1154,
+            "p99": 2220,
+            "p999": 3630,
+            "p99Held": 2244,
+            "p999Held": 3630,
+            "median": 1402,
+            "late": 39,
+            "gcCount": 33,
+            "gcSum": 4344,
+            "gcLongest": 813,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "B": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 879012,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 4360,
+            "worstHeld": 4360,
+            "worstStart": 1007,
+            "p99": 931,
+            "p999": 2538,
+            "p99Held": 958,
+            "p999Held": 2603,
+            "median": 520,
+            "late": 7,
+            "gcCount": 3,
+            "gcSum": 856,
+            "gcLongest": 848,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 8,
+            "voices": 158,
+            "heap": {
+              "usedSize": 625956,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 8104,
+            "worstHeld": 8104,
+            "worstStart": 1518,
+            "p99": 2401,
+            "p999": 6520,
+            "p99Held": 2511,
+            "p999Held": 7079,
+            "median": 1123,
+            "late": 61,
+            "gcCount": 33,
+            "gcSum": 5258,
+            "gcLongest": 759,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 684264,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 4314,
+            "worstHeld": 4314,
+            "worstStart": 2119,
+            "p99": 2008,
+            "p999": 3090,
+            "p99Held": 2028,
+            "p999Held": 2961,
+            "median": 1295,
+            "late": 17,
+            "gcCount": 33,
+            "gcSum": 5675,
+            "gcLongest": 889,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 538204,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 5123,
+            "worstHeld": 5123,
+            "worstStart": 301,
+            "p99": 1104,
+            "p999": 3061,
+            "p99Held": 1225,
+            "p999Held": 3178,
+            "median": 533,
+            "late": 14,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 500632,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 6207,
+            "worstHeld": 6207,
+            "worstStart": 672,
+            "p99": 999,
+            "p999": 2846,
+            "p99Held": 1022,
+            "p999Held": 2846,
+            "median": 537,
+            "late": 9,
+            "gcCount": 6,
+            "gcSum": 1916,
+            "gcLongest": 1073,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 513352,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 4801,
+            "worstHeld": 4801,
+            "worstStart": 425,
+            "p99": 945,
+            "p999": 2364,
+            "p99Held": 957,
+            "p999Held": 2364,
+            "median": 519,
+            "late": 5,
+            "gcCount": 6,
+            "gcSum": 1178,
+            "gcLongest": 656,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "C2": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 520432,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 4268,
+            "worstHeld": 4268,
+            "worstStart": 908,
+            "p99": 912,
+            "p999": 2002,
+            "p99Held": 925,
+            "p999Held": 1963,
+            "median": 519,
+            "late": 5,
+            "gcCount": 6,
+            "gcSum": 1179,
+            "gcLongest": 636,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 538204,
+              "totalSize": 2883584,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8768,
+            "worst": 4967,
+            "worstHeld": 4967,
+            "worstStart": 315,
+            "p99": 855,
+            "p999": 2456,
+            "p99Held": 872,
+            "p999Held": 2631,
+            "median": 510,
+            "late": 7,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 2,
+            "voices": 158,
+            "heap": {
+              "usedSize": 990900,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 7645,
+            "worstHeld": 7645,
+            "worstStart": 1383,
+            "p99": 2488,
+            "p999": 4781,
+            "p99Held": 2521,
+            "p999Held": 4952,
+            "median": 1126,
+            "late": 66,
+            "gcCount": 32,
+            "gcSum": 5606,
+            "gcLongest": 949,
+            "gcQuanta": 2,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 6,
+            "voices": 158,
+            "heap": {
+              "usedSize": 649668,
+              "totalSize": 1835008,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 6101,
+            "worstHeld": 6101,
+            "worstStart": 1598,
+            "p99": 2348,
+            "p999": 5271,
+            "p99Held": 2318,
+            "p999Held": 5292,
+            "median": 1344,
+            "late": 66,
+            "gcCount": 33,
+            "gcSum": 5572,
+            "gcLongest": 941,
+            "gcQuanta": 3,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 855780,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 12289,
+            "worstHeld": 12289,
+            "worstStart": 920,
+            "p99": 1057,
+            "p999": 2783,
+            "p99Held": 1160,
+            "p999Held": 2826,
+            "median": 538,
+            "late": 10,
+            "gcCount": 3,
+            "gcSum": 749,
+            "gcLongest": 742,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 508672,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 8740,
+            "worstHeld": 8740,
+            "worstStart": 686,
+            "p99": 1064,
+            "p999": 2565,
+            "p99Held": 1114,
+            "p999Held": 2565,
+            "median": 529,
+            "late": 7,
+            "gcCount": 6,
+            "gcSum": 1241,
+            "gcLongest": 706,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "C2": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 520312,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 6673,
+            "worstHeld": 6673,
+            "worstStart": 532,
+            "p99": 965,
+            "p999": 2930,
+            "p99Held": 993,
+            "p999Held": 2965,
+            "median": 543,
+            "late": 9,
+            "gcCount": 6,
+            "gcSum": 1461,
+            "gcLongest": 789,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 1,
+            "voices": 158,
+            "heap": {
+              "usedSize": 512872,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 5491,
+            "worstHeld": 5491,
+            "worstStart": 527,
+            "p99": 961,
+            "p999": 2498,
+            "p99Held": 974,
+            "p999Held": 2498,
+            "median": 539,
+            "late": 6,
+            "gcCount": 6,
+            "gcSum": 2482,
+            "gcLongest": 1809,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 879012,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 6437,
+            "worstHeld": 6437,
+            "worstStart": 1361,
+            "p99": 1053,
+            "p999": 2748,
+            "p99Held": 1059,
+            "p999Held": 3124,
+            "median": 543,
+            "late": 11,
+            "gcCount": 3,
+            "gcSum": 1140,
+            "gcLongest": 1129,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 2,
+            "voices": 158,
+            "heap": {
+              "usedSize": 1005720,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 10678,
+            "worstHeld": 10678,
+            "worstStart": 2011,
+            "p99": 2566,
+            "p999": 4106,
+            "p99Held": 2608,
+            "p999Held": 4106,
+            "median": 1238,
+            "late": 82,
+            "gcCount": 30,
+            "gcSum": 4498,
+            "gcLongest": 760,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 1006940,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 7782,
+            "worstHeld": 6222,
+            "worstStart": 1289,
+            "p99": 2682,
+            "p999": 4681,
+            "p99Held": 2726,
+            "p999Held": 4681,
+            "median": 1278,
+            "late": 90,
+            "gcCount": 32,
+            "gcSum": 4689,
+            "gcLongest": 666,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 538204,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 9844,
+            "worstHeld": 9844,
+            "worstStart": 479,
+            "p99": 954,
+            "p999": 2313,
+            "p99Held": 958,
+            "p999Held": 2280,
+            "median": 540,
+            "late": 4,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        },
+        {
+          "A": {
+            "underruns": 5,
+            "voices": 158,
+            "heap": {
+              "usedSize": 1000584,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6381,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 8719,
+            "worstHeld": 8719,
+            "worstStart": 1710,
+            "p99": 2520,
+            "p999": 5027,
+            "p99Held": 2593,
+            "p999Held": 5035,
+            "median": 1108,
+            "late": 65,
+            "gcCount": 33,
+            "gcSum": 4537,
+            "gcLongest": 593,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "A2": {
+            "underruns": 6,
+            "voices": 158,
+            "heap": {
+              "usedSize": 1010908,
+              "totalSize": 2621440,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 6383,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 9019,
+            "worstHeld": 9019,
+            "worstStart": 994,
+            "p99": 2594,
+            "p999": 4359,
+            "p99Held": 2609,
+            "p999Held": 4338,
+            "median": 1399,
+            "late": 75,
+            "gcCount": 32,
+            "gcSum": 4616,
+            "gcLongest": 706,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "B": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 855876,
+              "totalSize": 3145728,
+              "embedderHeapUsedSize": 1159952,
+              "backingStorageSize": 1844164,
+              "module": 0
+            },
+            "quanta": 8767,
+            "worst": 4130,
+            "worstHeld": 4130,
+            "worstStart": 762,
+            "p99": 972,
+            "p999": 2566,
+            "p99Held": 990,
+            "p999Held": 2566,
+            "median": 546,
+            "late": 6,
+            "gcCount": 3,
+            "gcSum": 613,
+            "gcLongest": 605,
+            "gcQuanta": 1,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 499432,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24767,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 3676,
+            "worstHeld": 3676,
+            "worstStart": 757,
+            "p99": 1105,
+            "p999": 2988,
+            "p99Held": 1120,
+            "p999Held": 3056,
+            "median": 539,
+            "late": 10,
+            "gcCount": 6,
+            "gcSum": 1644,
+            "gcLongest": 1010,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "C2": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 501592,
+              "totalSize": 2359296,
+              "embedderHeapUsedSize": 1157272,
+              "backingStorageSize": 24772,
+              "module": 1900544
+            },
+            "quanta": 8768,
+            "worst": 3710,
+            "worstHeld": 3710,
+            "worstStart": 408,
+            "p99": 1253,
+            "p999": 3012,
+            "p99Held": 1300,
+            "p999Held": 3012,
+            "median": 533,
+            "late": 11,
+            "gcCount": 6,
+            "gcSum": 1499,
+            "gcLongest": 779,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          },
+          "F": {
+            "underruns": 0,
+            "voices": 158,
+            "heap": {
+              "usedSize": 538204,
+              "totalSize": 2097152,
+              "embedderHeapUsedSize": 1157432,
+              "backingStorageSize": 8293,
+              "module": 1900544
+            },
+            "quanta": 8767,
+            "worst": 4373,
+            "worstHeld": 4373,
+            "worstStart": 1882,
+            "p99": 1068,
+            "p999": 2564,
+            "p99Held": 1146,
+            "p999Held": 2633,
+            "median": 535,
+            "late": 7,
+            "gcCount": 0,
+            "gcSum": 0,
+            "gcLongest": 0,
+            "gcQuanta": 0,
+            "gcLoading": 0,
+            "deopts": 0
+          }
+        }
+      ]
+    }
+  ],
+  "sde": {
+    "held": 0.39148936170212756,
+    "worst": 1.234521158129176,
+    "median": 0.2363315696649031,
+    "p999": 0.29392877991827193,
+    "memory": 0.4285714285714286
+  },
+  "verdicts": {
+    "H1": {
+      "claim": "held C/A ≥ 1.1",
+      "sde": 0.39148936170212756,
+      "runs": [
+        {
+          "median": 2.2506666666666666,
+          "low": 2.143292682926829,
+          "high": 2.3015384615384615,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 1.8567073170731707,
+          "low": 1.6690391459074734,
+          "high": 2.8362989323843415,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 2.581039755351682,
+          "low": 2.217665615141956,
+          "high": 3.0042735042735043,
+          "n": 7,
+          "verdict": "undetermined"
+        }
+      ],
+      "verdict": "undetermined"
+    },
+    "H2": {
+      "claim": "held C/B ≥ 1.05",
+      "sde": 0.39148936170212756,
+      "runs": [
+        {
+          "median": 0.9360852197070573,
+          "low": 0.8689458689458689,
+          "high": 1.0589711417816814,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 0.9332386363636364,
+          "low": 0.6253333333333333,
+          "high": 1.0025157232704403,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 1.0667613636363635,
+          "low": 1.0115107913669066,
+          "high": 1.1355206847360912,
+          "n": 7,
+          "verdict": "undetermined"
+        }
+      ],
+      "verdict": "undetermined"
+    },
+    "H3a": {
+      "claim": "worst C/A ≤ 0.8",
+      "sde": 1.234521158129176,
+      "runs": [
+        {
+          "median": 0.4866681357426179,
+          "low": 0.28270929743374,
+          "high": 1.3934814036009988,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 0.6027195883866225,
+          "low": 0.49574253138981095,
+          "high": 0.7210378681626929,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 0.6910579037380894,
+          "low": 0.572734829592685,
+          "high": 1.112888270746407,
+          "n": 7,
+          "verdict": "undetermined"
+        }
+      ],
+      "verdict": "undetermined"
+    },
+    "H3b": {
+      "claim": "worst C/B ≤ 0.8",
+      "sde": 1.234521158129176,
+      "runs": [
+        {
+          "median": 0.8660391020999276,
+          "low": 0.7302703890965048,
+          "high": 1.6920716938478928,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 0.8272936439459304,
+          "low": 0.6691146470828233,
+          "high": 1.0365117682558842,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 0.8530371290974056,
+          "low": 0.466287504121332,
+          "high": 0.9676966292134831,
+          "n": 7,
+          "verdict": "undetermined"
+        }
+      ],
+      "verdict": "undetermined"
+    },
+    "H4": {
+      "claim": "C: no deadline missed, no dropout, in any P2 round",
+      "verdict": "refuted"
+    },
+    "H5": {
+      "claim": "C: no collector's event on the audio thread in any P2 probe",
+      "verdict": "refuted"
+    },
+    "H6": {
+      "claim": "median C/A ≤ 0.9",
+      "sde": 0.2363315696649031,
+      "runs": [
+        {
+          "median": 0.4398406374501992,
+          "low": 0.4348159509202454,
+          "high": 0.4697986577181208,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 0.47029702970297027,
+          "low": 0.4464980544747082,
+          "high": 0.47604790419161674,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 0.45743766122098023,
+          "low": 0.4207606973058637,
+          "high": 0.4698046181172291,
+          "n": 7,
+          "verdict": "undetermined"
+        }
+      ],
+      "verdict": "undetermined"
+    },
+    "H7": {
+      "claim": "median C/F ≤ 1.1",
+      "sde": 0.2363315696649031,
+      "runs": [
+        {
+          "median": 1.0090415913200723,
+          "low": 0.9963898916967509,
+          "high": 1.0422794117647058,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 1.0171306209850106,
+          "low": 0.9978260869565218,
+          "high": 1.0280172413793103,
+          "n": 7,
+          "verdict": "undetermined"
+        },
+        {
+          "median": 1.0074766355140188,
+          "low": 0.9869888475836431,
+          "high": 1.0154738878143132,
+          "n": 7,
+          "verdict": "undetermined"
+        }
+      ],
+      "verdict": "undetermined"
+    },
+    "H8": {
+      "claim": "C's memory (4259840 B) ≤ 1.10 × A's (2359296 B) or A's + 64 KiB",
+      "verdict": "refuted"
+    },
+    "H9": {
+      "claim": "C's lines (143) ≤ 1.25 × A's (102)",
+      "verdict": "refuted"
+    }
+  },
+  "reported": {
+    "medianCB": [
+      {
+        "median": 1.0074906367041199,
+        "low": 0.9893805309734514,
+        "high": 1.0298507462686568,
+        "n": 7
+      },
+      {
+        "median": 0.99375,
+        "low": 0.9895833333333334,
+        "high": 1.0065645514223194,
+        "n": 7
+      },
+      {
+        "median": 0.992633517495396,
+        "low": 0.983271375464684,
+        "high": 1.0037735849056604,
+        "n": 7
+      }
+    ],
+    "worstCF": [
+      {
+        "median": 0.8513730528344307,
+        "low": 0.5589769476695272,
+        "high": 0.9948093431822719,
+        "n": 7
+      },
+      {
+        "median": 0.9609153165191248,
+        "low": 0.6786674943099524,
+        "high": 1.2293233082706767,
+        "n": 7
+      },
+      {
+        "median": 0.8856041131105399,
+        "low": 0.5578017066233238,
+        "high": 0.9874323616687031,
+        "n": 7
+      }
+    ],
+    "heldBA": [
+      {
+        "median": 2.2896341463414633,
+        "low": 2.1253333333333333,
+        "high": 2.507142857142857,
+        "n": 7
+      },
+      {
+        "median": 2.316725978647687,
+        "low": 2.1463414634146343,
+        "high": 2.829181494661922,
+        "n": 7
+      },
+      {
+        "median": 2.369085173501577,
+        "low": 2.0091743119266057,
+        "high": 2.97008547008547,
+        "n": 7
+      }
+    ],
+    "heldCF": [
+      {
+        "median": 0.9893333333333333,
+        "low": 0.8369047619047619,
+        "high": 1.2005689900426741,
+        "n": 7
+      },
+      {
+        "median": 0.8650568181818182,
+        "low": 0.6661931818181818,
+        "high": 1.0697986577181209,
+        "n": 7
+      },
+      {
+        "median": 1.1213333333333333,
+        "low": 0.9373333333333334,
+        "high": 1.3321492007104796,
+        "n": 7
+      }
+    ]
+  },
+  "code": {
+    "A": 102,
+    "B": 100,
+    "C": 143,
+    "F": 194
+  },
+  "bytes": {
+    "A": {
+      "raw": 1978,
+      "gzip": 930
+    },
+    "B": {
+      "raw": 1819,
+      "gzip": 937
+    },
+    "C": {
+      "raw": 14437,
+      "gzip": 6139
+    },
+    "F": {
+      "raw": 3197,
+      "gzip": 1761
+    }
+  }
+}

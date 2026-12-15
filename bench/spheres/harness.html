@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Decision 0075, the harness</title>
+  </head>
+  <body>
+    <!-- The page scripts/bench-spheres.mjs drives: each function loads one
+         version's processor in a context of its own and runs one probe. -->
+    <script type="module">
+      const options = (every, target, shared) => ({
+        numberOfInputs: 0,
+        outputChannelCount: [2],
+        processorOptions: { every, target, shared },
+      });
+      const until = (test, ms, what) =>
+        new Promise((resolve, reject) => {
+          const t0 = performance.now();
+          const id = setInterval(() => {
+            if (test()) {
+              clearInterval(id);
+              resolve();
+            } else if (performance.now() - t0 > ms) {
+              clearInterval(id);
+              reject(new Error(`${what}: not in ${ms} ms`));
+            }
+          }, 5);
+        });
+      const start = async (dir, target) => {
+        const shared = new SharedArrayBuffer(8);
+        const counts = new Int32Array(shared);
+        const ctx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
+        await ctx.audioWorklet.addModule(`${dir}/processor.js`);
+        const node = new AudioWorkletNode(ctx, "spheres", options(8, target, shared));
+        node.connect(ctx.destination);
+        await ctx.resume();
+        await until(() => Atomics.load(counts, 1) >= 8, 10000, "the first quanta");
+        return { ctx, counts, base: ctx.playbackStats.underrunEvents };
+      };
+
+      // G8: one second offline, 64 spheres at most, one every 8 quanta.
+      window.offline = async (dir) => {
+        const ctx = new OfflineAudioContext(2, 48000, 48000);
+        await ctx.audioWorklet.addModule(`${dir}/processor.js`);
+        const node = new AudioWorkletNode(ctx, "spheres", options(8, 64, null));
+        node.connect(ctx.destination);
+        const buffer = await ctx.startRendering();
+        const l = buffer.getChannelData(0);
+        const r = buffer.getChannelData(1);
+        const all = new Uint8Array(l.byteLength + r.byteLength);
+        all.set(new Uint8Array(l.buffer, l.byteOffset, l.byteLength));
+        all.set(new Uint8Array(r.buffer, r.byteOffset, r.byteLength), l.byteLength);
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", all));
+        let sum = 0;
+        for (const x of l) sum += x * x;
+        for (const x of r) sum += x * x;
+        return {
+          hash: [...digest].map((b) => b.toString(16).padStart(2, "0")).join(""),
+          rms: Math.sqrt(sum / (l.length + r.length)),
+        };
+      };
+
+      // P1: a sphere every 8 quanta until Chromium counts a dropout.
+      window.ramp = async (dir, max, seconds) => {
+        const { ctx, counts, base } = await start(dir, max);
+        const t0 = performance.now();
+        const result = await new Promise((resolve) => {
+          const id = setInterval(() => {
+            const n = Atomics.load(counts, 0);
+            const dropouts = ctx.playbackStats.underrunEvents - base;
+            const time = (performance.now() - t0) / 1000;
+            if (dropouts > 0) resolve({ held: n - 1, quanta: Atomics.load(counts, 1), time });
+            else if (n >= max)
+              resolve({ held: n, quanta: Atomics.load(counts, 1), time, bound: "spheres" });
+            else if (time > seconds)
+              resolve({ held: n, quanta: Atomics.load(counts, 1), time, bound: "time" });
+            else return;
+            clearInterval(id);
+          }, 10);
+        });
+        await ctx.close();
+        return result;
+      };
+
+      // P2: n spheres, born one every 8 quanta, then held for `seconds`.
+      window.hold = async (dir, n, seconds) => {
+        const { ctx, counts, base } = await start(dir, n);
+        const quanta = n * 8 + seconds * 375;
+        await until(
+          () => Atomics.load(counts, 1) >= quanta,
+          (quanta / 375 + 30) * 1000,
+          "the held quanta",
+        );
+        window.held = ctx;
+        return {
+          underruns: ctx.playbackStats.underrunEvents - base,
+          voices: Atomics.load(counts, 0),
+        };
+      };
+      window.stop = () => window.held.close();
+    </script>
+  </body>
+</html>
