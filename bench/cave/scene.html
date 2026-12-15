@@ -1,0 +1,159 @@
+<!doctype html>
+<!--
+  Decision 0076, Plato's cave: the scene. Served by
+  `node scripts/bench-cave.mjs --scene`, which builds the versions it shows.
+  The same journey for both: the blur's radius grows by one each second
+  while the version's last sixty frames stay within 16.667 ms, and holds
+  where they no longer do. It shows what the probes measure; it decides
+  nothing: the figures beneath are read from bench/cave/results.json.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plato's cave</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        --ink: #f3e3cc;
+        --dim: #a08a70;
+        --night: #0b0805;
+      }
+      body {
+        margin: 0;
+        background: var(--night);
+        color: var(--ink);
+        font:
+          15px/1.5 Georgia,
+          serif;
+      }
+      main {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 24px 16px;
+      }
+      blockquote {
+        color: var(--dim);
+        font-style: italic;
+        margin: 0 0 20px;
+      }
+      .walls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .wall canvas {
+        width: 100%;
+        height: auto;
+        display: block;
+        image-rendering: auto;
+      }
+      .wall p {
+        margin: 6px 0;
+        font-variant-numeric: tabular-nums;
+      }
+      .broken {
+        color: #e07050;
+      }
+      table {
+        border-collapse: collapse;
+        margin-top: 20px;
+        font-variant-numeric: tabular-nums;
+      }
+      td,
+      th {
+        border-bottom: 1px solid #3a2e22;
+        padding: 4px 10px;
+        text-align: right;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      @media (max-width: 640px) {
+        .walls {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Plato's cave</h1>
+      <blockquote>
+        “They see only their own shadows, or the shadows of one another, which the fire throws on
+        the opposite wall of the cave.” Plato, <i>Republic</i> VII, 515a.
+      </blockquote>
+      <p>
+        The same shadows, the same pixels, drawn by two versions: on the left, TypeScript as a
+        canvas filter is usually written; on the right, Peras. The blur's radius grows by one each
+        second while the last sixty frames stay within a sixtieth of a second, and holds where they
+        no longer do.
+      </p>
+      <div class="walls">
+        <div class="wall" id="A">
+          <p><b>TypeScript</b>, as usually written</p>
+          <p class="state"></p>
+        </div>
+        <div class="wall" id="C">
+          <p><b>Peras</b>, its loops in WebAssembly's vectors</p>
+          <p class="state"></p>
+        </div>
+      </div>
+      <h2>What the probes measured</h2>
+      <div id="figures">Not measured yet: run <code>node scripts/bench-cave.mjs</code>.</div>
+    </main>
+    <script type="module">
+      const h = await import("/harness.js");
+      await h.load(["A", "C"]);
+      const budget = 1000 / 60;
+      const walls = ["A", "C"].map((n) => {
+        const el = document.getElementById(n);
+        const canvas = h.v[n].ctx.canvas;
+        el.insertBefore(canvas, el.querySelector(".state"));
+        return { n, el, r: 0, held: true, last: [], since: performance.now() };
+      });
+      let t = 0;
+      function tick() {
+        for (const w of walls) {
+          const t0 = performance.now();
+          h.frame(w.n, t, w.r);
+          const dt = performance.now() - t0;
+          w.last.push(dt);
+          if (w.last.length > 60) w.last.shift();
+          const worst = [...w.last].sort((a, b) => a - b)[Math.ceil(0.99 * w.last.length) - 1];
+          if (w.held && w.last.length === 60 && worst > budget) {
+            w.held = false;
+            w.r = Math.max(0, w.r - 1);
+          }
+          if (w.held && performance.now() - w.since > 1000) {
+            w.r += 1;
+            w.since = performance.now();
+            w.last = [];
+          }
+          const state = w.el.querySelector(".state");
+          state.textContent = `radius ${w.r}${w.held ? ", growing" : ", held: sixty frames a second broke above it"} · a frame ${dt.toFixed(1)} ms`;
+          state.className = w.held ? "state" : "state broken";
+        }
+        t += 1;
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+      try {
+        const res = await (await fetch("/results.json")).json();
+        const med = (xs) => {
+          const s = [...xs].sort((a, b) => a - b);
+          return s[Math.floor(s.length / 2)];
+        };
+        const rows = ["A", "B", "C", "F"].map((n) => {
+          const p = res.fixed[n][8].times.flat().sort((a, b) => a - b);
+          return `<tr><td>${n}</td><td>${med(res.held[n])}</td><td>${med(res.fixed[n][32].median).toFixed(2)}</td><td>${p[Math.ceil(0.99 * p.length) - 1].toFixed(2)}</td><td>${res.shipped[n].gzip}</td></tr>`;
+        });
+        document.getElementById("figures").innerHTML =
+          `<table><tr><th>Version</th><th>Radius held at 60 a second</th><th>A frame at r = 32, ms</th><th>99th percentile at r = 8, ms</th><th>Gzip bytes</th></tr>${rows.join("")}</table><p>A: TypeScript as usually written; B: TypeScript written for speed; C: Peras; F: the floor, written by hand. ${res.machine.cpu}, Chromium ${res.machine.chromium}, commit ${res.machine.commit}.</p>`;
+      } catch {
+        // No results yet: the scene still runs.
+      }
+    </script>
+  </body>
+</html>

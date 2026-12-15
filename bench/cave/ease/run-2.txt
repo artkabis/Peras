@@ -1,0 +1,31 @@
+error[E0104]: unexpected `1`
+    --> cave.peras:109:24
+     |
+ 109 |           w += k < 0 ? 1 : -1;
+     |                        ^ expected `;`
+     |
+     = why: Each construct has a fixed shape, such as `fn name(parameter: Type): Type { … }` or `let name = value;`, and this token does not fit at this point.
+     = fix: check this line for a missing operator, separator or bracket
+     = details: perasc explain E0104
+
+error[E0104]: unexpected `1`
+    --> cave.peras:114:24
+     |
+ 114 |           w += k < 0 ? 1 : -1;
+     |                        ^ expected `;`
+     |
+     = why: Each construct has a fixed shape, such as `fn name(parameter: Type): Type { … }` or `let name = value;`, and this token does not fit at this point.
+     = fix: check this line for a missing operator, separator or bracket
+     = details: perasc explain E0104
+
+error[E0104]: unexpected `1`
+    --> cave.peras:133:20
+     |
+ 133 |       w += k < 0 ? 1 : -1;
+     |                    ^ expected `;`
+     |
+     = why: Each construct has a fixed shape, such as `fn name(parameter: Type): Type { … }` or `let name = value;`, and this token does not fit at this point.
+     = fix: check this line for a missing operator, separator or bracket
+     = details: perasc explain E0104
+
+3 errors: the build is blocked

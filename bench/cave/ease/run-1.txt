@@ -1,0 +1,31 @@
+error[E0100]: expected a value, found `if`
+    --> cave.peras:109:16
+     |
+ 109 |           w += if (k < 0) { 1 } else { -1 };
+     |                ^^ a value is needed here
+     |
+     = why: An expression is needed at this point: a number, a string, a name, a call such as `f(x)`, or a calculation such as `a + 1`.
+     = fix: write the missing value, or remove what precedes this point
+     = details: perasc explain E0100
+
+error[E0100]: expected a value, found `if`
+    --> cave.peras:114:16
+     |
+ 114 |           w += if (k < 0) { 1 } else { -1 };
+     |                ^^ a value is needed here
+     |
+     = why: An expression is needed at this point: a number, a string, a name, a call such as `f(x)`, or a calculation such as `a + 1`.
+     = fix: write the missing value, or remove what precedes this point
+     = details: perasc explain E0100
+
+error[E0100]: expected a value, found `if`
+    --> cave.peras:133:12
+     |
+ 133 |       w += if (k < 0) { 1 } else { -1 };
+     |            ^^ a value is needed here
+     |
+     = why: An expression is needed at this point: a number, a string, a name, a call such as `f(x)`, or a calculation such as `a + 1`.
+     = fix: write the missing value, or remove what precedes this point
+     = details: perasc explain E0100
+
+3 errors: the build is blocked
