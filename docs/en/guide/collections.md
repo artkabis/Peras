@@ -220,7 +220,7 @@ half(7); // undefined
 
 The TypeScript declaration says so: `half(n: number): number | undefined`.
 
-> A complete set of methods on strings and arrays (`split`, `slice`, `map`, `filter`…) is planned: see the [roadmap](../reference/roadmap.md).
+> Strings and arrays have their methods, `split`, `slice`, `map`, `filter`, `reduce`, `sortBy` and more: see [methods](../reference/methods.md); what a developer coming from TypeScript still misses is listed by `node scripts/gaps.mjs`, and the rest is in the [roadmap](../reference/roadmap.md).
 
 Next: [memory](memory.md).
 

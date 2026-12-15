@@ -43,6 +43,28 @@ pub fn slice(s: &[u8], start: i32, end: i32) -> Vec<u8> {
     s.get(a..b).unwrap_or_default().to_vec()
 }
 
+/// `s` padded at its start to `width` bytes with `fill` repeated (decision
+/// 0074): the fill cut to what is missing, a cut inside a character moved
+/// back to its start, as [`slice`] does, so that the text stays valid and
+/// may be up to three bytes short; `s` itself when it is as long or `fill`
+/// is empty.
+#[must_use]
+pub fn pad_start(s: &[u8], width: i32, fill: &[u8]) -> Vec<u8> {
+    let missing = usize::try_from(width).unwrap_or(0).saturating_sub(s.len());
+    if missing == 0 || fill.is_empty() {
+        return s.to_vec();
+    }
+    let mut out: Vec<u8> = fill.iter().copied().cycle().take(missing + 1).collect();
+    let mut cut = missing;
+    // The byte after the cut continues a character: back to its start.
+    while cut > 0 && out.get(cut).is_some_and(|b| b & 0xc0 == 0x80) {
+        cut -= 1;
+    }
+    out.truncate(cut);
+    out.extend_from_slice(s);
+    out
+}
+
 /// Without spaces, tabs and line breaks at both ends.
 #[must_use]
 pub fn trim(s: &[u8]) -> Vec<u8> {

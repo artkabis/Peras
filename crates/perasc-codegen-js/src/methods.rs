@@ -385,6 +385,9 @@ impl Module<'_> {
                 format!("{me}.{name}({})", arg(0))
             }
             "slice" => format!("{me}.slice({}, {})", arg(0), arg(1)),
+            // Decision 0074: JavaScript's own, its width in
+            // UTF-16 units, as `length` counts in a managed module.
+            "padStart" => format!("{me}.padStart({}, {})", arg(0), arg(1)),
             "trim" | "toUpperCase" | "toLowerCase" | "split" | "parseI32" | "parseI64"
             | "parseF64" | "repeat" => {
                 let helper = self.helper(match name {

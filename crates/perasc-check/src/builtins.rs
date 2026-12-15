@@ -207,7 +207,7 @@ fn searchable(element: &Ty) -> bool {
 }
 
 /// The methods of strings beyond `copy`.
-const STRING_METHODS: [&str; 15] = [
+const STRING_METHODS: [&str; 16] = [
     "indexOf",
     "includes",
     "startsWith",
@@ -217,6 +217,7 @@ const STRING_METHODS: [&str; 15] = [
     "toUpperCase",
     "toLowerCase",
     "repeat",
+    "padStart",
     "replace",
     "replaceAll",
     "split",
@@ -234,6 +235,8 @@ fn string_method(name: &str) -> Option<Method> {
         "includes" | "startsWith" | "endsWith" => (vec![Ty::String], Ty::Bool),
         "slice" => (vec![int.clone(), int], Ty::String),
         "repeat" => (vec![int], Ty::String),
+        // Decision 0074: `fill` is required, E0214 says why.
+        "padStart" => (vec![int.clone(), Ty::String], Ty::String),
         "replace" | "replaceAll" => (vec![Ty::String, Ty::String], Ty::String),
         "split" => (vec![Ty::String], Ty::Array(Box::new(Ty::String))),
         "parseI32" => (Vec::new(), Ty::Option(Box::new(int))),

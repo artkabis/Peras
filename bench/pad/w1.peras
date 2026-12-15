@@ -1,0 +1,46 @@
+// Decision 0074's W1, dates, in p0: w1.ts as a developer translates it today,
+// `padStart` absent, a `pad2` written by hand. The generator is decision
+// 0046's, in `f64` as the TypeScript's number.
+fn pad2(n: i32): String {
+  if (n < 10) {
+    return `0${n}`;
+  }
+  return `${n}`;
+}
+
+fn next(seed: f64): f64 {
+  return (seed * 1103515245 + 12345) % 2147483648;
+}
+
+export fn w(n: i32): i32 {
+  let seed = 17.0;
+  let total = 0;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    seed = next(seed);
+    const r = Math.floor(seed / 256);
+    const y = (1990 + (r % 40)).toI32();
+    const m = (1 + (r % 12)).toI32();
+    const d = (1 + (Math.floor(r / 12) % 28)).toI32();
+    out += `${y}-${pad2(m)}-${pad2(d)}\n`;
+    if (i % 100 == 99) {
+      total = (total + out.length) % 1000003;
+      out = "";
+    }
+  }
+  return (total + out.length) % 1000003;
+}
+
+export fn text(n: i32): String {
+  let seed = 17.0;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    seed = next(seed);
+    const r = Math.floor(seed / 256);
+    const y = (1990 + (r % 40)).toI32();
+    const m = (1 + (r % 12)).toI32();
+    const d = (1 + (Math.floor(r / 12) % 28)).toI32();
+    out += `${y}-${pad2(m)}-${pad2(d)}\n`;
+  }
+  return out;
+}

@@ -1,0 +1,63 @@
+// Decision 0074's floor of W1, written by hand with p3i's layout: the line
+// written by one of four templates, the integers' digits written into it and
+// the "0" a piece of static text; no string of the month or the day.
+fn next(seed: f64): f64 {
+  return (seed * 1103515245 + 12345) % 2147483648;
+}
+
+export fn w(n: i32): i32 {
+  let seed = 17.0;
+  let total = 0;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    seed = next(seed);
+    const r = Math.floor(seed / 256);
+    const y = (1990 + (r % 40)).toI32();
+    const m = (1 + (r % 12)).toI32();
+    const d = (1 + (Math.floor(r / 12) % 28)).toI32();
+    if (m < 10) {
+      if (d < 10) {
+        out += `${y}-0${m}-0${d}\n`;
+      } else {
+        out += `${y}-0${m}-${d}\n`;
+      }
+    } else {
+      if (d < 10) {
+        out += `${y}-${m}-0${d}\n`;
+      } else {
+        out += `${y}-${m}-${d}\n`;
+      }
+    }
+    if (i % 100 == 99) {
+      total = (total + out.length) % 1000003;
+      out = "";
+    }
+  }
+  return (total + out.length) % 1000003;
+}
+
+export fn text(n: i32): String {
+  let seed = 17.0;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    seed = next(seed);
+    const r = Math.floor(seed / 256);
+    const y = (1990 + (r % 40)).toI32();
+    const m = (1 + (r % 12)).toI32();
+    const d = (1 + (Math.floor(r / 12) % 28)).toI32();
+    if (m < 10) {
+      if (d < 10) {
+        out += `${y}-0${m}-0${d}\n`;
+      } else {
+        out += `${y}-0${m}-${d}\n`;
+      }
+    } else {
+      if (d < 10) {
+        out += `${y}-${m}-0${d}\n`;
+      } else {
+        out += `${y}-${m}-${d}\n`;
+      }
+    }
+  }
+  return out;
+}

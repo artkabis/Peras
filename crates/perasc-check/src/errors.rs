@@ -450,6 +450,26 @@ pub fn argument_count(
     )
 }
 
+/// `E0214` on `padStart` given a width alone (decision 0074): the fix writes
+/// the fill, a space, after the width, as JavaScript's default.
+pub fn pad_fill(span: Span, width_end: u32) -> Diagnostic {
+    diagnostic(
+        codes::ARGUMENT_COUNT,
+        Message::new("check-argument-count")
+            .text("name", "padStart")
+            .number("expected", 2)
+            .number("found", 1),
+        vec![primary(
+            span,
+            Message::new("check-argument-count-label").number("found", 1),
+        )],
+        Fix {
+            message: Message::new("check-pad-fill-fix"),
+            edits: vec![insert(width_end, ", \" \"")],
+        },
+    )
+}
+
 /// `E0215`
 pub fn unknown_member(span: Span, ty: &Ty, member: &str, suggestion: Option<&str>) -> Diagnostic {
     diagnostic(

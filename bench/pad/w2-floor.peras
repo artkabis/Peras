@@ -1,0 +1,60 @@
+// Decision 0074's floor of W2, written by hand with p3s's layout: the pads of
+// each width made once, before the loop, and each cell written as its pad and
+// its word, both lent into the row's template; no string of a padded cell.
+fn words(): Array<String> {
+  const all = "abcdefghijklmnop";
+  let out: Array<String> = [];
+  for (let k = 0; k < 64; k++) {
+    out.push(`${all.slice(0, 1 + ((k * 7) % 13))}${k}`);
+  }
+  return out;
+}
+
+fn pads(fill: String, most: i32): Array<String> {
+  let out: Array<String> = [];
+  for (let k = 0; k <= most; k++) {
+    out.push(fill.repeat(k / fill.length));
+  }
+  return out;
+}
+
+fn missing(s: String, width: i32): i32 {
+  const k = width - s.length;
+  if (k > 0) {
+    return k;
+  }
+  return 0;
+}
+
+export fn w(n: i32): i32 {
+  const ws = words();
+  const spaces = pads(" ", 20);
+  const dots = pads("·", 12);
+  let total = 0;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const a = i % 64;
+    const b = (i * 7) % 64;
+    const c = (i * 13) % 64;
+    out += `${spaces[missing(ws[a], 8)]}${ws[a]}|${dots[missing(ws[b], 12)]}${ws[b]}|${spaces[missing(ws[c], 20)]}${ws[c]}\n`;
+    if (i % 100 == 99) {
+      total = (total + out.length) % 1000003;
+      out = "";
+    }
+  }
+  return (total + out.length) % 1000003;
+}
+
+export fn text(n: i32): String {
+  const ws = words();
+  const spaces = pads(" ", 20);
+  const dots = pads("·", 12);
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const a = i % 64;
+    const b = (i * 7) % 64;
+    const c = (i * 13) % 64;
+    out += `${spaces[missing(ws[a], 8)]}${ws[a]}|${dots[missing(ws[b], 12)]}${ws[b]}|${spaces[missing(ws[c], 20)]}${ws[c]}\n`;
+  }
+  return out;
+}

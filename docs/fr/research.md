@@ -205,9 +205,49 @@ Des travaux trouvés par une revue de l’état de l’art le 2026-11-25, demand
 
 Pas des articles : des propositions du groupe communautaire WebAssembly, dont l’état dans les navigateurs se lit dans leurs registres et change ; vérifié le 2026-11-25.
 
-- **Les « string builtins » de JavaScript** : un module appelle les opérations de chaînes de JavaScript lui-même et tient ses chaînes, sans copier de texte à travers la frontière. Livrés dans Chrome 130 (octobre 2024) et Safari 26.2 ; Firefox non confirmé ([web features](https://web-platform-dx.github.io/web-features-explorer/features/wasm-string-builtins), [MDN](https://developer.mozilla.org/en-US/docs/WebAssembly/JavaScript_builtins)). Dans Peras : la [décision 0004](decisions/0004-strings-without-allocation.md) a trouvé le texte qui entre dans un module plus de la moitié de ce qui restait de son coût ; pas mesuré.
+- **Les « string builtins » de JavaScript** : un module appelle les opérations de chaînes de JavaScript lui-même et tient ses chaînes, sans copier de texte à travers la frontière. Livrés dans Chrome 130 (octobre 2024), Firefox 134 (janvier 2025, lu le 2026-12-15) et Safari 26.2 ([web features](https://web-platform-dx.github.io/web-features-explorer/features/wasm-string-builtins), [MDN](https://developer.mozilla.org/en-US/docs/WebAssembly/JavaScript_builtins)). Dans Peras : la [décision 0004](decisions/0004-strings-without-allocation.md) a trouvé le texte qui entre dans un module plus de la moitié de ce qui restait de son coût ; la [décision 0066](decisions/0066-strings-read-in-place.md) a mesuré les chaînes lues en place par ces fonctions intégrées, et gardé la copie de la décision 0065 (s3b).
 - **Le contrôle de la mémoire**, `memory.discard` : un module rend des pages de sa mémoire sans la rétrécir. Dans Firefox depuis la version 112, pas dans le standard en mars 2026 ([Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1804310), [propositions](https://github.com/WebAssembly/proposals)). Dans Peras : la mémoire ne rétrécit jamais ([spécification](spec.md)) ; l’étude de la mémoire chargée par proximité en dépend.
 - **Le SIMD relâché** (_Relaxed SIMD_) : des instructions dont le moteur peut prendre le résultat de l’instruction la plus rapide du processeur, une multiplication et une addition fusionnées ou non (`relaxed_madd`), une sélection par voie (`relaxed_laneselect`), une troncature dont NaN et le dépassement sont laissés à la machine. Dans Chrome et Edge, dans Firefox depuis la version 145 ou 146 selon ses registres, pas dans Safari, iOS compris, le 2026-11-25 ([caniuse](https://caniuse.com/wf-wasm-simd-relaxed), [l’intention de Chrome](https://groups.google.com/a/chromium.org/g/blink-dev/c/HzLlEGLSx7E), [Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1706922)). Dans Peras : un résultat qui change avec le processeur n’est pas celui de TypeScript, que chaque banc vérifie au bit près (constat F127) ; une multiplication et une addition fusionnées seulement là où un programme le demande, une troncature seulement là où sa valeur est prouvée dans les bornes ; une sélection par voie sur le masque d’une comparaison donne ce que donne `bitselect`, la seule utilisée librement, et la [décision 0048](decisions/0048-choices-and-small-structures.md) a trouvé qu’une sélection ne gagne rien sur P2. Sans Safari, deux modules livrés et le chargeur qui choisit ; une option de la décision sur la vectorisation, non mesurée.
+
+### Lus le 2026-12-15, pour ce qui reste
+
+Demandé par le propriétaire le 2026-12-15 (idée I039) : des travaux récents qui pourraient rendre ce qui reste (les manques de `node scripts/gaps.mjs`, les phases 3 et 6) plus rapide, plus léger ou plus facile à écrire. Aucun n’est mesuré dans Peras ; chacun est une hypothèse pour une décision.
+
+**Des dates en quelques multiplications.** Neri et Schneider, _Euclidean Affine Functions and their Application to Calendar Algorithms_, Software: Practice and Experience 53(4), 2023, p. 937–970 ([arXiv 2102.06959](https://arxiv.org/abs/2102.06959)).
+
+- **Montre** : des conversions entre un nombre de jours et une date grégorienne par des fonctions `(a·n + b) / d`, sans table ni boucle ; des accélérations d’un facteur deux ou plus sont courantes, et les algorithmes sont dans GCC, le noyau Linux et .NET.
+- **Ne montre pas** : quoi que ce soit des fuseaux horaires, qui demandent des données, pas de l’arithmétique.
+- **Dans Peras** : les dates sont celles de la phase 3, après `Duration` et `Instant` ([décision 0039](decisions/0039-durations-and-instants.md)) ; la façon de les calculer en WebAssembly sans demander au `Date` de JavaScript. Pas mesuré.
+
+**Les tris de la bibliothèque standard de Rust depuis 2024.** Bergdoll et Peters, driftsort et ipnsort ([conception et mesures](https://github.com/Voultapher/sort-research-rs/blob/main/writeup/ipnsort_introduction/text.md), [rust-lang/rust#124032](https://github.com/rust-lang/rust/pull/124032)).
+
+- **Montre** : un tri par comparaison stable et un instable qui partagent leur code, avec un tri par insertion jusqu’à 20 éléments et une partition sans branche, mesurés contre les tris précédents dans leurs documents de conception.
+- **Ne montre pas** : un résultat relu par des pairs ; les chiffres sont ceux des auteurs.
+- **Dans Peras** : les nombres sont triés par un tri par base LSD, avec un tri par insertion pour quelques clés (`perasc-runtime/runtime/buffers.wat`), qu’aucun tri par comparaison ne bat sur de grands tableaux de nombres ; ces travaux ne concernent que `sortBy` sur des chaînes. Pas mesuré.
+
+**L’adressage ouvert sans déplacer ce qui est rangé.** Farach-Colton, Krapivin et Kuszmaul, _Optimal Bounds for Open Addressing Without Reordering_, 2025 ([arXiv 2501.02305](https://arxiv.org/abs/2501.02305)).
+
+- **Montre** : des tables à adressage ouvert qui ne déplacent jamais un élément une fois rangé et atteignent pourtant un petit nombre attendu de sondages, ce qui réfute la conjecture de _Uniform Hashing is Optimal_ de Yao (1985).
+- **Ne montre pas** : un facteur constant ni une mesure sur un processeur ; c’est une borne, pas une table à adopter.
+- **Dans Peras** : les tables des [décision 0005](decisions/0005-maps-and-sets.md) et [décision 0018](decisions/0018-large-maps.md), et le constat F202, ouvert. Une table bâtie dessus serait une option mesurée contre elles, pas un changement fait sur la foi de son résultat.
+
+**Des mises à jour en place garanties par le compilateur.** Lorenzen et Leijen, _Reference Counting with Frame Limited Reuse_, ICFP 2022, Proc. ACM Program. Lang. 6 ([publication](https://www.microsoft.com/en-us/research/publication/reference-counting-with-frame-limited-reuse/)).
+
+- **Montre** : une réutilisation de la mémoire guidée par l’endroit où les valeurs sont abandonnées, plus simple et plus robuste que celle de Perceus, avec une définition de ce que « limité au cadre » peut garder ; dans Koka, des accélérations notables.
+- **Ne montre pas** : quoi que ce soit d’un langage dont les valeurs sont possédées et prêtées, comme celles de Peras, plutôt que comptées.
+- **Dans Peras** : Perceus est cité par les décisions [0016](decisions/0016-faster-from-the-literature.md), [0017](decisions/0017-aggregating-without-copies.md) et [0050](decisions/0050-taken-and-put-back.md) ; ces travaux concernent l’idée I007, la possession comme friction pour qui vient de TypeScript : le `copy()` qu’écrit un utilisateur, fait par le compilateur là où il peut prouver qu’il ne coûte rien. Pas mesuré.
+
+**Les flottants en texte, comparés.** Champagne Gareau et Lemire, une revue expérimentale de Dragon4, Schubfach et Dragonbox, 2026 ([arXiv 2603.06581](https://arxiv.org/abs/2603.06581)).
+
+- **Montre** : Schubfach et Dragonbox jusqu’à dix fois plus rapides que Dragon4, 210 instructions par conversion au moins, et des bibliothèques standard (C++, Swift) qui en exécutent nettement plus.
+- **Ne montre pas** : une mesure en WebAssembly.
+- **Dans Peras** : `toString()` et `toFixed` sur des flottants sont écrits par l’hôte, le `String()` de JavaScript (`fmt_float`, un passage par flottant) ; Ryū est la voie prévue plus haut, et cette revue dit lesquels de ses successeurs mesurer. Pas mesuré.
+
+**La plateforme, livrée depuis la dernière revue.** Lu dans leurs registres le 2026-12-15 :
+
+- **WebAssembly 3.0**, le standard depuis septembre 2025 ([annonce](https://webassembly.org/news/2025-09-17-wasm-3.0/)) : exceptions, appels terminaux, mémoires de 64 bits et ramasse-miettes dans le standard, la plupart déjà dans les navigateurs. Dans Peras : un module owned arrête aujourd’hui le programme par la glue ; les exceptions natives sont la voie par laquelle un `Result` pourrait passer sans elle. Pas mesuré.
+- **JavaScript Promise Integration** (JSPI), phase 4, dans Chrome 137 (mai 2025) ; Firefox entend la livrer dans sa version 153 ([V8](https://v8.dev/blog/jspi-newapi), [web features](https://web-platform-dx.github.io/web-features-explorer/features/wasm-jspi)) : un module attend une promesse sans que son code soit découpé en rappels. Dans Peras : la réactivité d’un module owned qui appelle le navigateur. Pas mesuré.
+- **WebGPU** dans Chrome, Edge, Safari 26 et Firefox (Windows depuis la 141, Apple silicon depuis la 145, le reste en cours), novembre 2025 ([web.dev](https://web.dev/blog/webgpu-supported-major-browsers)) : les liaisons WebGPU de la phase 6 peuvent atteindre chaque grand navigateur, et non un seul.
 
 ## L’adoption et ses risques
 

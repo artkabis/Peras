@@ -1,0 +1,153 @@
+// Decision 0074, `padStart` on strings, alone and in a template. The oracle is the way a user pads by hand today: the
+// fills that cover what is missing, cut by `slice`, whose cut moves back to
+// the start of a character, the rule the decision registers.
+fn byHand(s: String, width: i32, fill: String): String {
+  // Compared before the subtraction, which would wrap for a width far below
+  // zero where JavaScript's number stays negative.
+  if (width <= s.length || fill.length == 0) {
+    return s.copy();
+  }
+  const k = width - s.length;
+  return fill.repeat((k + fill.length - 1) / fill.length).slice(0, k) + s;
+}
+
+// 1 when `padStart` gives `want`, called alone and in a template.
+fn same(s: String, width: i32, fill: String, want: String): i32 {
+  if (s.padStart(width, fill) != want) {
+    return 0;
+  }
+  if (`[${s.padStart(width, fill)}]` != `[${want}]`) {
+    return 0;
+  }
+  if (byHand(s, width, fill) != want) {
+    return 0;
+  }
+  return 1;
+}
+
+// An integer's text padded, alone and in a template, where p3i writes the
+// digits padded with no string.
+fn sameInt(n: i32, width: i32, fill: String, want: String): i32 {
+  if (n.toString().padStart(width, fill) != want) {
+    return 0;
+  }
+  if (`[${n.toString().padStart(width, fill)}]` != `[${want}]`) {
+    return 0;
+  }
+  return same(n.toString(), width, fill, want);
+}
+
+// The same for an `i64`.
+fn sameLong(n: i64, width: i32, fill: String, want: String): i32 {
+  if (`[${n.toString().padStart(width, fill)}]` != `[${want}]`) {
+    return 0;
+  }
+  return same(n.toString(), width, fill, want);
+}
+
+// The decision's reference cases beyond ASCII (0 to 4), then the edges of
+// ASCII (5 and after), which a managed module gives alike.
+export fn check(n: i32): i32 {
+  if (n == 0) {
+    return same("ab", 5, "·", "·ab");
+  }
+  if (n == 1) {
+    return same("ab", 6, "·", "··ab");
+  }
+  if (n == 2) {
+    return same("é", 4, "x", "xxé");
+  }
+  if (n == 3) {
+    return same("ab", 7, "é·", "é·ab");
+  }
+  if (n == 4) {
+    return sameInt(5, 4, "·", "·5");
+  }
+  if (n == 11) {
+    return same("5", 2, "0", "05");
+  }
+  // A width far below zero pads nothing: it must not wrap into a pad.
+  if (n == 12) {
+    return same("abc", -2147483647 - 1, "x", "abc");
+  }
+  if (n == 13) {
+    return sameInt(42, -2147483647 - 1, "x", "42");
+  }
+  if (n == 14) {
+    return sameInt(-5, 3, "0", "0-5");
+  }
+  if (n == 15) {
+    return sameInt(7, 2, "0", "07");
+  }
+  if (n == 16) {
+    return sameInt(123, 2, "0", "123");
+  }
+  if (n == 17) {
+    return sameInt(5, 4, "", "5");
+  }
+  if (n == 18) {
+    return sameInt(-2147483647 - 1, 12, "0", "0-2147483648");
+  }
+  if (n == 19) {
+    return sameLong(-90000000000, 14, "*", "**-90000000000");
+  }
+  if (n == 5) {
+    return same("12", 2, "0", "12");
+  }
+  if (n == 6) {
+    return same("abc", -4, "x", "abc");
+  }
+  if (n == 7) {
+    return same("abc", 9, "", "abc");
+  }
+  if (n == 8) {
+    return same("abc", 10, "1234", "1234123abc");
+  }
+  if (n == 9) {
+    return same("", 4, "ab", "abab");
+  }
+  return same("abcdef", 3, "-", "abcdef");
+}
+
+export fn count(n: i32): i32 {
+  return 20 + n * 0;
+}
+
+fn draw(seed: i32): i32 {
+  return (seed * 1103 + 12345) % 1000003;
+}
+
+// The mismatches with the oracle over `n` random cases of ASCII: texts of 0
+// to 11 characters, fills of 0 to 3, widths from -5 to 24.
+export fn random(n: i32): i32 {
+  const letters = "abcdefgh 0.-";
+  let seed = 7;
+  let wrong = 0;
+  for (let i = 0; i < n; i++) {
+    let s = "";
+    seed = draw(seed);
+    const length = seed % 12;
+    for (let j = 0; j < length; j++) {
+      seed = draw(seed);
+      s += letters.slice(seed % 12, seed % 12 + 1);
+    }
+    let fill = "";
+    seed = draw(seed);
+    const fills = seed % 4;
+    for (let j = 0; j < fills; j++) {
+      seed = draw(seed);
+      fill += letters.slice(seed % 12, seed % 12 + 1);
+    }
+    seed = draw(seed);
+    const width = seed % 30 - 5;
+    if (same(s, width, fill, byHand(s, width, fill)) == 0) {
+      wrong += 1;
+    }
+    seed = draw(seed);
+    const k = seed % 2001 - 1000;
+    if (sameInt(k, width, fill, byHand(k.toString(), width, fill)) == 0) {
+      wrong += 1;
+    }
+  }
+  return wrong;
+}

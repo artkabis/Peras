@@ -497,6 +497,7 @@ impl Lowering<'_> {
             "toUpperCase" => F::Upper,
             "toLowerCase" => F::Lower,
             "repeat" => F::Repeat,
+            "padStart" => F::PadStart,
             "replace" => F::Replace,
             "replaceAll" => F::ReplaceAll,
             "split" => F::Split,
