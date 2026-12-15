@@ -124,7 +124,7 @@ _**Les lucioles.** Dix mille lucioles sur un étang, qui bougent comme la charge
 - Les arènes et les pools ont été mesurés et pas gardés : leur sûreté coûte plus que les règles ne le permettent ([décisions 0043](docs/fr/decisions/0043-arenas.md) et [0044](docs/fr/decisions/0044-pools.md)).
 - Une valeur lue dans une table puis remise à la même clé est prise plutôt que copiée ([décision 0050](docs/fr/decisions/0050-taken-and-put-back.md)).
 - Une heure d’une scène, 216 000 images, laisse la mémoire et la vitesse de TLSF là où elles étaient après dix secondes ([l’exécution](bench/arena/LONG.md), constat M045).
-- Ensuite : les appels dans les boucles chaudes (constat F229) ; ce qu’il faut construire est mesuré de nouveau à partir de programmes écrits comme leurs utilisateurs les écrivent, puis la règle `@frame`.
+- Ensuite : les décisions en cours, le JSON dans les modules owned ([0067](docs/fr/decisions/0067-json-in-owned-modules.md)), les chaînes courtes tenues sans bloc ([0070](docs/fr/decisions/0070-short-strings-without-a-block.md)) et `padStart` ([0074](docs/fr/decisions/0074-padstart.md)) ; puis la règle `@frame` de la phase 6. Les appels dans les boucles chaudes ont été mesurés et rien n’a été gardé ([0051](docs/fr/decisions/0051-calls-in-hot-loops.md)) ; ce qui manque encore à un développeur venu de TypeScript est demandé au compilateur par `node scripts/gaps.mjs`.
 
 ## Piliers
 

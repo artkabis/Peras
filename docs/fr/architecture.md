@@ -23,7 +23,7 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 **Valeur ajoutée.** Pas de corruption mémoire possible dans l’outil lui-même. Le binaire `perasc` tourne à vitesse native et pourra être compilé en WebAssembly pour s’exécuter dans un navigateur ou sur des serveurs Edge.
 
-**Statut.** <span class="status compiled">fait</span> : `unsafe_code = "forbid"` pour tout l’espace de travail, avec zéro avertissement toléré. Le compilateur dans le navigateur est <span class="status planned">prévu</span> (phase 7, le bac à sable de la documentation).
+**Statut.** <span class="status compiled">fait</span> : `unsafe_code = "forbid"` pour tout l’espace de travail, avec zéro avertissement toléré. Le compilateur tourne aussi dans le navigateur, construit pour WASI : le bac à sable de la phase 7, <span class="status compiled">fait</span> ([décision 0072](decisions/0072-playground.md)).
 
 ### 2. Deux cibles de compilation : `.peras` et `.apeiron`
 
@@ -31,7 +31,7 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 **Valeur ajoutée.** On choisit la cible selon la nature du traitement, sans réécrire le code métier.
 
-**Statut.** `.peras` <span class="status compiled">fait</span>. `.apeiron` <span class="status planned">prévu</span>, phase 4.
+**Statut.** `.peras` <span class="status compiled">fait</span>. `.apeiron` <span class="status compiled">fait</span>, phase 4 ([décision 0008](decisions/0008-managed-mode.md), [le mode managed](guide/managed.md)).
 
 **Note d’ingénierie.** La [spec](spec.md#mode-managed) fait du mode géré la cible du DOM, d’`async` et des API du navigateur, en JavaScript ordinaire. Un JavaScript « manipulé exclusivement par indexation sur des tableaux typés » est un autre mode : **à décider**. Les deux peuvent coexister, le second comme repli de `.peras` là où WebAssembly n’est pas disponible.
 
@@ -61,7 +61,7 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 **Valeur ajoutée.** Des lignes de cache pleines de données utiles, et 2 à 16 valeurs traitées par instruction selon leur taille.
 
-**Statut.** Colonnes <span class="status compiled">fait</span> : `Array<Point>` garde un tampon par champ, et `points[i].x` ou une boucle sur un champ ne touche qu’un tampon. SIMD <span class="status planned">prévu</span>, phase 6.
+**Statut.** Colonnes <span class="status compiled">fait</span> : `Array<Point>` garde un tampon par champ, et `points[i].x` ou une boucle sur un champ ne touche qu’un tampon. SIMD <span class="status compiled">fait</span> pour les boucles : une boucle dont les tours sont indépendants reçoit une copie vectorielle qui exécute plusieurs tours à la fois (`crates/perasc-codegen-wasm/src/simd.rs`). Les types SIMD écrits par l’utilisateur <span class="status planned">prévus</span>, phase 6.
 
 **Note d’ingénierie.** WebAssembly SIMD a des registres de 128 bits : 4 `f32`, 2 `f64` ou 16 `u8` par instruction. Le facteur de 4 à 8 est atteignable sur des noyaux de calcul en `f32` ou sur des entiers étroits, pas en général. Le trait « 256 bits » de la RFC n’existe pas en WebAssembly.
 
@@ -71,7 +71,7 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 **Valeur ajoutée.** Moins de lectures et d’écritures en mémoire, et pas de tableau intermédiaire alloué.
 
-**Statut.** <span class="status planned">prévu</span> : `map`, `filter` et `reduce` arrivent avec la bibliothèque standard (phase 3). La fusion se fera dans l’IR, ou en compilant ces méthodes comme des itérateurs paresseux.
+**Statut.** `map`, `filter` et `reduce` <span class="status compiled">faits</span>, chacun compilé en une boucle écrite sur place ; un `filter` sur un tableau temporaire le garde sur place sans copies, et un `split` lu aussitôt donne des vues du texte, pas des copies ([méthodes](reference/methods.md)). Toute une chaîne fusionnée en une seule boucle <span class="status planned">prévue</span>, pas décidée.
 
 ### 7. Indexation spatiale par courbes de remplissage
 
@@ -204,16 +204,16 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 ## Tableau récapitulatif
 
-| Choix technique         | Mécanisme clé                                    | Impact matériel                    | Valeur économique              | Statut                                    |
-| ----------------------- | ------------------------------------------------ | ---------------------------------- | ------------------------------ | ----------------------------------------- |
-| Possession vérifiée     | Types affines, libérations insérées et vérifiées | Pas de ramasse-miettes             | Pas de pause, pas de fuite     | <span class="status compiled">fait</span> |
-| Tableaux en colonnes    | Un tampon par champ                              | Caches pleins de données utiles    | Calculs plus rapides           | <span class="status compiled">fait</span> |
-| SIMD                    | Instructions `v128`                              | 2 à 16 valeurs par instruction     | Calculs plus rapides           | <span class="status planned">prévu</span> |
-| Allocateur déterministe | TLSF, `i32.clz`                                  | Temps borné, fragmentation bornée  | Applications lourdes stables   | <span class="status compiled">fait</span> |
-| Compactage              | Déplacement des éléments derrière leur en-tête   | Mémoire reprise à chaud            | Pas de saturation sur la durée | **à décider**                             |
-| Transfert entre fils    | `sink` : déplacement sans copie                  | O(1) au lieu de O(n)               | Traitement en arrière-plan     | **à décider**                             |
-| Alignement WebGPU       | Tampons alignés sur 256 octets                   | Une copie, sans conversion         | 3D et IA locales               | <span class="status planned">prévu</span> |
-| `@frame`                | Preuve d’absence d’allocation                    | Pas de croissance mémoire au rendu | Images régulières              | <span class="status planned">prévu</span> |
-| Profilage énergétique   | RAPL sur banc natif                              | Mesure reproductible               | Rapports GreenTech             | **à décider**                             |
+| Choix technique         | Mécanisme clé                                    | Impact matériel                    | Valeur économique              | Statut                                                     |
+| ----------------------- | ------------------------------------------------ | ---------------------------------- | ------------------------------ | ---------------------------------------------------------- |
+| Possession vérifiée     | Types affines, libérations insérées et vérifiées | Pas de ramasse-miettes             | Pas de pause, pas de fuite     | <span class="status compiled">fait</span>                  |
+| Tableaux en colonnes    | Un tampon par champ                              | Caches pleins de données utiles    | Calculs plus rapides           | <span class="status compiled">fait</span>                  |
+| SIMD                    | Instructions `v128`                              | 2 à 16 valeurs par instruction     | Calculs plus rapides           | <span class="status compiled">fait</span> pour les boucles |
+| Allocateur déterministe | TLSF, `i32.clz`                                  | Temps borné, fragmentation bornée  | Applications lourdes stables   | <span class="status compiled">fait</span>                  |
+| Compactage              | Déplacement des éléments derrière leur en-tête   | Mémoire reprise à chaud            | Pas de saturation sur la durée | **à décider**                                              |
+| Transfert entre fils    | `sink` : déplacement sans copie                  | O(1) au lieu de O(n)               | Traitement en arrière-plan     | **à décider**                                              |
+| Alignement WebGPU       | Tampons alignés sur 256 octets                   | Une copie, sans conversion         | 3D et IA locales               | <span class="status planned">prévu</span>                  |
+| `@frame`                | Preuve d’absence d’allocation                    | Pas de croissance mémoire au rendu | Images régulières              | <span class="status planned">prévu</span>                  |
+| Profilage énergétique   | RAPL sur banc natif                              | Mesure reproductible               | Rapports GreenTech             | **à décider**                                              |
 
 Ce que coûtent ces choix, et dans quel ordre ils arrivent : la [feuille de route](reference/roadmap.md). Chaque choix **à décider** passera par une décision écrite, avec mesures, comme [0001](decisions/0001-webassembly-backend.md).
