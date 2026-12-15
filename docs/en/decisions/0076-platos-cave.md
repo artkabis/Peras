@@ -152,3 +152,13 @@ The verdicts, each by its registered criterion:
 ![The scene: on the left, A holds a radius of 3, its shadows sharp; on the right, C holds 29, its shadows soft](../../../bench/cave/scene.png)
 
 `node scripts/bench-cave.mjs --scene`, after 90 seconds in headless Chromium; the picture is `bench/cave/scene.png`. A and C draw the same frames side by side, each radius kept for a hundred frames and grown while their 99th percentile, by nearest rank, stays within the budget, as R60's probe; both run in one page and one frame of the browser, so the radii it reaches, 3 and 29 here, are near the measure's 5 and 31, not it. Corrected after the measure, before this record: the page first judged each second's frames and grew the radius before sixty were gathered, so A was shown growing to 25 at 50 ms a frame; then without a warm-up, so A broke at its first radius. It decides nothing; the figures beneath it are read from `results.json`.
+
+### A departure registered before it runs: the same measure in WebKit, G10 (2026-12-15)
+
+Asked by the owner on 2026-12-15, so that the figure may be shown among the README's measured results, which asks G10 of decision 0054 (another processor or engine). Registered here before any time is taken in WebKit:
+
+- **The same protocol, in WebKit** (Safari's engine, the build of the pinned Playwright, installed by `scripts/install-browser.mjs webkit`), by `node scripts/bench-cave.mjs --browser webkit`: the same versions built the same way, the same pixels checked before any time, the same sizes, rounds, order and warm-up, the same criteria and thresholds; written to `results-webkit.json` and `RESULTS-webkit.md` beside Chromium's.
+- **The noise first**: three A/A runs of measure 2 in WebKit (`--aa --browser webkit`, `AA-webkit.md`), before the measure.
+- **What WebKit cannot give**: it has no CDP, so the main thread's busy time (measure 2's column) and the heap (measure 4) are not read; measure 4 gives the bytes outside the heap only. H5 and H6, which rest on the heap, are undetermined in WebKit, never held (M001); the busy time decides no hypothesis.
+- **What a public claim may say**: a figure is shown only where both engines give a verdict on the same side; it quotes both engines and the lesser of their intervals. Where WebKit does not confirm Chromium, the README says so, and the claim keeps to Chromium with its engine named.
+- `--check --browser webkit` ran every line once at a small size before this was written, to see that the harness works there; its figures are a check's and are not read.
