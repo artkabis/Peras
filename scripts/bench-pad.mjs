@@ -1,8 +1,9 @@
 // Decision 0074, `padStart` on strings: its registered measure. Each program
 // of bench/pad built for production (`--allocator tlsf`) by today's compiler,
 // as "p0" (what a user writes without `padStart`), the same again (the A/A
-// control), its version with `padStart` built under each option of
-// `PERAS_PROTO_PAD` (p1, p2, p3s, p3i, p3), and its floor written by hand with the
+// control), its version with `padStart` built as the compiler builds it since
+// the decision landed (p3; the other options are removed, their figures kept
+// in the decision and their code in git), and its floor written by hand with the
 // layout an option would produce (p3i's for W1, p3s's for W2; W3 has none);
 // with --floors, p0, p0 again and the floors alone, as they were measured
 // first. Before any time, the prototype's fixture
@@ -72,7 +73,8 @@ const programs = [
   ["w3", "W3, the ledger, 20,000 lines", "w3", "", 20_000, true],
 ];
 const floorsOnly = args.includes("--floors");
-const options = ["p1", "p2", "p3s", "p3i", "p3"];
+// The option the compiler builds since decision 0074 landed.
+const options = ["p3"];
 const decision = { id: "0074", file: "0074-padstart.md", title: "`padStart` on strings" };
 
 /** @typedef {{ file: string, w: (n: number) => number, text: (n: number) => string, memory: () => number, bytes: { raw: number, gzip: number } }} Built */
@@ -209,14 +211,12 @@ globalThis.pageBench = () => globalThis.bench;
  * @param {string} tag
  * @returns {Promise<Built>}
  */
-async function build(file, tag, option = "", from = bench, allocator = "tlsf") {
+async function build(file, tag, from = bench, allocator = "tlsf") {
   const name = file.replace(/\.(peras|apeiron)$/, "");
   const dir = join(work, `${name}-${tag}`);
   mkdirSync(dir, { recursive: true });
   /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env };
-  delete env.PERAS_PROTO_PAD;
-  if (option !== "") env.PERAS_PROTO_PAD = option;
   const r = spawnSync(
     perasc,
     ["build", join(from, file), "--allocator", allocator, "--out", dir, "--color", "never"],
@@ -307,7 +307,7 @@ for (const [key, label, source, floor, size, same] of programs) {
   ];
   if (!aa && !floorsOnly) {
     for (const option of options) {
-      versions.push([option, await build(`${source}-pad.peras`, option, option)]);
+      versions.push([option, await build(`${source}-pad.peras`, option)]);
     }
   }
   if (!aa && floor !== "") versions.push(["floor", await build(`${floor}.peras`, `floor-${key}`)]);
@@ -342,7 +342,7 @@ if (!aa && !floorsOnly) {
   const fixtures = join(root, "crates", "perasc-driver", "tests", "fixtures");
   const random = check ? 2_000 : 100_000;
   for (const option of options) {
-    const built = await build("pad.peras", `fixture-${option}`, option, fixtures, "debug");
+    const built = await build("pad.peras", `fixture-${option}`, fixtures, "debug");
     /** @type {unknown} */
     const loaded = await import(pathToFileURL(built.file).href);
     const m =
@@ -359,7 +359,7 @@ if (!aa && !floorsOnly) {
     mkdirSync(join(work, "managed"), { recursive: true });
     const source = readFileSync(join(fixtures, "pad.peras"), "utf8");
     writeFileSync(join(work, "managed", "pad.apeiron"), source);
-    const managed = await build("pad.apeiron", `managed-${option}`, option, join(work, "managed"));
+    const managed = await build("pad.apeiron", `managed-${option}`, join(work, "managed"));
     /** @type {unknown} */
     const loadedManaged = await import(pathToFileURL(managed.file).href);
     const js = /** @type {{ check(n: number): number, random(n: number): number }} */ (

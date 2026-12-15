@@ -1003,14 +1003,16 @@ impl Machine<'_> {
         operands: &[Value],
     ) -> Result<Option<Value>, Trap> {
         use crate::RuntimeFn as F;
-        // The text, the width and the fill, after the buffer appended to.
-        let at = match f {
-            F::PadStart => 0,
-            F::PadAppend | F::FmtIntPadAppend => 1,
+        // The text, the width and the fill, after the buffer appended to;
+        // an integer comes after its fill, as the runtime takes it (F327).
+        let (s, w, f_at) = match f {
+            F::PadStart => (0, 1, 2),
+            F::PadAppend => (1, 2, 3),
+            F::FmtIntPadAppend => (3, 1, 2),
             _ => return Ok(None),
         };
         let (Some(&s), Some(Value::I32(width)), Some(&fill)) =
-            (operands.get(at), operands.get(at + 1), operands.get(at + 2))
+            (operands.get(s), operands.get(w), operands.get(f_at))
         else {
             return Err(Trap::Unreachable);
         };

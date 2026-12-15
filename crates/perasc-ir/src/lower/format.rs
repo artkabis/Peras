@@ -225,7 +225,7 @@ impl Lowering<'_> {
                 )),
                 Piece::IntPad(n, width, fill) => Stmt::Expr(runtime(
                     RuntimeFn::FmtIntPadAppend,
-                    vec![super::heap::borrowed(joined), n, width, fill],
+                    vec![super::heap::borrowed(joined), width, fill, n],
                 )),
             });
         }
@@ -236,19 +236,14 @@ impl Lowering<'_> {
         Self::fresh(state, vec![joined], mode)
     }
 
-    /// Decision 0074's p3s: `s.padStart(width, fill)` in a template as a piece
-    /// of its own, the string and the fill lent, the width read once; `None`
-    /// for another value, or under another option.
+    /// Decision 0074's p3: `s.padStart(width, fill)` in a template as a piece
+    /// of its own, the string and the fill lent, the width read once, and an
+    /// integer's `toString()` padded as its digits, with no string; `None`
+    /// for another value.
     fn pad_piece(&mut self, state: &mut FnState, value: ExprId) -> Option<Piece> {
-        let option = perasc_check::proto_pad();
-        let strings = matches!(option.as_str(), "p3s" | "p3");
-        let ints = matches!(option.as_str(), "p3i" | "p3");
-        if !strings && !ints {
-            return None;
-        }
         let (text, width, fill) = self.pad_of(value)?;
-        // p3i: an integer's `toString()`, its digits written padded.
-        if ints && let Some(n) = self.int_text_of(text) {
+        // An integer's `toString()`, its digits written padded.
+        if let Some(n) = self.int_text_of(text) {
             let kind = self.int_kind(n);
             let receiver = self.expr(state, n);
             let n_local = state.temp(Ty::I64);
@@ -264,9 +259,6 @@ impl Lowering<'_> {
                 super::local_expr(state, width_local),
                 fill,
             ));
-        }
-        if !strings {
-            return None;
         }
         let text = self.buffer(state, text)?;
         let width = self.expr(state, width);

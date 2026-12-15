@@ -397,37 +397,14 @@ fn a_variable_moved_into_a_lazy_fallback_is_released_on_the_other_path() {
     }
 }
 
-/// Decision 0074's prototype, `padStart` on strings, under each of its
-/// options: the reference cases and the edges give their text, called alone
-/// and in a template, in the interpreter and in WebAssembly on the debug
-/// allocator, with nothing left on the heap; 2,000 random cases of ASCII
-/// give the oracle's, 100 in the interpreter (scripts/bench-pad.mjs checks
-/// 100,000 in V8 before any time is taken). The option is read from the environment when the
-/// module is lowered: the test runs itself again with each set.
+/// Decision 0074, `padStart` on strings: the reference cases and the edges
+/// give their text, called alone and in a template, an integer's
+/// `toString()` among them, in the interpreter and in WebAssembly on the
+/// debug allocator, with nothing left on the heap; 2,000 random cases of
+/// ASCII give the oracle's, 100 in the interpreter (scripts/bench-pad.mjs
+/// checks 100,000 in V8 before any time is taken).
 #[test]
-fn pad_start_gives_the_registered_text_under_each_option() {
-    const OPTION: &str = "PERAS_PROTO_PAD";
-    if std::env::var(OPTION).is_err() {
-        for option in ["p1", "p2", "p3s", "p3i", "p3"] {
-            let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
-            let out = std::process::Command::new(me)
-                .args([
-                    "--exact",
-                    "pad_start_gives_the_registered_text_under_each_option",
-                    "--nocapture",
-                ])
-                .env(OPTION, option)
-                .output()
-                .unwrap_or_else(|e| unreachable!("{e}"));
-            let text = String::from_utf8_lossy(&out.stdout);
-            assert!(
-                out.status.success() && text.contains("1 passed"),
-                "{option}: {text}{}",
-                String::from_utf8_lossy(&out.stderr)
-            );
-        }
-        return;
-    }
+fn pad_start_gives_the_registered_text() {
     let module = perasc_driver::compile_ir(include_str!("fixtures/pad.peras"))
         .unwrap_or_else(|e| unreachable!("does not compile: {e:?}"));
     verify(&module).unwrap_or_else(|e| unreachable!("refused by the verifier: {e:?}"));
