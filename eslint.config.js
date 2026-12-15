@@ -47,6 +47,9 @@ export default defineConfig(
       // The programs of decision 0074, measured as written (scripts/bench-pad.mjs);
       // the TypeScript checked by bench/pad/tsconfig.json.
       "bench/pad/**",
+      // The Shield of Achilles, a demo (idea I050), kept as written; its
+      // TypeScript checked by examples/shield/tsconfig.json.
+      "examples/shield/**",
       // The modules and tests of decision 0040, measured as written (scripts/bench-tests.mjs).
       "bench/tests/**",
       // The versions of decision 0015, measured as written (scripts/bench-stream.mjs).
