@@ -61,3 +61,6 @@ bench/generics/results.json
 # The logo's mockups, kept as they were generated (design/logo/README.md).
 design/logo/*.html
 design/logo/*.svg
+# The results of decision 0075, written by scripts/bench-spheres.mjs.
+bench/spheres/RESULTS.md
+bench/spheres/results.json
