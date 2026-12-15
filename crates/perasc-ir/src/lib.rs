@@ -1026,11 +1026,15 @@ pub enum RuntimeFn {
     /// `(out, s, width, fill)`: [`Self::PadStart`]'s text appended to `out`,
     /// with no string of its own. Decision 0074's p3s.
     PadAppend,
+    /// `(out, n, width, fill)`: the digits of the `i64` `n`, its sign among
+    /// them, padded as [`Self::PadStart`] pads a string and appended to
+    /// `out`, with no string at all. Decision 0074's p3i.
+    FmtIntPadAppend,
 }
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 85] = [
+    pub const ALL: [Self; 86] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1116,6 +1120,7 @@ impl RuntimeFn {
         Self::JsonQuote,
         Self::PadStart,
         Self::PadAppend,
+        Self::FmtIntPadAppend,
     ];
 
     /// Its name, in the runtime's exports and in the text form.
@@ -1207,6 +1212,7 @@ impl RuntimeFn {
             Self::JsonQuote => "json_quote",
             Self::PadStart => "str_pad_start",
             Self::PadAppend => "str_pad_append",
+            Self::FmtIntPadAppend => "fmt_int_pad_append",
         }
     }
 
@@ -1295,6 +1301,7 @@ impl RuntimeFn {
             | Self::JsonPathIndex => &[Ty::I32],
             Self::Replace | Self::ReplaceAll => &[Ty::Borrowed, Ty::Borrowed],
             Self::PadAppend => &[Ty::Borrowed, Ty::I32, Ty::Borrowed],
+            Self::FmtIntPadAppend => &[Ty::I64, Ty::I32, Ty::Borrowed],
             Self::MapFindI
             | Self::MapDeleteI
             | Self::MapPutI
@@ -1371,7 +1378,8 @@ impl RuntimeFn {
             | Self::JsonPathIndex
             | Self::JsonEnd
             | Self::JsonQuote
-            | Self::PadAppend => Ty::Void,
+            | Self::PadAppend
+            | Self::FmtIntPadAppend => Ty::Void,
             _ => Ty::Owned,
         }
     }

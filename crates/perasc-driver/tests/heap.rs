@@ -408,7 +408,7 @@ fn a_variable_moved_into_a_lazy_fallback_is_released_on_the_other_path() {
 fn pad_start_gives_the_registered_text_under_each_option() {
     const OPTION: &str = "PERAS_PROTO_PAD";
     if std::env::var(OPTION).is_err() {
-        for option in ["p1", "p2", "p3s"] {
+        for option in ["p1", "p2", "p3s", "p3i", "p3"] {
             let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
             let out = std::process::Command::new(me)
                 .args([

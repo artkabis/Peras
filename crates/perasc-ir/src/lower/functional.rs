@@ -561,10 +561,15 @@ impl Lowering<'_> {
             kind: ExprKind::Buf(BufOp::Runtime(f), operands),
             ty: f.result(),
         };
+        // The width read once: compared with the length before the
+        // subtraction, which would wrap for a width far below zero.
+        let width_local = state.temp(Ty::I32);
+        state.pre.push(Stmt::Set(width_local, width));
+        let width = super::local_expr(state, width_local);
         let missing = state.temp(Ty::I32);
         state.pre.push(Stmt::Set(
             missing,
-            super::binary(BinOp::Sub, width, len(receiver)),
+            super::binary(BinOp::Sub, width.clone(), len(receiver)),
         ));
         let fill_len = state.temp(Ty::I32);
         state.pre.push(Stmt::Set(fill_len, len(&fill)));
@@ -624,7 +629,7 @@ impl Lowering<'_> {
             },
         )];
         state.pre.push(Stmt::If {
-            cond: super::binary(BinOp::Gt, k, int(0)),
+            cond: super::binary(BinOp::Gt, width, len(receiver)),
             then: vec![Stmt::If {
                 cond: super::binary(BinOp::Gt, n, int(0)),
                 then: padded,

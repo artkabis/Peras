@@ -2,7 +2,7 @@
 // of bench/pad built for production (`--allocator tlsf`) by today's compiler,
 // as "p0" (what a user writes without `padStart`), the same again (the A/A
 // control), its version with `padStart` built under each option of
-// `PERAS_PROTO_PAD` (p1, p2, p3s), and its floor written by hand with the
+// `PERAS_PROTO_PAD` (p1, p2, p3s, p3i, p3), and its floor written by hand with the
 // layout an option would produce (p3i's for W1, p3s's for W2; W3 has none);
 // with --floors, p0, p0 again and the floors alone, as they were measured
 // first. Before any time, the prototype's fixture
@@ -72,7 +72,7 @@ const programs = [
   ["w3", "W3, the ledger, 20,000 lines", "w3", "", 20_000, true],
 ];
 const floorsOnly = args.includes("--floors");
-const options = ["p1", "p2", "p3s"];
+const options = ["p1", "p2", "p3s", "p3i", "p3"];
 const decision = { id: "0074", file: "0074-padstart.md", title: "`padStart` on strings" };
 
 /** @typedef {{ file: string, w: (n: number) => number, text: (n: number) => string, memory: () => number, bytes: { raw: number, gzip: number } }} Built */
@@ -365,7 +365,8 @@ if (!aa && !floorsOnly) {
     const js = /** @type {{ check(n: number): number, random(n: number): number }} */ (
       loadedManaged
     );
-    for (let n = 4; n < m.count(0); n++) {
+    // Cases 0 to 4 go beyond ASCII, where the width's unit differs.
+    for (let n = 5; n < m.count(0); n++) {
       if (js.check(n) !== 1)
         throw new Error(`the managed fixture under ${option}: case ${String(n)}`);
     }
@@ -374,7 +375,7 @@ if (!aa && !floorsOnly) {
   }
   lines.push(
     "",
-    `Before any time: the fixture's cases and ${String(random)} random cases of ASCII give their text under p1, p2 and p3s, on the debug allocator with no block left alive, and its ASCII cases in a managed module.`,
+    `Before any time: the fixture's cases and ${String(random)} random cases of ASCII give their text under ${options.join(", ")}, on the debug allocator with no block left alive, and its ASCII cases in a managed module.`,
   );
 }
 

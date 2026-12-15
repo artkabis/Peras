@@ -1003,10 +1003,10 @@ impl Machine<'_> {
         operands: &[Value],
     ) -> Result<Option<Value>, Trap> {
         use crate::RuntimeFn as F;
-        // The string, the width and the fill, after the buffer appended to.
+        // The text, the width and the fill, after the buffer appended to.
         let at = match f {
             F::PadStart => 0,
-            F::PadAppend => 1,
+            F::PadAppend | F::FmtIntPadAppend => 1,
             _ => return Ok(None),
         };
         let (Some(&s), Some(Value::I32(width)), Some(&fill)) =
@@ -1014,7 +1014,12 @@ impl Machine<'_> {
         else {
             return Err(Trap::Unreachable);
         };
-        let padded = crate::text::pad_start(&self.bytes(s)?, *width, &self.bytes(fill)?);
+        // p3i: an integer's digits, its sign among them.
+        let text = match s {
+            Value::I64(n) if f == F::FmtIntPadAppend => n.to_string().into_bytes(),
+            _ => self.bytes(s)?,
+        };
+        let padded = crate::text::pad_start(&text, *width, &self.bytes(fill)?);
         if f == F::PadStart {
             return Ok(Some(self.string(&padded)));
         }

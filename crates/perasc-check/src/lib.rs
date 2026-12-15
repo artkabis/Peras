@@ -413,13 +413,15 @@ pub fn import_package(span: Span, reason: &str, name: &str, package: &str) -> Di
 /// The option of decision 0074 a build follows for `padStart` on strings:
 /// `p0`, no `padStart`, the compiler as it is; unless `PERAS_PROTO_PAD`
 /// names `p1` (a runtime function), `p2` (lowered into `repeat`, `slice` and
-/// a concatenation) or `p3s` (p1, and a pad written straight into a
-/// template), for the measure script only (`scripts/bench-pad.mjs`).
+/// a concatenation), `p3s` (p1, and a pad written straight into a
+/// template), `p3i` (p1, and an integer's digits padded straight into a
+/// template) or `p3` (both), for the measure script only
+/// (`scripts/bench-pad.mjs`).
 #[must_use]
 pub fn proto_pad() -> String {
     std::env::var("PERAS_PROTO_PAD")
         .ok()
-        .filter(|m| matches!(m.as_str(), "p1" | "p2" | "p3s"))
+        .filter(|m| matches!(m.as_str(), "p1" | "p2" | "p3s" | "p3i" | "p3"))
         .unwrap_or_else(|| "p0".to_owned())
 }
 
