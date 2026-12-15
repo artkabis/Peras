@@ -139,3 +139,7 @@ At `96a0c01`, by `node scripts/bench-pad.mjs` ([RESULTS.md](../../../bench/pad/R
 - **p3s may be built**: with the pads lent into the row, W2 takes a quarter of p0's time; p0's `pad` makes a string by `repeat`, another by `+`, and the row copies it.
 - **p1 and p2 are built whatever the floors give**, as registered; then the options are timed against p0 in the same rounds as the floors (finding M048).
 - CPU over wall time is 0.99 to 1.00 for every version: one core, no thread. Memory at the end is the same for every version of a program in each engine.
+
+### The noise for the options, before they are timed (2026-12-15)
+
+At `12fc179`, the prototypes committed, by `node scripts/bench-pad.mjs --aa --rounds 101 --tag r101` (`bench/pad/AA-r101.md`, committed with the options' results), Node 24: at 21 rounds the smallest detectable effect was 0.048 on W1, above the 0.01 that K3's bound of 1.02 asks; at 101 rounds, the most step 2 allows, it is **0.0043 on W1, 0.0071 on W2 and 0.0055 on W3**, each under 0.01. **The options are timed at 101 rounds.** W3's A/A control does not contain 1 in two of its three runs (0.995, 0.989 to 1.000; 0.995, 0.991 to 0.997; 0.991, 0.985 to 0.996): the instance loaded second is up to 1 % faster, finding M061's bias. K3 asks the control's interval to contain 1 in the options' own run; where it does not, the program's verdict on speed is "not shown", as registered, and the options' ratios are read beside the control's.
