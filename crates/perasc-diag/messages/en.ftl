@@ -683,7 +683,6 @@ check-parallel = this loop cannot run in parallel: { $reason ->
     [index] it writes an element at another index than its counter's, out of the parts it takes
     [reads] it reads, at another index than its counter's, an array it writes
     [calls] it calls a function value
-    [direct] it calls a function
     [impure] it calls `{ $name }`, which makes or releases memory, writes an element or a module variable, or calls a function value
     [part] `part` is taken in a turn of a `parallel for`, at its counter, of a size the turn does not compute
     [heap] it makes, grows, moves or releases a string, an array or a map

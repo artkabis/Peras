@@ -683,7 +683,6 @@ check-parallel = cette boucle ne peut pas tourner en parallèle : { $reason ->
     [index] elle écrit un élément à un autre indice que celui de son compteur, hors des parts qu’elle prend
     [reads] elle lit, à un autre indice que celui de son compteur, un tableau qu’elle écrit
     [calls] elle appelle une valeur fonction
-    [direct] elle appelle une fonction
     [impure] elle appelle `{ $name }`, qui crée ou libère de la mémoire, écrit un élément ou une variable de module, ou appelle une valeur fonction
     [part] `part` se prend dans un tour de `parallel for`, à son compteur, d’une taille que le tour ne calcule pas
     [heap] elle crée, agrandit, déplace ou libère une chaîne, un tableau ou une table

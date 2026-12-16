@@ -90,13 +90,12 @@ const PADS: [&str; 3] = [
 ];
 
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
-    // Decision 0045: two statements more that narrow an option through
-    // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
-    let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
     // Decision 0069: the three statements of `LENT`.
     let base = if depth == 0 { 66 } else { 67 };
     // Decision 0074: the three statements of `PADS`.
-    let choices = base + 3 + PADS.len() + 2 * usize::from(narrows);
+    // Decision 0045: the two statements that narrow an option through
+    // `&&`, `||`, `!` and `else`.
+    let choices = base + 3 + PADS.len() + 2;
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
@@ -104,8 +103,8 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
         c if (base + 3..base + 3 + PADS.len()).contains(&c) => {
             PADS[c - base - 3].to_owned()
         }
-        c if narrows && c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
-        c if narrows && c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
+        c if c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
+        c if c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),
         1 => format!("acc += m.get({k}).unwrapOr({v});"),
         2 => format!("if (m.has({k})) {{ acc += {v}; }}"),

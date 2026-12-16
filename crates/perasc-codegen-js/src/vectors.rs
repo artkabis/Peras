@@ -268,7 +268,7 @@ impl Module<'_> {
     /// assignment of it; `false` for any other statement.
     pub(crate) fn vector_stmt(&mut self, stmt: &Stmt) -> bool {
         match &stmt.kind {
-            StmtKind::Local(local) if local.otherwise.is_none() => {
+            StmtKind::Local(local) => {
                 let Some(shape) = local.init.and_then(|init| self.vector_shape(init)) else {
                     return false;
                 };

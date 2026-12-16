@@ -30,6 +30,7 @@ import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import ts from "typescript";
 import { minify } from "vite";
+import { protoCompiler } from "./proto-compiler.mjs";
 
 const root = join(import.meta.dirname, "..");
 const dir = join(root, "bench", "lanterns");
@@ -51,9 +52,10 @@ function sh(command, args, options = {}) {
  * What perasc says of a file it refuses: its error codes, and its first error.
  * @param {string[]} args
  * @param {Record<string, string>} [env]
+ * @param {string} [compiler]
  */
-function refused(args, env = {}) {
-  const result = spawnSync(perasc, args, { encoding: "utf8", env: { ...process.env, ...env } });
+function refused(args, env = {}, compiler = perasc) {
+  const result = spawnSync(compiler, args, { encoding: "utf8", env: { ...process.env, ...env } });
   if (result.status === 0) throw new Error(`perasc ${args.join(" ")}: accepted, expected refused`);
   const codes = [...result.stderr.matchAll(/^error\[(E\d+)\]: (.*)$/gm)];
   return { codes: codes.map((m) => m[1] ?? ""), first: codes[0]?.[2] ?? "" };
@@ -215,9 +217,12 @@ const code = {
 if (withRust) code.rust = lines(readFileSync(join(dir, "rust", "src", "lib.rs"), "utf8"));
 // The first version as it met the compiler of decision 0029: decision 0030
 // made it build, so its errors are counted with that compiler's literals.
-const asWritten = refused(["check", join(dir, "as-written", "pond.peras")], {
-  PERAS_PROTO_NUM: "a",
-});
+const asWritten = refused(
+  ["check", join(dir, "as-written", "pond.peras")],
+  { PERAS_PROTO_NUM: "a" },
+  // perasc as it was with decision 0030's options not chosen (F328).
+  protoCompiler(),
+);
 const threads = refused([
   "build",
   join(dir, "threads.peras"),

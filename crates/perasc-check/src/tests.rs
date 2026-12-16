@@ -340,20 +340,19 @@ fn narrowing_through_conditions_is_sound() {
         let codes = codes_of(&wrap(refused));
         assert!(!codes.is_empty(), "accepted, and must not be: {refused}");
     }
-    let through = crate::narrows_through_conditions();
-    for (accepted, before) in [
-        ("if (x.isSome() && x > 3) { t += x; }", false),
-        ("if (x.isNone() || x > 3) { return 0; } t += x;", false),
-        ("if (c && x.isSome()) { t += x; }", false),
-        ("if (x.isSome()) { t += x; } else { t += 1; }", true),
-        ("if (x.isNone()) { t += 1; } else { t += x; }", false),
-        ("if (!x.isSome()) { return 0; } t += x;", false),
-        ("if (!(x.isSome() && c)) { return 0; } t += x;", false),
-        ("if (x.isNone() || c) { t += 1; } else { t += x; }", false),
-        ("while (x.isSome() && t < 5) { t += x; }", false),
+    for accepted in [
+        "if (x.isSome() && x > 3) { t += x; }",
+        "if (x.isNone() || x > 3) { return 0; } t += x;",
+        "if (c && x.isSome()) { t += x; }",
+        "if (x.isSome()) { t += x; } else { t += 1; }",
+        "if (x.isNone()) { t += 1; } else { t += x; }",
+        "if (!x.isSome()) { return 0; } t += x;",
+        "if (!(x.isSome() && c)) { return 0; } t += x;",
+        "if (x.isNone() || c) { t += 1; } else { t += x; }",
+        "while (x.isSome() && t < 5) { t += x; }",
     ] {
         let codes = codes_of(&wrap(accepted));
-        assert_eq!(codes.is_empty(), through || before, "{accepted}: {codes:?}");
+        assert_eq!(codes, [], "{accepted}");
     }
 }
 

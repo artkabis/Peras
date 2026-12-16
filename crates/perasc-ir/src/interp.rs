@@ -503,12 +503,8 @@ impl Machine<'_> {
             }
             // Under decision 0028's option 1b, a later argument
             // may read what an earlier one moves: the move is the call's.
-            ExprKind::Move(local) if perasc_check::proto("PERAS_PROTO_MOVE") == "b" => {
-                let value = slot(locals, *local).map_or(Value::Void, |v| *v);
-                self.block(value)?
-            }
             ExprKind::Move(local) => {
-                let value = slot(locals, *local).map_or(Value::Void, std::mem::take);
+                let value = slot(locals, *local).map_or(Value::Void, |v| *v);
                 self.block(value)?
             }
             ExprKind::Alloc(size) => match self.expr(size, locals)? {

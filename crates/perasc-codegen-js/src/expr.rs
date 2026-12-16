@@ -106,15 +106,6 @@ impl Module<'_> {
             self.unsupported(span, "vector");
             return "undefined".to_owned();
         }
-        // Decision 0030's option c, prototyped: an integer used as a float;
-        // a `BigInt` becomes a number.
-        if self.analysis.widened.contains_key(&id) {
-            let inner = self.expr_as_written(id);
-            return match self.analysis.types.get(&id) {
-                Some(Ty::Int(int)) if crate::is_big(*int) => format!("Number({inner})"),
-                _ => inner,
-            };
-        }
         // A shared value read to be held once more (decision 0033).
         if self.is_rc_place(id) {
             let js = self.expr_as_written(id);

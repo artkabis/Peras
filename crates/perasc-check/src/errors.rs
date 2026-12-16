@@ -368,24 +368,6 @@ pub fn rounded_division(span: Span, division: Span, method: &str, written: &str)
     )
 }
 
-/// `E0211`
-pub fn integer_for_float(span: Span, literal: &str, expected: &Ty) -> Diagnostic {
-    diagnostic(
-        codes::INTEGER_FOR_FLOAT,
-        Message::new("check-integer-for-float")
-            .text("expected", expected.clone().defaulted().to_string()),
-        vec![primary(
-            span,
-            Message::new("check-integer-for-float-label").text("literal", literal),
-        )],
-        Fix {
-            message: Message::new("check-integer-for-float-fix")
-                .text("literal", format!("{literal}.0")),
-            edits: vec![insert(span.end, ".0")],
-        },
-    )
-}
-
 /// `E0212`
 pub fn out_of_range(span: Span, literal: &str, ty: &Ty, min: &str, max: &str) -> Diagnostic {
     diagnostic(

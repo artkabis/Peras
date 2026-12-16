@@ -36,7 +36,6 @@ enum Refusal {
     Index,
     Reads,
     Calls,
-    Direct,
     Heap,
     Exits,
     Global,
@@ -50,7 +49,6 @@ impl Refusal {
             Self::Index => "index",
             Self::Reads => "reads",
             Self::Calls => "calls",
-            Self::Direct => "direct",
             Self::Heap => "heap",
             Self::Exits => "exits",
             Self::Global => "global",
@@ -312,7 +310,6 @@ fn check(
     mark: usize,
     parts: &[(LocalId, LocalId)],
 ) -> Result<Vec<FnId>, Refusal> {
-    let calls_allowed = perasc_check::proto_par() != "p0";
     let mut called = Vec::new();
     // `b * k + j` of a part taken at the counter: its own elements.
     let in_part = |index: &Expr| match &index.kind {
@@ -344,8 +341,7 @@ fn check(
             // A bounds check reads the length only.
             Stmt::Buf(BufStmt::CheckIndex | BufStmt::CheckOverflow, _) => {}
             Stmt::Buf(..) | Stmt::Release(_) => return Err(Refusal::Heap),
-            Stmt::CallMany { callee, .. } if calls_allowed => called.push(*callee),
-            Stmt::CallMany { .. } => return Err(Refusal::Direct),
+            Stmt::CallMany { callee, .. } => called.push(*callee),
             Stmt::CallManyIndirect { .. } => return Err(Refusal::Calls),
             // Each thread has its own module variables (decision 0023).
             Stmt::SetGlobal(..) => return Err(Refusal::Global),
@@ -363,11 +359,10 @@ fn check(
         return Err(Refusal::Index);
     }
     walk_exprs(body, &mut |e| match &e.kind {
-        ExprKind::Call(id, _) if calls_allowed => {
+        ExprKind::Call(id, _) => {
             called.push(*id);
             Ok(())
         }
-        ExprKind::Call(..) => Err(Refusal::Direct),
         ExprKind::CallIndirect(..) => Err(Refusal::Calls),
         ExprKind::Global(_) => Err(Refusal::Global),
         ExprKind::Buf(BufOp::Get(_), args) => {

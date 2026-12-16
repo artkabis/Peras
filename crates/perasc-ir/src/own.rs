@@ -345,15 +345,9 @@ fn expr(e: &Expr, state: &mut State) -> Result<(), String> {
 }
 
 /// The arguments of a call, left to right. Under decision 0028's option 1b,
-/// prototyped, a variable moved by one moves at the call, once every
-/// argument is evaluated: a later one may still read it, but not move it.
+/// a variable moved by one moves at the call, once every argument is
+/// evaluated: a later one may still read it, but not move it.
 fn arguments(args: &[Expr], state: &mut State) -> Result<(), String> {
-    if perasc_check::proto("PERAS_PROTO_MOVE") != "b" {
-        for arg in args {
-            expr(arg, state)?;
-        }
-        return Ok(());
-    }
     let mut moved = Vec::new();
     for arg in args {
         if let ExprKind::Move(local) = arg.kind {

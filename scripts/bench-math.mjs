@@ -28,6 +28,7 @@ import { cpus } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { gzipSync } from "node:zlib";
+import { protoCompiler } from "./proto-compiler.mjs";
 
 const check = process.argv.includes("--check");
 const roundsAt = process.argv.indexOf("--rounds");
@@ -35,7 +36,8 @@ const ROUNDS = check ? 1 : Number(roundsAt > 0 ? process.argv[roundsAt + 1] : 21
 const root = join(import.meta.dirname, "..");
 const bench = join(root, "bench", "math");
 const work = join(root, "target", "bench-math");
-const perasc = join(root, "target", "release", "perasc");
+// perasc as it was with the options measured and not chosen (F328).
+const perasc = protoCompiler();
 /** The pairs measured: an option of each question. */
 const OPTIONS = ["a0 b0", "a2 b3"];
 /** @param {string} pair */

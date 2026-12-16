@@ -28,9 +28,6 @@ impl Lowering<'_> {
         local: &AstLocal,
         out: &mut Vec<Stmt>,
     ) -> bool {
-        if perasc_check::proto_par() != "p2" {
-            return false;
-        }
         let Some(init) = local.init else {
             return false;
         };

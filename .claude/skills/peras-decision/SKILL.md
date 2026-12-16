@@ -15,7 +15,7 @@ The rules are in `CLAUDE.md` (options compared by measure, every decision an imp
 4. A protocol is registered, committed, before any prototype or measure: options (those not chosen included), the baseline a user has without it (M053), the criteria on the four axes, noise and bounds; and, for each option that touches the compiler, a budget of bytes for `perasc`, estimated by building a skeleton of it (M069), never by counting lines (M078). Each prototype commit is weighed against its budget (`node scripts/check-compiler-size.mjs`, and `size.mjs` at each release build); an option over its budget stops and is measured piece by piece (M013) before it goes on, and its excess is said in the decision.
 5. Link it from `README.md` and `README.fr.md`, its benchmark from both bench READMEs (`scripts/check-readme.mjs` fails otherwise).
 6. Before it lands: `node scripts/check-regression.mjs <the commit before it>` (an option as an argument, M039), and its result written in the decision.
-7. A growth accepted is an open finding (F231's rule); an option not chosen is removed from the compiler, its figures kept.
+7. A growth accepted is an open finding (F231's rule); an option not chosen is removed from the compiler the day the decision lands, its figures kept, with the code only it kept alive (F328: eleven options left in place cost 42,072 bytes, not the 9,296 their switches alone weighed). Its measure script builds it with perasc at the last commit that held it, as `scripts/proto-compiler.mjs` does; never keep a `PERAS_PROTO_*` for a script.
 8. Commit with the skill `peras-commit`.
 
 ## Traps already fallen into

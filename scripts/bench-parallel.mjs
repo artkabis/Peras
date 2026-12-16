@@ -27,12 +27,14 @@ import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import ts from "typescript";
 import { minify } from "vite";
+import { protoCompiler } from "./proto-compiler.mjs";
 
 const check = process.argv.includes("--check");
 const root = join(import.meta.dirname, "..");
 const dir = join(root, "bench", "parallel");
 const work = join(root, "target", "bench-parallel");
-const perasc = join(root, "target", "release", "perasc");
+// perasc as it was with the options measured and not chosen (F328).
+const perasc = protoCompiler();
 rmSync(work, { recursive: true, force: true });
 mkdirSync(join(work, "ts"), { recursive: true });
 

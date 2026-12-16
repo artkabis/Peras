@@ -60,25 +60,11 @@ impl Checker<'_> {
                 self.settle(id, expected);
                 true
             }
-            (Ty::FloatLit, Ty::Float(_)) => {
+            // A float literal, and an integer one (decision 0030, option b),
+            // takes the float type it is used as, as in Swift and Go.
+            (Ty::FloatLit, Ty::Float(_)) | (Ty::IntLit, Ty::Float(_) | Ty::FloatLit) => {
                 self.settle(id, expected);
                 true
-            }
-            // Decision 0030's options b and c, prototyped: a literal takes
-            // the float type it is used as, as in Swift and Go.
-            (Ty::IntLit, Ty::Float(_) | Ty::FloatLit) if crate::literals_take_their_type() => {
-                self.settle(id, expected);
-                true
-            }
-            // Option c: an integer variable becomes the float too.
-            (Ty::Int(_), Ty::Float(_)) if crate::proto("PERAS_PROTO_NUM") == "c" => {
-                self.widened.insert(id, expected.clone());
-                true
-            }
-            (Ty::IntLit, Ty::Float(_) | Ty::FloatLit) if self.literal(id).is_some() => {
-                let literal = self.slice(span).to_owned();
-                self.report(errors::integer_for_float(span, &literal, expected));
-                false
             }
             // A function that cannot be a value: generic, or with a parameter
             // `sink` or `inout` (decision 0025).
@@ -113,8 +99,7 @@ impl Checker<'_> {
             _ => {
                 // Decision 0034, option d1: an integer division where a
                 // float is expected is shown, and fixed there.
-                if crate::proto_div() == "d1"
-                    && matches!(actual, Ty::Int(_))
+                if matches!(actual, Ty::Int(_))
                     && matches!(expected, Ty::Float(_))
                     && let Some(division) = self.division_behind(id)
                     && let ExprKind::Binary { lhs, rhs, .. } = self.ast.expr(division).kind
@@ -455,9 +440,9 @@ impl Checker<'_> {
         let mut element: Option<Ty> = expected_element.clone();
         for (k, &item) in items.iter().enumerate() {
             match element.clone() {
-                // Decision 0030's options b and c, prototyped: integer
-                // literals before a float take its type, `[1, s, 0]`.
-                Some(Ty::IntLit) if crate::literals_take_their_type() => {
+                // Decision 0030, option b: integer literals before a float
+                // take its type, `[1, s, 0]`.
+                Some(Ty::IntLit) => {
                     let actual = self.infer(item, None);
                     if actual.is_float() {
                         let float = if actual == Ty::FloatLit {
@@ -652,20 +637,7 @@ impl Checker<'_> {
         if lt == rt {
             return Some(lt.clone());
         }
-        let f64_ty = Ty::Float(crate::ty::FloatTy::F64);
         match (lt, rt) {
-            // Decision 0030's option c, prototyped: an integer against a float
-            // literal becomes an `f64`, `cents * 1.2`.
-            (Ty::Int(_), Ty::FloatLit) if crate::proto("PERAS_PROTO_NUM") == "c" => {
-                self.widened.insert(lhs, f64_ty.clone());
-                self.settle(rhs, &f64_ty);
-                Some(f64_ty)
-            }
-            (Ty::FloatLit, Ty::Int(_)) if crate::proto("PERAS_PROTO_NUM") == "c" => {
-                self.widened.insert(rhs, f64_ty.clone());
-                self.settle(lhs, &f64_ty);
-                Some(f64_ty)
-            }
             (Ty::IntLit | Ty::FloatLit, Ty::Int(_) | Ty::Float(_) | Ty::FloatLit) => {
                 self.coerce(lhs, lt, rt).then(|| rt.clone())
             }
@@ -683,12 +655,9 @@ impl Checker<'_> {
                 self.coerce(narrow, narrow_ty, wide);
                 None
             }
-            (Ty::Int(_), Ty::Float(_)) => self
-                .coerce(lhs, lt, rt)
-                .then(|| rt.clone())
-                .filter(|_| crate::proto("PERAS_PROTO_NUM") == "c"),
-            (Ty::Float(_), Ty::Int(_)) if crate::proto("PERAS_PROTO_NUM") == "c" => {
-                self.coerce(rhs, rt, lt).then(|| lt.clone())
+            (Ty::Int(_), Ty::Float(_)) => {
+                self.coerce(lhs, lt, rt);
+                None
             }
             // A float on the left, or anything else: convert the right operand.
             _ => {
@@ -1053,10 +1022,7 @@ impl Checker<'_> {
             _ => None,
         };
         // A field narrowed, read whole by the methods of `Option`.
-        let reads_whole = matches!(
-            self.name(method),
-            "isSome" | "isNone" | "unwrapOr" | "unwrapOrElse" | "unwrap"
-        );
+        let reads_whole = matches!(self.name(method), "isSome" | "isNone" | "unwrapOr");
         if reads_whole && self.narrowed_field(base).is_some() {
             let fields = std::mem::take(&mut self.narrowed_fields);
             let ty = self.infer(base, None);
@@ -1064,12 +1030,9 @@ impl Checker<'_> {
             return ty;
         }
         let whole = index.and_then(|i| self.narrowed_now.get(&i).cloned().map(|t| (i, t)));
-        let Some((index, option)) = whole.filter(|_| {
-            matches!(
-                self.name(method),
-                "isSome" | "isNone" | "unwrapOr" | "unwrapOrElse" | "unwrap"
-            )
-        }) else {
+        let Some((index, option)) =
+            whole.filter(|_| matches!(self.name(method), "isSome" | "isNone" | "unwrapOr"))
+        else {
             return self.infer(base, None);
         };
         let narrowed = self.narrowed_now.remove(&index);
@@ -1119,18 +1082,6 @@ impl Checker<'_> {
         }
         if let Some(ty) = self.ordering_method(receiver, text, args, span) {
             return ty;
-        }
-        // Decision 0028's option 3c, prototyped: a fallback made by an arrow
-        // function given in place, run only when there is no value.
-        if let Ty::Option(inner) = receiver
-            && text == "unwrapOrElse"
-            && crate::proto("PERAS_PROTO_FALLBACK") == "c"
-        {
-            self.arity(span, text, 1, args.len(), None);
-            if let Some(&f) = args.first() {
-                self.arrow(f, &[], Some(inner));
-            }
-            return (**inner).clone();
         }
         // A `Numeric` parameter converts to any number, as numbers do.
         let as_number = if self.satisfies_param(receiver, Bound::Numeric) {
@@ -1339,7 +1290,7 @@ impl Checker<'_> {
         }
         let _ = span;
         let constant = matches!(self.name(name.symbol), "PI" | "E");
-        (constant && crate::proto_math() == "a2").then_some(Ty::Float(crate::ty::FloatTy::F64))
+        constant.then_some(Ty::Float(crate::ty::FloatTy::F64))
     }
 
     /// `Math.f(x, …)`, as JavaScript writes it: the method `f` of `x`
@@ -1350,8 +1301,7 @@ impl Checker<'_> {
         base: ExprId,
         name: &perasc_syntax::ast::Ident,
     ) -> Option<Ty> {
-        let option = crate::proto_math();
-        if option == "a0" || !self.is_math(base) {
+        if !self.is_math(base) {
             return None;
         }
         let (&first, rest) = at.args.split_first()?;
@@ -1387,37 +1337,31 @@ impl Checker<'_> {
             return None;
         }
         let span = self.ast.expr(call).span;
-        let option = crate::proto_whole();
-        match option.as_str() {
-            "b3" if let Some(division) = self.int_division(base) => {
-                let ExprKind::Binary { lhs, rhs, .. } = self.ast.expr(division).kind else {
-                    return Some(me);
-                };
-                let wrap = |c: &Self, id: ExprId| {
-                    let e = c.ast.expr(id);
-                    let text = c.slice(e.span);
-                    if matches!(e.kind, ExprKind::Binary { .. } | ExprKind::Unary { .. }) {
-                        format!("({text})")
-                    } else {
-                        text.to_owned()
-                    }
-                };
-                let written = format!(
-                    "({}.toF64() / {}.toF64()).{method}()",
-                    wrap(self, lhs),
-                    wrap(self, rhs)
-                );
-                let division = self.ast.expr(division).span;
-                self.report(errors::rounded_division(span, division, &method, &written));
-                Some(Ty::Float(crate::ty::FloatTy::F64))
+        let Some(division) = self.int_division(base) else {
+            let written = self.slice(self.ast.expr(base).span).to_owned();
+            self.report(errors::whole_call(span, &method, &written));
+            return Some(me);
+        };
+        let ExprKind::Binary { lhs, rhs, .. } = self.ast.expr(division).kind else {
+            return Some(me);
+        };
+        let wrap = |c: &Self, id: ExprId| {
+            let e = c.ast.expr(id);
+            let text = c.slice(e.span);
+            if matches!(e.kind, ExprKind::Binary { .. } | ExprKind::Unary { .. }) {
+                format!("({text})")
+            } else {
+                text.to_owned()
             }
-            "b3" => {
-                let written = self.slice(self.ast.expr(base).span).to_owned();
-                self.report(errors::whole_call(span, &method, &written));
-                Some(me)
-            }
-            _ => None,
-        }
+        };
+        let written = format!(
+            "({}.toF64() / {}.toF64()).{method}()",
+            wrap(self, lhs),
+            wrap(self, rhs)
+        );
+        let division = self.ast.expr(division).span;
+        self.report(errors::rounded_division(span, division, &method, &written));
+        Some(Ty::Float(crate::ty::FloatTy::F64))
     }
 
     /// A call on a name of the language, not of the program: `Math.f(x)`,
