@@ -64,7 +64,8 @@ if (growth > SLACK) {
   console.error(
     [
       `compiler size: ${String(bytes)} bytes, ${String(growth)} more than at ${recorded.commit} (${recorded.finding}).`,
-      "Measure where it comes from, by removing one thing at a time (finding M013), and reduce it;",
+      "See where it goes by node scripts/compiler-symbols.mjs <a build before> target/release/perasc (F363),",
+      "confirm by removing one thing at a time (finding M013), and reduce it;",
       "a growth kept is entered as an open finding with what to measure to come back to it (F231's rule),",
       "then recorded: node scripts/check-compiler-size.mjs --record <that finding>.",
     ].join("\n"),

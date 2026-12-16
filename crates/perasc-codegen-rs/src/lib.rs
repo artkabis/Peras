@@ -63,11 +63,7 @@ pub fn source(module: &Module) -> String {
             constant(global.init, global.ty)
         );
     }
-    if module
-        .functions
-        .iter()
-        .any(|f| format!("{f:?}").contains("V128"))
-    {
+    if module.uses_vectors() {
         out.push_str(VECTORS);
     }
     for function in &module.functions {
