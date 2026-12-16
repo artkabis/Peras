@@ -1,0 +1,62 @@
+# 0079 : `>>>`, le décalage non signé
+
+[English version](../../en/decisions/0079-unsigned-shift.md)
+
+_Statut : protocole enregistré le 2026-12-16, avant tout prototype ou mesure, comme le veut la règle du projet. Demandé par le propriétaire le 2026-12-16 (« Il nous manque >>> en peras et nous sommes obligé de créer une méthode custom c'est dommage »), idée I054, placée avant la v1b de la décision 0078 à la demande du propriétaire. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+
+## Contexte
+
+- **TypeScript écrit `a >>> b`** pour décaler les bits d’un nombre comme un entier non signé de 32 bits : les fonctions de hachage et les générateurs aléatoires (`Math.imul` et `>>>` ensemble), et `x >>> 0` pour lire un nombre comme non signé. Le TypeScript du dépôt lui-même le fait : le mulberry32 du jeu (`((t ^ (t >>> 14)) >>> 0) / 4294967296`), le lowbias32 de Mnémosyne (`examples/mnemosyne/src/conversation.ts`), les graines du jeu (`seed[0] >>> 8`).
+- **Peras le refuse** : `>>>` est lu comme `>>` puis `>`, et l’erreur est E0100, « attendu une valeur, trouvé `>` », qui ne dit pas que l’opérateur manque.
+- **Peras décale déjà sans le signe**, sur les entiers non signés : `>>` sur un `u32` est le `i32.shr_u` de WebAssembly (`crates/perasc-ir/src/lower/ints.rs`) et le `>>>` de JavaScript dans un module géré. Ce que fait aujourd’hui quelqu’un qui vient de TypeScript, c’est convertir, `(h.toU32() >> 16)`, ou masquer, `(a >> b) & ((1 << (32 - b)) - 1)`, comme le hachage de la caverne, ou écrire sa propre fonction, comme le propriétaire a dû le faire.
+- **Ce que donne le `>>>` de TypeScript ne tient pas dans un `i32`** : `-1 >>> 0` vaut 4294967295. Le type du résultat est la vraie question de la décision.
+
+## Ce qu’on a sans elle (constat M053)
+
+Les conversions et les masques ci-dessus, écrits à la main dans chaque programme porté depuis TypeScript.
+
+## Les options
+
+- **u0, aujourd’hui.** Pas de `>>>` ; `>>` sur les entiers non signés, conversions et masques. La base.
+- **u1, le sens de TypeScript.** `a >>> b` sur un `i32` ou un `u32` donne un `u32` : les bits décalés avec des zéros, la valeur lue comme non signée, comme TypeScript donne un nombre de 0 à 2³² − 1 ; sur un `i64` ou un `u64`, un `u64`. Sur les entiers plus étroits, refusé avec un message qui nomme la conversion à écrire. `x >>> 0` est alors la lecture non signée de `x`, comme en TypeScript.
+- **u2, les bits gardés dans le type.** `a >>> b` donne le type de `a`, ses bits décalés avec des zéros, comme l’écrivent Java et C# : `-1 >>> 0` vaut `-1` sur un `i32`, `0xffffffff` lu comme signé ; sur les types non signés, la même chose que `>>`.
+
+Dans toutes les options sauf u0, `>>>` est lu comme un seul opérateur, de la précédence de `>>`, et un opérande qu’il ne peut pas prendre reçoit un message qui nomme l’opérateur ; il n’y a pas de `>>>=`, puisque Peras n’a pas de `>>=`.
+
+## L’estimation, avant tout prototype
+
+La table des opérateurs du parseur (trois `>` adjacents), le typage de l’opérateur par le vérificateur, l’abaissement vers `BinOp::ShrU` (déjà dans l’IR, l’interpréteur et les deux backends), le `>>>` du backend géré, le formateur et la documentation : une session pour les deux prototypes ensemble, dit maintenant et corrigé par l’IR du premier prototype (constat M064).
+
+## Les planchers
+
+Aucun : chaque option se compile vers l’instruction que donnent déjà les conversions de u0 (`i32.shr_u`, le `>>>` de JavaScript) ; le critère de vitesse vérifie qu’elle le fait.
+
+## Les programmes
+
+- **W1, mulberry32**, le générateur aléatoire du jeu, tel que `examples/game/index.html` l’écrit en TypeScript.
+- **W2, lowbias32**, le hachage de Mnémosyne, tel que `examples/mnemosyne/src/conversation.ts` l’écrit.
+- **W3, les bits hauts d’une graine**, le `((seed >>> 8) / 16777216) * 2 - 1` du jeu.
+
+Chacun porté en Peras sous u0, u1 et u2, possédé et géré, aussi près du TypeScript que chaque option le permet.
+
+## Ce qui est mesuré, enregistré maintenant
+
+- **Juste** : chaque portage donne le résultat de TypeScript pour 10⁵ entrées, dont chaque motif de 32 bits des bits hauts et bas de l’entrée (0, −1, 2³¹ − 1, −2³¹).
+- **Facilité** : par portage, les lignes et les lexèmes changés par rapport au TypeScript, les notions qu’une personne venant de TypeScript doit apprendre, et les erreurs rencontrées en l’écrivant.
+- **Vitesse** : W1 et W2, 10⁶ appels par tour, u1 et u2 face à u0 dans un seul processus, 21 tours en trois séries, l’ordre alterné, u0 construit deux fois pour l’A/A ; la médiane des rapports et son intervalle à 95 % (`scripts/stats.mjs`).
+- **Octets et compilateur** : la taille de chaque module ; `check-regression`.
+
+## Les critères, enregistrés maintenant
+
+1. **K1, juste (bloquant).** Chaque portage donne les résultats de TypeScript, en mode possédé sur les deux allocateurs et en mode géré.
+2. **K2, plus près de TypeScript.** Les portages de W1 à W3 changent moins de lexèmes du TypeScript que ceux de u0.
+3. **K3, pas plus lent.** W1 et W2 au plus 1,02 du temps de u0, borne haute.
+4. **K4, aucune régression.** `check-regression` : chaque module qui n’écrit pas `>>>` identique ; le compilateur pas plus lent (rapport médian au plus 1,05) ; sa croissance rapportée, un constat ouvert si elle est acceptée.
+5. **K5, un message qui le nomme.** Un `>>>` sur un opérande qu’il ne peut pas prendre, et un `>>>=`, donnent un message qui nomme l’opérateur, jamais le « attendu une valeur » d’E0100.
+
+L’option choisie remplit K1 à K5 avec le moins de lexèmes changés (K2) ; u1 en cas d’égalité, le sens de TypeScript. Si ni u1 ni u2 ne les remplit, rien n’atterrit, et le message de K5 atterrit seul.
+
+## Ce que cela ne peut pas montrer, dit maintenant
+
+- Trois programmes, tous des hachages et des générateurs : les usages de `>>>` qu’un code a au-delà ne sont pas mesurés.
+- Le `.d.ts` d’une fonction qui donne un `u32` dit `number`, comme aujourd’hui.
