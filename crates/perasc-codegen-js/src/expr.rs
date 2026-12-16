@@ -142,7 +142,14 @@ impl Module<'_> {
             ExprKind::String(text) => string_literal(text),
             ExprKind::Bool(value) => value.to_string(),
             ExprKind::Array(items) | ExprKind::Tuple(items) => {
-                format!("[{}]", self.exprs(items).join(", "))
+                // Decision 0077: each element is taken.
+                let values = self.exprs(items);
+                let values: Vec<String> = items
+                    .iter()
+                    .zip(values)
+                    .map(|(&i, v)| self.take_value(i, v))
+                    .collect();
+                format!("[{}]", values.join(", "))
             }
             ExprKind::Lambda { params, body, .. } => self.lambda(params, body),
             ExprKind::Name(_) => self.name(id),
@@ -269,7 +276,7 @@ impl Module<'_> {
             }
         };
         let outer = std::mem::replace(&mut self.current.in_lambda, true);
-        let (value, lines) = self.apart(|m| m.expr(body));
+        let (value, lines) = self.apart(|m| m.taken(body));
         self.current.in_lambda = outer;
         let params = format!("({})", names.join(", "));
         if lines.is_empty() {
@@ -580,10 +587,22 @@ impl Module<'_> {
                 Some((_, NameKind::Struct(_))) => {
                     let ty = self.ty(id);
                     let values = self.exprs(args);
+                    // Decision 0077: each field's value is taken.
+                    let values: Vec<String> = args
+                        .iter()
+                        .zip(values)
+                        .map(|(&a, v)| self.take_value(a, v))
+                        .collect();
                     self.construct(&ty, &values)
                 }
                 Some((_, NameKind::Some)) => {
                     let values = self.exprs(args);
+                    // Decision 0077: what `Some` holds is taken.
+                    let values: Vec<String> = args
+                        .iter()
+                        .zip(values)
+                        .map(|(&a, v)| self.take_value(a, v))
+                        .collect();
                     values
                         .into_iter()
                         .next()

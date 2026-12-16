@@ -54,7 +54,7 @@ impl Module<'_> {
             // `Ok`, or the block, which leaves.
             StmtKind::Local(local) if local.otherwise.is_some() => self.local_else(local),
             StmtKind::Local(local) => {
-                let value = local.init.map(|init| self.expr(init));
+                let value = local.init.map(|init| self.taken(init));
                 let name = self.declare(local.name.span, self.ast.name(local.name.symbol));
                 let keyword = if local.mutable { "let" } else { "const" };
                 match value {
@@ -64,7 +64,7 @@ impl Module<'_> {
             }
             StmtKind::Return(value) => match value {
                 Some(value) => {
-                    let value = self.expr(*value);
+                    let value = self.taken(*value);
                     self.line(format!("return {value};"));
                 }
                 None => self.line("return;"),
@@ -342,7 +342,11 @@ impl Module<'_> {
     fn assignment(&mut self, target: ExprId, op: AssignOp, value: ExprId) -> String {
         let ty = self.ty(target);
         let place = self.place(target);
-        let value = self.expr(value);
+        let value = if matches!(op, AssignOp::Assign) {
+            self.taken(value)
+        } else {
+            self.expr(value)
+        };
         let op = match op {
             AssignOp::Assign => return self.write(&place, &value),
             AssignOp::Add => BinaryOp::Add,
