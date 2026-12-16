@@ -29,6 +29,9 @@ if [ -z "$changed" ]; then
   exit 3
 fi
 cargo build -q --release -p perasc
+# The compiler's size, against the one recorded (finding M078): a growth
+# over 4 KiB fails until an open finding holds it.
+node scripts/check-compiler-size.mjs
 if echo "$changed" | grep -q '\.md$'; then cargo test -q -p perasc-ir --test docs; fi
 pnpm run docs
 pnpm run check
