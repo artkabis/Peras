@@ -24,6 +24,9 @@
 // Usage: node scripts/bench-share.mjs [--check] [--floors] [--options s0,s1,s2,s3]
 //        [--rounds N] [--runs N]
 //        --check: small sizes, one round, one run, nothing written.
+// The decision landed s2 at the next commit after `27e623b`, and the compiler
+// no longer reads PERAS_PROTO_SHARE: every option now builds s2's module. To
+// measure the options again, run this script at `27e623b`.
 // Writes bench/share/results.json (every round's raw time) and RESULTS.md, or
 // floors.json and FLOORS.md with --floors, unless --check.
 import { spawnSync } from "node:child_process";

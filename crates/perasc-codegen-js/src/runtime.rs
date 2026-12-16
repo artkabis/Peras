@@ -5,23 +5,6 @@ use std::collections::BTreeSet;
 
 /// Each helper: its name, the helpers it calls, and its source.
 const HELPERS: &[(&str, &[&str], &str)] = &[
-    // Decision 0077, s3 (prototype): structures marked shared where taken,
-    // copied one level when a write reaches one marked, its parts marked.
-    (
-        "$cowMark",
-        &[],
-        "const $cowShared = new WeakSet(); const $cowMark = (v) => { if (typeof v === \"object\" && v !== null) $cowShared.add(v); return v; };",
-    ),
-    (
-        "$cowMarks",
-        &["$cowMark"],
-        "const $cowMarks = (a) => { for (const e of a) $cowMark(e); return a; };",
-    ),
-    (
-        "$cowOwn",
-        &["$cowMark"],
-        "const $cowOwn = (v) => { if (!$cowShared.has(v)) return v; let c; if (Array.isArray(v)) { c = v.slice(); for (const e of c) $cowMark(e); } else if (v instanceof Map) { c = new Map(v); for (const e of c.values()) $cowMark(e); } else if (v instanceof Set) { c = new Set(v); for (const e of c) $cowMark(e); } else { c = { ...v }; for (const k in c) $cowMark(c[k]); } return c; };",
-    ),
     // An index out of bounds throws the `RangeError` of owned modules,
     // its text given by the build (`BOUNDS`); a division traps as theirs do.
     (

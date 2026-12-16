@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0077-structures-shared-or-copied.md](../../en/decisions/0077-structures-shared-or-copied.md)._
 
-_Statut : protocole enregistré le 2026-12-16, avant tout plancher, prototype ou mesure, comme le veut la règle du projet ; les planchers mesurés le même jour à `ecfbee7` : ceux de s2 et de s3 passent (0,184 et 0,180 du temps de s0 sur l’A1), celui de s1 échoue comme prévu ; les trois options sont construites. Demandé par le propriétaire le 2026-12-16 (« A1 il semble qu'il coûte cher »), après que les applications de la décision 0046 ont été mesurées à nouveau à `9bb5040` : A1, les notes, 5,91 fois le temps de TypeScript, le plus gros coût des quatre. Elle répond à ce que le constat F125 laisse ouvert, les copies de l’A1, et au constat F357, trouvé en les lisant : un module géré partage une structure là où une valeur ne le devrait pas. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : protocole enregistré le 2026-12-16, avant tout plancher, prototype ou mesure, comme le veut la règle du projet ; les planchers mesurés le même jour à `ecfbee7` : ceux de s2 et de s3 passent (0,184 et 0,180 du temps de s0 sur l’A1), celui de s1 échoue comme prévu ; les trois options construites et mesurées à `27e623b` ; **s2 choisie et atterrie** : A1 de 5,93 à 1,08 fois le temps de TypeScript (0,184 de celui de s0), F357 corrigé, chaque critère rempli. Demandé par le propriétaire le 2026-12-16 (« A1 il semble qu'il coûte cher »), après que les applications de la décision 0046 ont été mesurées à nouveau à `9bb5040` : A1, les notes, 5,91 fois le temps de TypeScript, le plus gros coût des quatre. Elle répond à ce que le constat F125 laisse ouvert, les copies de l’A1, et au constat F357, trouvé en les lisant : un module géré partage une structure là où une valeur ne le devrait pas. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -85,3 +85,38 @@ L’option choisie remplit K1 à K6 avec le moindre temps sur W1 ; s2 avant s3 �
 - **Les planchers de s2 et de s3 passent K2** avec de la marge : au plus 0,196 du temps de s0 aux bornes (1,065 sur 5,435), là où K2 demande 0,50 et une borne haute sous 0,55. Les deux sont construites.
 - **Le plancher de s1 échoue à K2**, comme enregistré : il paie la copie d’aujourd’hui et une de plus. Elle est construite dans tous les cas, base de K3 et repli de F357.
 - **Un écart, dit avant que toute option ne soit chronométrée : la sonde de K4 ne lit rien.** Le tas retenu après `run`, après un ramassage forcé, est sorti entre −96 656 et +2 584 octets : `run` rend une chaîne, et ce qu’il garde est dans le bruit du ramasse-miettes lui-même, plus grand que la borne de K4, une page de 64 Kio. K4 est lu sur les options avec la même sonde et dit indéterminé, sauf si une option retient plus que ce bruit ; il ne départage rien ici (constat M001).
+
+### Les options, mesurées (2026-12-16)
+
+À `27e623b`, `node scripts/bench-share.mjs`, 21 tours en trois séries, dans Node 24 sur le Xeon de la session, chaque version Peras construite pour la production ; les tours dans `bench/share/results.json`, les tableaux dans `bench/share/RESULTS.md`. Chaque version a donné le résultat de TypeScript, deux fois, avant d’être chronométrée. Rapports à TypeScript, la médiane et son intervalle à 95 % sur tous les tours ; entre options, le rapport pris tour par tour.
+
+| W1, A1, 2 000 notes | Rapport à TypeScript  | Rapport à s0          |
+| ------------------- | --------------------- | --------------------- |
+| A/A                 | 1,032 (1,018 à 1,052) |                       |
+| s0                  | 5,926 (5,751 à 6,063) | 1                     |
+| s1                  | 5,818 (5,662 à 6,056) |                       |
+| s2                  | 1,077 (1,053 à 1,129) | 0,184 (0,175 à 0,193) |
+| s3                  | 2,876 (2,696 à 3,089) | 0,485 (0,448 à 0,542) |
+
+| W2, notes changées dans une copie | Rapport à TypeScript  | Rapport à s1          |
+| --------------------------------- | --------------------- | --------------------- |
+| A/A                               | 0,980 (0,942 à 1,002) |                       |
+| s0                                | 5,334 (4,561 à 5,731) |                       |
+| s1                                | 5,207 (4,377 à 5,586) | 1                     |
+| s2                                | 5,256 (4,484 à 5,612) | 0,985 (0,945 à 1,017) |
+| s3                                | 2,397 (1,999 à 2,618) | 0,464 (0,416 à 0,485) |
+
+La première série de W2 est plus lente pour TypeScript que les deux autres (l’A/A à 0,548, puis 0,998 et 1,031), donc chaque rapport à TypeScript de cette série est plus bas ; les rapports entre options, pris tour par tour, n’en dépendent pas, et ce sont eux que les critères lisent.
+
+- **K1, juste.** W3 (`bench/share/probe.apeiron`, les cas de F357, puis une écriture par `&`, une méthode `inout self`, une copie et l’original après qu’une partie en a été prise) donne les résultats du mode possédé sous s1, s2 et s3, `1 5 6 7 8 a 1 b 2 / 3 1 2 102 7 12 4 5 2 1 5` ; s0 donne `8 8 8 8 8 b 2 b 2 / 3 3 112 112 7 112 4 5 2 1 5`. Tous les tests des deux modes passent avec s2.
+- **K2, plus rapide sur W1.** s2 à 0,184 du temps de s0, borne haute 0,193 ; s3 à 0,485, borne haute 0,542, sous 0,55 de peu ; s1 échoue, comme son plancher le disait.
+- **K3, pas plus lent là où un type est changé.** s2 à 0,985 du temps de s1 sur W2, borne haute 1,017, dans 1,02 ; s3 à 0,464. Face à s0, s2 est à 0,981 (0,940 à 1,010) : la correction de F357 ne coûte rien de mesurable à W2.
+- **K4, mémoire.** Indéterminé, comme dit avant que les options soient chronométrées : le tas retenu se lit entre −21 504 et +4 816 octets, le bruit du ramasse-miettes ; aucune option ne retient davantage.
+- **K5, octets et compilateur.** `node scripts/check-regression.mjs 9bb5040 PERAS_PROTO_SHARE=s2` : 430 modules comparés, `notes.js` d’A1 plus petit (19 752 à 19 649 octets), deux plus grands, deux programmes qui prennent une structure changée, `notes2.js` de W2 (+325, ses copies) et `probe.js` de W3 (+229, la correction de F357) ; tous les autres identiques ; le temps du compilateur 1,002 (0,868 à 1,161). s3 échoue K5 tel que construit : ses fonctions d’exécution allaient dans chaque module géré (+582 octets chacun) ; construit pour ne les porter que là où elles servent, il perdrait encore sur W1. Le compilateur avec les trois options, +20 040 octets ; avec s2 seul, tel qu’atterri, `node scripts/check-regression.mjs 9bb5040` : les trois mêmes modules, tous les autres identiques, le temps du compilateur 0,979 (0,930 à 1,178), sa taille +12 648 octets, constat ouvert F358.
+- **K6, facilité.** Aucun programme ne change ; aucune nouvelle erreur ; les deux options sont invisibles à qui écrit.
+
+### Verdict
+
+**s2 atterrit.** Il remplit K1 à K6 avec le plus petit temps sur W1 : A1, les notes, de 5,93 à 1,08 fois le temps de TypeScript, là où le plancher promettait 1,03. s1 était le repli de F357 et n’est pas nécessaire ; s3 est plus lent sur W1 (2,7 fois le temps de s2 : une copie du tableau et une marque de chaque note à chaque `add`, là où s2 fait un `slice()`), et plus rapide sur W2 (0,467 de celui de s2) : là où un type est changé, ne copier qu’à l’écriture bat copier à chaque prise. Ce gain est l’idée I056, une étape suivante : la copie à l’écriture de s3 pour les types que s2 copie, mesurée sur son propre protocole. s1 et s3 sont retirés du compilateur, leurs chiffres ici et leur code à `27e623b` ; `PERAS_PROTO_SHARE` n’est plus lu.
+
+Ce qui atterrit (`crates/perasc-codegen-js/src/share.rs`) : l’analyse des types de structure que chaque instruction d’un module change en place, et les copies là où une valeur d’un tel type est prise d’un endroit ; `copy()` d’un type jamais changé le partage, d’un tableau de ce type est un `slice()`. Deux tests qui échouaient avant : `a_structure_taken_from_an_array_is_its_own` (F357) et `a_structure_never_changed_is_shared`. Un module géré n’en importe aucun autre aujourd’hui (décision 0059) : le jour où il le fera, un type changé dans un module qui importe devra compter dans celui qui le partage, et cette analyse devra couvrir les deux.

@@ -1,47 +1,28 @@
-//! Decision 0077, prototyped: where a managed module copies a structure.
+//! Decision 0077: where a managed module copies a structure, so that a
+//! structure behaves as a value, as in an owned module (finding F357).
 //!
-//! `PERAS_PROTO_SHARE` picks the option, for `scripts/bench-share.mjs` only:
-//! `s0` the module as it was, a structure shared wherever it is read
-//! (finding F357); `s1` a structure copied wherever it is taken, read from a
-//! place into a new one; `s2` the same copies for the structure types some
-//! statement of the module changes in place, and the others shared, `copy()`
-//! of an array of them a `slice()`; `s3` a structure marked shared where
-//! it is taken, and copied, one level, when a write reaches it marked
-//! (`$cowOwn`), its parts then marked in turn.
+//! An analysis over the module marks each structure type some statement
+//! changes in place: a field assigned or stepped, a place given `&`, a
+//! changing method called on a place reached through one. A value of a
+//! marked type, or of one holding it, is copied where it is taken from a
+//! place another name still reaches (a variable bound to an element or a
+//! field, what `push`, a literal, a constructor or `Some` keeps, what
+//! `filter`, `slice`, `concat` and `find` give back, a return, an
+//! assignment). A type no statement marks cannot be told apart from its
+//! copy: it is shared, and `copy()` of an array of it is a `slice()`.
+//!
+//! The analysis covers one module: a managed module imports no other today
+//! (decision 0059); the day one does, a type changed in an importer must be
+//! counted in the module that shares it.
 
 use std::collections::HashSet;
-use std::sync::OnceLock;
 
 use perasc_check::ty::Ty;
 use perasc_syntax::ast::{
-    ArmBody, Block, Convention, ExprId, ExprKind, ItemKind, LambdaBody, Stmt, StmtKind, UnaryOp,
+    ArmBody, Block, ExprId, ExprKind, ItemKind, LambdaBody, Stmt, StmtKind, UnaryOp,
 };
 
 use crate::Module;
-
-/// The option measured.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Share {
-    /// The module as it was.
-    S0,
-    /// Copied where taken.
-    S1,
-    /// The types never changed in place shared, the others copied where taken.
-    S2,
-    /// Marked where taken, copied on write.
-    S3,
-}
-
-/// The option `PERAS_PROTO_SHARE` names, `s0` when it names none.
-pub(crate) fn share() -> Share {
-    static S: OnceLock<Share> = OnceLock::new();
-    *S.get_or_init(|| match std::env::var("PERAS_PROTO_SHARE").as_deref() {
-        Ok("s1") => Share::S1,
-        Ok("s2") => Share::S2,
-        Ok("s3") => Share::S3,
-        _ => Share::S0,
-    })
-}
 
 /// The methods that change their receiver in place.
 const CHANGING: &[&str] = &[
@@ -199,41 +180,33 @@ impl Module<'_> {
         }
     }
 
-    /// Whether a value of this type, taken, must be copied under the option:
-    /// it holds a structure (s1), or a structure changed in place (s2).
+    /// Whether a value of this type, taken, must be copied: it holds a
+    /// structure some statement changes in place.
     pub(crate) fn copies(&self, ty: &Ty) -> bool {
-        match share() {
-            Share::S0 => false,
-            Share::S1 | Share::S3 => self.holds(ty, false, 0),
-            Share::S2 => self.holds(ty, true, 0),
-        }
+        self.holds(ty, 0)
     }
 
-    fn holds(&self, ty: &Ty, changed_only: bool, depth: usize) -> bool {
+    fn holds(&self, ty: &Ty, depth: usize) -> bool {
         if depth > 8 {
             return true;
         }
         match ty {
-            Ty::Array(t) | Ty::Option(t) | Ty::Set(t) => self.holds(t, changed_only, depth + 1),
-            Ty::Map(k, v) => {
-                self.holds(k, changed_only, depth + 1) || self.holds(v, changed_only, depth + 1)
-            }
+            Ty::Array(t) | Ty::Option(t) | Ty::Set(t) => self.holds(t, depth + 1),
+            Ty::Map(k, v) => self.holds(k, depth + 1) || self.holds(v, depth + 1),
             Ty::Struct(id, _) => {
-                (!changed_only || self.changed_structs().contains(&id.0))
+                self.changed_structs().contains(&id.0)
                     || self.analysis.structs.get(id.0).is_some_and(|(_, fields)| {
-                        fields
-                            .iter()
-                            .any(|(_, t)| self.holds(t, changed_only, depth + 1))
+                        fields.iter().any(|(_, t)| self.holds(t, depth + 1))
                     })
             }
             _ => false,
         }
     }
 
-    /// Under s2, a structure no statement changes, nor any it holds: shared
-    /// by `copy()` as by a read.
+    /// A structure no statement changes, nor any it holds: shared by
+    /// `copy()` as by a read.
     pub(crate) fn shares(&self, ty: &Ty) -> bool {
-        share() == Share::S2 && matches!(ty, Ty::Struct(..)) && !self.holds(ty, true, 0)
+        matches!(ty, Ty::Struct(..)) && !self.holds(ty, 0)
     }
 
     /// Whether `e` reads a structure from a place another name still reaches:
@@ -262,16 +235,14 @@ impl Module<'_> {
         }
     }
 
-    /// `e` given a new home: copied under the option when it reads a
-    /// structure from a place another name still reaches.
+    /// `e` given a new home: copied when it reads a structure that can be
+    /// changed from a place another name still reaches.
     pub(crate) fn take_value(&self, e: ExprId, value: String) -> String {
-        if share() == Share::S0 || !self.reads_place(e) {
+        if !self.reads_place(e) {
             return value;
         }
         let ty = self.ty(e);
-        if share() == Share::S3 && self.copies(&ty) {
-            format!("$cowMark({value})")
-        } else if self.copies(&ty) {
+        if self.copies(&ty) {
             self.copy_of(&ty, &value, 0)
         } else {
             value
@@ -285,18 +256,15 @@ impl Module<'_> {
     }
 
     /// The elements of an array a method gives back, shared with its
-    /// receiver's, copied under the option.
+    /// receiver's, copied when they can be changed.
     pub(crate) fn taken_elements(&self, element: &Ty, array: String) -> String {
-        if share() == Share::S0 || !self.copies(element) {
+        if !self.copies(element) {
             return array;
-        }
-        if share() == Share::S3 {
-            return format!("$cowMarks({array})");
         }
         format!("{array}.map(($e) => {})", self.copy_of(element, "$e", 1))
     }
 
-    /// Decision 0077: what `push` keeps is taken.
+    /// What `push` keeps is taken.
     pub(crate) fn pushed(
         &self,
         receiver: &Ty,
@@ -312,93 +280,5 @@ impl Module<'_> {
             .enumerate()
             .map(|(i, v)| if i > 0 { self.take_value(all[i], v) } else { v })
             .collect()
-    }
-
-    /// Under s3, before a write that reaches the place `e` names: each
-    /// structure on the way to it, and it, its holder's own.
-    pub(crate) fn cow_own(&mut self, e: ExprId) {
-        if share() != Share::S3 {
-            return;
-        }
-        match &self.ast.expr(e).kind {
-            ExprKind::Paren(inner) => {
-                let inner = *inner;
-                self.cow_own(inner);
-                return;
-            }
-            ExprKind::Field { base, .. } => {
-                let base = *base;
-                if matches!(self.ty(base), Ty::Rc(_)) {
-                    return;
-                }
-                self.cow_own(base);
-            }
-            ExprKind::Index { base, .. } => {
-                let base = *base;
-                if !matches!(self.ty(base), Ty::Array(_)) {
-                    return;
-                }
-                self.cow_own(base);
-            }
-            ExprKind::Name(_) => {
-                // An `inout` parameter is its caller's place, made its own
-                // before the call: never bound again here.
-                if let Some((binding, _)) = self.bound(e)
-                    && self.inout_binding(binding)
-                {
-                    return;
-                }
-            }
-            _ => return,
-        }
-        if !matches!(
-            self.ty(e),
-            Ty::Struct(..) | Ty::Array(_) | Ty::Map(..) | Ty::Set(_)
-        ) {
-            return;
-        }
-        let place = self.place(e);
-        let current = self.read(&place);
-        let write = self.write(&place, &format!("$cowOwn({current})"));
-        self.line(format!("{write};"));
-    }
-
-    /// Whether a binding is an `inout` parameter, `self` included.
-    fn inout_binding(&self, binding: usize) -> bool {
-        let Some(span) = self.analysis.bindings.get(binding).and_then(|b| b.span) else {
-            return false;
-        };
-        self.ast.functions().iter().any(|f| {
-            f.params.iter().any(|p| {
-                p.convention == Convention::Inout
-                    && p.name.span.start == span.start
-                    && p.name.span.end == span.end
-            })
-        })
-    }
-
-    /// Under s3, before a call that changes its receiver in place.
-    pub(crate) fn cow_receiver(&mut self, base: ExprId, name: &str) {
-        if share() == Share::S3 && CHANGING.contains(&name) {
-            self.cow_own(base);
-        }
-    }
-
-    /// Under s3, before a method of the module: its receiver made its own
-    /// when the method takes `inout self`, or when it is not known.
-    pub(crate) fn cow_method(&mut self, base: ExprId, function: Option<usize>) {
-        if share() != Share::S3 {
-            return;
-        }
-        let inout = function.is_none_or(|f| {
-            self.ast.functions().get(f).is_none_or(|d| {
-                d.params
-                    .first()
-                    .is_some_and(|p| p.is_self && p.convention == Convention::Inout)
-            })
-        });
-        if inout {
-            self.cow_own(base);
-        }
     }
 }

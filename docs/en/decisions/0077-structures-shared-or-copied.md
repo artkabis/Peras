@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0077-structures-shared-or-copied.md](../../fr/decisions/0077-structures-shared-or-copied.md)._
 
-_Status: protocol registered on 2026-12-16, before any floor, prototype or measure, as the rule of the project asks; the floors measured the same day at `ecfbee7`: s2's and s3's pass (0.184 and 0.180 of s0's time on A1), s1's fails as expected; the three options are built. Asked by the owner on 2026-12-16 ("A1 il semble qu'il coûte cher"), after decision 0046's applications were measured again at `9bb5040`: A1, the notes, 5.91 times TypeScript's time, the largest cost of the four. It answers what finding F125 leaves open, A1's copies, and finding F357, found while reading them: a managed module shares a structure where a value should not be. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-16, before any floor, prototype or measure, as the rule of the project asks; the floors measured the same day at `ecfbee7`: s2's and s3's pass (0.184 and 0.180 of s0's time on A1), s1's fails as expected; the three options built and measured at `27e623b`; **s2 chosen and landed**: A1 from 5.93 to 1.08 times TypeScript's time (0.184 of s0's), F357 fixed, every criterion met. Asked by the owner on 2026-12-16 ("A1 il semble qu'il coûte cher"), after decision 0046's applications were measured again at `9bb5040`: A1, the notes, 5.91 times TypeScript's time, the largest cost of the four. It answers what finding F125 leaves open, A1's copies, and finding F357, found while reading them: a managed module shares a structure where a value should not be. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -85,3 +85,38 @@ At `ecfbee7`, `node scripts/bench-share.mjs --floors`, 21 rounds in three runs, 
 - **s2's and s3's floors pass K2** with room: at most 0.196 of s0's time at the bounds (1.065 over 5.435), where K2 asks 0.50 and an upper bound under 0.55. Both are built.
 - **s1's floor fails K2**, as registered: it pays today's copy and one more. It is built in any case, K3's baseline and F357's fallback.
 - **A departure, said before any option is timed: K4's probe reads nothing.** The heap retained after `run`, after a forced collection, came out between −96,656 and +2,584 bytes: `run` gives back a string, and what it keeps is within the collector's own noise, larger than K4's bound of a 64 KiB page. K4 is read on the options with the same probe and said undetermined unless an option retains more than that noise; it decides nothing between them here (finding M001).
+
+### The options, measured (2026-12-16)
+
+At `27e623b`, `node scripts/bench-share.mjs`, 21 rounds in three runs, in Node 24 on the Xeon of the session, each Peras version built for production; the rounds in `bench/share/results.json`, the tables in `bench/share/RESULTS.md`. Every version gave TypeScript's result, twice, before it was timed. Ratios to TypeScript, the median and its 95 % interval over all rounds; between options, the ratio taken round by round.
+
+| W1, A1, 2,000 notes | Ratio to TypeScript    | Ratio to s0            |
+| ------------------- | ---------------------- | ---------------------- |
+| A/A                 | 1.032 (1.018 to 1.052) |                        |
+| s0                  | 5.926 (5.751 to 6.063) | 1                      |
+| s1                  | 5.818 (5.662 to 6.056) |                        |
+| s2                  | 1.077 (1.053 to 1.129) | 0.184 (0.175 to 0.193) |
+| s3                  | 2.876 (2.696 to 3.089) | 0.485 (0.448 to 0.542) |
+
+| W2, notes changed in a copy | Ratio to TypeScript    | Ratio to s1            |
+| --------------------------- | ---------------------- | ---------------------- |
+| A/A                         | 0.980 (0.942 to 1.002) |                        |
+| s0                          | 5.334 (4.561 to 5.731) |                        |
+| s1                          | 5.207 (4.377 to 5.586) | 1                      |
+| s2                          | 5.256 (4.484 to 5.612) | 0.985 (0.945 to 1.017) |
+| s3                          | 2.397 (1.999 to 2.618) | 0.464 (0.416 to 0.485) |
+
+W2's first run is slower for TypeScript than its two others (the A/A at 0.548, then 0.998 and 1.031), so every ratio to TypeScript of that run is lower; the ratios between options, taken round by round, do not depend on it, and are the ones the criteria read.
+
+- **K1, right.** W3 (`bench/share/probe.apeiron`, F357's cases, then a write through `&`, a method of `inout self`, a copy and the original after a part was taken) gives the owned mode's results under s1, s2 and s3, `1 5 6 7 8 a 1 b 2 / 3 1 2 102 7 12 4 5 2 1 5`; s0 gives `8 8 8 8 8 b 2 b 2 / 3 3 112 112 7 112 4 5 2 1 5`. Every test of both modes passes with s2.
+- **K2, faster on W1.** s2 at 0.184 of s0's time, upper bound 0.193; s3 at 0.485, upper bound 0.542, under 0.55 by little; s1 fails, as its floor said.
+- **K3, no slower where a type is changed.** s2 at 0.985 of s1's time on W2, upper bound 1.017, inside 1.02; s3 at 0.464. Against s0, s2 is at 0.981 (0.940 to 1.010): F357's fix costs W2 nothing measurable.
+- **K4, memory.** Undetermined, as said before the options were timed: the heap retained reads between −21,504 and +4,816 bytes, the collector's noise; no option retains more than it.
+- **K5, bytes and the compiler.** `node scripts/check-regression.mjs 9bb5040 PERAS_PROTO_SHARE=s2`: 430 modules compared, A1's `notes.js` smaller (19,752 to 19,649 bytes), two larger, both programs that take a changed structure, W2's `notes2.js` (+325, its copies) and W3's `probe.js` (+229, F357's fix); every other identical; the compiler's time 1.002 (0.868 to 1.161). s3 fails K5 as built: its helpers went into every managed module (+582 bytes each); built to be carried only where used, it would still lose on W1. The compiler with the three options, +20,040 bytes; with s2 alone, as landed, `node scripts/check-regression.mjs 9bb5040`: the same three modules, every other identical, the compiler's time 0.979 (0.930 to 1.178), its size +12,648 bytes, open finding F358.
+- **K6, ease.** No program changes; no new error; the two options are invisible to the writer.
+
+### Verdict
+
+**s2 lands.** It meets K1 to K6 with the least W1 time: A1, the notes, from 5.93 to 1.08 times TypeScript's time, where the floor promised 1.03. s1 was F357's fallback and is not needed; s3 is slower on W1 (2.7 times s2's time: a copy of the array and a mark of each note at each `add`, where s2 makes a `slice()`), and faster on W2 (0.467 of s2's): where a type is changed, copying only at a write beats copying at each take. That gain is idea I056, a later step: s3's copy on write for the types s2 copies, measured on its own protocol. s1 and s3 are removed from the compiler, their figures here and their code at `27e623b`; `PERAS_PROTO_SHARE` is no longer read.
+
+What lands (`crates/perasc-codegen-js/src/share.rs`): the analysis of the structure types each statement of a module changes in place, and the copies where a value of such a type is taken from a place; `copy()` of a type never changed shares it, of an array of it is a `slice()`. Two tests that failed before: `a_structure_taken_from_an_array_is_its_own` (F357) and `a_structure_never_changed_is_shared`. A managed module imports no other today (decision 0059): the day one does, a type changed in an importer must count in the module that shares it, and this analysis must cover both.

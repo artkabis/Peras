@@ -46,9 +46,7 @@ impl Module<'_> {
         };
         match ty {
             _ if shallow(ty) => value.to_owned(),
-            // Decision 0077, s3: marked shared, copied when written.
-            _ if crate::share::share() == crate::share::Share::S3 => format!("$cowMark({value})"),
-            // Decision 0077, s2: a structure no statement changes is shared.
+            // Decision 0077: a structure no statement changes is shared.
             _ if self.shares(ty) => value.to_owned(),
             Ty::Array(t) if shallow(t) || self.shares(t) => format!("{value}.slice()"),
             Ty::Option(t) if self.shares(t) => value.to_owned(),
@@ -101,7 +99,6 @@ impl Module<'_> {
     ) -> String {
         let receiver = self.ty(base);
         let result = self.ty(id);
-        self.cow_receiver(base, name);
         let mut all = Vec::with_capacity(args.len() + 1);
         all.push(base);
         all.extend_from_slice(args);

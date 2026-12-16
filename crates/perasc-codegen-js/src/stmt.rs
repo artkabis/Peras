@@ -341,7 +341,6 @@ impl Module<'_> {
 
     fn assignment(&mut self, target: ExprId, op: AssignOp, value: ExprId) -> String {
         let ty = self.ty(target);
-        self.cow_container(target);
         let place = self.place(target);
         let value = if matches!(op, AssignOp::Assign) {
             self.taken(value)
@@ -361,21 +360,6 @@ impl Module<'_> {
         self.write(&place, &new)
     }
 
-    /// Under s3, the structure a write to `target` changes made its own.
-    fn cow_container(&mut self, target: ExprId) {
-        match &self.ast.expr(target).kind {
-            ExprKind::Field { base, .. } | ExprKind::Index { base, .. } => {
-                let base = *base;
-                self.cow_own(base);
-            }
-            ExprKind::Paren(inner) => {
-                let inner = *inner;
-                self.cow_container(inner);
-            }
-            _ => {}
-        }
-    }
-
     /// `target++`, `target--`, as an expression.
     fn step(&mut self, target: ExprId, op: StepOp) -> String {
         let ty = self.ty(target);
@@ -383,7 +367,6 @@ impl Module<'_> {
             Ty::Int(IntTy::I64 | IntTy::U64) => "1n",
             _ => "1",
         };
-        self.cow_container(target);
         let place = self.place(target);
         let current = self.read(&place);
         let op = if op == StepOp::Increment {

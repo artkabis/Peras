@@ -308,9 +308,6 @@ impl Module<'_> {
             let value = self.expr(operand);
             return format!("-{value}");
         }
-        if op == UnaryOp::Borrow {
-            self.cow_own(operand);
-        }
         let value = self.expr(operand);
         match op {
             UnaryOp::Neg => match ty {
@@ -736,13 +733,6 @@ impl Module<'_> {
                 self.unsupported(span, "method");
                 return "undefined".to_owned();
             };
-            if receiver {
-                let function = match call {
-                    MethodCall::Fn { id: f, .. } => Some(f.0),
-                    MethodCall::Interface => None,
-                };
-                self.cow_method(base, function);
-            }
             let mut all = Vec::with_capacity(args.len() + 1);
             if receiver {
                 all.push(base);

@@ -156,9 +156,6 @@ pub fn generate(
         }
     }
     out.push_str(&extern_imports);
-    if share::share() == share::Share::S3 {
-        module.helpers.extend(["$cowMark", "$cowMarks", "$cowOwn"]);
-    }
     for helper in runtime::closure(&module.helpers) {
         let source = runtime::source(helper, options);
         if !source.is_empty() {

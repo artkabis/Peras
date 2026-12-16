@@ -112,6 +112,43 @@ fn an_arrow_function_making_a_structure_gives_it() {
     );
 }
 
+/// A structure taken from an array is a value: changing it, or the array
+/// a method gave back, never changes the array (decision 0077, F357).
+#[test]
+fn a_structure_taken_from_an_array_is_its_own() {
+    gives(
+        "struct S {\n  v: i32;\n}\n\
+         struct Named {\n  name: String;\n  tags: Array<String>;\n}\n\
+         export fn main(): String {\n  \
+           let a = [S(1), S(2)];\n  \
+           let f = a.filter((x) => x.v > 0);\n  \
+           f[0].v = 5;\n  \
+           let s = a.slice(0, 1);\n  \
+           s[0].v = 7;\n  \
+           let b = a[0];\n  \
+           b.v = 8;\n  \
+           let n = [Named(\"a\", [\"x\"])];\n  \
+           let g = n.filter((x) => x.tags.length > 0);\n  \
+           g[0].tags.push(\"y\");\n  \
+           return `${a[0].v} ${f[0].v} ${s[0].v} ${b.v} ${n[0].tags.length} ${g[0].tags.length}`;\n\
+         }\n",
+        r#""1 5 7 8 1 2""#,
+    );
+}
+
+/// A structure no statement changes is shared, and `copy()` of an array of
+/// it copies the array alone (decision 0077).
+#[test]
+fn a_structure_never_changed_is_shared() {
+    let js = js("struct Note {\n  id: i32;\n  tags: Array<String>;\n}\n\
+         export fn add(notes: Array<Note>, n: Note): Array<Note> {\n  \
+           let out = notes.copy();\n  \
+           out.push(n);\n  \
+           return out;\n\
+         }\n");
+    assert!(js.contains("notes.slice()"), "{js}");
+}
+
 /// A structure's copy is its own: changing it leaves the original as it was
 /// (decision 0021, finding F102).
 #[test]
