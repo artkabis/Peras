@@ -658,6 +658,9 @@ impl Rename {
             ExprKind::Buf(op, args) => {
                 ExprKind::Buf(*op, args.iter().map(|a| self.expr(a)).collect())
             }
+            ExprKind::Vector(op, args) => {
+                ExprKind::Vector(*op, args.iter().map(|a| self.expr(a)).collect())
+            }
             ExprKind::Const(c) => ExprKind::Const(*c),
         };
         Expr { kind, ty: e.ty }

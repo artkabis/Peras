@@ -1,0 +1,9 @@
+// Decision 0078, W3, version V1: the same loop with its four lanes written by
+// hand. The length is a multiple of 4.
+
+export fn saxpy(a: f32, x: Array<f32>, y: inout Array<f32>): void {
+  const a4 = f32x4.splat(a);
+  for (let i = 0; i < y.length; i += 4) {
+    y.setVec4(i, a4 * x.vec4(i) + y.vec4(i));
+  }
+}

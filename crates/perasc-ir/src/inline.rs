@@ -250,6 +250,9 @@ impl Copy {
             ExprKind::Buf(op, args) => {
                 ExprKind::Buf(*op, args.iter().map(|a| self.expr(a)).collect())
             }
+            ExprKind::Vector(op, args) => {
+                ExprKind::Vector(*op, args.iter().map(|a| self.expr(a)).collect())
+            }
             ExprKind::Env(op, args) => {
                 ExprKind::Env(*op, args.iter().map(|a| self.expr(a)).collect())
             }
@@ -275,7 +278,8 @@ fn hoistable(e: &Expr, id: FnId) -> bool {
         | ExprKind::Borrow(_)
         | ExprKind::Env(..)
         | ExprKind::CallIndirect(..)
-        | ExprKind::Buf(..) => false,
+        | ExprKind::Buf(..)
+        | ExprKind::Vector(..) => false,
         ExprKind::Binary(_, a, b) => {
             (hoistable(a, id) && is_simple(b)) || (is_simple(a) && hoistable(b, id))
         }
@@ -345,9 +349,10 @@ fn reads_only(e: &Expr, assigned: &HashSet<u32>) -> bool {
             reads_only(x, assigned)
         }
         ExprKind::Binary(_, a, b) => reads_only(a, assigned) && reads_only(b, assigned),
-        ExprKind::Call(_, args) | ExprKind::Buf(_, args) | ExprKind::Env(_, args) => {
-            args.iter().all(|a| reads_only(a, assigned))
-        }
+        ExprKind::Call(_, args)
+        | ExprKind::Buf(_, args)
+        | ExprKind::Env(_, args)
+        | ExprKind::Vector(_, args) => args.iter().all(|a| reads_only(a, assigned)),
         ExprKind::Alloc(x) => reads_only(x, assigned),
     }
 }
@@ -399,18 +404,32 @@ fn expr_size(e: &Expr) -> usize {
         | ExprKind::Math(_, x)
         | ExprKind::Alloc(x) => expr_size(x),
         ExprKind::Binary(_, a, b) => expr_size(a) + expr_size(b),
-        ExprKind::Call(_, args) | ExprKind::Buf(_, args) | ExprKind::Env(_, args) => {
-            args.iter().map(expr_size).sum()
-        }
+        ExprKind::Call(_, args)
+        | ExprKind::Buf(_, args)
+        | ExprKind::Env(_, args)
+        | ExprKind::Vector(_, args) => args.iter().map(expr_size).sum(),
     }
 }
 
 pub fn zero(ty: Ty) -> Expr {
+    if ty == Ty::V128 {
+        // Every shape's zero has the same bits.
+        return Expr {
+            kind: ExprKind::Vector(
+                crate::VecOp::Splat(crate::Lanes::I32x4),
+                vec![Expr {
+                    kind: ExprKind::Const(Const::Int(0)),
+                    ty: Ty::I32,
+                }],
+            ),
+            ty,
+        };
+    }
     let c = match ty {
         Ty::F32 | Ty::F64 => Const::Float(0.0),
         Ty::Bool => Const::Bool(false),
         // Handles never reach a copy: functions using the heap are not optimized.
-        Ty::I32 | Ty::I64 | Ty::Void | Ty::Owned | Ty::Borrowed => Const::Int(0),
+        Ty::I32 | Ty::I64 | Ty::Void | Ty::Owned | Ty::Borrowed | Ty::V128 => Const::Int(0),
     };
     Expr {
         kind: ExprKind::Const(c),

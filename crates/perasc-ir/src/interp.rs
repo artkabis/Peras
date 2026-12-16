@@ -6,8 +6,12 @@
 #![allow(clippy::cast_possible_truncation, clippy::float_cmp)]
 
 use crate::{
-    BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, MathOp, Module, Stmt, Ty, UnOp,
+    BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, MathOp, Module, Stmt, Ty,
+    UnOp, VecOp,
 };
+
+#[path = "interp_vec.rs"]
+mod vec;
 
 /// A value.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -19,6 +23,9 @@ pub enum Value {
     Bool(bool),
     /// A heap block, by its allocation number.
     Handle(u32),
+    /// 128 bits, a vector's lanes, lane 0 in the low bits (decision 0078,
+    /// prototype).
+    V128(u128),
     #[default]
     Void,
 }
@@ -213,6 +220,7 @@ fn zero(ty: Ty) -> Value {
         Ty::F32 => Value::F32(0.0),
         Ty::F64 => Value::F64(0.0),
         Ty::Bool => Value::Bool(false),
+        Ty::V128 => Value::V128(0),
         // An `owned` local starts empty.
         Ty::Void | Ty::Owned | Ty::Borrowed => Value::Void,
     }
@@ -518,6 +526,13 @@ impl Machine<'_> {
                 }
                 self.buf_op(*op, &values)?
             }
+            ExprKind::Vector(op, args) => {
+                let mut values = Vec::with_capacity(args.len());
+                for arg in args {
+                    values.push(self.expr(arg, locals)?);
+                }
+                self.vector(*op, &values)?
+            }
             ExprKind::Unary(UnOp::ConvertU, x) => convert_u(self.expr(x, locals)?, e.ty),
             ExprKind::Unary(op, x) => unary(*op, self.expr(x, locals)?),
             ExprKind::Binary(BinOp::And, a, b) => {
@@ -573,6 +588,34 @@ impl Machine<'_> {
         match value {
             Value::Handle(block) => self.heap.get_mut(&block).ok_or(Trap::UseAfterRelease),
             _ => Err(Trap::UseAfterRelease),
+        }
+    }
+
+    /// A vector operation (decision 0078, prototype), as WebAssembly computes it.
+    fn vector(&mut self, op: VecOp, values: &[Value]) -> Result<Value, Trap> {
+        match (op, values) {
+            (VecOp::Load(lanes), [buf, Value::I32(index)]) => {
+                let start = usize::try_from(*index).map_err(|_| Trap::Unchecked)?;
+                let count = lanes.count() as usize;
+                let read: Vec<Value> = self
+                    .elements(*buf)?
+                    .get(start..start + count)
+                    .ok_or(Trap::Unchecked)?
+                    .to_vec();
+                Ok(Value::V128(vec::pack(lanes, &read)))
+            }
+            (VecOp::Store(lanes), [buf, Value::I32(index), Value::V128(v)]) => {
+                let start = usize::try_from(*index).map_err(|_| Trap::Unchecked)?;
+                let count = lanes.count() as usize;
+                let lanes_of = vec::unpack(lanes, *v);
+                let slots = self
+                    .elements(*buf)?
+                    .get_mut(start..start + count)
+                    .ok_or(Trap::Unchecked)?;
+                slots.copy_from_slice(&lanes_of);
+                Ok(Value::Void)
+            }
+            _ => vec::compute(op, values).ok_or(Trap::Unreachable),
         }
     }
 

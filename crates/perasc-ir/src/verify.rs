@@ -6,8 +6,8 @@
 //! an `i32`, or one integer type for another, could reach the module unnoticed.
 
 use crate::{
-    BinOp, BufOp, BufStmt, Const, EnvOp, Expr, ExprKind, Function, LocalId, MathOp, Module, Stmt,
-    Ty, UnOp,
+    BinOp, BufOp, BufStmt, Const, EnvOp, Expr, ExprKind, Function, Lanes, LocalId, MathOp, Module,
+    Stmt, Ty, UnOp, VecOp,
 };
 
 /// Checks a module; every problem is described in one line.
@@ -661,6 +661,63 @@ impl<'a> Verifier<'a> {
         self.buffer(Some(callee));
     }
 
+    /// A vector operation (decision 0078, prototype): its operands and its
+    /// result of the types the operation names.
+    fn vector(&mut self, op: VecOp, args: &[Expr], ty: Ty) {
+        let v = Ty::V128;
+        let i32 = Ty::I32;
+        let (operands, result): (Vec<Option<Ty>>, Ty) = match op {
+            VecOp::Splat(l) => (vec![Some(l.lane())], v),
+            VecOp::Make(l) => (vec![Some(l.lane()); l.count() as usize], v),
+            VecOp::Lane(l, k) => {
+                if u32::from(k) >= l.count() {
+                    self.problem(&format!("lane {k} of a {}", l.name()));
+                }
+                (vec![Some(v)], l.lane())
+            }
+            VecOp::Bin(l, op) => {
+                let fits = match op {
+                    BinOp::Add | BinOp::Sub | BinOp::Mul => true,
+                    BinOp::Div => l != Lanes::I32x4,
+                    BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor => l == Lanes::I32x4,
+                    _ => false,
+                };
+                if !fits {
+                    self.problem(&format!("{op:?} on a {}", l.name()));
+                }
+                (vec![Some(v), Some(v)], v)
+            }
+            VecOp::Shift(l, op) => {
+                if l != Lanes::I32x4 || !matches!(op, BinOp::Shl | BinOp::Shr) {
+                    self.problem(&format!("shift {op:?} on a {}", l.name()));
+                }
+                (vec![Some(v), Some(i32)], v)
+            }
+            VecOp::Neg(_) => (vec![Some(v)], v),
+            VecOp::Min(_) | VecOp::Max(_) => (vec![Some(v), Some(v)], v),
+            // The buffer is checked as every buffer operand is.
+            VecOp::Load(_) => (vec![None, Some(i32)], v),
+            VecOp::Store(_) => (vec![None, Some(i32), Some(v)], Ty::Void),
+        };
+        if args.len() != operands.len() {
+            self.problem(&format!("{op:?} with {} operands", args.len()));
+        }
+        for (arg, want) in args.iter().zip(&operands) {
+            match want {
+                Some(t) => {
+                    self.expr(arg);
+                    if arg.ty != *t {
+                        self.problem(&format!("{op:?} given a {}", arg.ty.name()));
+                    }
+                }
+                None => self.buffer(Some(arg)),
+            }
+        }
+        if ty != result {
+            self.problem(&format!("{op:?} typed {}", ty.name()));
+        }
+    }
+
     fn expr(&mut self, e: &Expr) {
         match &e.kind {
             ExprKind::Const(c) => {
@@ -722,6 +779,7 @@ impl<'a> Verifier<'a> {
             }
             ExprKind::Binary(op, lhs, rhs) => self.binary(*op, lhs, rhs, e.ty),
             ExprKind::Buf(op, args) => self.buf_expr(*op, args, e.ty),
+            ExprKind::Vector(op, args) => self.vector(*op, args, e.ty),
             ExprKind::Env(op, args) => self.env_expr(*op, args, e.ty),
             ExprKind::CallIndirect(..) => self.function_expr(e),
             ExprKind::Call(id, args) => {

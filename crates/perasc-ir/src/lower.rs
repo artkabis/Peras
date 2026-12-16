@@ -19,6 +19,7 @@ mod parallel;
 mod parts;
 mod shared;
 mod values;
+mod vectors;
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -909,6 +910,7 @@ impl Lowering<'_> {
             | CheckTy::FloatLit => Ty::F64,
             CheckTy::Bool => Ty::Bool,
             CheckTy::Void => Ty::Void,
+            CheckTy::Vector(_) => Ty::V128,
             _ => return None,
         })
     }
@@ -1919,8 +1921,8 @@ impl Lowering<'_> {
     }
 
     fn expr_as_written(&mut self, state: &mut FnState, id: ExprId) -> Expr {
-        if self.applied.contains_key(&id) {
-            return self.applied_expr(state, id);
+        if let Some(e) = self.applied_or_vector(state, id) {
+            return e;
         }
         if self.is_aggregate(id) {
             // Structures and options go through `value`: never a single scalar.

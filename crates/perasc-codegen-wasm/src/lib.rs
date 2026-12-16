@@ -14,7 +14,7 @@ mod strings;
 
 use perasc_ir::{
     BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, Function, HostMath, IntKind,
-    JsShape, MapShape, MathOp, Module, Pass, RuntimeFn, Shape, Stmt, Ty, UnOp,
+    JsShape, MapShape, MathOp, Module, Pass, RuntimeFn, Shape, Stmt, Ty, UnOp, VecOp,
 };
 use wasm_encoder::{
     BlockType, CodeSection, ConstExpr, DataCountSection, DataSection, EntityType, ExportKind,
@@ -31,6 +31,7 @@ const fn val_type(ty: Ty) -> Option<ValType> {
         Ty::I64 => Some(ValType::I64),
         Ty::F32 => Some(ValType::F32),
         Ty::F64 => Some(ValType::F64),
+        Ty::V128 => Some(ValType::V128),
         Ty::Void => None,
     }
 }
@@ -896,6 +897,7 @@ impl<'a> FnEncoder<'a> {
                 self.emit(&I::Call(ALLOC));
             }
             ExprKind::Buf(op, args) => self.buf_op(*op, args),
+            ExprKind::Vector(op, args) => self.vector(*op, args),
             ExprKind::Unary(op, operand) => self.unary(*op, operand, e.ty),
             ExprKind::Binary(op, lhs, rhs) => self.binary(*op, lhs, rhs),
             ExprKind::Call(id, args) => {
@@ -1401,9 +1403,47 @@ impl<'a> FnEncoder<'a> {
             Ty::I32 | Ty::Bool | Ty::Owned | Ty::Borrowed => int32(op),
             Ty::I64 => int64(op),
             Ty::F32 => float32(op),
-            Ty::F64 | Ty::Void => float64(op),
+            Ty::F64 | Ty::Void | Ty::V128 => float64(op),
         };
         self.emit(&instruction);
+    }
+
+    /// A vector operation (decision 0078, prototype): WebAssembly's own.
+    fn vector(&mut self, op: VecOp, args: &[Expr]) {
+        for arg in args {
+            if !matches!(op, VecOp::Load(_) | VecOp::Store(_) | VecOp::Make(_)) {
+                self.expr(arg);
+            }
+        }
+        match (op, args) {
+            (VecOp::Load(l), [buffer, index]) => {
+                self.element_address(buffer, index, l.elem());
+                self.emit(&I::V128Load(mem(0, l.elem().size())));
+            }
+            (VecOp::Store(l), [buffer, index, value]) => {
+                self.element_address(buffer, index, l.elem());
+                self.expr(value);
+                self.emit(&I::V128Store(mem(0, l.elem().size())));
+            }
+            (VecOp::Make(l), lanes) => {
+                for (k, lane) in lanes.iter().enumerate() {
+                    self.expr(lane);
+                    let k = u8::try_from(k).unwrap_or(0);
+                    if k == 0 {
+                        self.emit(&simd::splat_lanes(l));
+                    } else {
+                        self.emit(&simd::replace_lane(l, k));
+                    }
+                }
+            }
+            (VecOp::Splat(l), _) => self.emit(&simd::splat_lanes(l)),
+            (VecOp::Lane(l, k), _) => self.emit(&simd::extract_lane(l, k)),
+            (op, _) => {
+                if let Some(instruction) = simd::lanes_op(op) {
+                    self.emit(&instruction);
+                }
+            }
+        }
     }
 
     fn math(&mut self, op: MathOp, operand: &Expr) {

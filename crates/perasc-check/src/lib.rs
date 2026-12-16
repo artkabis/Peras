@@ -22,6 +22,7 @@ mod stdlib;
 mod stmt;
 mod time;
 pub mod ty;
+mod vectors;
 
 use std::collections::{HashMap, HashSet};
 
@@ -1074,6 +1075,10 @@ impl<'a> Checker<'a> {
         // Decision 0039: a duration and an instant, numbers of milliseconds.
         for float in [FloatTy::Duration, FloatTy::Instant] {
             types.insert(float.name().to_owned(), TypeDef::Plain(Ty::Float(float)));
+        }
+        // Decision 0078, prototype: vectors written by hand.
+        for v in ty::VecTy::ALL {
+            types.insert(v.name().to_owned(), TypeDef::Plain(Ty::Vector(v)));
         }
         types.insert("bool".to_owned(), TypeDef::Plain(Ty::Bool));
         types.insert("String".to_owned(), TypeDef::Plain(Ty::String));

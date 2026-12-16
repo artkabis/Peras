@@ -623,6 +623,9 @@ pub fn build_direct(
         perasc_ir::optimize(&mut module);
         perasc_ir::verify(&module).map_err(ToolError::Internal)?;
     }
+    if !options.simd && module.uses_vectors() {
+        return Err(ToolError::VectorsWithoutSimd);
+    }
     Ok(emit_direct_for(&module, wasm_file, options, localizer))
 }
 
@@ -643,6 +646,9 @@ pub fn build_direct_file(
     if options.optimize {
         perasc_ir::optimize(&mut module);
         perasc_ir::verify(&module).map_err(ToolError::Internal)?;
+    }
+    if !options.simd && module.uses_vectors() {
+        return Err(ToolError::VectorsWithoutSimd);
     }
     Ok((
         emit_direct_for(&module, wasm_file, options, localizer),
@@ -727,7 +733,8 @@ pub fn emit_direct_for(
     let compiled = perasc_codegen_wasm::compile_with(module, options.simd, threads);
     // SIMD is needed by the runtime of a module that uses the heap, and by
     // the loops that run several turns at once.
-    let needs_simd = options.simd && (module.needs_runtime() || compiled.vectors);
+    let needs_simd =
+        options.simd && (module.needs_runtime() || compiled.vectors || module.uses_vectors());
     let simd = localizer.message(&perasc_diag::Message::new("runtime-simd"));
     let faults = fault_messages(localizer);
     let bounds = localizer.message(
@@ -868,6 +875,9 @@ pub enum ToolError {
     Io(io::Error),
     /// `cargo` or `wasm-bindgen` is not installed.
     Missing(&'static str),
+    /// The module computes with vectors written by hand, and the build was
+    /// asked without WebAssembly SIMD (decision 0078, prototype).
+    VectorsWithoutSimd,
     /// `cargo` or `wasm-bindgen` failed on generated code: a bug in perasc.
     Failed {
         /// The tool.

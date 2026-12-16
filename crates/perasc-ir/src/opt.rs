@@ -114,7 +114,8 @@ pub fn is_simple(e: &Expr) -> bool {
         | ExprKind::Move(_)
         | ExprKind::Borrow(_)
         | ExprKind::Env(..)
-        | ExprKind::Buf(..) => false,
+        | ExprKind::Buf(..)
+        | ExprKind::Vector(..) => false,
     }
 }
 
@@ -365,9 +366,10 @@ fn reads(e: &Expr, target: LocalId) -> bool {
         | ExprKind::Math(_, x)
         | ExprKind::Alloc(x) => reads(x, target),
         ExprKind::Binary(_, a, b) => reads(a, target) || reads(b, target),
-        ExprKind::Call(_, args) | ExprKind::Buf(_, args) | ExprKind::Env(_, args) => {
-            args.iter().any(|a| reads(a, target))
-        }
+        ExprKind::Call(_, args)
+        | ExprKind::Buf(_, args)
+        | ExprKind::Env(_, args)
+        | ExprKind::Vector(_, args) => args.iter().any(|a| reads(a, target)),
     }
 }
 

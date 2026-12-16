@@ -510,6 +510,7 @@ impl Checker<'_> {
                 // `Float` one can be negated.
                 let negatable = match &ty {
                     Ty::Param(..) => self.satisfies(&ty, Bound::Float),
+                    Ty::Vector(_) => true,
                     _ => ty.is_numeric() && !unsigned,
                 };
                 if negatable || ty == Ty::Error {
@@ -592,6 +593,9 @@ impl Checker<'_> {
         let lt = self.infer(lhs, operand_hint);
         let rt = self.infer(rhs, operand_hint.or(Some(&lt)));
         if let Some(ty) = self.time_binary(op, (lhs, &lt), (rhs, &rt), span) {
+            return ty;
+        }
+        if let Some(ty) = self.vector_binary(op, (lhs, &lt), (rhs, &rt), span) {
             return ty;
         }
         // An operand the operator cannot take at all: say so, rather than
@@ -693,6 +697,11 @@ impl Checker<'_> {
                 if let Some(index) = self.scopes.lookup(*symbol) {
                     self.resolved.insert(callee, index);
                     self.capture(index, callee_expr.span);
+                } else {
+                    let text = self.name(*symbol).to_owned();
+                    if let Some(ty) = self.vector_construct(&text, args, span) {
+                        return ty;
+                    }
                 }
                 let written: Vec<Ty> = types.iter().map(|t| self.resolve_type(t)).collect();
                 let call = Call {
@@ -749,7 +758,14 @@ impl Checker<'_> {
                     Ty::Array(_) => {
                         matches!(
                             self.name(name.symbol),
-                            "push" | "pop" | "reverse" | "sort" | "sortBy" | "sortByDescending"
+                            "push"
+                                | "pop"
+                                | "reverse"
+                                | "sort"
+                                | "sortBy"
+                                | "sortByDescending"
+                                | "setVec4"
+                                | "setVec2"
                         )
                     }
                     Ty::Map(..) | Ty::Set(_) => {
@@ -1396,5 +1412,6 @@ impl Checker<'_> {
             .or_else(|| self.group_new(base, name, site.args, span))
             .or_else(|| self.json_static(site, base, name))
             .or_else(|| self.time_static(site, base, name))
+            .or_else(|| self.vector_static(site, base, name))
     }
 }

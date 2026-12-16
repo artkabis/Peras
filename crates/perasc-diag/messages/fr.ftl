@@ -53,6 +53,7 @@ cli-hidden-errors = { $count ->
 cli-build-ok = { $file } compilé dans { $out } ({ $bytes } octets, { $ms } ms)
 cli-write-error = impossible d’écrire la sortie : { $reason }
 cli-tool-missing = `{ $tool }` est nécessaire au backend Rust mais n’est pas installé : installe-le, ou utilise `--backend direct`
+cli-vectors-simd-off = ce module calcule avec des vecteurs (`f32x4`, `i32x4`, `f64x2`), qui demandent le SIMD de WebAssembly : construis-le sans `--simd off`
 cli-tool-failed = `{ $tool }` a échoué sur du code généré par perasc : c’est un bug de perasc, signale-le avec la sortie ci-dessous
 cli-internal-error = le vérificateur d’IR a refusé le code produit par perasc : c’est un bug de perasc, signale-le avec les lignes ci-dessous
 cli-summary-ok = { $files ->

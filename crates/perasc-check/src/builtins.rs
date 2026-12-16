@@ -4,7 +4,7 @@
 //! checked and wrapping arithmetic; arrays and strings have a `length`, maps
 //! and sets a `size`.
 
-use crate::ty::{FloatTy, IntTy, Ty};
+use crate::ty::{FloatTy, IntTy, Ty, VecTy};
 
 /// A method: parameter types and return type.
 pub struct Method {
@@ -71,6 +71,9 @@ pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
             ret,
         })
     };
+    if let Some(m) = vector_method(&me, name) {
+        return Some(m);
+    }
     match &me {
         Ty::Int(_) | Ty::Float(_) => {
             if let Some((_, target)) = CONVERSIONS.iter().find(|(n, _)| *n == name) {
@@ -305,4 +308,46 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
         _ => {}
     }
     names
+}
+
+/// Decision 0078, prototype: the methods of a vector, and those that read
+/// and write one in an array of its lanes' type.
+fn vector_method(me: &Ty, name: &str) -> Option<Method> {
+    let method = |params: Vec<Ty>, ret: Ty| Some(Method { params, ret });
+    match me {
+        Ty::Vector(v) => {
+            let v = Ty::Vector(*v);
+            let lane = match &v {
+                Ty::Vector(shape) => shape.lane(),
+                _ => return None,
+            };
+            match name {
+                "lane" => method(vec![Ty::Int(IntTy::I32)], lane),
+                "min" | "max" => method(vec![v.clone()], v),
+                "sum" => method(Vec::new(), lane),
+                _ => None,
+            }
+        }
+        Ty::Array(element) => {
+            let shape = match **element {
+                Ty::Float(FloatTy::F32) => VecTy::F32x4,
+                Ty::Int(IntTy::I32) => VecTy::I32x4,
+                Ty::Float(FloatTy::F64) => VecTy::F64x2,
+                _ => return None,
+            };
+            let (read, write) = if shape.lanes() == 4 {
+                ("vec4", "setVec4")
+            } else {
+                ("vec2", "setVec2")
+            };
+            if name == read {
+                method(vec![Ty::Int(IntTy::I32)], Ty::Vector(shape))
+            } else if name == write {
+                method(vec![Ty::Int(IntTy::I32), Ty::Vector(shape)], Ty::Void)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
 }

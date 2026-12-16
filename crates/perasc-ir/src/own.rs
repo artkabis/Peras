@@ -334,7 +334,10 @@ fn expr(e: &Expr, state: &mut State) -> Result<(), String> {
         | ExprKind::Alloc(x) => {
             expr(x, state)?;
         }
-        ExprKind::Call(_, args) | ExprKind::Buf(_, args) | ExprKind::Env(_, args) => {
+        ExprKind::Call(_, args)
+        | ExprKind::Buf(_, args)
+        | ExprKind::Env(_, args)
+        | ExprKind::Vector(_, args) => {
             arguments(args, state)?;
         }
     }

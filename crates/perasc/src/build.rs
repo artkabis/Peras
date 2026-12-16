@@ -163,6 +163,14 @@ fn failure(error: ToolError, localizer: &Localizer, err: &mut dyn Write) -> io::
             writeln!(err, "{}", error_line(localizer, &message))?;
             Ok(USAGE_OR_IO)
         }
+        ToolError::VectorsWithoutSimd => {
+            writeln!(
+                err,
+                "{}",
+                error_line(localizer, &Message::new("cli-vectors-simd-off"))
+            )?;
+            Ok(USAGE_OR_IO)
+        }
         ToolError::Missing(tool) => {
             writeln!(
                 err,

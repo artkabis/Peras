@@ -10,8 +10,8 @@
 use std::fmt::Write as _;
 
 use perasc_ir::{
-    BinOp, BufOp, BufStmt, Const, EnvOp, Expr, ExprKind, Function, MathOp, Module, RuntimeFn, Stmt,
-    Ty, UnOp,
+    BinOp, BufOp, BufStmt, Const, EnvOp, Expr, ExprKind, Function, Lanes, MathOp, Module,
+    RuntimeFn, Stmt, Ty, UnOp, VecOp,
 };
 
 /// The `wasm-bindgen` version the generated crate depends on; the
@@ -63,6 +63,13 @@ pub fn source(module: &Module) -> String {
             constant(global.init, global.ty)
         );
     }
+    if module
+        .functions
+        .iter()
+        .any(|f| format!("{f:?}").contains("V128"))
+    {
+        out.push_str(VECTORS);
+    }
     for function in &module.functions {
         out.push('\n');
         Emitter::function(&mut out, module, function);
@@ -81,6 +88,8 @@ const fn rust_type(ty: Ty) -> &'static str {
         // A function value's environment, its position in the table: the
         // driver refuses other heap code for now (decisions 0001, 0026).
         Ty::Owned | Ty::Borrowed => "u32",
+        // Decision 0078, prototype: a vector's 128 bits, lane 0 low.
+        Ty::V128 => "u128",
     }
 }
 
@@ -355,9 +364,50 @@ impl<'a> Emitter<'a> {
         format!("({}) = p_{name}({});", targets.join(", "), args.join(", "))
     }
 
+    /// A vector operation (decision 0078, prototype), through `mod pv`.
+    fn vector(&self, op: VecOp, args: &[Expr]) -> String {
+        let a: Vec<String> = args.iter().map(|x| self.expr(x)).collect();
+        let arg = |k: usize| a.get(k).cloned().unwrap_or_default();
+        let shape = |l: Lanes| l.name();
+        match op {
+            VecOp::Splat(l) => format!("pv::splat_{}({})", shape(l), arg(0)),
+            VecOp::Make(l) => format!("pv::make_{}({})", shape(l), a.join(", ")),
+            VecOp::Lane(l, k) => format!("pv::lane_{}({}, {k})", shape(l), arg(0)),
+            VecOp::Neg(l) => format!("pv::neg_{}({})", shape(l), arg(0)),
+            VecOp::Min(l) => format!("pv::min_{}({}, {})", shape(l), arg(0), arg(1)),
+            VecOp::Max(l) => format!("pv::max_{}({}, {})", shape(l), arg(0), arg(1)),
+            VecOp::Bin(l, op) => {
+                let f = match (l, op) {
+                    (Lanes::I32x4, BinOp::Add) => "x.wrapping_add(y)",
+                    (Lanes::I32x4, BinOp::Sub) => "x.wrapping_sub(y)",
+                    (Lanes::I32x4, BinOp::Mul) => "x.wrapping_mul(y)",
+                    (_, BinOp::Add) => "x + y",
+                    (_, BinOp::Sub) => "x - y",
+                    (_, BinOp::Mul) => "x * y",
+                    (_, BinOp::Div) => "x / y",
+                    (_, BinOp::BitAnd) => "x & y",
+                    (_, BinOp::BitOr) => "x | y",
+                    _ => "x ^ y",
+                };
+                format!("pv::bin_{}({}, {}, |x, y| {f})", shape(l), arg(0), arg(1))
+            }
+            VecOp::Shift(l, op) => {
+                let f = if op == BinOp::Shl {
+                    "x.wrapping_shl(n.cast_unsigned() & 31)"
+                } else {
+                    "x.wrapping_shr(n.cast_unsigned() & 31)"
+                };
+                format!("pv::shift_{}({}, {}, |x, n| {f})", shape(l), arg(0), arg(1))
+            }
+            // The driver gives this backend no code that uses the heap.
+            VecOp::Load(_) | VecOp::Store(_) => "unreachable!()".to_owned(),
+        }
+    }
+
     /// An expression, fully parenthesized.
     fn expr(&self, e: &Expr) -> String {
         match &e.kind {
+            ExprKind::Vector(op, args) => self.vector(*op, args),
             ExprKind::Const(c) => constant(*c, e.ty),
             ExprKind::Global(global) => format!("G{}.with(std::cell::Cell::get)", global.0),
             ExprKind::Local(local) => self.var(usize::try_from(local.0).unwrap_or(0)),
@@ -514,3 +564,45 @@ const fn default_value(ty: Ty) -> &'static str {
 
 #[cfg(test)]
 mod tests;
+
+/// Decision 0078, prototype: the vectors, lane by lane, as WebAssembly's
+/// SIMD computes them; `min` and `max` give NaN if either lane is, and -0
+/// below +0.
+const VECTORS: &str = r"
+mod pv {
+    fn f4(v: u128) -> [f32; 4] { core::array::from_fn(|k| f32::from_bits((v >> (32 * k)) as u32)) }
+    fn pf4(a: [f32; 4]) -> u128 { a.iter().enumerate().fold(0, |v, (k, x)| v | (u128::from(x.to_bits()) << (32 * k))) }
+    fn i4(v: u128) -> [i32; 4] { core::array::from_fn(|k| (v >> (32 * k)) as u32 as i32) }
+    fn pi4(a: [i32; 4]) -> u128 { a.iter().enumerate().fold(0, |v, (k, x)| v | (u128::from(*x as u32) << (32 * k))) }
+    fn d2(v: u128) -> [f64; 2] { core::array::from_fn(|k| f64::from_bits((v >> (64 * k)) as u64)) }
+    fn pd2(a: [f64; 2]) -> u128 { a.iter().enumerate().fold(0, |v, (k, x)| v | (u128::from(x.to_bits()) << (64 * k))) }
+    fn fmin<T: Copy + PartialOrd>(a: T, b: T, nan: T, is_nan: fn(T) -> bool, zero: fn(T) -> bool, neg: fn(T) -> bool) -> T {
+        if is_nan(a) || is_nan(b) { nan } else if zero(a) && zero(b) { if neg(a) { a } else { b } } else if a < b { a } else { b }
+    }
+    fn fmax<T: Copy + PartialOrd>(a: T, b: T, nan: T, is_nan: fn(T) -> bool, zero: fn(T) -> bool, neg: fn(T) -> bool) -> T {
+        if is_nan(a) || is_nan(b) { nan } else if zero(a) && zero(b) { if neg(a) { b } else { a } } else if a > b { a } else { b }
+    }
+    pub fn splat_f32x4(x: f32) -> u128 { pf4([x; 4]) }
+    pub fn splat_i32x4(x: i32) -> u128 { pi4([x; 4]) }
+    pub fn splat_f64x2(x: f64) -> u128 { pd2([x; 2]) }
+    pub fn make_f32x4(a: f32, b: f32, c: f32, d: f32) -> u128 { pf4([a, b, c, d]) }
+    pub fn make_i32x4(a: i32, b: i32, c: i32, d: i32) -> u128 { pi4([a, b, c, d]) }
+    pub fn make_f64x2(a: f64, b: f64) -> u128 { pd2([a, b]) }
+    pub fn lane_f32x4(v: u128, k: usize) -> f32 { f4(v)[k] }
+    pub fn lane_i32x4(v: u128, k: usize) -> i32 { i4(v)[k] }
+    pub fn lane_f64x2(v: u128, k: usize) -> f64 { d2(v)[k] }
+    pub fn neg_f32x4(v: u128) -> u128 { pf4(f4(v).map(|x| -x)) }
+    pub fn neg_i32x4(v: u128) -> u128 { pi4(i4(v).map(i32::wrapping_neg)) }
+    pub fn neg_f64x2(v: u128) -> u128 { pd2(d2(v).map(|x| -x)) }
+    pub fn bin_f32x4(v: u128, w: u128, f: impl Fn(f32, f32) -> f32) -> u128 { let (a, b) = (f4(v), f4(w)); pf4(core::array::from_fn(|k| f(a[k], b[k]))) }
+    pub fn bin_i32x4(v: u128, w: u128, f: impl Fn(i32, i32) -> i32) -> u128 { let (a, b) = (i4(v), i4(w)); pi4(core::array::from_fn(|k| f(a[k], b[k]))) }
+    pub fn bin_f64x2(v: u128, w: u128, f: impl Fn(f64, f64) -> f64) -> u128 { let (a, b) = (d2(v), d2(w)); pd2(core::array::from_fn(|k| f(a[k], b[k]))) }
+    pub fn shift_i32x4(v: u128, n: i32, f: impl Fn(i32, i32) -> i32) -> u128 { pi4(i4(v).map(|x| f(x, n))) }
+    pub fn min_f32x4(v: u128, w: u128) -> u128 { bin_f32x4(v, w, |x, y| fmin(x, y, f32::NAN, f32::is_nan, |z| z == 0.0, f32::is_sign_negative)) }
+    pub fn max_f32x4(v: u128, w: u128) -> u128 { bin_f32x4(v, w, |x, y| fmax(x, y, f32::NAN, f32::is_nan, |z| z == 0.0, f32::is_sign_negative)) }
+    pub fn min_f64x2(v: u128, w: u128) -> u128 { bin_f64x2(v, w, |x, y| fmin(x, y, f64::NAN, f64::is_nan, |z| z == 0.0, f64::is_sign_negative)) }
+    pub fn max_f64x2(v: u128, w: u128) -> u128 { bin_f64x2(v, w, |x, y| fmax(x, y, f64::NAN, f64::is_nan, |z| z == 0.0, f64::is_sign_negative)) }
+    pub fn min_i32x4(v: u128, w: u128) -> u128 { bin_i32x4(v, w, i32::min) }
+    pub fn max_i32x4(v: u128, w: u128) -> u128 { bin_i32x4(v, w, i32::max) }
+}
+";

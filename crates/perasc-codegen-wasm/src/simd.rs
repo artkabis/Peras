@@ -50,7 +50,8 @@
 //! way (`for…of`).
 
 use perasc_ir::{
-    BinOp, BufOp, BufStmt, Const, Elem, Expr, ExprKind, LocalId, MathOp, Stmt, Ty, UnOp,
+    BinOp, BufOp, BufStmt, Const, Elem, Expr, ExprKind, Lanes, LocalId, MathOp, Stmt, Ty, UnOp,
+    VecOp,
 };
 use wasm_encoder::{Instruction as I, MemArg, ValType};
 
@@ -344,9 +345,10 @@ fn reads_any(e: &Expr, locals: &[LocalId]) -> bool {
         | ExprKind::Math(_, x)
         | ExprKind::Alloc(x) => reads_any(x, locals),
         ExprKind::Binary(_, a, b) => reads_any(a, locals) || reads_any(b, locals),
-        ExprKind::Call(_, args) | ExprKind::Buf(_, args) | ExprKind::Env(_, args) => {
-            args.iter().any(|a| reads_any(a, locals))
-        }
+        ExprKind::Call(_, args)
+        | ExprKind::Buf(_, args)
+        | ExprKind::Env(_, args)
+        | ExprKind::Vector(_, args) => args.iter().any(|a| reads_any(a, locals)),
     }
 }
 
@@ -413,9 +415,10 @@ fn count_reads(e: &Expr, local: LocalId) -> usize {
         | ExprKind::Math(_, x)
         | ExprKind::Alloc(x) => count_reads(x, local),
         ExprKind::Binary(_, a, b) => count_reads(a, local).saturating_add(count_reads(b, local)),
-        ExprKind::Call(_, args) | ExprKind::Buf(_, args) | ExprKind::Env(_, args) => {
-            saturating_sum(args.iter().map(|a| count_reads(a, local)))
-        }
+        ExprKind::Call(_, args)
+        | ExprKind::Buf(_, args)
+        | ExprKind::Env(_, args)
+        | ExprKind::Vector(_, args) => saturating_sum(args.iter().map(|a| count_reads(a, local))),
     }
 }
 
@@ -766,6 +769,64 @@ fn scalar_op(op: BinOp) -> Option<I<'static>> {
 /// only.
 const fn memarg() -> MemArg {
     crate::mem(0, 1)
+}
+
+/// Decision 0078, prototype: the instructions of the vectors written by
+/// hand.
+pub(crate) const fn splat_lanes(l: Lanes) -> I<'static> {
+    match l {
+        Lanes::F32x4 => I::F32x4Splat,
+        Lanes::I32x4 => I::I32x4Splat,
+        Lanes::F64x2 => I::F64x2Splat,
+    }
+}
+
+pub(crate) const fn replace_lane(l: Lanes, k: u8) -> I<'static> {
+    match l {
+        Lanes::F32x4 => I::F32x4ReplaceLane(k),
+        Lanes::I32x4 => I::I32x4ReplaceLane(k),
+        Lanes::F64x2 => I::F64x2ReplaceLane(k),
+    }
+}
+
+pub(crate) const fn extract_lane(l: Lanes, k: u8) -> I<'static> {
+    match l {
+        Lanes::F32x4 => I::F32x4ExtractLane(k),
+        Lanes::I32x4 => I::I32x4ExtractLane(k),
+        Lanes::F64x2 => I::F64x2ExtractLane(k),
+    }
+}
+
+/// The instruction of a lane-wise operation, its operands on the stack.
+pub(crate) const fn lanes_op(op: VecOp) -> Option<I<'static>> {
+    Some(match op {
+        VecOp::Bin(Lanes::F32x4, BinOp::Add) => I::F32x4Add,
+        VecOp::Bin(Lanes::F32x4, BinOp::Sub) => I::F32x4Sub,
+        VecOp::Bin(Lanes::F32x4, BinOp::Mul) => I::F32x4Mul,
+        VecOp::Bin(Lanes::F32x4, BinOp::Div) => I::F32x4Div,
+        VecOp::Bin(Lanes::F64x2, BinOp::Add) => I::F64x2Add,
+        VecOp::Bin(Lanes::F64x2, BinOp::Sub) => I::F64x2Sub,
+        VecOp::Bin(Lanes::F64x2, BinOp::Mul) => I::F64x2Mul,
+        VecOp::Bin(Lanes::F64x2, BinOp::Div) => I::F64x2Div,
+        VecOp::Bin(Lanes::I32x4, BinOp::Add) => I::I32x4Add,
+        VecOp::Bin(Lanes::I32x4, BinOp::Sub) => I::I32x4Sub,
+        VecOp::Bin(Lanes::I32x4, BinOp::Mul) => I::I32x4Mul,
+        VecOp::Bin(_, BinOp::BitAnd) => I::V128And,
+        VecOp::Bin(_, BinOp::BitOr) => I::V128Or,
+        VecOp::Bin(_, BinOp::BitXor) => I::V128Xor,
+        VecOp::Shift(_, BinOp::Shl) => I::I32x4Shl,
+        VecOp::Shift(_, BinOp::Shr) => I::I32x4ShrS,
+        VecOp::Neg(Lanes::F32x4) => I::F32x4Neg,
+        VecOp::Neg(Lanes::I32x4) => I::I32x4Neg,
+        VecOp::Neg(Lanes::F64x2) => I::F64x2Neg,
+        VecOp::Min(Lanes::F32x4) => I::F32x4Min,
+        VecOp::Min(Lanes::I32x4) => I::I32x4MinS,
+        VecOp::Min(Lanes::F64x2) => I::F64x2Min,
+        VecOp::Max(Lanes::F32x4) => I::F32x4Max,
+        VecOp::Max(Lanes::I32x4) => I::I32x4MaxS,
+        VecOp::Max(Lanes::F64x2) => I::F64x2Max,
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
