@@ -53,6 +53,32 @@ fn precedence_follows_javascript() {
     assert_eq!(expr("x % 2 != 0 && ok"), "(&& (!= (% x 2) 0) ok)");
 }
 
+/// Decision 0079, prototype: `>>>` is one operator, of `>>`'s precedence;
+/// `>>>=` and the other bitwise assignments are named, not "a value".
+#[test]
+fn the_unsigned_shift_and_bitwise_assignments() {
+    assert_eq!(expr("a >>> 1 < b"), "(< (>>> a 1) b)");
+    assert_eq!(expr("a ^ a >>> 15"), "(^ a (>>> a 15))");
+    assert_eq!(expr("a >> b >= c"), "(>= (>> a b) c)");
+    for op in [">>>=", ">>=", "<<=", "&=", "|=", "^="] {
+        let source = in_fn(&format!("  let x = 1;\n  x {op} 2;"));
+        let parsed = parse(&source);
+        assert_eq!(
+            parsed
+                .diagnostics
+                .iter()
+                .map(|d| d.code)
+                .collect::<Vec<_>>(),
+            [codes::UNEXPECTED_TOKEN],
+            "{op}"
+        );
+        assert_eq!(
+            parsed.diagnostics[0].message.id, "parse-compound-bitwise",
+            "{op}"
+        );
+    }
+}
+
 #[test]
 fn prefix_and_postfix_operators() {
     assert_eq!(expr("-a.b(c)[0]?"), "(neg (? (index (call (. a b) c) 0)))");

@@ -2310,6 +2310,8 @@ mod own_tests;
 #[cfg(test)]
 mod parallel_tests;
 #[cfg(test)]
+mod shift_tests;
+#[cfg(test)]
 mod sort_tests;
 #[cfg(test)]
 mod string_tests;

@@ -1277,6 +1277,17 @@ impl<'src> Parser<'src> {
             return StmtKind::Error;
         }
         let token = self.peek();
+        if let Some((operator, width)) = self.compound_bitwise() {
+            let start = token.span.start;
+            for _ in 0..width {
+                self.bump();
+            }
+            let span = self.since(start);
+            let binary = &operator[..operator.len() - 1];
+            self.error(errors::compound_bitwise(span, operator, binary));
+            self.expr();
+            return StmtKind::Error;
+        }
         if let Some(op) = errors::assign_op(token.kind) {
             self.bump();
             self.check_target(target);

@@ -216,6 +216,10 @@ parse-unexpected-expected-label = `{ $expected }` attendu
 parse-unexpected-separator-label = `,` ou `{ $close }` attendu
 parse-unexpected-why = Chaque construction a une forme fixe, comme `fn nom(paramètre: Type): Type {"{"} … {"}"}` ou `let nom = valeur;`, et ce symbole n’y a pas sa place à cet endroit.
 parse-unexpected-fix = vérifie s’il manque un opérateur, un séparateur ou une parenthèse sur cette ligne
+parse-compound-bitwise = `{ $operator }` n’est pas un opérateur de Peras
+parse-compound-bitwise-label = pas de forme d’affectation de `{ $operator }`
+parse-compound-bitwise-why = Peras affecte avec `=`, `+=`, `-=`, `*=`, `/=` et `%=` ; les opérateurs bit à bit et de décalage n’ont pas de forme d’affectation.
+parse-compound-bitwise-fix = écris l’affectation en entier : `x = x { $operator } valeur`
 
 # E0105
 parse-expected-type = type attendu, trouvé { $eof ->

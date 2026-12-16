@@ -735,6 +735,8 @@ pub enum BinaryOp {
     Shl,
     /// `>>`
     Shr,
+    /// `>>>`: the bits shifted in as zeros (decision 0079, prototype).
+    ShrU,
     /// `+`
     Add,
     /// `-`
@@ -765,6 +767,7 @@ impl BinaryOp {
             Self::Ge => ">=",
             Self::Shl => "<<",
             Self::Shr => ">>",
+            Self::ShrU => ">>>",
             Self::Add => "+",
             Self::Sub => "-",
             Self::Mul => "*",

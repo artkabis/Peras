@@ -1,0 +1,22 @@
+// Decision 0079: bench/shift/shift.ts ported to Peras under u1.
+
+export fn mulberry32(seed: i32): f64 {
+  const a = seed.wrappingAdd(0x6d2b79f5);
+  let t = (a ^ (a >>> 15).toI32()).wrappingMul(1 | a);
+  t = t.wrappingAdd((t ^ (t >>> 7).toI32()).wrappingMul(61 | t)) ^ t;
+  return ((t ^ (t >>> 14).toI32()) >>> 0).toF64() / 4294967296.0;
+}
+
+export fn lowbias32(x: u32): u32 {
+  let h = x >>> 0;
+  h = h ^ (h >>> 16);
+  h = h.wrappingMul(0x7feb352d) >>> 0;
+  h = h ^ (h >>> 15);
+  h = h.wrappingMul(0x846ca68b) >>> 0;
+  h = h ^ (h >>> 16);
+  return h >>> 0;
+}
+
+export fn noise(seed: i32): f64 {
+  return ((seed >>> 8).toF64() / 16777216.0) * 2.0 - 1.0;
+}

@@ -60,3 +60,11 @@ L’option choisie remplit K1 à K5 avec le moins de lexèmes changés (K2) ; u1
 
 - Trois programmes, tous des hachages et des générateurs : les usages de `>>>` qu’un code a au-delà ne sont pas mesurés.
 - Le `.d.ts` d’une fonction qui donne un `u32` dit `number`, comme aujourd’hui.
+
+### Les prototypes, et leurs écarts, dits avant qu’aucune option ne soit chronométrée (2026-12-16)
+
+u1 et u2 sont construites dans un seul compilateur : `>>>` est lu comme un seul opérateur (`crates/perasc-syntax/src/parser/expr.rs`), typé par `Checker::unsigned_shift`, abaissé vers `BinOp::ShrU`, et écrit `>>>` par le backend géré ; `PERAS_PROTO_SHR=u2` construit u2, u1 sinon (`perasc_check::shift_keeps_type`). u0 n’est pas un compilateur : ce sont les portages écrits sans `>>>`. Les portages sont `bench/shift/u0.peras`, `u1.peras` et `u2.peras`, depuis `bench/shift/shift.ts` ; `scripts/bench-shift.mjs` les mesure.
+
+- **K5 est rempli pour toute la famille** : `>>=`, `<<=`, `&=`, `|=` et `^=` avaient la même erreur que `>>>=`, le « attendu une valeur » d’E0100 ; tous reçoivent maintenant E0104, « `>>=` n’est pas un opérateur de Peras », avec l’affectation écrite en entier (constat F360).
+- **Les erreurs rencontrées en portant**, la troisième mesure de la facilité : u1, trois essais. Le premier a rencontré E0210 (`a ^ (a >>> 15)`, un `i32` face à un `u32`) et E0215 (`Math.imul` sur un `u32`) ; le deuxième E0215 de nouveau (`Math.imul` sur un `i32` : Peras n’a pas de `Math.imul`, constat F359, le produit est `wrappingMul`, et l’addition `| 0` de TypeScript est `wrappingAdd`, puisque `+` s’arrête sur un débordement en debug). u2, un essai depuis le portage de u1, ses conversions retirées. u0, un essai depuis le même.
+- **Les lexèmes changés** sont comptés par une distance d’édition sur les lexèmes du corps de chaque fonction, commentaires exclus (`scripts/bench-shift.mjs`), la même pour chaque option.

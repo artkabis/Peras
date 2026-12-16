@@ -619,7 +619,39 @@ impl Checker<'_> {
             self.invalid_operator(span, op.symbol(), &common, needed_bound(op));
             return Ty::Error;
         }
+        if op == BinaryOp::ShrU {
+            return self.unsigned_shift(&common, span);
+        }
         if op.is_comparison() { Ty::Bool } else { common }
+    }
+
+    /// Decision 0079, prototype: what `a >>> b` gives. u1 (the default):
+    /// a `u32` from an `i32` or a `u32`, a `u64` from an `i64` or a `u64`,
+    /// as TypeScript reads the result unsigned; u2 (`PERAS_PROTO_SHR=u2`):
+    /// the operand's own type. The narrower integers are refused.
+    fn unsigned_shift(&mut self, common: &Ty, span: Span) -> Ty {
+        let kept = crate::shift_keeps_type();
+        match common {
+            Ty::Error => Ty::Error,
+            Ty::IntLit | Ty::Int(IntTy::I32 | IntTy::U32) => {
+                if kept {
+                    common.clone()
+                } else {
+                    Ty::Int(IntTy::U32)
+                }
+            }
+            Ty::Int(IntTy::I64 | IntTy::U64) => {
+                if kept {
+                    common.clone()
+                } else {
+                    Ty::Int(IntTy::U64)
+                }
+            }
+            _ => {
+                self.invalid_operator(span, ">>>", common, Bound::Integer);
+                Ty::Error
+            }
+        }
     }
 
     /// The common type of two operands, or `None` after reporting a mismatch.
@@ -1231,9 +1263,12 @@ const fn needed_bound(op: BinaryOp) -> Bound {
     match op {
         BinaryOp::Eq | BinaryOp::Ne => Bound::Eq,
         BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => Bound::Ord,
-        BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor | BinaryOp::Shl | BinaryOp::Shr => {
-            Bound::Integer
-        }
+        BinaryOp::BitAnd
+        | BinaryOp::BitOr
+        | BinaryOp::BitXor
+        | BinaryOp::Shl
+        | BinaryOp::Shr
+        | BinaryOp::ShrU => Bound::Integer,
         _ => Bound::Numeric,
     }
 }
@@ -1287,9 +1322,12 @@ fn operand_allowed(op: BinaryOp, ty: &Ty) -> bool {
         | BinaryOp::Le
         | BinaryOp::Gt
         | BinaryOp::Ge => ty.is_numeric(),
-        BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor | BinaryOp::Shl | BinaryOp::Shr => {
-            ty.is_integer()
-        }
+        BinaryOp::BitAnd
+        | BinaryOp::BitOr
+        | BinaryOp::BitXor
+        | BinaryOp::Shl
+        | BinaryOp::Shr
+        | BinaryOp::ShrU => ty.is_integer(),
         BinaryOp::And | BinaryOp::Or => *ty == Ty::Bool,
     }
 }

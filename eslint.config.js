@@ -27,6 +27,8 @@ export default defineConfig(
       "bench/next/**",
       // Decision 0077's W2, decision 0046's A1 changed in a copy, kept as written; checked by bench/share/tsconfig.json.
       "bench/share/**",
+      // Decision 0079's TypeScript, the ports' source, kept as written; checked by bench/shift/tsconfig.json.
+      "bench/shift/**",
       // Decision 0047's specification and versions, kept as written; the
       // TypeScript checked by bench/frame/tsconfig.json.
       "bench/frame/**",

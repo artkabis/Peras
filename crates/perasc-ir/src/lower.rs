@@ -2461,6 +2461,7 @@ const fn bin_op(op: BinaryOp) -> BinOp {
         BinaryOp::BitXor => BinOp::BitXor,
         BinaryOp::Shl => BinOp::Shl,
         BinaryOp::Shr => BinOp::Shr,
+        BinaryOp::ShrU => BinOp::ShrU,
         BinaryOp::Eq => BinOp::Eq,
         BinaryOp::Ne => BinOp::Ne,
         BinaryOp::Lt => BinOp::Lt,

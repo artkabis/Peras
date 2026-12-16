@@ -367,6 +367,7 @@ impl Module<'_> {
             BinaryOp::BitXor => "^",
             BinaryOp::Shl => "<<",
             BinaryOp::Shr => ">>",
+            BinaryOp::ShrU => ">>>",
             BinaryOp::And => "&&",
             BinaryOp::Or => "||",
         };
@@ -429,6 +430,7 @@ impl Module<'_> {
                 let signed = !matches!(int, IntTy::U8 | IntTy::U16 | IntTy::U32 | IntTy::U64);
                 wrap(int, &format!("{helper}({a}, {b}, {signed})"))
             }
+            BinaryOp::ShrU => unsigned_shift(int, a, b),
             BinaryOp::Shl if big => wrap(int, &format!("{a} << ({b} & 63n)")),
             BinaryOp::Shr if big => format!("({a} >> ({b} & 63n))"),
             BinaryOp::Shl => wrap(int, &format!("{a} << {b}")),
@@ -801,5 +803,24 @@ impl Module<'_> {
             });
         }
         None
+    }
+}
+
+/// Decision 0079, prototype: `a >>> b`, the bits shifted in as zeros; under
+/// u1 the result read unsigned, under u2 (`PERAS_PROTO_SHR=u2`) in the
+/// operand's own type.
+fn unsigned_shift(int: IntTy, a: &str, b: &str) -> String {
+    let kept = perasc_check::shift_keeps_type();
+    if is_big(int) {
+        let shifted = format!("(BigInt.asUintN(64, {a}) >> (BigInt({b}) & 63n))");
+        if kept && int == IntTy::I64 {
+            format!("BigInt.asIntN(64, {shifted})")
+        } else {
+            shifted
+        }
+    } else if kept && int == IntTy::I32 {
+        format!("(({a} >>> {b}) | 0)")
+    } else {
+        format!("({a} >>> {b})")
     }
 }

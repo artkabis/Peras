@@ -60,3 +60,11 @@ The option chosen meets K1 to K5 with the fewest tokens changed (K2); u1 on a ti
 
 - Three programs, all hashes and generators: the uses of `>>>` a codebase has beyond them are not measured.
 - The `.d.ts` of a function that gives a `u32` says `number`, as today.
+
+### The prototypes, and their departures, said before any option is timed (2026-12-16)
+
+u1 and u2 are built in one compiler: `>>>` is parsed as one operator (`crates/perasc-syntax/src/parser/expr.rs`), typed by `Checker::unsigned_shift`, lowered to `BinOp::ShrU`, and written `>>>` by the managed back end; `PERAS_PROTO_SHR=u2` builds u2, u1 otherwise (`perasc_check::shift_keeps_type`). u0 is no compiler: it is the ports written without `>>>`. The ports are `bench/shift/u0.peras`, `u1.peras` and `u2.peras`, from `bench/shift/shift.ts`; `scripts/bench-shift.mjs` measures them.
+
+- **K5 is met for the whole family**: `>>=`, `<<=`, `&=`, `|=` and `^=` had the same error as `>>>=`, E0100's "expected a value"; all now get E0104, "`>>=` is not an operator of Peras", with the assignment written in full (finding F360).
+- **The errors met while porting**, the ease's third measure: u1, three tries. The first met E0210 (`a ^ (a >>> 15)`, an `i32` against a `u32`) and E0215 (`Math.imul` on a `u32`); the second E0215 again (`Math.imul` on an `i32`: Peras has no `Math.imul`, finding F359, the product is `wrappingMul`, and TypeScript's `| 0` addition is `wrappingAdd`, as `+` stops on an overflow in debug). u2, one try from u1's port, its conversions removed. u0, one try from the same.
+- **Tokens changed** are counted by an edit distance on the tokens of each function's body, comments left out (`scripts/bench-shift.mjs`), the same for every option.

@@ -195,6 +195,24 @@ pub(super) fn unexpected(token: Token, text: &str, label: Message) -> Diagnostic
     }
 }
 
+/// `E0104`: `>>>=`, `&=` and their kind, which Peras does not have
+/// (decision 0079).
+pub(super) fn compound_bitwise(span: Span, operator: &str, binary: &str) -> Diagnostic {
+    Diagnostic {
+        code: codes::UNEXPECTED_TOKEN,
+        message: Message::new("parse-compound-bitwise").text("operator", operator),
+        labels: vec![primary(
+            span,
+            Message::new("parse-compound-bitwise-label").text("operator", binary),
+        )],
+        cause: Message::new("parse-compound-bitwise-why"),
+        fix: fix(
+            Message::new("parse-compound-bitwise-fix").text("operator", binary),
+            Vec::new(),
+        ),
+    }
+}
+
 /// `E0105`
 pub(super) fn expected_type(token: Token, text: &str) -> Diagnostic {
     Diagnostic {

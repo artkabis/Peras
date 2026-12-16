@@ -216,6 +216,10 @@ parse-unexpected-expected-label = expected `{ $expected }`
 parse-unexpected-separator-label = expected `,` or `{ $close }`
 parse-unexpected-why = Each construct has a fixed shape, such as `fn name(parameter: Type): Type {"{"} … {"}"}` or `let name = value;`, and this token does not fit at this point.
 parse-unexpected-fix = check this line for a missing operator, separator or bracket
+parse-compound-bitwise = `{ $operator }` is not an operator of Peras
+parse-compound-bitwise-label = no assignment form of `{ $operator }`
+parse-compound-bitwise-why = Peras assigns with `=`, `+=`, `-=`, `*=`, `/=` and `%=`; the bitwise and shift operators have no assignment form.
+parse-compound-bitwise-fix = write the assignment in full: `x = x { $operator } value`
 
 # E0105
 parse-expected-type = expected a type, found { $eof ->
