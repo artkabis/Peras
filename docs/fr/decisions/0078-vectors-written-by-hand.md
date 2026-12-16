@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0078-vectors-written-by-hand.md)
 
-_Statut : protocole enregistré le 2026-12-16, avant tout prototype ou mesure, comme le veut la règle du projet ; les planchers mesurés le même jour à `3afed88` : les deux passent (W1, le R60 de F 1,621 fois celui de C ; W2, 0,366 du temps de v0), v1 et v2 sont construites. Demandé par le propriétaire le 2026-12-16 (« Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU »), la première des deux étapes de la phase 6 ; le pont vers WebGPU la suit, dans une décision à lui. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : protocole enregistré le 2026-12-16, avant tout prototype ou mesure, comme le veut la règle du projet ; les planchers mesurés le même jour à `3afed88` : les deux passent (W1, le R60 de F 1,621 fois celui de C ; W2, 0,366 du temps de v0) ; v1 construite et mesurée à `bc5118d` : elle remplit K3 et échoue K2 par sa borne et K4 de 40 %, le coût de ses vérifications de bornes non prouvées ; rien n’atterrit, une v1b avec ces vérifications prouvées est enregistrée. Demandé par le propriétaire le 2026-12-16 (« Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU »), la première des deux étapes de la phase 6 ; le pont vers WebGPU la suit, dans une décision à lui. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -83,3 +83,21 @@ v1 est construite (`crates/perasc-check/src/vectors.rs`, `crates/perasc-ir/src/l
 4. **Le mode géré refuse les vecteurs** dans le prototype (E0900) ; **le backend Rust** les calcule comme des valeurs (`u128`, voie par voie), et le code qui les lit dans un tableau, qui utilise le tas, ne l’atteint jamais, comme pour tout tableau. K1 se lit ici sur le backend direct et l’interpréteur ; le découpage du mode géré est construit avant que rien n’atterrisse, ou K1 échoue.
 5. **v2 n’est pas construite pour la mesure de vitesse** : elle donnerait la même IR, les mêmes instructions, que v1 (une couche de noms) ; sa vitesse est celle de v1 par construction, et K6 compare les deux sur les programmes écrits dans chacune. Si K6 ne peut se lire qu’en la construisant, elle sera construite alors.
 6. **Les vérifications de bornes d’un vecteur coûtent** : `xs.vec4(i)` vérifie `i` et `i + 3` face à la longueur, en la relisant chaque fois ; les boucles du vectoriseur prouvent les leurs inutiles (`bounds.rs`), celles-ci ne sont pas prouvées. Mesuré tel que construit : l’écart à F qui en reste est la marge d’une étape suivante, dite avec les chiffres.
+
+### Les options, mesurées (2026-12-16)
+
+À `bc5118d`, sur le Xeon de la session (4 cœurs), Node 24 et Chromium 158 ; les tours dans `bench/vectors/results.json` et `cave.json`, les tableaux dans `RESULTS.md` et `CAVE.md`. Chaque version a donné le résultat de sa référence avant d’être chronométrée (W1 les mêmes pixels que A, W2 la somme de son ordre, W3 chaque élément de `y`).
+
+| Programme                                          | V1, rapport à la référence, médiane (intervalle à 95 %) | F, le plancher        | A/A                   | Critère                                |
+| -------------------------------------------------- | ------------------------------------------------------- | --------------------- | --------------------- | -------------------------------------- |
+| W1, le R60 de la caverne sur celui de C (15 tours) | 1,429 (1,222 à 1,655)                                   | 1,643 (1,394 à 1,871) | 1,000 (0,931 à 1,071) | K2 : au moins 1,4, sa borne basse 1,25 |
+| W2, le temps sur celui de v0 (21 tours, 3 séries)  | 0,435 (0,417 à 0,446)                                   | 0,329 (0,312 à 0,341) | 1,021 (1,007 à 1,033) | K3 : au plus 0,5, sa borne haute 0,55  |
+| W3, le temps sur celui de v0 (21 tours, 3 séries)  | 1,421 (1,371 à 1,626)                                   |                       | 1,002 (0,990 à 1,014) | K4 : au plus 1,02, sa borne haute      |
+
+- **K1** tient sur ce que couvre le prototype : le backend direct et l’interpréteur donnent les résultats voie par voie (`vector_tests.rs`, `vectors_need_simd`), et chaque version ici ceux de sa référence ; le mode géré n’est pas construit (écart 4), donc K1 ne peut pas encore être rempli pour atterrir.
+- **K2 échoue par sa borne** : V1 tient un rayon 1,429 fois celui de C, au-dessus de 1,4, mais son intervalle descend à 1,222, sous 1,25.
+- **K3 tient** : le produit scalaire en vecteurs prend 0,435 du temps de la boucle scalaire.
+- **K4 échoue, et de beaucoup** : là où le vectoriseur fait déjà `y = a·x + y` quatre voies à la fois, la même boucle écrite en vecteurs prend 1,421 de son temps.
+- **La cause, lue dans l’IR avant la mesure (écart 6)** : chaque `vec4` et `setVec4` vérifie sa première et sa dernière voie face à une longueur qu’il relit, quatre vérifications par tour dans W2, six dans W3, là où les boucles du vectoriseur n’en ont aucune, prouvées inutiles par `bounds.rs`. F, qui n’en a aucune, est à 0,329 sur W2 là où V1 est à 0,435, et la V1 de W3 fait trois fois les vérifications de celle de W2.
+
+**Verdict, tel que construit : v1 n’atterrit pas.** Elle remplit K3 et échoue K2 par sa borne et K4 de 40 %. La règle du protocole dit que rien n’atterrit quand K2 n’est pas rempli. La marge est nommée : les vérifications des voies d’un vecteur, que le compilateur pourrait prouver comme il prouve celles d’un scalaire (`i + 3 < xs.length` tiré de la condition de la boucle). C’est un prototype v1b, enregistré ici avant d’être construit ou mesuré, avec les mêmes programmes et critères : v1 avec les bornes de `vec4`, `setVec4`, `vec2` et `setVec2` prouvées là où la condition de la boucle couvre leur dernière voie, écrite `i + 3 < xs.length`, et vérifiées seulement ailleurs. Le propriétaire a demandé le 2026-12-16 `>>>` d’abord ; v1b le suit.

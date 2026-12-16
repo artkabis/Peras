@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0078-vectors-written-by-hand.md)
 
-_Status: protocol registered on 2026-12-16, before any prototype or measure, as the rule of the project asks; the floors measured the same day at `3afed88`: both pass (W1, F's R60 1.621 times C's; W2, 0.366 of v0's time), v1 and v2 are built. Asked by the owner on 2026-12-16 ("Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU"), the first of phase 6's two steps; the bridge to WebGPU follows it, a decision of its own. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-16, before any prototype or measure, as the rule of the project asks; the floors measured the same day at `3afed88`: both pass (W1, F's R60 1.621 times C's; W2, 0.366 of v0's time); v1 built and measured at `bc5118d`: it meets K3 and fails K2 by its bound and K4 by 40 %, the cost of its unproved bounds checks; nothing lands, a v1b with those checks proved is registered. Asked by the owner on 2026-12-16 ("Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU"), the first of phase 6's two steps; the bridge to WebGPU follows it, a decision of its own. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -83,3 +83,21 @@ v1 is built (`crates/perasc-check/src/vectors.rs`, `crates/perasc-ir/src/lower/v
 4. **The managed mode refuses vectors** in the prototype (E0900); **the Rust backend** computes them as values (`u128`, lane by lane), and code that reads them from an array, which uses the heap, never reaches it, as for every array. K1 is read on the direct backend and the interpreter here; the managed mode's splitting is built before anything lands, or K1 fails.
 5. **v2 is not built for the speed measure**: it would give the same IR, the same instructions, as v1 (a layer of names); its speed is v1's by construction, and K6 compares the two on the programs written in each. If K6 can only be read by building it, it is built then.
 6. **The checks of a vector's bounds cost**: `xs.vec4(i)` checks `i` and `i + 3` against the length, each reading it; the vectorizer's loops prove theirs away (`bounds.rs`), these are not proved. Measured as built: a gap to F that this leaves is the room of a later step, said with the figures.
+
+### The options, measured (2026-12-16)
+
+At `bc5118d`, on the Xeon of the session (4 cores), Node 24 and Chromium 158; the rounds in `bench/vectors/results.json` and `cave.json`, the tables in `RESULTS.md` and `CAVE.md`. Every version gave its reference's result before it was timed (W1 the same pixels as A, W2 the sum of its order, W3 every element of `y`).
+
+| Program                                    | V1, ratio to the reference, median (95 % interval) | F, the floor           | A/A                    | Criterion                            |
+| ------------------------------------------ | -------------------------------------------------- | ---------------------- | ---------------------- | ------------------------------------ |
+| W1, the cave's R60 over C's (15 rounds)    | 1.429 (1.222 to 1.655)                             | 1.643 (1.394 to 1.871) | 1.000 (0.931 to 1.071) | K2: at least 1.4, its low bound 1.25 |
+| W2, the time over v0's (21 rounds, 3 runs) | 0.435 (0.417 to 0.446)                             | 0.329 (0.312 to 0.341) | 1.021 (1.007 to 1.033) | K3: at most 0.5, its high bound 0.55 |
+| W3, the time over v0's (21 rounds, 3 runs) | 1.421 (1.371 to 1.626)                             |                        | 1.002 (0.990 to 1.014) | K4: at most 1.02, its high bound     |
+
+- **K1** holds on what the prototype covers: the direct backend and the interpreter give the results lane by lane (`vector_tests.rs`, `vectors_need_simd`), and every version its reference's here; the managed mode is not built (departure 4), so K1 cannot be met for landing yet.
+- **K2 fails by its bound**: V1 holds a radius 1.429 times C's, above 1.4, but its interval goes down to 1.222, under 1.25.
+- **K3 holds**: the dot product in vectors takes 0.435 of the scalar loop's time.
+- **K4 fails, and by much**: where the vectorizer already runs `y = a·x + y` four lanes at once, the same loop written in vectors takes 1.421 of its time.
+- **The cause, read in the IR before the measure (departure 6)**: each `vec4` and `setVec4` checks its first and last lane against a length it reads again, four checks a turn in W2, six in W3, where the vectorizer's loops have none, proved away by `bounds.rs`. F, which has none, is 0.329 on W2 where V1 is 0.435, and W3's V1 does three times the checks of W2's.
+
+**Verdict, as built: v1 does not land.** It meets K3 and fails K2 by its bound and K4 by 40 %. The protocol's rule says nothing lands when K2 is not met. The room is named: the checks of a vector's lanes, which the compiler could prove as it proves a scalar's (`i + 3 < xs.length` from the loop's condition). That is a prototype v1b, registered here before it is built or measured, with the same programs and criteria: v1 with the bounds of `vec4`, `setVec4`, `vec2` and `setVec2` proved where the loop's condition covers their last lane, written `i + 3 < xs.length`, and only checked elsewhere. The owner asked on 2026-12-16 for `>>>` first; v1b follows it.
