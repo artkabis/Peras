@@ -107,3 +107,20 @@ v1 est construite (`crates/perasc-check/src/vectors.rs`, `crates/perasc-ir/src/l
 `crates/perasc-ir/src/bounds.rs` compte désormais une boucle dont la condition est `i + k < borne`, `k` de 0 à 15, et dont le pas est `i = i + s`, `s` de 1 à `k + 1` : dedans, une vérification de `i + j`, `j` de 0 à `k`, est prouvée, sous la garde `borne <= 2147483647 - k` que l’addition de la condition ne peut pas déborder, calculée une fois avec les autres avant la boucle ; la boucle telle qu’écrite tourne quand une garde échoue, ses résultats et ses arrêts inchangés. Tests : `a_loop_of_four_lanes_proves_its_bounds` (`opt_tests.rs`, qui échoue avec un pas de `k + 2`), et le générateur du test différentiel (`crates/perasc-driver/tests/differential.rs`) étendu avec des boucles de quatre voies et de trois lectures, qui passe à 2 000 graines et échoue quand la boucle rapide oublie le `+ k`.
 
 Les programmes : les V1b de W2 et W3 (`bench/vectors/dot-v1b.peras`, `saxpy-v1b.peras`), celles de V1 avec leurs boucles écrites `i + 3 < xs.length`. **W1 n’est pas changé par v1b** : la passe en travers de la caverne lit le mur en `o + x + k`, le décalage d’une ligne, le tour du rayon et le pixel, qu’aucune boucle comptée de `x` ne prouve ; sa V1b est sa V1, mesurée de nouveau dans les tours de cette décision avec `node scripts/bench-cave.mjs --vectors`. K2 peut alors échouer de nouveau par sa borne, comme à `bc5118d`, ce que cet enregistrement dit avant la mesure.
+
+### v1b, mesurée (2026-12-16)
+
+À `83b7373`, la même machine, Node 24 et Chromium 158 ; les tours dans `bench/vectors/results.json` et `cave.json` (qui remplacent ceux de `bc5118d`, gardés dans git).
+
+| Programme                 | V1b, rapport à la référence (intervalle à 95 %) | V1 dans les mêmes tours | F                     | A/A                   | Critère                    |
+| ------------------------- | ----------------------------------------------- | ----------------------- | --------------------- | --------------------- | -------------------------- |
+| W1, R60 sur celui de C    | 1,417 (1,370 à 1,652), V1b est V1               |                         | 1,720 (1,625 à 1,870) | 1,000 (0,958 à 1,087) | K2 : 1,4, borne basse 1,25 |
+| W2, temps sur celui de v0 | 0,345 (0,336 à 0,355)                           | 0,407 (0,399 à 0,423)   | 0,309 (0,299 à 0,315) | 1,002 (0,986 à 1,009) | K3 : 0,5, borne haute 0,55 |
+| W3, temps sur celui de v0 | 1,031 (1,014 à 1,053)                           | 1,589 (1,517 à 1,672)   |                       | 1,011 (1,000 à 1,028) | K4 : 1,02, borne haute     |
+
+- **K3 tient**, et v1b amène W2 à 12 % du plancher (0,345 contre 0,309 pour F), là où V1 était 32 % au-dessus.
+- **K4 : v1b ramène la perte de W3 de 59 % à 3 %, et K4 est indéterminé.** La borne haute de V1b est 1,053, au-dessus de 1,02 ; mais la borne haute de l’A/A lui-même est 1,028, au-dessus de 1,02 aussi : le seuil de K4 est dans le bruit de cette machine, et selon la règle du constat M042 il ne décide rien ici. Ce qu’on peut dire : des vecteurs à la main ne perdent plus face au vectoriseur que de quelques pour cent sur la boucle qu’il prend le mieux.
+- **K2 : le même programme, mesuré deux fois, a franchi sa borne.** La V1 de W1 a donné une borne basse de 1,222 à `bc5118d` et 1,370 ici, avec des médianes de 1,429 et 1,417 : la borne basse de 1,25 de K2 est dans ce qu’une série de 15 tours peut déplacer, le piège du constat M054. Les deux médianes sont au-dessus de 1,4.
+- **K1, K5 et K6 restent à remplir avant que rien n’atterrisse** : le mode géré refuse les vecteurs (écart 4) ; `check-regression` et la facilité de W4, écrit avec le `v128` d’AssemblyScript et le `core::arch::wasm32` de Rust, ne sont pas encore lancés.
+
+**Où en est la décision** : les vecteurs écrits à la main donnent au produit scalaire 2,9 fois la vitesse de la boucle scalaire (0,345), et un rayon de flou 1,4 fois plus large à soixante images par seconde, sans rien coûter de mesurable sur une boucle que le compilateur vectorise déjà. Pour atterrir, v1b a besoin du découpage du mode géré (K1), de `check-regression` (K5) et de la facilité de W4 (K6), puis du verdict.

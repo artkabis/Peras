@@ -107,3 +107,20 @@ At `bc5118d`, on the Xeon of the session (4 cores), Node 24 and Chromium 158; th
 `crates/perasc-ir/src/bounds.rs` now counts a loop whose condition is `i + k < bound`, `k` from 0 to 15, and whose step is `i = i + s`, `s` from 1 to `k + 1`: inside, a check of `i + j`, `j` from 0 to `k`, is proved, under the guard `bound <= 2147483647 - k` that the condition's addition cannot overflow, computed once with the others before the loop; the loop as written runs when a guard fails, its results and traps unchanged. Tests: `a_loop_of_four_lanes_proves_its_bounds` (`opt_tests.rs`, failing with a step of `k + 2`), and the differential test's generator (`crates/perasc-driver/tests/differential.rs`) extended with loops of four lanes and of three reads, passing at 2,000 seeds and failing when the fast loop forgets `+ k`.
 
 The programs: W2's and W3's V1b (`bench/vectors/dot-v1b.peras`, `saxpy-v1b.peras`), V1's with their loops written `i + 3 < xs.length`. **W1 is not changed by v1b**: the cave's pass across reads the wall at `o + x + k`, a row's offset, the radius's turn and the pixel, which no counted loop of `x` proves; its V1b is its V1, measured again in this decision's rounds with `node scripts/bench-cave.mjs --vectors`. K2 may then fail again by its bound, as at `bc5118d`, which this registration says before the measure.
+
+### v1b, measured (2026-12-16)
+
+At `83b7373`, the same machine, Node 24 and Chromium 158; the rounds in `bench/vectors/results.json` and `cave.json` (which replace `bc5118d`'s, kept in git).
+
+| Program            | V1b, ratio to the reference (95 % interval) | V1 in the same rounds  | F                      | A/A                    | Criterion                |
+| ------------------ | ------------------------------------------- | ---------------------- | ---------------------- | ---------------------- | ------------------------ |
+| W1, R60 over C's   | 1.417 (1.370 to 1.652), V1b is V1           |                        | 1.720 (1.625 to 1.870) | 1.000 (0.958 to 1.087) | K2: 1.4, low bound 1.25  |
+| W2, time over v0's | 0.345 (0.336 to 0.355)                      | 0.407 (0.399 to 0.423) | 0.309 (0.299 to 0.315) | 1.002 (0.986 to 1.009) | K3: 0.5, high bound 0.55 |
+| W3, time over v0's | 1.031 (1.014 to 1.053)                      | 1.589 (1.517 to 1.672) |                        | 1.011 (1.000 to 1.028) | K4: 1.02, high bound     |
+
+- **K3 holds**, and v1b brings W2 within 12 % of the floor (0.345 against F's 0.309), where V1 was 32 % above it.
+- **K4: v1b cut W3's loss from 59 % to 3 %, and K4 is undetermined.** V1b's high bound is 1.053, over 1.02; but the A/A's own high bound is 1.028, over 1.02 too: K4's threshold sits inside this machine's noise, and by the rule of finding M042 it decides nothing here. What can be said: hand vectors no longer lose to the vectorizer by more than a few per cent on the loop it takes best.
+- **K2: the same program, measured twice, crossed its bound.** W1's V1 gave a low bound of 1.222 at `bc5118d` and 1.370 here, with medians of 1.429 and 1.417: K2's low bound of 1.25 sits inside what one run of 15 rounds can move, the trap of finding M054. Both medians are above 1.4.
+- **K1, K5 and K6 are still to be met before anything lands**: the managed mode refuses vectors (departure 4); `check-regression` and the ease of W4, written in AssemblyScript's `v128` and Rust's `core::arch::wasm32`, are not yet run.
+
+**Where it stands**: the vectors written by hand give the dot product 2.9 times the scalar loop's speed (0.345), and a blur radius 1.4 times wider at sixty frames a second, at the cost of nothing measurable on a loop the compiler already vectorizes. To land, v1b needs the managed mode's splitting (K1), `check-regression` (K5) and W4's ease (K6), then the verdict.
