@@ -54,6 +54,8 @@ export default defineConfig(
       // The Shield of Achilles, a demo (idea I050), kept as written; its
       // TypeScript checked by examples/shield/tsconfig.json.
       "examples/shield/**",
+      // The game's models as data, and its page's script inline (examples/game/README.md).
+      "examples/game/public/**",
       // The modules and tests of decision 0040, measured as written (scripts/bench-tests.mjs).
       "bench/tests/**",
       // The versions of decision 0015, measured as written (scripts/bench-stream.mjs).

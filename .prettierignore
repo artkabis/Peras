@@ -35,6 +35,8 @@ bench/garden/run-1/
 bench/garden/garden.d.peras.ts
 # Written by vite-plugin-peras when the stream app (examples/stream) builds.
 examples/stream/src/telemetry.d.peras.ts
+# Written by vite-plugin-peras when the game (examples/game) builds.
+examples/game/src/game.d.peras.ts
 bench/backends/RESULTS.md
 bench/browser/RESULTS.md
 bench/browser/WORKERS.md
@@ -69,3 +71,6 @@ design/logo/*.svg
 # The results of decision 0075, written by scripts/bench-spheres.mjs.
 bench/spheres/RESULTS.md
 bench/spheres/results.json
+
+# The game's models, as the game reads them (examples/game/README.md).
+examples/game/public/data/

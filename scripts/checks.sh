@@ -17,6 +17,9 @@ cargo test -q --workspace
 cargo build -q --release -p perasc
 # What a TypeScript developer misses, asked of the compiler just built (I038).
 node scripts/gaps.mjs --check
+# The observatory's map, which the CI alone checked (M076): a results file
+# changed makes it say other figures.
+node scripts/observatory-map.mjs --check
 pnpm run docs
 pnpm run check
 echo "all checks pass"
