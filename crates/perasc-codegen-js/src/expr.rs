@@ -100,6 +100,12 @@ impl Module<'_> {
 
     /// An expression.
     pub(crate) fn expr(&mut self, id: ExprId) -> String {
+        // Decision 0078: a vector is its lanes, never one JavaScript value.
+        if matches!(self.ty(id), Ty::Vector(_)) {
+            let span = self.ast.expr(id).span;
+            self.unsupported(span, "vector");
+            return "undefined".to_owned();
+        }
         // Decision 0030's option c, prototyped: an integer used as a float;
         // a `BigInt` becomes a number.
         if self.analysis.widened.contains_key(&id) {
@@ -685,6 +691,9 @@ impl Module<'_> {
             return js;
         }
         if let Some(js) = self.library_call(id, base, args) {
+            return js;
+        }
+        if let Some(js) = self.vector_scalar(id, base, text, args) {
             return js;
         }
         // `Math.f(x, …)`, the method `f` of `x` (decision 0035, a2).

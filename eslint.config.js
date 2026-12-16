@@ -29,6 +29,8 @@ export default defineConfig(
       "bench/share/**",
       // Decision 0079's TypeScript, the ports' source, kept as written; checked by bench/shift/tsconfig.json.
       "bench/shift/**",
+      // Decision 0078's W4, AssemblyScript read and counted, not TypeScript.
+      "bench/vectors/ease/**",
       // Decision 0047's specification and versions, kept as written; the
       // TypeScript checked by bench/frame/tsconfig.json.
       "bench/frame/**",

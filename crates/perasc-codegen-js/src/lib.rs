@@ -31,6 +31,7 @@ mod runtime;
 mod share;
 mod shared;
 mod stmt;
+mod vectors;
 
 pub use dts::declarations;
 
@@ -188,6 +189,8 @@ struct Module<'a> {
     current: Function,
     /// The structure types some statement changes in place (decision 0077, s2).
     changed: std::cell::OnceCell<std::collections::HashSet<usize>>,
+    /// The locals split into lanes (decision 0078), by binding.
+    vector_locals: std::collections::HashSet<usize>,
 }
 
 /// What generating one function needs.
@@ -313,6 +316,7 @@ impl<'a> Module<'a> {
             top: HashMap::new(),
             current: Function::default(),
             changed: std::cell::OnceCell::new(),
+            vector_locals: std::collections::HashSet::new(),
         }
     }
 

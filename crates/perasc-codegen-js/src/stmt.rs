@@ -49,6 +49,9 @@ impl Module<'_> {
     }
 
     pub(crate) fn stmt(&mut self, stmt: &Stmt) {
+        if self.vector_stmt(stmt) {
+            return;
+        }
         match &stmt.kind {
             // Decision 0028's option 2c, prototyped: the value of `Some` or
             // `Ok`, or the block, which leaves.

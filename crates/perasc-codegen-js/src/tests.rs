@@ -112,6 +112,24 @@ fn an_arrow_function_making_a_structure_gives_it() {
     );
 }
 
+/// Vectors in a managed module, split into their lanes (decision 0078): each
+/// lane computed as WebAssembly's SIMD computes it, an `f32` rounded at
+/// each step, an `i32` wrapped, and an array read four at once.
+#[test]
+fn vectors_are_split_into_lanes() {
+    gives(
+        "export fn main(): String {\n  \
+           const f = f32x4(100000000.0, 1.0, -100000000.0, 1.0);\n  \
+           const i = i32x4.splat(2147483647) + i32x4(1, 2, 3, 4);\n  \
+           let xs: Array<i32> = [1, 2, 3, 4, 5];\n  \
+           xs.setVec4(1, xs.vec4(0) * i32x4.splat(10));\n  \
+           const third = (f / f32x4.splat(3.0)).lane(1);\n  \
+           return `${f.sum()} ${i.lane(0)} ${xs[4]} ${third}`;\n\
+         }\n",
+        r#""1 -2147483648 40 0.33333334""#,
+    );
+}
+
 /// A structure taken from an array is a value: changing it, or the array
 /// a method gave back, never changes the array (decision 0077, F357).
 #[test]
