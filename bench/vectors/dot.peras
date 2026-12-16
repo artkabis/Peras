@@ -1,0 +1,19 @@
+// Decision 0078, W2: a reduction of floats, as Peras writes it today. The
+// vectorizer leaves these loops scalar: the order of a float's additions is
+// the program's, and only its writer may change it.
+
+export fn dot(a: Array<f32>, b: Array<f32>): f32 {
+  let s: f32 = 0.0;
+  for (let i = 0; i < a.length; i++) {
+    s = s + a[i] * b[i];
+  }
+  return s;
+}
+
+export fn sumsq(a: Array<f32>): f32 {
+  let s: f32 = 0.0;
+  for (let i = 0; i < a.length; i++) {
+    s = s + a[i] * a[i];
+  }
+  return s;
+}
