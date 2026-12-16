@@ -54,7 +54,7 @@ impl Module<'_> {
             // `Ok`, or the block, which leaves.
             StmtKind::Local(local) if local.otherwise.is_some() => self.local_else(local),
             StmtKind::Local(local) => {
-                let value = local.init.map(|init| self.expr(init));
+                let value = local.init.map(|init| self.taken(init));
                 let name = self.declare(local.name.span, self.ast.name(local.name.symbol));
                 let keyword = if local.mutable { "let" } else { "const" };
                 match value {
@@ -64,7 +64,7 @@ impl Module<'_> {
             }
             StmtKind::Return(value) => match value {
                 Some(value) => {
-                    let value = self.expr(*value);
+                    let value = self.taken(*value);
                     self.line(format!("return {value};"));
                 }
                 None => self.line("return;"),
@@ -341,8 +341,13 @@ impl Module<'_> {
 
     fn assignment(&mut self, target: ExprId, op: AssignOp, value: ExprId) -> String {
         let ty = self.ty(target);
+        self.cow_container(target);
         let place = self.place(target);
-        let value = self.expr(value);
+        let value = if matches!(op, AssignOp::Assign) {
+            self.taken(value)
+        } else {
+            self.expr(value)
+        };
         let op = match op {
             AssignOp::Assign => return self.write(&place, &value),
             AssignOp::Add => BinaryOp::Add,
@@ -356,6 +361,21 @@ impl Module<'_> {
         self.write(&place, &new)
     }
 
+    /// Under s3, the structure a write to `target` changes made its own.
+    fn cow_container(&mut self, target: ExprId) {
+        match &self.ast.expr(target).kind {
+            ExprKind::Field { base, .. } | ExprKind::Index { base, .. } => {
+                let base = *base;
+                self.cow_own(base);
+            }
+            ExprKind::Paren(inner) => {
+                let inner = *inner;
+                self.cow_container(inner);
+            }
+            _ => {}
+        }
+    }
+
     /// `target++`, `target--`, as an expression.
     fn step(&mut self, target: ExprId, op: StepOp) -> String {
         let ty = self.ty(target);
@@ -363,6 +383,7 @@ impl Module<'_> {
             Ty::Int(IntTy::I64 | IntTy::U64) => "1n",
             _ => "1",
         };
+        self.cow_container(target);
         let place = self.place(target);
         let current = self.read(&place);
         let op = if op == StepOp::Increment {

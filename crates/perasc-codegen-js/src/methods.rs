@@ -46,7 +46,12 @@ impl Module<'_> {
         };
         match ty {
             _ if shallow(ty) => value.to_owned(),
-            Ty::Array(t) if shallow(t) => format!("{value}.slice()"),
+            // Decision 0077, s3: marked shared, copied when written.
+            _ if crate::share::share() == crate::share::Share::S3 => format!("$cowMark({value})"),
+            // Decision 0077, s2: a structure no statement changes is shared.
+            _ if self.shares(ty) => value.to_owned(),
+            Ty::Array(t) if shallow(t) || self.shares(t) => format!("{value}.slice()"),
+            Ty::Option(t) if self.shares(t) => value.to_owned(),
             Ty::Array(t) => format!("{value}.map(({v}) => {})", self.copy_of(t, &v, depth + 1)),
             Ty::Option(t) if shallow(t) => value.to_owned(),
             Ty::Option(t) => bind(&|x| {
@@ -96,10 +101,12 @@ impl Module<'_> {
     ) -> String {
         let receiver = self.ty(base);
         let result = self.ty(id);
+        self.cow_receiver(base, name);
         let mut all = Vec::with_capacity(args.len() + 1);
         all.push(base);
         all.extend_from_slice(args);
         let values = self.exprs(&all);
+        let values = self.pushed(&receiver, name, &all, values);
         // A shared value as a receiver is lent, not held (decision 0033).
         let me = if self.is_rc_place(base) {
             self.lent(base)
@@ -349,8 +356,10 @@ impl Module<'_> {
             "pop" => format!("{me}.pop()"),
             "copy" if shallow(element) => format!("{me}.slice()"),
             "copy" => self.copy_of(&Ty::Array(Box::new(element.clone())), me, 0),
-            "slice" => format!("{me}.slice({}, {})", arg(0), arg(1)),
-            "concat" | "join" => format!("{me}.{name}({})", arg(0)),
+            // Decision 0077: the elements an array gives back are taken.
+            "slice" => self.taken_elements(element, format!("{me}.slice({}, {})", arg(0), arg(1))),
+            "concat" => self.taken_elements(element, format!("{me}.concat({})", arg(0))),
+            "join" => format!("{me}.join({})", arg(0)),
             "reverse" => format!("{me}.reverse()"),
             "sort" => {
                 let typed = match element {
@@ -369,7 +378,12 @@ impl Module<'_> {
             }
             "includes" => format!("({me}.indexOf({}) >= 0)", arg(0)),
             "indexOf" => format!("{me}.indexOf({})", arg(0)),
-            "map" | "filter" | "find" | "findIndex" | "some" | "every" => {
+            "filter" => self.taken_elements(element, format!("{me}.filter({})", arg(0))),
+            "find" if self.copies(element) => {
+                let found = format!("{me}.find({})", arg(0));
+                self.copy_of(&Ty::Option(Box::new(element.clone())), &found, 1)
+            }
+            "map" | "find" | "findIndex" | "some" | "every" => {
                 format!("{me}.{name}({})", arg(0))
             }
             "reduce" => format!("{me}.reduce({}, {})", arg(0), arg(1)),

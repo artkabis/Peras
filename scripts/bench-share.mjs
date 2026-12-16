@@ -17,8 +17,11 @@
 //      round by round, and its 95 % interval by bootstrap (scripts/stats.mjs).
 //   3. Memory: the JavaScript heap retained after `run`, after a forced
 //      collection, in bytes. Bytes shipped: each module's size.
+// Before them, W3 (bench/share/probe.apeiron, finding F357's cases and the
+// ways a write reaches a structure): each option's managed module gives the
+// owned module's results, or the run stops; s0's, known wrong, is recorded.
 //
-// Usage: node scripts/bench-share.mjs [--check] [--floors] [--options s0,s1,s2]
+// Usage: node scripts/bench-share.mjs [--check] [--floors] [--options s0,s1,s2,s3]
 //        [--rounds N] [--runs N]
 //        --check: small sizes, one round, one run, nothing written.
 // Writes bench/share/results.json (every round's raw time) and RESULTS.md, or
@@ -46,7 +49,7 @@ const check = argv.includes("--check");
 const floors = argv.includes("--floors");
 const ROUNDS = check ? 1 : Number(arg("--rounds", "21"));
 const RUNS = check ? 1 : Number(arg("--runs", "3"));
-const OPTIONS = arg("--options", "s0,s1,s2").split(",");
+const OPTIONS = arg("--options", "s0,s1,s2,s3").split(",");
 const root = join(import.meta.dirname, "..");
 const work = join(root, "target", "bench-share");
 const out = join(root, "bench", "share");
@@ -139,6 +142,42 @@ record.commit = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
 record.machine = `${cpus()[0]?.model ?? "?"}, ${String(cpus().length)} cores`;
 record.rust = spawnSync("rustc", ["--version"], { encoding: "utf8" }).stdout.trim();
 const lines = [];
+if (!floors) {
+  const probe = "bench/share/probe.apeiron";
+  const dir = join(work, "w3-owned");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "probe.peras"), readFileSync(join(root, probe)));
+  const r = spawnSync(
+    perasc,
+    ["build", join(dir, "probe.peras"), "--out", dir, "--color", "never"],
+    {
+      encoding: "utf8",
+    },
+  );
+  if (r.error !== undefined) throw r.error;
+  if (r.status !== 0) throw new Error(`W3, owned: ${r.stderr}`);
+  /** @typedef {{ default?: () => Promise<unknown>, probe(): string, written(): string }} Probe */
+  /** @param {string} file */
+  const results = async (file) => {
+    /** @type {unknown} */
+    const loaded = await import(pathToFileURL(file).href);
+    const m = /** @type {Probe} */ (loaded);
+    if (m.default !== undefined) await m.default();
+    return `${m.probe()} / ${m.written()}`;
+  };
+  const owned = await results(join(dir, "probe.js"));
+  /** @type {Record<string, string>} */
+  const w3 = { owned };
+  for (const o of OPTIONS) {
+    w3[o] = await results(build(probe, `w3-${o}`, o));
+    if (o !== "s0" && w3[o] !== owned)
+      throw new Error(`W3: ${o} gives ${w3[o]}, the owned mode ${owned}`);
+  }
+  record.w3 = w3;
+  lines.push("### W3, F357's cases", "", "| Version | Results |", "| --- | --- |");
+  for (const [name, got] of Object.entries(w3)) lines.push(`| ${name} | ${got} |`);
+  lines.push("");
+}
 for (const p of programs) {
   const n = check ? p.small : p.size;
   /** @type {[string, string][]} */

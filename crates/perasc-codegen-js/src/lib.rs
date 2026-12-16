@@ -28,6 +28,7 @@ mod expr;
 mod foreign;
 mod methods;
 mod runtime;
+mod share;
 mod shared;
 mod stmt;
 
@@ -155,6 +156,9 @@ pub fn generate(
         }
     }
     out.push_str(&extern_imports);
+    if share::share() == share::Share::S3 {
+        module.helpers.extend(["$cowMark", "$cowMarks", "$cowOwn"]);
+    }
     for helper in runtime::closure(&module.helpers) {
         let source = runtime::source(helper, options);
         if !source.is_empty() {
@@ -185,6 +189,8 @@ struct Module<'a> {
     top: HashMap<usize, String>,
     /// The function being generated.
     current: Function,
+    /// The structure types some statement changes in place (decision 0077, s2).
+    changed: std::cell::OnceCell<std::collections::HashSet<usize>>,
 }
 
 /// What generating one function needs.
@@ -309,6 +315,7 @@ impl<'a> Module<'a> {
             declared,
             top: HashMap::new(),
             current: Function::default(),
+            changed: std::cell::OnceCell::new(),
         }
     }
 

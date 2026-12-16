@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0077-structures-shared-or-copied.md](../../en/decisions/0077-structures-shared-or-copied.md)._
 
-_Statut : protocole enregistré le 2026-12-16, avant tout plancher, prototype ou mesure, comme le veut la règle du projet. Demandé par le propriétaire le 2026-12-16 (« A1 il semble qu'il coûte cher »), après que les applications de la décision 0046 ont été mesurées à nouveau à `9bb5040` : A1, les notes, 5,91 fois le temps de TypeScript, le plus gros coût des quatre. Elle répond à ce que le constat F125 laisse ouvert, les copies de l’A1, et au constat F357, trouvé en les lisant : un module géré partage une structure là où une valeur ne le devrait pas. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : protocole enregistré le 2026-12-16, avant tout plancher, prototype ou mesure, comme le veut la règle du projet ; les planchers mesurés le même jour à `ecfbee7` : ceux de s2 et de s3 passent (0,184 et 0,180 du temps de s0 sur l’A1), celui de s1 échoue comme prévu ; les trois options sont construites. Demandé par le propriétaire le 2026-12-16 (« A1 il semble qu'il coûte cher »), après que les applications de la décision 0046 ont été mesurées à nouveau à `9bb5040` : A1, les notes, 5,91 fois le temps de TypeScript, le plus gros coût des quatre. Elle répond à ce que le constat F125 laisse ouvert, les copies de l’A1, et au constat F357, trouvé en les lisant : un module géré partage une structure là où une valeur ne le devrait pas. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -69,3 +69,19 @@ L’option choisie remplit K1 à K6 avec le moindre temps sur W1 ; s2 avant s3 �
 - L’analyse de s2 porte sur tout le module : un type changé dans une fonction est copié dans toutes les autres. Une analyse plus fine, par endroit, n’est pas mesurée ici.
 
 ## Registre
+
+### Les planchers, mesurés (2026-12-16)
+
+À `ecfbee7`, `node scripts/bench-share.mjs --floors`, 21 tours en trois passes, dans Node 24 sur le Xeon de la session ; les tours dans `bench/share/floors.json`, le tableau dans [FLOORS.md](../../../bench/share/FLOORS.md). Chaque version donne le résultat du TypeScript, deux fois.
+
+| W1, l’A1, 2 000 notes | Médiane des rapports au TypeScript, intervalle à 95 % | Face à s0 |
+| --------------------- | ----------------------------------------------------- | --------: |
+| TypeScript de nouveau | 0,987 (0,965 à 1,019)                                 |           |
+| s0                    | 5,582 (5,435 à 5,862)                                 |      1,00 |
+| plancher de s1        | 5,738 (5,515 à 5,970)                                 |      1,03 |
+| plancher de s2        | 1,025 (0,998 à 1,065)                                 |     0,184 |
+| plancher de s3        | 1,002 (0,972 à 1,074)                                 |     0,180 |
+
+- **Les planchers de s2 et de s3 passent K2** avec de la marge : au plus 0,196 du temps de s0 aux bornes (1,065 sur 5,435), là où K2 demande 0,50 et une borne haute sous 0,55. Les deux sont construites.
+- **Le plancher de s1 échoue à K2**, comme enregistré : il paie la copie d’aujourd’hui et une de plus. Elle est construite dans tous les cas, base de K3 et repli de F357.
+- **Un écart, dit avant que toute option ne soit chronométrée : la sonde de K4 ne lit rien.** Le tas retenu après `run`, après un ramassage forcé, est sorti entre −96 656 et +2 584 octets : `run` rend une chaîne, et ce qu’il garde est dans le bruit du ramasse-miettes lui-même, plus grand que la borne de K4, une page de 64 Kio. K4 est lu sur les options avec la même sonde et dit indéterminé, sauf si une option retient plus que ce bruit ; il ne départage rien ici (constat M001).

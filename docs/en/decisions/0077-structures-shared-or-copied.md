@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0077-structures-shared-or-copied.md](../../fr/decisions/0077-structures-shared-or-copied.md)._
 
-_Status: protocol registered on 2026-12-16, before any floor, prototype or measure, as the rule of the project asks. Asked by the owner on 2026-12-16 ("A1 il semble qu'il coûte cher"), after decision 0046's applications were measured again at `9bb5040`: A1, the notes, 5.91 times TypeScript's time, the largest cost of the four. It answers what finding F125 leaves open, A1's copies, and finding F357, found while reading them: a managed module shares a structure where a value should not be. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-16, before any floor, prototype or measure, as the rule of the project asks; the floors measured the same day at `ecfbee7`: s2's and s3's pass (0.184 and 0.180 of s0's time on A1), s1's fails as expected; the three options are built. Asked by the owner on 2026-12-16 ("A1 il semble qu'il coûte cher"), after decision 0046's applications were measured again at `9bb5040`: A1, the notes, 5.91 times TypeScript's time, the largest cost of the four. It answers what finding F125 leaves open, A1's copies, and finding F357, found while reading them: a managed module shares a structure where a value should not be. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -69,3 +69,19 @@ The option chosen meets K1 to K6 with the least W1 time; s2 before s3 on a tie, 
 - s2's analysis is module-wide: a type changed in one function is copied in every other. A finer analysis, per place, is not measured here.
 
 ## Record
+
+### The floors, measured (2026-12-16)
+
+At `ecfbee7`, `node scripts/bench-share.mjs --floors`, 21 rounds in three runs, in Node 24 on the Xeon of the session; the rounds in `bench/share/floors.json`, the table in [FLOORS.md](../../../bench/share/FLOORS.md). Each version gives the TypeScript's result, twice.
+
+| W1, A1, 2,000 notes | Median of the ratios to the TypeScript, 95 % interval | Against s0 |
+| ------------------- | ----------------------------------------------------- | ---------: |
+| TypeScript again    | 0.987 (0.965 to 1.019)                                |            |
+| s0                  | 5.582 (5.435 to 5.862)                                |       1.00 |
+| s1's floor          | 5.738 (5.515 to 5.970)                                |       1.03 |
+| s2's floor          | 1.025 (0.998 to 1.065)                                |      0.184 |
+| s3's floor          | 1.002 (0.972 to 1.074)                                |      0.180 |
+
+- **s2's and s3's floors pass K2** with room: at most 0.196 of s0's time at the bounds (1.065 over 5.435), where K2 asks 0.50 and an upper bound under 0.55. Both are built.
+- **s1's floor fails K2**, as registered: it pays today's copy and one more. It is built in any case, K3's baseline and F357's fallback.
+- **A departure, said before any option is timed: K4's probe reads nothing.** The heap retained after `run`, after a forced collection, came out between −96,656 and +2,584 bytes: `run` gives back a string, and what it keeps is within the collector's own noise, larger than K4's bound of a 64 KiB page. K4 is read on the options with the same probe and said undetermined unless an option retains more than that noise; it decides nothing between them here (finding M001).
