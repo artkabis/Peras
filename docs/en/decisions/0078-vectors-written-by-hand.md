@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0078-vectors-written-by-hand.md)
 
-_Status: protocol registered on 2026-12-16, before any prototype or measure, as the rule of the project asks. Asked by the owner on 2026-12-16 ("Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU"), the first of phase 6's two steps; the bridge to WebGPU follows it, a decision of its own. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-16, before any prototype or measure, as the rule of the project asks; the floors measured the same day at `3afed88`: both pass (W1, F's R60 1.621 times C's; W2, 0.366 of v0's time), v1 and v2 are built. Asked by the owner on 2026-12-16 ("Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU"), the first of phase 6's two steps; the bridge to WebGPU follows it, a decision of its own. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -59,3 +59,16 @@ The option chosen meets K1 to K5; between v1 and v2, K6 decides, v1 on a tie (no
 - One engine for W1's R60 (Chromium); G10 (another engine) is needed before a public claim, WebKit by `--browser webkit`.
 - Vectors held in arrays or structures (`Array<f32x4>`) are left out; their layout is a step of its own.
 - Wider vectors do not exist in WebAssembly (128 bits); nothing here speaks of 256.
+
+### The floors, measured (2026-12-16)
+
+At `3afed88`, on the Xeon of the session (4 cores), Node 24 and Chromium 158; the rounds in `bench/vectors/`.
+
+| Floor                                        | Ratio, round by round, median (95 % interval) | A/A                    |
+| -------------------------------------------- | --------------------------------------------- | ---------------------- |
+| W1, F's R60 over C's (15 rounds)             | 1.621 (1.536 to 1.871)                        | 1.071 (1.036 to 1.143) |
+| W2, F's time over v0's (21 rounds in 3 runs) | 0.366 (0.354 to 0.375)                        | 1.051 (1.034 to 1.069) |
+
+- **W1's floor passes its gate**: F holds a radius 1.621 times C's, where the gate asks 1.4; decision 0076 had measured 1.632. v1 and v2 are built.
+- **W2's floor passes**: four partial sums written by hand take 0.366 of the scalar loop's time, under 0.5 and its bound under 0.55. Each version gave the sum its own order of additions gives before it was timed.
+- **Both A/A controls lean the same way, said before any option is timed**: the second copy of the same module is 5 to 7 % ahead, an interval that leaves out 1, as finding M061 met in decision 0065. Both gaps the floors show are far wider; the options will be read against the copy loaded at the same place, and a criterion whose margin is inside 1.07 will be said undetermined (finding M042).

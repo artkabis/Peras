@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0078-vectors-written-by-hand.md)
 
-_Statut : protocole enregistré le 2026-12-16, avant tout prototype ou mesure, comme le veut la règle du projet. Demandé par le propriétaire le 2026-12-16 (« Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU »), la première des deux étapes de la phase 6 ; le pont vers WebGPU la suit, dans une décision à lui. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : protocole enregistré le 2026-12-16, avant tout prototype ou mesure, comme le veut la règle du projet ; les planchers mesurés le même jour à `3afed88` : les deux passent (W1, le R60 de F 1,621 fois celui de C ; W2, 0,366 du temps de v0), v1 et v2 sont construites. Demandé par le propriétaire le 2026-12-16 (« Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU »), la première des deux étapes de la phase 6 ; le pont vers WebGPU la suit, dans une décision à lui. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -59,3 +59,16 @@ L’option choisie remplit K1 à K5 ; entre v1 et v2, K6 décide, v1 en cas d’
 - Un seul moteur pour le R60 de W1 (Chromium) ; G10 (un autre moteur) est nécessaire avant une affirmation publique, WebKit par `--browser webkit`.
 - Les vecteurs rangés dans des tableaux ou des structures (`Array<f32x4>`) sont laissés de côté ; leur disposition est une étape à elle.
 - Des vecteurs plus larges n’existent pas en WebAssembly (128 bits) ; rien ici ne parle de 256.
+
+### Les planchers, mesurés (2026-12-16)
+
+À `3afed88`, sur le Xeon de la session (4 cœurs), Node 24 et Chromium 158 ; les tours dans `bench/vectors/`.
+
+| Plancher                                               | Rapport, tour par tour, médiane (intervalle à 95 %) | A/A                   |
+| ------------------------------------------------------ | --------------------------------------------------- | --------------------- |
+| W1, le R60 de F sur celui de C (15 tours)              | 1,621 (1,536 à 1,871)                               | 1,071 (1,036 à 1,143) |
+| W2, le temps de F sur celui de v0 (21 tours, 3 séries) | 0,366 (0,354 à 0,375)                               | 1,051 (1,034 à 1,069) |
+
+- **Le plancher de W1 passe son seuil** : F tient un rayon 1,621 fois celui de C, là où le seuil demande 1,4 ; la décision 0076 avait mesuré 1,632. v1 et v2 sont construites.
+- **Le plancher de W2 passe** : quatre sommes partielles écrites à la main prennent 0,366 du temps de la boucle scalaire, sous 0,5 et sa borne sous 0,55. Chaque version a donné la somme que donne son propre ordre d’additions avant d’être chronométrée.
+- **Les deux contrôles A/A penchent du même côté, dit avant qu’aucune option ne soit chronométrée** : la seconde copie du même module a 5 à 7 % d’avance, un intervalle qui laisse 1 dehors, comme le constat M061 l’a rencontré dans la décision 0065. Les deux écarts que montrent les planchers sont bien plus larges ; les options seront lues face à la copie chargée à la même place, et un critère dont la marge tient dans 1,07 sera dit indéterminé (constat M042).
