@@ -1,0 +1,21 @@
+// Decision 0078, W2, version V1b: the dot product and the sum of squares with
+// four partial sums in one f32x4, lane k summing the elements i with
+// i mod 4 = k, then the lanes added in order; the loop written i + 3 < a.length,
+// so that its reads are proved in bounds (v1b). The length is a multiple of 4.
+
+export fn dot(a: Array<f32>, b: Array<f32>): f32 {
+  let s = f32x4.splat(0.0);
+  for (let i = 0; i + 3 < a.length; i += 4) {
+    s = s + a.vec4(i) * b.vec4(i);
+  }
+  return s.sum();
+}
+
+export fn sumsq(a: Array<f32>): f32 {
+  let s = f32x4.splat(0.0);
+  for (let i = 0; i + 3 < a.length; i += 4) {
+    const v = a.vec4(i);
+    s = s + v * v;
+  }
+  return s.sum();
+}

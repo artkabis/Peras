@@ -8,6 +8,8 @@
 //   by hand, the same four partial sums).
 //   W3, a loop the vectorizer already takes: y = a·x + y over f32
 //   (saxpy.peras, v0), against V1 (saxpy-v1.peras, its lanes by hand).
+//   V1b, decision 0078's v1b: dot-v1b.peras and saxpy-v1b.peras, their loops
+//   written i + 3 < xs.length so that their lanes' bounds are proved.
 // With --floors, W2 alone with v0, v0′ and F (the floors, measured first).
 // In one process:
 //   1. The same result: each version gives, twice, what its order of
@@ -202,6 +204,9 @@ const programs = [];
     const v1 = build("dot-v1.peras", "dot-v1");
     versions.V1 = await dotPeras(v1, lanes);
     bytes.V1 = statSync(v1.replace(".js", ".wasm")).size;
+    const v1b = build("dot-v1b.peras", "dot-v1b");
+    versions.V1b = await dotPeras(v1b, lanes);
+    bytes.V1b = statSync(v1b.replace(".js", ".wasm")).size;
   }
   versions.F = await dotFloor();
   bytes.F = statSync(join(work, "f.wasm")).size;
@@ -211,16 +216,19 @@ if (!floors) {
   const v0 = build("saxpy.peras", "saxpy-v0");
   const v0b = build("saxpy.peras", "saxpy-v0b");
   const v1 = build("saxpy-v1.peras", "saxpy-v1");
+  const v1b = build("saxpy-v1b.peras", "saxpy-v1b");
   programs.push({
     label: "W3, a loop the vectorizer takes",
     versions: {
       v0: await saxpyPeras(v0),
       "v0′": await saxpyPeras(v0b),
       V1: await saxpyPeras(v1),
+      V1b: await saxpyPeras(v1b),
     },
     bytes: {
       v0: statSync(v0.replace(".js", ".wasm")).size,
       V1: statSync(v1.replace(".js", ".wasm")).size,
+      V1b: statSync(v1b.replace(".js", ".wasm")).size,
     },
   });
 }
