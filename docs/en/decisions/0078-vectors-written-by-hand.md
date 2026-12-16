@@ -1,0 +1,61 @@
+# 0078: Vectors written by hand
+
+[Version française](../../fr/decisions/0078-vectors-written-by-hand.md)
+
+_Status: protocol registered on 2026-12-16, before any prototype or measure, as the rule of the project asks. Asked by the owner on 2026-12-16 ("Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU"), the first of phase 6's two steps; the bridge to WebGPU follows it, a decision of its own. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+
+## Context
+
+- **Peras vectorizes loops itself, and only some.** A loop whose turns are independent gets a copy that runs four `f32` or `i32`, or two `f64`, per instruction (`crates/perasc-codegen-wasm/src/simd.rs`). It refuses two kinds of loop a writer may want in vectors: one that reads neighbours at `i + k` (every blur and stencil), and a reduction of floats, whose order of additions it may not change, since a float's addition is not associative.
+- **Decision 0076 measured what the first costs.** Its floor, `bench/cave/cave-floor.wat`, WebAssembly written by hand with 128-bit loads at `i + k`, held a blur radius 1.632 times Peras's at sixty frames a second (the cave, R60); the room was entered as idea I046, a vectorizer that reads neighbours.
+- **The second has no measure yet.** A dot product or a sum of squares of `f32` runs one lane at a time; four partial sums, which a writer may choose and the compiler may not, would run four.
+- **What a writer can do today**: nothing in Peras; write the module in Rust with `core::arch::wasm32`, or in AssemblyScript with `v128` and its `f32x4` functions, both outside Peras. JavaScript has no vectors.
+
+## What a user has without it (finding M053)
+
+A Peras program written as scalar loops, vectorized where the compiler can; the same program in Rust or AssemblyScript for the loops it cannot.
+
+## The options
+
+- **v0, today.** No vector type; the vectorizer alone. The baseline of every measure.
+- **v1, vector types.** Four types, values held in a register, never on the heap: `f32x4`, `i32x4`, `f64x2`, `u8x16`. Written as numbers are: `a + b`, `a * b`, `-a`, `a < b` (a mask, `select(mask, x, y)`), `f32x4.splat(x)`, `f32x4(a, b, c, d)`, `v.lane(2)`, `v.min(w)`, `v.max(w)`, `v.abs()`, `v.sqrt()`, `v.sum()` (the lanes added in order, 0 then 1, 2, 3), conversions between `f32x4` and `i32x4`; from and into an array of the lane's type: `xs.vec4(i)` reads `xs[i]` to `xs[i + 3]`, `xs.setVec4(i, v)` writes them, the bounds checked once for the four. In the owned mode, WebAssembly's `v128`; the Rust backend, arrays of four lanes computed lane by lane; in the managed mode, each vector split into its lanes at compile time (four locals), nothing allocated, so a program builds in both modes.
+- **v2, intrinsics on one vector type.** One type, `v128`, and a function per WebAssembly instruction, `f32x4_add(a, b)`, `f32x4_splat(x)`, `v128_load(xs, i)`, as AssemblyScript and C's `wasm_simd128.h` write them. The same code generation as v1 under other names: built as a layer over v1's, so that the two are compared by the same machinery, on ease above all.
+
+Not in this decision: the vectorizer that reads neighbours (idea I046), which would bring the blur's gain without a type to learn and none for the reduction of floats; it stays the owner's to order, and this decision's W1 gives it a measure (F, its floor, is the same).
+
+## The estimate, before any prototype
+
+v1 touches the lexer's type names, the checker (a type `Ty::Vector`, its operators and methods, an error for a vector stored in an array or a structure field, which this step leaves out), the IR, both owned backends, the managed back end's splitting and the docs: three to five sessions, said now and corrected by the first prototype's IR (finding M064). v2 adds the names, a day.
+
+## The floors first (finding M041)
+
+- **W1's floor is F**, `bench/cave/cave-floor.wat`, decision 0076's, measured again in this decision's rounds (finding M048); its R60 gates v1 and v2 together: if F's R60 is not at least 1.4 times C's here, neither is built.
+- **W2's floor**: the dot product written in WebAssembly by hand with four partial sums in one `f32x4`, against the same program in Peras today; if it does not take at most 0.5 of v0's time, W2 gives no reason to build, said.
+
+## The programs
+
+- **W1, the cave's blur** (decision 0076, `bench/cave/`): C, the Peras of today; V1 and V2, the same blur with its pass across and its pass down written in vectors; F, the floor. Measured by `scripts/bench-cave.mjs`'s R60 (the largest radius whose 99th percentile frame is at most 16.667 ms), in Chromium, 15 rounds.
+- **W2, a reduction of floats**: the dot product and the sum of squares of two `Array<f32>` of 2²⁰ elements, scalar (v0) and with four partial sums (v1, v2); the result compared with the same order of additions written in TypeScript.
+- **W3, a loop the vectorizer already takes**: the game's sparks (`examples/game/src/game.peras`, `sparks`), as written and with its arithmetic in `f64x2` by hand: hand vectors must not lose where the compiler already wins.
+- **W4, ease**: W1's blur and W2's dot product written in Peras v0, v1 and v2, in AssemblyScript with `v128` and in Rust with `core::arch::wasm32` (competitors read, not shipped: lines, notions to learn, errors met while writing).
+
+## What is measured, registered now
+
+Speed: W1 by R60 per round, its ratio to C's taken round by round; W2 and W3 by time in one Node process, the versions alternating, 21 rounds in three runs, the median of the ratios and its 95 % interval by bootstrap (`scripts/stats.mjs`), each version run twice before it is timed. The noise: an A/A in each (C beside C′, v0 beside v0′), and the compiler's time twice (finding M042). CPU load: the busy time of W1's frames, as decision 0076 reads it. Memory: none allocated in a frame (bounded by W1's memory line, decision 0076's). Bytes: each module's size. Every version gives the same result as its reference, checked before it is timed.
+
+## The criteria, registered now
+
+1. **K1, right (blocking).** Each program with vectors gives the result of the same program written lane by lane in the same order, in the direct backend, the Rust backend (the differential test, `Backends agree`) and the managed mode; a read or write out of bounds fails as the scalar one does.
+2. **K2, a wider blur.** W1: the option's R60 at least 1.4 times C's, the lower bound of its interval at least 1.25.
+3. **K3, a faster reduction.** W2: the option's time at most 0.5 of v0's, the upper bound under 0.55.
+4. **K4, no loss where the compiler wins.** W3: at most 1.02 of v0's time, upper bound.
+5. **K5, no regression.** `check-regression`: every module identical but those that use vectors; the compiler no slower (median ratio at most 1.05); its growth reported, an open finding if accepted.
+6. **K6, ease.** W4: lines and notions per version; v1 and v2 ranked by them, AssemblyScript and Rust reported beside.
+
+The option chosen meets K1 to K5; between v1 and v2, K6 decides, v1 on a tie (no type to learn beyond the lane's). If neither meets K2 and K3, nothing lands, and I046 is the recommendation for the blur.
+
+## What this cannot show, said now
+
+- One engine for W1's R60 (Chromium); G10 (another engine) is needed before a public claim, WebKit by `--browser webkit`.
+- Vectors held in arrays or structures (`Array<f32x4>`) are left out; their layout is a step of its own.
+- Wider vectors do not exist in WebAssembly (128 bits); nothing here speaks of 256.

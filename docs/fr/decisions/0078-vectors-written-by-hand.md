@@ -1,0 +1,61 @@
+# 0078 : Des vecteurs écrits à la main
+
+[English version](../../en/decisions/0078-vectors-written-by-hand.md)
+
+_Statut : protocole enregistré le 2026-12-16, avant tout prototype ou mesure, comme le veut la règle du projet. Demandé par le propriétaire le 2026-12-16 (« Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU »), la première des deux étapes de la phase 6 ; le pont vers WebGPU la suit, dans une décision à lui. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+
+## Contexte
+
+- **Peras vectorise des boucles de lui-même, et seulement certaines.** Une boucle dont les tours sont indépendants reçoit une copie qui fait quatre `f32` ou `i32`, ou deux `f64`, par instruction (`crates/perasc-codegen-wasm/src/simd.rs`). Il refuse deux sortes de boucles qu’on peut vouloir en vecteurs : celle qui lit ses voisins en `i + k` (tout flou, tout pochoir), et la réduction de flottants, dont il n’a pas le droit de changer l’ordre des additions, puisque l’addition des flottants n’est pas associative.
+- **La décision 0076 a mesuré ce que coûte la première.** Son plancher, `bench/cave/cave-floor.wat`, du WebAssembly écrit à la main avec des lectures de 128 bits en `i + k`, tenait un rayon de flou 1,632 fois celui de Peras à soixante images par seconde (la caverne, R60) ; la marge est devenue l’idée I046, un vectoriseur qui lit ses voisins.
+- **La seconde n’a pas encore de mesure.** Un produit scalaire ou une somme de carrés de `f32` avance d’une voie à la fois ; quatre sommes partielles, que celui qui écrit peut choisir et le compilateur non, en feraient quatre.
+- **Ce qu’on peut faire aujourd’hui** : rien en Peras ; écrire le module en Rust avec `core::arch::wasm32`, ou en AssemblyScript avec `v128` et ses fonctions `f32x4`, l’un et l’autre hors de Peras. JavaScript n’a pas de vecteurs.
+
+## Ce qu’on a sans elle (constat M053)
+
+Un programme Peras écrit en boucles scalaires, vectorisé là où le compilateur le peut ; le même programme en Rust ou en AssemblyScript pour les boucles où il ne le peut pas.
+
+## Les options
+
+- **v0, aujourd’hui.** Pas de type vecteur ; le vectoriseur seul. La base de chaque mesure.
+- **v1, des types vecteurs.** Quatre types, des valeurs tenues dans un registre, jamais sur le tas : `f32x4`, `i32x4`, `f64x2`, `u8x16`. Écrits comme les nombres : `a + b`, `a * b`, `-a`, `a < b` (un masque, `select(mask, x, y)`), `f32x4.splat(x)`, `f32x4(a, b, c, d)`, `v.lane(2)`, `v.min(w)`, `v.max(w)`, `v.abs()`, `v.sqrt()`, `v.sum()` (les voies additionnées dans l’ordre, 0 puis 1, 2, 3), les conversions entre `f32x4` et `i32x4` ; depuis et vers un tableau du type de la voie : `xs.vec4(i)` lit `xs[i]` à `xs[i + 3]`, `xs.setVec4(i, v)` les écrit, les bornes vérifiées une fois pour les quatre. En mode possédé, le `v128` de WebAssembly ; dans le backend Rust, des tableaux de quatre voies calculés voie par voie ; en mode géré, chaque vecteur coupé en ses voies à la compilation (quatre variables locales), rien d’alloué, pour qu’un programme se construise dans les deux modes.
+- **v2, des intrinsèques sur un seul type vecteur.** Un type, `v128`, et une fonction par instruction de WebAssembly, `f32x4_add(a, b)`, `f32x4_splat(x)`, `v128_load(xs, i)`, comme les écrivent AssemblyScript et le `wasm_simd128.h` de C. La même génération de code que v1 sous d’autres noms : construite comme une couche sur celle de v1, pour que les deux soient comparées par la même machinerie, sur la facilité surtout.
+
+Hors de cette décision : le vectoriseur qui lit ses voisins (idée I046), qui apporterait le gain du flou sans type à apprendre, et aucun pour la réduction de flottants ; il reste au propriétaire de le commander, et W1 lui donne ici une mesure (F, son plancher, est le même).
+
+## L’estimation, avant tout prototype
+
+v1 touche les noms de types du lexeur, le vérificateur (un type `Ty::Vector`, ses opérateurs et méthodes, une erreur pour un vecteur rangé dans un tableau ou un champ de structure, que cette étape laisse de côté), l’IR, les deux backends possédés, le découpage du backend géré et la documentation : trois à cinq sessions, dit maintenant et corrigé par l’IR du premier prototype (constat M064). v2 ajoute les noms, une journée.
+
+## Les planchers d’abord (constat M041)
+
+- **Le plancher de W1 est F**, `bench/cave/cave-floor.wat`, celui de la décision 0076, mesuré de nouveau dans les tours de cette décision (constat M048) ; son R60 conditionne v1 et v2 ensemble : si le R60 de F n’est pas ici au moins 1,4 fois celui de C, aucune n’est construite.
+- **Le plancher de W2** : le produit scalaire écrit à la main en WebAssembly avec quatre sommes partielles dans un `f32x4`, face au même programme en Peras aujourd’hui ; s’il ne prend pas au plus 0,5 du temps de v0, W2 ne donne aucune raison de construire, et c’est dit.
+
+## Les programmes
+
+- **W1, le flou de la caverne** (décision 0076, `bench/cave/`) : C, le Peras d’aujourd’hui ; V1 et V2, le même flou, sa passe en travers et sa passe vers le bas écrites en vecteurs ; F, le plancher. Mesurés par le R60 de `scripts/bench-cave.mjs` (le plus grand rayon dont l’image au 99ᵉ centile tient en 16,667 ms), dans Chromium, 15 tours.
+- **W2, une réduction de flottants** : le produit scalaire et la somme des carrés de deux `Array<f32>` de 2²⁰ éléments, en scalaire (v0) et avec quatre sommes partielles (v1, v2) ; le résultat comparé au même ordre d’additions écrit en TypeScript.
+- **W3, une boucle que le vectoriseur prend déjà** : les étincelles du jeu (`examples/game/src/game.peras`, `sparks`), telles qu’écrites et avec leur arithmétique en `f64x2` à la main : des vecteurs à la main ne doivent pas perdre là où le compilateur gagne déjà.
+- **W4, la facilité** : le flou de W1 et le produit scalaire de W2 écrits en Peras v0, v1 et v2, en AssemblyScript avec `v128` et en Rust avec `core::arch::wasm32` (des concurrents lus, pas livrés : lignes, notions à apprendre, erreurs rencontrées en écrivant).
+
+## Ce qui est mesuré, enregistré maintenant
+
+Vitesse : W1 par le R60 de chaque tour, son rapport à celui de C pris tour par tour ; W2 et W3 par le temps dans un seul processus Node, les versions alternées, 21 tours en trois séries, la médiane des rapports et son intervalle à 95 % par bootstrap (`scripts/stats.mjs`), chaque version lancée deux fois avant d’être chronométrée. Le bruit : un A/A dans chacun (C à côté de C′, v0 à côté de v0′), et le temps du compilateur deux fois (constat M042). Charge du processeur : le temps occupé des images de W1, comme la décision 0076 le lit. Mémoire : rien d’alloué dans une image (bornée par la ligne mémoire de W1, celle de la décision 0076). Octets : la taille de chaque module. Chaque version donne le même résultat que sa référence, vérifié avant d’être chronométrée.
+
+## Les critères, enregistrés maintenant
+
+1. **K1, juste (bloquant).** Chaque programme avec des vecteurs donne le résultat du même programme écrit voie par voie dans le même ordre, dans le backend direct, le backend Rust (le test différentiel, `Backends agree`) et le mode géré ; une lecture ou une écriture hors des bornes échoue comme la scalaire.
+2. **K2, un flou plus large.** W1 : le R60 de l’option au moins 1,4 fois celui de C, la borne basse de son intervalle au moins 1,25.
+3. **K3, une réduction plus rapide.** W2 : le temps de l’option au plus 0,5 de celui de v0, la borne haute sous 0,55.
+4. **K4, aucune perte là où le compilateur gagne.** W3 : au plus 1,02 du temps de v0, borne haute.
+5. **K5, aucune régression.** `check-regression` : chaque module identique sauf ceux qui utilisent des vecteurs ; le compilateur pas plus lent (rapport médian au plus 1,05) ; sa croissance rapportée, un constat ouvert si elle est acceptée.
+6. **K6, la facilité.** W4 : lignes et notions par version ; v1 et v2 classées par elles, AssemblyScript et Rust rapportés à côté.
+
+L’option choisie remplit K1 à K5 ; entre v1 et v2, K6 décide, v1 en cas d’égalité (aucun type à apprendre au-delà de celui de la voie). Si aucune ne remplit K2 et K3, rien n’atterrit, et I046 est la recommandation pour le flou.
+
+## Ce que cela ne peut pas montrer, dit maintenant
+
+- Un seul moteur pour le R60 de W1 (Chromium) ; G10 (un autre moteur) est nécessaire avant une affirmation publique, WebKit par `--browser webkit`.
+- Les vecteurs rangés dans des tableaux ou des structures (`Array<f32x4>`) sont laissés de côté ; leur disposition est une étape à elle.
+- Des vecteurs plus larges n’existent pas en WebAssembly (128 bits) ; rien ici ne parle de 256.
