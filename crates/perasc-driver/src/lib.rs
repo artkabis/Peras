@@ -317,7 +317,13 @@ fn instances_asked(units: &mut [GraphUnit]) -> Result<(), ToolError> {
         if let Some(unit) = units.get_mut(i)
             && !wanted.is_empty()
         {
-            wanted.sort_by_key(|(t, m, a)| format!("{t}.{m}{a:?}"));
+            // In the order their Debug text gave, `type.method[` then the
+            // types, without that text, which brought `Portable`'s whole
+            // Debug tree into the compiler (F231).
+            fn named(r: &perasc_check::Request) -> impl Iterator<Item = u8> + '_ {
+                r.0.bytes().chain(*b".").chain(r.1.bytes()).chain(*b"[")
+            }
+            wanted.sort_by(|x, y| named(x).cmp(named(y)).then_with(|| x.2.cmp(&y.2)));
             wanted.dedup();
             let analysis = perasc_check::analyze_with_requests(
                 &unit.ast,

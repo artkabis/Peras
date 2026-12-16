@@ -404,3 +404,47 @@ impl Bound {
         }
     }
 }
+
+/// The order of the instances an importing module asks (`Portable`), the
+/// order of their names as their `Debug` text gave it before (F231): the
+/// modules built stay the same.
+impl Ord for IntTy {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        let rank = |t: Self| match t {
+            Self::I16 => 0,
+            Self::I32 => 1,
+            Self::I64 => 2,
+            Self::I8 => 3,
+            Self::U16 => 4,
+            Self::U32 => 5,
+            Self::U64 => 6,
+            Self::U8 => 7,
+        };
+        rank(*self).cmp(&rank(*other))
+    }
+}
+
+impl PartialOrd for IntTy {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// As [`IntTy`]'s order: `Duration`, `F32`, `F64`, `Instant`.
+impl Ord for FloatTy {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        let rank = |t: Self| match t {
+            Self::Duration => 0,
+            Self::F32 => 1,
+            Self::F64 => 2,
+            Self::Instant => 3,
+        };
+        rank(*self).cmp(&rank(*other))
+    }
+}
+
+impl PartialOrd for FloatTy {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}

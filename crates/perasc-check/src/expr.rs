@@ -675,7 +675,7 @@ impl Checker<'_> {
             (Ty::FloatLit, Ty::IntLit) => self.coerce(rhs, rt, lt).then(|| lt.clone()),
             (Ty::Int(a), Ty::Int(b)) => {
                 // Convert the narrower one.
-                let (narrow, narrow_ty, wide) = if a.max() < b.max() {
+                let (narrow, narrow_ty, wide) = if IntTy::max(*a) < IntTy::max(*b) {
                     (lhs, lt, rt)
                 } else {
                     (rhs, rt, lt)

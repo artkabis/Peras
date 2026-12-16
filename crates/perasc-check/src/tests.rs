@@ -400,3 +400,45 @@ fn a_copy_of_an_element_is_not_offered_let() {
     let Some(d) = constant else { return };
     assert_eq!(d.fix.message.id, "check-immutable-fix-const");
 }
+
+/// The instances an importing module asks are sorted by their types in the
+/// order their `Debug` text gave (F231): every variant, integer and float
+/// type, sorted both ways, in the same order.
+#[test]
+fn portable_types_sort_as_their_debug_text() {
+    use crate::Portable as P;
+    use crate::ty::{FloatTy, IntTy};
+    let s = |name: &str| name.to_owned();
+    let mut types: Vec<P> = IntTy::ALL.iter().map(|&t| P::Int(t)).collect();
+    types.extend(
+        [
+            FloatTy::F32,
+            FloatTy::F64,
+            FloatTy::Duration,
+            FloatTy::Instant,
+        ]
+        .map(P::Float),
+    );
+    types.extend([
+        P::Bool,
+        P::String,
+        P::Void,
+        P::Array(Box::new(P::Bool)),
+        P::Option(Box::new(P::Int(IntTy::I8))),
+        P::Set(Box::new(P::String)),
+        P::Map(Box::new(P::String), Box::new(P::Bool)),
+        P::Result(Box::new(P::Bool), Box::new(P::String)),
+        P::Struct(
+            s("a.peras"),
+            s("Point"),
+            Some(vec![(s("x"), P::Int(IntTy::I32))]),
+        ),
+        P::Struct(s("a.peras"), s("Mark"), None),
+        P::Enum(s("a.peras"), s("Mark"), Some(vec![(s("Empty"), vec![])])),
+    ]);
+    let mut by_order = types.clone();
+    by_order.sort();
+    let mut by_text = types;
+    by_text.sort_by_key(|t| format!("{t:?}"));
+    assert_eq!(by_order, by_text);
+}

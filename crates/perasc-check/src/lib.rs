@@ -334,34 +334,36 @@ pub type Request = (String, String, Vec<Portable>);
 /// index in either, so that a structure of the module that asks crosses to
 /// the module that makes the instance as a copy of its fields (decision
 /// 0059, step (b), b2). A structure passes as its scalars, so two copies of
-/// the same fields are one value to both.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// the same fields are one value to both. Its variants are in the order of
+/// their names, the order the instances asked were sorted in by their
+/// `Debug` text (F231).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Portable {
-    /// A sized integer.
-    Int(ty::IntTy),
-    /// A float.
-    Float(ty::FloatTy),
-    /// `bool`.
-    Bool,
-    /// `String`.
-    String,
-    /// `void`.
-    Void,
     /// `Array<T>`.
     Array(Box<Portable>),
-    /// `Option<T>`.
-    Option(Box<Portable>),
-    /// `Set<T>`.
-    Set(Box<Portable>),
+    /// `bool`.
+    Bool,
+    /// An enumeration: its file, its name, and its variants.
+    Enum(String, String, Option<Vec<(String, Vec<Portable>)>>),
+    /// A float.
+    Float(ty::FloatTy),
+    /// A sized integer.
+    Int(ty::IntTy),
     /// `Map<K, V>`.
     Map(Box<Portable>, Box<Portable>),
+    /// `Option<T>`.
+    Option(Box<Portable>),
     /// `Result<T, E>`.
     Result(Box<Portable>, Box<Portable>),
+    /// `Set<T>`.
+    Set(Box<Portable>),
+    /// `String`.
+    String,
     /// A structure: the file that declares it, its name, and its fields;
     /// `None` for one already described above it, which contains itself.
     Struct(String, String, Option<Vec<(String, Portable)>>),
-    /// An enumeration: its file, its name, and its variants.
-    Enum(String, String, Option<Vec<(String, Vec<Portable>)>>),
+    /// `void`.
+    Void,
 }
 
 /// A method of a structure or an enumeration of an owned module, as another
