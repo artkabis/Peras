@@ -806,20 +806,11 @@ impl Module<'_> {
     }
 }
 
-/// Decision 0079, prototype: `a >>> b`, the bits shifted in as zeros; under
-/// u1 the result read unsigned, under u2 (`PERAS_PROTO_SHR=u2`) in the
-/// operand's own type.
+/// Decision 0079: `a >>> b`, the bits shifted in as zeros, the result read
+/// unsigned.
 fn unsigned_shift(int: IntTy, a: &str, b: &str) -> String {
-    let kept = perasc_check::shift_keeps_type();
     if is_big(int) {
-        let shifted = format!("(BigInt.asUintN(64, {a}) >> (BigInt({b}) & 63n))");
-        if kept && int == IntTy::I64 {
-            format!("BigInt.asIntN(64, {shifted})")
-        } else {
-            shifted
-        }
-    } else if kept && int == IntTy::I32 {
-        format!("(({a} >>> {b}) | 0)")
+        format!("(BigInt.asUintN(64, {a}) >> (BigInt({b}) & 63n))")
     } else {
         format!("({a} >>> {b})")
     }

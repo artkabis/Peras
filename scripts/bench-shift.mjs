@@ -14,6 +14,11 @@
 //      round, their median and 95 % interval (scripts/stats.mjs).
 //   4. Bytes: each owned module's .wasm.
 //
+// The decision landed u1, the owner's choice, at the next commit after
+// `1d03d61`: the compiler no longer reads PERAS_PROTO_SHR, and u2's port,
+// kept as written, no longer builds; this script measures u0 and u1. To
+// measure u2 again, run it at `1d03d61`.
+//
 // Usage: node scripts/bench-shift.mjs [--check] [--rounds N] [--runs N]
 //        --check: 10^3 inputs, 10^4 calls, one round, one run, nothing written.
 // Writes bench/shift/results.json (every round's raw time) and RESULTS.md,
@@ -59,15 +64,14 @@ function sh(cmd, args, extra = {}) {
   return r.stdout;
 }
 
-const OPTIONS = ["u0", "u1", "u2"];
+const OPTIONS = ["u0", "u1"];
 /** The port of an option built in a mode. @param {string} option @param {string} tag @param {string[]} flags @param {string} ext */
 function build(option, tag, flags, ext) {
   const out = join(work, tag);
   mkdirSync(out, { recursive: true });
   const source = join(out, `shift${ext}`);
   copyFileSync(join(dir, `${option}.peras`), source);
-  const env = option === "u2" ? { PERAS_PROTO_SHR: "u2" } : {};
-  sh(perasc, ["build", source, "--out", out, "--color", "never", ...flags], env);
+  sh(perasc, ["build", source, "--out", out, "--color", "never", ...flags]);
   return join(out, "shift.js");
 }
 
@@ -167,7 +171,6 @@ for (const [name, option] of /** @type {[string, string][]} */ ([
   ["u0", "u0"],
   ["u0′", "u0"],
   ["u1", "u1"],
-  ["u2", "u2"],
 ])) {
   const tag = `time-${name === "u0′" ? "u0b" : name}`;
   const file = build(option, tag, ["--allocator", "tlsf"], ".peras");

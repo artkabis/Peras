@@ -625,28 +625,14 @@ impl Checker<'_> {
         if op.is_comparison() { Ty::Bool } else { common }
     }
 
-    /// Decision 0079, prototype: what `a >>> b` gives. u1 (the default):
-    /// a `u32` from an `i32` or a `u32`, a `u64` from an `i64` or a `u64`,
-    /// as TypeScript reads the result unsigned; u2 (`PERAS_PROTO_SHR=u2`):
-    /// the operand's own type. The narrower integers are refused.
+    /// Decision 0079, u1: what `a >>> b` gives, its result read unsigned as
+    /// TypeScript reads it: a `u32` from an `i32` or a `u32`, a `u64` from an
+    /// `i64` or a `u64`. The narrower integers are refused.
     fn unsigned_shift(&mut self, common: &Ty, span: Span) -> Ty {
-        let kept = crate::shift_keeps_type();
         match common {
             Ty::Error => Ty::Error,
-            Ty::IntLit | Ty::Int(IntTy::I32 | IntTy::U32) => {
-                if kept {
-                    common.clone()
-                } else {
-                    Ty::Int(IntTy::U32)
-                }
-            }
-            Ty::Int(IntTy::I64 | IntTy::U64) => {
-                if kept {
-                    common.clone()
-                } else {
-                    Ty::Int(IntTy::U64)
-                }
-            }
+            Ty::IntLit | Ty::Int(IntTy::I32 | IntTy::U32) => Ty::Int(IntTy::U32),
+            Ty::Int(IntTy::I64 | IntTy::U64) => Ty::Int(IntTy::U64),
             _ => {
                 self.invalid_operator(span, ">>>", common, Bound::Integer);
                 Ty::Error

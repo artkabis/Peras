@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0079-unsigned-shift.md)
 
-_Status: protocol registered on 2026-12-16, before any prototype or measure, as the rule of the project asks. Asked by the owner on 2026-12-16 ("Il nous manque >>> en peras et nous sommes obligé de créer une méthode custom c'est dommage"), idea I054, put before decision 0078's v1b at the owner's word. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: protocol registered on 2026-12-16, before any prototype or measure, as the rule of the project asks; u1 and u2 measured at `1d03d61`, both meet K1 to K5; **u1 landed**, the owner's choice ("le meilleur compromis"), where the rule's fewest tokens picked u2, whose `x >>> 0` differs from TypeScript's in silence (finding M077). Asked by the owner on 2026-12-16 ("Il nous manque >>> en peras et nous sommes obligé de créer une méthode custom c'est dommage"), idea I054, put before decision 0078's v1b at the owner's word. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -68,3 +68,24 @@ u1 and u2 are built in one compiler: `>>>` is parsed as one operator (`crates/pe
 - **K5 is met for the whole family**: `>>=`, `<<=`, `&=`, `|=` and `^=` had the same error as `>>>=`, E0100's "expected a value"; all now get E0104, "`>>=` is not an operator of Peras", with the assignment written in full (finding F360).
 - **The errors met while porting**, the ease's third measure: u1, three tries. The first met E0210 (`a ^ (a >>> 15)`, an `i32` against a `u32`) and E0215 (`Math.imul` on a `u32`); the second E0215 again (`Math.imul` on an `i32`: Peras has no `Math.imul`, finding F359, the product is `wrappingMul`, and TypeScript's `| 0` addition is `wrappingAdd`, as `+` stops on an overflow in debug). u2, one try from u1's port, its conversions removed. u0, one try from the same.
 - **Tokens changed** are counted by an edit distance on the tokens of each function's body, comments left out (`scripts/bench-shift.mjs`), the same for every option.
+
+### The options, measured (2026-12-16)
+
+At `1d03d61`, on the Xeon of the session (4 cores), Node 24; the rounds in `bench/shift/results.json`, the tables in `bench/shift/RESULTS.md`.
+
+| Criterion                                  | u0, today | u1, TypeScript's meaning         | u2, the type kept                |
+| ------------------------------------------ | --------- | -------------------------------- | -------------------------------- |
+| K1, results equal to TypeScript's, 3 modes | 300,000   | 300,000                          | 300,000                          |
+| K2, tokens changed from the TypeScript     | 103       | 72                               | 64                               |
+| K3, mulberry32, time over u0's (A/A 0.998) | 1         | 1.003 (0.988 to 1.017)           | 1.002 (0.962 to 1.014)           |
+| K3, lowbias32, time over u0's (A/A 0.981)  | 1         | 0.984 (0.962 to 1.003)           | 0.976 (0.901 to 1.008)           |
+| K4, `check-regression c43d5eb`             |           | 444 modules, none changed; 0.987 | 444 modules, none changed; 1.002 |
+| K5, `>>>=` and its kind named              |           | E0104                            | E0104                            |
+
+Both meet K1 to K5. The compiler grows by 6,280 bytes in both (5,363,664 to 5,369,944), the operator and the messages of the bitwise assignments; its compile time is unchanged.
+
+### Verdict: u1, the owner's choice (2026-12-16)
+
+The rule registered picks the fewest tokens changed: u2, by 8 tokens of 72. The rule does not see what the measure found while porting: under u2, `x >>> 0` on an `i32` stays signed, `-1 >>> 0` is `-1` where TypeScript gives 4294967295, and a port copied from TypeScript gives a wrong result with no error; u2's port of mulberry32 needed a `.toU32()` at its end, written only because u1's port, made first, had shown where. Under u1 every such place is an error, E0210, until it is converted. Told this, the owner chose on 2026-12-16 "le meilleur compromis"; **u1 lands**, 8 tokens more for no silent difference with TypeScript. The registration's gap is finding M077: a criterion of ease counts what a writer types, never the wrong results a port can carry in silence.
+
+What lands: `>>>` parsed as one operator (`crates/perasc-syntax/src/parser/expr.rs`), typed by `Checker::unsigned_shift`, a `u32` from an `i32` or a `u32`, a `u64` from the 64-bit integers, lowered to `BinOp::ShrU` and written `>>>` by the managed back end; `>>>=`, `>>=`, `<<=`, `&=`, `|=` and `^=` named by E0104 (finding F360). u2 is removed from the compiler, its figures here and its code at `1d03d61`. Tests that failed before: `the_unsigned_shift_and_bitwise_assignments` (the parser) and `the_bits_come_in_as_zeros` (the IR, checked by lowering `>>>` as `>>`). The growth of 6,280 bytes is open finding F361.

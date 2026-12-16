@@ -735,7 +735,7 @@ pub enum BinaryOp {
     Shl,
     /// `>>`
     Shr,
-    /// `>>>`: the bits shifted in as zeros (decision 0079, prototype).
+    /// `>>>`: the bits shifted in as zeros, the result unsigned (decision 0079).
     ShrU,
     /// `+`
     Add,

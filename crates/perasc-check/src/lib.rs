@@ -509,15 +509,6 @@ pub fn proto(variable: &str) -> String {
         .unwrap_or_else(|| chosen.to_owned())
 }
 
-/// Decision 0079, prototype: whether `a >>> b` keeps the operand's type
-/// (u2, `PERAS_PROTO_SHR=u2`) rather than giving an unsigned one (u1, the
-/// default), for `scripts/bench-shift.mjs` only. Read once.
-#[must_use]
-pub fn shift_keeps_type() -> bool {
-    static KEPT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *KEPT.get_or_init(|| std::env::var("PERAS_PROTO_SHR").as_deref() == Ok("u2"))
-}
-
 /// Whether an option is narrowed through `!`, `&&`, `||`, `else` and
 /// `while`: decision 0045's n2, chosen; `PERAS_PROTO_NARROW=n0` builds the
 /// compiler before it, for `scripts/bench-narrow.mjs` only. Read once.

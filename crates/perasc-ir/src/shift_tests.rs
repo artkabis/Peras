@@ -1,4 +1,4 @@
-//! Decision 0079, prototype: `>>>` lowered and run in the interpreter, the
+//! Decision 0079: `>>>` lowered and run in the interpreter, the
 //! bits shifted in as zeros, as TypeScript computes them.
 
 use crate::interp::{Value, run_with_heap};

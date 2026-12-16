@@ -4,19 +4,19 @@
 
 Du plus prioritaire au moins prioritaire. Les opérateurs d’une même ligne ont la même priorité et se groupent de gauche à droite.
 
-| Opérateurs        | Sens                                                 |
-| ----------------- | ---------------------------------------------------- |
-| `-x` `!x` `~x`    | négation, non logique, non bit à bit                 |
-| `*` `/` `%`       | multiplication, division, reste                      |
-| `+` `-`           | addition, soustraction ; `+` joint aussi les chaînes |
-| `<<` `>>`         | décalages ; `>>` garde le signe d’un entier signé    |
-| `<` `<=` `>` `>=` | comparaison                                          |
-| `==` `!=`         | égalité                                              |
-| `&`               | et bit à bit                                         |
-| `^`               | ou exclusif bit à bit                                |
-| `\|`              | ou bit à bit                                         |
-| `&&`              | et logique, court-circuit                            |
-| `\|\|`            | ou logique, court-circuit                            |
+| Opérateurs        | Sens                                                                                                                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-x` `!x` `~x`    | négation, non logique, non bit à bit                                                                                                                                                                       |
+| `*` `/` `%`       | multiplication, division, reste                                                                                                                                                                            |
+| `+` `-`           | addition, soustraction ; `+` joint aussi les chaînes                                                                                                                                                       |
+| `<<` `>>` `>>>`   | décalages ; `>>` garde le signe d’un entier signé, `>>>` fait entrer des zéros et donne un `u32` (un `u64` depuis 64 bits), comme TypeScript le lit ([décision 0079](../decisions/0079-unsigned-shift.md)) |
+| `<` `<=` `>` `>=` | comparaison                                                                                                                                                                                                |
+| `==` `!=`         | égalité                                                                                                                                                                                                    |
+| `&`               | et bit à bit                                                                                                                                                                                               |
+| `^`               | ou exclusif bit à bit                                                                                                                                                                                      |
+| `\|`              | ou bit à bit                                                                                                                                                                                               |
+| `&&`              | et logique, court-circuit                                                                                                                                                                                  |
+| `\|\|`            | ou logique, court-circuit                                                                                                                                                                                  |
 
 Les deux opérandes ont toujours le même type : il n’y a pas de conversion implicite ([E0210](../errors/E0210.md)). Un opérateur qui ne s’applique pas à ses opérandes, comme `&&` sur des nombres, est refusé ([E0221](../errors/E0221.md)).
 
@@ -32,7 +32,7 @@ Les deux opérandes ont toujours le même type : il n’y a pas de conversion im
 
 ## Affectation
 
-`=`, `+=`, `-=`, `*=`, `/=`, `%=`, `++`, `--` sont des instructions. Leur cible est une variable `let`, ou un champ de celle-ci ([E0205](../errors/E0205.md)).
+`=`, `+=`, `-=`, `*=`, `/=`, `%=`, `++`, `--` sont des instructions ; les opérateurs bit à bit et de décalage n’ont pas de forme d’affectation (`>>=`, `&=`… sont refusés en les nommant, constat F360). Leur cible est une variable `let`, ou un champ de celle-ci ([E0205](../errors/E0205.md)).
 
 ## Emprunt
 

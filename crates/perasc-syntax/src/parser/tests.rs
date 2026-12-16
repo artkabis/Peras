@@ -53,7 +53,7 @@ fn precedence_follows_javascript() {
     assert_eq!(expr("x % 2 != 0 && ok"), "(&& (!= (% x 2) 0) ok)");
 }
 
-/// Decision 0079, prototype: `>>>` is one operator, of `>>`'s precedence;
+/// Decision 0079: `>>>` is one operator, of `>>`'s precedence;
 /// `>>>=` and the other bitwise assignments are named, not "a value".
 #[test]
 fn the_unsigned_shift_and_bitwise_assignments() {

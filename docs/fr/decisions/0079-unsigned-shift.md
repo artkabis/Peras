@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0079-unsigned-shift.md)
 
-_Statut : protocole enregistré le 2026-12-16, avant tout prototype ou mesure, comme le veut la règle du projet. Demandé par le propriétaire le 2026-12-16 (« Il nous manque >>> en peras et nous sommes obligé de créer une méthode custom c'est dommage »), idée I054, placée avant la v1b de la décision 0078 à la demande du propriétaire. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : protocole enregistré le 2026-12-16, avant tout prototype ou mesure, comme le veut la règle du projet ; u1 et u2 mesurées à `1d03d61`, les deux remplissent K1 à K5 ; **u1 atterrie**, le choix du propriétaire (« le meilleur compromis »), là où le moins de lexèmes de la règle prenait u2, dont le `x >>> 0` diffère de celui de TypeScript en silence (constat M077). Demandé par le propriétaire le 2026-12-16 (« Il nous manque >>> en peras et nous sommes obligé de créer une méthode custom c'est dommage »), idée I054, placée avant la v1b de la décision 0078 à la demande du propriétaire. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -68,3 +68,24 @@ u1 et u2 sont construites dans un seul compilateur : `>>>` est lu comme un seul 
 - **K5 est rempli pour toute la famille** : `>>=`, `<<=`, `&=`, `|=` et `^=` avaient la même erreur que `>>>=`, le « attendu une valeur » d’E0100 ; tous reçoivent maintenant E0104, « `>>=` n’est pas un opérateur de Peras », avec l’affectation écrite en entier (constat F360).
 - **Les erreurs rencontrées en portant**, la troisième mesure de la facilité : u1, trois essais. Le premier a rencontré E0210 (`a ^ (a >>> 15)`, un `i32` face à un `u32`) et E0215 (`Math.imul` sur un `u32`) ; le deuxième E0215 de nouveau (`Math.imul` sur un `i32` : Peras n’a pas de `Math.imul`, constat F359, le produit est `wrappingMul`, et l’addition `| 0` de TypeScript est `wrappingAdd`, puisque `+` s’arrête sur un débordement en debug). u2, un essai depuis le portage de u1, ses conversions retirées. u0, un essai depuis le même.
 - **Les lexèmes changés** sont comptés par une distance d’édition sur les lexèmes du corps de chaque fonction, commentaires exclus (`scripts/bench-shift.mjs`), la même pour chaque option.
+
+### Les options, mesurées (2026-12-16)
+
+À `1d03d61`, sur le Xeon de la session (4 cœurs), Node 24 ; les tours dans `bench/shift/results.json`, les tableaux dans `bench/shift/RESULTS.md`.
+
+| Critère                                           | u0, aujourd’hui | u1, le sens de TypeScript         | u2, le type gardé                 |
+| ------------------------------------------------- | --------------- | --------------------------------- | --------------------------------- |
+| K1, résultats égaux à ceux de TypeScript, 3 modes | 300 000         | 300 000                           | 300 000                           |
+| K2, lexèmes changés par rapport au TypeScript     | 103             | 72                                | 64                                |
+| K3, mulberry32, temps sur celui de u0 (A/A 0,998) | 1               | 1,003 (0,988 à 1,017)             | 1,002 (0,962 à 1,014)             |
+| K3, lowbias32, temps sur celui de u0 (A/A 0,981)  | 1               | 0,984 (0,962 à 1,003)             | 0,976 (0,901 à 1,008)             |
+| K4, `check-regression c43d5eb`                    |                 | 444 modules, aucun changé ; 0,987 | 444 modules, aucun changé ; 1,002 |
+| K5, `>>>=` et sa famille nommés                   |                 | E0104                             | E0104                             |
+
+Les deux remplissent K1 à K5. Le compilateur grossit de 6 280 octets dans les deux cas (5 363 664 à 5 369 944), l’opérateur et les messages des affectations bit à bit ; son temps de compilation est inchangé.
+
+### Verdict : u1, le choix du propriétaire (2026-12-16)
+
+La règle enregistrée prend le moins de lexèmes changés : u2, de 8 lexèmes sur 72. La règle ne voit pas ce que la mesure a trouvé en portant : sous u2, `x >>> 0` sur un `i32` reste signé, `-1 >>> 0` vaut `-1` là où TypeScript donne 4294967295, et un portage recopié de TypeScript donne un résultat faux sans aucune erreur ; le portage u2 de mulberry32 a dû ajouter un `.toU32()` à sa fin, écrit seulement parce que le portage u1, fait d’abord, avait montré où. Sous u1, chacun de ces endroits est une erreur, E0210, jusqu’à ce qu’il soit converti. Informé de cela, le propriétaire a choisi le 2026-12-16 « le meilleur compromis » ; **u1 atterrit**, 8 lexèmes de plus pour aucune différence silencieuse avec TypeScript. Le trou de l’enregistrement est le constat M077 : un critère de facilité compte ce qu’on tape, jamais les résultats faux qu’un portage peut porter en silence.
+
+Ce qui atterrit : `>>>` lu comme un seul opérateur (`crates/perasc-syntax/src/parser/expr.rs`), typé par `Checker::unsigned_shift`, un `u32` depuis un `i32` ou un `u32`, un `u64` depuis les entiers de 64 bits, abaissé vers `BinOp::ShrU` et écrit `>>>` par le backend géré ; `>>>=`, `>>=`, `<<=`, `&=`, `|=` et `^=` nommés par E0104 (constat F360). u2 est retirée du compilateur, ses chiffres ici et son code à `1d03d61`. Les tests qui échouaient avant : `the_unsigned_shift_and_bitwise_assignments` (le parseur) et `the_bits_come_in_as_zeros` (l’IR, vérifié en abaissant `>>>` comme `>>`). La croissance de 6 280 octets est le constat ouvert F361.
