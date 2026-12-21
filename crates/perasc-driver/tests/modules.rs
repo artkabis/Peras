@@ -855,3 +855,46 @@ fn a_package_not_installed_or_a_file_not_listed_is_refused() {
         &["E0244", &import("exposed", "geometry/src/index.peras")],
     );
 }
+
+/// Decision 0080's m1, prototyped: a managed module imports another's
+/// function, structure, enumeration and a structure's method; it names
+/// `./geo.js`, and the module imported exports the method it reaches.
+#[test]
+fn a_managed_module_imports_another() {
+    let geo = "export struct Point {\n  x: number;\n  y: number;\n}\n\nimpl Point {\n  fn len2(self): number {\n    return self.x * self.x + self.y * self.y;\n  }\n}\n\nexport enum Shape {\n  Dot,\n  Circle(number),\n}\n\nexport fn moved(p: Point, by: number): Point {\n  return Point(p.x + by, p.y);\n}\n";
+    let main = "import { Point, Shape, moved } from \"./geo.apeiron\";\n\nexport fn main(): number {\n  const p = moved(Point(2, 4), 1);\n  return p.len2();\n}\n";
+    let root = write(
+        "managed-imports",
+        &[("main.apeiron", main), ("geo.apeiron", geo)],
+    );
+    let english = Localizer::new(Language::English);
+    let built = perasc_driver::build_managed(&root, main, true, false, &english)
+        .unwrap_or_else(|e| unreachable!("{e:?}"));
+    assert!(
+        built
+            .js
+            .contains("import { moved, Point$len2 } from \"./geo.js\";"),
+        "{}",
+        built.js
+    );
+    assert!(built.js.contains("Point$len2(p)"), "{}", built.js);
+    assert_eq!(built.managed_imports.len(), 1);
+    let geo_built = perasc_driver::build_managed(
+        &root.with_file_name("geo.apeiron"),
+        geo,
+        true,
+        false,
+        &english,
+    )
+    .unwrap_or_else(|e| unreachable!("{e:?}"));
+    assert!(
+        geo_built.js.contains("export function Point$len2(self)"),
+        "{}",
+        geo_built.js
+    );
+    // A cycle of imports is refused, as between owned modules.
+    let a = "import { b } from \"./b.apeiron\";\n\nexport fn a(): number {\n  return b();\n}\n";
+    let b = "import { a } from \"./a.apeiron\";\n\nexport fn b(): number {\n  return a();\n}\n";
+    let root = write("managed-cycle", &[("a.apeiron", a), ("b.apeiron", b)]);
+    assert!(perasc_driver::build_managed(&root, a, true, false, &english).is_err());
+}

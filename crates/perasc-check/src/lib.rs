@@ -1724,8 +1724,28 @@ impl<'a> Checker<'a> {
                     None => self.import_enum(index, id.0, at)?,
                 }
             }
+            // Between managed modules, JavaScript on both sides: what only a
+            // managed module holds crosses too (decision 0080).
+            Ty::Promise(t) if self.imports_managed(index) => Ty::Promise(inner(self, t)?),
+            Ty::Rc(t) if self.imports_managed(index) => Ty::Rc(inner(self, t)?),
+            Ty::Callback(params, ret) if self.imports_managed(index) => {
+                let params: Option<Vec<Ty>> = params
+                    .iter()
+                    .map(|t| self.import_ty(index, t, at))
+                    .collect();
+                Ty::Callback(params?, inner(self, ret)?)
+            }
+            Ty::Host(_) | Ty::Vector(_) if self.imports_managed(index) => ty.clone(),
             _ => return None,
         })
+    }
+
+    /// Whether the module `index` imports is managed: JavaScript, as this
+    /// one (decision 0080).
+    fn imports_managed(&self, index: usize) -> bool {
+        self.imports
+            .get(index)
+            .is_some_and(|m| m.from.ends_with(".apeiron"))
     }
 
     /// The generic structure or enumeration `name` imported module `index`
@@ -1921,8 +1941,9 @@ impl<'a> Checker<'a> {
 
     /// Decision 0059, step (a): the methods of imported type `owner`, at
     /// `(enumeration, at)` in module `index`, taken in with it, as methods of
-    /// its type here. A managed module takes none: they are compiled into the
-    /// owned module, not exported to JavaScript. One whose types do not
+    /// its type here. A managed module takes none of an owned module's: they
+    /// are compiled into it, not exported to JavaScript; it takes a managed
+    /// module's, which exports them (decision 0080). One whose types do not
     /// cross is left out, as a function would be.
     fn import_methods(
         &mut self,
@@ -1931,7 +1952,7 @@ impl<'a> Checker<'a> {
         owner: &Ty,
         span: Span,
     ) {
-        if self.managed {
+        if self.managed && !self.imports_managed(index) {
             return;
         }
         let Some(module) = self.imports.get(index) else {

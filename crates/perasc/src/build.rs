@@ -304,6 +304,30 @@ fn managed_module(
     fs::write(&js, &output.js).map_err(ToolError::Io)?;
     fs::write(out_dir.join(format!("{stem}.d.ts")), &output.dts).map_err(ToolError::Io)?;
     inputs.push(PathBuf::from(path));
+    // Each managed module it imports, at the same relative path (decision 0080).
+    if !keep_imports {
+        for (from, file) in &output.managed_imports {
+            let target = out_dir.join(from.trim_start_matches("./"));
+            let dir = target.parent().unwrap_or(out_dir).to_path_buf();
+            let stem = target
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("module");
+            let text = read_source(file).map_err(|_| {
+                ToolError::Io(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    file.display().to_string(),
+                ))
+            })?;
+            let name = file.display().to_string();
+            let managed = Managed {
+                options,
+                keep_imports,
+            };
+            let (_, more) = managed_module(&name, &text, stem, &dir, managed, localizer)?;
+            inputs.extend(more);
+        }
+    }
     Ok((js, inputs))
 }
 

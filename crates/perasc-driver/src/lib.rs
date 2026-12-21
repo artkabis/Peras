@@ -183,6 +183,51 @@ fn managed_context(path: &Path, ast: &perasc_syntax::ast::Ast) -> perasc_check::
     imports_context(path, ast)
 }
 
+/// The path of a managed module an `import` of a managed module names:
+/// `./x.apeiron` or `./lib/x.apeiron`, never `../` (decision 0080).
+#[must_use]
+pub fn managed_import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
+    let relative = from.strip_prefix("./")?;
+    let inside = Path::new(relative)
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_)));
+    (inside && Mode::from_path(Path::new(relative)) == Some(Mode::Managed)).then(|| {
+        path.parent()
+            .unwrap_or_else(|| Path::new(""))
+            .join(relative)
+    })
+}
+
+thread_local! {
+    /// The managed modules being read for their exports, to stop at a cycle.
+    static READING: std::cell::RefCell<Vec<std::path::PathBuf>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The exports of the managed module at `file`, checked with the modules it
+/// imports; `None` when it does not check, or imports itself through others.
+fn managed_exports(
+    file: &Path,
+) -> Option<(Vec<perasc_check::ImportedFn>, perasc_check::ExportedTypes)> {
+    let key = canonical(file);
+    if READING.with(|r| r.borrow().contains(&key)) {
+        return None;
+    }
+    let text = read_source(file).ok()?;
+    let parsed = perasc_syntax::parse(&text);
+    if !parsed.diagnostics.is_empty() {
+        return None;
+    }
+    READING.with(|r| r.borrow_mut().push(key));
+    let context = imports_context(file, &parsed.ast);
+    READING.with(|r| r.borrow_mut().pop());
+    let analysis = perasc_check::analyze_with(&parsed.ast, &text, &context);
+    analysis
+        .diagnostics
+        .is_empty()
+        .then_some((analysis.exports, analysis.exported_types))
+}
+
 thread_local! {
     /// The texts an editor holds open, by canonical path, read in place of
     /// the files on disk (decision 0042, `perasc serve`).
@@ -225,7 +270,11 @@ fn imports_context(path: &Path, ast: &perasc_syntax::ast::Ast) -> perasc_check::
             _ => None,
         })
         .map(|from| {
-            let exports = import_path(path, &from).and_then(|file| owned_exports(&file));
+            let exports = if from.ends_with(".apeiron") {
+                managed_import_path(path, &from).and_then(|file| managed_exports(&file))
+            } else {
+                import_path(path, &from).and_then(|file| owned_exports(&file))
+            };
             let (functions, types) = match exports {
                 Some((functions, types)) => (Some(functions), types),
                 None => (None, perasc_check::ExportedTypes::default()),
@@ -509,6 +558,8 @@ pub struct ManagedOutput {
     pub dts: String,
     /// The owned modules it imports, as written, with their paths.
     pub imports: Vec<(String, std::path::PathBuf)>,
+    /// The managed modules it imports, as written, with their paths.
+    pub managed_imports: Vec<(String, std::path::PathBuf)>,
 }
 
 /// Checks a managed module and compiles it to JavaScript. With
@@ -559,10 +610,20 @@ pub fn build_managed(
     let dts = perasc_codegen_js::declarations(&parsed.ast, &analysis);
     let imports = context
         .imports
-        .into_iter()
+        .iter()
         .filter_map(|m| Some((m.from.clone(), import_path(path, &m.from)?)))
         .collect();
-    Ok(ManagedOutput { js, dts, imports })
+    let managed_imports = context
+        .imports
+        .iter()
+        .filter_map(|m| Some((m.from.clone(), managed_import_path(path, &m.from)?)))
+        .collect();
+    Ok(ManagedOutput {
+        js,
+        dts,
+        imports,
+        managed_imports,
+    })
 }
 
 /// Checks a source and lowers it to the IR, verified, or returns its errors.
