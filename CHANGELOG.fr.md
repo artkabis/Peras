@@ -6,7 +6,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 ## Non publié
 
-Rien encore.
+### Langage et compilateur
+
+- **Le JSON dans les modules possédés** ([décision 0067](docs/fr/decisions/0067-json-in-owned-modules.md), j1w) : `T.fromJson(text)` et `x.toJson()`, comme dans un module géré, par un lecteur et un écrivain faits pour chaque type en WebAssembly ; plus rapide que `JSON.parse` et l’objet passé sur les grands textes, plus lent sur beaucoup de petits textes dans Chromium (constat F364). `u64` et les énumérations à données n’y sont pas encore lus.
+- **`>>>`**, le décalage non signé, tel que TypeScript le lit ([décision 0079](docs/fr/decisions/0079-unsigned-shift.md)) ; `>>>=` et les autres affectations binaires sont refusées avec E0104, qui dit quoi écrire.
+- **Le compilateur perd 98 000 octets** depuis le 2026-12-16 (5 413 240 → 5 315 440), chaque module identique : un test qui formatait l’IR (F363), un tri par texte `Debug` (F231), et les onze options mesurées et non choisies, avec le code qu’elles seules gardaient (F328).
 
 ## 0.5.0 — 11 décembre 2026
 

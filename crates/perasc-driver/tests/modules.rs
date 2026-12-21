@@ -724,10 +724,11 @@ fn generic_structures_cross_for_types_of_the_importing_file() {
 
 /// Finding F120: what `perasc build` refuses with `E0900`, `perasc check`
 /// and an editor report too, at the same place, rather than say the file is
-/// valid; JSON in an owned module first.
+/// valid; JSON read into a `u64` in an owned module, which decision 0067's
+/// j1w leaves to E0900.
 #[test]
 fn check_reports_what_build_refuses() {
-    let main = "export struct Stop {\n  name: String;\n  x: i32;\n}\n\n\
+    let main = "export struct Stop {\n  name: String;\n  x: i32;\n  big: u64;\n}\n\n\
                 export fn count(text: String): i32 {\n  match (Stop.fromJson(text)) {\n    Ok(s) => {\n      return s.x;\n    }\n    Err(e) => {\n      return -1;\n    }\n  }\n}\n";
     let root = write("check-refused", &[("main.peras", main)]);
     let refused = match compile(&root) {

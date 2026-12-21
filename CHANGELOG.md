@@ -6,7 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## Unreleased
 
-Nothing yet.
+### Language and compiler
+
+- **JSON in owned modules** ([decision 0067](docs/en/decisions/0067-json-in-owned-modules.md), j1w): `T.fromJson(text)` and `x.toJson()`, as in a managed module, by a reader and a writer made for each type in WebAssembly; faster than `JSON.parse` and the object passed on large texts, slower on many small texts in Chromium (finding F364). `u64` and enumerations with data are not read there yet.
+- **`>>>`**, the unsigned shift, as TypeScript reads it ([decision 0079](docs/en/decisions/0079-unsigned-shift.md)); `>>>=` and the other bitwise assignments are refused with E0104, which says what to write.
+- **The compiler is 98,000 bytes smaller** than on 2026-12-16 (5,413,240 → 5,315,440), every module identical: a test that formatted the IR (F363), a sort by `Debug` text (F231), and the eleven options measured and not chosen, with the code only they kept (F328).
 
 ## 0.5.0 — 2026-12-11
 

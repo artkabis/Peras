@@ -1,5 +1,5 @@
-//! `T.fromJson(text)` in an owned module, decision 0067's option j1w
-//! (prototype, behind `PERAS_PROTO_JSON_OWNED=j1w`): a reader generated for
+//! `T.fromJson(text)` in an owned module, decision 0067's option j1w: a
+//! reader generated for
 //! each type, which walks the text once with the runtime's `json_*` scanner
 //! and writes each leaf of the value where the layout keeps it, with the
 //! messages of the managed module's j1 (decision 0038).
@@ -22,11 +22,6 @@ use crate::{
 /// JSON, ` at 28, `nothing` at 48, `...` at 55, `a value` at 58, `unexpected
 /// end` at 65, `unexpected text at byte ` at 79, `[` at 103 and `]` at 104.
 pub(crate) const PIECES: &str = "expected , found : the valuethe text: not JSON, nothing...a valueunexpected endunexpected text at byte []";
-
-/// Whether decision 0067's prototype is on.
-pub(super) fn proto_on() -> bool {
-    std::env::var("PERAS_PROTO_JSON_OWNED").is_ok_and(|v| v == "j1w")
-}
 
 /// The reader being generated: its locals, and what runs before and after.
 struct Gen {
@@ -146,9 +141,6 @@ impl Lowering<'_> {
         mode: Mode,
     ) -> Option<Vec<Expr>> {
         let call = self.analysis.json_calls.get(&id).cloned()?;
-        if !proto_on() {
-            return None;
-        }
         let span = self.ast.expr(id).span;
         let (generated, value) = match call {
             perasc_check::JsonCall::From(ty) => {
