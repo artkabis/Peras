@@ -98,6 +98,9 @@ pub struct Analysis {
     /// checker gives each: the import it came through, as written, and its
     /// type's name and its own (decision 0059, step (a)).
     pub imported_methods: HashMap<FnId, (String, String, String)>,
+    /// The functions and methods taken from another managed module, at
+    /// whose calls the importer copies what it changes (decision 0080).
+    pub javascript_fns: Vec<FnId>,
     /// The instances it asks of the modules it imports, of their generic
     /// types' methods: the import, as written, and the request (decision
     /// 0059, step (b)).
@@ -711,6 +714,7 @@ pub fn analyze_with_requests(
         dyn_targets,
         exports,
         imported_methods: checker.imported_methods,
+        javascript_fns: checker.javascript_fns,
         requests,
         request_of: checker.request_of,
         answers: checker.answers,
@@ -823,6 +827,8 @@ struct Checker<'a> {
     /// The methods taken in with imported types (decision 0059, step (a)):
     /// for each, the import it came through, its type's name and its own.
     imported_methods: HashMap<FnId, (String, String, String)>,
+    /// See [`Analysis::javascript_fns`].
+    javascript_fns: Vec<FnId>,
     /// The imported types whose methods are taken in once this file's own
     /// functions are registered, so that those keep the indices of
     /// [`Ast::functions`]: the module, the type's place there, and its type.
@@ -984,6 +990,7 @@ impl<'a> Checker<'a> {
             imported_types: HashMap::new(),
             homes: HashMap::new(),
             imported_methods: HashMap::new(),
+            javascript_fns: Vec::new(),
             methods_to_import: Vec::new(),
             requests: Vec::new(),
             answers: HashMap::new(),
@@ -2009,6 +2016,9 @@ impl<'a> Checker<'a> {
                 has_self: m.has_self,
             });
             self.methods.insert((key, m.name.clone()), id);
+            if self.imports_managed(index) {
+                self.javascript_fns.push(id);
+            }
             self.imported_methods
                 .insert(id, (from.clone(), type_name.clone(), m.name));
         }
@@ -2064,7 +2074,12 @@ impl<'a> Checker<'a> {
         }
         let module = self.imports.iter().find(|m| m.from == decl.from);
         let Some(functions) = module.and_then(|m| m.functions.as_ref()) else {
-            self.report(errors::import(decl.from_span, "module", &decl.from));
+            let reason = if decl.from.ends_with(".apeiron") {
+                "managed-module"
+            } else {
+                "module"
+            };
+            self.report(errors::import(decl.from_span, reason, &decl.from));
             return;
         };
         let functions = functions.clone();
@@ -2113,6 +2128,9 @@ impl<'a> Checker<'a> {
                 continue;
             };
             let id = FnId(self.fns.len());
+            if self.imports_managed(index) {
+                self.javascript_fns.push(id);
+            }
             self.fns.push(FnSig {
                 name: text,
                 name_span: name.span,

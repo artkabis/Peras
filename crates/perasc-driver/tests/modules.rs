@@ -898,3 +898,60 @@ fn a_managed_module_imports_another() {
     let root = write("managed-cycle", &[("a.apeiron", a), ("b.apeiron", b)]);
     assert!(perasc_driver::build_managed(&root, a, true, false, &english).is_err());
 }
+
+/// Node, from `PATH` or the folders it is installed in here.
+fn node() -> Option<PathBuf> {
+    std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .chain(
+            std::fs::read_dir("/opt")
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.path().join("bin")),
+        )
+        .map(|dir| dir.join("node"))
+        .find(|path| path.is_file())
+}
+
+/// Decision 0080, P3: the seams of decision 0077 across files. A structure
+/// kept by a module that never changes it, then changed by the module that
+/// gave it, stays as it was given, as in one file (`one.apeiron`, a0); built
+/// without the copies at the seam, the program gives `4 4 4 4`.
+#[test]
+fn a_value_kept_across_files_is_not_changed_by_the_other() {
+    let Some(node) = node() else {
+        return;
+    };
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/seams");
+    let english = Localizer::new(Language::English);
+    let out = folder("seams-out");
+    for file in ["main", "store", "bump", "one"] {
+        let path = fixtures.join(format!("{file}.apeiron"));
+        let source = std::fs::read_to_string(&path).unwrap_or_else(|e| unreachable!("{e}"));
+        let built = perasc_driver::build_managed(&path, &source, true, false, &english)
+            .unwrap_or_else(|e| unreachable!("{file}: {e:?}"));
+        std::fs::write(out.join(format!("{file}.js")), built.js)
+            .unwrap_or_else(|e| unreachable!("{e}"));
+    }
+    let run = |file: &str| {
+        let script = format!(
+            "import({:?}).then((m) => console.log(m.seams()))",
+            out.join(file).display().to_string()
+        );
+        let output = std::process::Command::new(&node)
+            .args(["--input-type=module", "-e", &script])
+            .output()
+            .unwrap_or_else(|e| unreachable!("{e}"));
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).trim().to_owned()
+    };
+    assert_eq!(run("one.js"), "1 2 3 4 1 11 1 9");
+    assert_eq!(run("main.js"), run("one.js"));
+}

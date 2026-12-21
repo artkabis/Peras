@@ -11,9 +11,10 @@
 //! assignment). A type no statement marks cannot be told apart from its
 //! copy: it is shared, and `copy()` of an array of it is a `slice()`.
 //!
-//! The analysis covers one module: a managed module imports no other today
-//! (decision 0059); the day one does, a type changed in an importer must be
-//! counted in the module that shares it.
+//! The analysis covers one module. Across files (decision 0080), the module
+//! that imports copies, at each call of the other's functions, the arguments
+//! and the result of a type it changes: the other, which may share that
+//! type, never keeps a value this one changes, nor gives it one it keeps.
 
 use std::collections::HashSet;
 
@@ -246,6 +247,40 @@ impl Module<'_> {
             self.copy_of(&ty, &value, 0)
         } else {
             value
+        }
+    }
+
+    /// The arguments of a call of another managed module's function: those
+    /// of a type this module changes taken, so that the other module, which
+    /// may share it, never keeps a value this one changes (decision 0080).
+    pub(crate) fn seam_arguments(
+        &self,
+        f: perasc_check::ty::FnId,
+        args: &[ExprId],
+        values: Vec<String>,
+    ) -> Vec<String> {
+        if !self.analysis.javascript_fns.contains(&f) {
+            return values;
+        }
+        args.iter()
+            .zip(values)
+            .map(|(&a, v)| self.take_value(a, v))
+            .collect()
+    }
+
+    /// What another managed module's function gives back, copied when this
+    /// module changes its type: the other may still reach it (decision 0080).
+    pub(crate) fn seam_result(
+        &self,
+        f: perasc_check::ty::FnId,
+        call: ExprId,
+        js: String,
+    ) -> String {
+        let ty = self.ty(call);
+        if self.analysis.javascript_fns.contains(&f) && self.copies(&ty) {
+            self.copy_of(&ty, &js, 0)
+        } else {
+            js
         }
     }
 

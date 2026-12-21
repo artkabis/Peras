@@ -1,0 +1,28 @@
+// Decision 0080, P3: the seams of decision 0077 across files. A value this
+// module keeps is never changed by the module that gave it.
+
+export struct S {
+  v: i32;
+}
+
+let kept: Array<S> = [];
+
+export fn keep(s: S): void {
+  kept.push(s);
+}
+
+export fn first(): S {
+  return kept[0];
+}
+
+export fn firstV(): i32 {
+  return kept[0].v;
+}
+
+export fn same(s: S): S {
+  return s;
+}
+
+export fn hold(r: Rc<S>): Rc<S> {
+  return r;
+}

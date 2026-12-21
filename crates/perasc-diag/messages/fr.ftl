@@ -741,6 +741,7 @@ check-owned-only-fix = { $what ->
 # E0244
 check-import = { $reason ->
     [module] impossible d’importer depuis `{ $name }`
+    [managed-module] impossible d’importer depuis `{ $name }`
     [name] `{ $name }` n’est pas une fonction, une structure ou une énumération exportée de ce module
     [signature] `{ $name }` prend ou rend une valeur qui ne passe pas encore d’un module à l’autre
     [clash] `{ $name }` est déjà un nom de ce module, déclaré ici ou importé
@@ -753,6 +754,7 @@ check-import = { $reason ->
 }
 check-import-label = { $reason ->
     [module] pas un module owned qui se compile
+    [managed-module] pas un module managed qui se vérifie
     [name] non exporté ici
     [signature] importée ici
     [clash] importé ici
@@ -763,9 +765,10 @@ check-import-label = { $reason ->
     [exposed] pas exposé
    *[other] ici
 }
-check-import-why = Un module owned importe les fonctions, structures et énumérations que d’autres modules owned exportent, et ils sont compilés ensemble en un seul module WebAssembly (décision 0022), une structure ou une énumération avec ses méthodes ; une structure ou une énumération générique sans contrainte est refaite pour chaque type où elle sert, les structures et énumérations de ce fichier comprises, que son fichier reprend de leurs champs, et les fonctions génériques ne s’importent pas encore (décision 0059). Un nom nu, `"geometry"` ou `"geometry/shapes.peras"`, importe un paquet, trouvé comme Node en trouve un dans un dossier `node_modules`, depuis ce que son `package.json` liste sous `"peras"` (décision 0073). Un module managed importe des fonctions, des structures et des énumérations de modules owned (`.peras`), dans le même dossier ou en dessous, et appelle les fonctions à travers des conversions vérifiées : les nombres, les booléens, les chaînes, les structures et énumérations du module owned, et les tableaux, options, résultats, tables et ensembles de ceux-ci passent de l’un à l’autre. Une structure générique, une fonction ou un type du navigateur ne passe pas. Une structure ou une énumération importée est celle du module owned, sous son nom : ce module ne peut pas en déclarer une autre de ce nom.
+check-import-why = Un module owned importe les fonctions, structures et énumérations que d’autres modules owned exportent, et ils sont compilés ensemble en un seul module WebAssembly (décision 0022), une structure ou une énumération avec ses méthodes ; une structure ou une énumération générique sans contrainte est refaite pour chaque type où elle sert, les structures et énumérations de ce fichier comprises, que son fichier reprend de leurs champs, et les fonctions génériques ne s’importent pas encore (décision 0059). Un nom nu, `"geometry"` ou `"geometry/shapes.peras"`, importe un paquet, trouvé comme Node en trouve un dans un dossier `node_modules`, depuis ce que son `package.json` liste sous `"peras"` (décision 0073). Un module managed importe des fonctions, des structures et des énumérations de modules owned (`.peras`), dans le même dossier ou en dessous, et appelle les fonctions à travers des conversions vérifiées : les nombres, les booléens, les chaînes, les structures et énumérations du module owned, et les tableaux, options, résultats, tables et ensembles de ceux-ci passent de l’un à l’autre. Une structure générique, une fonction ou un type du navigateur ne passe pas. Une structure ou une énumération importée est celle du module owned, sous son nom : ce module ne peut pas en déclarer une autre de ce nom. Un module managed importe aussi les fonctions, structures, énumérations et leurs méthodes d’un autre module managed (`.apeiron`), JavaScript des deux côtés, si bien que toute valeur d’un module managed passe (décision 0080) ; les deux ne peuvent pas s’importer l’un l’autre, par d’autres fichiers ou non.
 check-import-fix = { $reason ->
     [module] importez un fichier `.peras` par son chemin relatif, comme `"./maths.peras"`, et corrigez d’abord ses erreurs
+    [managed-module] importez un fichier `.apeiron` ou `.peras` de ce dossier ou en dessous par son chemin relatif, comme `"./store.apeiron"`, et corrigez d’abord ses erreurs : `perasc check` les nomme
     [name] marquez-la `export` dans son module, ou vérifiez son orthographe
     [signature] donnez à la fonction des valeurs qui passent : des nombres, des chaînes, des structures et énumérations non génériques, et des tableaux de ceux-ci
     [clash] renommez la déclaration propre de ce module, ou n’importez que l’un des deux

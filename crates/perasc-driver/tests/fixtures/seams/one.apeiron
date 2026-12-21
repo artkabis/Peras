@@ -1,0 +1,47 @@
+
+export fn seams(): String {
+  let a = S(1);
+  keep(a);
+  a.v = 2;
+  let b = first();
+  b.v = 3;
+  let c = same(a);
+  c.v = 4;
+  const x = S(1);
+  const y = bumped(x);
+  let r = Rc.new(S(1));
+  let q = hold(r);
+  q.v = 9;
+  return `${firstV()} ${a.v} ${b.v} ${c.v} ${x.v} ${y.v} ${r.v} ${q.v}`;
+}
+struct S {
+  v: i32;
+}
+
+let kept: Array<S> = [];
+
+fn keep(s: S): void {
+  kept.push(s);
+}
+
+fn first(): S {
+  return kept[0];
+}
+
+fn firstV(): i32 {
+  return kept[0].v;
+}
+
+fn same(s: S): S {
+  return s;
+}
+
+fn hold(r: Rc<S>): Rc<S> {
+  return r;
+}
+
+fn bumped(s: S): S {
+  let t = s;
+  t.v = t.v + 10;
+  return t;
+}

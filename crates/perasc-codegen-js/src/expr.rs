@@ -581,7 +581,9 @@ impl Module<'_> {
                 Some((_, NameKind::Fn(f))) => {
                     let name = self.callee_name(id, f.0);
                     let values = self.exprs(args);
-                    format!("{name}({})", values.join(", "))
+                    let values = self.seam_arguments(f, args, values);
+                    let call = format!("{name}({})", values.join(", "));
+                    self.seam_result(f, id, call)
                 }
                 Some((_, NameKind::Struct(_))) => {
                     let ty = self.ty(id);
@@ -741,7 +743,11 @@ impl Module<'_> {
             }
             all.extend_from_slice(args);
             let values = self.exprs(&all);
-            return format!("{function}({})", values.join(", "));
+            let Some(&MethodCall::Fn { id: f, .. }) = self.analysis.method_calls.get(&id) else {
+                return format!("{function}({})", values.join(", "));
+            };
+            let values = self.seam_arguments(f, &all, values);
+            return self.seam_result(f, id, format!("{function}({})", values.join(", ")));
         }
         self.builtin(id, base, text, args)
     }
