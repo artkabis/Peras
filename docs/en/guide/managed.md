@@ -151,6 +151,44 @@ Both modes give a structure to JavaScript as a plain object, and an enumeration 
 
 An owned module cannot import a managed one: computation does not call the interface.
 
+## Importing managed modules
+
+A managed module imports another managed module's exported functions, structures and enumerations in the same way, by its relative path ([decision 0080](../decisions/0080-managed-modules-that-import-each-other.md)). Both are JavaScript: every value of a managed module crosses, `Promise`, `Rc`, functions and the browser's types included, and the methods of a structure or an enumeration declared `export` come with it.
+
+```apeiron build
+// notes.apeiron
+export struct Note {
+  title: String;
+  done: bool;
+}
+
+impl Note {
+  fn label(self): String {
+    if (self.done) {
+      return `[x] ${self.title}`;
+    }
+    return `[ ] ${self.title}`;
+  }
+}
+
+export fn note(title: String): Note {
+  return Note(title, false);
+}
+```
+
+```apeiron build
+// app.apeiron
+import { Note, note } from "./notes.apeiron";
+
+export fn first(titles: Array<String>): String {
+  let n = note(titles[0]);
+  n.done = true;
+  return n.label();
+}
+```
+
+Each file stays its own ES module: `perasc build app.apeiron` writes `app.js`, which imports `./notes.js`, written next to it; Vite loads `./notes.apeiron` through the plugin. A structure stays a value across files as within one: the file that imports copies, at a call of the other's functions, what it changes in place, so that the other never sees it change. Two files cannot import each other, directly or through others. Split this way, the programs of decision 0080 run at the speed of the same program in one file, and their bundle weighs the same, give or take a hundred bytes.
+
 ## Building
 
 `perasc build app.apeiron` writes `app.js` and `app.d.ts`, and builds each owned module it imports at the same relative path: `./lib/stats.peras` becomes `lib/stats.wasm`, `lib/stats.js` and `lib/stats.d.ts`, which `app.js` imports. `--imports source` keeps the imports of `.peras` files as they are, for a bundler that compiles them itself.

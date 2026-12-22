@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0080-managed-modules-that-import-each-other.md](../../fr/decisions/0080-managed-modules-that-import-each-other.md)._
 
-_Status: **measured on 2026-12-22: m1 meets K1 to K5**, m3 and m2 not built (their floor saves nothing); its landing the owner's. Protocol registered on 2026-12-21, before any floor, prototype or measure, as the rule of the project asks; the compiler's budget estimated the same day by a skeleton of m1, built and set aside (+11,264 bytes for functions alone). It answers idea I061, reached when the owner asked whether Apeiron had fallen behind ("Apeiron a til pris beaucoup de retard?"), and ordered by the owner on 2026-12-21 ("Oui"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: **m1 landed on 2026-12-22**, by the owner's word ("Oui, atterris m1"), after meeting K1 to K5; m3 and m2 not built (their floor saves nothing). Protocol registered on 2026-12-21, before any floor, prototype or measure, as the rule of the project asks; the compiler's budget estimated the same day by a skeleton of m1, built and set aside (+11,264 bytes for functions alone). It answers idea I061, reached when the owner asked whether Apeiron had fallen behind ("Apeiron a til pris beaucoup de retard?"), and ordered by the owner on 2026-12-21 ("Oui"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -106,3 +106,7 @@ Each is written twice: as one file (a0), as today, and split into files as a dev
 ### Verdict
 
 **m1 meets K1 to K5**; m3 and m2 are not built, their floor saving nothing. m1 is the option, its landing the owner's to say.
+
+### Landed (2026-12-22)
+
+The owner's word: "Oui, atterris m1". Nothing to remove from the compiler: m3 and m2 were never built, the rule tried on the edges never committed. Pages updated: the guide's managed modules (a section, its two blocks compiled by the docs test, which now gives a managed `./notes.apeiron` to import), E0244, the status, the CLI reference, the roadmap's phase 5, `agents/today.md`, the changelog. The compiler's 21,760 bytes are the feature's price, accepted with it: finding F365 keeps what to measure to come back to them.

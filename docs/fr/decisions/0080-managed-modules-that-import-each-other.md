@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0080-managed-modules-that-import-each-other.md](../../en/decisions/0080-managed-modules-that-import-each-other.md)._
 
-_Statut : **mesurée le 2026-12-22 : m1 tient K1 à K5**, m3 et m2 non construites (leur plancher n’économise rien) ; son atterrissage au propriétaire. Protocole enregistré le 2026-12-21, avant tout plancher, prototype ou mesure, comme la règle du projet le demande ; le budget du compilateur estimé le même jour par une ébauche de m1, construite et mise de côté (+11 264 octets pour les seules fonctions). Elle répond à l’idée I061, venue quand le propriétaire a demandé si Apeiron avait pris du retard (« Apeiron a til pris beaucoup de retard? »), et commandée par le propriétaire le 2026-12-21 (« Oui »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : **m1 atterrie le 2026-12-22**, sur la parole du propriétaire (« Oui, atterris m1 »), après avoir tenu K1 à K5 ; m3 et m2 non construites (leur plancher n’économise rien). Protocole enregistré le 2026-12-21, avant tout plancher, prototype ou mesure, comme la règle du projet le demande ; le budget du compilateur estimé le même jour par une ébauche de m1, construite et mise de côté (+11 264 octets pour les seules fonctions). Elle répond à l’idée I061, venue quand le propriétaire a demandé si Apeiron avait pris du retard (« Apeiron a til pris beaucoup de retard? »), et commandée par le propriétaire le 2026-12-21 (« Oui »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -106,3 +106,7 @@ Chacun est écrit deux fois : en un fichier (a0), comme aujourd’hui, et décou
 ### Verdict
 
 **m1 tient K1 à K5** ; m3 et m2 ne sont pas construites, leur plancher n’économisant rien. m1 est l’option, son atterrissage au propriétaire de le dire.
+
+### Atterrie (2026-12-22)
+
+La parole du propriétaire : « Oui, atterris m1 ». Rien à retirer du compilateur : m3 et m2 n’ont jamais été construites, la règle essayée sur les bords jamais commitée. Pages mises à jour : le guide des modules gérés (une section, ses deux blocs compilés par le test de la doc, qui donne maintenant un `./notes.apeiron` géré à importer), E0244, l’état, la référence de la CLI, la phase 5 de la feuille de route, `agents/today.md`, le journal des changements. Les 21 760 octets du compilateur sont le prix de la fonctionnalité, acceptés avec elle : le constat F365 garde ce qu’il faut mesurer pour y revenir.

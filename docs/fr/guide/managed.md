@@ -151,6 +151,44 @@ Les deux modes donnent une structure à JavaScript comme un simple objet, et une
 
 Un module owned ne peut pas importer un module managed : le calcul n’appelle pas l’interface.
 
+## Importer des modules gérés
+
+Un module managed importe de la même façon les fonctions, structures et énumérations exportées d’un autre module managed, par son chemin relatif ([décision 0080](../decisions/0080-managed-modules-that-import-each-other.md)). Les deux sont du JavaScript : toute valeur d’un module managed passe, `Promise`, `Rc`, les fonctions et les types du navigateur compris, et les méthodes d’une structure ou d’une énumération déclarée `export` viennent avec elle.
+
+```apeiron build
+// notes.apeiron
+export struct Note {
+  title: String;
+  done: bool;
+}
+
+impl Note {
+  fn label(self): String {
+    if (self.done) {
+      return `[x] ${self.title}`;
+    }
+    return `[ ] ${self.title}`;
+  }
+}
+
+export fn note(title: String): Note {
+  return Note(title, false);
+}
+```
+
+```apeiron build
+// app.apeiron
+import { Note, note } from "./notes.apeiron";
+
+export fn first(titles: Array<String>): String {
+  let n = note(titles[0]);
+  n.done = true;
+  return n.label();
+}
+```
+
+Chaque fichier reste son propre module ES : `perasc build app.apeiron` écrit `app.js`, qui importe `./notes.js`, écrit à côté ; Vite charge `./notes.apeiron` par le plugin. Une structure reste une valeur d’un fichier à l’autre comme dans un seul : le fichier qui importe copie, à un appel des fonctions de l’autre, ce qu’il change sur place, si bien que l’autre ne le voit jamais changer. Deux fichiers ne peuvent pas s’importer l’un l’autre, directement ou par d’autres. Découpés ainsi, les programmes de la décision 0080 tournent à la vitesse du même programme en un fichier, et leur bundle pèse le même poids, à une centaine d’octets près.
+
 ## Compiler
 
 `perasc build app.apeiron` écrit `app.js` et `app.d.ts`, et compile chaque module owned qu’il importe au même chemin relatif : `./lib/stats.peras` devient `lib/stats.wasm`, `lib/stats.js` et `lib/stats.d.ts`, que `app.js` importe. `--imports source` garde les imports de fichiers `.peras` tels quels, pour un bundler qui les compile lui-même.
