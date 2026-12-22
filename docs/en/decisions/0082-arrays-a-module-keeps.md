@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0082-arrays-a-module-keeps.md](../../fr/decisions/0082-arrays-a-module-keeps.md)._
 
-_Status: protocol registered on 2026-12-22, before any prototype or measure, as the rule of the project asks; the compiler's budget estimated the same day by a skeleton of c2, built and set aside (+2,248 bytes). It is the typed channel between the two modes that idea I063's streamed memory needs, chosen first by the owner on 2026-12-22 ("Canal typé dans 0082"), and the skeleton to build left to the one that makes the most sense ("Le squelette qui aura le plus de sens"); it answers finding F369. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: **c2 landed on 2026-12-22**, by the owner's word ("Atterrir c2"), after meeting K1, K3 and K4, K2's budget (11,016 bytes of 8,192) and K5 as written (42 lines against 37) missed and said; c1 and c3 not built. Protocol registered on 2026-12-22, before any prototype or measure, as the rule of the project asks; the compiler's budget estimated the same day by a skeleton of c2, built and set aside (+2,248 bytes). It is the typed channel between the two modes that idea I063's streamed memory needs, chosen first by the owner on 2026-12-22 ("Canal typé dans 0082"), and the skeleton to build left to the one that makes the most sense ("Le squelette qui aura le plus de sens"); it answers finding F369. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -81,3 +81,8 @@ A skeleton of c2 was built on 2026-12-22 at `3fb17b3` and set aside (`git diff` 
 - **K4, a flat memory**: c2's 65 pages at every reading: met.
 - **K5, ease**: c2's store and policy are 42 lines against c0's 37, so **not met as written**; without its two optional `@frame` marks, 40.
 - **Choice, by the rule registered**: c2 does not meet K2 and K5, so nothing lands but F369's refusal at build, measured as its own change. Whether c2 lands despite them, its cost and its five lines against its speed and its memory, is the owner's word.
+
+### Landing (2026-12-22)
+
+- **c2 lands** by the owner's word ("Atterrir c2"), asked with K2's budget and K5 said as they are. No option is left in the compiler to remove: c1 and c3 were not built, c3's test at each entry was the skeleton's and left it.
+- **Updated**: the guide's module variables ([basics](../guide/basics.md)), with a block the docs test compiles; `agents/today.md`, the READMEs, the changelog; F369 fixed, F370 fixed, idea I063 on to decision 0083. The compiler, 5,379,200 bytes, 11,016 over `cc57891`: the feature's price, accepted with it, kept as the open finding F371.

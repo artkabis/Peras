@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0082-arrays-a-module-keeps.md](../../en/decisions/0082-arrays-a-module-keeps.md)._
 
-_Statut : protocole enregistré le 2026-12-22, avant tout prototype ou mesure, comme le veut la règle du projet ; le budget du compilateur estimé le même jour par un squelette de c2, construit et mis de côté (+2 248 octets). C’est le canal typé entre les deux modes dont a besoin la mémoire en flux de l’idée I063, choisi d’abord par le propriétaire le 2026-12-22 (« Canal typé dans 0082 »), le squelette à construire laissé à celui qui a le plus de sens (« Le squelette qui aura le plus de sens ») ; il répond au constat F369. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : **c2 atterrie le 2026-12-22**, sur la parole du propriétaire (« Atterrir c2 »), après avoir tenu K1, K3 et K4, le budget de K2 (11 016 octets sur 8 192) et K5 tel qu’écrit (42 lignes contre 37) manqués et dits ; c1 et c3 non construites. Protocole enregistré le 2026-12-22, avant tout prototype ou mesure, comme le veut la règle du projet ; le budget du compilateur estimé le même jour par un squelette de c2, construit et mis de côté (+2 248 octets). C’est le canal typé entre les deux modes dont a besoin la mémoire en flux de l’idée I063, choisi d’abord par le propriétaire le 2026-12-22 (« Canal typé dans 0082 »), le squelette à construire laissé à celui qui a le plus de sens (« Le squelette qui aura le plus de sens ») ; il répond au constat F369. Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -81,3 +81,8 @@ Un squelette de c2 a été construit le 2026-12-22 à `3fb17b3` et mis de côté
 - **K4, une mémoire plate** : les 65 pages de c2 à chaque relevé : tenu.
 - **K5, facilité** : le magasin et la politique de c2 font 42 lignes contre 37 pour c0, donc **non tenu tel qu’écrit** ; sans ses deux marques `@frame` facultatives, 40.
 - **Choix, selon la règle enregistrée** : c2 ne tient ni K2 ni K5, donc rien n’atterrit sauf le refus de F369 à la construction, mesuré comme un changement à part. Que c2 atterrisse malgré eux, son coût et ses cinq lignes contre sa vitesse et sa mémoire, est la parole du propriétaire.
+
+### Atterrissage (2026-12-22)
+
+- **c2 atterrit** sur la parole du propriétaire (« Atterrir c2 »), à qui le budget de K2 et K5 ont été dits tels quels. Aucune option ne reste dans le compilateur à retirer : c1 et c3 n’ont pas été construites, le test de c3 à chaque entrée était celui du squelette et l’a quitté.
+- **Mis à jour** : les variables de module du guide ([bases](../guide/basics.md)), avec un bloc que compile le test de la doc ; `agents/today.md`, les README, le changelog ; F369 corrigé, F370 corrigé, l’idée I063 passée à la décision 0083. Le compilateur, 5 379 200 octets, 11 016 au-dessus de `cc57891` : le prix de la fonctionnalité, accepté avec elle, gardé comme constat ouvert F371.
