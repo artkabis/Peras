@@ -1,0 +1,61 @@
+# 0082: Arrays a module keeps
+
+_French translation: [../../fr/decisions/0082-arrays-a-module-keeps.md](../../fr/decisions/0082-arrays-a-module-keeps.md)._
+
+_Status: protocol registered on 2026-12-22, before any prototype or measure, as the rule of the project asks; the compiler's budget estimated the same day by a skeleton of c2, built and set aside (+2,248 bytes). It is the typed channel between the two modes that idea I063's streamed memory needs, chosen first by the owner on 2026-12-22 ("Canal typé dans 0082"), and the skeleton to build left to the one that makes the most sense ("Le squelette qui aura le plus de sens"); it answers finding F369. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+
+## Context
+
+What Peras does today, read before writing this (findings M019, M064):
+
+- **A managed module cannot hand an owned one an array without a copy** (finding F369). It passes a JavaScript array; the loader of an ordinary owned function copies it into the module's memory and back at every call, and the loader of a `@frame` function ([decision 0081](0081-the-frame-rule.md)) refuses it, so a `@frame` function that takes an array cannot be called from a managed module at all: it builds, and throws at every call.
+- **An owned module cannot keep an array between calls**: a module variable may hold numbers and booleans (decision 0023), and `let pool: Array<f32> = [];` at the top of a `.peras` file is refused with E0900, "module variables holding a string, an array, a map or a set", though the checker accepts it (`lower.rs`, `module_variable`). Only JavaScript can keep an owned module's array, as a `PerasArray` made by `__perasHeap.array`, which is how the game keeps its kernels' arrays.
+- **What the streamed memory of I063 needs**: a policy in a managed module that tells a store in an owned module which chunks to draw into which slot, each frame, the store's slots made once; with today's language, the policy cannot hold the slots, and the store cannot keep them.
+- **A user without this decision** writes the store's slots as a `PerasArray` made in JavaScript and passed through every call, or lets the managed module pass its own array and pay the copy (M053's baseline).
+
+## The options
+
+- **c0, today**: the managed module makes the slots as its own `Array<f32>` and passes it to an owned function that is not `@frame` at every call; the loader copies it in and back.
+- **c2, the owned module keeps it**: a module variable of an owned module may hold an array of numbers, made when the module is instantiated, by WebAssembly's start function, before any call; its functions read it, write it, grow it and lend it as a local array, and a `@frame` function may use it without allocating. A managed module then passes numbers only. A module variable's array is never moved out nor replaced: `return pool` and `pool = other` are refused with what to write (`copy()`, `clear` and `push`).
+- **F369's case** under c2: a managed module's call to an owned `@frame` function with an array parameter is refused when it builds, the fix to keep the array in the owned module, rather than failing at every call.
+
+**Not built**:
+
+- **c1, the managed module keeps an array of the owned module's memory**, the way the owner chose first, every way of building it breaks a rule of the project. Either every owned module whose exported function gives an array grows a second path in its loader, one that does not copy, so modules that do not use it grow (the owner's rule of 2026-11-17; check-regression fails), or the build of an owned module must know which managed modules import it and how, which a build of each file alone, as Vite's plugin makes it, does not have.
+- **c3, the array made at the first call**, a test at the entry of each exported function: built first by the skeleton, and refused by `@frame` itself (E0252 on the store's `draw`, whose entry may make the array). The start function makes it before any call, so no function of the module makes it.
+
+## The estimate, before any prototype (findings M069, M078)
+
+A skeleton of c2 was built on 2026-12-22 at `3fb17b3` and set aside (`git diff` of 153 lines): an array of numbers in a module variable, made by a start function the lowering adds, the module's start section, and the verifier's two rules. The store of the programs below builds with it, its `draw` proved `@frame`, and a managed module calls it with numbers. **It adds 2,248 bytes** to `perasc` (5,368,184 → 5,370,432).
+
+**Budget, registered now**: **c2, 8 KiB** over `3fb17b3`: the skeleton, arrays of structures (one buffer by field), an initial value other than `[]`, the refusals with their messages in both languages and their pages, F369's refusal at build. Over its budget, the prototype stops and is measured piece by piece (finding M013).
+
+## The programs
+
+- **P1, the probe**: module variables holding `Array<f32>`, `Array<i32>`, `Array<u8>` and an array of a structure, made by `[]` and by a literal; read by index, written, grown by `push`, shrunk by `pop`, walked by `for … of`, their `length`, lent `inout` to a function of the module; a `@frame` function that writes one; and the refusals, `return pool`, `pool = other`, F369's call.
+- **P2, the store**: 200 slots of one square of the game's city each (160 buildings of 9 floats, 1,440 floats a slot), drawn by the game's `city` kernel; a managed policy calls it six times a frame, 7,200 frames, the squares of a scripted flight, nearest first, as the game draws them. c0 with the slots in the managed module, copied at each call; c2 with the slots kept by the store.
+
+## What is measured, registered now
+
+- **Correctness**: P1's cases give the values written beside them, in a test, in WebAssembly and by the IR's interpreter; each refusal gives its code; P2 draws the same bytes under c0 and c2.
+- **No cost**: every module of the benchmarks and examples built by `check-regression` against `3fb17b3`, identical; the compiler's time, median ratio; its size.
+- **Speed and processor**: P2's time a frame, c2 against c0, in one process, the order alternated, five rounds, the A/A of c0 against itself.
+- **Memory**: P2's module memory every 600 frames, and the JavaScript heap at the start and the end, under each option.
+- **Ease**: the store and its policy written under each option: lines, notions, errors met.
+
+## The criteria, registered now
+
+- **K1, correctness**: every case of P1 as written; every refusal with its code at the line that gives it; P2's bytes the same under both.
+- **K2, no cost**: every module identical; the compiler no slower (median at most 1.05); within c2's budget.
+- **K3, speed**: P2's frame median under c2 at most 0.5 of c0's, outside the A/A's margin.
+- **K4, a flat memory**: under c2, P2's module memory the same at every reading after the first.
+- **K5, ease**: c2's store and policy no longer than c0's, and with no notion c0's do not have.
+- **Choice**: c2 if it meets K1 to K5; otherwise nothing lands, and F369 is closed by its refusal at build alone, measured as its own change.
+
+## What this cannot show, said now
+
+- Arrays of numbers and of structures of numbers only: a module variable holding a string, a map or a set stays refused (E0900); said in the decision's record, not measured.
+- P2 is one store and one policy; decision 0083 measures the policies (I063) on what lands here.
+- P2's times are Node's; they are run again in Chromium for line G10 of decision 0054.
+
+## Record
