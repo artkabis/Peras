@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0080-managed-modules-that-import-each-other.md](../../fr/decisions/0080-managed-modules-that-import-each-other.md)._
 
-_Status: protocol registered on 2026-12-21, before any floor, prototype or measure, as the rule of the project asks; the compiler's budget estimated the same day by a skeleton of m1, built and set aside (+11,264 bytes for functions alone). It answers idea I061, reached when the owner asked whether Apeiron had fallen behind ("Apeiron a til pris beaucoup de retard?"), and ordered by the owner on 2026-12-21 ("Oui"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: **measured on 2026-12-22: m1 meets K1 to K5**, m3 and m2 not built (their floor saves nothing); its landing the owner's. Protocol registered on 2026-12-21, before any floor, prototype or measure, as the rule of the project asks; the compiler's budget estimated the same day by a skeleton of m1, built and set aside (+11,264 bytes for functions alone). It answers idea I061, reached when the owner asked whether Apeiron had fallen behind ("Apeiron a til pris beaucoup de retard?"), and ordered by the owner on 2026-12-21 ("Oui"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -77,3 +77,32 @@ Each is written twice: as one file (a0), as today, and split into files as a dev
 - Vite's development server, unbundled modules loaded one by one, is checked for correctness only, not timed.
 
 ## Record
+
+### The prototype (2026-12-21 and 22)
+
+- **m1, built** at `98b87ad`, `ac860bb` and `c4e01a1`: the driver resolves `./x.apeiron` from a managed module and checks it for its exports, a cycle refused; the checker lets what only managed modules hold cross (`Promise`, `Rc`, callbacks, the browser's types) and takes in the methods of the types the other module declares `export`, which that module exports as `Type$method`; `perasc build` writes each file at its path; the Vite plugin watches the `.apeiron` files a module imports. E0244 says "not a managed module that checks" for a `.apeiron` file with errors, where it said "not an owned module".
+- **The seam** (finding F365): decision 0077's analysis covers one module. The module that imports copies, at each call of the other's functions, the arguments and the result of a type it changes. P3's test, three files against the same program in one (`crates/perasc-driver/tests/fixtures/seams`), gives `4 4 4 4` without these copies and a0's `1 2 3 4 1 11 1 9 1 2` with them, an exported structure (`S`) and one that crosses without being exported (`T`) alike; broken on purpose, it fails.
+- **A rule tried and taken back**, the same day: every structure crossing between managed modules counted as changed in each module it crosses. It put the compiler at +27,904 bytes, over m1's budget, and copied where a0 copies nothing (P2's `Order`, never changed, copied after `filter`, 1.08 to 1.21 of a0 in one round of `--check`). Its code is in git, not in the compiler.
+- **Over budget once, measured piece by piece** (finding M013, `scripts/compiler-symbols.mjs`): a stable sort of `String`s cost 5,608 bytes, the imported methods now ordered by their ids; a `HashSet<FnId>` 1,400, now a `Vec`.
+
+### The measures (2026-12-22, at `c4e01a1`)
+
+`node scripts/bench-imports.mjs`: three runs of 21 rounds, the order alternated, two of warm-up; Intel Xeon at 2.30 GHz, 4 cores, Node 24 and Chromium; built by `perasc build --allocator tlsf` (Node, ES modules as they are) and `vite build` (Chromium). Results in [bench/imports/RESULTS.md](../../../bench/imports/RESULTS.md), the raw rounds beside them. The fix of the next paragraph changes only the methods a module exports; P1 and P2 declare none, their modules are the same.
+
+- **Floor of m3 and m2**: no runtime helper is written in more than one file of P1's or P2's m1, each file carrying only those it uses: 0 bytes to save. **Neither is built**, as registered.
+- **K1**: every split program gives a0's result in Node and in Chromium; P3 too.
+- **K2**, m1 against a0, median [95 %] of each run:
+
+| Workload           | Node                                                             | bound | Chromium                                                         | bound | Verdict |
+| ------------------ | ---------------------------------------------------------------- | ----- | ---------------------------------------------------------------- | ----- | ------- |
+| W1, P1, the notes  | 1.026 [1.015, 1.045]; 1.006 [0.997, 1.033]; 1.017 [1.012, 1.037] | 1.092 | 1.029 [1.002, 1.083]; 1.012 [0.980, 1.052]; 1.009 [0.992, 1.057] | 1.232 | passes  |
+| W2, P2, the orders | 1.006 [0.994, 1.012]; 1.004 [1.000, 1.007]; 1.007 [1.002, 1.010] | 1.036 | 1.002 [0.994, 1.010]; 1.000 [0.990, 1.008]; 1.004 [0.992, 1.012] | 1.039 | passes  |
+
+- **K3**: the bundle, gzipped, P1 4,613 against 4,523 bytes (+90, the bound 300), P2 1,779 against 1,788 (−9): passes. The heap retained by a result moves by tens of kilobytes either way between two copies of a0 (W1's A/A: −32,584 and +1,928 bytes), its results being strings: within the 64 KiB arm, it shows no difference, and could not show a small one.
+- **CPU load**: 1.02 against 1.03 on W1, 1.002 alike on W2.
+- **K4**: `node scripts/check-regression.mjs 20f1bc8`: 464 modules compared, every one identical, the three that build now only being P1's and P2's split files; the compile time 0.973 (0.875 to 1.138); the compiler 21,760 bytes larger (5,315,440 → 5,337,200), within m1's budget of 24 KiB. A first run found `bench/share/probe.apeiron` 14 bytes larger: the methods of a type not declared `export` were exported; only those of exported types are now.
+- **K5**: splitting asked no rewrite, only `import` lines and `export` on the structures that cross: P1 from 119 lines to 122 in three files (three `import`, one `export struct`), P2 from 90 to 91 in two (one `import`, two `export struct`); no error met in P1 and P2; in P3, the one met (a function without its return type in the file imported) now names the file that does not check.
+
+### Verdict
+
+**m1 meets K1 to K5**; m3 and m2 are not built, their floor saving nothing. m1 is the option, its landing the owner's to say.

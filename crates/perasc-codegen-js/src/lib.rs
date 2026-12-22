@@ -446,15 +446,14 @@ impl<'a> Module<'a> {
     }
 
     /// Whether `name`, a method's function, is one a module importing this
-    /// one may call: a method of a type its exports reach (decisions 0059
-    /// and 0080).
+    /// one may call: a method of a type it declares `export` (decision 0080).
     fn method_reached(&self, name: &str) -> bool {
         let types = &self.analysis.exported_types;
         types.methods.iter().any(|m| {
             let of = if m.enumeration {
-                types.enums.get(m.at).map(|e| &e.0)
+                types.enums.get(m.at).filter(|e| e.2).map(|e| &e.0)
             } else {
-                types.structs.get(m.at).map(|s| &s.0)
+                types.structs.get(m.at).filter(|s| s.2).map(|s| &s.0)
             };
             of.is_some_and(|of| name.strip_prefix(of.as_str()) == Some(&format!("${}", m.name)))
         })

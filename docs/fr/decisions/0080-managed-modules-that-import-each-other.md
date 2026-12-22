@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0080-managed-modules-that-import-each-other.md](../../en/decisions/0080-managed-modules-that-import-each-other.md)._
 
-_Statut : protocole enregistré le 2026-12-21, avant tout plancher, prototype ou mesure, comme la règle du projet le demande ; le budget du compilateur estimé le même jour par une ébauche de m1, construite et mise de côté (+11 264 octets pour les seules fonctions). Elle répond à l’idée I061, venue quand le propriétaire a demandé si Apeiron avait pris du retard (« Apeiron a til pris beaucoup de retard? »), et commandée par le propriétaire le 2026-12-21 (« Oui »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : **mesurée le 2026-12-22 : m1 tient K1 à K5**, m3 et m2 non construites (leur plancher n’économise rien) ; son atterrissage au propriétaire. Protocole enregistré le 2026-12-21, avant tout plancher, prototype ou mesure, comme la règle du projet le demande ; le budget du compilateur estimé le même jour par une ébauche de m1, construite et mise de côté (+11 264 octets pour les seules fonctions). Elle répond à l’idée I061, venue quand le propriétaire a demandé si Apeiron avait pris du retard (« Apeiron a til pris beaucoup de retard? »), et commandée par le propriétaire le 2026-12-21 (« Oui »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -77,3 +77,32 @@ Chacun est écrit deux fois : en un fichier (a0), comme aujourd’hui, et décou
 - Le serveur de développement de Vite, modules non regroupés chargés un à un, est vérifié pour la correction seulement, pas chronométré.
 
 ## Registre
+
+### Le prototype (2026-12-21 et 22)
+
+- **m1, construite** à `98b87ad`, `ac860bb` et `c4e01a1` : le driver résout `./x.apeiron` depuis un module géré et le vérifie pour ses exports, un cycle refusé ; le vérificateur laisse passer ce que seuls les modules gérés tiennent (`Promise`, `Rc`, les callbacks, les types du navigateur) et prend les méthodes des types que l’autre module déclare `export`, que ce module exporte en `Type$method` ; `perasc build` écrit chaque fichier à son chemin ; le plugin Vite surveille les fichiers `.apeiron` qu’un module importe. E0244 dit « pas un module managed qui se vérifie » pour un fichier `.apeiron` qui a des erreurs, là où il disait « pas un module owned ».
+- **La jointure** (constat F365) : l’analyse de la décision 0077 couvre un module. Le module qui importe copie, à chaque appel des fonctions de l’autre, les arguments et le résultat d’un type qu’il change. Le test de P3, trois fichiers contre le même programme en un (`crates/perasc-driver/tests/fixtures/seams`), donne `4 4 4 4` sans ces copies et le `1 2 3 4 1 11 1 9 1 2` de a0 avec elles, une structure exportée (`S`) comme une qui passe sans être exportée (`T`) ; cassé exprès, il échoue.
+- **Une règle essayée et reprise**, le même jour : toute structure passant entre modules gérés comptée comme changée dans chaque module qu’elle traverse. Elle mettait le compilateur à +27 904 octets, au-dessus du budget de m1, et copiait là où a0 ne copie rien (l’`Order` de P2, jamais changé, copié après `filter`, 1,08 à 1,21 de a0 sur un tour de `--check`). Son code est dans git, pas dans le compilateur.
+- **Au-dessus du budget une fois, mesuré pièce par pièce** (constat M013, `scripts/compiler-symbols.mjs`) : un tri stable de `String` coûtait 5 608 octets, les méthodes importées maintenant ordonnées par leurs identifiants ; un `HashSet<FnId>` 1 400, maintenant un `Vec`.
+
+### Les mesures (2026-12-22, à `c4e01a1`)
+
+`node scripts/bench-imports.mjs` : trois séries de 21 tours, l’ordre alterné, deux d’échauffement ; Intel Xeon à 2,30 GHz, 4 cœurs, Node 24 et Chromium ; construits par `perasc build --allocator tlsf` (Node, modules ES tels quels) et `vite build` (Chromium). Résultats dans [bench/imports/RESULTS.md](../../../bench/imports/RESULTS.md), les tours bruts à côté. La correction du paragraphe suivant ne change que les méthodes qu’un module exporte ; P1 et P2 n’en déclarent pas, leurs modules sont les mêmes.
+
+- **Plancher de m3 et m2** : aucune fonction d’exécution n’est écrite dans plus d’un fichier du m1 de P1 ou de P2, chaque fichier ne portant que celles qu’il utilise : 0 octet à économiser. **Aucune n’est construite**, comme enregistré.
+- **K1** : chaque programme découpé donne le résultat de a0 dans Node et dans Chromium ; P3 aussi.
+- **K2**, m1 contre a0, médiane [95 %] de chaque série :
+
+| Charge                | Node                                                               | borne | Chromium                                                           | borne | Verdict |
+| --------------------- | ------------------------------------------------------------------ | ----- | ------------------------------------------------------------------ | ----- | ------- |
+| W1, P1, les notes     | 1,026 [1,015, 1,045] ; 1,006 [0,997, 1,033] ; 1,017 [1,012, 1,037] | 1,092 | 1,029 [1,002, 1,083] ; 1,012 [0,980, 1,052] ; 1,009 [0,992, 1,057] | 1,232 | passe   |
+| W2, P2, les commandes | 1,006 [0,994, 1,012] ; 1,004 [1,000, 1,007] ; 1,007 [1,002, 1,010] | 1,036 | 1,002 [0,994, 1,010] ; 1,000 [0,990, 1,008] ; 1,004 [0,992, 1,012] | 1,039 | passe   |
+
+- **K3** : le bundle, compressé, P1 4 613 contre 4 523 octets (+90, la borne 300), P2 1 779 contre 1 788 (−9) : passe. Le tas retenu par un résultat bouge de dizaines de kilo-octets dans les deux sens entre deux copies de a0 (l’A/A de W1 : −32 584 et +1 928 octets), ses résultats étant des chaînes : dans le bras des 64 Kio, il ne montre aucune différence, et n’en pourrait montrer une petite.
+- **Charge CPU** : 1,02 contre 1,03 sur W1, 1,002 de part et d’autre sur W2.
+- **K4** : `node scripts/check-regression.mjs 20f1bc8` : 464 modules comparés, tous identiques, les trois qui se construisent maintenant seulement étant les fichiers découpés de P1 et P2 ; le temps de compilation 0,973 (0,875 à 1,138) ; le compilateur plus gros de 21 760 octets (5 315 440 → 5 337 200), dans le budget de m1 de 24 Kio. Une première passe trouvait `bench/share/probe.apeiron` plus gros de 14 octets : les méthodes d’un type non déclaré `export` étaient exportées ; seules celles des types exportés le sont maintenant.
+- **K5** : découper n’a demandé aucune réécriture, seulement des lignes `import` et `export` sur les structures qui passent : P1 de 119 lignes à 122 en trois fichiers (trois `import`, un `export struct`), P2 de 90 à 91 en deux (un `import`, deux `export struct`) ; aucune erreur rencontrée dans P1 et P2 ; dans P3, la seule rencontrée (une fonction sans son type de retour dans le fichier importé) nomme maintenant le fichier qui ne se vérifie pas.
+
+### Verdict
+
+**m1 tient K1 à K5** ; m3 et m2 ne sont pas construites, leur plancher n’économisant rien. m1 est l’option, son atterrissage au propriétaire de le dire.

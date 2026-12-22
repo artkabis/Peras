@@ -1962,6 +1962,18 @@ impl<'a> Checker<'a> {
         if self.managed && !self.imports_managed(index) {
             return;
         }
+        // A managed module exports the methods of the types it declares
+        // `export`, and only those (decision 0080).
+        let declared = |m: &ImportedModule| {
+            if enumeration {
+                m.types.enums.get(at).is_some_and(|e| e.2)
+            } else {
+                m.types.structs.get(at).is_some_and(|s| s.2)
+            }
+        };
+        if self.imports_managed(index) && !self.imports.get(index).is_some_and(declared) {
+            return;
+        }
         let Some(module) = self.imports.get(index) else {
             return;
         };
