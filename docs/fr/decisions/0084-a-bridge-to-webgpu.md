@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0084-a-bridge-to-webgpu.md](../../en/decisions/0084-a-bridge-to-webgpu.md)._
 
-_Statut : protocole enregistré le 2026-12-22, avant tout prototype ou mesure, comme le veut la règle du projet ; les budgets du compilateur et des chargeurs estimés le même jour par un squelette de g2, construit et mis de côté (+128 octets pour `perasc`, +219 octets pour le chargeur de chaque module qui utilise le tas). Il répond à l’idée I059, son périmètre choisi par le propriétaire le 2026-12-16, un pont de tampons, et au dernier élément de la phase 6, ordonné par le propriétaire le 2026-12-22 (« Clore 0083 et passer à WebGPU »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : **mesurée le 2026-12-22, g0 reste** : aucune option ne tient les critères K1 à K4, et rien n’atterrit ; une page donne `xs.view()` à `writeBuffer`, comme aujourd’hui. Protocole enregistré le 2026-12-22, avant tout prototype ou mesure, comme le veut la règle du projet ; les budgets du compilateur et des chargeurs estimés le même jour par un squelette de g2, construit et mis de côté (+128 octets pour `perasc`, +219 octets pour le chargeur de chaque module qui utilise le tas). Il répond à l’idée I059, son périmètre choisi par le propriétaire le 2026-12-16, un pont de tampons, et au dernier élément de la phase 6, ordonné par le propriétaire le 2026-12-22 (« Clore 0083 et passer à WebGPU »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -64,3 +64,34 @@ Décidés pendant l’écriture du banc, après avoir vu son mode de contrôle (
 - **g2 est mesuré par son plancher** (constat M041) : la page donne elle-même à `writeBuffer` la mémoire du module, avec le décalage et la taille du tableau trouvés une fois, ce qui est le moins que pourrait coûter une méthode `write`. La méthode n’est pas dans le compilateur ; ses octets sont ceux du squelette.
 - **Dessinée dans une texture, pas dans un canvas.** Dans ce Chromium sans écran, une image présentée dans un canvas casse l’instance de WebGPU (« A valid external Instance reference no longer exists » au `onSubmittedWorkDone` suivant), cas réduit à une passe de rendu vide. La passe et ses particules sont les mêmes ; la présentation n’est pas mesurée.
 - **Une mesure ajoutée : les octets alloués par image**, la somme des hausses du tas lues à chaque image sans collecte. K4 lit le tas après une collecte forcée, qui a déjà pris les vues que g0 laisse derrière lui : il voit ce qui est gardé, pas les déchets pour lesquels il était écrit (le piège du constat M036). K4 est jugé tel qu’enregistré, et cette mesure est donnée à côté.
+
+### La mesure (2026-12-22)
+
+Faite à `5d64da6` sur ce conteneur (son processeur et la version de Chromium sont dans les résultats bruts), cinq tours, une page neuve à chaque passage, l’ordre alterné, rien d’autre sur la machine : `node scripts/bench-webgpu.mjs`, résultats bruts dans [bench/webgpu/results.json](../../../bench/webgpu/results.json). Le travail de chaque image dans la page, la médiane des cinq médianes, son rapport à celui de g0 avec un intervalle à 95 %.
+
+| Scène       | Option             |  Médiane | Rapport à g0          | 99ᵉ centile | Tas gardé, de la deuxième lecture à la dernière | Alloué par image |  Mémoire |
+| ----------- | ------------------ | -------: | --------------------- | ----------: | ----------------------------------------------: | ---------------: | -------: |
+| S1, 65 536  | g0, aujourd’hui    | 0,410 ms | 1                     |    1,075 ms |                                       +15 644 o |            615 o | 17 pages |
+|             | g1, une vue gardée | 0,395 ms | 0,961 (0,907 à 0,988) |    0,970 ms |                                       +17 692 o |            496 o | 17 pages |
+|             | g2, son plancher   | 0,385 ms | 0,952 (0,856 à 0,987) |    0,965 ms |                                       +15 380 o |            494 o | 17 pages |
+|             | A/A, g0 encore     |          | 1,000 (0,964 à 1,021) |             |                                                 |                  |          |
+| S2, 262 144 | g0, aujourd’hui    | 1,400 ms | 1                     |    2,155 ms |                                          −676 o |            780 o | 65 pages |
+|             | g1, une vue gardée | 1,325 ms | 0,949 (0,939 à 0,996) |    2,175 ms |                                          −676 o |            661 o | 65 pages |
+|             | g2, son plancher   | 1,320 ms | 0,989 (0,887 à 1,034) |    2,070 ms |                                          −676 o |            656 o | 65 pages |
+|             | A/A, g0 encore     |          | 0,997 (0,901 à 1,117) |             |                                                 |                  |          |
+
+### Les critères
+
+- **K1, exactitude : tenu.** Les tampons du GPU sont égaux aux tableaux du module après la dernière image de chaque passage.
+- **K2, aucun coût : tenu par g1, manqué par g2.** g1 ne change rien à Peras. Les 128 octets de g2 tiennent dans son budget, mais ses 219 octets sont dans le chargeur de chaque module qui utilise le tas, qu’il l’appelle ou non, ce que la règle du propriétaire ne permet pas.
+- **K3, vitesse : tenu par les deux, et aucun gain montré.** Aucune n’est plus lente que g0. Leurs médianes sont de 1 à 5 % plus basses, mais chaque intervalle recouvre celui de l’A/A : ce n’est pas un gain montré.
+- **K4, pas de déchets : manqué par les deux.** Le tas gardé pendant S1 grandit de 17 692 octets sous g1 et de 15 380 sous g2, là où un dixième des 15 644 de g0 était demandé. La mémoire du module est la même à chaque lecture. Comme craint avant la mesure, une collecte forcée prend les vues avant qu’on les lise, donc ce critère ne pouvait départager aucune option ; il est jugé tel qu’enregistré malgré tout.
+- **K5, facilité** : pas atteint, aucune option ne tenant K1 à K4. g0 tient en une ligne par tampon et ne demande aucune notion au-delà de `view()`.
+
+La mesure ajoutée avant le passage dit ce que K4 ne pouvait pas dire : g0 laisse environ 120 octets de plus par image que g1 ou g2 pour ses deux vues, 615 contre 496 et 494 sur S1, soit quelque 7 Ko par seconde à 60 images par seconde. Aucun 99ᵉ centile ne montre de pause qui en vienne.
+
+## Verdict
+
+**g0 reste ; rien n’atterrit.** Aucune option ne tient K1 à K4. Une page envoie aujourd’hui les données d’un module à WebGPU par `queue.writeBuffer(buffer, 0, xs.view())` : une copie, aucun réemballage, aucune conversion pour du `f32`, et les octets sont justes. C’est le pont de tampons que l’idée I059 demandait, et Peras n’a besoin de rien de plus pour lui. Faire la vue une seule fois est juste aussi, épargne environ 120 octets par image et ne coûte rien à Peras ; il n’est pas montré que ce soit plus rapide.
+
+Ce que ceci ne montre pas : un vrai GPU, un autre moteur que celui de Chromium, et la présentation sur un canvas.

@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0084-a-bridge-to-webgpu.md](../../fr/decisions/0084-a-bridge-to-webgpu.md)._
 
-_Status: protocol registered on 2026-12-22, before any prototype or measure, as the rule of the project asks; the compiler's and the loaders' budgets estimated the same day by a skeleton of g2, built and set aside (+128 bytes to `perasc`, +219 bytes to the loader of every module that uses the heap). It answers idea I059, its scope chosen by the owner on 2026-12-16, a bridge of buffers, and phase 6's last item, ordered by the owner on 2026-12-22 ("Clore 0083 et passer à WebGPU"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: **measured on 2026-12-22, g0 stays**: no option meets the criteria K1 to K4, and nothing lands; a page gives `xs.view()` to `writeBuffer`, as today. Protocol registered on 2026-12-22, before any prototype or measure, as the rule of the project asks; the compiler's and the loaders' budgets estimated the same day by a skeleton of g2, built and set aside (+128 bytes to `perasc`, +219 bytes to the loader of every module that uses the heap). It answers idea I059, its scope chosen by the owner on 2026-12-16, a bridge of buffers, and phase 6's last item, ordered by the owner on 2026-12-22 ("Clore 0083 et passer à WebGPU"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -64,3 +64,34 @@ Decided while the bench was written, after its check mode (one round of 120 fram
 - **g2 is measured by its floor** (finding M041): the page itself gives `writeBuffer` the module's memory, with the array's offset and size found once, which is the least a `write` method could cost. The method is not in the compiler; its bytes are the skeleton's.
 - **Drawn into a texture, not a canvas.** In this headless Chromium, one frame presented to a canvas breaks WebGPU's instance ("A valid external Instance reference no longer exists" at the next `onSubmittedWorkDone`), reduced to an empty render pass. The pass and its particles are the same; presenting is not measured.
 - **One measure added: the bytes allocated a frame**, the sum of the heap's rises read at each frame without a collection. K4 reads the heap after a forced collection, which has already taken the views g0 leaves behind: it sees what is kept, not the garbage it was written for (finding M036's trap). K4 is judged as registered, and this measure is given beside it.
+
+### The measure (2026-12-22)
+
+Run at `5d64da6` on this container (its processor and Chromium's version in the raw results), five rounds, a fresh page each run, the order alternated, nothing else on the machine: `node scripts/bench-webgpu.mjs`, raw results in [bench/webgpu/results.json](../../../bench/webgpu/results.json). Each frame's work in the page, the median of the five medians, its ratio to g0's with a 95 % interval.
+
+| Scene       | Option          |   Median | Ratio to g0            | 99th percentile | Heap kept, second to last reading | Allocated a frame |   Memory |
+| ----------- | --------------- | -------: | ---------------------- | --------------: | --------------------------------: | ----------------: | -------: |
+| S1, 65,536  | g0, today       | 0.410 ms | 1                      |        1.075 ms |                         +15,644 B |             615 B | 17 pages |
+|             | g1, a view kept | 0.395 ms | 0.961 (0.907 to 0.988) |        0.970 ms |                         +17,692 B |             496 B | 17 pages |
+|             | g2, its floor   | 0.385 ms | 0.952 (0.856 to 0.987) |        0.965 ms |                         +15,380 B |             494 B | 17 pages |
+|             | A/A, g0 again   |          | 1.000 (0.964 to 1.021) |                 |                                   |                   |          |
+| S2, 262,144 | g0, today       | 1.400 ms | 1                      |        2.155 ms |                            −676 B |             780 B | 65 pages |
+|             | g1, a view kept | 1.325 ms | 0.949 (0.939 to 0.996) |        2.175 ms |                            −676 B |             661 B | 65 pages |
+|             | g2, its floor   | 1.320 ms | 0.989 (0.887 to 1.034) |        2.070 ms |                            −676 B |             656 B | 65 pages |
+|             | A/A, g0 again   |          | 0.997 (0.901 to 1.117) |                 |                                   |                   |          |
+
+### The criteria
+
+- **K1, correctness: met.** The GPU's buffers equal the module's arrays after the last frame of every run.
+- **K2, no cost: met by g1, failed by g2.** g1 changes nothing in Peras. g2's 128 bytes are within its budget, but its 219 bytes are in the loader of every module that uses the heap, called or not, which the owner's rule does not allow.
+- **K3, speed: met by both, and no gain shown.** Neither is slower than g0. Their medians are 1 to 5 % lower, but every interval overlaps the A/A's: this is not shown to be a gain.
+- **K4, no garbage: failed by both.** The heap kept over S1 grows by 17,692 bytes under g1 and 15,380 under g2, where a tenth of g0's 15,644 was asked. The module's memory is the same at every reading. As feared before the measure, a forced collection takes the views before they are read, so this criterion could tell no option from another; it is judged as registered all the same.
+- **K5, ease**: not reached, since no option meets K1 to K4. g0 is one line a buffer and no notion beyond `view()`.
+
+The measure added before the run says what K4 could not: g0 leaves about 120 bytes more a frame than g1 or g2 for its two views, 615 against 496 and 494 on S1, some 7 KB a second at 60 frames a second. No 99th percentile shows a pause from it.
+
+## Verdict
+
+**g0 stays; nothing lands.** No option meets K1 to K4. A page sends a module's data to WebGPU today with `queue.writeBuffer(buffer, 0, xs.view())`: one copy, no repacking, no conversion for `f32`, and the bytes are right. That is the bridge of buffers idea I059 asked for, and Peras needs nothing more for it. Making the view once is right too, saves about 120 bytes a frame and costs Peras nothing; it is not shown to be faster.
+
+What this does not show: a real GPU, another engine than Chromium's, and presenting to a canvas.

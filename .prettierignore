@@ -8,6 +8,7 @@ bench/case-study/RESULTS.md
 bench/demo/RESULTS.md
 bench/garden/RESULTS.md
 bench/garden/results.json
+bench/webgpu/results.json
 # Written by scripts/bench-cave.mjs (decision 0076).
 bench/cave/RESULTS.md
 bench/cave/AA.md
