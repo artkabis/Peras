@@ -806,6 +806,37 @@ const GEOMETRY_JSON: &str = "{\n  \"name\": \"geometry\",\n  \"version\": \"1.0.
                              \"peras\": { \".\": \"./src/index.peras\", \"./half.peras\": \"./src/half.peras\" }\n}\n";
 const HALF: &str = "export fn half(x: f64): f64 {\n  return x / 2.0;\n}\n";
 
+/// The workspace's `framebuffer-peras` (decision 0047's f3 as a package),
+/// installed and imported by its name; its drawing functions are `@frame`,
+/// and a `@frame` function of the program may call them (decision 0081).
+#[test]
+fn the_framebuffer_package_is_imported_by_its_name() {
+    let root = write(
+        "framebuffer-package",
+        &[
+            (
+                "src/main.peras",
+                "import { Framebuffer, Rgba8 } from \"framebuffer-peras\";\n\
+                 @frame\nfn draw(fb: inout Framebuffer): void {\n  fb.clear(Rgba8.of(1.0, 2.0, 3.0, 4.0));\n  \
+                 fb.setPixel(1, 0, Rgba8.of(9.0, 8.0, 7.0, 6.0));\n}\n\
+                 export fn f(): i32 {\n  let fb = Framebuffer.new(2, 1);\n  draw(&fb);\n  \
+                 return fb.byteAt(0).toI32() * 1000 + fb.byteAt(4).toI32();\n}\n",
+            ),
+            (
+                "node_modules/framebuffer-peras/package.json",
+                include_str!("../../../packages/framebuffer-peras/package.json"),
+            ),
+            (
+                "node_modules/framebuffer-peras/src/index.peras",
+                include_str!("../../../packages/framebuffer-peras/src/index.peras"),
+            ),
+        ],
+    );
+    let (module, _) = compile(&root).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let got = interp::run(&module, exported(&module, "f"), &[]);
+    assert!(matches!(got, Ok(Value::I32(1009))), "{got:?}");
+}
+
 #[test]
 fn a_package_is_found_in_node_modules_above_the_file() {
     let root = write(
