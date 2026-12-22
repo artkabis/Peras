@@ -1,0 +1,7 @@
+import { S } from "./store.apeiron";
+
+export fn bumped(s: S): S {
+  let t = s;
+  t.v = t.v + 10;
+  return t;
+}

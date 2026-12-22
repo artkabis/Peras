@@ -1,0 +1,31 @@
+// Decision 0080, P1: decision 0077's notes (the note, read and written), split into files as a developer would, the same code moved.
+
+export struct Note {
+  id: i32;
+  title: String;
+  body: String;
+  tags: Array<String>;
+  updated: f64;
+}
+
+struct Stored {
+  notes: Array<Note>;
+}
+
+export fn load(text: Option<String>): Array<Note> {
+  if (text.isNone()) {
+    return [];
+  }
+  match (Stored.fromJson(text)) {
+    Ok(parsed) => {
+      return parsed.notes;
+    }
+    Err(e) => {
+      return [];
+    }
+  }
+}
+
+export fn save(notes: Array<Note>): String {
+  return Stored(notes).toJson();
+}

@@ -267,7 +267,8 @@ export interface CompiledManaged {
   js: string;
   /** TypeScript declarations of its exports. */
   dts: string;
-  /** The `.peras` files it imports, as written: `./stats.peras`. */
+  /** The `.peras` and `.apeiron` files it imports, as written:
+   * `./stats.peras`, `./store.apeiron` (decision 0080). */
   imports: string[];
 }
 
@@ -286,7 +287,7 @@ export async function compileManaged(
       readFile(join(out, `${stem}.js`), "utf8"),
       readFile(join(out, `${stem}.d.ts`), "utf8"),
     ]);
-    const imports = [...js.matchAll(/^import \{[^}]*\} from "([^"]+\.peras)";$/gm)].map(
+    const imports = [...js.matchAll(/^import \{[^}]*\} from "([^"]+\.(?:peras|apeiron))";$/gm)].map(
       (m) => m[1] ?? "",
     );
     return { js, dts, imports };

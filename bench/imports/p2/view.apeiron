@@ -1,0 +1,58 @@
+// Decision 0080, P2: the case study's orders (the table in the page), split into files as a developer would, the same code moved.
+
+import { Order, Summary, summarize, visible } from "./orders.apeiron";
+
+// The state belongs to each table: arrow functions capture it, so the
+// table can be shown more than once in a page.
+export fn mount(root: Element, orders: Array<Order>): Group {
+  let group = Group.new();
+  const input = document.createElement("input");
+  const sortButton = document.createElement("button");
+  sortButton.textContent = "Sort by amount";
+  const summary = document.createElement("p");
+  const list = document.createElement("ul");
+  root.append(input);
+  root.append(sortButton);
+  root.append(summary);
+  root.append(list);
+
+  let query = "";
+  let ascending = false;
+
+  const render = () => {
+    const rows = visible(orders, query, ascending);
+    list.textContent = "";
+    for (const o of rows) {
+      const li = document.createElement("li");
+      let label = `#${o.id} ${o.customer} ${o.amount.toFixed(2)}`;
+      if (!o.paid) {
+        label += " (unpaid)";
+      }
+      li.textContent = label;
+      list.append(li);
+    }
+    const s = summarize(rows);
+    summary.textContent = `${s.count} orders, ${s.total.toFixed(2)} total, ${s.unpaid} unpaid, top: ${s.top}`;
+  };
+
+  // The search waits for the user to stop typing: the slot holds one timer,
+  // and each keystroke replaces it, releasing the one before.
+  const pending = group.slot();
+  match (input.asInput()) {
+    Some(field) => {
+      group.add(field.on("input", (_e) => {
+        pending.set(setTimeout(Duration.ms(50), () => {
+          query = field.value;
+          render();
+        }));
+      }));
+    }
+    None => {}
+  }
+  group.add(sortButton.on("click", (_e) => {
+    ascending = !ascending;
+    render();
+  }));
+  render();
+  return group;
+}

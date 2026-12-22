@@ -26,3 +26,22 @@ export fn same(s: S): S {
 export fn hold(r: Rc<S>): Rc<S> {
   return r;
 }
+
+// A structure not exported, which crosses through the functions' types.
+struct T {
+  w: i32;
+}
+
+let held: Array<T> = [];
+
+export fn makeT(w: i32): T {
+  return T(w);
+}
+
+export fn keepT(t: T): void {
+  held.push(t);
+}
+
+export fn firstW(): i32 {
+  return held[0].w;
+}

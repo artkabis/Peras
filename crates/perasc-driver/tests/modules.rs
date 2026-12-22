@@ -918,8 +918,9 @@ fn node() -> Option<PathBuf> {
 
 /// Decision 0080, P3: the seams of decision 0077 across files. A structure
 /// kept by a module that never changes it, then changed by the module that
-/// gave it, stays as it was given, as in one file (`one.apeiron`, a0); built
-/// without the copies at the seam, the program gives `4 4 4 4`.
+/// gave it, stays as it was given, as in one file (`one.apeiron`, a0),
+/// exported (`S`) or not (`T`); built without the copies at the seam, the
+/// program gives `4 4 4 4`.
 #[test]
 fn a_value_kept_across_files_is_not_changed_by_the_other() {
     let Some(node) = node() else {
@@ -952,6 +953,6 @@ fn a_value_kept_across_files_is_not_changed_by_the_other() {
         );
         String::from_utf8_lossy(&output.stdout).trim().to_owned()
     };
-    assert_eq!(run("one.js"), "1 2 3 4 1 11 1 9");
+    assert_eq!(run("one.js"), "1 2 3 4 1 11 1 9 1 2");
     assert_eq!(run("main.js"), run("one.js"));
 }

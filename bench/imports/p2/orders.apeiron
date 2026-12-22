@@ -1,0 +1,50 @@
+// Decision 0080, P2: the case study's orders (the orders and what is computed from them), split into files as a developer would, the same code moved.
+
+// The case study, in a managed Peras module: the same table of orders as
+// orders.ts, written as close as Peras allows (decision 0011).
+export struct Order {
+  id: i32,
+  customer: String,
+  amount: number,
+  paid: bool,
+}
+
+export struct Summary {
+  count: i32,
+  total: number,
+  unpaid: i32,
+  top: String,
+}
+
+export fn summarize(orders: Array<Order>): Summary {
+  let byCustomer: Map<String, number> = Map.new();
+  let total = 0.0;
+  let unpaid = 0;
+  for (const o of orders) {
+    total += o.amount;
+    if (!o.paid) {
+      unpaid += 1;
+    }
+    byCustomer.set(o.customer, byCustomer.get(o.customer).unwrapOr(0.0) + o.amount);
+  }
+  let top = "";
+  let best = -1.0;
+  for (const entry of byCustomer) {
+    if (entry.1 > best) {
+      best = entry.1;
+      top = entry.0;
+    }
+  }
+  return Summary(orders.length, total, unpaid, top);
+}
+
+export fn visible(orders: Array<Order>, text: String, up: bool): Array<Order> {
+  const q = text.trim().toLowerCase();
+  let kept = orders.filter((o) => o.customer.toLowerCase().includes(q));
+  if (up) {
+    kept.sortBy((o) => o.amount);
+  } else {
+    kept.sortByDescending((o) => o.amount);
+  }
+  return kept;
+}

@@ -1,4 +1,4 @@
-import { S, keep, first, firstV, same, hold } from "./store.apeiron";
+import { S, keep, first, firstV, same, hold, makeT, keepT, firstW } from "./store.apeiron";
 import { bumped } from "./bump.apeiron";
 
 export fn seams(): String {
@@ -14,5 +14,8 @@ export fn seams(): String {
   let r = Rc.new(S(1));
   let q = hold(r);
   q.v = 9;
-  return `${firstV()} ${a.v} ${b.v} ${c.v} ${x.v} ${y.v} ${r.v} ${q.v}`;
+  let t = makeT(1);
+  keepT(t);
+  t.w = 2;
+  return `${firstV()} ${a.v} ${b.v} ${c.v} ${x.v} ${y.v} ${r.v} ${q.v} ${firstW()} ${t.w}`;
 }
