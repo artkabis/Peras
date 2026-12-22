@@ -74,3 +74,5 @@ bench/spheres/results.json
 
 # The game's models, as the game reads them (examples/game/README.md).
 examples/game/public/data/
+# Written by scripts/bench-frame-rule.mjs (decision 0081).
+bench/frame-rule/w1.json

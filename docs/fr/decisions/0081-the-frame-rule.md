@@ -60,3 +60,25 @@ Une ébauche de f2 a été construite le 2026-12-22 à `eea618c` et mise de côt
 - W1 est une page sur une machine ; une image dessinée dans un canvas par `present` (le framebuffer de la décision 0047) n’est pas dans le jeu, et n’est pas mesurée ici.
 
 ## Registre
+
+### Les prototypes (2026-12-22)
+
+- **f2, construit** à `927c766` : l’IR avant optimisation est parcourue jusqu’à un point fixe depuis chaque fonction `@frame`, et celle qui crée un bloc du tas, en agrandit un, appelle une valeur de fonction ou appelle une fonction qui le fait est refusée par E0252 à son nom, la fonction appelée nommée quand l’allocation passe par un appel. Un attribut autre que `@frame`, ou placé devant ce qui n’est pas une fonction, est refusé (E0104, constat F366). Le chargeur d’une fonction `@frame` exportée ne prend qu’un `PerasArray`, et ne recopie rien. **12 048 octets**, dans son budget de 14 336 : environ 3,9 Ko de code, 2,5 Ko les deux pages E0252 et 2,9 Ko les messages, embarqués (F366).
+- **f4, construit** à `b4ab82a` (`PERAS_PROTO_FRAME=f4`) : le graphe d’appels du module construit, et celui du runtime qu’il importe, parcouru depuis chaque fonction `@frame` exportée ; celle qui atteint `memory.grow` ou un appel indirect est refusée, à son nom. Il réutilise la lecture d’un module par l’élagueur (11 240 octets au-dessus de f2 avant, 6 472 après). **15 008 octets construit seul**, au-delà de son budget de 14 336 ; il ne nomme que la fonction, pas l’appel qui alloue, et ne voit que les fonctions `@frame` exportées du fichier construit, un trou que P2 ne sonde pas (ses cas sont tous exportés).
+- **P2** (`crates/perasc-driver/tests/frame.rs`, chaque cas construit en entier pour que les deux options soient jugées de même) : les treize façons d’allouer sont refusées et les sept qui n’allouent rien acceptées, par f2 et par f4 ; un attribut mal écrit et un attribut devant une structure sont refusés. Faire accepter tout à la marche de f4 fait échouer le test.
+
+### Les mesures (2026-12-22)
+
+- **P1** : les huit noyaux du jeu marqués `@frame` se construisent sous les deux options ; rien n’est refusé. Le module est identique à celui d’a0 ; son chargeur a 3 594 octets de moins (`game.js`, 47 680 → 44 086 sous TLSF), les chemins de copie d’un tableau ordinaire partis.
+- **Aucun coût** (`check-regression eea618c`, et avec `PERAS_PROTO_FRAME=f4`) : 467 modules comparés, aucun plus gros, le chargeur du jeu le seul changé (plus petit, sous les deux allocateurs) ; le temps du compilateur 1,013 (0,963 à 1,098) pour f2, 1,033 (0,969 à 1,062) pour f4, médianes de 11 tours.
+- **W1** (`scripts/bench-frame-rule.mjs`, `bench/frame-rule/w1.json` ; Chromium 158 sans écran, 400 × 225, trois passages de chaque version, l’ordre alterné, un Intel Xeon à 2,30 GHz, 4 cœurs ; le jeu piloté vers l’avant, Peras pour moteur) : le travail des images, médiane, option contre a0 passage par passage, **1,035, 0,984, 1,033**, médiane 1,033 ; l’A/A d’a0 entre ses passages, son plus grand écart **0,088**. La mémoire : **1 812 pages, puis 1 851 à partir d’un relevé du douzième ou treizième, jusqu’au dernier, dans chaque passage des deux versions de même**.
+- **Où la mémoire a grandi** (un passage ajouté après le protocole, un écart, la construction de l’option, 9 000 images, chaque `__perasHeap.array` de la page relevé avec son image) : la page crée ses tableaux aux images 7 à 299, puis quatre tableaux `f64` de 80 000 à l’image 6 843, qui font passer la mémoire de 1 812 à 1 851 pages ; rien d’autre. Ce sont les tableaux de la page, créés en JavaScript pour une simulation qu’elle lance, hors de toute fonction `@frame` ; les noyaux, prouvés sans allocation, n’ont jamais agrandi la mémoire.
+
+### Verdict (2026-12-22)
+
+- **K1, la justesse** : tenu par f2 ; tenu par f4 sur P2, qui n’atteint pas son trou (une fonction `@frame` non exportée).
+- **K2, aucun refus à tort** : tenu par les deux, les sept cas de P2 et les huit noyaux de P1 acceptés.
+- **K3, aucun coût** : tenu par f2 (dans son budget, 1,013) ; f4 au-delà de son budget (15 008 sur 14 336), donc il échoue à K3.
+- **K4, une mémoire plate** : la médiane des images 1,033 de celle d’a0, sous 1,02 élargi de l’écart de l’A/A, 0,088 : tenu. La mémoire **n’est pas plate au sens où K4 était écrit**, dans les passages de l’option comme dans ceux d’a0 : une croissance de 39 pages, que fait la page, pas les noyaux. K4 tel qu’enregistré demandait à la page ce que `@frame` ne peut promettre, un JavaScript qui n’alloue rien ; ce que la règle promet, des noyaux qui n’agrandissent jamais la mémoire pendant qu’une image se dessine, tient. Dit tel quel : K4 non tenu tel qu’enregistré, sa cause montrée hors de l’option.
+- **K5, la facilité** : f2 nomme la fonction et, à travers un appel, la fonction appelée qui alloue ; f4 ne nomme que la fonction. f2 se classe premier.
+- **Choix** : f2, la seule option dans son budget, et première sur K5. Il ne tient pas K4 tel qu’enregistré ; son atterrissage est la parole du propriétaire.

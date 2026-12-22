@@ -60,3 +60,25 @@ A skeleton of f2 was built on 2026-12-22 at `eea618c` and set aside: the pass ov
 - W1 is one page on one machine; a frame drawn into a canvas by `present` (the framebuffer of decision 0047) is not in the game, and is not measured here.
 
 ## Record
+
+### The prototypes (2026-12-22)
+
+- **f2, built** at `927c766`: the IR before optimization is walked to a fixed point from each `@frame` function, and one that makes a block of the heap, grows one, calls a function value or calls a function that does is refused with E0252 at its name, the callee named when the allocation is reached through a call. An attribute other than `@frame`, or one before what is not a function, is refused (E0104, finding F366). The loader of an exported `@frame` function takes a `PerasArray` only, and copies nothing back. **12,048 bytes**, within its budget of 14,336: about 3.9 KB of code, 2.5 KB the two E0252 pages and 2.9 KB the messages, embedded (F366).
+- **f4, built** at `b4ab82a` (`PERAS_PROTO_FRAME=f4`): the built module's call graph, and that of the runtime it imports, walked from each exported `@frame` function; one that reaches `memory.grow` or an indirect call is refused, at its name. It reuses the pruner's reading of a module (11,240 bytes over f2 before, 6,472 after). **15,008 bytes built alone**, over its budget of 14,336; it names the function only, not the call that allocates, and sees only the exported `@frame` functions of the file built, a gap P2 does not probe (its cases are all exported).
+- **P2** (`crates/perasc-driver/tests/frame.rs`, each case built whole so that both options are judged alike): the thirteen ways to allocate are refused and the seven that allocate nothing accepted, by f2 and by f4; a misspelt attribute and one before a structure are refused. Making f4's walk accept everything fails the test.
+
+### The measures (2026-12-22)
+
+- **P1**: the game's eight kernels marked `@frame` build under both options; nothing is refused. The module is identical to a0's; its loader is 3,594 bytes smaller (`game.js`, 47,680 → 44,086 under TLSF), the copy paths of a plain array gone.
+- **No cost** (`check-regression eea618c`, and with `PERAS_PROTO_FRAME=f4`): 467 modules compared, none larger, the game's loader the only one changed (smaller, by both allocators); the compiler's time 1.013 (0.963 to 1.098) for f2, 1.033 (0.969 to 1.062) for f4, medians of 11 rounds.
+- **W1** (`scripts/bench-frame-rule.mjs`, `bench/frame-rule/w1.json`; Chromium 158 headless, 400 × 225, three runs of each version, the order alternated, an Intel Xeon at 2.30 GHz, 4 cores; the game flown forward, Peras its engine): the frames' work, median, option against a0 run by run, **1.035, 0.984, 1.033**, median 1.033; the A/A of a0 between its runs, its largest gap **0.088**. The memory: **1,812 pages, then 1,851 from one reading of the twelfth or thirteenth onward, to the last, in every run of both versions alike**.
+- **Where the memory grew** (a run added after the protocol, a departure, the build of the option, 9,000 frames, every `__perasHeap.array` of the page logged with its frame): the page makes its arrays at frames 7 to 299, then four `f64` arrays of 80,000 at frame 6,843, which take the memory from 1,812 to 1,851 pages; nothing else. These are the page's own arrays, made in JavaScript for a simulation it starts, outside any `@frame` function; the kernels, proved not to allocate, never grew the memory.
+
+### Verdict (2026-12-22)
+
+- **K1, correctness**: met by f2; met by f4 on P2, which does not reach its gap (a `@frame` function not exported).
+- **K2, no false refusal**: met by both, P2's seven cases and P1's eight kernels accepted.
+- **K3, no cost**: met by f2 (within its budget, 1.013); f4 over its budget (15,008 of 14,336), so it fails K3.
+- **K4, a flat memory**: the frames' median 1.033 of a0's, within 1.02 widened by the A/A's 0.088: met. The memory **is not flat as K4 was written**, in the option's runs as in a0's: one growth of 39 pages, which the page makes, not the kernels. K4 as registered asked of the page what `@frame` cannot promise, a JavaScript that allocates nothing; what the rule promises, kernels that never grow the memory while a frame is drawn, holds. Said as it is: K4 not met as registered, its cause shown outside the option.
+- **K5, ease**: f2 names the function and, through a call, the callee that allocates; f4 names the function alone. f2 ranks first.
+- **Choice**: f2, the only option within its budget, and first on K5. It does not meet K4 as registered; whether it lands is the owner's word.
