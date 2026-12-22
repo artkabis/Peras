@@ -78,3 +78,5 @@ examples/game/public/data/
 bench/frame-rule/w1.json
 # Written by scripts/bench-module-arrays.mjs (decision 0082).
 bench/module-arrays/results.json
+# Written by scripts/bench-proximity.mjs (decision 0083).
+bench/proximity/results.json

@@ -8,7 +8,7 @@
 // The sources are bench/module-arrays; the city kernel and what it calls are
 // taken from examples/game/src/game.peras when the bench runs, never copied
 // into the repository. Each version is built by `perasc build` (release,
-// the direct backend, its default allocator) into target/module-arrays.
+// the direct backend, `--allocator tlsf`, the production build) into target/module-arrays.
 // A round runs 7,200 frames of each version, in chunks of 600, each version
 // a fresh instance (its own copy of the build), the order alternated round
 // by round, and c0 timed twice (the A/A, finding M042). After each chunk:
@@ -74,7 +74,14 @@ writeFileSync(
 /** @type {Record<string, string>} */
 const policies = { c0: "policy-c0", c2: "policy-c2" };
 for (const [v, policy] of Object.entries(policies)) {
-  sh(perasc, ["build", join(src, `${policy}.apeiron`), "--out", join(work, "build", v)]);
+  sh(perasc, [
+    "build",
+    join(src, `${policy}.apeiron`),
+    "--allocator",
+    "tlsf",
+    "--out",
+    join(work, "build", v),
+  ]);
 }
 
 /** @typedef {{ start: () => number, run: (n: number) => number, sum: () => number }} Policy */
@@ -175,7 +182,8 @@ if (!check) {
     machine: `${cpus()[0]?.model ?? "?"} (${String(cpus().length)} cores), ${process.platform}`,
     node: process.version,
     perasc: sh(perasc, ["--version"]),
-    build: "perasc build, release, direct backend, default allocator",
+    build:
+      "perasc build --allocator tlsf (production: integers wrap, no memory checks), release compiler, direct backend",
     frames: FRAMES,
     chunk: CHUNK,
     speed,

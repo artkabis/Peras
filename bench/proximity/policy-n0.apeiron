@@ -1,0 +1,95 @@
+// Decision 0083, n0: nothing ahead. A square is drawn when it is in view;
+// the farthest kept square is given back when the budget is full.
+
+import { reserve, draw, same } from "./store.peras";
+import { World, world, advance, keep, probe, free, far2, cellX, cellZ, inView, key } from "./world.apeiron";
+
+let w: World = world(1, 1, 1);
+
+export fn start(budget: i32, journey: i32, seed: i32): i32 {
+  w = world(budget, journey, seed);
+  return reserve(budget);
+}
+
+// One frame: the viewer moves, the policy draws at most six squares (into
+// the store when `paint`), the probes read the view.
+export fn step(paint: bool): i32 {
+  advance(&w);
+  choose(paint);
+  probe(&w);
+  return w.drawn;
+}
+
+// In view, missed, drawn for nothing, drawn, the waits' count, median and
+// 95th percentile.
+export fn report(): Array<f64> {
+  let waits: Array<i32> = [];
+  for (const x of w.waits) {
+    waits.push(x);
+  }
+  waits.sort();
+  const n = waits.length;
+  let mid = 0;
+  let p95 = 0;
+  if (n > 0) {
+    mid = waits[n / 2];
+    p95 = waits[(n * 95) / 100];
+  }
+  return [w.inView.toF64(), w.missed.toF64(), w.forNothing.toF64(), w.drawn.toF64(), n.toF64(), mid.toF64(), p95.toF64()];
+}
+
+// Whether every square kept holds what the kernel gives it alone (K1).
+export fn check(): bool {
+  for (let s = 0; s < w.keys.length; s++) {
+    if (w.keys[s] >= 0 && !same(s, w.cis[s], w.cjs[s])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+fn put(s: i32, ci: i32, cj: i32, paint: bool): void {
+  keep(&w, s, ci, cj);
+  if (paint) {
+    draw(s, ci, cj);
+  }
+}
+
+const RANGE = 6;
+
+fn choose(paint: bool): void {
+  const ci0 = cellX(w);
+  const cj0 = cellZ(w);
+  let built = 0;
+  for (let r = 0; r <= RANGE && built < 6; r++) {
+    for (let dj = -r; dj <= r && built < 6; dj++) {
+      for (let di = -r; di <= r && built < 6; di++) {
+        const ci = ci0 + di;
+        const cj = cj0 + dj;
+        const d2 = di * di + dj * dj;
+        if (Math.max(Math.abs(di), Math.abs(dj)) == r && d2 <= RANGE * RANGE && inView(w, ci, cj) && !w.where.has(key(ci, cj))) {
+          const s = pick();
+          if (s >= 0) {
+            put(s, ci, cj, paint);
+            built++;
+          }
+        }
+      }
+    }
+  }
+}
+
+// A free slot, else the farthest kept square's.
+fn pick(): i32 {
+  const s = free(w);
+  if (s >= 0) {
+    return s;
+  }
+  let far = 0;
+  for (let k = 1; k < w.keys.length; k++) {
+    if (far2(w, k) > far2(w, far)) {
+      far = k;
+    }
+  }
+  return far;
+}

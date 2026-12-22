@@ -1,0 +1,37 @@
+// Decision 0083: decision 0082's store, its slots kept in a module variable,
+// with one more slot to check a square's bytes against the kernel's alone.
+import { city } from "./city.peras";
+
+const BF = 9;
+const MAXB = 160;
+
+let slots: Array<f32> = [];
+let st: Array<i32> = [0];
+let spare = 0;
+
+export fn reserve(n: i32): i32 {
+  for (let i = 0; i < (n + 1) * MAXB * BF; i++) {
+    slots.push(0.0);
+  }
+  spare = n;
+  return slots.length;
+}
+
+@frame
+export fn draw(slot: i32, ci: i32, cj: i32): i32 {
+  return city(&slots, &st, slot * MAXB * BF, 1, ci, cj, MAXB, ci.toF64() * 120.0, cj.toF64() * 120.0, 0.5);
+}
+
+// Whether `slot` holds the buildings square (ci, cj) gives drawn alone.
+@frame
+export fn same(slot: i32, ci: i32, cj: i32): bool {
+  const n = draw(spare, ci, cj);
+  const a = slot * MAXB * BF;
+  const b = spare * MAXB * BF;
+  for (let i = 0; i < n * BF; i++) {
+    if (slots[a + i] != slots[b + i]) {
+      return false;
+    }
+  }
+  return true;
+}
