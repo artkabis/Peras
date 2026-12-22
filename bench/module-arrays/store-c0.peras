@@ -1,0 +1,18 @@
+// Decision 0082, P2, c0: the slots are the managed module's, given at each
+// call, copied into the module's memory and back.
+import { city } from "./city.peras";
+
+const BF = 9;
+const MAXB = 160;
+
+export fn draw(slots: inout Array<f32>, st: inout Array<i32>, slot: i32, ci: i32, cj: i32): i32 {
+  return city(&slots, &st, slot * MAXB * BF, 1, ci, cj, MAXB, ci.toF64() * 120.0, cj.toF64() * 120.0, 0.5);
+}
+
+export fn checksum(slots: Array<f32>): f64 {
+  let t = 0.0;
+  for (let i = 0; i < slots.length; i++) {
+    t += slots[i].toF64() * ((i % 7) + 1).toF64();
+  }
+  return t;
+}

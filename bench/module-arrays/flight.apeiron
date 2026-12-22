@@ -1,0 +1,96 @@
+// Decision 0082, P2: the same flight and the same policy for both stores, the
+// game's rule with a budget that binds: the nearest missing squares of a disc
+// of radius 11 first, six a frame, the farthest kept square given back when
+// the budget is full. The store is reached through `draw`.
+
+export struct Flight {
+  x: f64;
+  z: f64;
+  frame: i32;
+  keys: Array<i32>;
+  cis: Array<i32>;
+  cjs: Array<i32>;
+  where: Map<i32, i32>;
+}
+
+const REACH = 11;
+
+export fn flight(budget: i32): Flight {
+  let keys: Array<i32> = [];
+  let cis: Array<i32> = [];
+  let cjs: Array<i32> = [];
+  for (let i = 0; i < budget; i++) {
+    keys.push(-1);
+    cis.push(0);
+    cjs.push(0);
+  }
+  let where: Map<i32, i32> = Map.new();
+  return Flight(0.0, 0.0, 0, keys, cis, cjs, where);
+}
+
+// The slot to draw into for a square at `d2` from the viewer: a free one,
+// else the farthest kept if it is farther; -1 when none should be given.
+fn slotFor(f: Flight, ci0: i32, cj0: i32, d2: i32): i32 {
+  let far = -1;
+  let farD = d2;
+  for (let s = 0; s < f.keys.length; s++) {
+    if (f.keys[s] < 0) {
+      return s;
+    }
+    const di = f.cis[s] - ci0;
+    const dj = f.cjs[s] - cj0;
+    if (di * di + dj * dj > farD) {
+      farD = di * di + dj * dj;
+      far = s;
+    }
+  }
+  return far;
+}
+
+// The squares to draw this frame, as `slot, ci, cj` triples, the flight
+// moved one frame on and the slots given.
+export fn next(f: inout Flight): Array<i32> {
+  let plan: Array<i32> = [];
+  const t = f.frame;
+  if (t < 1800) {
+    f.x += 2.4;
+  } else if (t < 3600) {
+    f.x += 30.0;
+  } else if (t < 5400) {
+    f.z += 30.0;
+  } else {
+    f.x -= 12.0;
+  }
+  f.frame = t + 1;
+  const ci0 = (f.x / 120.0).floor().toI32();
+  const cj0 = (f.z / 120.0).floor().toI32();
+  for (let r = 0; r <= REACH && plan.length < 18; r++) {
+    for (let dj = -r; dj <= r && plan.length < 18; dj++) {
+      for (let di = -r; di <= r && plan.length < 18; di++) {
+        const ring = Math.max(Math.abs(di), Math.abs(dj));
+        const d2 = di * di + dj * dj;
+        if (ring == r && d2 <= REACH * REACH) {
+          const ci = ci0 + di;
+          const cj = cj0 + dj;
+          const key = ci * 100000 + cj;
+          if (!f.where.has(key)) {
+            const s = slotFor(f, ci0, cj0, d2);
+            if (s >= 0) {
+              if (f.keys[s] >= 0) {
+                f.where.delete(f.keys[s]);
+              }
+              f.keys[s] = key;
+              f.cis[s] = ci;
+              f.cjs[s] = cj;
+              f.where.set(key, s);
+              plan.push(s);
+              plan.push(ci);
+              plan.push(cj);
+            }
+          }
+        }
+      }
+    }
+  }
+  return plan;
+}

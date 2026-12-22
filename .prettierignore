@@ -76,3 +76,5 @@ bench/spheres/results.json
 examples/game/public/data/
 # Written by scripts/bench-frame-rule.mjs (decision 0081).
 bench/frame-rule/w1.json
+# Written by scripts/bench-module-arrays.mjs (decision 0082).
+bench/module-arrays/results.json
