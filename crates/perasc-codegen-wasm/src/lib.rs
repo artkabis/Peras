@@ -1437,6 +1437,13 @@ impl<'a> FnEncoder<'a> {
                 }
             }
             (VecOp::Splat(l), _) => self.emit(&simd::splat_lanes(l)),
+            // `[a, b, mask]`: the mask's lanes made all ones where not zero,
+            // so that a lane is chosen whole, then `v128.bitselect`.
+            (VecOp::Select, _) => {
+                self.emit(&I::V128Const(0));
+                self.emit(&I::I32x4Ne);
+                self.emit(&I::V128Bitselect);
+            }
             (VecOp::Lane(l, k), _) => self.emit(&simd::extract_lane(l, k)),
             (op, _) => {
                 if let Some(instruction) = simd::lanes_op(op) {

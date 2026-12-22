@@ -130,6 +130,33 @@ fn vectors_are_split_into_lanes() {
     );
 }
 
+/// Decision 0078's surface completed: `abs`, `sqrt`, the comparisons, a
+/// mask's `select` and the conversions, lane by lane, give what WebAssembly
+/// gives (the same probe built as an owned module): NaN equal to nothing,
+/// `-0` equal to `0`, a lane chosen whole where the mask is not zero, a
+/// conversion saturated, NaN to 0.
+#[test]
+fn the_vectors_surface_gives_what_webassembly_gives() {
+    gives(
+        "export fn main(): String {\n  \
+           const nan: f32 = 0.0 / 0.0;\n  \
+           const a = f32x4(1.0, -0.0, nan, 3.5);\n  \
+           const b = f32x4(2.0, 0.0, nan, 3.5);\n  \
+           const lt = a.lt(b);\n  \
+           const i = i32x4(-3, 4, 2147483647, 0);\n  \
+           const j = i32x4(4, 4, -1, 0);\n  \
+           const picked = f32x4.select(lt, a, b);\n  \
+           const odd = i32x4.select(i32x4(1, 0, -7, 0), i, j);\n  \
+           const t = f32x4(3.9, -2.7, 3.0e10, nan).toI32x4();\n  \
+           const f = i32x4(16777217, -5, 2147483647, 0).toF32x4();\n  \
+           const r = f32x4(-1.5, 2.25, -0.0, 9.0).abs().sqrt();\n  \
+           const k = i32x4(-5, 7, -2147483648, 0).abs();\n  \
+           return `${lt.lane(0)} ${lt.lane(2)} ${a.eq(b).lane(1)} ${a.eq(b).lane(2)} ${a.ne(b).lane(2)} ${a.ge(b).lane(3)} ${i.gt(j).lane(0)} ${i.gt(j).lane(2)} ${picked.lane(0)} ${picked.lane(3)} ${odd.lane(0)} ${odd.lane(1)} ${odd.lane(2)} ${t.lane(0)} ${t.lane(1)} ${t.lane(2)} ${t.lane(3)} ${f.lane(0)} ${f.lane(2)} ${r.lane(1)} ${r.lane(3)} ${k.lane(0)} ${k.lane(2)}`;\n\
+         }\n",
+        r#""-1 0 -1 0 -1 -1 0 -1 1 3.5 -3 4 2147483647 3 -2 2147483647 0 16777216 2147483600 1.5 3 5 -2147483648""#,
+    );
+}
+
 /// A structure taken from an array is a value: changing it, or the array
 /// a method gave back, never changes the array (decision 0077, F357).
 #[test]

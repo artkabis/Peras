@@ -321,6 +321,21 @@ fn vector_method(me: &Ty, name: &str) -> Option<Method> {
                 "lane" => method(vec![Ty::Int(IntTy::I32)], lane),
                 "min" | "max" => method(vec![v.clone()], v),
                 "sum" => method(Vec::new(), lane),
+                "abs" => method(Vec::new(), v),
+                // Decision 0078: a lane-by-lane comparison gives an `i32x4`
+                // mask; not of an `f64x2`, whose mask WebAssembly gives in
+                // 64-bit lanes.
+                "eq" | "ne" | "lt" | "le" | "gt" | "ge" if lane != Ty::Float(FloatTy::F64) => {
+                    method(vec![v.clone()], Ty::Vector(VecTy::I32x4))
+                }
+                "toI32x4" if lane == Ty::Float(FloatTy::F32) => {
+                    method(Vec::new(), Ty::Vector(VecTy::I32x4))
+                }
+                "toF32x4" if lane == Ty::Int(IntTy::I32) => {
+                    method(Vec::new(), Ty::Vector(VecTy::F32x4))
+                }
+                // Decision 0078: a square root of floats.
+                "sqrt" if lane != Ty::Int(IntTy::I32) => method(Vec::new(), v),
                 _ => None,
             }
         }

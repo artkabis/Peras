@@ -104,6 +104,54 @@ impl Float for f64 {
     }
 }
 
+/// A lane converted: `as` truncates, saturates and makes NaN 0, as
+/// `i32x4.trunc_sat_f32x4_s` does, and rounds an `i32` to the nearest `f32`,
+/// as `f32x4.convert_i32x4_s` does.
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+fn convert(x: Value) -> Value {
+    match x {
+        Value::F32(f) => Value::I32(f as i32),
+        Value::I32(i) => Value::F32(i as f32),
+        other => other,
+    }
+}
+
+/// Two lanes compared, as WebAssembly's SIMD compares them: NaN equal to
+/// nothing.
+fn compare(test: BinOp, x: Value, y: Value) -> bool {
+    let order = match (x, y) {
+        (Value::F32(a), Value::F32(b)) => a.partial_cmp(&b),
+        (Value::I32(a), Value::I32(b)) => Some(a.cmp(&b)),
+        _ => None,
+    };
+    match (test, order) {
+        (BinOp::Ne, None) => true,
+        (BinOp::Eq, Some(o)) => o.is_eq(),
+        (BinOp::Ne, Some(o)) => o.is_ne(),
+        (BinOp::Lt, Some(o)) => o.is_lt(),
+        (BinOp::Le, Some(o)) => o.is_le(),
+        (BinOp::Gt, Some(o)) => o.is_gt(),
+        (BinOp::Ge, Some(o)) => o.is_ge(),
+        _ => false,
+    }
+}
+
+/// One lane, negated, its absolute value or its square root, as WebAssembly
+/// computes them.
+fn lane1(op: VecOp, x: Value) -> Value {
+    match (op, x) {
+        (VecOp::Neg(_), Value::F32(f)) => Value::F32(-f),
+        (VecOp::Neg(_), Value::F64(f)) => Value::F64(-f),
+        (VecOp::Neg(_), Value::I32(i)) => Value::I32(i.wrapping_neg()),
+        (VecOp::Abs(_), Value::F32(f)) => Value::F32(f.abs()),
+        (VecOp::Abs(_), Value::F64(f)) => Value::F64(f.abs()),
+        (VecOp::Abs(_), Value::I32(i)) => Value::I32(i.wrapping_abs()),
+        (VecOp::Sqrt(_), Value::F32(f)) => Value::F32(f.sqrt()),
+        (VecOp::Sqrt(_), Value::F64(f)) => Value::F64(f.sqrt()),
+        (_, other) => other,
+    }
+}
+
 /// Two lanes combined.
 fn lane2(op: VecOp, a: Value, b: Value) -> Value {
     match (op, a, b) {
@@ -147,15 +195,36 @@ pub fn compute(op: VecOp, values: &[Value]) -> Option<Value> {
         }
         (VecOp::Make(lanes), all) => Value::V128(pack(lanes, all)),
         (VecOp::Lane(lanes, k), [Value::V128(v)]) => *unpack(lanes, *v).get(usize::from(k))?,
-        (VecOp::Neg(lanes), [Value::V128(v)]) => {
+        (VecOp::Cmp(lanes, test), [Value::V128(a), Value::V128(b)]) => {
+            let out: Vec<Value> = unpack(lanes, *a)
+                .into_iter()
+                .zip(unpack(lanes, *b))
+                .map(|(x, y)| Value::I32(if compare(test, x, y) { -1 } else { 0 }))
+                .collect();
+            Value::V128(pack(Lanes::I32x4, &out))
+        }
+        (VecOp::Select, [Value::V128(a), Value::V128(b), Value::V128(m)]) => {
+            let mut mask = 0u128;
+            for (k, lane) in unpack(Lanes::I32x4, *m).into_iter().enumerate() {
+                if lane != Value::I32(0) {
+                    mask |= 0xFFFF_FFFFu128 << (32 * k);
+                }
+            }
+            Value::V128((a & mask) | (b & !mask))
+        }
+        (VecOp::Convert(from), [Value::V128(v)]) => {
+            let to = if from == Lanes::F32x4 {
+                Lanes::I32x4
+            } else {
+                Lanes::F32x4
+            };
+            let out: Vec<Value> = unpack(from, *v).into_iter().map(convert).collect();
+            Value::V128(pack(to, &out))
+        }
+        (VecOp::Neg(lanes) | VecOp::Abs(lanes) | VecOp::Sqrt(lanes), [Value::V128(v)]) => {
             let out: Vec<Value> = unpack(lanes, *v)
                 .into_iter()
-                .map(|x| match x {
-                    Value::F32(f) => Value::F32(-f),
-                    Value::F64(f) => Value::F64(-f),
-                    Value::I32(i) => Value::I32(i.wrapping_neg()),
-                    other => other,
-                })
+                .map(|x| lane1(op, x))
                 .collect();
             Value::V128(pack(lanes, &out))
         }

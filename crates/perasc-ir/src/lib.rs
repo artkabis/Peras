@@ -694,6 +694,20 @@ pub enum VecOp {
     Shift(Lanes, BinOp),
     /// `[vector]`: every lane negated.
     Neg(Lanes),
+    /// `[vector]`: every lane's absolute value; an integer's wraps, as
+    /// `i32x4.abs` (decision 0078).
+    Abs(Lanes),
+    /// `[vector]`: every lane's square root; floats only.
+    Sqrt(Lanes),
+    /// `[a, b]`: `Eq`, `Ne`, `Lt`, `Le`, `Gt` or `Ge` of each pair of lanes,
+    /// all ones or zero in an `i32x4` mask; `f32x4` and `i32x4` only.
+    Cmp(Lanes, BinOp),
+    /// `[a, b, mask]`: each lane of `a` where the mask's is not zero, of `b`
+    /// elsewhere; four lanes.
+    Select,
+    /// `[vector]`: `f32x4` to `i32x4`, truncated and saturated, NaN to 0,
+    /// or `i32x4` to `f32x4`; the lanes it is converted from.
+    Convert(Lanes),
     /// `[a, b]`: the smaller of each pair of lanes.
     Min(Lanes),
     /// `[a, b]`: the larger of each pair of lanes.

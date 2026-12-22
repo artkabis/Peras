@@ -94,6 +94,67 @@ impl Module<'_> {
             _ => self.zeros(shape, id, "vector"),
         }
     }
+    /// `f32x4.select(mask, a, b)`: a lane of `a` where the mask's is not
+    /// zero, of `b` elsewhere (decision 0078).
+    fn lane_select(&mut self, args: &[ExprId], n: usize) -> Vec<String> {
+        let [mask, a, b] = args else {
+            return vec!["0".to_owned(); n];
+        };
+        let (m, a, b) = (self.lanes(*mask), self.lanes(*a), self.lanes(*b));
+        (0..n)
+            .map(|k| {
+                let pick = |v: &[String]| v.get(k).cloned().unwrap_or_default();
+                let js = format!("({} !== 0 ? {} : {})", pick(&m), pick(&a), pick(&b));
+                self.settle_lane(&js)
+            })
+            .collect()
+    }
+
+    /// A method of a vector computed lane by lane (decision 0078): a
+    /// comparison, all ones (-1) or zero; a conversion between `f32x4` and
+    /// `i32x4`; `abs` and `sqrt`, an `i32`'s absolute value wrapping, an
+    /// `f32`'s root rounded to `f32`. `None` for another method.
+    fn lane_method(&mut self, base: ExprId, method: &str, args: &[ExprId]) -> Option<Vec<String>> {
+        let own = self.vector_shape(base)?;
+        let test = match method {
+            "eq" => Some("==="),
+            "ne" => Some("!=="),
+            "lt" => Some("<"),
+            "le" => Some("<="),
+            "gt" => Some(">"),
+            "ge" => Some(">="),
+            _ => None,
+        };
+        if let (Some(test), Some(&other)) = (test, args.first()) {
+            let (a, b) = (self.lanes(base), self.lanes(other));
+            return Some(
+                a.iter()
+                    .zip(&b)
+                    .map(|(x, y)| self.settle_lane(&format!("({x} {test} {y} ? -1 : 0)")))
+                    .collect(),
+            );
+        }
+        let lane = |f: &str, x: &str| -> String {
+            match (own, method) {
+                (VecTy::I32x4, "abs") => format!("({f}({x}) | 0)"),
+                (VecTy::F32x4, "sqrt") => format!("Math.fround({f}({x}))"),
+                _ => format!("{f}({x})"),
+            }
+        };
+        let f = match method {
+            "toI32x4" => self.helper("$vtrunc"),
+            "toF32x4" => "Math.fround",
+            "abs" => "Math.abs",
+            "sqrt" => "Math.sqrt",
+            _ => return None,
+        };
+        Some(
+            self.lanes(base)
+                .iter()
+                .map(|x| self.settle_lane(&lane(f, x)))
+                .collect(),
+        )
+    }
 
     fn vector_call(
         &mut self,
@@ -121,6 +182,12 @@ impl Module<'_> {
                         .map_or_else(|| "0".to_owned(), |&a| self.expr(a));
                     let x = self.settle_lane(&x);
                     return vec![x; n];
+                }
+                if method == "select" && self.bound(base).is_none() {
+                    return self.lane_select(args, n);
+                }
+                if let Some(lanes) = self.lane_method(base, &method, args) {
+                    return lanes;
                 }
                 if let Some(own) = self.vector_shape(base)
                     && matches!(method.as_str(), "min" | "max")

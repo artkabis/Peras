@@ -12,6 +12,13 @@ const HELPERS: &[(&str, &[&str], &str)] = &[
         &[],
         "const $vmin = (a, b) => (a !== a || b !== b ? NaN : a === 0 && b === 0 ? (Object.is(a, -0) || Object.is(b, -0) ? -0 : 0) : a < b ? a : b);",
     ),
+    // `f32x4.toI32x4()`: truncated, saturated, NaN to 0, as WebAssembly's
+    // `i32x4.trunc_sat_f32x4_s` gives it (decision 0078).
+    (
+        "$vtrunc",
+        &[],
+        "const $vtrunc = (x) => (x !== x ? 0 : x >= 2147483647 ? 2147483647 : x <= -2147483648 ? -2147483648 : Math.trunc(x) | 0);",
+    ),
     (
         "$vmax",
         &[],

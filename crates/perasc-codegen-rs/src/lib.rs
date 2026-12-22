@@ -370,6 +370,26 @@ impl<'a> Emitter<'a> {
             VecOp::Make(l) => format!("pv::make_{}({})", shape(l), a.join(", ")),
             VecOp::Lane(l, k) => format!("pv::lane_{}({}, {k})", shape(l), arg(0)),
             VecOp::Neg(l) => format!("pv::neg_{}({})", shape(l), arg(0)),
+            VecOp::Abs(l) => format!("pv::abs_{}({})", shape(l), arg(0)),
+            VecOp::Cmp(l, test) => {
+                let t = match test {
+                    BinOp::Eq => "==",
+                    BinOp::Ne => "!=",
+                    BinOp::Lt => "<",
+                    BinOp::Le => "<=",
+                    BinOp::Gt => ">",
+                    _ => ">=",
+                };
+                format!(
+                    "pv::cmp_{}({}, {}, |x, y| x {t} y)",
+                    shape(l),
+                    arg(0),
+                    arg(1)
+                )
+            }
+            VecOp::Select => format!("pv::select({}, {}, {})", arg(0), arg(1), arg(2)),
+            VecOp::Convert(l) => format!("pv::convert_{}({})", shape(l), arg(0)),
+            VecOp::Sqrt(l) => format!("pv::sqrt_{}({})", shape(l), arg(0)),
             VecOp::Min(l) => format!("pv::min_{}({}, {})", shape(l), arg(0), arg(1)),
             VecOp::Max(l) => format!("pv::max_{}({}, {})", shape(l), arg(0), arg(1)),
             VecOp::Bin(l, op) => {
@@ -590,6 +610,16 @@ mod pv {
     pub fn neg_f32x4(v: u128) -> u128 { pf4(f4(v).map(|x| -x)) }
     pub fn neg_i32x4(v: u128) -> u128 { pi4(i4(v).map(i32::wrapping_neg)) }
     pub fn neg_f64x2(v: u128) -> u128 { pd2(d2(v).map(|x| -x)) }
+    pub fn abs_f32x4(v: u128) -> u128 { pf4(f4(v).map(f32::abs)) }
+    pub fn abs_i32x4(v: u128) -> u128 { pi4(i4(v).map(i32::wrapping_abs)) }
+    pub fn abs_f64x2(v: u128) -> u128 { pd2(d2(v).map(f64::abs)) }
+    pub fn sqrt_f32x4(v: u128) -> u128 { pf4(f4(v).map(f32::sqrt)) }
+    pub fn sqrt_f64x2(v: u128) -> u128 { pd2(d2(v).map(f64::sqrt)) }
+    pub fn cmp_f32x4(v: u128, w: u128, f: impl Fn(f32, f32) -> bool) -> u128 { let (a, b) = (f4(v), f4(w)); pi4([0, 1, 2, 3].map(|k| if f(a[k], b[k]) { -1 } else { 0 })) }
+    pub fn cmp_i32x4(v: u128, w: u128, f: impl Fn(i32, i32) -> bool) -> u128 { let (a, b) = (i4(v), i4(w)); pi4([0, 1, 2, 3].map(|k| if f(a[k], b[k]) { -1 } else { 0 })) }
+    pub fn select(a: u128, b: u128, m: u128) -> u128 { let m = pi4(i4(m).map(|x| if x == 0 { 0 } else { -1 })); (a & m) | (b & !m) }
+    pub fn convert_f32x4(v: u128) -> u128 { pi4(f4(v).map(|x| x as i32)) }
+    pub fn convert_i32x4(v: u128) -> u128 { pf4(i4(v).map(|x| x as f32)) }
     pub fn bin_f32x4(v: u128, w: u128, f: impl Fn(f32, f32) -> f32) -> u128 { let (a, b) = (f4(v), f4(w)); pf4(core::array::from_fn(|k| f(a[k], b[k]))) }
     pub fn bin_i32x4(v: u128, w: u128, f: impl Fn(i32, i32) -> i32) -> u128 { let (a, b) = (i4(v), i4(w)); pi4(core::array::from_fn(|k| f(a[k], b[k]))) }
     pub fn bin_f64x2(v: u128, w: u128, f: impl Fn(f64, f64) -> f64) -> u128 { let (a, b) = (d2(v), d2(w)); pd2(core::array::from_fn(|k| f(a[k], b[k]))) }

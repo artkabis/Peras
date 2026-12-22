@@ -79,6 +79,13 @@ impl Checker<'_> {
         let shape = shape_named(self.name(symbol))?;
         let me = Ty::Vector(shape);
         let method = self.name(name.symbol).to_owned();
+        // `f32x4.select(mask, a, b)`: each lane of `a` where the `i32x4`
+        // mask's is not zero, of `b` elsewhere (decision 0078).
+        if method == "select" && shape != VecTy::F64x2 {
+            self.arity(at.span, "select", 3, at.args.len(), None);
+            self.check_args(at.args, &[Ty::Vector(VecTy::I32x4), me.clone(), me.clone()]);
+            return Some(me);
+        }
         if method != "splat" {
             self.unknown_member(&me, &method, name.span);
             self.check_args(at.args, &[]);

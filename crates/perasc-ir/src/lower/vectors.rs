@@ -123,6 +123,19 @@ impl Lowering<'_> {
                     let x = self.expr(state, *args.first()?);
                     return Some(vector(VecOp::Splat(shape), vec![x], Ty::V128));
                 }
+                // `f32x4.select(mask, a, b)`: `[a, b, mask]`, as
+                // `v128.bitselect` takes them.
+                if method == "select" && self.check_type(base).is_none() {
+                    let [mask, a, b] = args else {
+                        return Some(self.vector_unsupported(span));
+                    };
+                    let (mask, a, b) = (
+                        self.expr(state, *mask),
+                        self.expr(state, *a),
+                        self.expr(state, *b),
+                    );
+                    return Some(vector(VecOp::Select, vec![a, b, mask], Ty::V128));
+                }
                 if let Some(shape) = self.shape_of(base) {
                     return Some(self.vector_method(
                         state,
@@ -178,6 +191,35 @@ impl Lowering<'_> {
                 };
                 let v = self.expr(state, base);
                 vector(VecOp::Lane(shape, k), vec![v], shape.lane())
+            }
+            "eq" | "ne" | "lt" | "le" | "gt" | "ge" => {
+                let v = self.expr(state, base);
+                let Some(&other) = args.first() else {
+                    return self.vector_unsupported(span);
+                };
+                let w = self.expr(state, other);
+                let test = match method {
+                    "eq" => BinOp::Eq,
+                    "ne" => BinOp::Ne,
+                    "lt" => BinOp::Lt,
+                    "le" => BinOp::Le,
+                    "gt" => BinOp::Gt,
+                    _ => BinOp::Ge,
+                };
+                vector(VecOp::Cmp(shape, test), vec![v, w], Ty::V128)
+            }
+            "toI32x4" | "toF32x4" => {
+                let v = self.expr(state, base);
+                vector(VecOp::Convert(shape), vec![v], Ty::V128)
+            }
+            "abs" | "sqrt" => {
+                let v = self.expr(state, base);
+                let op = if method == "abs" {
+                    VecOp::Abs(shape)
+                } else {
+                    VecOp::Sqrt(shape)
+                };
+                vector(op, vec![v], Ty::V128)
             }
             "min" | "max" => {
                 let v = self.expr(state, base);

@@ -693,7 +693,31 @@ impl<'a> Verifier<'a> {
                 }
                 (vec![Some(v), Some(i32)], v)
             }
-            VecOp::Neg(_) => (vec![Some(v)], v),
+            VecOp::Neg(_) | VecOp::Abs(_) => (vec![Some(v)], v),
+            VecOp::Sqrt(l) => {
+                if l == Lanes::I32x4 {
+                    self.problem("sqrt on an i32x4");
+                }
+                (vec![Some(v)], v)
+            }
+            VecOp::Cmp(l, op) => {
+                if l == Lanes::F64x2
+                    || !matches!(
+                        op,
+                        BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
+                    )
+                {
+                    self.problem(&format!("comparison {op:?} on a {}", l.name()));
+                }
+                (vec![Some(v), Some(v)], v)
+            }
+            VecOp::Select => (vec![Some(v), Some(v), Some(v)], v),
+            VecOp::Convert(l) => {
+                if l == Lanes::F64x2 {
+                    self.problem("conversion of an f64x2");
+                }
+                (vec![Some(v)], v)
+            }
             VecOp::Min(_) | VecOp::Max(_) => (vec![Some(v), Some(v)], v),
             // The buffer is checked as every buffer operand is.
             VecOp::Load(_) => (vec![None, Some(i32)], v),
