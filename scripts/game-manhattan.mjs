@@ -23,8 +23,9 @@ if (argv.length && !from) {
   console.error("usage: node scripts/game-manhattan.mjs [--from <folder>]");
   process.exit(2);
 }
+// The game's own rectangle, turned back to degrees, with 40 m around it.
 const AREA =
-  "intersects(the_geom,'POLYGON((-73.9985 40.7440,-74.0125 40.7630,-73.9780 40.7780,-73.9530 40.7620,-73.9690 40.7370,-73.9985 40.7440))')";
+  "intersects(the_geom,'POLYGON((-73.9768 40.7346,-74.0113 40.7490,-73.9895 40.7790,-73.9550 40.7645,-73.9768 40.7346))')";
 const HOST = "https://data.cityofnewyork.us/resource/";
 
 /** @typedef {[number, number]} P */

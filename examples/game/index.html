@@ -334,7 +334,12 @@
         transition: opacity 0.4s;
         pointer-events: none;
         text-align: center;
-        white-space: nowrap;
+        width: max-content;
+        max-width: calc(100vw - 32px);
+        padding: 4px 16px;
+        border-radius: 12px;
+        line-height: 1.15;
+        background: rgba(5, 6, 12, 0.62);
       }
       #start {
         position: fixed;
@@ -461,6 +466,10 @@
       }
       .touch {
         display: none;
+      }
+      body.is-touch #toast {
+        top: calc(68px + env(safe-area-inset-top, 0px));
+        font-size: 20px;
       }
       body.is-touch .touch {
         display: block;
@@ -832,15 +841,15 @@
       <div id="keys" class="desk">
         <kbd>ZQSD</kbd> marcher · <kbd>Maj</kbd> ou <kbd>R</kbd> courir · <kbd>Espace</kbd> jet
         pack<br /><kbd>T</kbd> taguer · <kbd>F</kbd> feu d'artifice · <kbd>G</kbd> ou <kbd>1</kbd> à
-        <kbd>4</kbd> lieux animés · <kbd>N</kbd> météo · <kbd>C</kbd> vue (épaule, 2,5D, première
+        <kbd>9</kbd> lieux animés · <kbd>N</kbd> météo · <kbd>C</kbd> vue (épaule, 2,5D, première
         personne) · <kbd>L</kbd> labo · <kbd>M</kbd> son · <kbd>Échap</kbd> pause
       </div>
     </div>
     <div id="cookie" hidden role="dialog" aria-label="Bannière de cookies">
-      <b>Nous respectons votre vie privée</b>
+      <b>Nous respectons votre vie privée. Elle était bien.</b>
       <p>
-        Nous et nos 1 412 partenaires utilisons des cookies pour améliorer votre expérience de la
-        ville, mesurer vos pas et revendre vos rêves.
+        Nous et nos 1 412 partenaires vous suivons jusqu'au cimetière, inclus. En continuant, vous
+        nous cédez vos pas, vos rêves et un organe à notre choix.
       </p>
       <div class="cbtn">
         <button id="cookieYes" type="button">
@@ -955,9 +964,9 @@
       <div id="card">
         <h1>Manhattan<br /><span>au jet pack</span></h1>
         <p>
-          Minuit sur la ville. Marchez entre les tours, levez les yeux vers les feux d'artifice et
-          leurs reflets dans les flaques, taguez PERAS sur les murs, puis allumez le jet pack et
-          montez jusqu'aux couronnes illuminées des gratte-ciel.
+          Minuit sur Manhattan. Les loyers montent, vous aussi. Marchez entre les tours, taguez
+          PERAS sur ce qui reste d'espace public, puis allumez le jet pack : vu d'en haut, le plan
+          social est presque joli.
         </p>
         <div id="ctl" class="desk">
           <kbd>ZQSD / WASD</kbd><span>marcher, la souris pour regarder</span> <kbd>Maj / R</kbd
@@ -3634,6 +3643,21 @@ void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec2 uv=vUV;if(dot(n,Vd)<
  vec3 light=vec3(.1,.11,.16)+vec3(.75,.48,.24)*(.4+.6*abs(n.y))*exp(-vP.y*.05)+vec3(.2,.22,.3)*max(dot(n,MOON),0.)+uFlash*.12;
  light+=uKind.w*vec3(1.1);o=vec4(fogged(a*light,vP),1.);}`,
             );
+            // The flags of the United Nations: a strip of cloth each, raised one after the other.
+            P.flag = prog(
+              `#version 300 es
+layout(location=0) in vec2 aG;layout(location=1) in vec4 aF;
+uniform mat4 uVP;uniform float uT,uClock;out vec3 vP;out vec3 vN;out vec2 vUV;
+void main(){float i=aF.z,r=smoothstep(0.,1.,(uT-i*.17-step(25.5,i)*1.4)/1.5);float big=step(25.5,i)*.5+1.;
+ float w=sin(aG.x*5.5-uClock*5.+i*1.3)*.42*aG.x;vec2 sz=vec2(4.4,2.9)*big;
+ vec3 p=vec3(aF.x+.12+aG.x*sz.x,mix(3.2,aF.w-.15,r)-aG.y*sz.y-aG.x*aG.x*.5,aF.y+w);
+ vP=p;vN=normalize(vec3(-cos(aG.x*5.5-uClock*5.+i*1.3)*.5,0.,1.));vUV=(vec2(mod(i,4.),floor(i/4.))+clamp(aG,.01,.99))/vec2(4.,7.);gl_Position=uVP*vec4(p,1.);}`,
+              HEAD +
+                `
+in vec3 vP;in vec3 vN;in vec2 vUV;out vec4 o;uniform sampler2D uTex;
+void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec2 uv=vUV;if(vP.z>uCam.z){vec2 c=floor(uv*vec2(4.,7.));uv.x=(c.x+1.-(uv.x*4.-c.x))/4.;}
+ vec3 a=pow(texture(uTex,uv).rgb,vec3(2.2));o=vec4(fogged(a*(.55+.35*abs(n.z)+.35*n.x)*vec3(1.05,.98,.9)+uFlash*.05,vP),1.);}`,
+            );
             P.tag = prog(
               `#version 300 es
 layout(location=0) in vec3 aP;layout(location=1) in vec4 aU;uniform mat4 uVP;out vec3 vP;out vec4 vU;
@@ -3692,7 +3716,7 @@ void main(){float w[5]=float[5](.227027,.1945946,.1216216,.054054,.016216);vec3 
             P.comp = prog(
               FSQ,
               `#version 300 es
-precision highp float;in vec2 vUV;out vec4 o;uniform sampler2D uS,uB1,uB2,uB3,uB4;uniform float uTime;uniform float uFlash;
+precision highp float;in vec2 vUV;out vec4 o;uniform sampler2D uS,uB1,uB2,uB3,uB4;uniform float uTime;uniform float uFlash;uniform float uStill;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
  vec3 c=vec3(texture(uS,vUV-ca).r,texture(uS,vUV).g,texture(uS,vUV+ca).b);
@@ -3701,7 +3725,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
  // The grade: night blue in the shadows, the lamps' amber in the lights, a little more contrast.
  float l=dot(c,vec3(.3,.59,.11));c=mix(c,c*c*(3.-2.*c),.35);
  c=mix(vec3(l),c,1.12);c*=mix(vec3(.86,.97,1.16),vec3(1.05,1.,.93),smoothstep(.02,.6,l));
- c*=1.-r2*.7;
+ c=mix(c,vec3(l)*vec3(.82,.95,1.16),uStill*.85);
+ c*=1.-r2*(.7+uStill*.8);
  c+=(fract(sin(dot(vUV*1e3+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)*.02;
  o=vec4(c,1.);}`,
             );
@@ -4624,10 +4649,10 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           });
           const cabAds = facadeTex(1024, 1024, (g) => {
             const ads = [
-              ["PERAS", "zéro pause, même à Times Square", "#ffffff", "#c81e6a"],
-              ["RAMASSE-MIETTES ?", "descendu au feu rouge.", "#ffd23f", "#14213d"],
-              ["TYPÉ.", "contrairement au chauffeur.", "#0b0b10", "#7df0c4"],
-              ["128 OCTETS", "de trop ? On en parle.", "#ffffff", "#3d1a78"],
+              ["PERAS", "zéro pause. Votre médecin s'inquiète.", "#ffffff", "#c81e6a"],
+              ["RAMASSE-MIETTES", "1959-2026. Ni fleurs ni finalizers.", "#ffd23f", "#14213d"],
+              ["CHAUFFEUR : BAC+8", "ne lui parlez pas de sa thèse.", "#0b0b10", "#7df0c4"],
+              ["128 OCTETS", "de trop. La famille est prévenue.", "#ffffff", "#3d1a78"],
             ];
             ads.forEach(([title, line, ink, ground], i) => {
               g.fillStyle = ground;
@@ -4711,8 +4736,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               g.fillText("BANQUE CENTRALE DE PERAS", 512, 78, 600);
               g.font = "700 30px Georgia, serif";
               g.fillText("IN COMPILER WE TRUST", 215, 262, 300);
-              g.fillText("BILLET FACTICE", 812, 240, 300);
-              g.fillText("ne vaut pas un octet", 812, 282, 300);
+              g.fillText("BILLET FACTICE,", 812, 240, 300);
+              g.fillText("comme vos stock-options", 812, 282, 300);
               g.font = "800 34px Georgia, serif";
               g.fillText("CENT VINGT-HUIT OCTETS", 512, 462, 420);
             });
@@ -4770,9 +4795,9 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                 if (bills.total % 3 === 1)
                   toast(
                     [
-                      "Rockefeller Center : Peras rend la mémoire. En liquide.",
-                      "Retrait sans pause : le ramasse-miettes n'est pas passé.",
-                      "Encore ! Chaque octet libéré est reversé à la rue.",
+                      "Rockefeller Center : enfin du ruissellement. Il ne vaut rien",
+                      "Vos indemnités sont factices. Le licenciement, non",
+                      "Ramassez ! La dignité est restée à l'intérieur",
                     ][Math.floor(bills.total / 3) % 3],
                   );
               }
@@ -4825,7 +4850,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             g.font = "900 104px 'Big Shoulders Display', Georgia, serif";
             g.fillText("ROCKEFELLER CENTER", 512, 130, 940);
             g.font = "700 48px Georgia, serif";
-            g.fillText("Peras : retraits de mémoire, sans pause", 512, 206, 900);
+            g.fillText("Peras : on rend la mémoire, pas les emplois", 512, 206, 900);
           });
           // The doors, gilded: they fly open at each burst, then close.
           function drawDoors(VP) {
@@ -4919,7 +4944,12 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               gl.uniform1f(pr.u("uAge"), time - t);
               gl.uniform4f(pr.u("uDoor"), d.x, d.z, d.out, seed);
               gl.uniform2f(pr.u("uSpan"), d.far, d.aside);
-              gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, d.kind === "page" ? BILLS >> 1 : BILLS);
+              gl.drawArraysInstanced(
+                gl.TRIANGLES,
+                0,
+                6,
+                d.kind === "page" ? BILLS >> (d === gustPages ? 2 : 1) : BILLS,
+              );
             }
             gl.bindVertexArray(null);
           }
@@ -6089,7 +6119,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           function toast(t) {
             toastEl.textContent = t;
             toastEl.style.opacity = 1;
-            toastT = 2.2;
+            toastT = Math.max(2.2, 1 + t.length * 0.05); // long enough to be read
           }
           const fuelBar = document.querySelector("#fuel i"),
             fpct = document.getElementById("fpct"),
@@ -6179,7 +6209,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           addEventListener("keydown", (e) => {
             if (e.code === "KeyN" && !e.repeat) nextWeather();
             if (e.code === "Enter" && !cookieEl.hidden)
-              hideCookie("Vous avez accepté 1 412 partenaires");
+              hideCookie("1 412 partenaires héritent de vous");
             if (e.code === "KeyT" && !e.repeat && started) sprayTag();
             if (e.code === "KeyF" && !e.repeat) {
               launchShow(sim.fw, 26, pl.p[0], pl.p[2]);
@@ -6204,14 +6234,14 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           // The collector shouts only when the page truly stalls (a frame over 45 ms,
           // whatever its cause), and says how long; the march chants when one is near.
           const SLOGANS = [
-            "MON VENTILO DÉCOLLE PLUS QUE MON JET PACK",
-            "PERAS : ZÉRO PAUSE, MÊME LE DIMANCHE",
-            "4 MÉGAS DE JS POUR UN BOUTON ?",
-            "LE CLOUD, C'EST L'ORDI D'UN AUTRE",
-            "RAMASSE-MIETTES, RENDS-NOUS NOS 16 MS !",
-            "ACCEPTER LES COOKIES N'EST PAS UN MÉTIER",
-            "PERAS COMPILE, LE GOUROU PROMET",
-            "87 ONGLETS, 0 OCTET DE LIBRE",
+            "MON BURN-OUT A UNE MEILLEURE DISPO QUE VOTRE SERVEUR",
+            "PERAS : ZÉRO PAUSE. MES COLLÈGUES NON PLUS N'EN AVAIENT PAS",
+            "4 MÉGAS DE JS. MON PÈRE EST MORT AVANT LE BOUTON",
+            "LE CLOUD, C'EST L'ORDI D'UN AUTRE. ET IL NOUS REGARDE",
+            "RAMASSE-MIETTES : IL EST PARTI COMME IL A VÉCU, AU MAUVAIS MOMENT",
+            "ON A OPTIMISÉ L'ÉQUIPE. IL RESTE LA PLANTE",
+            "J'AI ACCEPTÉ LES COOKIES. ILS ONT MON FOIE",
+            "MON REMPLAÇANT EST UN PROMPT. IL A EU MA PLACE DE PARKING",
           ];
           const signTex = (() => {
             const c = document.createElement("canvas");
@@ -6583,11 +6613,11 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             ],
           };
           const GURU = [
-            "La fin du code !",
-            "Un prompt, une licorne !",
-            "Mise à jour du mégaphone… 3 %",
-            "Le code ? Un détail.",
-            "Abonnez-vous à ma formation !",
+            "La fin du code ! Et de votre crédit immobilier !",
+            "Un prompt, une licorne, trois plans sociaux !",
+            "Mise à jour de ma conscience… 3 %",
+            "Le code ? Un détail. Vous aussi.",
+            "Ma formation : payable avec vos indemnités !",
           ];
           const walkTo = (n, x, z, v, dt) => {
             const dx = x - n.p[0],
@@ -6616,7 +6646,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           }
           document
             .getElementById("cookieYes")
-            .addEventListener("click", () => hideCookie("Vous avez accepté 1 412 partenaires"));
+            .addEventListener("click", () => hideCookie("1 412 partenaires héritent de vous"));
           const flee = () => {
             cookieNo.style.transform = `translate(${Math.round((Math.random() - 0.5) * 220)}px, ${Math.round((Math.random() - 0.5) * 80)}px)`;
           };
@@ -6627,104 +6657,97 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           });
           const LINES = {
             gc: [
-              "Rien à ramasser… pour l'instant.",
-              "Je passe toutes les deux secondes, comme vos notifications.",
-              "Vos objets ? Je les jette quand ÇA m'arrange.",
-              "J'ai mis votre jeu en pause. Pour votre bien.",
-              "Un tableau typé ? Connais pas, je suis payé à l'objet.",
-              "Un tableau typé ? Pas mon rayon, je ramasse les objets en vrac.",
-              "Pause de 300 ms. Syndicale.",
-              "Je trie : ça, recyclable ; ça, une closure oubliée.",
-              "Fuite mémoire ? Moi j'appelle ça un patrimoine.",
-              "Peras libère la mémoire à la compilation. On m'a remplacé par une règle de grammaire.",
-              "Peras ? Des propriétaires pour chaque octet. Plus de place pour moi.",
+              "Je ramasse les morts. Le vendredi soir, de préférence en production.",
+              "Votre objet n'a plus de référence. Personne n'est venu à l'enterrement.",
+              "J'arrête le monde 300 ms. Aux urgences, c'est long, 300 ms.",
+              "Je ne tue pas. Je constate que plus personne ne vous connaît.",
+              "Je passe quand je veux. Comme la mort, mais en moins documenté.",
+              "Une fuite mémoire ? Non : un objet qu'on n'arrive pas à oublier. J'en ai épousé un.",
+              "Peras libère chaque octet dès qu'il ne sert plus. Mon ancien patron faisait pareil avec nous.",
+              "On m'a remplacé par une règle de grammaire. Pas de préavis, pas de pot de départ.",
+              "Génération jeune, génération vieille. Devinez laquelle je vide en premier.",
+              "J'ai compacté votre tas. Il y avait des photos de famille.",
             ],
             lob: [
-              "Juste quelques cookies !",
-              "Refuser ? Option payante.",
-              "Vos données, notre passion.",
-              "On ne vend rien : on partage avec 1 412 amis.",
-              "Consentement libre et éclairé. Case pré-cochée.",
-              "Votre vie privée compte. On la compte même deux fois.",
-              "Ces messieurs en imper ? Nos partenaires de confiance.",
-              "Paramétrer vos cookies ? Page 47, en bas, en gris clair.",
-              "Le RGPD ? On l'a mis dans une pop-up, il ne bouge plus.",
-              "Tout refuser ? Ce bouton est en maintenance depuis 2018.",
-              "Peras ne garde rien en douce ? Ça ne passera jamais au marketing.",
-              "Un langage sans traqueurs ? Ajoutons-en un en option.",
+              "Refuser ? Bien sûr. Où dormez-vous, déjà ?",
+              "Vos données sont anonymes, madame Lefèvre, 3ᵉ gauche, code 4B12.",
+              "Nous savons pour votre divorce. Elle, pas encore. Acceptez.",
+              "Votre consentement est libre et éclairé. Par une lampe dans la figure.",
+              "Vous dormez mal depuis mardi. On vous a trouvé un cercueil en promotion.",
+              "1 412 partenaires vous aiment. Un seul vous a appelé cette année ?",
+              "Le bouton « Refuser » existe. Il est au cimetière, allée 14, en gris clair.",
+              "On garde vos données treize mois. Vous, c'est moins sûr.",
+              "Votre mère a tout accepté. C'est comme ça qu'on vous a retrouvé.",
+              "Peras ne laisse aucun traqueur ? Et comment on fera pour l'enterrer au bon tarif ?",
             ],
             npm: [
-              "1 400 dépendances, zéro idée de ce qu'elles font.",
-              "is-odd dépend de is-even. C'est de l'architecture.",
-              "npm install, c'est mon cardio.",
-              "Un audit ? 37 vulnérabilités, toutes « modérées ».",
-              "Mon node_modules a son propre code postal.",
-              "Une vulnérabilité ? Je la mets à jour… vers une autre.",
-              "Mon package.json fait 3 Mo. Pour un bouton.",
-              "Je ne lis pas les dépendances, je leur fais confiance.",
-              "Peras compile sans node_modules ? Et mon cardio, alors ?",
-              "Zéro dépendance ? Je ne saurais même pas quoi auditer.",
+              "1 400 paquets, un seul mainteneur. Il est mort en mars. Tout marche encore.",
+              "37 failles, toutes « modérées ». Comme mon infarctus.",
+              "Ce paquet est maintenu par un inconnu qui nous déteste. Il a raison.",
+              "On a audité le code. Puis l'auditeur a démissionné. Puis il a disparu.",
+              "Mon node_modules pèse plus lourd que ma famille. Il me répond, lui.",
+              "Je ne lis pas les dépendances. Je signe, comme pour l'anesthésie.",
+              "is-odd dit que je suis seul. C'est exact.",
+              "Zéro dépendance, Peras ? Moi j'ai essayé. Les tremblements durent trois semaines.",
+              "Un développeur bénévole tient toute l'économie mondiale. On lui a envoyé un autocollant.",
+              "Cette mise à jour corrige une faille et en ouvre deux. L'hydre était sous licence libre.",
             ],
             guru: [
-              "La fin du code ! Formation : 1 999 €.",
-              "Mon agent écrit le code, mon autre agent le corrige.",
-              "Les développeurs ? Une tendance de 2023.",
-              "Un prompt, une licorne !",
-              "Mise à jour du mégaphone… 3 %",
-              "Le code, c'est du prompt qui a mal tourné.",
-              "Ton code compile ? Suspect. Ajoute une IA.",
-              "Le Web, c'était mieux quand on ne le comprenait pas.",
-              "J'ai remplacé mon équipe par un prompt. Le prompt démissionne.",
-              "Peras ? Trop de preuves, pas assez de promesses.",
-              "Un compilateur qui mesure avant d'affirmer ? Très mauvais pour mes formations.",
+              "L'IA ne vous remplacera pas. Un type moins cher avec une IA, oui.",
+              "J'ai remplacé mon équipe par des agents. Aux obsèques, personne n'a parlé.",
+              "Votre métier meurt ? Parfait : ma formation deuil est à 1 999 €.",
+              "Mon agent a supprimé la base de production. Il s'est excusé, lui.",
+              "J'étais expert en crypto. Avant, en pandémie. Le malheur, c'est ma niche.",
+              "Le code, c'est du passé. Comme votre mutuelle.",
+              "Un prompt, une licorne. La licorne a licencié son écurie.",
+              "Mon chatbot fait du soutien psychologique. Trois procès, 98 % de satisfaction chez les survivants.",
+              "Travaillez moins grâce à l'IA. Beaucoup moins. Vendredi, rendez votre badge.",
+              "Peras mesure avant d'affirmer ? Avec ça, on n'enterre personne et on ne vend rien.",
             ],
             king: [
-              "Votre ventilo souffle, mon cours monte.",
-              "Le serverless : sans serveur, sans facture lisible.",
-              "Un octet gaspillé est un octet facturé.",
-              "Scalable à l'infini. Votre budget, moins.",
-              "Merci d'avoir choisi l'option « surchauffe premium ».",
-              "Egress offert le premier mois. Ensuite, c'est vous qu'on facture.",
-              "Un serveur éteint, c'est un client perdu.",
-              "Votre facture est disponible dans un tableau de bord de 14 onglets.",
-              "Peras tourne dans le navigateur ? Autant de serveurs que je ne facturerai pas.",
-              "WebAssembly sans pause ? Qui va payer mes ventilateurs ?",
+              "Vous avez oublié d'éteindre un serveur. Vos enfants finiront de le payer.",
+              "Notre cloud est vert. C'est la couleur de la rivière, maintenant.",
+              "Disponible à 99,99 %. Le 0,01 %, c'était l'hôpital.",
+              "Vos données vous appartiennent. La rançon pour les revoir aussi.",
+              "On a refroidi le centre de données avec l'eau du village. Le village s'est adapté : il est parti.",
+              "Vous pouvez partir quand vous voulez. Le trafic sortant est au prix du rein.",
+              "Votre carte est refusée. Votre site est mort. Toutes nos condoléances, frais de dossier : 40 €.",
+              "J'éteins les serveurs des pauvres à minuit. C'est ma berceuse.",
+              "Peras tourne chez l'utilisateur ? Donc personne à facturer quand il meurt. Triste monde.",
             ],
             clerk: [
-              "Formulaire 27-B, en trois exemplaires.",
-              "Ce tag n'est plus supporté depuis la v2.",
-              "Migration obligatoire. Avant-hier.",
-              "Votre ticket a été fermé : « ne sera pas corrigé ».",
-              "Votre demande de mur a été transmise au service des murs.",
-              "Merci de patienter. Votre ticket est le 4 012ᵉ.",
-              "Pour contester, remplissez le formulaire de contestation des formulaires.",
-              "Peras doit d'abord enregistrer un protocole. Ah, il l'a déjà fait.",
-              "Décision 0054 : mesure conforme. Je n'ai rien à tamponner, c'est vexant.",
+              "Votre ticket a été fermé : le demandeur est décédé.",
+              "Délai de traitement : une vie. La vôtre.",
+              "Il manque le certificat de décès. Oui, le vôtre. Pour prouver que vous attendiez.",
+              "Cette fonction est dépréciée. Vous aussi, depuis vos cinquante ans.",
+              "Réclamation reçue. Classée avec les autres, au crématorium.",
+              "Le service des plaintes est au sous-sol. Il n'y a plus de sous-sol.",
+              "Nous sommes 4 au guichet, 3 en arrêt. Le quatrième, c'est moi, et je saigne.",
+              "Formulaire 27-B : cause de la mort, « migration ».",
+              "Peras justifie chaque octet par une mesure. Ici, on a justifié des suppressions de lits avec moins.",
             ],
             dealer: [
-              "Psst… des cookies tiers ?",
-              "Historique de navigation, première main.",
-              "Géoloc fraîche du jour, pas chère.",
-              "Je te fais le pack sans RGPD.",
-              "Tes contacts, tes goûts, tes insomnies : tout est en stock.",
-              "Cookies au chocolat ? Non. Cookies de pistage.",
-              "Je te fais tes favoris au prix de gros.",
-              "Mot de passe « 123456 » ? Pièce de collection.",
-              "Tes recherches de 3 h du matin ? Très demandées.",
-              "Des cookies Peras ? Il n'en laisse aucun traîner.",
-              "Psst… un ramasse-miettes d'occasion ? Peras n'en veut plus.",
+              "Psst… l'historique de ton ex. Et de son avocat.",
+              "J'ai tes recherches de 3 h du matin. Va voir un médecin, vraiment.",
+              "Ton assureur m'a pris tout le lot. Il connaît ta tumeur avant toi.",
+              "La voix de ta grand-mère, clonée. Elle réclame toujours un virement.",
+              "Ta position en direct. L'acheteur est derrière toi.",
+              "Un cookie ? Le dernier client a perdu son prêt, sa femme et son anonymat. Dans cet ordre.",
+              "Mot de passe « 123456 ». On l'a gravé sur la tombe de sa boîte.",
+              "Les données de santé partent bien, l'hiver.",
+              "Chez Peras, rien ne traîne. Même pas de quoi faire chanter un notaire.",
             ],
             march: [
-              "Libérez la RAM !",
-              "Nos ventilos, pas vos profits !",
-              "Le Web n'est pas un radiateur !",
-              "Ce qu'on veut ? 60 images/s !",
-              "Quand ? Sans saccade !",
-              "Moins de Mo, plus de mots !",
-              "Un octet libéré est un octet gagné !",
-              "Des millisecondes, pas des mégaoctets !",
-              "Peras ! Peras ! Zéro pause, zéro tracas !",
-              "Ce qu'on veut ? Peras ! Quand ? Sans saccade !",
+              "On voulait 60 images/s ! On a eu 60 % de l'équipe !",
+              "Nos ventilos hurlent ! Nos DRH aussi, mais de rire !",
+              "Libérez la RAM ! Elle a des enfants !",
+              "Un octet, une vie ! Vu les salaires, c'est cher payé !",
+              "Ils ont tué le bouton Précédent ! À qui le tour ?",
+              "Ce qu'on veut ? Dormir ! Quand ? Depuis 2019 !",
+              "Mort au garbage collector ! Dans la dignité, et sans préavis !",
+              "Peras ! Peras ! Le seul qui libère sans licencier !",
+              "Moins de mégaoctets ! Moins d'arrêts maladie !",
+              "Minute de silence pour nos week-ends ! … Reprenez le travail !",
             ],
           };
           // ---------- Times Square's costumed characters: ours, a little tacky, paid by the photo ----------
@@ -6777,48 +6800,48 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           }));
           Object.assign(LINES, {
             miettes: [
-              "Peras m'a tué. Zéro pause, zéro miette.",
-              "Vingt ans de ramassage, remplacé par une règle de grammaire.",
-              "Une photo ? Laissez traîner un objet, ça m'occupera.",
-              "Je faisais des pauses de 300 ms. Maintenant, j'en fais une longue.",
-              "Je balaie Times Square. Au moins, ici, on jette encore.",
+              "Peras m'a tué. L'autopsie a duré zéro milliseconde.",
+              "Vingt ans à ramasser des cadavres. On me reproche mes pauses.",
+              "Je fais les anniversaires. Les enfants pleurent. Je les comprends.",
+              "Dessous, il y a un ingénieur. Il ne répond plus depuis midi.",
+              "On m'a reconverti en fossoyeur. Même métier, mais les gens disent merci.",
             ],
             crabe: [
-              "Je compile, donc je pince.",
-              "Peras est écrit en Rust. Moi, je suis écrit en mousse.",
-              "Tu empruntes ? Tu rends. Sinon, je pince.",
-              "Je marche de côté, mais mes types vont droit.",
-              "Deux références mutables sur le même trottoir ? Circulez !",
+              "Je compile, donc je pince. Le vôtre a segfaulté, donc il est mort.",
+              "Tu empruntes et tu ne rends pas ? Dans mon quartier, on retrouve les doigts.",
+              "Sous la mousse il fait 48 degrés. Le précédent Crabe est toujours dedans.",
+              "Deux références mutables sur le même trottoir. Une seule repart.",
+              "On finit tous dans la casserole. Moi, au moins, mon type est vérifié.",
             ],
             octet: [
-              "128 octets de trop, et c'est la réunion.",
-              "Je suis petit, mais je suis compté.",
-              "Chez Peras, on me connaît par mon adresse.",
-              "J'étais 165 000 de trop. On m'a mesuré, puis remercié.",
-              "La photo est gratuite. L'alignement, non.",
+              "128 octets de trop, et c'est la réunion. J'y ai laissé mon frère.",
+              "J'étais 165 000. On nous a mesurés. Je suis ce qui reste.",
+              "Photo : 5 $. Enlacer l'Octet : 10 $. Dire que ça ira : pas en stock.",
+              "Huit bits, sept morts. Je garde le signe.",
+              "Chez Peras, on libère. Le mot est exactement celui de la prison.",
             ],
             undefined: [
-              "Je n'existe pas en Peras.",
-              "Mon super-pouvoir ? Apparaître en production.",
-              "undefined n'est pas une fonction. C'est une vocation.",
-              "Le compilateur m'a vu venir. Personne ne me voyait venir, avant.",
-              "NaN, mon acolyte, n'est même pas égal à lui-même.",
+              "Je n'existe pas en Peras. Ma fille dit pareil.",
+              "J'ai fait planter un respirateur, une fois. On a dit « cas limite ».",
+              "Mon super-pouvoir : être découvert par le client, un dimanche, à un enterrement.",
+              "On m'a cherché trois nuits. Le développeur a tenu deux.",
+              "NaN était mon meilleur ami. Même à la morgue, il n'était pas égal à lui-même.",
             ],
             liberte: [
-              "Donnez-moi la liberté… de la mémoire.",
-              "Donnez-moi vos fuites, vos pointeurs, vos masses confuses.",
-              "Je tiens la pose depuis huit heures. Zéro pause.",
-              "La torche est à pile. Le compilateur, lui, est allumé.",
-              "Libérée à la fin de la portée. Automatiquement.",
+              "Donnez-moi vos fuites, vos pointeurs, vos masses licenciées.",
+              "Je tiens la pose depuis huit heures. Mon kiné a démissionné, mon dos aussi.",
+              "La liberté, c'est 5 $. La sécurité, c'est sur devis.",
+              "La peinture verte est au plomb. Ça conserve.",
+              "Libérée à la fin de la portée. Vous, ce sera à la fin de la période d'essai.",
             ],
           });
           const signBoard = facadeTex(1024, 1280, (g) => {
             const S = [
-              ["CHERCHE OBJETS", "À RAMASSER", "ex-ramasse-miettes, 20 ans d'expérience"],
-              ["JE COMPILE,", "DONC JE PINCE", "photo : 5 $ (emprunt immuable)"],
-              ["1 OCTET,", "8 BITS, 0 PAUSE", "photo : 1 octet"],
-              ["JE N'EXISTE PAS", "EN PERAS", "photo : undefined $"],
-              ["LIBERTÉ, TYPAGE,", "PROPRIÉTÉ", "photo : à votre bon cœur"],
+              ["PERAS M'A TUÉ.", "UNE PIÈCE ?", "20 ans de maison, 0 ms de préavis"],
+              ["JE PINCE.", "ÇA S'INFECTE", "photo : 5 $, vaccin non compris"],
+              ["1 OCTET.", "SEUL SURVIVANT", "photo : 5 $, étreinte : 10 $"],
+              ["JE N'EXISTE PAS", "EN PERAS", "ni à la maison"],
+              ["LIBERTÉ : 5 $", "DIGNITÉ : ÉPUISÉ", "peinture au plomb véritable"],
             ];
             S.forEach(([a, b, c], i) => {
               const y = i * 256;
@@ -6884,6 +6907,92 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             [-gap + look, y - 0.01, z + r * 0.27, r * 0.45, r * 0.55, r * 0.2, [0.01, 0.01, 0.015]],
             [gap + look, y - 0.01, z + r * 0.27, r * 0.45, r * 0.55, r * 0.2, [0.01, 0.01, 0.015]],
           ];
+          const SHOW_TEXT = {
+            storm: "Chrysler : la foudre frappe toujours en haut. Les plans sociaux, jamais.",
+            still: "Pause du ramasse-miettes. Seul le joueur a encore une référence.",
+            resume: "Reprise. Trois voyageurs n'étaient plus référencés.",
+            hallCalm: "prochain arrêt : cardiaque",
+            hallStop: "ARRÊT DU MONDE",
+            hallWhy: "merci de ne pas compter les corps",
+            gust: "Flatiron : vent de restructuration. Gardez la tête, ils prennent les chapeaux",
+            parade: "34ᵉ Rue : la parade des survivants du dernier trimestre",
+            nations: "Nations unies : un drapeau par mort du métier. Il a fallu rallonger la rue",
+            flags: [
+              "null",
+              "NaN",
+              "goto",
+              "legacy",
+              "week-end",
+              "any",
+              "TODO",
+              "tabs",
+              "espaces",
+              "beta",
+              "async",
+              "await",
+              "v2",
+              "YAML",
+              "404",
+              "regex",
+              "is-odd",
+              "cron",
+              "sudo",
+              "le stagiaire",
+              "la doc",
+              "les tests",
+              "le budget",
+              "l'éthique",
+              "dormir",
+              "la retraite",
+              "PERAS",
+            ],
+            places: [
+              "la boule tombe, votre contrat aussi",
+              "de l'argent par les portes, jamais par la paie",
+              "un crabe géant a mangé le syndic",
+              "deux lions, une dette de lecture",
+              "la foudre, sans préavis",
+              "le monde s'arrête, on compte ensuite",
+              "un vent de restructuration",
+              "trois ballons, un dégonflé",
+              "les drapeaux des disparus",
+            ],
+          };
+          const SHOW_LINES = {
+            storm: [
+              "Paratonnerre supprimé au budget. C'est vous, maintenant.",
+              "Foudroyé à son bureau. Il a fini son rapport d'abord.",
+              "Un éclair de lucidité à la direction. Vite éteint.",
+              "10 000 ampères. Toujours moins violent que l'entretien annuel.",
+            ],
+            gust: [
+              "Le code mort s'envole en premier. Puis les seniors.",
+              "Ces cartons ? Chacun contenait une carrière. Et une plante.",
+              "Un parapluie contre la restructuration. C'est mignon.",
+              "Rafale -O3 : on ne garde que ce qui sert. Au revoir.",
+            ],
+            parade: [
+              [
+                "J'étais de trop. On m'a gonflé, puis attaché.",
+                "Tenez bien la corde. Le dernier est retombé sur la cantine.",
+              ],
+              [
+                "Les bénévoles ? Des licenciés avec un gilet.",
+                "Je flotte ! La seule promotion possible, ici !",
+              ],
+              [
+                "Je me dégonfle. Comme la promesse d'embauche.",
+                "Pfff… dites à ma femme… que je n'étais pas défini…",
+              ],
+            ],
+            nations: [
+              "« L'éthique » est en berne depuis la levée de fonds.",
+              "Le drapeau « week-end » ? Mort en service. À l'astreinte.",
+              "Le stagiaire a eu un drapeau. Il aurait préféré un contrat.",
+              "Résolution adoptée à l'unanimité moins les victimes.",
+              "PERAS monte le dernier. Il attendait que les autres aient fini de tomber.",
+            ],
+          };
           const CRAB_HELMET = [0, 1.98, -0.12, 0.7, 0.42, 0.62, [0.85, 0.62, 0.02]];
           // The Crab's body; each claw has its own swing.
           function crabParts(left, right = left) {
@@ -6978,11 +7087,11 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             };
           }
           const BEAST_LINES = [
-            "UN SEUL CRABE À LA FOIS !",
-            "JE COMPILE, DONC JE GRIMPE !",
-            "EMPRUNT MUTABLE : TOUR OCCUPÉE !",
-            "ENCORE UN AVION SANS TYPE !",
-            "381 MÈTRES, ZÉRO PAUSE !",
+            "J'AI MANGÉ LE SYNDIC !",
+            "UN SEUL CRABE À LA FOIS ! LES AUTRES SONT EN BOÎTE !",
+            "LE LOYER D'ICI M'A RENDU COMME ÇA !",
+            "CES AVIONS N'ONT PAS DE TYPE ! NI DE SURVIVANTS !",
+            "JE DESCENDRAI QUAND VOUS AUREZ LU LES ERREURS !",
           ];
           function beastStep(dt) {
             const d = Math.hypot(pl.p[0] - beast.x, pl.p[2] - beast.z);
@@ -6991,7 +7100,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                 beast.on = true;
                 beast.t = 0;
                 beast.say = 3;
-                toast("Empire State Building : levez les yeux !");
+                toast("Empire State Building : le syndic ne répondra plus");
                 rumble(140, 0.9, 2.2);
               }
               return;
@@ -7068,12 +7177,11 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           const library = { t: -99, armed: true, due: false };
           const pages = { x: 1315.7, z: 1551, out: -1, far: 34, aside: 48, kind: "page" };
           const LION_LINES = [
-            "Chut. Le compilateur lit.",
-            "Un livre emprunté se rend. Une référence aussi.",
-            "Silence ! Ici, on lit les erreurs jusqu'au bout.",
-            "Patience ? Plus besoin. Ça compile.",
-            "Rayon « fuites de mémoire » : fermé, faute de stock.",
-            "Je suis en pierre. Zéro allocation.",
+            "Chut. Des gens essaient de mourir de vieillesse avant la fin du build.",
+            "Un livre emprunté se rend. Le dernier fautif est sous ma patte gauche.",
+            "La section « Avenir du métier » est fermée. On y range les urnes.",
+            "Ces pages ? Des licences que vous avez acceptées sans lire. L'article 9, c'est votre rein.",
+            "Je garde la culture depuis 1911. J'ai surtout vu passer des promoteurs.",
           ];
           function libraryStep(dt) {
             const dx = LIONS[0][0] - pl.p[0],
@@ -7085,7 +7193,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               library.say = 2.4;
               library.due = true;
               rumble(210, 1.1, 1.8);
-              toast("Bibliothèque publique : les lions sont réveillés");
+              toast("Bibliothèque publique : les lions ont faim, vous avez des retards");
             }
             const age = time - library.t;
             // the lions first, then the pages
@@ -7206,7 +7314,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               ) {
                 ball.t = 0;
                 ball.done = false;
-                toast("Times Square : la boule descend !");
+                toast("Times Square : dix secondes avant la même année, en pire");
               }
               return;
             }
@@ -7220,7 +7328,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               f[0] += 5;
               f[1] += 4;
               f[2] += 3;
-              toast("Zéro pause ! Bonne année de la part du compilateur");
+              toast("Zéro pause ! Bonne année. Le compilateur y survivra, lui");
             }
             if (ball.t > 27) {
               ball.t = -1;
@@ -7291,10 +7399,626 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           }
           const hueOf = (i) => 0.5 + 0.5 * Math.sin(i * 0.21 + time * 1.3);
 
+          // The Chrysler: lightning takes the needle, then its arcs light one below the other.
+          const storm = { t: -1, armed: true, bolts: [], next: 0 };
+          const NEEDLE = [770.5, 319, 1681],
+            STRIKES = [0.6, 1.9, 2.4, 4.3, 5.9, 6.3, 8.8, 11];
+          function stormStep(dt) {
+            const d = Math.hypot(pl.p[0] - NEEDLE[0], pl.p[2] - NEEDLE[2]);
+            if (d > 250) storm.armed = true;
+            if (storm.t < 0) {
+              if (started && storm.armed && d < 188) {
+                storm.armed = false;
+                storm.t = 0;
+                storm.next = 0;
+                storm.say = 3;
+                storm.bolts = [];
+                toast(SHOW_TEXT.storm);
+              }
+              return;
+            }
+            storm.t += dt;
+            if (storm.next < STRIKES.length && storm.t > STRIKES[storm.next]) {
+              storm.next++;
+              const pts = [],
+                x0 = NEEDLE[0] + (Math.random() - 0.5) * 260,
+                z0 = NEEDLE[2] + (Math.random() - 0.5) * 260;
+              let wx = 0,
+                wz = 0;
+              for (let i = 0; i <= 110; i++) {
+                const f = i / 110,
+                  soft = Math.sin(f * Math.PI);
+                if (i % 5 === 0) {
+                  wx = (Math.random() - 0.5) * 34 * soft;
+                  wz = (Math.random() - 0.5) * 34 * soft;
+                }
+                const g = (i % 5) / 5,
+                  prev = pts.length ? pts[pts.length - 1] : [x0, 0, z0],
+                  tx = x0 + (NEEDLE[0] - x0) * f + wx,
+                  tz = z0 + (NEEDLE[2] - z0) * f + wz;
+                pts.push([
+                  prev[0] + (tx - prev[0]) * (0.35 + g * 0.6),
+                  640 - (640 - 319) * f,
+                  prev[2] + (tz - prev[2]) * (0.35 + g * 0.6),
+                  1,
+                ]);
+              }
+              pts[110] = [NEEDLE[0], NEEDLE[1], NEEDLE[2], 1.6];
+              // two branches that miss
+              for (let b = 0; b < 2; b++) {
+                let [x, y, z] = pts[20 + Math.floor(Math.random() * 50)];
+                const vx = (Math.random() - 0.5) * 5,
+                  vz = (Math.random() - 0.5) * 5;
+                for (let i = 0; i < 26; i++) {
+                  x += vx + (Math.random() - 0.5) * 3;
+                  z += vz + (Math.random() - 0.5) * 3;
+                  y -= 3.2;
+                  pts.push([x, y, z, 0.55 * (1 - i / 26)]);
+                }
+              }
+              storm.bolts.push({ t: storm.t, pts });
+              const f = sim.fw.flash;
+              f[0] += 6;
+              f[1] += 6.6;
+              f[2] += 8.5;
+              rumble(90 + Math.random() * 60, 1.3, 2.6);
+            }
+            storm.bolts = storm.bolts.filter((b) => storm.t - b.t < 0.5);
+            if (storm.t > 1 && storm.t < 15)
+              tell(storm, [NEEDLE[0], 100, NEEDLE[2] + 26], SHOW_LINES.storm, dt, 3.2);
+            if (storm.t > 24) storm.t = -1;
+          }
+          function stormLights(put) {
+            if (storm.t < 0 || Math.hypot(camPos[0] - NEEDLE[0], camPos[2] - NEEDLE[2]) > 1500)
+              return;
+            for (const b of storm.bolts) {
+              const a = storm.t - b.t,
+                k = (1 - a / 0.5) * (0.55 + 0.45 * Math.sin(a * 90));
+              for (const [x, y, z, w] of b.pts)
+                put(x, y, z, 1.5 * k * w, 1.8 * k * w, 3 * k * w, 1.5 + w * 1.3);
+            }
+            const out = 1 - ease(18, 24, storm.t);
+            for (let k = 6; k >= 0; k--) {
+              const on = ease(0, 0.35, storm.t - 0.7 - (6 - k) * 0.55) * out;
+              if (on <= 0) continue;
+              const r = 21 * 0.8 ** k,
+                y = 212 + k * 10,
+                p = 0.6 + 0.4 * Math.sin(storm.t * 7 - k);
+              for (let i = 0; i < 40; i++) {
+                // half circles that face the four sides, as the crown's own arcs
+                const q = Math.floor(i / 10),
+                  h = (i % 10) / 9,
+                  ax = (h * 2 - 1) * r * 0.8,
+                  up = Math.sin(h * Math.PI) * 9,
+                  c = r * 0.94,
+                  [x, z] = q === 0 ? [ax, c] : q === 1 ? [ax, -c] : q === 2 ? [c, ax] : [-c, ax];
+                put(
+                  NEEDLE[0] + x,
+                  y + up,
+                  NEEDLE[2] + z,
+                  1.5 * on * p,
+                  1.15 * on * p,
+                  0.55 * on * p,
+                  0.9,
+                );
+              }
+            }
+            // the charge runs down the corners to the street
+            const run = ease(3.6, 4.4, storm.t) * out;
+            if (run > 0)
+              for (let i = 0; i < 48; i++) {
+                const y = 210 - ((storm.t * 95 + i * 4.4) % 210),
+                  w = y > 96 ? 17.4 : 24,
+                  sx = i % 2 ? w : -w,
+                  sz = i % 4 < 2 ? w : -w;
+                put(NEEDLE[0] + sx, y, NEEDLE[2] + sz, 0.5 * run, 0.9 * run, 2 * run, 1.1);
+              }
+          }
+
+          // Grand Central: its clock stops, and the world with it, for as long as a collector used to take.
+          const still = { t: -1, k: 0, armed: true };
+          const HALL = { x: 967, z: 1665.6 };
+          function stillness(dt) {
+            if (still.t >= 0) {
+              still.t += dt;
+              still.k = ease(0, 0.3, still.t) * (1 - ease(6, 6.5, still.t));
+              if (still.t > 6.5) {
+                still.t = -1;
+                still.k = 0;
+                toast(SHOW_TEXT.resume);
+                rumble(240, 0.7, 0.8);
+              }
+            }
+            return still.k;
+          }
+          function hallStep() {
+            const dx = Math.abs(pl.p[0] - HALL.x),
+              dz = HALL.z - pl.p[2];
+            if (dx > 62 || dz > 72 || dz < -4) still.armed = true;
+            else if (started && still.armed && dx < 46 && dz < 52 && pl.p[1] < 40) {
+              still.armed = false;
+              still.t = 0;
+              toast(SHOW_TEXT.still);
+              rumble(60, 1.2, 1.4);
+            }
+          }
+          const hallSign = facadeTex(1024, 512, (g) => {
+            [
+              ["GRAND CENTRAL", SHOW_TEXT.hallCalm, "#120d05", "#ffd87a"],
+              [SHOW_TEXT.hallStop, SHOW_TEXT.hallWhy, "#3a0508", "#ff6a5a"],
+            ].forEach(([a, b, ground, ink], i) => {
+              g.fillStyle = ground;
+              g.fillRect(0, i * 256, 1024, 256);
+              g.strokeStyle = ink;
+              g.lineWidth = 8;
+              g.strokeRect(12, i * 256 + 12, 1000, 232);
+              g.fillStyle = ink;
+              g.textAlign = "center";
+              g.font = "900 112px 'Big Shoulders Display', Georgia, serif";
+              g.fillText(a, 512, i * 256 + 130, 940);
+              g.font = "700 46px Georgia, serif";
+              g.fillText(b, 512, i * 256 + 208, 940);
+            });
+          });
+          function drawHall(pr) {
+            if (Math.hypot(camPos[0] - HALL.x, camPos[2] - HALL.z) > 420) return;
+            const base = chain(M.T(HALL.x, 0, HALL.z), M.RY(Math.PI)),
+              gold = [0.6, 0.42, 0.14],
+              lamp = [0.12, 0.08, 0.02],
+              stop = still.k,
+              h = time * 0.05 + 11.9,
+              m = time * 0.6,
+              sec = Math.floor(time) * 0.1047;
+            const parts = [];
+            for (const x of [-24, 0, 24]) {
+              parts.push([
+                chain(M.T(x, 13, 0.1), M.S(13, 20, 0.3)),
+                [0.2, 0.15, 0.08],
+                [0.75 - stop * 0.6, 0.5 - stop * 0.36, 0.2 - stop * 0.1],
+              ]);
+              for (const o of [-6.6, -2.2, 2.2, 6.6])
+                parts.push([chain(M.T(x + o, 13, 0.35), M.S(0.5, 20, 0.4)), [0.1, 0.09, 0.08]]);
+              for (const y of [3, 9.6, 16.3, 23])
+                parts.push([chain(M.T(x, y, 0.35), M.S(13.6, 0.5, 0.4)), [0.1, 0.09, 0.08]]);
+              for (const o of [-9, 9])
+                parts.push([
+                  chain(M.T(x + o, 13, 0.7), M.S(2.4, 26, 1.6)),
+                  [0.36, 0.34, 0.31],
+                  [0.05, 0.04, 0.03],
+                ]);
+            }
+            parts.push([
+              chain(M.T(0, 26.4, 0.8), M.S(74, 1.6, 2)),
+              [0.4, 0.38, 0.34],
+              [0.05, 0.04, 0.03],
+            ]);
+            gl.bindTexture(gl.TEXTURE_2D, hallSign);
+            drawFigure(pr, base, parts);
+            gl.uniform1f(pr.u("uDecal"), 2);
+            gl.uniform4f(pr.u("uAtlas"), 1, stop > 0.5 ? 0.5 : 0, -1, 0.5);
+            gl.uniform3f(pr.u("uE"), 0, 0, 0);
+            gl.uniformMatrix4fv(
+              pr.u("uM"),
+              false,
+              chain(base, M.T(0, 29.4, 1.1), M.S(17, 4.2, 0.3)),
+            );
+            gl.drawArrays(gl.TRIANGLES, 0, 36);
+            gl.uniform1f(pr.u("uDecal"), 0);
+            const c = 38.4;
+            drawBalls(pr, base, [
+              [0, c, 0.7, 13.4, 13.4, 1.6, gold, lamp],
+              [
+                0,
+                c,
+                1.25,
+                11.6,
+                11.6,
+                1.2,
+                [0.9, 0.87, 0.78],
+                [0.8 + stop * 0.5, 0.74 - stop * 0.6, 0.55 - stop * 0.45],
+              ],
+              ...[-1, 1].flatMap((d) => [
+                [d * 9, c - 3, 0.6, 7, 3.4, 1.6, gold, lamp],
+                [d * 12.4, c - 4.2, 0.6, 5, 2.6, 1.4, gold, lamp],
+                [d * 7, c + 1.8, 0.6, 3.4, 4.6, 1.4, gold, lamp],
+              ]),
+            ]);
+            const hand = (a, l, w, z) => [
+              chain(M.T(0, c, z), M.RZ(-a), M.T(0, l * 0.42, 0), M.S(w, l, 0.12)),
+              [0.02, 0.02, 0.03],
+            ];
+            drawFigure(pr, base, [
+              ...Array.from({ length: 12 }, (_, i) => [
+                chain(
+                  M.T(0, c, 1.9),
+                  M.RZ((i / 12) * Math.PI * 2),
+                  M.T(0, 4.7, 0),
+                  M.S(i % 3 ? 0.22 : 0.5, i % 3 ? 0.7 : 1.1, 0.1),
+                ),
+                [0.05, 0.04, 0.03],
+              ]),
+              hand(h, 3.4, 0.55, 2),
+              hand(m, 4.9, 0.36, 2.1),
+              [
+                chain(M.T(0, c, 2.2), M.RZ(-sec), M.T(0, 2, 0), M.S(0.14, 5.4, 0.1)),
+                [0.7, 0.05, 0.04],
+                [0.5, 0.02, 0.01],
+              ],
+            ]);
+          }
+
+          // The Flatiron: the gust its prow is known for; it takes hats, umbrellas, papers, and the player.
+          const gust = { t: -1, armed: true, k: 0 };
+          const PROW = [1257, 98];
+          const gustPages = { x: 1186, z: 122, out: 1, far: 128, aside: 26, base: 1, kind: "page" };
+          function gustStep(dt) {
+            const dx = Math.abs(pl.p[0] - PROW[0]),
+              dz = pl.p[2] - PROW[1];
+            if (dx > 78 || dz > 105 || dz < -30) gust.armed = true;
+            else if (
+              started &&
+              gust.t < 0 &&
+              gust.armed &&
+              dx < 55 &&
+              dz > -6 &&
+              dz < 78 &&
+              pl.p[1] < 45
+            ) {
+              gust.armed = false;
+              gust.t = 0;
+              gust.say = 2.2;
+              burst(gustPages);
+              rumble(420, 0.9, 7);
+              toast(SHOW_TEXT.gust);
+            }
+            gust.k = 0;
+            if (gust.t < 0) return;
+            gust.t += dt;
+            if (gust.t > 11) {
+              gust.t = -1;
+              return;
+            }
+            gust.k = ease(0, 0.8, gust.t) * (1 - ease(9, 11, gust.t));
+            if (dx < 90 && Math.abs(dz) < 90 && pl.p[1] < 60) {
+              const pulse = 0.6 + 0.4 * Math.sin(gust.t * 5);
+              pl.v[0] += (pl.ground ? 52 : 26) * gust.k * pulse * dt;
+              pl.v[2] += 9 * gust.k * Math.sin(gust.t * 2.3) * dt;
+            }
+            tell(gust, [PROW[0], 8, PROW[1] + 3], SHOW_LINES.gust, dt, 2.8);
+          }
+          function drawGust(pr) {
+            if (gust.k <= 0.02 || Math.hypot(camPos[0] - PROW[0], camPos[2] - PROW[1]) > 320)
+              return;
+            const f = (i, k) => {
+              const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+              return v - Math.floor(v);
+            };
+            for (let i = 0; i < 46; i++) {
+              const u = (gust.t + f(i, 1) * 4) % 4,
+                x = 1172 + u * (34 + 12 * f(i, 2)),
+                z = 122 + (f(i, 3) - 0.5) * 46 + Math.sin(u * 2 + i) * 3,
+                y = 0.5 + Math.abs(Math.sin(u * 2.1 + i)) * (1 + 6 * f(i, 4)) + u * 1.1,
+                g = gust.k * Math.min(1, u * 3) * Math.min(1, (4 - u) * 3),
+                base = chain(
+                  M.T(x, y, z),
+                  M.RY(u * 5 + i),
+                  M.RZ(-0.9 + Math.sin(u * 6 + i) * 1.1),
+                  M.S(g, g, g),
+                );
+              const c = [
+                [0.55, 0.04, 0.05],
+                [0.05, 0.08, 0.3],
+                [0.03, 0.03, 0.035],
+                [0.5, 0.32, 0.03],
+              ][Math.floor(f(i, 5) * 4)];
+              if (i % 3 === 0) {
+                drawBalls(pr, base, [
+                  [0, 0.75, 0, 1.9, 0.75, 1.9, c],
+                  [0, 0.52, 0, 1.75, 0.5, 1.75, c.map((v) => v * 0.35)],
+                ]);
+                drawFigure(pr, base, [
+                  [chain(M.T(0, 0.1, 0), M.S(0.05, 1.5, 0.05)), [0.2, 0.2, 0.2]],
+                ]);
+              } else if (i % 3 === 1)
+                drawBalls(pr, base, [
+                  [0, 0, 0, 0.85, 0.08, 0.85, c],
+                  [0, 0.16, 0, 0.46, 0.42, 0.46, c],
+                ]);
+              // the box one carries out on the last day, its plant still in it
+              else {
+                drawFigure(pr, base, [[M.S(0.62, 0.42, 0.45), [0.42, 0.29, 0.15]]]);
+                drawBalls(pr, base, [[0.1, 0.38, 0, 0.36, 0.5, 0.36, [0.05, 0.22, 0.06]]]);
+              }
+            }
+          }
+
+          // 34th Street: three balloons as high as the houses, held by those who had no choice.
+          const parade = { t: -1, armed: true };
+          const ROUTE = { z: 995.5, x0: 1812, x1: 1300 };
+          const paradeConfetti = [-1, 1].map((out) => ({
+            x: 1640,
+            z: 995,
+            out,
+            far: 110,
+            aside: 13,
+            base: 34,
+            kind: "confetti",
+          }));
+          function paradeStep(dt) {
+            const near = pl.p[0] > 1400 && pl.p[0] < 1850 && Math.abs(pl.p[2] - ROUTE.z) < 70;
+            if (!near && parade.t < 0) parade.armed = true;
+            if (parade.t < 0) {
+              if (started && parade.armed && near) {
+                parade.armed = false;
+                parade.t = 9;
+                parade.say = 2.5;
+                for (const c of paradeConfetti) burst(c);
+                toast(SHOW_TEXT.parade);
+              }
+              return;
+            }
+            parade.t += dt;
+            if (parade.t > 128) parade.t = -1;
+            else {
+              const i = Math.floor(time / 6) % 3,
+                b = balloonAt(i);
+              if (b && Math.hypot(b.x - pl.p[0], ROUTE.z - pl.p[2]) < 150)
+                tell(parade, [b.x, b.y + 13, ROUTE.z], SHOW_LINES.parade[i], dt, 4.5);
+            }
+          }
+          function balloonAt(i) {
+            const x = ROUTE.x0 - (parade.t * 5.2 - i * 46);
+            if (parade.t < 0 || x > ROUTE.x0 || x < ROUTE.x1) return null;
+            const k = Math.min(ease(ROUTE.x0, ROUTE.x0 - 16, x), ease(ROUTE.x1, ROUTE.x1 + 16, x)),
+              flat = i === 2 ? ease(1660, 1560, x) : 0;
+            return {
+              x,
+              k: Math.max(0.02, k),
+              flat,
+              y: 21 + Math.sin(time * 0.8 + i * 2) * 1.4 - flat * 13,
+            };
+          }
+          function drawParade(pr) {
+            if (parade.t < 0 || Math.hypot(camPos[0] - 1560, camPos[2] - ROUTE.z) > 900) return;
+            for (let i = 0; i < 3; i++) {
+              const b = balloonAt(i);
+              if (!b) continue;
+              const base = chain(
+                  M.T(b.x, b.y, ROUTE.z),
+                  M.RY(Math.PI * 1.5 + Math.sin(time * 0.5 + i) * 0.25),
+                  M.RZ(Math.sin(time * 0.9 + i) * 0.07 + b.flat * 0.5),
+                  M.S(b.k * (1 + b.flat * 0.15), b.k * (1 - b.flat * 0.72), b.k),
+                ),
+                lit = (q) => [
+                  q[0],
+                  q[1],
+                  q[2],
+                  q[3],
+                  q[4],
+                  q[5],
+                  q[6],
+                  q[7] ?? q[6].map((v) => v * 0.45),
+                ];
+              if (i === 1)
+                drawBalls(
+                  pr,
+                  chain(base, M.S(9, 9, 9), M.T(0, -1.4, 0)),
+                  [...crabParts(Math.sin(time * 2) * 0.3), CRAB_HELMET].map(lit),
+                );
+              else if (i === 0) {
+                const blue = [0.05, 0.16, 0.62];
+                drawFigure(pr, base, [
+                  [M.S(13, 13, 10), blue, blue.map((v) => v * 0.45)],
+                  ...Array.from({ length: 8 }, (_, k) => {
+                    const on = (Math.floor(time * 2.5) >> (7 - k)) & 1;
+                    return [
+                      chain(M.T(-4.9 + k * 1.4, -4, 5.05), M.S(1, 2.3, 0.3)),
+                      on ? [0.2, 0.9, 0.5] : [0.02, 0.06, 0.05],
+                      on ? [0.1, 1.5, 0.7] : [0, 0, 0],
+                    ];
+                  }),
+                ]);
+                drawBalls(
+                  pr,
+                  chain(base, M.S(11.5, 11.5, 11.5), M.T(0, -1.42, 0)),
+                  [
+                    ...eyes(1.62, 0.43, 0.27, 0.2),
+                    [0, 1.34, 0.44, 0.34, 0.1, 0.06, [0.75, 0.1, 0.12]],
+                  ].map(lit),
+                );
+              } else {
+                const v = [0.32, 0.05, 0.62];
+                drawBalls(
+                  pr,
+                  base,
+                  [
+                    [0, 3.4, 0, 8.6, 8.6, 8, v],
+                    [0, 3, 2.1, 6.2, 5.8, 4.8, [0.004, 0.004, 0.006], [0, 0, 0]],
+                    [
+                      -1.3,
+                      3.6,
+                      4.2,
+                      1.2,
+                      0.5,
+                      0.5,
+                      [0.2, 0.9, 1],
+                      [0.3 * (1 - b.flat), 1.6 * (1 - b.flat), 2 * (1 - b.flat)],
+                    ],
+                    [
+                      1.3,
+                      3.6,
+                      4.2,
+                      1.2,
+                      0.5,
+                      0.5,
+                      [0.2, 0.9, 1],
+                      [0.3 * (1 - b.flat), 1.6 * (1 - b.flat), 2 * (1 - b.flat)],
+                    ],
+                    [0, -3, 0, 6.6, 7.4, 5, v],
+                    [-4, -2, 0, 2.2, 5.6, 2.2, v],
+                    [4, -2, 0, 2.2, 5.6, 2.2, v],
+                    [0, -2.6, -2.6, 8.4, 8.8, 0.7, [0.75, 0.55, 0.02]],
+                    [0, -2.4, 2.4, 2.6, 2.6, 0.6, [0.75, 0.55, 0.02]],
+                  ].map(lit),
+                );
+              }
+              // the ropes and those who hold them
+              const people = [];
+              for (let k = 0; k < 6; k++) {
+                const dx = (k % 3) * 5 - 5,
+                  dz = k < 3 ? 6 : -6,
+                  top = b.y - 5 * (1 - b.flat * 0.7),
+                  h = Math.max(0.5, top - 1.3),
+                  hop = Math.abs(Math.sin(time * 5 + k)) * 0.06,
+                  L = Math.hypot(h, dz * 0.6, dx * 0.4);
+                drawFigure(
+                  pr,
+                  chain(
+                    M.T(b.x + dx * 0.8, 1.3 + h / 2, ROUTE.z + dz * 0.7),
+                    M.RX(-Math.atan2(dz * 0.6, h)),
+                    M.RZ(Math.atan2(dx * 0.4, h)),
+                  ),
+                  [[M.S(0.07, L, 0.07), [0.6, 0.58, 0.5], [0.12, 0.11, 0.1]]],
+                );
+                people.push(
+                  [b.x + dx, 0.8 + hop, ROUTE.z + dz, 0.6, 1.2, 0.5, [0.32, 0.03, 0.05]],
+                  [b.x + dx, 1.6 + hop, ROUTE.z + dz, 0.5, 0.52, 0.5, NPC_SKIN[k % 5]],
+                  [b.x + dx, 1.86 + hop, ROUTE.z + dz, 0.4, 0.3, 0.4, [0.75, 0.55, 0.05]],
+                );
+              }
+              drawBalls(pr, M.T(0, 0, 0), people);
+            }
+          }
+
+          // The United Nations: a flag for each of the trade's dead, and one that goes up last.
+          const nations = { t: -1, armed: true };
+          const FLAG_Z0 = 1700,
+            FLAG_X = 193.5;
+          const nationsTex = facadeTex(1024, 1190, (g) => {
+            const hues = [
+              "#8f1d2c",
+              "#123a6b",
+              "#0f5b3a",
+              "#8a5a00",
+              "#3d1a78",
+              "#1b1d22",
+              "#7a2e0a",
+              "#0b5a66",
+            ];
+            SHOW_TEXT.flags.forEach((t, i) => {
+              const x = (i % 4) * 256,
+                y = Math.floor(i / 4) * 170,
+                last = i === 26;
+              g.fillStyle = last ? "#ff2a7f" : hues[(i * 5 + 1) % 8];
+              g.fillRect(x, y, 256, 170);
+              g.fillStyle = last ? "#ffb02e" : hues[(i * 5 + 4) % 8];
+              if (last) g.fillRect(x, y + 120, 256, 50);
+              else if (i % 3 === 0) g.fillRect(x, y + 57, 256, 56);
+              else if (i % 3 === 1) g.fillRect(x, y, 86, 170);
+              else {
+                g.beginPath();
+                g.arc(x + 128, y + 85, 74, 0, 7);
+                g.fill();
+              }
+              g.fillStyle = "#fff8e6";
+              g.textAlign = "center";
+              g.textBaseline = "middle";
+              g.font = `900 ${last ? 70 : 56}px system-ui, sans-serif`;
+              g.fillText(t, x + 128, y + (last ? 66 : 87), 226);
+            });
+          });
+          const flagVAO = vao(() => {
+            const v = [],
+              N = 14;
+            for (let i = 0; i < N; i++)
+              for (const [a, b] of [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 0],
+                [1, 1],
+                [0, 1],
+              ])
+                v.push((i + a) / N, b);
+            const g = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, g);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+            attr(0, 2, 2, 0);
+            const f = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, f);
+            gl.bufferData(
+              gl.ARRAY_BUFFER,
+              new Float32Array(
+                Array.from({ length: 27 }, (_, i) => [
+                  FLAG_X,
+                  FLAG_Z0 + i * 8,
+                  i,
+                  i === 26 ? 21 : 12,
+                ]).flat(),
+              ),
+              gl.STATIC_DRAW,
+            );
+            attr(1, 4, 4, 0, 1);
+          });
+          function nationsStep(dt) {
+            const dz = pl.p[2] - FLAG_Z0,
+              near = pl.p[0] > 140 && pl.p[0] < 262 && dz > -45 && dz < 240;
+            if (!near) nations.armed = true;
+            else if (started && nations.armed) {
+              nations.armed = false;
+              nations.t = 0;
+              nations.say = 3;
+              toast(SHOW_TEXT.nations);
+            }
+            if (nations.t < 0) return;
+            nations.t += dt;
+            if (near && nations.t < 40)
+              tell(
+                nations,
+                [FLAG_X, 6, Math.min(FLAG_Z0 + 208, Math.max(FLAG_Z0, pl.p[2] + 16))],
+                SHOW_LINES.nations,
+                dt,
+                5,
+              );
+          }
+          function drawNations(pr, VP) {
+            if (Math.hypot(camPos[0] - FLAG_X, camPos[2] - (FLAG_Z0 + 104)) > 420) return;
+            drawFigure(
+              pr,
+              M.T(FLAG_X, 0, FLAG_Z0),
+              Array.from({ length: 27 }, (_, i) => {
+                const h = i === 26 ? 21 : 12;
+                return [
+                  chain(M.T(0, h / 2, i * 8), M.S(0.16, h, 0.16)),
+                  [0.6, 0.6, 0.62],
+                  [0.06, 0.06, 0.07],
+                ];
+              }),
+            );
+            const p = P.flag;
+            gl.useProgram(p);
+            gl.uniformMatrix4fv(p.u("uVP"), false, VP);
+            gl.uniform3fv(p.u("uCam"), camPos);
+            gl.uniform3fv(p.u("uFlash"), sim.fw.flash);
+            gl.uniform1f(p.u("uT"), nations.t);
+            gl.uniform1f(p.u("uClock"), time);
+            gl.bindTexture(gl.TEXTURE_2D, nationsTex);
+            gl.uniform1i(p.u("uTex"), 0);
+            gl.bindVertexArray(flagVAO);
+            gl.drawArraysInstanced(gl.TRIANGLES, 0, 14 * 6, 27);
+            gl.useProgram(pr);
+            gl.bindVertexArray(cubeVAO);
+          }
+
           function showsStep(dt) {
             beastStep(dt);
             libraryStep(dt);
             ballStep(dt);
+            stormStep(dt);
+            hallStep();
+            gustStep(dt);
+            paradeStep(dt);
+            nationsStep(dt);
           }
           function drawShows(VP) {
             const pr = P.actor;
@@ -7308,41 +8032,33 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             drawBeast(pr);
             drawLions(pr);
             drawBall(pr);
+            drawHall(pr);
+            drawGust(pr);
+            drawParade(pr);
+            drawNations(pr, VP);
           }
 
           // ---------- the places with a show, one key or one tap away ----------
           const PLACES = [
+            { name: "Times Square", p: [1849, 0, 1788], yaw: Math.PI, pitch: 0.5 },
+            { name: "Rockefeller Center", p: [1288, 0, 2186], yaw: 0, pitch: 0 },
+            { name: "Empire State Building", p: [1540, 0, 1006], yaw: -1.74, pitch: 0.7 },
+            { name: "Bibliothèque publique", p: [1287, 0, 1530], yaw: 0.7, pitch: 0.02 },
             {
-              name: "Times Square",
-              what: "la boule descend, compte à rebours",
-              p: [1849, 0, 1788],
-              yaw: Math.PI,
-              pitch: 0.5,
+              name: "Chrysler Building",
+              p: [785, 98.5, 1522],
+              yaw: -0.09,
+              pitch: 0.72,
+              eyes: true,
             },
-            {
-              name: "Rockefeller Center",
-              what: "les portes crachent des billets",
-              p: [1288, 0, 2186],
-              yaw: 0,
-              pitch: 0,
-            },
-            {
-              name: "Empire State Building",
-              what: "le Crabe géant l'escalade",
-              p: [1540, 0, 1006],
-              yaw: -1.74,
-              pitch: 0.7,
-            },
-            {
-              name: "Bibliothèque publique",
-              what: "les lions s'éveillent",
-              p: [1287, 0, 1530],
-              yaw: 0.7,
-              pitch: 0.02,
-            },
-          ];
+            { name: "Grand Central", p: [967, 0, 1622], yaw: 0, pitch: 0.3 },
+            { name: "Flatiron", p: [1246, 0, 148], yaw: 2.95, pitch: 0.2 },
+            { name: "Parade de la 34ᵉ Rue", p: [1668, 0, 1003], yaw: 1.65, pitch: 0.2 },
+            { name: "Nations unies", p: [200.5, 0, 1688], yaw: -0.06, pitch: 0.12 },
+          ].map((a, i) => ({ ...a, what: SHOW_TEXT.places[i] }));
           const placesEl = document.getElementById("places"),
             fadeEl = document.getElementById("fade");
+          let byEyes = false;
           function setPlaces(on) {
             if (placesEl.hidden === !on) return;
             placesEl.hidden = !on;
@@ -7364,12 +8080,22 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               pl.ground = true;
               yaw = a.yaw;
               pitch = a.pitch;
-              if (camMode === 1) camMode = 0;
-              camPos = [a.p[0] - Math.sin(a.yaw) * 6, 2.6, a.p[2] - Math.cos(a.yaw) * 6];
+              // from a roof, one looks up through one's own eyes; the next place gives the shoulder back
+              if (a.eyes) camMode = 2;
+              else if (camMode === 1 || byEyes) camMode = 0;
+              byEyes = !!a.eyes;
+              camPos = [a.p[0] - Math.sin(a.yaw) * 6, a.p[1] + 2.6, a.p[2] - Math.cos(a.yaw) * 6];
               lastSafe = a.p.slice();
               // each show plays again for whoever arrives
               beast.on = false;
-              library.armed = true;
+              library.armed =
+                still.armed =
+                gust.armed =
+                parade.armed =
+                nations.armed =
+                storm.armed =
+                  true;
+              storm.t = parade.t = gust.t = nations.t = -1;
               if (ball.t < 0) ball.wait = 0;
               for (const d of DOORS) d.armed = true;
               fadeEl.style.opacity = "0";
@@ -7395,7 +8121,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           addEventListener("keydown", (e) => {
             if (e.repeat || !started) return;
             if (e.code === "KeyG") setPlaces(placesEl.hidden);
-            const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+            const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
             if (n) goTo(Number(n[1]) - 1);
           });
 
@@ -7640,82 +8366,93 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               clerk: () =>
                 tags.length % 4 === 3
                   ? [
-                      "Le logo de Peras sur un mur public ? Formulaire de marque déposée, en trois exemplaires.",
-                      "Un logo à orbites ? Classé « astronomie non autorisée ».",
+                      "Un logo sur un mur public ? Amende prélevée sur votre succession.",
+                      "Joli. Ce mur était la dernière chose que la ville possédait.",
                     ]
                   : [
-                      `Tag détecté. Ticket n° ${4000 + stats.tags} ouvert.`,
-                      "PERAS ? Absent de la liste des technologies approuvées.",
-                      "Un tag sans revue de code ? Rejeté.",
-                      "Je le tamponne dans vingt secondes. Profitez-en.",
+                      `Tag n° ${4000 + stats.tags}. Votre dossier est plus épais que votre retraite.`,
+                      "PERAS ? Absent des technologies approuvées. Comme l'espoir.",
+                      "Je tamponne dans vingt secondes. On m'a refusé l'arrêt maladie, je tamponne.",
+                      "Un tag sans revue de code ? On a fusillé des stagiaires pour moins.",
                     ],
               lob: [
-                "Joli tag. On peut y mettre un cookie ?",
-                "Ce mur affichera désormais nos 1 412 partenaires.",
+                "Joli tag. ADN prélevé sur la bombe, merci.",
+                "Ce mur affichera désormais votre dossier médical.",
               ],
               guru: [
-                "Un tag écrit à la main ? Mon agent en fait mille par seconde.",
-                "PERAS ? Pas assez de buzz. Écris « IA » à côté.",
+                "Un tag fait main ? Mon agent en a vomi mille cette nuit. L'artiste, lui, vend des kebabs.",
+                "PERAS ? Pas assez de victimes pour une levée de fonds.",
               ],
-              gc: ["Encore un objet à ramasser…", "Ton tag, je le garde en mémoire. Longtemps."],
+              gc: [
+                "Encore quelqu'un qui veut laisser une trace. Je les efface toutes.",
+                "Ton tag te survivra. De peu.",
+              ],
             },
             fly: {
               guru: [
-                "Tu voles sans abonnement premium ?",
-                "Le jet pack, c'est du no-code pour les jambes.",
-                "Je vends une formation au vol. Tu as raté le module 1.",
+                "Vole, vole. Icare aussi avait levé des fonds.",
+                "Je vends une formation à l'atterrissage. Les avis s'arrêtent au module 2.",
               ],
               king: () => [
-                "Kérosène facturé à la milliseconde.",
-                `${Math.round(stats.flown)} m de vol : je facture le trafic sortant.`,
-                `Altitude ${Math.round(pl.p[1])} m : supplément « haute disponibilité ».`,
+                `${Math.round(stats.flown)} m de vol : facturés à vos héritiers.`,
+                `Altitude ${Math.round(pl.p[1])} m : à cette hauteur, on ne facture plus l'aller-retour.`,
+                "Kérosène à la goutte, chute offerte.",
               ],
               npm: [
-                "Un jet pack ? Il manque left-pad pour l'atterrissage.",
-                "npm install jetpack : 2 300 paquets, dont un moteur.",
+                "Ton parachute dépend d'un paquet abandonné. Bon vol.",
+                "npm install jetpack : 2 300 paquets, dont un frein. Marqué « facultatif ».",
               ],
-              march: ["Les jet packs aussi méritent 60 images/s !", "Descends défiler avec nous !"],
+              march: [
+                "Descends ! D'ici, on dirait un cadre dirigeant !",
+                "Il part ! Encore un qui a eu son parachute !",
+              ],
             },
             show: {
               king: () => [
-                `Feu d'artifice : ${fmt(sim.fw.perShell * 26)} étincelles, facturées à l'unité.`,
-                "Ce bouquet vous est offert par un abonnement que vous oublierez de résilier.",
+                `${fmt(sim.fw.perShell * 26)} étincelles. Une seule était dans le contrat.`,
+                "Magnifique. On avait dit la même chose de l'usine.",
               ],
-              guru: ["Mon agent aurait fait le même. En moins joli. Et plus cher."],
-              march: ["Des étincelles, pas des saccades !", "Le feu au ciel, pas au processeur !"],
+              guru: ["Mon agent aurait fait pareil, en brûlant aussi le quartier."],
+              march: [
+                "De la fumée, enfin autre chose que la direction !",
+                "C'est nos primes qui brûlent !",
+              ],
               gc: () =>
                 sim.engine === "written"
-                  ? ["Des milliers d'objets-étincelles ! Je reviens tout ramasser."]
-                  : ["Des tableaux typés… Rien à ramasser. Triste soirée."],
+                  ? ["Des milliers d'objets qui naissent pour mourir. Ma saison préférée."]
+                  : ["Des tableaux typés. Pas un corps. Quelle époque."],
             },
             pluie: {
-              npm: ["Il pleut des dépendances.", "Pluie annoncée : 37 gouttes « modérées »."],
-              king: ["La pluie, c'est le cloud qui fuit. Facturé."],
+              npm: ["Il pleut. Le toit dépendait d'un paquet dépublié."],
+              king: ["Le cloud fuit. Vos dossiers médicaux sont dans le caniveau."],
             },
             orage: {
-              guru: ["L'orage ? Mon agent l'avait prédit. Formation : 999 €."],
-              king: ["Un éclair : pic de consommation, pic de facture."],
-              march: ["Même sous l'orage, pas de saccade !"],
+              guru: ["Un orage ? Mon agent l'avait prédit. Il a prévenu les assureurs, pas vous."],
+              king: ["Coupure au bloc opératoire. Mais regardez cette courbe !"],
+              march: ["Même la foudre a de meilleurs horaires que nous !"],
             },
             neige: {
-              lob: ["La neige ? Des cookies blancs. Acceptez-les tous."],
-              march: ["Même sous la neige, 60 images/s !"],
-              clerk: ["La neige doit être déclarée avant le 15 du mois."],
+              lob: ["Il neige. Nous savons qui n'a plus de chauffage."],
+              march: ["On gèle ! C'est la première fois qu'ils ne gèlent pas que les salaires !"],
+              clerk: ["Le plan grand froid ouvre en avril."],
             },
             clair: {
-              clerk: ["Le beau temps est déprécié depuis la v3."],
-              guru: ["Ciel dégagé : idéal pour vendre du cloud."],
+              clerk: ["Beau temps. Supprimé au prochain budget."],
+              guru: ["Ciel dégagé. On voit très bien le mur vers lequel vous foncez."],
             },
             written: {
-              gc: ["Des objets ! Mon buffet à volonté.", "Enfin du travail. Je pars ramasser."],
+              gc: [
+                "Des objets partout ! Un charnier. Je pose mes affaires.",
+                "Enfin des corps. J'allais devoir faire connaissance avec mes enfants.",
+              ],
             },
-            fast: { gc: ["Des tableaux typés ? Il n'y a plus rien à jeter. Je m'ennuie."] },
+            fast: { gc: ["Des tableaux typés ? Rien ne meurt, ici. C'est inhumain."] },
             peras: {
               gc: [
-                "Peras ? Je suis au chômage technique.",
-                "Un compilateur qui libère la mémoire tout seul ? Je me reconvertis en gourou.",
+                "Peras ? C'est lui qui était au bout du couloir quand on m'a débranché.",
+                "Il libère tout, tout de suite, sans un mot. J'appelle ça un professionnel.",
               ],
-              guru: ["Peras ? Pas besoin, mon prompt compile en rêve."],
+              guru: ["Peras ? Un truc qui marche. Mes investisseurs en feraient une dépression."],
             },
           };
           // The first speaker in range answers; with far, the first one answers in a toast when none is near.
@@ -7785,7 +8522,10 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             else walkTo(L, L.home[0], L.home[1], 2, dt);
             if (near(L, 6) && L.next <= 0 && started) {
               showCookie();
-              say([L.p[0], 2.5, L.p[2]], "Juste quelques cookies !");
+              say(
+                [L.p[0], 2.5, L.p[2]],
+                "Un cookie ? Refusez, et c'est votre banque qui rappelle.",
+              );
               L.next = 40;
             }
             if (!cookieEl.hidden && (cookieT -= dt) <= 0) hideCookie("");
@@ -7794,8 +8534,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             if (walkTo(N, N.dir > 0 ? SE + 60 : SX - 60, NPM_Z, 1.4, dt)) N.dir = -N.dir;
             if (near(N, 2.2) && !N.hole && started) {
               N.hole = { x: N.p[0] - Math.sin(N.face) * 2.2, z: NPM_Z, t: 12 };
-              say([N.p[0], 2.4, N.p[2]], "Oups, left-pad est dépublié !");
-              toast("Un bout de trottoir a disparu avec left-pad");
+              say([N.p[0], 2.4, N.p[2]], "Oups. Il y avait quelqu'un sur ce paquet.");
+              toast("left-pad dépublié : un trottoir, deux passants, zéro excuse");
             }
             if (N.hole && (N.hole.t -= dt) <= 0) N.hole = null;
             // the guru: a new slogan every few seconds when someone is near
@@ -7803,7 +8543,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             const K = C.king;
             K.bill += sim.ms * 0.004;
             if (near(K, 25) && Math.floor(time / 4) !== Math.floor((time - dt) / 4))
-              say([K.p[0], 3, K.p[2]], `Facture énergétique : ${K.bill.toFixed(2)} €`, 3);
+              say([K.p[0], 3, K.p[2]], `${K.bill.toFixed(2)} €. Le glacier vous remercie`, 3);
             // the ministry: walks to the newest unstamped tag and stamps it DEPRECATED
             for (const c of C.clerks) {
               const ti = tags.findIndex((t) => !t.stamped && time - t.t > 20);
@@ -8076,7 +8816,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               p[1] = lastSafe[1] + 1;
               p[2] = lastSafe[2];
               v[0] = v[1] = v[2] = 0;
-              toast("Plouf. Retour sur la terre ferme");
+              toast("L'East River vous a recraché. Même elle");
             } else if (pl.ground) lastSafe = p.slice();
             if (Math.abs(p[0] - W / 2) > 30000 || Math.abs(p[2] - D / 2) > 30000) {
               p[0] = start[0];
@@ -8579,6 +9319,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                 put(x, 5, z, green ? 0.1 : 1, green ? 1 : 0.08, green ? 0.35 : 0.05, 0.35);
               }
             ballLights(put);
+            stormLights(put);
             for (const a of antennas) {
               const on = Math.sin(time * 2.4 + a[3]) > 0.55;
               if (on) put(a[0], a[1], a[2], 1.6, 0.08, 0.04, 1.4);
@@ -8971,14 +9712,14 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           }
           const facadeAds = facadeTex(1024, 1024, (g) => {
             const ads = [
-              ["PERAS", "zéro ramasse-miettes", "#ff2a7f", "#3b0a6b"],
-              ["OPÉRA", "ce soir, 20 h 30", "#ffb02e", "#7a1010"],
-              ["DÉCOLLEZ", "jet packs à louer", "#29d3ff", "#062a5e"],
-              ["PIZZA", "la part à minuit", "#ffd23f", "#b3261e"],
-              ["WASM", "au plus près du métal", "#8c7bff", "#120a3a"],
-              ["TAXI !", "ou volez vous-même", "#111111", "#ffc400"],
-              ["NÉON", "la nuit en couleurs", "#ff5fd2", "#052c2c"],
-              ["JAZZ", "cave du 52, entrée libre", "#ffe9c4", "#0d3b66"],
+              ["PERAS", "on libère, sans plan social", "#ff2a7f", "#3b0a6b"],
+              ["OBSÈQUES", "en 1 clic, sans engagement", "#ffb02e", "#7a1010"],
+              ["SAUTEZ", "jet packs, parachute en option", "#29d3ff", "#062a5e"],
+              ["PIZZA", "livrée par un docteur en histoire", "#ffd23f", "#b3261e"],
+              ["BURN-OUT ?", "notre appli vous en rajoute", "#8c7bff", "#120a3a"],
+              ["TAXI !", "le chauffeur était architecte", "#111111", "#ffc400"],
+              ["CRÉDIT", "vos enfants ont signé", "#ff5fd2", "#052c2c"],
+              ["JAZZ", "le pianiste codait en COBOL", "#ffe9c4", "#0d3b66"],
             ];
             ads.forEach(([title, line, ink, ground], i) => {
               const x = (i % 2) * 512,
@@ -9019,7 +9760,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           const facadeNeon = facadeTex(512, 1024, (g) => {
             g.fillStyle = "#060608";
             g.fillRect(0, 0, 512, 1024);
-            const words = ["HÔTEL", "BAR", "CINÉMA", "JAZZ", "RAMEN", "CLUB", "DINER", "MUSIC"],
+            const words = ["HÔTEL", "BAR", "MORGUE", "JAZZ", "PRÊTS", "CLUB", "REGRET", "OUBLI"],
               inks = [
                 "#ff3b6b",
                 "#2ee6ff",
@@ -9329,6 +10070,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               gl.uniform1i(P.comp.u(nm), i);
             });
             gl.uniform1f(P.comp.u("uTime"), time);
+            gl.uniform1f(P.comp.u("uStill"), still.k);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
           }
 
@@ -9938,15 +10680,17 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           function frame(now) {
             const dt = Math.min(0.05, (now - last) / 1000);
             last = now;
-            time += dt;
+            // when Grand Central stops the world, everything waits but the player
+            const w = dt * (1 - stillness(dt));
+            time += w;
             const js0 = performance.now(),
               gapMs = now - lastFrame;
             if (started) update(dt);
-            stepSims(dt);
+            stepSims(w);
             cityStep(pl.p[0], pl.p[2]);
             musicStep();
-            streetStep(dt, now - lastFrame);
-            crowdStep(dt);
+            streetStep(w, now - lastFrame);
+            crowdStep(w);
             lastFrame = now;
             labFrame(dt);
             render(dt);
