@@ -14,53 +14,39 @@ use wasmparser::{ExternalKind, Operator, Parser, Payload, TypeRef};
 pub type PruneError = String;
 
 /// What pruning learns from a first reading of the module.
-pub(crate) struct Shape {
+struct Shape {
     /// Functions imported, which come before the module's own.
     imported: u32,
-    /// The field name of each function imported (decision 0081, f4).
-    pub(crate) imports: Vec<String>,
-    /// For each of the module's own functions, whether it grows the memory or
-    /// calls what it cannot see (decision 0081, f4).
-    pub(crate) grows: Vec<bool>,
     /// For each of the module's own functions, the functions it calls or
     /// takes a reference to.
-    pub(crate) callees: Vec<Vec<u32>>,
+    callees: Vec<Vec<u32>>,
     /// Functions that must stay whatever is asked: the start function, and
     /// those an element segment or a global refers to.
     pinned: Vec<u32>,
     /// Every export: its name, kind and index.
-    pub(crate) exports: Vec<(String, ExternalKind, u32)>,
+    exports: Vec<(String, ExternalKind, u32)>,
 }
 
 /// The functions an instruction sequence calls or refers to.
-/// Whether it grows the memory or calls what it cannot see.
 fn referred(
     reader: &mut wasmparser::OperatorsReader<'_>,
     out: &mut Vec<u32>,
-) -> Result<bool, PruneError> {
-    let mut grows = false;
+) -> Result<(), PruneError> {
     while !reader.eof() {
         match reader.read().map_err(|e| e.to_string())? {
             Operator::Call { function_index }
             | Operator::ReturnCall { function_index }
             | Operator::RefFunc { function_index } => out.push(function_index),
-            Operator::MemoryGrow { .. }
-            | Operator::CallIndirect { .. }
-            | Operator::ReturnCallIndirect { .. }
-            | Operator::CallRef { .. }
-            | Operator::ReturnCallRef { .. } => grows = true,
             _ => {}
         }
     }
-    Ok(grows)
+    Ok(())
 }
 
 /// Reads what pruning needs to know.
-pub(crate) fn shape(wasm: &[u8]) -> Result<Shape, PruneError> {
+fn shape(wasm: &[u8]) -> Result<Shape, PruneError> {
     let mut shape = Shape {
         imported: 0,
-        imports: Vec::new(),
-        grows: Vec::new(),
         callees: Vec::new(),
         pinned: Vec::new(),
         exports: Vec::new(),
@@ -69,10 +55,8 @@ pub(crate) fn shape(wasm: &[u8]) -> Result<Shape, PruneError> {
         match payload.map_err(|e| e.to_string())? {
             Payload::ImportSection(section) => {
                 for import in section.into_imports() {
-                    let import = import.map_err(|e| e.to_string())?;
-                    if matches!(import.ty, TypeRef::Func(_)) {
+                    if matches!(import.map_err(|e| e.to_string())?.ty, TypeRef::Func(_)) {
                         shape.imported += 1;
-                        shape.imports.push(import.name.to_owned());
                     }
                 }
             }
@@ -107,12 +91,11 @@ pub(crate) fn shape(wasm: &[u8]) -> Result<Shape, PruneError> {
             }
             Payload::CodeSectionEntry(body) => {
                 let mut callees = Vec::new();
-                let grows = referred(
+                referred(
                     &mut body.get_operators_reader().map_err(|e| e.to_string())?,
                     &mut callees,
                 )?;
                 shape.callees.push(callees);
-                shape.grows.push(grows);
             }
             _ => {}
         }

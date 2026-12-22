@@ -5,9 +5,7 @@ use perasc_diag::i18n::Localizer;
 use perasc_diag::messages::Language;
 use perasc_driver::{DirectOptions, ToolError, build_direct};
 
-/// The codes of a source's refusal, or none when it builds: built whole, so
-/// that prototype f4 (`PERAS_PROTO_FRAME=f4`), which proves the rule on the
-/// WebAssembly, is judged by the same cases as f2.
+/// The codes of a source's refusal, or none when it builds, built whole.
 fn codes(source: &str) -> Vec<String> {
     let localizer = Localizer::new(Language::English);
     match build_direct(source, "m.wasm", DirectOptions::default(), &localizer) {
@@ -162,4 +160,28 @@ fn an_unknown_or_misplaced_attribute_is_refused() {
     let misplaced =
         "@frame\nstruct S {\n  v: i32;\n}\n\nexport fn f(): i32 {\n  return S(1).v;\n}\n";
     assert_eq!(codes(misplaced), ["E0104"]);
+}
+
+/// F367: a managed module's memory is the garbage collector's, where
+/// `@frame` proves nothing; it is refused there, never ignored.
+#[test]
+fn a_frame_in_a_managed_module_is_refused() {
+    let source = "@frame\nexport fn draw(xs: Array<f64>): f64 {\n  const a: Array<f64> = [1.0, 2.0];\n  return a[0] + xs[0];\n}\n";
+    let localizer = Localizer::new(Language::English);
+    let found = match perasc_driver::build_managed(
+        std::path::Path::new("m.apeiron"),
+        source,
+        false,
+        false,
+        &localizer,
+    ) {
+        Ok(_) => Vec::new(),
+        Err(ToolError::Diagnostics(checked)) => checked
+            .diagnostics
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect(),
+        Err(other) => vec![format!("{other:?}")],
+    };
+    assert_eq!(found, ["E0243"]);
 }

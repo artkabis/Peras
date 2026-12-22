@@ -1492,6 +1492,13 @@ impl<'a> Checker<'a> {
     /// `inout`, which says the function changes it for its caller; one it
     /// copies, a number, a string or an option, cannot be.
     fn managed_conventions(&mut self, decl: &FnDecl, id: FnId) {
+        // Decision 0081: `@frame` is proved on an owned module's memory;
+        // a managed module's belongs to the garbage collector (finding F367).
+        for attribute in &decl.attributes {
+            if self.name(attribute.symbol) == "frame" {
+                self.report(errors::owned_only(attribute.span, "frame"));
+            }
+        }
         let types = self
             .fns
             .get(id.0)

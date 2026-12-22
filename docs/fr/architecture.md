@@ -184,7 +184,7 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 **Valeur ajoutée.** La preuve, avant déploiement, qu’une partie du code n’alloue pas.
 
-**Statut.** <span class="status planned">prévu</span>, par la règle `@frame` de la spec : une fonction `@frame` ne peut ni allouer, ni appeler une fonction qui alloue, ce que le compilateur prouve, ou il refuse le build.
+**Statut.** <span class="status compiled">fait</span> pour la règle `@frame` de la spec ([décision 0081](decisions/0081-the-frame-rule.md), [guide](guide/frame.md)) : une fonction `@frame` ne peut ni allouer, ni appeler une fonction qui alloue, ce que le compilateur prouve sur l’IR, ou il refuse le build (E0252) ; les mutations partagées non atomiques, plus bas, étaient déjà impossibles.
 
 **Note d’ingénierie.**
 
@@ -213,7 +213,7 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 | Compactage              | Déplacement des éléments derrière leur en-tête   | Mémoire reprise à chaud            | Pas de saturation sur la durée | **à décider**                                              |
 | Transfert entre fils    | `sink` : déplacement sans copie                  | O(1) au lieu de O(n)               | Traitement en arrière-plan     | **à décider**                                              |
 | Alignement WebGPU       | Tampons alignés sur 256 octets                   | Une copie, sans conversion         | 3D et IA locales               | <span class="status planned">prévu</span>                  |
-| `@frame`                | Preuve d’absence d’allocation                    | Pas de croissance mémoire au rendu | Images régulières              | <span class="status planned">prévu</span>                  |
+| `@frame`                | Preuve d’absence d’allocation                    | Pas de croissance mémoire au rendu | Images régulières              | <span class="status compiled">fait</span>                  |
 | Profilage énergétique   | RAPL sur banc natif                              | Mesure reproductible               | Rapports GreenTech             | **à décider**                                              |
 
 Ce que coûtent ces choix, et dans quel ordre ils arrivent : la [feuille de route](reference/roadmap.md). Chaque choix **à décider** passera par une décision écrite, avec mesures, comme [0001](decisions/0001-webassembly-backend.md).

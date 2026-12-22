@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0081-the-frame-rule.md](../../fr/decisions/0081-the-frame-rule.md)._
 
-_Status: protocol registered on 2026-12-22, before any prototype or measure, as the rule of the project asks; the compiler's budget estimated the same day by a skeleton of f2, built and set aside (+9,248 bytes). It answers idea I057 and phase 6's `@frame` rule, ordered by the owner on 2026-12-22 ("Enchaîne pour finaliser la phase 6 dans l'ordre", I062). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: **f2 landed on 2026-12-22**, by the owner's word ("Atterrir f2"), after meeting K1, K2, K3 and K5, and K4 for its frames; K4's memory not met as registered, its one growth made by the page's own arrays, in a0 as with the option; f4 built, over its budget, and removed. Protocol registered on 2026-12-22, before any prototype or measure, as the rule of the project asks; the compiler's budget estimated the same day by a skeleton of f2, built and set aside (+9,248 bytes). It answers idea I057 and phase 6's `@frame` rule, ordered by the owner on 2026-12-22 ("Enchaîne pour finaliser la phase 6 dans l'ordre", I062). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -82,3 +82,9 @@ A skeleton of f2 was built on 2026-12-22 at `eea618c` and set aside: the pass ov
 - **K4, a flat memory**: the frames' median 1.033 of a0's, within 1.02 widened by the A/A's 0.088: met. The memory **is not flat as K4 was written**, in the option's runs as in a0's: one growth of 39 pages, which the page makes, not the kernels. K4 as registered asked of the page what `@frame` cannot promise, a JavaScript that allocates nothing; what the rule promises, kernels that never grow the memory while a frame is drawn, holds. Said as it is: K4 not met as registered, its cause shown outside the option.
 - **K5, ease**: f2 names the function and, through a call, the callee that allocates; f4 names the function alone. f2 ranks first.
 - **Choice**: f2, the only option within its budget, and first on K5. It does not meet K4 as registered; whether it lands is the owner's word.
+
+### Landing (2026-12-22)
+
+- **f2 lands** by the owner's word ("Atterrir f2"), asked with K4 said as it is. **f4 is removed** from the compiler the same day, its walk of the pruner's reading and its switch in the driver with it; its code is kept at `b4ab82a`, its figures above.
+- **Found while landing** (finding F367): a managed module accepted `@frame` and proved nothing, the proof running in the owned lowering only. `@frame` there is now refused with E0243, the fix to write the function in a `.peras` module; the test failed before.
+- **Updated**: a guide page, [Frames that do not allocate](../guide/frame.md), its blocks compiled by the docs test; the status, phase 6's `@frame` struck through in the roadmap, the architecture page, `agents/today.md`, the READMEs, the changelog; idea I057 done; F366 fixed. The compiler, 5,368,184 bytes, about 12,800 over `eea618c`: the feature's price, accepted with it, kept as the open finding F368.

@@ -28,6 +28,7 @@ export const sections: Section[] = [
       "guide/modules",
       "guide/memory",
       "guide/vectors",
+      "guide/frame",
       "guide/diagnostics",
       "guide/tests",
       "guide/formatting",

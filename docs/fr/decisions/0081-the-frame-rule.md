@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0081-the-frame-rule.md](../../en/decisions/0081-the-frame-rule.md)._
 
-_Statut : protocole enregistré le 2026-12-22, avant tout prototype ou mesure, comme la règle du projet le demande ; le budget du compilateur estimé le même jour par une ébauche de f2, construite et mise de côté (+9 248 octets). Elle répond à l’idée I057 et à la règle `@frame` de la phase 6, commandées par le propriétaire le 2026-12-22 (« Enchaîne pour finaliser la phase 6 dans l’ordre », I062). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : **f2 atterrie le 2026-12-22**, sur la parole du propriétaire (« Atterrir f2 »), après avoir tenu K1, K2, K3 et K5, et K4 pour ses images ; la mémoire de K4 non tenue telle qu’enregistrée, sa seule croissance faite par les tableaux de la page, dans a0 comme avec l’option ; f4 construit, au-delà de son budget, et retiré. Protocole enregistré le 2026-12-22, avant tout prototype ou mesure, comme la règle du projet le demande ; le budget du compilateur estimé le même jour par une ébauche de f2, construite et mise de côté (+9 248 octets). Elle répond à l’idée I057 et à la règle `@frame` de la phase 6, commandées par le propriétaire le 2026-12-22 (« Enchaîne pour finaliser la phase 6 dans l’ordre », I062). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -82,3 +82,9 @@ Une ébauche de f2 a été construite le 2026-12-22 à `eea618c` et mise de côt
 - **K4, une mémoire plate** : la médiane des images 1,033 de celle d’a0, sous 1,02 élargi de l’écart de l’A/A, 0,088 : tenu. La mémoire **n’est pas plate au sens où K4 était écrit**, dans les passages de l’option comme dans ceux d’a0 : une croissance de 39 pages, que fait la page, pas les noyaux. K4 tel qu’enregistré demandait à la page ce que `@frame` ne peut promettre, un JavaScript qui n’alloue rien ; ce que la règle promet, des noyaux qui n’agrandissent jamais la mémoire pendant qu’une image se dessine, tient. Dit tel quel : K4 non tenu tel qu’enregistré, sa cause montrée hors de l’option.
 - **K5, la facilité** : f2 nomme la fonction et, à travers un appel, la fonction appelée qui alloue ; f4 ne nomme que la fonction. f2 se classe premier.
 - **Choix** : f2, la seule option dans son budget, et première sur K5. Il ne tient pas K4 tel qu’enregistré ; son atterrissage est la parole du propriétaire.
+
+### Atterrissage (2026-12-22)
+
+- **f2 atterrit** sur la parole du propriétaire (« Atterrir f2 »), à qui K4 a été dit tel quel. **f4 est retiré** du compilateur le même jour, avec sa marche sur la lecture de l’élagueur et son interrupteur dans le driver ; son code est gardé à `b4ab82a`, ses chiffres ci-dessus.
+- **Trouvé en atterrissant** (constat F367) : un module géré acceptait `@frame` et ne prouvait rien, la preuve ne tournant que dans la lowering des modules possédés. `@frame` y est désormais refusé par E0243, la correction d’écrire la fonction dans un module `.peras` ; le test échouait avant.
+- **Mis à jour** : une page de guide, [Des images qui n’allouent pas](../guide/frame.md), ses blocs compilés par le test de la doc ; le statut, le `@frame` de la phase 6 barré dans la feuille de route, la page d’architecture, `agents/today.md`, les README, le changelog ; l’idée I057 faite ; F366 corrigé. Le compilateur, 5 368 184 octets, environ 12 800 au-dessus d’`eea618c` : le prix de la fonctionnalité, accepté avec elle, gardé comme constat ouvert F368.
