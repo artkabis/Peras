@@ -735,6 +735,7 @@ check-owned-only = { $what ->
     [inout-assign] remplacer un paramètre `inout`
     [sink] `sink`
     [parallel] `parallel for`
+    [frame-array] une fonction `@frame` qui prend un tableau, appelée depuis un module géré,
     [frame] `@frame`
    *[other] ceci
 } appartient aux modules owned (`.peras`)
@@ -742,6 +743,7 @@ check-owned-only-label = seulement dans un module `.peras`
 check-owned-only-why = Les valeurs d’un module managed appartiennent au ramasse-miettes de JavaScript : rien n’est déplacé, rien n’est prêté. Un tableau, une table, un ensemble ou une structure est partagé avec l’appelant : un `inout` peut donc être changé, et l’appelant le voit ; un nombre, un booléen, une chaîne ou une option est copié, et un `inout` ne pourrait pas atteindre son appelant, pas plus qu’un paramètre remplacé par une autre valeur. Donner une valeur avec `sink`, et les boucles qui partagent le travail entre fils sur une mémoire commune, sont propres aux modules owned, compilés en WebAssembly, tout comme `@frame`, la preuve qu’une fonction n’agrandit pas une mémoire que le ramasse-miettes ne tient pas.
 check-owned-only-fix = { $what ->
     [parallel] écrivez la boucle dans un module `.peras` et importez sa fonction
+    [frame-array] gardez le tableau dans le module `.peras`, dans une variable de module, et passez-lui des nombres
     [frame] écrivez la fonction dans un module `.peras`, où `@frame` est prouvé, et importez-la
     [inout-assign] changez ses éléments ou ses champs, ou rendez la nouvelle valeur
    *[other] retirez la convention : rendez la nouvelle valeur au lieu de changer l’argument
@@ -894,7 +896,8 @@ gen-frame-allocates-fix = faites ce dont l’image a besoin avant elle, une fois
 gen-unsupported = la génération de code ne prend pas encore en charge { $feature ->
     [struct] les structures
     [global] les constantes et variables de module
-    [global-heap] les variables de module qui tiennent une chaîne, un tableau, une table ou un ensemble
+    [global-heap] les variables de module qui tiennent une chaîne, une table, un ensemble, ou un tableau de ceux-ci
+    [global-replace] un nouveau tableau donné à une variable de module, qui garde le sien : changez ses éléments, ajoutez-les par `push` et retirez-les par `pop`
     [global-init] cette valeur initiale d’une variable de module
     [global-inout] une variable de module passée en `inout`
     [inout] les paramètres `inout`

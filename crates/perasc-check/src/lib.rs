@@ -392,6 +392,9 @@ pub struct ImportedFn {
     pub params: Vec<(Ty, Convention)>,
     /// Its result.
     pub ret: Ty,
+    /// Marked `@frame` (decision 0081), so that a managed module, whose
+    /// arrays it would refuse, does not import it with one (decision 0082).
+    pub frame: bool,
 }
 
 /// `E0250`, for the driver, which follows the imports: `span` the import
@@ -431,6 +434,24 @@ pub fn module_exports(source: &str) -> Option<(Vec<ImportedFn>, ExportedTypes)> 
         .diagnostics
         .is_empty()
         .then_some((analysis.exports, analysis.exported_types))
+}
+
+/// The functions of a module marked `@frame` (decision 0081), by name.
+fn frame_names(ast: &Ast) -> Vec<&str> {
+    ast.items
+        .iter()
+        .filter_map(|item| match &item.kind {
+            ItemKind::Fn(decl)
+                if decl
+                    .attributes
+                    .iter()
+                    .any(|a| ast.name(a.symbol) == "frame") =>
+            {
+                Some(ast.name(decl.name.symbol))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// The structures and enumerations of a module, as another imports them:
@@ -660,6 +681,7 @@ pub fn analyze_with_requests(
     let requests = checker.requests_of(&instances);
     let fn_generics = checker.fns.iter().map(|f| f.generics.len()).collect();
     let bindings = bound(&checker.scopes.bindings);
+    let frames = frame_names(ast);
     let exports = checker
         .exported
         .iter()
@@ -674,6 +696,7 @@ pub fn analyze_with_requests(
                 .zip(f.conventions.iter().copied())
                 .collect(),
             ret: f.ret.clone(),
+            frame: frames.contains(&f.name.as_str()),
         })
         .collect();
     let exported_types = exported_types(&checker, ast);
@@ -2146,6 +2169,12 @@ impl<'a> Checker<'a> {
                 }
                 continue;
             };
+            // F369: a managed module's array would be refused by a `@frame`
+            // function at every call; the owned module keeps it instead.
+            if self.managed && f.frame && f.params.iter().any(|(t, _)| matches!(t, Ty::Array(_))) {
+                self.report(errors::owned_only(name.span, "frame-array"));
+                continue;
+            }
             let id = FnId(self.fns.len());
             if self.imports_managed(index) {
                 self.javascript_fns.push(id);

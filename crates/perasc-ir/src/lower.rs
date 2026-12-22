@@ -113,6 +113,10 @@ struct Names {
 
 /// A method's type's name and its own, by which another unit reaches it
 /// (decision 0059); `None` for a function that is no method.
+/// The start function of a module whose variables hold arrays (decision
+/// 0082, skeleton c2).
+pub const START: &str = "__peras_start";
+
 fn method_key(unit: &Unit<'_>, decl: &FnDecl) -> Option<(String, String)> {
     let owner = decl.impl_of.as_ref()?;
     Some((
@@ -195,6 +199,9 @@ pub fn lower_units(
         root: true,
         globals: HashMap::new(),
         module_globals: Vec::new(),
+        heap_globals: Vec::new(),
+        start: FnState::new(),
+        start_body: Vec::new(),
         fns: HashMap::new(),
         by_index: HashMap::new(),
         constants: HashMap::new(),
@@ -235,7 +242,8 @@ pub fn lower_units(
     }
     // The jobs of `parallel for` loops come after every other function.
     lowering.job_base = u32::try_from(compiled.len()).unwrap_or(u32::MAX);
-    let functions = lowering.bodies(units, &tables, &compiled, &mut errors);
+    let mut functions = lowering.bodies(units, &tables, &compiled, &mut errors);
+    functions.extend(lowering.start_function());
     // Decision 0081: a `@frame` function that allocates, itself or through
     // what it calls, is refused at its name.
     let allocating = crate::frame::allocating(&functions);
@@ -509,6 +517,12 @@ impl<'a> Lowering<'a> {
                 return;
             }
         };
+        if let CheckTy::Array(inner) = &ty
+            && let Some(elems) = self.held_elems(inner, leaves.len())
+        {
+            self.held_array(local, init, &elems);
+            return;
+        }
         if leaves
             .iter()
             .any(|(_, t)| !(t.is_int() || t.is_float() || *t == Ty::Bool))
@@ -569,6 +583,83 @@ impl<'a> Lowering<'a> {
         self.globals.insert(local.name.symbol, ids);
     }
 
+    /// Decision 0082: the kinds of the buffers of an array of `inner`, one a
+    /// field, when each is a number: `None` for an array of strings, of
+    /// arrays or of maps, which a module variable does not hold.
+    fn held_elems(&self, inner: &CheckTy, buffers: usize) -> Option<Vec<crate::Elem>> {
+        let elems: Vec<crate::Elem> = match ints::array_elem(inner) {
+            Some(e) => vec![e],
+            None => self
+                .leaves(inner)
+                .ok()?
+                .iter()
+                .map(|(_, t)| crate::Elem::of(*t))
+                .collect::<Option<_>>()?,
+        };
+        (elems.len() == buffers && elems.iter().all(|e| *e != crate::Elem::Handle)).then_some(elems)
+    }
+
+    /// Decision 0082: a module variable holding an array, its buffers made
+    /// by the start function from its initial value, and kept.
+    fn held_array(
+        &mut self,
+        local: &perasc_syntax::ast::Local,
+        init: ExprId,
+        elems: &[crate::Elem],
+    ) {
+        let name = self.ast.name(local.name.symbol).to_owned();
+        let mut state = std::mem::replace(&mut self.start, FnState::new());
+        let values = self.value(&mut state, init);
+        let mut ids = Vec::with_capacity(elems.len());
+        for (k, elem) in elems.iter().enumerate() {
+            let id = GlobalId(u32::try_from(self.module_globals.len()).unwrap_or(u32::MAX));
+            self.module_globals.push(crate::Global {
+                name: if elems.len() == 1 {
+                    name.clone()
+                } else {
+                    format!("{name}_{k}")
+                },
+                ty: Ty::Borrowed,
+                init: Const::Int(0),
+            });
+            self.heap_globals.push((id, *elem));
+            ids.push(id);
+        }
+        self.start_body.append(&mut state.pre);
+        for (id, value) in ids.iter().zip(values) {
+            self.start_body.push(Stmt::SetGlobal(*id, value));
+        }
+        self.start = state;
+        self.globals.insert(local.name.symbol, ids);
+    }
+
+    /// Decision 0082, c2: the function that makes the arrays the module's
+    /// variables hold, once, when the module is instantiated (WebAssembly's
+    /// start function); none when they hold none.
+    fn start_function(&mut self) -> Option<Function> {
+        (!self.heap_globals.is_empty()).then(|| Function {
+            name: START.to_owned(),
+            // Run by WebAssembly once, never by JavaScript.
+            exported: false,
+            job: false,
+            param_count: 0,
+            locals: std::mem::take(&mut self.start.locals),
+            ret: Ty::Void,
+            more: Vec::new(),
+            shape: None,
+            body: std::mem::take(&mut self.start_body),
+        })
+    }
+
+    /// The kind of the elements of module variable `id`'s buffer, when it
+    /// holds an array (decision 0082).
+    fn held(&self, id: GlobalId) -> Option<crate::Elem> {
+        self.heap_globals
+            .iter()
+            .find(|(g, _)| *g == id)
+            .map(|(_, e)| *e)
+    }
+
     /// A read of module variable `id`.
     fn global_expr(&self, id: GlobalId) -> Expr {
         let ty = usize::try_from(id.0)
@@ -609,6 +700,12 @@ impl<'a> Lowering<'a> {
         (value, kind): (ExprId, Option<IntTy>),
         out: &mut Vec<Stmt>,
     ) {
+        // Decision 0082: the array a module variable holds is never replaced;
+        // emptied and filled, it keeps its buffer.
+        if globals.iter().any(|g| self.held(*g).is_some()) {
+            self.unsupported(self.ast.expr(value).span, "global-replace");
+            return;
+        }
         let values = self.value(state, value);
         state.flush(out);
         if let (Some(op), [global], [value]) = (assign_op(op), globals, values.as_slice()) {
@@ -674,6 +771,12 @@ struct Lowering<'a> {
     globals: HashMap<Symbol, Vec<GlobalId>>,
     /// Every module variable of the build, by its [`GlobalId`].
     module_globals: Vec<crate::Global>,
+    /// Decision 0082: the module variables holding an array, one buffer a
+    /// field, by the kind of their elements; the start function that makes
+    /// them, before any call.
+    heap_globals: Vec<(GlobalId, crate::Elem)>,
+    start: FnState,
+    start_body: Vec<Stmt>,
     ast: &'a Ast,
     analysis: &'a Analysis,
     /// The name of the function being lowered, which its jobs carry.
@@ -803,6 +906,8 @@ struct FnState {
 }
 
 impl FnState {
+    // One copy of the constructor, not one by caller (decision 0082's budget).
+    #[inline(never)]
     fn new() -> Self {
         Self {
             locals: Vec::new(),
@@ -1756,6 +1861,16 @@ impl Lowering<'_> {
     pub(super) fn place(&mut self, state: &FnState, target: ExprId) -> Option<Vec<LocalId>> {
         let expr = self.ast.expr(target);
         match &expr.kind {
+            // An array a module variable holds, passed `inout`, is lent its
+            // buffer: no number to write back (decision 0082).
+            AstExpr::Name(symbol)
+                if state.lookup(*symbol).is_none()
+                    && self.globals.get(symbol).is_some_and(|ids| {
+                        !ids.is_empty() && ids.iter().all(|g| self.held(*g).is_some())
+                    }) =>
+            {
+                Some(Vec::new())
+            }
             // A module variable is assigned by `global_place`; passed `inout`,
             // it is not compiled yet (decision 0023).
             AstExpr::Name(symbol)

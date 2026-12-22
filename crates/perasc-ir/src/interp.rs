@@ -113,13 +113,29 @@ fn execute(module: &Module, id: FnId, args: &[Value]) -> Result<(Value, HeapRepo
             .collect(),
         counts: std::collections::BTreeMap::new(),
     };
+    // Decision 0082: the arrays of the module's variables, made first, as
+    // WebAssembly's start function makes them, and kept: never reported.
+    if let Some(start) = module.functions.iter().position(|f| f.name == crate::START)
+        && start != id.0 as usize
+    {
+        machine.call(FnId(u32::try_from(start).unwrap_or(0)), &[])?;
+    }
     let value = machine.call(id, args)?;
+    // A module variable that holds a block holds an array (decision 0082).
+    let kept: Vec<u32> = machine
+        .globals
+        .iter()
+        .filter_map(|v| match v {
+            Value::Handle(h) => Some(*h),
+            _ => None,
+        })
+        .collect();
     let report = HeapReport {
         allocated: machine.allocated,
         live: machine
             .heap
             .into_keys()
-            .filter(|k| k & STATIC == 0)
+            .filter(|k| k & STATIC == 0 && !kept.contains(k))
             .collect(),
     };
     Ok((value, report))

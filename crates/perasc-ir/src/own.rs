@@ -100,8 +100,12 @@ impl<'a> Checker<'a> {
             }
             Stmt::SetGlobal(global, value) => {
                 expr(value, &mut state)?;
-                // A module variable holds numbers only (decision 0023).
-                if matches!(value.ty, Ty::Owned | Ty::Borrowed) {
+                // A module variable holds numbers (decision 0023), or the
+                // buffer of an array, moved there by the start function
+                // (decision 0082).
+                if matches!(value.ty, Ty::Owned | Ty::Borrowed)
+                    && self.function.name != crate::START
+                {
                     return Err(format!("module variable #{} is given a block", global.0));
                 }
             }

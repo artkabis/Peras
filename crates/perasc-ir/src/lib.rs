@@ -26,7 +26,7 @@ mod putback;
 pub mod text;
 mod verify;
 
-pub use lower::{Unit, lower, lower_units, lower_with};
+pub use lower::{START, Unit, lower, lower_units, lower_with};
 pub use opt::optimize;
 pub use verify::verify;
 

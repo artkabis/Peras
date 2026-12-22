@@ -392,6 +392,28 @@ fn globals_section(module: &Module) -> GlobalSection {
     section
 }
 
+/// The exports, then the start function, which makes the arrays of the
+/// module's variables when it is instantiated (decision 0082), after the
+/// `offset` imports.
+fn exports_and_start(
+    wasm: &mut wasm_encoder::Module,
+    exports: &ExportSection,
+    module: &Module,
+    offset: u32,
+) {
+    wasm.section(exports);
+    let start = module
+        .functions
+        .iter()
+        .position(|f| f.name == perasc_ir::START)
+        .and_then(|i| u32::try_from(i).ok());
+    if let Some(i) = start {
+        wasm.section(&wasm_encoder::StartSection {
+            function_index: i + offset,
+        });
+    }
+}
+
 /// [`compile_for`], with threads when `threads`: the memory imported with
 /// its maximum, so that the loader can share it between threads; each job
 /// exported as `__job0`, `__job1`…, and each call to one made to the
@@ -486,7 +508,7 @@ pub fn compile_with(module: &Module, simd: bool, threads: bool) -> Compiled {
     if !module.globals.is_empty() {
         wasm.section(&globals_section(module));
     }
-    wasm.section(&exports);
+    exports_and_start(&mut wasm, &exports, module, offset);
     if let Some((_, elements)) = &table_sections {
         wasm.section(elements);
     }

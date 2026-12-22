@@ -133,6 +133,8 @@ impl<'a> Verifier<'a> {
             Some((ExprKind::Env(EnvOp::LoadHandle(slot), args), Ty::Borrowed)) => {
                 self.env_expr(EnvOp::LoadHandle(*slot), args, Ty::Borrowed);
             }
+            // A module variable's array, lent (decision 0082, skeleton c2).
+            Some((ExprKind::Global(_), Ty::Borrowed)) => {}
             // A literal only read, lent from its static header.
             Some((ExprKind::Buf(op @ BufOp::Static(..), args), Ty::Borrowed)) => {
                 self.buf_expr(*op, args, Ty::Borrowed);
@@ -477,6 +479,24 @@ impl<'a> Verifier<'a> {
 
     /// `variable = value`: a value of the variable's type.
     fn set_global(&mut self, global: crate::GlobalId, value: &Expr) {
+        // Decision 0082: the buffer of an array a module variable holds, made
+        // once, by the start function, which moves it there.
+        let held = usize::try_from(global.0)
+            .ok()
+            .and_then(|i| self.module.globals.get(i))
+            .is_some_and(|g| g.ty == Ty::Borrowed);
+        if held {
+            if self.function.name != crate::START || value.ty != Ty::Owned {
+                self.problem(&format!(
+                    "module variable #{} holds an array, set only at the start",
+                    global.0
+                ));
+            }
+            if !matches!(value.kind, ExprKind::Move(_)) {
+                self.expr(value);
+            }
+            return;
+        }
         self.expr(value);
         match self.global_type(global) {
             Some(ty) if ty == value.ty => {}
@@ -496,7 +516,9 @@ impl<'a> Verifier<'a> {
             .ok()
             .and_then(|i| self.module.globals.get(i))?
             .ty;
-        (ty.is_int() || ty.is_float() || ty == Ty::Bool).then_some(ty)
+        // A number, a boolean, or the buffer of an array it holds, lent
+        // (decision 0082).
+        (ty.is_int() || ty.is_float() || ty == Ty::Bool || ty == Ty::Borrowed).then_some(ty)
     }
 
     fn condition(&mut self, cond: &Expr) {
