@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0078-vectors-written-by-hand.md)
 
-_Status: protocol registered on 2026-12-16, before any prototype or measure, as the rule of the project asks; the floors measured the same day at `3afed88`: both pass (W1, F's R60 1.621 times C's; W2, 0.366 of v0's time); v1 built and measured at `bc5118d`: it meets K3 and fails K2 by its bound and K4 by 40 %, the cost of its unproved bounds checks; nothing lands, a v1b with those checks proved is registered. Asked by the owner on 2026-12-16 ("Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU"), the first of phase 6's two steps; the bridge to WebGPU follows it, a decision of its own. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: **v1b landed on 2026-12-22**, its surface completed first, by the owner's word ("Compléter puis atterrir"), with K2 and K4 undetermined, said in its verdict, and its compiler cost an open finding (F362). Protocol registered on 2026-12-16, before any prototype or measure, as the rule of the project asks; the floors measured the same day at `3afed88`: both pass (W1, F's R60 1.621 times C's; W2, 0.366 of v0's time); v1 built and measured at `bc5118d`: it meets K3 and fails K2 by its bound and K4 by 40 %, the cost of its unproved bounds checks; nothing lands, a v1b with those checks proved is registered. Asked by the owner on 2026-12-16 ("Travaillons sur les types SIMD écrits à la main et les liaisons WebGPU"), the first of phase 6's two steps; the bridge to WebGPU follows it, a decision of its own. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 
@@ -139,3 +139,15 @@ The owner, asked how to finish phase 6's SIMD types: "Compléter puis atterrir",
 - **Left out, said now**: `u8x16`, a fourth lane type through every layer, which no program of decision 0078 needs; a lane chosen at run time, which WebAssembly has no instruction for (a store and a load, or a swizzle); conversions and comparisons of `f64x2`, which WebAssembly gives only on half an `i32x4` or as a mask of two 64-bit lanes, a type Peras does not have.
 - **The estimate, by building** (finding M069): `abs()` and `sqrt()` built first, across every layer: +5,104 bytes (5,337,200 → 5,342,304), the same results in WebAssembly and in a managed module, `-0`, `NaN` and the smallest `i32` included. **The budget of the completion: 20 KiB** over `ee376c6`, weighed at each commit; over it, the work stops and is measured piece by piece.
 - **Its criteria**: K1 as registered, each new operation in the differential test's generator, the interpreter and the managed splitting against WebAssembly lane by lane; K5, every module that uses no vector identical. K2 to K4 are not measured again: no workload of the decision uses the operations added.
+
+### The completion, measured (2026-12-22)
+
+Built at `ef15ff5`, the compiler 18,200 bytes larger (5,337,200 → 5,355,400), within its budget of 20 KiB. **K1**: the three backends agree lane by lane on a probe of every operation added (NaN, `-0`, the smallest `i32`, a mask whose lanes are not all ones, a conversion saturated), the managed one held by `the_vectors_surface_gives_what_webassembly_gives`, the Rust prelude compiled and run apart; the differential test's generator uses every operation added, 2,000 seeds pass, an inverted mask in `select` fails them. **K5**: `node scripts/check-regression.mjs 9d6384c`, 467 modules compared, every one identical; the compile time 0.982 (0.881 to 1.045).
+
+### Verdict and landing (2026-12-22)
+
+**v1b lands**, by the owner's word, given before the completion: "Compléter puis atterrir". As measured: K1 holds in every backend; K3 holds (W2 at 0.345 of v0, the bound 0.5); K5 holds (every module without vectors identical) and K6 ranks v1 before v2. **K2 and K4 are not shown**: W1's R60 at 1.429 and 1.417 of C's, both medians above 1.4, their intervals' low bounds at 1.222 and 1.370, on either side of K2's 1.25 in two runs of the same program (finding M054), W3 at 1.031 against an A/A of 1.011 whose interval holds the bound of 1.02. They are not failed either; the decision lands on the owner's word with both undetermined, as said here, the way decision 0067 landed with W3 open.
+
+- **Nothing to remove**: v2 was counted from text, never built; the options' code was the same as v1b's.
+- **The cost**: the vectors' own, about 110,840 bytes of the compiler, accepted as the feature's price, finding F362 open with what to measure to come back to it.
+- **Pages**: a guide page, [Vectors](../guide/vectors.md), its two blocks compiled by the docs test; the status, the roadmap (phase 6's SIMD struck through), `agents/today.md`, the READMEs, the changelog.
