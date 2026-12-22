@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0083-memory-streamed-by-proximity.md](../../fr/decisions/0083-memory-streamed-by-proximity.md)._
 
-_Status: protocol registered on 2026-12-22, before any prototype or measure, as the rule of the project asks. It answers idea I063, the study the owner proposed on 2026-11-23, redefined without `Pool<T>` by the owner on 2026-12-22 ("La redéfinir sans Pool"), and phase 6's order ("Enchaîne pour finaliser la phase 6 dans l'ordre", I062); the typed channel it needs landed first, [decision 0082](0082-arrays-a-module-keeps.md) ("Canal typé dans 0082", "Atterrir c2"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: **closed on 2026-12-22, p0 stays**, by the owner's word ("Clore 0083 et passer à WebGPU"): s1 failed K3 on J2, and nothing new lands; the store and p0 not made a package, the scene not built. Protocol registered on 2026-12-22, before any prototype or measure, as the rule of the project asks. It answers idea I063, the study the owner proposed on 2026-11-23, redefined without `Pool<T>` by the owner on 2026-12-22 ("La redéfinir sans Pool"), and phase 6's order ("Enchaîne pour finaliser la phase 6 dans l'ordre", I062); the typed channel it needs landed first, [decision 0082](0082-arrays-a-module-keeps.md) ("Canal typé dans 0082", "Atterrir c2"). Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 

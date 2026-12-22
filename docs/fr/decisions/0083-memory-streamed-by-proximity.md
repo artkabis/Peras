@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0083-memory-streamed-by-proximity.md](../../en/decisions/0083-memory-streamed-by-proximity.md)._
 
-_Statut : protocole enregistré le 2026-12-22, avant tout prototype ou mesure, comme le veut la règle du projet. Il répond à l’idée I063, l’étude que le propriétaire a proposée le 2026-11-23, redéfinie sans `Pool<T>` par le propriétaire le 2026-12-22 (« La redéfinir sans Pool »), et à l’ordre de la phase 6 (« Enchaîne pour finaliser la phase 6 dans l’ordre », I062) ; le canal typé dont elle a besoin a atterri d’abord, [décision 0082](0082-arrays-a-module-keeps.md) (« Canal typé dans 0082 », « Atterrir c2 »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
+_Statut : **close le 2026-12-22, p0 reste**, sur la parole du propriétaire (« Clore 0083 et passer à WebGPU ») : s1 a échoué à K3 sur J2, et rien de nouveau n’atterrit ; le magasin et p0 non faits paquet, la scène non construite. Protocole enregistré le 2026-12-22, avant tout prototype ou mesure, comme le veut la règle du projet. Il répond à l’idée I063, l’étude que le propriétaire a proposée le 2026-11-23, redéfinie sans `Pool<T>` par le propriétaire le 2026-12-22 (« La redéfinir sans Pool »), et à l’ordre de la phase 6 (« Enchaîne pour finaliser la phase 6 dans l’ordre », I062) ; le canal typé dont elle a besoin a atterri d’abord, [décision 0082](0082-arrays-a-module-keeps.md) (« Canal typé dans 0082 », « Atterrir c2 »). Selon la règle du propriétaire du 2026-11-17, l’option choisie doit être une amélioration, jamais une régression ; si aucune ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
