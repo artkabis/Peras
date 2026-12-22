@@ -544,6 +544,7 @@
       .tbtn.on {
         background: rgba(255, 179, 71, 0.5);
       }
+      #placesBtn,
       #labBtn {
         pointer-events: auto;
         margin-top: 8px;
@@ -558,6 +559,66 @@
         min-height: 40px;
         cursor: pointer;
       }
+      #placesBtn {
+        background: linear-gradient(90deg, var(--amber), #ff7b3a) !important;
+      }
+      #places {
+        position: fixed;
+        z-index: 4;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(420px, calc(100vw - 32px));
+        max-height: calc(100% - 32px);
+        overflow: auto;
+        display: grid;
+        gap: 8px;
+        padding: 16px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 179, 71, 0.4);
+        background: rgba(6, 8, 16, 0.9);
+      }
+      #places[hidden] {
+        display: none;
+      }
+      #places button {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        align-items: center;
+        gap: 2px 10px;
+        min-height: 54px;
+        padding: 8px 12px;
+        text-align: left;
+        color: var(--ink);
+        background: rgba(255, 179, 71, 0.1);
+        border: 1px solid rgba(255, 179, 71, 0.35);
+        border-radius: 10px;
+        font:
+          600 16px Barlow,
+          sans-serif;
+        cursor: pointer;
+      }
+      #places button small {
+        grid-column: 2;
+        color: var(--dim);
+        font-weight: 400;
+        font-size: 13px;
+      }
+      #places kbd {
+        color: var(--amber);
+        font: inherit;
+      }
+      #fade {
+        position: fixed;
+        inset: 0;
+        z-index: 3;
+        background: #05060c;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s;
+      }
+      #placesBtn:focus-visible,
+      #places button:focus-visible,
       #labBtn:focus-visible,
       #lab button:focus-visible,
       #lab input:focus-visible {
@@ -752,6 +813,8 @@
     <canvas id="c" aria-label="La ville de nuit, vue depuis le personnage"></canvas>
     <div id="toast"></div>
     <div id="bolt"></div>
+    <div id="fade"></div>
+    <div id="places" role="dialog" aria-label="Aller à un lieu animé" hidden></div>
     <div id="hud">
       <div id="gauge">
         <div class="row"><span>Carburant</span><b id="fpct">100 %</b></div>
@@ -763,13 +826,14 @@
         <div class="row">
           <span>Météo <b id="wx">Dégagé</b></span>
         </div>
+        <button id="placesBtn" type="button">Lieux</button>
         <button id="labBtn" type="button">Labo des moteurs</button>
       </div>
       <div id="keys" class="desk">
         <kbd>ZQSD</kbd> marcher · <kbd>Maj</kbd> ou <kbd>R</kbd> courir · <kbd>Espace</kbd> jet
-        pack<br /><kbd>T</kbd> taguer · <kbd>F</kbd> feu d'artifice · <kbd>N</kbd> météo ·
-        <kbd>C</kbd> vue (épaule, 2,5D, première personne) · <kbd>L</kbd> labo · <kbd>M</kbd> son ·
-        <kbd>Échap</kbd> pause
+        pack<br /><kbd>T</kbd> taguer · <kbd>F</kbd> feu d'artifice · <kbd>G</kbd> ou <kbd>1</kbd> à
+        <kbd>4</kbd> lieux animés · <kbd>N</kbd> météo · <kbd>C</kbd> vue (épaule, 2,5D, première
+        personne) · <kbd>L</kbd> labo · <kbd>M</kbd> son · <kbd>Échap</kbd> pause
       </div>
     </div>
     <div id="cookie" hidden role="dialog" aria-label="Bannière de cookies">
@@ -1558,6 +1622,9 @@
             }
             parkLamps.push([x, 26.2, z, 9]);
           }
+          // The pedestals of the library's lions
+          for (const z of [1537, 1565])
+            tiers.push({ x0: 1300.4, x1: 1306.2, z0: z - 1.3, z1: z + 1.3, y0: 0, y1: 1.64 });
           // The far shores across the rivers, and the city north and south of here, are the endless city, streamed (cityStep).
           let total = 0;
           for (const c of chunks.values()) total += c.n;
@@ -3483,11 +3550,11 @@ void main(){vec4 w=uM*vec4(aP,1.);vP=w.xyz;vN=mat3(uM)*aN;vL=aP;gl_Position=uVP*
               HEAD +
                 `
 in vec3 vP;in vec3 vN;in vec3 vL;out vec4 o;uniform vec3 uC,uE;uniform float uDecal;uniform sampler2D uTex;uniform vec4 uAtlas;
-void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec3 alb=uC;
- if(uDecal>.5){vec2 uv=vec2(.5-vL.x,.5-vL.y);if(uAtlas.z!=0.)uv=uAtlas.xy+uv*uAtlas.zw;alb=pow(texture(uTex,uv).rgb,vec3(2.2))*.8;}
+void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec3 alb=uC,ee=uE;
+ if(uDecal>.5){vec2 uv=vec2(.5-vL.x,.5-vL.y);if(uAtlas.z!=0.)uv=uAtlas.xy+uv*uAtlas.zw;alb=pow(texture(uTex,uv).rgb,vec3(2.2))*.8;if(uDecal>1.5)ee+=alb*2.4;}
  vec3 light=mix(vec3(.02,.02,.035),vec3(.05,.06,.1),n.y*.5+.5)+vec3(.12,.14,.24)*max(dot(n,MOON),0.)+vec3(.25,.14,.06)*exp(-vP.y/10.);
  float rim=pow(1.-max(dot(n,Vd),0.),3.);
- vec3 col=alb*light+uE+vec3(.3,.45,.7)*rim*.25;o=vec4(fogged(col,vP),1.);}`,
+ vec3 col=alb*light+ee+vec3(.3,.45,.7)*rim*.25;o=vec4(fogged(col,vP),1.);}`,
             );
 
             P.car = prog(
@@ -3544,28 +3611,28 @@ void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP),R=reflect(-Vd,n);float m=
             P.bill = prog(
               `#version 300 es
 layout(location=0) in vec4 aS;layout(location=1) in vec4 aV;
-uniform mat4 uVP;uniform float uAge;uniform vec3 uPl;uniform vec4 uDoor;uniform vec2 uSpan;uniform float uPs;out vec3 vP;out vec3 vN;out vec2 vUV;
+uniform mat4 uVP;uniform float uAge;uniform vec3 uPl;uniform vec4 uDoor;uniform vec2 uSpan;uniform vec4 uKind;uniform float uPs;out vec3 vP;out vec3 vN;out vec2 vUV;
 const vec2 Q[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
 float h(float x){return fract(sin(x*127.1)*43758.5453);}
 void main(){vec2 q=Q[gl_VertexID];float id=float(gl_InstanceID)+uDoor.w,t=max(0.,uAge-aS.w),r=h(id),r2=h(id+.37),r3=h(id+.71);
  float k=1.5+r*.9,vt=1.1+r2*1.3,e=(1.-exp(-k*t))/k;
- vec3 p=vec3(uDoor.x+uDoor.z*(.4+aV.x*uSpan.x*e*k),aS.y+(aV.y+vt)*e-vt*t,uDoor.y+aS.x+aV.z*uSpan.y*e*k);float air=clamp(p.y/3.,0.,1.);
+ vec3 p=vec3(uDoor.x+uDoor.z*(.4+aV.x*uSpan.x*e*k),uKind.z+aS.y+(aV.y+vt)*e-vt*t,uDoor.y+aS.x+aV.z*uSpan.y*e*k);float air=clamp(p.y/3.,0.,1.);
  float w=2.2+3.*r3;p.x+=sin(t*w+r*6.3)*.7*air;p.z+=cos(t*w*.8+r2*6.3)*.7*air;
  float gy=.03+.05*r3;bool down=p.y<gy;p.y=max(p.y,gy);
  // the steps of whoever walks by lift the bills at their feet
  vec2 away=p.xz-uPl.xz;float d=length(away),kick=down?smoothstep(2.2,.3,d)*uPs*step(uPl.y,1.):0.;p.y+=kick*(.35+.5*r);p.xz+=normalize(away+.001)*kick*.6;
  float a=r*6.283+(down?0.:t*(1.+r2*2.)),fl=(down?(r2-.5)*.5+kick*3.*sin(uTime2()*9.+r*9.):t*w*1.7+r3*6.3);
  vec3 X=vec3(cos(a),0.,sin(a)),Z=vec3(-sin(a)*cos(fl),sin(fl),cos(a)*cos(fl));
- vN=normalize(cross(Z,X));vUV=q*.5+.5;vP=p+X*q.x*.25+Z*q.y*.107;gl_Position=t<=0.?vec4(2.,2.,2.,1.):uVP*vec4(vP,1.);}`.replace(
+ vN=normalize(cross(Z,X));vUV=q*.5+.5;if(uKind.w>.5)vUV.x=(floor(r*8.)+.2+.6*vUV.x)/8.;vP=p+X*q.x*uKind.x+Z*q.y*uKind.y;gl_Position=t<=0.?vec4(2.,2.,2.,1.):uVP*vec4(vP,1.);}`.replace(
                 "uTime2()",
                 "uAge",
               ),
               HEAD +
                 `
-in vec3 vP;in vec3 vN;in vec2 vUV;out vec4 o;uniform sampler2D uTex;
-void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec2 uv=vUV;if(dot(n,Vd)<0.){n=-n;uv.x=1.-uv.x;}vec3 a=pow(texture(uTex,uv).rgb,vec3(2.2));
+in vec3 vP;in vec3 vN;in vec2 vUV;out vec4 o;uniform sampler2D uTex;uniform vec4 uKind;
+void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec2 uv=vUV;if(dot(n,Vd)<0.){n=-n;if(uKind.w<.5)uv.x=1.-uv.x;}vec3 a=pow(texture(uTex,uv).rgb,vec3(2.2));
  vec3 light=vec3(.1,.11,.16)+vec3(.75,.48,.24)*(.4+.6*abs(n.y))*exp(-vP.y*.05)+vec3(.2,.22,.3)*max(dot(n,MOON),0.)+uFlash*.12;
- o=vec4(fogged(a*light,vP),1.);}`,
+ light+=uKind.w*vec3(1.1);o=vec4(fogged(a*light,vP),1.);}`,
             );
             P.tag = prog(
               `#version 300 es
@@ -4711,6 +4778,42 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               }
             }
           }
+          // What else can burst: the pages of the library, the confetti of Times Square.
+          const pageTex = facadeTex(512, 720, (g) => {
+              g.fillStyle = "#f3ecd9";
+              g.fillRect(0, 0, 512, 720);
+              g.fillStyle = "#2b2622";
+              g.font = "800 46px Georgia, serif";
+              g.fillText("De la propriété", 50, 92);
+              for (let i = 0; i < 24; i++) {
+                g.fillStyle = i % 7 === 3 ? "#a3271f" : "#6d655a";
+                g.fillRect(50 + (i % 5 === 1 ? 34 : 0), 132 + i * 22, 230 + ((i * 97) % 180), 8);
+              }
+              g.fillStyle = "#2b2622";
+              g.font = "700 26px Georgia, serif";
+              g.fillText("p. 128", 226, 698);
+            }),
+            confettiTex = facadeTex(256, 32, (g) => {
+              [
+                "#ff2a7f",
+                "#ffd23f",
+                "#29d3ff",
+                "#42ff9b",
+                "#b06bff",
+                "#ff7b3a",
+                "#ffffff",
+                "#ffb02e",
+              ].forEach((c, i) => {
+                g.fillStyle = c;
+                g.fillRect(i * 32, 0, 32, 32);
+              });
+            });
+          // [texture, half width, half height, several colours]
+          const KINDS = {
+            bill: [billTex, 0.25, 0.107, 0],
+            page: [pageTex, 0.17, 0.24, 0],
+            confetti: [confettiTex, 0.13, 0.07, 1],
+          };
           const doorSign = facadeTex(1024, 256, (g) => {
             g.fillStyle = "#1a1206";
             g.fillRect(0, 0, 1024, 256);
@@ -4797,7 +4900,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             }
           }
           function drawBills(VP, eye) {
-            if (!bills.list.length || Math.hypot(eye[0] - ROCK[0], eye[2] - ROCK[1]) > 900) return;
+            if (!bills.list.length) return;
             const pr = P.bill;
             gl.useProgram(pr);
             gl.uniformMatrix4fv(pr.u("uVP"), false, VP);
@@ -4806,14 +4909,17 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             gl.uniform1f(pr.u("uPs"), Math.min(1, Math.hypot(pl.v[0], pl.v[2]) / 5));
             gl.uniform3fv(pr.u("uFlash"), sim.fw.flash);
             gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D, billTex);
             gl.uniform1i(pr.u("uTex"), 0);
             gl.bindVertexArray(billVAO);
             for (const { d, t, seed } of bills.list) {
+              if (Math.hypot(eye[0] - d.x, eye[2] - d.z) > 700) continue;
+              const [tex, w, h, many] = KINDS[d.kind ?? "bill"];
+              gl.bindTexture(gl.TEXTURE_2D, tex);
+              gl.uniform4f(pr.u("uKind"), w, h, d.base ?? 0, many);
               gl.uniform1f(pr.u("uAge"), time - t);
               gl.uniform4f(pr.u("uDoor"), d.x, d.z, d.out, seed);
               gl.uniform2f(pr.u("uSpan"), d.far, d.aside);
-              gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, BILLS);
+              gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, d.kind === "page" ? BILLS >> 1 : BILLS);
             }
             gl.bindVertexArray(null);
           }
@@ -5546,7 +5652,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           });
           document.addEventListener("pointerlockchange", () => {
             locked = document.pointerLockElement === cv;
-            if (!locked && started && lockWorked && !isTouch && !labOpen) {
+            if (!locked && started && lockWorked && !isTouch && !labOpen && placesEl.hidden) {
               started = false;
               startEl.style.display = "flex";
               playBtn.textContent = "Reprendre";
@@ -6731,8 +6837,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           });
           const ballVAO = vao(() => {
             const v = [],
-              N = 16,
-              R = 10,
+              N = 24,
+              R = 14,
               at = (i, j) => {
                 const a = (i / N) * Math.PI * 2,
                   b = (j / R) * Math.PI;
@@ -6768,7 +6874,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               );
               gl.uniform3fv(pr.u("uC"), c);
               gl.uniform3fv(pr.u("uE"), e || [0, 0, 0]);
-              gl.drawArrays(gl.TRIANGLES, 0, 16 * 10 * 6);
+              gl.drawArrays(gl.TRIANGLES, 0, 24 * 14 * 6);
             }
             gl.bindVertexArray(cubeVAO);
           }
@@ -6778,6 +6884,521 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             [-gap + look, y - 0.01, z + r * 0.27, r * 0.45, r * 0.55, r * 0.2, [0.01, 0.01, 0.015]],
             [gap + look, y - 0.01, z + r * 0.27, r * 0.45, r * 0.55, r * 0.2, [0.01, 0.01, 0.015]],
           ];
+          const CRAB_HELMET = [0, 1.98, -0.12, 0.7, 0.42, 0.62, [0.85, 0.62, 0.02]];
+          // The Crab's body; each claw has its own swing.
+          function crabParts(left, right = left) {
+            const r = [0.72, 0.09, 0.035],
+              o = [0.8, 0.22, 0.07];
+            return [
+              [0, 1.4, 0, 1.72, 1.24, 1.24, r],
+              [0, 1.16, 0.22, 1.2, 0.72, 0.92, o],
+              [-0.26, 2.08, 0.25, 0.09, 0.5, 0.09, r],
+              [0.26, 2.08, 0.25, 0.09, 0.5, 0.09, r],
+              ...eyes(2.36, 0.27, 0.27, 0.26),
+              [0, 1.4, 0.62, 0.4, 0.09, 0.08, [0.03, 0.01, 0.01]],
+              ...[-1, 1].flatMap((s) => {
+                const w = s < 0 ? left : right;
+                return [
+                  [s * 0.88, 1.45 + s * w * 0.25, 0.25, 0.3, 0.6, 0.3, r],
+                  [s * 1.0, 1.92 + s * w * 0.4, 0.3, 0.5, 0.5, 0.34, r],
+                  [s * 1.18, 2.22 + s * w * 0.4, 0.3, 0.2, 0.44, 0.22, o],
+                  [s * 0.86, 2.24 + s * w * 0.4, 0.3, 0.16, 0.36, 0.2, o],
+                  [s * 0.75, 0.7 + w * 0.12, 0.05, 0.16, 0.62, 0.16, r],
+                  [s * 0.95, 0.75 - w * 0.12, -0.15, 0.14, 0.55, 0.14, r],
+                ];
+              }),
+            ];
+          }
+
+          // ---------- three more shows, at three known buildings (idea I067) ----------
+          const ease = (a, b, x) => {
+            const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+            return t * t * (3 - 2 * t);
+          };
+          // One speaker, one line at a time, never the same twice in a row.
+          function tell(o, at, lines, dt, every = 6) {
+            o.say = (o.say ?? 1) - dt;
+            if (o.say > 0) return;
+            let i = Math.floor(Math.random() * lines.length);
+            if (i === o.last) i = (i + 1) % lines.length;
+            o.last = i;
+            o.say = every + Math.random() * 3;
+            say(at, lines[i], 3.8);
+          }
+          function rumble(freq, gain, len) {
+            if (!ac || muted || !noiseBuf) return;
+            const n = ac.createBufferSource(),
+              f = ac.createBiquadFilter(),
+              g = ac.createGain();
+            n.buffer = noiseBuf;
+            f.type = "lowpass";
+            f.frequency.value = freq;
+            f.Q.value = 6;
+            f.frequency.setTargetAtTime(freq * 0.45, ac.currentTime + 0.25, len * 0.3);
+            g.gain.value = gain;
+            g.gain.setTargetAtTime(0, ac.currentTime + len * 0.4, len * 0.25);
+            n.connect(f).connect(g).connect(ac.destination);
+            n.start();
+            n.stop(ac.currentTime + len * 1.6);
+          }
+
+          // The Empire State: our Crab, grown, climbs its north face, and paper planes come for it.
+          const beast = { on: false, t: 0, x: 1362, z: 949, k: 21 };
+          const beastFeet = () => {
+            const t = Math.min(beast.t, 17);
+            return 2 + 278 * ease(-2, 17.5, t) + (t < 17 ? Math.sin(t * 5) * 2.2 : 0);
+          };
+          const beastZ = (y) =>
+            984 - 10 * ease(10, 34, y) - 5 * ease(60, 125, y) - 6 * ease(255, 300, y);
+          function planeAt(k, t, feet) {
+            const u = (t + k * 1.45) % 10,
+              side = k % 2 ? 1 : -1,
+              a = u * 0.95 + k * 0.9,
+              r = 74 + 10 * Math.sin(k * 2.3 + u),
+              orbit = [
+                beast.x + Math.cos(a) * r,
+                feet + 34 + 16 * Math.sin(k + u * 1.3),
+                beast.z + Math.sin(a) * r,
+              ],
+              claw = [beast.x + side * 23, feet + 47, beastZ(feet) + 8];
+            if (u < 6) return { p: orbit, u, side };
+            if (u < 7) {
+              const f = ease(6, 7, u);
+              return { p: orbit.map((v, i) => v + (claw[i] - v) * f), u, side };
+            }
+            const f = u - 7;
+            return {
+              p: [
+                claw[0] + side * f * 7 + Math.sin(f * 7) * 2,
+                claw[1] - 6 * f * f - 3 * f,
+                claw[2] + f * 9,
+              ],
+              u,
+              side,
+            };
+          }
+          const BEAST_LINES = [
+            "UN SEUL CRABE À LA FOIS !",
+            "JE COMPILE, DONC JE GRIMPE !",
+            "EMPRUNT MUTABLE : TOUR OCCUPÉE !",
+            "ENCORE UN AVION SANS TYPE !",
+            "381 MÈTRES, ZÉRO PAUSE !",
+          ];
+          function beastStep(dt) {
+            const d = Math.hypot(pl.p[0] - beast.x, pl.p[2] - beast.z);
+            if (!beast.on) {
+              if (started && d < 230) {
+                beast.on = true;
+                beast.t = 0;
+                beast.say = 3;
+                toast("Empire State Building : levez les yeux !");
+                rumble(140, 0.9, 2.2);
+              }
+              return;
+            }
+            beast.t += dt;
+            if (d > 480) beast.on = false;
+            else tell(beast, [beast.x, beastFeet() + 58, beastZ(beastFeet())], BEAST_LINES, dt, 7);
+          }
+          function drawBeast(pr) {
+            if (!beast.on || Math.hypot(camPos[0] - beast.x, camPos[2] - beast.z) > 1100) return;
+            const feet = beastFeet(),
+              z = beastZ(feet),
+              up = beast.t >= 17,
+              k = beast.k;
+            const snap = [0, 0],
+              planes = [];
+            if (beast.t > 11)
+              for (let i = 0; i < 7; i++) {
+                const q = planeAt(i, beast.t, feet);
+                planes.push([i, q]);
+                snap[q.side > 0 ? 1 : 0] = Math.max(
+                  snap[q.side > 0 ? 1 : 0],
+                  1 - Math.min(1, Math.abs(q.u - 7) * 1.6),
+                );
+              }
+            const w = up ? Math.sin(beast.t * 1.7) * 0.35 : Math.sin(beast.t * 5) * 0.8;
+            const base = chain(
+              M.T(beast.x, feet, z + 11),
+              M.RY(Math.sin(beast.t * 0.6) * 0.12),
+              M.RZ(up ? Math.sin(beast.t * 1.1) * 0.05 : Math.sin(beast.t * 5) * 0.09),
+              M.S(k, k, k),
+            );
+            // lit from below by the street and from the side by the searchlights
+            const lit = (q) => {
+              const e = q[7] ?? q[6].map((v) => v * 0.42);
+              return [q[0], q[1], q[2], q[3], q[4], q[5], q[6], e];
+            };
+            drawBalls(
+              pr,
+              base,
+              [...crabParts(w - snap[0] * 0.9, w + snap[1] * 0.9), CRAB_HELMET].map(lit),
+            );
+            const paper = [0.75, 0.74, 0.7],
+              glow = [0.3, 0.3, 0.29];
+            for (const [i, q] of planes) {
+              const n = planeAt(i, beast.t + 0.05, feet).p,
+                yawP = Math.atan2(n[0] - q.p[0], n[2] - q.p[2]);
+              if (q.u > 7) {
+                // crumpled
+                drawBalls(pr, M.T(...q.p), [[0, 0, 0, 2.4, 2.1, 2.2, paper, glow]]);
+                continue;
+              }
+              drawFigure(pr, chain(M.T(...q.p), M.RY(yawP), M.RZ(Math.sin(q.u * 2) * 0.3)), [
+                [M.S(0.25, 1.5, 6.5), paper, glow],
+                [
+                  chain(M.T(1.6, 0.8, -0.8), M.RY(-0.28), M.RZ(0.16), M.S(3.2, 0.14, 4.6)),
+                  paper,
+                  glow,
+                ],
+                [
+                  chain(M.T(-1.6, 0.8, -0.8), M.RY(0.28), M.RZ(-0.16), M.S(3.2, 0.14, 4.6)),
+                  paper,
+                  glow,
+                ],
+              ]);
+            }
+          }
+
+          // The Public Library: its two lions wake, roar, and the pages of the books fly out.
+          const LIONS = [
+            [1303, 1537],
+            [1303, 1565],
+          ];
+          const library = { t: -99, armed: true, due: false };
+          const pages = { x: 1315.7, z: 1551, out: -1, far: 34, aside: 48, kind: "page" };
+          const LION_LINES = [
+            "Chut. Le compilateur lit.",
+            "Un livre emprunté se rend. Une référence aussi.",
+            "Silence ! Ici, on lit les erreurs jusqu'au bout.",
+            "Patience ? Plus besoin. Ça compile.",
+            "Rayon « fuites de mémoire » : fermé, faute de stock.",
+            "Je suis en pierre. Zéro allocation.",
+          ];
+          function libraryStep(dt) {
+            const dx = LIONS[0][0] - pl.p[0],
+              dz = Math.abs(pl.p[2] - 1551);
+            if (dz > 34 || dx > 42 || pl.p[1] > 25) library.armed = true;
+            else if (started && library.armed && dz < 25 && dx < 36 && pl.p[1] < 20) {
+              library.armed = false;
+              library.t = time;
+              library.say = 2.4;
+              library.due = true;
+              rumble(210, 1.1, 1.8);
+              toast("Bibliothèque publique : les lions sont réveillés");
+            }
+            const age = time - library.t;
+            // the lions first, then the pages
+            if (library.due && age > 1.6) {
+              library.due = false;
+              burst(pages);
+            }
+            if (age > 1 && age < 14) {
+              const [x, z] = LIONS[Math.floor(age / 6) % 2];
+              tell(library, [x, 5.4, z], LION_LINES, dt, 3.4);
+            }
+          }
+          function drawLions(pr) {
+            if (Math.hypot(camPos[0] - 1303, camPos[2] - 1551) > 260) return;
+            const age = time - library.t;
+            LIONS.forEach(([x, z], i) => {
+              const a = age - i * 0.35,
+                w = ease(0, 0.9, a) * (1 - ease(12, 14, a)),
+                roar = w * Math.max(0, Math.sin((a - 0.7) * 2.1)) * (a < 9 ? 1 : 0),
+                base = chain(M.T(x, 0, z), M.RY(-Math.PI / 2)),
+                shake = roar * Math.sin(time * 60) * 0.02;
+              const stone = [0.36, 0.35, 0.33],
+                fur = [0.62, 0.4, 0.14],
+                mix = (p, q) => p.map((v, k) => v + (q[k] - v) * w),
+                c = mix(stone, fur),
+                mane = mix([0.3, 0.29, 0.28], [0.36, 0.15, 0.04]),
+                lamp = c.map((v) => v * 0.12),
+                dark = [0.02, 0.015, 0.015];
+              drawFigure(pr, base, [
+                [chain(M.T(0, 0.75, -0.2), M.S(2.4, 1.5, 5.6)), [0.4, 0.39, 0.37]],
+                [chain(M.T(0, 1.56, -0.2), M.S(2.7, 0.16, 5.9)), [0.46, 0.45, 0.42]],
+                [chain(M.T(0, 0.12, -0.2), M.S(2.8, 0.24, 6)), [0.42, 0.41, 0.38]],
+              ]);
+              const b = chain(base, M.T(shake, 1.62, 0), M.S(1.5, 1.5, 1.5)),
+                sit = chain(M.T(0, 0.2, -1.3), M.RX(-0.4 * w), M.T(0, -0.2, 1.3)),
+                h = chain(sit, M.T(0, 1.35, 0.6), M.RX(0.32 * w - roar * 0.3), M.T(0, -1.35, -0.6)),
+                m = 1 + roar * 0.14;
+              const B = (q, at) => [...q, lamp, at];
+              drawBalls(pr, b, [
+                B([0, 0.62, -0.45, 0.95, 1.0, 2.3, c], sit),
+                B([0.34, 0.5, -1.25, 0.6, 1.0, 1.1, c]),
+                B([-0.34, 0.5, -1.25, 0.6, 1.0, 1.1, c]),
+                B([0, 1.0, 0.35, 0.9, 1.1, 0.9, mane], sit),
+                B([0, 1.42, 0.62, 1.36 * m, 1.46 * m, 0.95 * m, mane], h),
+                B([0, 1.44, 0.98, 0.78, 0.82, 0.74, c], h),
+                B([0, 1.27, 1.36, 0.46, 0.34, 0.44, c], h),
+                B([0, 1.06 - roar * 0.24, 1.24, 0.4, 0.2, 0.42, c], h),
+                [0, 1.15 - roar * 0.1, 1.3, 0.34, 0.06 + roar * 0.3, 0.36, dark, [0.02, 0, 0], h],
+                [0, 1.36, 1.57, 0.16, 0.11, 0.1, dark, [0, 0, 0], h],
+                B([0.33, 1.92, 0.8, 0.26, 0.28, 0.16, c], h),
+                B([-0.33, 1.92, 0.8, 0.26, 0.28, 0.16, c], h),
+                [0.18, 1.58, 1.31, 0.13, 0.13, 0.09, dark, [1.9 * w, 1.2 * w, 0.2 * w], h],
+                [-0.18, 1.58, 1.31, 0.13, 0.13, 0.09, dark, [1.9 * w, 1.2 * w, 0.2 * w], h],
+                B([0.55, 0.3, -1.7, 0.18, 0.18, 1.1, c]),
+                B([0.6, 0.42 + w * Math.sin(time * 6) * 0.12, -1.15, 0.24, 0.24, 0.34, mane]),
+              ]);
+              drawFigure(pr, b, [
+                [chain(M.T(0.3, 0.16, 1.05), M.S(0.3, 0.32, 1.4)), c, lamp],
+                [chain(M.T(-0.3, 0.16, 1.05), M.S(0.3, 0.32, 1.4)), c, lamp],
+              ]);
+            });
+          }
+
+          // Times Square: the ball comes down its mast, the wall counts, and the year begins again.
+          const TOWER = { x: 1843, z: 1690, y: 102.7, face: 1694.2 };
+          const ball = { t: -1, wait: 0, done: false };
+          const confetti = [-1, 1].map((out) => ({
+            x: TOWER.x,
+            z: TOWER.z + 6,
+            out,
+            far: 64,
+            aside: 92,
+            base: 92,
+            kind: "confetti",
+          }));
+          const countTex = facadeTex(1024, 768, (g) => {
+            const S = ["PERAS", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "ZÉRO|PAUSE !"];
+            S.forEach((t, i) => {
+              const x = (i % 4) * 256,
+                y = Math.floor(i / 4) * 256,
+                l = g.createLinearGradient(x, y, x, y + 256);
+              l.addColorStop(0, i === 11 ? "#8a0f3c" : "#1b0b4a");
+              l.addColorStop(1, i === 11 ? "#9a4a08" : "#5a0f5e");
+              g.fillStyle = l;
+              g.fillRect(x, y, 256, 256);
+              g.strokeStyle = "#ffd87a";
+              g.lineWidth = 8;
+              g.strokeRect(x + 8, y + 8, 240, 240);
+              g.fillStyle = "#fff6dc";
+              g.textAlign = "center";
+              g.textBaseline = "middle";
+              const L = t.split("|");
+              g.font = `900 ${i && i < 11 ? 190 : 72}px system-ui, sans-serif`;
+              L.forEach((q, k) =>
+                g.fillText(q, x + 128, y + 134 + (k - (L.length - 1) / 2) * 78, 220),
+              );
+            });
+          });
+          const ballY = () => {
+            const top = TOWER.y + 38,
+              low = TOWER.y + 8;
+            return ball.t < 0
+              ? top
+              : top + (low - top) * Math.min(1, ball.t / 10) * (1 - ease(20, 26, ball.t));
+          };
+          function ballStep(dt) {
+            const dx = TOWER.x - pl.p[0],
+              dz = TOWER.z - pl.p[2],
+              d = Math.hypot(dx, dz);
+            ball.wait -= dt;
+            if (d > 300) ball.wait = Math.min(ball.wait, 0);
+            if (ball.t < 0) {
+              if (
+                started &&
+                ball.wait <= 0 &&
+                d < 220 &&
+                (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / (d || 1) > 0.7
+              ) {
+                ball.t = 0;
+                ball.done = false;
+                toast("Times Square : la boule descend !");
+              }
+              return;
+            }
+            ball.t += dt;
+            if (ball.t >= 10 && !ball.done) {
+              ball.done = true;
+              for (const c of confetti) burst(c);
+              launchShow(sim.fw, 12, TOWER.x, TOWER.z - 70);
+              rumble(320, 1, 1.4);
+              const f = sim.fw.flash;
+              f[0] += 5;
+              f[1] += 4;
+              f[2] += 3;
+              toast("Zéro pause ! Bonne année de la part du compilateur");
+            }
+            if (ball.t > 27) {
+              ball.t = -1;
+              ball.wait = 25;
+            }
+          }
+          function drawBall(pr) {
+            if (Math.hypot(camPos[0] - TOWER.x, camPos[2] - TOWER.z) > 900) return;
+            const y = ballY(),
+              n = ball.t < 0 ? 0 : ball.t < 10 ? Math.max(1, Math.ceil(10 - ball.t)) : 11,
+              beat = ball.t >= 0 && ball.t < 10 ? 1 - (ball.t % 1) : 0.3;
+            gl.bindTexture(gl.TEXTURE_2D, countTex);
+            drawFigure(pr, M.T(TOWER.x, 0, TOWER.z), [
+              [
+                chain(M.T(0, TOWER.y + 21, 0), M.S(0.7, 42, 0.7)),
+                [0.3, 0.3, 0.33],
+                [0.1, 0.1, 0.12],
+              ],
+              [chain(M.T(0, TOWER.y + 1, 0), M.S(6.6, 2, 6)), [0.2, 0.2, 0.22], [0.12, 0.05, 0.1]],
+            ]);
+            // the wall that counts, lit by itself
+            gl.uniform1f(pr.u("uDecal"), 2);
+            gl.uniform4f(pr.u("uAtlas"), ((n % 4) + 1) / 4, Math.floor(n / 4) / 3, -1 / 4, 1 / 3);
+            gl.uniform3f(pr.u("uE"), beat * 0.12, beat * 0.08, beat * 0.1);
+            for (const h of [80, 34]) {
+              gl.uniformMatrix4fv(
+                pr.u("uM"),
+                false,
+                chain(M.T(TOWER.x, h, TOWER.face), M.S(17, 17, 0.6)),
+              );
+              gl.drawArrays(gl.TRIANGLES, 0, 36);
+            }
+            gl.uniform1f(pr.u("uDecal"), 0);
+            const hue = (o) => 0.55 + 0.45 * Math.sin(time * 2.2 + o);
+            drawBalls(pr, M.T(TOWER.x, y, TOWER.z), [
+              [
+                0,
+                0,
+                0,
+                7.6,
+                7.6,
+                7.6,
+                [0.5, 0.5, 0.55],
+                [hue(0) * 0.9, hue(2.1) * 0.8, hue(4.2) * 1.1],
+              ],
+            ]);
+          }
+          // The crystals of the ball, as lights.
+          function ballLights(put) {
+            if (Math.hypot(camPos[0] - TOWER.x, camPos[2] - TOWER.z) > 700) return;
+            const y = ballY();
+            for (let i = 0; i < 90; i++) {
+              const v = 1 - (2 * (i + 0.5)) / 90,
+                r = Math.sqrt(1 - v * v) * 3.95,
+                a = i * 2.39996 + time * 0.5,
+                f = 0.35 + 0.65 * Math.abs(Math.sin(time * 3 + i * 1.7)),
+                c = [hueOf(i), hueOf(i + 30), hueOf(i + 60)];
+              put(
+                TOWER.x + Math.cos(a) * r,
+                y + v * 3.95,
+                TOWER.z + Math.sin(a) * r,
+                c[0] * f,
+                c[1] * f,
+                c[2] * f,
+                0.75,
+              );
+            }
+          }
+          const hueOf = (i) => 0.5 + 0.5 * Math.sin(i * 0.21 + time * 1.3);
+
+          function showsStep(dt) {
+            beastStep(dt);
+            libraryStep(dt);
+            ballStep(dt);
+          }
+          function drawShows(VP) {
+            const pr = P.actor;
+            gl.useProgram(pr);
+            gl.uniformMatrix4fv(pr.u("uVP"), false, VP);
+            gl.uniform3fv(pr.u("uCam"), camPos);
+            gl.uniform1f(pr.u("uDecal"), 0);
+            gl.uniform1i(pr.u("uTex"), 0);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindVertexArray(cubeVAO);
+            drawBeast(pr);
+            drawLions(pr);
+            drawBall(pr);
+          }
+
+          // ---------- the places with a show, one key or one tap away ----------
+          const PLACES = [
+            {
+              name: "Times Square",
+              what: "la boule descend, compte à rebours",
+              p: [1849, 0, 1788],
+              yaw: Math.PI,
+              pitch: 0.5,
+            },
+            {
+              name: "Rockefeller Center",
+              what: "les portes crachent des billets",
+              p: [1288, 0, 2186],
+              yaw: 0,
+              pitch: 0,
+            },
+            {
+              name: "Empire State Building",
+              what: "le Crabe géant l'escalade",
+              p: [1540, 0, 1006],
+              yaw: -1.74,
+              pitch: 0.7,
+            },
+            {
+              name: "Bibliothèque publique",
+              what: "les lions s'éveillent",
+              p: [1287, 0, 1530],
+              yaw: 0.7,
+              pitch: 0.02,
+            },
+          ];
+          const placesEl = document.getElementById("places"),
+            fadeEl = document.getElementById("fade");
+          function setPlaces(on) {
+            if (placesEl.hidden === !on) return;
+            placesEl.hidden = !on;
+            // the mouse is freed to choose, then taken back
+            if (on && locked) document.exitPointerLock?.();
+            if (!on && !labOpen && started && lockWorked && !isTouch)
+              cv.requestPointerLock?.()?.catch?.(() => {});
+          }
+          function goTo(i) {
+            const a = PLACES[i];
+            if (!a || !started) return;
+            setPlaces(false);
+            fadeEl.style.opacity = "1";
+            setTimeout(() => {
+              pl.p = a.p.slice();
+              pl.v = [0, 0, 0];
+              pl.face = a.yaw;
+              pl.fuel = 100;
+              pl.ground = true;
+              yaw = a.yaw;
+              pitch = a.pitch;
+              if (camMode === 1) camMode = 0;
+              camPos = [a.p[0] - Math.sin(a.yaw) * 6, 2.6, a.p[2] - Math.cos(a.yaw) * 6];
+              lastSafe = a.p.slice();
+              // each show plays again for whoever arrives
+              beast.on = false;
+              library.armed = true;
+              if (ball.t < 0) ball.wait = 0;
+              for (const d of DOORS) d.armed = true;
+              fadeEl.style.opacity = "0";
+              toast(a.name);
+            }, 230);
+          }
+          PLACES.forEach((a, i) => {
+            const b = document.createElement("button"),
+              k = document.createElement("kbd"),
+              n = document.createElement("span"),
+              w = document.createElement("small");
+            b.type = "button";
+            k.textContent = String(i + 1);
+            n.textContent = a.name;
+            w.textContent = a.what;
+            b.append(k, n, w);
+            b.addEventListener("click", () => goTo(i));
+            placesEl.append(b);
+          });
+          document
+            .getElementById("placesBtn")
+            .addEventListener("click", () => setPlaces(placesEl.hidden));
+          addEventListener("keydown", (e) => {
+            if (e.repeat || !started) return;
+            if (e.code === "KeyG") setPlaces(placesEl.hidden);
+            const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+            if (n) goTo(Number(n[1]) - 1);
+          });
+
           function costumesStep(dt) {
             for (const c of COSTUMES) {
               const dx = pl.p[0] - c.p[0],
@@ -6852,26 +7473,9 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                   [chain(M.T(0.78, 0.16, 0.15), M.S(0.42, 0.3, 0.16)), [0.55, 0.42, 0.14]],
                 ]);
               } else if (c.key === "crabe") {
-                const r = [0.72, 0.09, 0.035],
-                  o = [0.8, 0.22, 0.07];
-                drawBalls(pr, base, [
-                  [0, 1.4, 0, 1.72, 1.24, 1.24, r],
-                  [0, 1.16, 0.22, 1.2, 0.72, 0.92, o],
-                  [-0.26, 2.08, 0.25, 0.09, 0.5, 0.09, r],
-                  [0.26, 2.08, 0.25, 0.09, 0.5, 0.09, r],
-                  ...eyes(2.36, 0.27, 0.27, 0.26),
-                  [0, 1.4, 0.62, 0.4, 0.09, 0.08, [0.03, 0.01, 0.01]],
-                  ...[-1, 1].flatMap((s) => [
-                    [s * 0.88, 1.45 + s * wave * 0.25, 0.25, 0.3, 0.6, 0.3, r],
-                    [s * 1.0, 1.92 + s * wave * 0.4, 0.3, 0.5, 0.5, 0.34, r],
-                    [s * 1.18, 2.22 + s * wave * 0.4, 0.3, 0.2, 0.44, 0.22, o],
-                    [s * 0.86, 2.24 + s * wave * 0.4, 0.3, 0.16, 0.36, 0.2, o],
-                    [s * 0.75, 0.7, 0.05, 0.16, 0.62, 0.16, r],
-                    [s * 0.95, 0.75, -0.15, 0.14, 0.55, 0.14, r],
-                  ]),
-                ]);
+                drawBalls(pr, base, crabParts(wave));
                 // the site's helmet, since he compiles
-                drawBalls(pr, base, [[0, 1.98, -0.12, 0.7, 0.42, 0.62, [0.85, 0.62, 0.02]]]);
+                drawBalls(pr, base, [CRAB_HELMET]);
               } else if (c.key === "octet") {
                 const b = Math.floor(time * 2.5) % 256;
                 drawFigure(pr, base, [
@@ -7150,6 +7754,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             }
             costumesStep(dt);
             billsStep();
+            showsStep(dt);
             chatter("gc", [gc.p[0], 2.6, gc.p[2]], dt, 18);
             chatter("lob", [CROWD.lob.p[0], 2.5, CROWD.lob.p[2]], dt);
             chatter("npm", [CROWD.npm.p[0], 2.5, CROWD.npm.p[2]], dt);
@@ -7395,7 +8000,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             pl.thrust = false;
             if (jet && pl.fuel > 0) {
               v[1] += 36 * dt;
-              pl.fuel = Math.max(0, pl.fuel - 16 * dt);
+              pl.fuel = Math.max(0, pl.fuel - 3.2 * dt);
               pl.thrust = true;
               if (v[1] > 15) v[1] = 15;
             }
@@ -7973,6 +8578,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                 if (Math.abs(x - cx) > 700 || Math.abs(z - cz) > 700 || inPark(x, z)) continue;
                 put(x, 5, z, green ? 0.1 : 1, green ? 1 : 0.08, green ? 0.35 : 0.05, 0.35);
               }
+            ballLights(put);
             for (const a of antennas) {
               const on = Math.sin(time * 2.4 + a[3]) > 0.55;
               if (on) put(a[0], a[1], a[2], 1.6, 0.08, 0.04, 1.4);
@@ -8625,6 +9231,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             drawStreet(VP);
             drawCrowd(VP);
             drawCostumes(VP);
+            drawShows(VP);
             drawBirds(VP);
             placeBubbles(VP);
             gl.useProgram(P.car);
