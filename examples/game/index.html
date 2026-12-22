@@ -954,6 +954,7 @@
     <script src="./data/people-mage.js"></script>
     <script src="./data/people-rogue.js"></script>
     <script src="./data/clips.js"></script>
+    <script src="./data/midtown.js"></script>
     <script>
       {
         const go = (d) => boot(d || {});
@@ -993,7 +994,7 @@
               : "tablet";
           const LOAD = {
             desktop: {
-              cars: 3000,
+              cars: 9000,
               rain: 40000,
               mist: 48,
               shell: 3000,
@@ -1002,7 +1003,7 @@
               city: 11,
             },
             tablet: {
-              cars: 2000,
+              cars: 6000,
               rain: 20000,
               mist: 40,
               shell: 2000,
@@ -1011,7 +1012,7 @@
               city: 9,
             },
             phone: {
-              cars: 1200,
+              cars: 3500,
               rain: 10000,
               mist: 32,
               shell: 1200,
@@ -1029,15 +1030,69 @@
           }
 
           // ---------- City layout ----------
-          const PX = 100,
-            PZ = 52,
+          // Midtown at its real scale, from New York City's open data (scripts/game-manhattan.mjs):
+          // x runs west from the East River, z runs north from 22nd Street, a unit is a metre.
+          const MT = window.MIDTOWN;
+          const W = 3240,
+            D = 3720;
+          const TWO_WAY = new Set([
+              "PARK AVE",
+              "11 AVE",
+              "12 AVE",
+              "23 ST",
+              "34 ST",
+              "42 ST",
+              "57 ST",
+            ]),
+            WIDER = { "PARK AVE": 26, "12 AVE": 24 };
+          const road = (a) => {
+            const w = Math.round(WIDER[a.n] ?? a.w);
+            return { n: a.n, l: Math.round(a.c - w / 2), w, two: TWO_WAY.has(a.n) };
+          };
+          const AV = MT.avenues.map(road),
+            ST = MT.streets.map(road);
+          const avenue = (n) => AV.find((a) => a.n === n),
+            street = (n) => ST.find((a) => a.n === `${n} ST`);
+          const NX = AV.length - 1,
+            NZ = ST.length - 1;
+          // The traffic runs on an even grid, the one its kernel knows; these two lay it on the real streets.
+          const PX = 200,
+            PZ = 80,
             AW = 20,
-            SW = 12,
-            NX = 10,
-            NZ = 36;
-          const W = NX * PX,
-            D = NZ * PZ;
-          const PARK = [3 * PX + AW, 26 * PZ, 6 * PX, 34 * PZ];
+            SW = 12;
+          const layOn = (A, P, X, s) => {
+            const m = Math.max(0, Math.min(A.length - 2, Math.floor(s / P))),
+              f = s - m * P,
+              a = A[m];
+            return f < X
+              ? a.l + (f * a.w) / X
+              : a.l + a.w + ((f - X) * (A[m + 1].l - a.l - a.w)) / (P - X);
+          };
+          const wX = (s) => layOn(AV, PX, AW, s),
+            wZ = (s) => layOn(ST, PZ, SW, s);
+          const PARK = [
+            avenue("5 AVE").l + avenue("5 AVE").w + 5,
+            street(59).l + street(59).w + 5,
+            avenue("8 AVE").l - 5,
+            D + 40000,
+          ];
+          // Broadway, the one street that ignores the grid; closed to cars at Times Square, as it is.
+          const BW = 7;
+          function broadwayX(z) {
+            const b = MT.broadway;
+            let i = 0;
+            while (i < b.length - 2 && b[i + 1][1] < z) i++;
+            const [x0, z0] = b[i],
+              [x1, z1] = b[i + 1];
+            return x0 + ((x1 - x0) * (z - z0)) / (z1 - z0);
+          }
+          const TS = { x0: 1770, x1: 1960, z0: street(42).l - 6, z1: street(48).l + 16 };
+          const inTimes = (x, z) => x > TS.x0 && x < TS.x1 && z > TS.z0 && z < TS.z1;
+          // Where the game begins: 7th Avenue at 45th Street; the street's characters stand around.
+          const SX = avenue("7 AVE").l,
+            SE = SX + avenue("7 AVE").w,
+            SZ = 1800;
+          const ROCK = [1376, 2234];
           let seedState = 917;
           const rand = () => {
             seedState = (seedState + 0x6d2b79f5) | 0;
@@ -1046,17 +1101,57 @@
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
           };
           const inPark = (x, z) => x > PARK[0] && x < PARK[2] && z > PARK[1] && z < PARK[3];
-          const isWater = (x, z) =>
-            (x < -30 && x > -150) ||
-            (x > W + 30 && x < W + 150) ||
-            ((z < -30 || z > D + 30) && x > -150 && x < W + 150);
+          const isWater = (x) => (x < -30 && x > -150) || (x > W + 30 && x < W + 150);
 
-          const V = [],
+          // The walls, by squares of 240 m, so that only those in sight are drawn.
+          const CHUNK = 240,
+            chunks = new Map(),
             tiers = [],
             antennas = [],
             parkLamps = [];
-          const push = (p, n, u, v, s, t, top) =>
-            V.push(p[0], p[1], p[2], n[0], n[1], n[2], u, v, s, t, top);
+          let cur;
+          function chunkAt(x, z) {
+            const k = Math.floor(x / CHUNK) + "," + Math.floor(z / CHUNK);
+            cur = chunks.get(k);
+            if (!cur) {
+              cur = {
+                a: new Float32Array(1 << 15),
+                n: 0,
+                x0: 1e9,
+                x1: -1e9,
+                z0: 1e9,
+                z1: -1e9,
+                y1: 0,
+              };
+              chunks.set(k, cur);
+            }
+          }
+          function push(p, n, u, v, s, t, top) {
+            if (cur.n + 11 > cur.a.length) {
+              const b = new Float32Array(cur.a.length * 2);
+              b.set(cur.a);
+              cur.a = b;
+            }
+            const a = cur.a,
+              o = cur.n;
+            a[o] = p[0];
+            a[o + 1] = p[1];
+            a[o + 2] = p[2];
+            a[o + 3] = n[0];
+            a[o + 4] = n[1];
+            a[o + 5] = n[2];
+            a[o + 6] = u;
+            a[o + 7] = v;
+            a[o + 8] = s;
+            a[o + 9] = t;
+            a[o + 10] = top;
+            cur.n += 11;
+            if (p[0] < cur.x0) cur.x0 = p[0];
+            if (p[0] > cur.x1) cur.x1 = p[0];
+            if (p[2] < cur.z0) cur.z0 = p[2];
+            if (p[2] > cur.z1) cur.z1 = p[2];
+            if (p[1] > cur.y1) cur.y1 = p[1];
+          }
           function face(a, b, c, d, n, ua, ub, s, t, top) {
             push(a, n, ua[0], ua[1], s, t, top);
             push(b, n, ub[0], ub[1], s, t, top);
@@ -1065,187 +1160,426 @@
             push(c, n, ub[0], ub[2], s, t, top);
             push(d, n, ua[0], ua[2], s, t, top);
           }
-          function box(x0, x1, z0, z1, y0, y1, s, t, top, solid = true) {
-            const dx = x1 - x0,
-              dz = z1 - z0;
-            face(
-              [x0, y0, z0],
-              [x1, y0, z0],
-              [x1, y1, z0],
-              [x0, y1, z0],
-              [0, 0, -1],
-              [0, y0, y1],
-              [dx, y0, y1],
-              s,
-              t,
-              top,
-            );
-            face(
-              [x1, y0, z1],
-              [x0, y0, z1],
-              [x0, y1, z1],
-              [x1, y1, z1],
-              [0, 0, 1],
-              [0, y0, y1],
-              [dx, y0, y1],
-              s,
-              t,
-              top,
-            );
-            face(
-              [x0, y0, z1],
-              [x0, y0, z0],
-              [x0, y1, z0],
-              [x0, y1, z1],
-              [-1, 0, 0],
-              [0, y0, y1],
-              [dz, y0, y1],
-              s,
-              t,
-              top,
-            );
-            face(
-              [x1, y0, z0],
-              [x1, y0, z1],
-              [x1, y1, z1],
-              [x1, y1, z0],
-              [1, 0, 0],
-              [0, y0, y1],
-              [dz, y0, y1],
-              s,
-              t,
-              top,
-            );
-            push([x0, y1, z0], [0, 1, 0], x0, z0, s, t, top);
-            push([x1, y1, z0], [0, 1, 0], x1, z0, s, t, top);
-            push([x1, y1, z1], [0, 1, 0], x1, z1, s, t, top);
-            push([x0, y1, z0], [0, 1, 0], x0, z0, s, t, top);
-            push([x1, y1, z1], [0, 1, 0], x1, z1, s, t, top);
-            push([x0, y1, z1], [0, 1, 0], x0, z1, s, t, top);
-            if (solid) tiers.push({ x0, x1, z0, z1, y0, y1 });
+          // The triangles of an outline, an ear at a time.
+          function ears(p) {
+            const n = p.length,
+              V = Array.from({ length: n }, (_, i) => i),
+              out = [];
+            const cr = (a, b, c) =>
+              (p[b][0] - p[a][0]) * (p[c][1] - p[a][1]) - (p[b][1] - p[a][1]) * (p[c][0] - p[a][0]);
+            let guard = 0;
+            while (V.length > 3 && guard++ < 400) {
+              let done = false;
+              for (let i = 0; i < V.length; i++) {
+                const a = V[(i + V.length - 1) % V.length],
+                  b = V[i],
+                  c = V[(i + 1) % V.length];
+                if (cr(a, b, c) <= 1e-6) continue;
+                if (
+                  V.some(
+                    (q) =>
+                      q !== a &&
+                      q !== b &&
+                      q !== c &&
+                      cr(a, b, q) >= 0 &&
+                      cr(b, c, q) >= 0 &&
+                      cr(c, a, q) >= 0,
+                  )
+                )
+                  continue;
+                out.push(a, b, c);
+                V.splice(i, 1);
+                done = true;
+                break;
+              }
+              if (!done) break;
+            }
+            for (let i = 1; i + 1 < V.length; i++) out.push(V[0], V[i], V[i + 1]);
+            return out;
           }
-          function prism(cx, cz, r0, r1, y0, y1, n, s, t, top, solid) {
-            const k = (r0 - r1) / Math.max(0.01, y1 - y0);
+          // The outline cut into boxes, for the collisions, the rain and the heights.
+          function boxesOf(p, y0, y1) {
+            let x0 = 1e9,
+              x1 = -1e9,
+              z0 = 1e9,
+              z1 = -1e9,
+              a2 = 0;
+            p.forEach(([x, z], i) => {
+              const q = p[(i + 1) % p.length];
+              a2 += x * q[1] - q[0] * z;
+              x0 = Math.min(x0, x);
+              x1 = Math.max(x1, x);
+              z0 = Math.min(z0, z);
+              z1 = Math.max(z1, z);
+            });
+            if (a2 / 2 > 0.93 * (x1 - x0) * (z1 - z0))
+              return void tiers.push({ x0, x1, z0, z1, y0, y1 });
+            const cuts = [z0, ...p.map((q) => q[1]).sort((a, b) => a - b), z1],
+              ys = [z0];
+            for (const c of cuts) {
+              const last = ys[ys.length - 1];
+              if (c - last < 1.5) continue;
+              const k = Math.ceil((c - last) / 8);
+              for (let i = 1; i <= k; i++) ys.push(last + ((c - last) * i) / k);
+            }
+            ys[ys.length - 1] = z1;
+            for (let i = 0; i + 1 < ys.length; i++) {
+              const m = (ys[i] + ys[i + 1]) / 2,
+                xs = [];
+              p.forEach((a, j) => {
+                const b = p[(j + 1) % p.length];
+                if (a[1] <= m !== b[1] <= m)
+                  xs.push(a[0] + ((b[0] - a[0]) * (m - a[1])) / (b[1] - a[1]));
+              });
+              xs.sort((a, b) => a - b);
+              for (let j = 0; j + 1 < xs.length; j += 2)
+                if (xs[j + 1] - xs[j] > 0.5)
+                  tiers.push({ x0: xs[j], x1: xs[j + 1], z0: ys[i], z1: ys[i + 1], y0, y1 });
+            }
+          }
+          // An outline raised from y0 to y1; `q`, when given, is the outline at the top.
+          function raise(p, y0, y1, s, t, top, solid = true, q = p) {
+            let u = 0;
+            const n = p.length;
             for (let i = 0; i < n; i++) {
-              const a0 = (i / n) * Math.PI * 2,
-                a1 = ((i + 1) / n) * Math.PI * 2,
-                am = (a0 + a1) / 2;
-              const c0 = Math.cos(a0),
-                s0 = Math.sin(a0),
-                c1 = Math.cos(a1),
-                s1 = Math.sin(a1);
-              const nl = Math.hypot(1, k),
-                nn = [Math.cos(am) / nl, k / nl, Math.sin(am) / nl];
-              const L = (2 * Math.PI * r0) / n;
+              const a = p[i],
+                b = p[(i + 1) % n],
+                c = q[(i + 1) % n],
+                d = q[i];
+              const dx = b[0] - a[0],
+                dz = b[1] - a[1],
+                L = Math.hypot(dx, dz);
+              if (L < 0.05) continue;
+              const slope =
+                  q === p ? 0 : (Math.hypot(d[0] - a[0], d[1] - a[1]) * 0.7) / Math.max(1, y1 - y0),
+                m = Math.hypot(1, slope);
               face(
-                [cx + c0 * r0, y0, cz + s0 * r0],
-                [cx + c1 * r0, y0, cz + s1 * r0],
-                [cx + c1 * r1, y1, cz + s1 * r1],
-                [cx + c0 * r1, y1, cz + s0 * r1],
-                nn,
-                [i * L, y0, y1],
-                [(i + 1) * L, y0, y1],
+                [a[0], y0, a[1]],
+                [b[0], y0, b[1]],
+                [c[0], y1, c[1]],
+                [d[0], y1, d[1]],
+                [dz / L / m, slope / m, -dx / L / m],
+                [L > 24 ? 0 : u, y0, y1],
+                [(L > 24 ? 0 : u) + L, y0, y1],
                 s,
                 t,
                 top,
               );
+              u += L;
             }
-            if (solid) tiers.push({ x0: cx - r0, x1: cx + r0, z0: cz - r0, z1: cz + r0, y0, y1 });
+            for (const i of ears(q))
+              push([q[i][0], y1, q[i][1]], [0, 1, 0], q[i][0], q[i][1], s, t, top);
+            if (solid) boxesOf(p, y0, y1);
           }
-          const hfac = (x, z) => {
-            const g = (c, s) => Math.exp(-(((z - c) / s) ** 2));
-            return (
-              Math.min(1, g(230, 240) + g(1060, 270) * 1.1) *
-              (0.7 + 0.3 * Math.exp(-(((x - 500) / 420) ** 2)))
-            );
+          const rect = (x0, x1, z0, z1) => [
+            [x0, z0],
+            [x1, z0],
+            [x1, z1],
+            [x0, z1],
+          ];
+          const ring = (x, z, r, n, turn = 0) =>
+            Array.from({ length: n }, (_, i) => [
+              x + r * Math.cos((i / n) * Math.PI * 2 + turn),
+              z + r * Math.sin((i / n) * Math.PI * 2 + turn),
+            ]);
+          const box = (x0, x1, z0, z1, y0, y1, s, t, top, solid = true) =>
+            raise(rect(x0, x1, z0, z1), y0, y1, s, t, top, solid);
+          const prism = (x, z, r0, r1, y0, y1, n, s, t, top, solid) =>
+            raise(ring(x, z, r0, n), y0, y1, s, t, top, solid, ring(x, z, Math.max(0.02, r1), n));
+          const middle = (p) => {
+            let a = 0,
+              x = 0,
+              z = 0;
+            p.forEach((q, i) => {
+              const r = p[(i + 1) % p.length],
+                k = q[0] * r[1] - r[0] * q[1];
+              a += k;
+              x += (q[0] + r[0]) * k;
+              z += (q[1] + r[1]) * k;
+            });
+            return [x / (3 * a), z / (3 * a), a / 2];
           };
-          function building(x0, x1, z0, z1, hf) {
-            const r = rand(),
-              seed = rand() * 997;
-            const tall = rand() < 0.07 + 0.55 * hf;
-            const h = tall
-              ? 60 + Math.pow(rand(), 1.6) * (70 + 330 * hf)
-              : 12 + rand() * 20 + hf * 22 * rand();
-            const type = tall ? (r < 0.45 ? 2 : r < 0.8 ? 3 : 1) : r < 0.62 ? 0 : 1;
-            const w = x1 - x0,
-              d = z1 - z0;
-            if (h > 85 && w > 14 && d > 14) {
-              const h1 = h * (0.28 + 0.2 * rand()),
-                h2 = h * (0.6 + 0.18 * rand());
-              const i1 = 2 + rand() * 3,
-                i2 = i1 + 2 + rand() * 3;
-              box(x0, x1, z0, z1, 0, h1, seed, type, h);
-              box(x0 + i1, x1 - i1, z0 + i1, z1 - i1, h1, h2, seed, type, h);
-              if (w - 2 * i2 > 4 && d - 2 * i2 > 4)
-                box(x0 + i2, x1 - i2, z0 + i2, z1 - i2, h2, h, seed, type, h);
-              else box(x0 + i1, x1 - i1, z0 + i1, z1 - i1, h2, h, seed, type, h);
-              if (h > 200 && rand() < 0.65) {
-                const cx = (x0 + x1) / 2,
-                  cz = (z0 + z1) / 2,
-                  sh = 18 + rand() * 50;
-                box(cx - 0.7, cx + 0.7, cz - 0.7, cz + 0.7, h, h + sh, seed, type, h + sh);
-                antennas.push([cx, h + sh + 0.6, cz, rand() * 6]);
-              } else if (h > 140)
-                antennas.push([(x0 + x1) / 2, h + 0.8, (z0 + z1) / 2, rand() * 6]);
-            } else box(x0, x1, z0, z1, 0, h, seed, type, h);
-            if (!tall && rand() < 0.45 && w > 7 && d > 7) {
-              const cx = x0 + 3 + rand() * (w - 6),
-                cz = z0 + 3 + rand() * (d - 6);
-              prism(cx, cz, 1.7, 1.7, h + 2, h + 5.6, 8, seed, 5, h, true);
-              prism(cx, cz, 1.85, 0, h + 5.6, h + 7.2, 8, seed, 5, h, false);
-            }
-          }
-          // Manhattan
-          for (let k = 0; k < NX; k++) {
-            const bx0 = k * PX + AW + 3,
-              bx1 = (k + 1) * PX - 3;
-            for (let m = 0; m < NZ; m++) {
-              const bz0 = m * PZ + SW + 3,
-                bz1 = (m + 1) * PZ - 3;
-              if (inPark((bx0 + bx1) / 2, (bz0 + bz1) / 2)) continue;
-              const hf = hfac((bx0 + bx1) / 2, (bz0 + bz1) / 2);
-              if (rand() < 0.1 + 0.3 * hf) {
-                const cut = bx0 + (bx1 - bx0) * (0.35 + 0.3 * rand());
-                if (rand() < 0.5) building(bx0, bx1, bz0, bz1, hf);
-                else {
-                  building(bx0, cut - 1, bz0, bz1, hf);
-                  building(cut + 1, bx1, bz0, bz1, hf);
+          const inside = (p, x, z) => {
+            let c = false;
+            p.forEach((a, j) => {
+              const b = p[(j + 1) % p.length];
+              if (a[1] > z !== b[1] > z && x < a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]))
+                c = !c;
+            });
+            return c;
+          };
+          const shrink = (p, m, fx, fz = fx) =>
+            p.map(([x, z]) => [m[0] + (x - m[0]) * fx, m[1] + (z - m[1]) * fz]);
+          const mast = (x, z, y0, y1, r, s) => {
+            prism(x, z, r, 0.15, y0, y1, 6, s, 5, y1, false);
+            antennas.push([x, y1 + 0.6, z, s % 6]);
+          };
+          // The towers everyone knows, their shape by hand: [x, z, their data's height, how they rise].
+          const FAMOUS = [
+            [
+              1402,
+              947,
+              378,
+              (p, m, s) => {
+                // The Empire State: five floors on the whole plot, the wings, the shaft, the crown and its mast.
+                raise(p, 0, 22, s, 3, 380);
+                const [x, z] = m,
+                  o = (a, b, y0, y1) => box(x - a, x + a, z - b, z + b, y0, y1, s, 3, 380);
+                o(50, 24, 22, 82);
+                o(44, 21, 82, 110);
+                o(35, 20, 110, 270);
+                o(29, 17, 270, 300);
+                o(24, 14, 300, 320);
+                prism(x, z, 9, 7, 320, 366, 12, s, 3, 381, true);
+                prism(x, z, 6.5, 2.4, 366, 381, 12, s, 3, 381, true);
+                mast(x, z, 381, 443, 1.6, s);
+              },
+            ],
+            [
+              766,
+              1685,
+              289,
+              (p, m, s) => {
+                // The Chrysler: brick, then seven arcs of steel one in the other, and the needle.
+                const [x, z] = m;
+                raise(p, 0, 60, s, 3, 282);
+                raise(shrink(p, m, 0.78), 60, 96, s, 3, 282);
+                box(x - 17, x + 17, z - 17, z + 17, 96, 212, s, 3, 282);
+                let r = 21;
+                for (let k = 0; k < 7; k++) {
+                  const y = 212 + k * 10;
+                  raise(
+                    ring(x, z, r, 8, Math.PI / 8),
+                    y,
+                    y + 10,
+                    s,
+                    3,
+                    282,
+                    k < 5,
+                    ring(x, z, r * 0.8, 8, Math.PI / 8),
+                  );
+                  r *= 0.8;
                 }
-              } else {
-                const mid = (bz0 + bz1) / 2;
-                for (const [za, zb] of [
-                  [bz0, mid - 0.5],
-                  [mid + 0.5, bz1],
-                ]) {
-                  let x = bx0;
-                  while (x < bx1 - 6) {
-                    const wdt = Math.min(bx1 - x, 8 + rand() * 14);
-                    building(x, x + wdt - 0.4, za, zb, hf);
-                    x += wdt;
-                  }
+                mast(x, z, 282, 319, 2.6, s);
+              },
+            ],
+            [
+              1480,
+              2234,
+              254,
+              (p, m, s) => {
+                // 30 Rock: a slab that steps up from its plaza.
+                raise(p, 0, 34, s, 3, 259);
+                const [x, z] = m;
+                box(x - 52, x + 50, z - 17, z + 17, 34, 205, s, 3, 259);
+                box(x - 46, x + 44, z - 14.5, z + 14.5, 205, 238, s, 3, 259);
+                box(x - 38, x + 38, z - 12, z + 12, 238, 259, s, 3, 259);
+              },
+            ],
+            [
+              1689,
+              1672,
+              271,
+              (p, m, s) => {
+                // The glass tower by Bryant Park, cut like a crystal, and its spire.
+                raise(p, 0, 32, s, 2, 288);
+                const a = shrink(p, m, 0.72, 0.8);
+                raise(a, 32, 288, s, 2, 288, true, shrink(a, [m[0] + 6, m[1] - 4], 0.74));
+                mast(m[0] + 6, m[1] - 4, 288, 366, 2, s);
+              },
+            ],
+            [
+              2066,
+              1507,
+              230,
+              (p, m, s) => {
+                raise(p, 0, 26, s, 2, 256);
+                raise(shrink(p, m, 0.5, 0.72), 26, 228, s, 2, 256);
+                raise(shrink(p, m, 0.42, 0.62), 228, 256, s, 2, 256);
+                mast(m[0], m[1], 256, 319, 1.4, s);
+              },
+            ],
+          ];
+          function building(p, h, year) {
+            const m = middle(p),
+              [x, z, area] = m,
+              s = Math.round(rand() * 9970) / 10;
+            chunkAt(x, z);
+            const f = FAMOUS.find(
+              (q) => Math.hypot(q[0] - x, q[1] - z) < 45 && Math.abs(q[2] - h) < 12,
+            );
+            if (f) return f[3](p, m, s);
+            const r = rand(),
+              late = year >= 1958;
+            // brick, stone, glass or limestone, as its year has it; a third of a unit more on Times Square, whose walls are screens
+            let t =
+              h > 45
+                ? late
+                  ? r < 0.72
+                    ? 2
+                    : 3
+                  : r < 0.45
+                    ? 0
+                    : 3
+                : year < 1945
+                  ? r < 0.68
+                    ? 0
+                    : 1
+                  : r < 0.45
+                    ? 1
+                    : r < 0.75
+                      ? 2
+                      : 0;
+            if (h > 120 && late) t = r < 0.85 ? 2 : 3;
+            const lit = inTimes(x, z) || p.some((q) => inTimes(q[0], q[1]));
+            if (lit) t += 0.3;
+            const step = (k, fz) => {
+              const q = shrink(p, m, k, fz);
+              return q.every((c) => inside(p, c[0], c[1])) ? q : null;
+            };
+            if (h > 48 && area > 260 && !late) {
+              // before 1961 the law drew the towers: a base, then set back at each step to let the light down
+              const big = Math.min(1, Math.sqrt(1500 / area)),
+                a = step(0.9),
+                b = step(0.76),
+                c = step(Math.min(0.62, big));
+              if (a && b && c) {
+                const y1 = Math.min(h * 0.5, 38 + rand() * 14),
+                  y2 = y1 + (h - y1) * 0.28,
+                  y3 = y1 + (h - y1) * 0.55;
+                raise(p, 0, y1, s, t, h);
+                raise(a, y1, y2, s, t, h);
+                raise(b, y2, y3, s, t, h);
+                raise(c, y3, h, s, t, h);
+                if (h > 110) {
+                  const e = shrink(c, m, 0.5);
+                  raise(e, h, h + 9, s, t, h + 9);
+                  if (rand() < 0.5)
+                    raise(
+                      shrink(e, m, 0.9),
+                      h + 9,
+                      h + 24,
+                      s,
+                      5,
+                      h + 24,
+                      false,
+                      shrink(e, m, 0.06),
+                    );
+                }
+                return;
+              }
+            }
+            if (h > 75 && late && area > 1500) {
+              // then a podium and a tower alone on its plaza
+              const k = Math.min(0.94, Math.sqrt((h > 250 ? 1500 : 2300) / area)),
+                q = step(k);
+              if (q) {
+                const y1 = 14 + rand() * 14;
+                raise(p, 0, y1, s, t, h);
+                raise(q, y1, h - 7, s, t, h);
+                raise(shrink(q, m, 0.86), h - 7, h, s, t, h);
+                if (h > 190) antennas.push([x, h + 1, z, s % 6]);
+                return;
+              }
+            }
+            raise(p, 0, h, s, t, h);
+            if (h > 140) antennas.push([x, h + 1, z, s % 6]);
+            // the lift's house, the water tank on its legs
+            if (h > 14 && area > 120) {
+              const e = Math.min(4, Math.sqrt(area) * 0.14),
+                q = rect(x - e, x + e, z - e, z + e);
+              if (q.every((c) => inside(p, c[0], c[1]))) raise(q, h, h + 3.4, s, 5, h, false);
+              if (!late && h < 80 && rand() < 0.3) {
+                const cx = x + (p[0][0] - x) * 0.55,
+                  cz = z + (p[0][1] - z) * 0.55;
+                if (inside(p, cx, cz)) {
+                  prism(cx, cz, 1.7, 1.7, h + 2.4, h + 6, 7, s, 5, h, false);
+                  prism(cx, cz, 1.9, 0, h + 6, h + 7.6, 7, s, 5, h, false);
                 }
               }
             }
           }
-          // Central park: trees and lamps
-          for (let i = 0; i < 520; i++) {
+          {
+            const b = atob(MT.buildings),
+              u = new Uint8Array(b.length);
+            for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i);
+            const a = new Int16Array(u.buffer);
+            for (let i = 0; i < a.length;) {
+              const n = a[i],
+                h = a[i + 1] / 4,
+                year = a[i + 2] + 1700,
+                p = [];
+              for (let k = 0; k < n; k++) p.push([a[i + 3 + 2 * k] / 4, a[i + 4 + 2 * k] / 4]);
+              building(p, h, year);
+              i += 3 + 2 * n;
+            }
+            MT.buildings = "";
+          }
+          // Central Park: trees and lamps
+          for (let i = 0; i < 1500; i++) {
             const x = PARK[0] + 6 + rand() * (PARK[2] - PARK[0] - 12),
-              z = PARK[1] + 6 + rand() * (PARK[3] - PARK[1] - 12);
+              z = PARK[1] + 6 + rand() * (D - PARK[1]);
             const r = 2 + rand() * 2.5,
               h = 5 + rand() * 6;
+            chunkAt(x, z);
             prism(x, z, 0.35, 0.35, 0, h * 0.35, 5, rand() * 99, 5, h, false);
             prism(x, z, r, 0, h * 0.3, h, 7, rand() * 99, 4, h, false);
           }
-          for (let i = 0; i < 90; i++)
+          for (let i = 0; i < 260; i++)
             parkLamps.push([
               PARK[0] + rand() * (PARK[2] - PARK[0]),
               4,
-              PARK[1] + rand() * (PARK[3] - PARK[1]),
+              PARK[1] + rand() * (D - PARK[1]),
             ]);
-          // The far shores across the rivers are the endless city, streamed (cityStep).
-          const buildData = new Float32Array(V);
-          V.length = 0;
-          const buildCount = buildData.length / 11;
+          // The great tree of the Rockefeller Center's plaza, for the season, and its lights.
+          {
+            const [x, z] = ROCK;
+            chunkAt(x, z);
+            prism(x, z, 0.8, 0.7, 0, 4, 8, 5, 5, 26, true);
+            for (let k = 0; k < 6; k++)
+              prism(
+                x,
+                z,
+                7.4 - k * 1.15,
+                3.4 - k * 0.62,
+                2.6 + k * 3.7,
+                7.6 + k * 3.7,
+                12,
+                k,
+                4,
+                26,
+                false,
+              );
+            for (let i = 0; i < 260; i++) {
+              const y = 3 + rand() * 21,
+                r = 7.2 * (1 - (y - 2.6) / 24) + 0.3,
+                a = rand() * 6.283;
+              parkLamps.push([x + r * Math.cos(a), y, z + r * Math.sin(a), i % 5]);
+            }
+            parkLamps.push([x, 26.2, z, 9]);
+          }
+          // The far shores across the rivers, and the city north and south of here, are the endless city, streamed (cityStep).
+          let total = 0;
+          for (const c of chunks.values()) total += c.n;
+          const CH = [];
+          let buildData = new Float32Array(total);
+          {
+            let o = 0;
+            for (const c of chunks.values()) {
+              buildData.set(c.a.subarray(0, c.n), o);
+              CH.push({
+                first: o / 11,
+                count: c.n / 11,
+                x0: c.x0,
+                x1: c.x1,
+                z0: c.z0,
+                z1: c.z1,
+                y1: c.y1,
+              });
+              o += c.n;
+            }
+            chunks.clear();
+          }
           // collision grid
           const CELL = 25,
             grid = new Map();
@@ -1274,19 +1608,36 @@
 
           // static glow sprites: lamps
           const lamps = [];
-          for (let k = 0; k <= NX; k++)
+          const lampAt = (x, y, z, s) => {
+            if (inPark(x, z) || (z > TS.z0 && z < TS.z1 && x > SX - 1 && x < SE + 1)) return;
+            const g = grid.get(Math.floor(x / CELL) + "," + Math.floor(z / CELL));
+            if (!g?.some((t) => x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1 && t.y0 < y))
+              lamps.push(x, y, z, 1, 0.61, 0.3, s);
+          };
+          for (const a of AV)
             for (let z = 13; z < D; z += 26) {
-              for (const x of [k * PX - 1.2, k * PX + AW + 1.2])
-                if (x > -2 && x < W + 2 && !inPark(x, z)) lamps.push(x, 6.2, z, 1, 0.62, 0.3, 1.5);
+              lampAt(a.l - 1.2, 6.2, z, 1.5);
+              lampAt(a.l + a.w + 1.2, 6.2, z, 1.5);
             }
-          for (let m = 0; m <= NZ; m++)
+          for (const b of ST)
             for (let x = 17; x < W; x += 34) {
-              for (const z of [m * PZ - 1.2, m * PZ + SW + 1.2])
-                if (z > -2 && z < D + 2 && !inPark(x, z) && x % PX > AW + 2)
-                  lamps.push(x, 5.8, z, 1, 0.6, 0.3, 1.3);
+              if (AV.some((a) => x > a.l - 2 && x < a.l + a.w + 2)) continue;
+              lampAt(x, 5.8, b.l - 1.2, 1.3);
+              lampAt(x, 5.8, b.l + b.w + 1.2, 1.3);
             }
-          for (const p of parkLamps) lamps.push(p[0], p[1], p[2], 1, 0.82, 0.55, 1.2);
-          for (let z = -200; z < D + 200; z += 18) {
+          const TREE_COLS = [
+            [1.3, 0.25, 0.12],
+            [1.2, 0.9, 0.35],
+            [0.2, 0.5, 1.4],
+            [0.25, 1.1, 0.4],
+            [1.2, 0.3, 0.9],
+          ];
+          for (const p of parkLamps) {
+            if (p[3] === undefined) lamps.push(p[0], p[1], p[2], 1, 0.82, 0.55, 1.2);
+            else if (p[3] === 9) lamps.push(p[0], p[1], p[2], 3, 2.8, 2.2, 2.4);
+            else lamps.push(p[0], p[1], p[2], ...TREE_COLS[p[3]], 0.34);
+          }
+          for (let z = 0; z < D; z += 18) {
             lamps.push(-150, 3, z, 1, 0.7, 0.35, 1.1);
             lamps.push(W + 150, 3, z, 1, 0.7, 0.35, 1.1);
           }
@@ -1298,15 +1649,45 @@
           // and once over typed arrays, as it is written for speed; both give the same
           // bits, which the lab checks. Peras and AssemblyScript are to be plugged in.
           const lanes = [];
-          for (let k = 0; k < NX; k++) {
-            const dir = k % 2 ? 1 : -1;
-            for (const off of [3, 7.5, 12, 16.5])
-              lanes.push({ ax: 0, c: k * PX + off, dir, len: D, P: PZ, X: SW, ave: 1 });
+          // The real directions: 1st Avenue up, 2nd down, and so on; the even streets run east, the odd ones west.
+          const UP = new Set([
+            "1 AVE",
+            "3 AVE",
+            "MADISON AVE",
+            "AVE OF THE AMERICAS",
+            "8 AVE",
+            "10 AVE",
+          ]);
+          for (const a of AV) {
+            const n = a.w > 13 ? 4 : 3;
+            for (let i = 0; i < n; i++) {
+              const right = i < n / 2; // going up, one keeps to the right, which is the east
+              lanes.push({
+                ax: 0,
+                c: a.l + (a.w * (i + 0.5)) / n,
+                dir: (a.two ? right : UP.has(a.n)) ? 1 : -1,
+                len: NZ * PZ,
+                P: PZ,
+                X: SW,
+                ave: 1,
+                k: 2.2,
+              });
+            }
           }
-          for (let m = 0; m < NZ; m += 2) {
-            const dir = (m / 2) % 2 ? 1 : -1;
-            for (const off of [3, 9])
-              lanes.push({ ax: 1, c: m * PZ + off, dir, len: W, P: PX, X: AW, ave: 0 });
+          for (const b of ST) {
+            const n = b.two ? 4 : 2,
+              west = Number.parseInt(b.n, 10) % 2 === 1;
+            for (let i = 0; i < n; i++)
+              lanes.push({
+                ax: 1,
+                c: b.l + b.w / 2 + (i - (n - 1) / 2) * (b.two ? b.w / 4 : 3.1),
+                dir: (b.two ? i >= n / 2 : west) ? 1 : -1,
+                len: NX * PX,
+                P: PX,
+                X: AW,
+                ave: 0,
+                k: b.two ? 1.4 : 0.8,
+              });
           }
           const LN = lanes.length,
             CAP = lanes.map((l) => Math.floor(l.len / 8)),
@@ -1324,13 +1705,13 @@
           }
           function makeTraffic(want) {
             const R = { seed: 4242 },
-              total = LLEN.reduce((a, b) => a + b, 0),
+              total = lanes.reduce((a, l) => a + l.len * l.k, 0),
               cnt = new Int32Array(LN),
               start = new Int32Array(LN);
             const goal = Math.min(want, MAXCARS);
             let sum = 0;
             for (let l = 0; l < LN; l++) {
-              cnt[l] = Math.min(CAP[l], Math.floor((goal * LLEN[l]) / total));
+              cnt[l] = Math.min(CAP[l], Math.floor((goal * LLEN[l] * lanes[l].k) / total));
               sum += cnt[l];
             }
             for (let k = 0; sum < goal && k < LN * 8; k++) {
@@ -1485,8 +1866,8 @@
             for (let j = 0; j < T.n; j++) a += T.s[j] * ((j % 7) + 1) + T.v[j];
             return a;
           }
-          // Rain over the city's heights, a cell every 2 m.
-          const HFR = 2,
+          // Rain over the city's heights, a cell every 4 m.
+          const HFR = 4,
             HX0 = -160,
             HZ0 = -160,
             HW = Math.ceil((W + 320) / HFR),
@@ -1616,11 +1997,9 @@
           }
           // ---------- fireworks: shells shared, sparks written two ways ----------
           const FW_SITES = [
-            [-90, 640],
-            [W + 90, 640],
-            [(PARK[0] + PARK[2]) / 2, (PARK[1] + PARK[3]) / 2],
-            [-90, 1150],
-            [W + 90, 1150],
+            [SX - 60, SZ + 150],
+            [SX + 90, SZ + 230],
+            [(PARK[0] + PARK[2]) / 2, PARK[1] + 200],
           ];
           const FW_COLS = [
             [3.2, 2.2, 0.7],
@@ -1683,15 +2062,15 @@
               F.flash[2] += c[2] * k;
             }
           }
-          function launchShow(F, shells, cx = 3 * PX + 10, cz = 620) {
+          function launchShow(F, shells, cx = SX + 9, cz = SZ) {
             if (F === sim.fw && window.__reactReady) {
               stats.shows++;
               setTimeout(() => reactTo("show", true), 2500);
             }
-            // over the rivers beside the player, and over the roofs ahead of them
+            // over the roofs beside the player and ahead of them
             const sites = [
-              [-90, cz + 150],
-              [W + 90, cz + 150],
+              [cx - 70, cz + 90],
+              [cx + 70, cz + 110],
               [cx, cz + 170],
               [cx - 120, cz + 230],
               [cx + 120, cz + 230],
@@ -1704,8 +2083,8 @@
                   x: site[0] + (rnd(F) - 0.5) * 60,
                   y: 2,
                   z: site[1] + (rnd(F) - 0.5) * 60,
-                  vy: 40 + rnd(F) * 16,
-                  fuse: 2 + rnd(F) * 0.9,
+                  vy: 62 + rnd(F) * 22,
+                  fuse: 2.6 + rnd(F) * 0.9,
                   col: Math.floor(rnd(F) * FW_COLS.length),
                   count: F.perShell,
                 },
@@ -2035,10 +2414,10 @@
           const MCELL = 6,
             MNY = 16;
           const VENTS = [];
-          for (let k = 1; k < NX; k++)
+          for (let k = 0; k <= NX; k++)
             for (let m = 1; m < NZ; m++)
-              if ((k * 7 + m * 13) % 5 === 0)
-                VENTS.push([k * PX + AW * 0.5 + ((m % 3) - 1) * 4, m * PZ + SW * 0.5]);
+              if ((k * 7 + m * 13) % 4 === 0 && !inPark(AV[k].l + 8, ST[m].l + 4))
+                VENTS.push([AV[k].l + AV[k].w * 0.5 + ((m % 3) - 1) * 4, ST[m].l + ST[m].w * 0.5]);
           function makeMist(n, cx, cz) {
             const ox = Math.floor((cx - (n * MCELL) / 2) / MCELL) * MCELL,
               oz = Math.floor((cz - (n * MCELL) / 2) / MCELL) * MCELL;
@@ -2745,16 +3124,16 @@
             engine: "fast",
             T: makeTraffic(LOAD.cars),
             TO: null,
-            R: makeRain(LOAD.rain, 3 * PX + 10, 620),
+            R: makeRain(LOAD.rain, SX + 9, SZ),
             RO: null,
             ms: 0,
             fw: makeShow(31337),
             duel: null,
             nextShow: 45,
-            mist: makeMist(LOAD.mist, 3 * PX + 10, 620),
+            mist: makeMist(LOAD.mist, SX + 9, SZ),
             dust: makeDust(),
             dustRate: LOAD.dust,
-            flock: makeFlock(LOAD.birds, 3 * PX + 10, 620),
+            flock: makeFlock(LOAD.birds, SX + 9, SZ),
             weather: { kind: "clair", t: 0, wet: 0.15, snow: 0, bolt: 6, wind: 2.5 },
           };
           sim.fw.perShell = LOAD.shell;
@@ -2824,15 +3203,17 @@ uniform vec3 uCam; uniform float uTime; uniform vec3 uFlash; uniform sampler2D u
 float paintAt(vec2 p){return texture(uPaint,(p-vec2(-160.,-160.))/vec2(${PWc}.,${PDc}.)).r;}
 vec3 painted(vec3 col,vec3 light,float pc){vec3 pink=vec3(1.,.16,.5);return mix(col,pink*(light*.9+.02)+pink*.015,pc*.88);}
 float h11(float x){return fract(sin(x*127.1)*43758.5453);}
-float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float h21(vec2 p){vec3 q=fract(mod(p.xyx,4096.)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}
 const vec3 MOON=normalize(vec3(-.35,.42,-.83));
-vec3 skyCol(vec3 d){float y=max(d.y,0.);vec3 top=vec3(.004,.006,.022),hor=vec3(.075,.045,.085),glow=vec3(.42,.19,.09);
+vec3 skyCol(vec3 d){float y=max(d.y,0.);vec3 top=vec3(.003,.007,.028),hor=vec3(.035,.05,.105),glow=vec3(.34,.17,.13);
  vec3 c=mix(hor,top,pow(y,.42));c+=glow*exp(-y*11.)*.75;return c;}
 vec3 fogged(vec3 col,vec3 wp){vec3 d=wp-uCam;float dist=length(d);
- float f=1.-exp(-dist*.0011-max(0.,dist-300.)*.0007);f*=.6+.4*exp(-max(wp.y,0.)*.006);
- vec3 fc=skyCol(normalize(vec3(d.x,.03,d.z)))*1.1;return mix(col,fc,clamp(f,0.,1.));}
+ float hi=smoothstep(20.,220.,uCam.y);float f=1.-exp(-(dist*.0011+max(0.,dist-300.)*.0007)*(1.-.62*hi));f*=.6+.4*exp(-max(wp.y,0.)*.006);
+ vec3 fc=skyCol(normalize(vec3(d.x,.05+.09*hi,d.z)))*(.95-.3*hi);
+ vec3 haze=vec3(.30,.16,.08)*exp(-max(wp.y,0.)*.045)*(1.-exp(-dist*.0035))*.5*exp(-max(uCam.y,0.)*.006);
+ return mix(col,fc,clamp(f,0.,1.))+haze;}
 `;
           const FSQ = `#version 300 es
 out vec2 vUV;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);vUV=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
@@ -2856,47 +3237,104 @@ void main(){vec3 d=normalize(uF+(vUV.x*2.-1.)*uTan.x*uR+(vUV.y*2.-1.)*uTan.y*uU)
             const BUILD_FS =
               HEAD +
               `
-in vec3 vP;in vec3 vN;in vec2 vW;flat in vec3 vK;out vec4 o;
+in vec3 vP;in vec3 vN;in vec2 vW;flat in vec3 vK;out vec4 o;uniform sampler2D uAds,uNeon;
+// A room behind a window: the ray goes on into a box, its walls, its ceiling lamp and, at times, someone standing there.
+vec3 room(vec2 f,vec2 sz,vec3 rd,vec2 id,float seed,vec3 lamp){
+ float dep=3.2+2.*h21(id+seed*.7);vec3 p=vec3(f*sz,0.);vec3 r=vec3(abs(rd.x)<1e-4?1e-4:rd.x,abs(rd.y)<1e-4?1e-4:rd.y,max(rd.z,.02));
+ vec3 t=(step(vec3(0.),r)*vec3(sz,dep)-p)/r;float m=min(min(t.x,t.y),t.z);vec3 q=p+r*m;
+ vec3 hue=mix(vec3(.75,.62,.5),vec3(.5,.62,.7),h21(id*1.9+seed));vec3 c;
+ if(m==t.y&&r.y>0.){vec2 l=abs(q.xz-vec2(sz.x*.5,dep*.5));c=hue*.75+vec3(2.6)*smoothstep(.55,.35,l.x)*smoothstep(1.,.8,l.y);}
+ else if(m==t.y)c=hue*vec3(.28,.2,.15);
+ else if(m==t.z){float pic=step(abs(q.x-sz.x*(.3+.4*h21(id+3.))),.35)*step(abs(q.y-sz.y*.6),.3);c=mix(hue,vec3(.12,.16,.22)+.4*h21(id+9.),pic);
+  c*=mix(.35,1.,smoothstep(.75,1.05,q.y+.35*step(.5,h21(id+floor(q.x*1.4)))));}
+ else c=hue*.62;
+ c*=.45+.55*smoothstep(0.,sz.y,q.y);
+ float tz=(.8+dep*.3)/r.z;vec3 w=p+r*tz;if(tz<m&&h21(id*3.3+seed)>.8){float px=w.x-sz.x*(.3+.4*h21(id*5.1));
+  float body=step(abs(px),.24-.05*smoothstep(1.1,1.4,w.y))*step(w.y,1.45);float head=step(length(vec2(px,w.y-1.64)),.14);c*=1.-.9*max(body,head);}
+ return c*lamp;}
 void main(){
- vec3 n=normalize(vN),Vd=normalize(uCam-vP);float seed=vK.x,type=vK.y,vT=vK.z;vec4 vM=vec4(vW,seed,type);
+ vec3 n=normalize(vN),Vd=normalize(uCam-vP);float seed=vK.x,type=vK.y,vT=vK.z;vec4 vM=vec4(vW,seed,type);float dist=length(uCam-vP);
  float dif=max(dot(n,MOON),0.);
- vec3 amb=mix(vec3(.010,.010,.018),vec3(.028,.032,.055),n.y*.5+.5);
- vec3 bounce=vec3(.20,.11,.05)*exp(-vP.y/16.)*(1.-max(n.y,0.));
- vec3 light=amb+vec3(.09,.11,.19)*dif+bounce+uFlash*(.35+.65*max(n.y,0.))*.12;
+ vec3 amb=mix(vec3(.008,.011,.02),vec3(.024,.034,.066),n.y*.5+.5);
+ float along=abs(n.x)>.5?mod(vP.z,26.)-13.:mod(vP.x,34.)-17.;
+ float scal=exp(-along*along/34.)*exp(-(vP.y-3.)*(vP.y-3.)/42.);
+ vec3 bounce=(vec3(.13,.075,.045)*exp(-vP.y/18.)+vec3(1.,.56,.26)*scal*.42)*(1.-max(n.y,0.));
+ vec3 light=amb+vec3(.07,.105,.2)*dif+bounce+uFlash*(.35+.65*max(n.y,0.))*.12;
  vec3 base,emis=vec3(0.);float r0=h11(seed);
  if(type>4.5){base=vec3(.09,.05,.03)*(.7+.5*vn(vM.xy*vec2(3.,.5)));}
  else if(type>3.5){base=vec3(.012,.035,.018)*(.5+.9*vn(vP.xz*.9+vP.y*1.3));light+=vec3(.12,.08,.04)*exp(-vP.y/5.);}
- else if(n.y>.5){base=vec3(.04,.038,.045)*(.7+.6*vn(vP.xz*.35));base=mix(base,vec3(1.,.16,.5)*.6,paintAt(vP.xz)*.88);base=mix(base,vec3(.62,.64,.72),uSnow*.85*smoothstep(.2,.5,vn(vP.xz*.5)+.3));
+ else if(n.y>.5){base=vec3(.034,.037,.047)*(.7+.6*vn(vP.xz*.35));base=mix(base,vec3(1.,.16,.5)*.6,paintAt(vP.xz)*.88);base=mix(base,vec3(.62,.64,.72),uSnow*.85*smoothstep(.2,.5,vn(vP.xz*.5)+.3));
   float ac=step(.985,h21(floor(vP.xz/3.)+seed));emis=vec3(1.,.1,.05)*ac*(.5+.5*sin(uTime*3.+seed))*.4;}
  else{
   vec2 uv=vM.xy;bool gls=type>1.5&&type<2.5;
   float bw=gls?2.:(type>2.5?2.4:3.),fh=gls?3.4:3.7;
-  vec3 wall=type<.5?mix(vec3(.15,.065,.045),vec3(.22,.11,.07),r0):type<1.5?mix(vec3(.24,.22,.19),vec3(.31,.29,.26),r0):gls?vec3(.02,.035,.05):mix(vec3(.29,.27,.24),vec3(.35,.32,.28),r0);
+  vec3 wall=type<.5?mix(vec3(.15,.062,.045),vec3(.2,.12,.09),r0):type<1.5?mix(vec3(.2,.2,.2),vec3(.29,.28,.26),r0):gls?vec3(.018,.03,.045):mix(vec3(.25,.25,.25),vec3(.33,.31,.28),r0);
+  float px=fwidth(uv.y)+fwidth(uv.x);
+  // The wall's grain: courses of brick or slabs of stone, stains running down, fading before they shimmer.
+  float near=1.-smoothstep(.04,.16,px);
+  if(!gls){vec2 bk=type<.5?vec2(.44,.15):vec2(1.5,.92);vec2 bc=vec2(uv.x/bk.x+.5*mod(floor(uv.y/bk.y),2.),uv.y/bk.y),bf=fract(bc);
+   float mort=step(.06,bf.x)*step(.1,bf.y);wall*=mix(1.,(.55+.45*mort)*(.78+.44*h21(floor(bc)+seed)),near);}
+  wall*=.68+.5*vn(vec2(uv.x*.9,uv.y*.09)+seed)+.12*vn(uv*2.3);
   vec2 c=uv/vec2(bw,fh),id=floor(c),f=fract(c);
-  float wx=gls?.06:.22,wy=gls?.1:.24;
-  float win=step(wx,f.x)*step(f.x,1.-wx)*step(wy,f.y)*step(f.y,1.-wy*.55);
-  float fresn=pow(1.-max(dot(Vd,n),0.),3.);
-  vec3 glass=vec3(.008,.012,.02)+skyCol(reflect(-Vd,n))*(.25+.75*fresn)*(gls?1.:.5);
-  float dens=.16+.5*h11(seed*3.1);if(gls)dens=.25+.45*h11(seed*3.1+floor(uv.y/fh)*.01);
+  float wx=gls?.05:.2,wy=gls?.08:.22;vec2 aa=fwidth(c)*.8+1e-4;
+  float win=smoothstep(wx-aa.x,wx+aa.x,f.x)*smoothstep(wx-aa.x,wx+aa.x,1.-f.x)*smoothstep(wy-aa.y,wy+aa.y,f.y)*smoothstep(wy*.5-aa.y,wy*.5+aa.y,1.-f.y);
+  float fresn=pow(1.-max(dot(Vd,n),0.),4.);
+  vec3 R=reflect(-Vd,n+vec3(h21(id+seed)-.5,h21(id+seed+7.)-.5,h21(id+seed+3.)-.5)*.02);
+  vec3 cityR=vec3(1.,.62,.34)*pow(vn(vec2(atan(R.x,R.z)*42.,R.y*60.)),7.)*1.6*smoothstep(.35,0.,R.y);
+  vec3 refl=skyCol(R)*1.5+cityR;
+  vec3 glass=refl*(gls?.13:.09)+refl*fresn*.8;
+  float dens=.12+.34*h11(seed*3.1);if(gls)dens=.08+.34*pow(h11(seed*3.1+floor(uv.y/fh)*.37),1.5);
   float tq=floor(uTime/27.+h21(id+seed)*9.);
   float lit=step(1.-dens,h21(id*vec2(1.7,3.1)+seed*1.3+tq*.37));
-  vec3 wc=mix(vec3(1.,.66,.34),vec3(.8,.88,1.),step(.74,h21(id+seed*5.)));
-  wc*=(.25+.55*h21(id*2.3+seed))*(.75+.25*vn(f*3.+id));
-  float shade=.55+.45*smoothstep(0.,.8,f.y);
+  vec3 wc=mix(vec3(1.,.67,.36),vec3(.74,.87,1.),step(.68,h21(id+seed*5.)));
+  wc*=.3+.75*pow(h21(id*2.3+seed),1.6);
+  vec3 T=cross(n,vec3(0.,1.,0.));vec3 rd=vec3(-dot(Vd,T),-Vd.y,dot(Vd,n));
+  vec2 sz=vec2(bw,fh);
+  vec3 inside=wc*(.5+.45*smoothstep(0.,.8,f.y));
+  float par=1.-smoothstep(.1,.45,px);
+  if(par>0.&&win>0.)inside=mix(inside,room(f,sz,rd,id,seed,wc*1.25),par);
+  float blind=h21(id*7.7+seed);float bl=blind>.58?smoothstep(.0,.02,f.y-(1.05-.8*fract(blind*17.))):0.;
+  inside=mix(inside,wc*vec3(.85,.72,.55)*(.42+.12*sin(f.y*fh*70.)*near),bl);
+  // The frame: a sill that catches the light, a shadow under the lintel, a bar across the pane.
+  float bar=gls?0.:(1.-smoothstep(.012,.03,abs(f.y-.58)))*near;
+  float sill=gls?0.:smoothstep(.05,0.,abs(f.y-wy+.04))*step(wx-.05,f.x)*step(f.x,1.05-wx);
   bool shop=uv.y<4.6&&type<1.5;
+  vec3 dark=vec3(.004,.006,.011);
   if(shop){float cell=floor(uv.x/6.),fx=fract(uv.x/6.);
-   float sw=step(.1,fx)*step(fx,.9)*step(.5,uv.y)*step(uv.y,3.4);
-   float hp=h21(vec2(cell,seed));vec3 neon=hp<.25?vec3(1.,.18,.45):hp<.5?vec3(.15,.85,1.):hp<.8?vec3(1.,.58,.18):vec3(1.,.9,.75);
-   float sign=step(3.7,uv.y)*step(uv.y,4.3)*step(.2,fx)*step(fx,.8)*step(.4,hp);
-   base=mix(wall,glass,sw);emis=sw*neon*(.13+.06*vn(vec2(uv.x,uTime)))*(.6+.4*f.y)+sign*neon*(1.3+.4*sin(uTime*4.+cell));}
-  else{base=mix(wall,glass,win);emis=win*lit*wc*shade;}
-  if(gls){base*=.8+.4*step(.93,fract(uv.y/fh));}
-  float crown=smoothstep(vT-24.,vT,vP.y)*step(75.,vT);
-  vec3 cc=h11(seed*7.)>.45?vec3(1.,.82,.55):mix(vec3(.35,.55,1.),vec3(1.,.35,.6),h11(seed*9.));
-  emis+=crown*cc*(type>2.5?.7:.3)*(1.-win*.6)*(.6+.4*smoothstep(vT-24.,vT,vP.y));
-  emis+=vec3(1.,.55,.25)*exp(-vP.y/7.)*.06*(1.-win);
+   float sw=step(.08,fx)*step(fx,.92)*step(.5,uv.y)*step(uv.y,3.4);
+   float hp=h21(vec2(cell,seed));vec3 neon=hp<.25?vec3(1.,.14,.42):hp<.5?vec3(.1,.8,1.):hp<.8?vec3(1.,.56,.2):vec3(1.,.9,.75);
+   vec3 shp=room(vec2(fx,uv.y/4.),vec2(6.,4.),rd,vec2(cell,2.),seed,mix(vec3(1.,.86,.68),neon,.35)*1.15);
+   float good=step(.35,h21(floor(vec2(uv.x*2.2,uv.y*1.7))+seed))*step(uv.y,1.9);shp=mix(shp*.62,(.5+.5*vec3(h21(floor(vec2(uv.x*2.2,uv.y*1.7))+seed+1.),h21(floor(vec2(uv.x*2.2,uv.y*1.7))+seed+2.),h21(floor(vec2(uv.x*2.2,uv.y*1.7))+seed+3.)))*vec3(.3,.27,.24)*(.4+.6*fract(uv.y*1.7)),good);
+   float sign=step(3.65,uv.y)*step(uv.y,4.3)*step(.12,fx)*step(fx,.88)*step(.3,hp);
+   float lett=step(.35,h21(vec2(floor(uv.x*3.1),cell)))*step(3.82,uv.y)*step(uv.y,4.13);
+   base=mix(wall,dark,sw);emis=sw*(shp+glass*.6)+sign*neon*(.35+1.9*lett)*(.92+.08*sin(uTime*9.+cell*3.));}
+  else{base=mix(wall*(1.+sill*.9)*(1.-.5*smoothstep(wy*.5+.09,wy*.5,1.-f.y)*step(wx,f.x)*step(f.x,1.-wx)),dark,win);
+   emis=win*(mix(vec3(.01,.013,.02),inside,lit)*(1.-bar*.85)+glass);}
+  if(gls){float sp=smoothstep(.1,.0,f.y)+smoothstep(.06,.0,f.x)*.6;base+=vec3(.03,.04,.055)*sp;}
+  else{float led=smoothstep(.12,.0,abs(fract(uv.y/(fh*5.))-.02)*fh*5.*.3);base*=1.+led*.7;}
+  // Screens and neon signs on some of the lower facades, as a crossing of theatres has.
+  bool tsq=fract(type)>.2;float sh=h11(seed*11.7);sh=tsq?.74+.26*sh:sh*.7;
+  if(type<3.5&&vT>16.&&sh>.55){
+   vec2 pn=tsq?vec2(17.,9.):vec2(14.,7.);vec2 su=vec2(uv.x-1.2,uv.y-6.2)/pn;vec2 si=floor(su),sf=fract(su);
+   float rows=1.+floor((tsq?.5+.5*h11(seed*4.7):h11(seed*4.7))*min(tsq?7.:4.,(vT-9.)/9.));
+   if(su.x>0.&&su.y>0.&&si.y<rows&&h21(si+seed*2.)>.22&&sh>.72){
+    vec2 e=(sf-.5)*vec2(1.06,1.1)+.5;float inb=step(0.,e.x)*step(e.x,1.)*step(0.,e.y)*step(e.y,1.);
+    float ad=floor(mod(h21(si+seed)*8.+floor(uTime/7.+h21(si)*3.),8.));
+    vec2 au=(vec2(mod(ad,2.),floor(ad*.5))+clamp(vec2(1.-e.x,1.-e.y),.01,.99))/vec2(2.,4.);
+    vec3 im=pow(texture(uAds,au).rgb,vec3(2.2));
+    vec2 lp=abs(fract(e*pn*14.)-.5);float dots=mix(1.,smoothstep(.5,.2,max(lp.x,lp.y))*1.5,1.-smoothstep(.01,.04,px));
+    float scan=.9+.1*sin(e.y*60.-uTime*7.);
+    base=mix(base,vec3(.01),1.);emis=mix(vec3(.02,.02,.025),im*dots*scan*2.1,inb);}
+   else if(uv.x>.5&&uv.x<2.1&&uv.y>5.6&&uv.y<18.4){
+    float k=floor(h11(seed*6.1)*8.);vec2 nu=vec2((k+1.-(uv.x-.5)/1.6)/8.,1.-(uv.y-5.6)/12.8);
+    vec4 nt=texture(uNeon,nu);float fl=step(.06,fract(sin(floor(uTime*8.)+seed)*91.7));
+    base=mix(base,vec3(.012),.85);emis=nt.rgb*nt.rgb*2.6*mix(.35,1.,fl);}
+   }
+  float crown=smoothstep(vT-24.,vT,vP.y)*step(75.,vT)*step(.5,h11(seed*13.7));
+  vec3 cc=h11(seed*7.)>.45?vec3(1.,.78,.5):mix(vec3(.3,.5,1.),vec3(1.,.3,.55),h11(seed*9.));
+  emis+=crown*cc*(type>2.5?.6:.28)*(1.-win*.6)*(.6+.4*smoothstep(vT-24.,vT,vP.y));
  }
- vec3 col=base*light+emis;o=vec4(fogged(col,vP),1.);}`;
+ vec3 col=base*light*1.15+emis;col*=.55+.45*smoothstep(0.,1.6,vP.y);o=vec4(fogged(col,vP),1.);}`;
             P.build = prog(
               `#version 300 es
 layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aM;layout(location=3) in float aT;
@@ -2919,11 +3357,11 @@ void main(){vec3 p=vec3(mix(aB0.x,aB0.y,aC.x),mix(aB1.x,aB1.y,aC.y),mix(aB0.z,aB
 layout(location=0) in vec3 aP;uniform mat4 uVP;uniform vec2 uGO;out vec3 vP;void main(){vec3 p=aP+vec3(uGO.x,0.,uGO.y);vP=p;gl_Position=uVP*vec4(p,1.);}`,
               HEAD +
                 `
-in vec3 vP;out vec4 o;uniform vec4 uPark;
-const float PX=${PX}.,PZ=${PZ}.,AW=${AW}.,SW=${SW}.,W=${W}.,D=${D}.;
+in vec3 vP;out vec4 o;uniform vec4 uPark;uniform sampler2D uRefl;uniform vec3 uRS;
+uniform sampler2D uMap;const float W=${W}.,D=${D}.;
 void main(){
  vec2 p=vP.xz;vec3 Vd=normalize(uCam-vP);vec3 col;float wetO=0.;
- bool water=(p.x<-30.&&p.x>-150.)||(p.x>W+30.&&p.x<W+150.)||((p.y<-30.||p.y>D+30.)&&p.x>-150.&&p.x<W+150.);
+ bool water=(p.x<-30.&&p.x>-150.)||(p.x>W+30.&&p.x<W+150.);
  vec3 lampC=vec3(1.,.6,.28);
  if(water){
   float t=uTime*.35;vec2 q=p*.09;
@@ -2933,35 +3371,51 @@ void main(){
   vec3 nw=normalize(vec3((b-bx)*1.6,1.,(b-bz)*1.6));
   vec3 R=reflect(-Vd,nw);float fr=.03+.97*pow(1.-max(dot(nw,Vd),0.),5.);
   col=vec3(.003,.006,.011)+skyCol(R)*fr*1.6;
-  float sx=p.x<0.?abs(p.x+30.):(p.x>W?abs(p.x-W-30.):1e3);float sz=min(abs(p.y+30.),abs(p.y-D-30.));
-  float shore=min(sx,p.x>-30.&&p.x<W+30.?sz:1e3);
+  float sx=p.x<0.?abs(p.x+30.):(p.x>W?abs(p.x-W-30.):1e3);float shore=sx;
   float streak=pow(vn(vec2(p.x*.9,p.y*.04)+vec2(0.,t*3.))*vn(vec2(p.x*.06,p.y*.7)-vec2(t*2.,0.)),2.);
   col+=vec3(.9,.5,.25)*exp(-shore*.035)*streak*.9+vec3(.5,.3,.6)*exp(-shore*.012)*streak*.25;wetO=.75*fr+.25;
- } else if(p.x<-150.||p.x>W+150.){
-  col=vec3(.018,.017,.02)*(.7+.6*vn(p*.4));vec2 g=abs(mod(p,vec2(34.))-17.);
-  col*=vec3(.04,.04,.06)/.03+lampC*2.2/(1.+dot(g,g)*.05);
  } else if(p.x>uPark.x&&p.x<uPark.z&&p.y>uPark.y&&p.y<uPark.w){
   float g=vn(p*.15)*.6+vn(p*1.3)*.4;col=vec3(.010,.026,.012)*(.6+.8*g);
   float pv=abs(vn(p*.011)-.5),pv2=abs(vn(p*.017+31.)-.5);
   float path=max(1.-smoothstep(.007,.013,pv),1.-smoothstep(.006,.011,pv2));
   col=mix(col,vec3(.07,.066,.06),path);
   col*=vec3(.05,.06,.09)/.03*.6+lampC*.15*path;
+ } else if(p.x<-150.||p.x>W+150.||p.y<0.||p.y>D){
+  col=vec3(.018,.017,.02)*(.7+.6*vn(p*.4));vec2 g=abs(mod(p,vec2(34.))-17.);
+  col*=vec3(.04,.04,.06)/.03+lampC*2.2/(1.+dot(g,g)*.05);
  } else {
-  float lx=mod(p.x,PX),lz=mod(p.y,PZ);bool ave=lx<AW,st=lz<SW;
+  // The real streets, a texel a metre: where the road begins, its width, where the next begins, one way or two.
+  vec4 mx=texelFetch(uMap,ivec2(clamp(p.x,0.,4095.),0),0),mz=texelFetch(uMap,ivec2(clamp(p.y,0.,4095.),1),0);
+  float bx=texelFetch(uMap,ivec2(clamp(p.y,0.,4095.),2),0).x;
+  float lx=p.x-mx.x,lz=p.y-mz.x,AW=mx.y,SW=mz.y,PX=mx.z-mx.x,PZ=mz.z-mz.x;bool ave=lx<AW,st=lz<SW;
+  float bd=abs(p.x-bx);bool times=p.y>${TS.z0}.&&p.y<${TS.z1}.&&p.x>${TS.x0}.&&p.x<${TS.x1}.;bool bwy=bd<${BW}.&&!ave&&!st;
+  bool plaza=times&&bwy;
   float nz=vn(p*1.7)*.5+vn(p*.21)*.5;float wet=0.;
-  if(ave||st){
-   col=vec3(.02,.02,.023)*(.7+.6*nz);
+  if((ave||st||bwy)&&!plaza){
+   // Asphalt: its aggregate, older patches, cracks, the tyres' darker tracks.
+   float gr=.5*vn(p*41.)+.5*vn(p*17.),fd=fwidth(p.x)+fwidth(p.y);col=vec3(.02,.021,.025)*(.7+.6*nz)*mix(1.,.6+.8*gr,1.-smoothstep(.03,.12,fd));
+   vec2 pc2=floor(p/vec2(7.,5.));col*=.86+.28*step(.72,h21(pc2));
+   float ck=abs(vn(p*.55+3.*vn(p*.2))-.5);col*=.55+.45*smoothstep(.0,.018+fd*.1,ck);
    wet=smoothstep(.62-uWet*.38,.84-uWet*.34,vn(p*.07)+vn(p*.45)*.3);
    if(ave&&!st){
-    float cl=abs(lx-AW*.5);col=mix(col,vec3(.42,.3,.04),step(cl,.28)*step(.1,cl));
-    float ln=min(abs(lx-AW*.25),abs(lx-AW*.75));col=mix(col,vec3(.3),step(ln,.1)*step(mod(p.y,9.),4.5)*.7);
+    float cl=abs(lx-AW*.5),worn=.55+.45*vn(p*1.9);
+    if(mx.w>.5)col=mix(col,vec3(.42,.3,.04),step(cl,.28)*step(.1,cl)*worn);
+    float ln=min(abs(lx-AW*.25),abs(lx-AW*.75));if(mx.w<.5)ln=min(ln,cl);col=mix(col,vec3(.34),step(ln,.08)*step(mod(p.y,12.),3.)*worn);
+    float ed=min(lx-.35,AW-lx-.35);col=mix(col,vec3(.3),step(abs(ed),.06)*worn*.6);
+    col=mix(col,vec3(.34),step(PZ-4.7,lz)*step(lz,PZ-4.2)*worn);
     float cw=step(SW+.6,lz)*step(lz,SW+3.6)+step(PZ-3.6,lz)*step(lz,PZ-.6);col=mix(col,vec3(.32),cw*step(.5,fract(lx/1.4))*.75);
    } else if(st&&!ave){
-    float cl=abs(lz-SW*.5);col=mix(col,vec3(.3),step(cl,.1)*step(mod(p.x,9.),4.5)*.7);
+    float cl=abs(lz-SW*.5),worn=.55+.45*vn(p*1.9);
+    col=mix(col,mz.w>.5?vec3(.42,.3,.04):vec3(.32),(mz.w>.5?step(cl,.28)*step(.1,cl):step(cl,.08)*step(mod(p.x,12.),3.))*worn);
     float cw=step(AW+.6,lx)*step(lx,AW+3.6)+step(PX-3.6,lx)*step(lx,PX-.6);col=mix(col,vec3(.32),cw*step(.5,fract(lz/1.4))*.75);
    }
+  } else if(plaza){
+   // Times Square between its two avenues: paving stones, some set with steel that shines.
+   vec2 q=vec2(p.x-bx,p.y)/vec2(1.2,.6);vec2 id=floor(q);col=vec3(.055,.056,.062)*(.6+.7*h21(id));col*=.7+.3*step(.05,fract(q.x))*step(.08,fract(q.y));
+   col+=vec3(.5,.55,.6)*step(.965,h21(id+5.))*step(length(fract(q)-.5),.2);wet=.45*smoothstep(.55-uWet*.3,.9-uWet*.3,vn(p*.12)+.2);
   } else {
-   col=vec3(.07,.067,.063)*(.8+.4*nz);col*=.82+.18*step(.05,fract(p.x/1.6))*step(.05,fract(p.y/1.6));
+   col=vec3(.07,.067,.063)*(.8+.4*nz);
+   float kerb=min(min(lx-AW,PX-lx),min(lz-SW,PZ-lz));col*=1.+1.1*step(kerb,.22);col*=.82+.18*step(.05,fract(p.x/1.6))*step(.05,fract(p.y/1.6));
    wet=smoothstep(.72-uWet*.3,.9-uWet*.3,vn(p*.09))*.6;
   }
   float dz=abs(mod(p.y,26.)-13.);
@@ -2969,9 +3423,21 @@ void main(){
   float pool=1./(1.+(d1*d1+dz*dz)*.055)+1./(1.+(d2*d2+dz*dz)*.055);
   float dx=abs(mod(p.x,34.)-17.),e1=min(abs(lz-(PZ-1.2)),abs(lz+1.2)),e2=abs(lz-(SW+1.2));
   pool+=.75/(1.+(e1*e1+dx*dx)*.06)+.75/(1.+(e2*e2+dx*dx)*.06);
-  vec3 lit=vec3(.035,.04,.07)+lampC*pool*1.7+uFlash*.1;
+  if(times){vec2 g=floor(p/18.);float h=h21(g+floor(uTime/5.+h21(g)));pool*=.6;
+   vec3 ad=mix(vec3(1.,.2,.55),h<.3?vec3(.2,.7,1.):h<.6?vec3(1.,.75,.3):vec3(.9,.9,1.),.5+.5*sin(h*9.));lampC=mix(lampC,ad,.35);pool+=.55;}
+  vec3 lit=vec3(.028,.04,.08)+lampC*pool*1.9+uFlash*.1;
   vec3 R=reflect(-Vd,vec3(0,1,0));float fr=.04+.96*pow(1.-max(Vd.y,0.),5.);
-  col=col*(1.-wet*.6)*lit+wet*(skyCol(R)*fr*1.3+lampC*pool*pool*.35*(.4+fr));wetO=wet*(.35+.65*fr);
+  if(uRS.z>.5){
+   // The street mirrors the city: sharp in the puddles, drawn out by the damp grain elsewhere.
+   float rough=mix(1.,.06,wet);vec2 rip=vec2(vn(p*3.1+uTime*.6*uWet)-.5,vn(p*3.1+9.-uTime*.5*uWet)-.5)*(.004+.012*rough);
+   vec2 su=gl_FragCoord.xy*uRS.xy+rip;vec3 rf=vec3(0.);float ws=0.;
+   for(int i=-4;i<=4;i++){float k=float(i),w=exp(-k*k*.12);float j=h21(gl_FragCoord.xy+k)-.5;
+    rf+=min(texture(uRefl,su+vec2(j*.004*rough,(k+j)*.022*rough)).rgb,vec3(5.))*w;ws+=w;}
+   rf/=ws;float sheen=mix(.2+.2*uWet,1.,wet);if(!(ave||st))sheen*=.6;
+   float k2=(.1+.9*pow(1.-max(Vd.y,0.),3.))*sheen;
+   col=col*(1.-wet*.55)*lit*(1.-k2*.5)+rf*k2+lampC*pool*pool*.12*wet;
+  } else {
+  col=col*(1.-wet*.6)*lit+wet*(skyCol(R)*fr*1.3+lampC*pool*pool*.35*(.4+fr));wetO=wet*(.35+.65*fr);}
  }
  float lum0=dot(col,vec3(.3,.6,.1));float sn=water?0.:uSnow*smoothstep(.25,.6,vn(p*.35)*.6+vn(p*2.)*.4+uSnow*.3);col=mix(col,vec3(.75,.78,.86)*(.06+lum0*5.),sn*.9);wetO*=1.-sn;
  float pc=paintAt(p);float lum=dot(col,vec3(.3,.6,.1));
@@ -3041,6 +3507,66 @@ void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);
  col+=alb*vec3(.9,.55,.25)*.15*step(.6,vC<3.5?1.:0.)*step(.45,vL.y);
  o=vec4(fogged(col,vP),1.);}`,
             );
+            P.cab = prog(
+              `#version 300 es
+layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec3 aU;layout(location=3) in vec4 aI;
+uniform mat4 uVP;uniform float uCab;out vec3 vP;out vec3 vN;out vec3 vU;out vec3 vL;flat out float vC;
+void main(){float d=aI.z>1.5?1.:-1.;vec3 p=aP,n=aN;if(uCab<.5&&aU.z>4.5)p=vec3(0.);
+ if(mod(aI.z,2.)>.5){p=vec3(p.z*d,p.y,-p.x*d);n=vec3(n.z*d,n.y,-n.x*d);}else{p=vec3(p.x*d,p.y,p.z*d);n=vec3(n.x*d,n.y,n.z*d);}
+ vec3 w=vec3(aI.x,0.,aI.y)+p;vP=w;vN=n;vU=aU;vL=aP;vC=aI.w;gl_Position=uVP*vec4(w,1.);}`,
+              HEAD +
+                `
+in vec3 vP;in vec3 vN;in vec3 vU;in vec3 vL;flat in float vC;out vec4 o;uniform sampler2D uTex;uniform float uCab;
+void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP),R=reflect(-Vd,n);float m=floor(vU.z+.5);
+ vec3 paint=uCab>.5?vec3(.86,.47,.012):vC<4.5?vec3(.012,.013,.016):vC<5.5?vec3(.5,.51,.53):vec3(.07,.08,.1);
+ float fr=pow(1.-max(dot(n,Vd),0.),4.);vec3 alb=paint,em=vec3(0.);float gl=.5;
+ if(m<.5){
+  // the doors' seams, the black belt of the wheels' arches, the cab's checkers and its number
+  float side=step(.6,abs(n.x)+0.)*step(abs(vL.z),2.3);
+  float seam=min(min(abs(vL.z-.92),abs(vL.z+.12)),abs(vL.z+1.12));alb*=1.-.8*(1.-smoothstep(.006,.02,seam))*step(.4,vL.y)*step(.7,abs(vL.x));
+  float ar=min(length(vec2(vL.z-1.45,vL.y-.34)),length(vec2(vL.z+1.42,vL.y-.34)));alb*=step(.4,ar);
+  alb*=.35+.65*smoothstep(.28,.42,vL.y);
+  if(uCab>.5&&abs(vL.x)>.86&&vL.y>.66&&vL.y<.8&&vL.z<.9&&vL.z>-1.1){vec2 q=floor(vec2(vL.z,vL.y)/.07);alb=mix(alb,vec3(.012),mod(q.x+q.y,2.));}
+ }else if(m<1.5){alb=vec3(.006,.008,.011);gl=1.6;
+  float pil=min(abs(vL.z+.28),1.);if(abs(vL.x)>.5&&pil<.04)alb=paint;
+  em=vec3(.05,.035,.02)*(.4+.6*vn(vP.xz*3.));}
+ else if(m<2.5){alb=vec3(.012);gl=.12;float r=length(vec2(vU.x,vU.y));alb=mix(vec3(.24,.25,.27)*(.55+.45*step(.5,fract(atan(vU.y,vU.x)*.796))),alb,step(.62,r));}
+ else if(m<3.5){em=vec3(1.7,1.6,1.35);alb=vec3(.5);}
+ else if(m<4.5){em=vec3(1.5,.04,.02);alb=vec3(.3,.01,.01);}
+ else if(m<5.5){em=vec3(.95,.75,.35)*(fract(vC*.37)<.75?1.:.12);alb=vec3(.8,.7,.4);}
+ else {float k=mod(vC,4.);vec2 u=vec2(clamp(vU.x,.01,.99),(k+clamp(vU.y,.02,.98))/4.);em=pow(texture(uTex,u).rgb,vec3(2.2))*.75;alb=vec3(.02);gl=.1;}
+ vec3 light=mix(vec3(.03,.035,.06),vec3(.09,.1,.16),n.y*.5+.5)+vec3(.14,.16,.28)*max(dot(n,MOON),0.)+vec3(.55,.32,.14)*(.45+.55*max(n.y,0.))+uFlash*.12;
+ vec3 city=skyCol(R)+vec3(1.,.55,.28)*pow(vn(vec2(atan(R.x,R.z)*9.,R.y*14.)+vP.xz*.03),5.)*2.4*smoothstep(-.1,.1,R.y)*smoothstep(.9,.1,R.y);
+ vec3 col=alb*light*1.25+city*(.05+.75*fr)*gl+em;
+ o=vec4(fogged(col,vP),1.);}`,
+            );
+            // The bills of the Rockefeller Center: each one's path is a formula of the time since the burst, so nothing is stepped.
+            P.bill = prog(
+              `#version 300 es
+layout(location=0) in vec4 aS;layout(location=1) in vec4 aV;
+uniform mat4 uVP;uniform float uAge;uniform vec3 uPl;uniform vec4 uDoor;uniform vec2 uSpan;uniform float uPs;out vec3 vP;out vec3 vN;out vec2 vUV;
+const vec2 Q[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
+float h(float x){return fract(sin(x*127.1)*43758.5453);}
+void main(){vec2 q=Q[gl_VertexID];float id=float(gl_InstanceID)+uDoor.w,t=max(0.,uAge-aS.w),r=h(id),r2=h(id+.37),r3=h(id+.71);
+ float k=1.5+r*.9,vt=1.1+r2*1.3,e=(1.-exp(-k*t))/k;
+ vec3 p=vec3(uDoor.x+uDoor.z*(.4+aV.x*uSpan.x*e*k),aS.y+(aV.y+vt)*e-vt*t,uDoor.y+aS.x+aV.z*uSpan.y*e*k);float air=clamp(p.y/3.,0.,1.);
+ float w=2.2+3.*r3;p.x+=sin(t*w+r*6.3)*.7*air;p.z+=cos(t*w*.8+r2*6.3)*.7*air;
+ float gy=.03+.05*r3;bool down=p.y<gy;p.y=max(p.y,gy);
+ // the steps of whoever walks by lift the bills at their feet
+ vec2 away=p.xz-uPl.xz;float d=length(away),kick=down?smoothstep(2.2,.3,d)*uPs*step(uPl.y,1.):0.;p.y+=kick*(.35+.5*r);p.xz+=normalize(away+.001)*kick*.6;
+ float a=r*6.283+(down?0.:t*(1.+r2*2.)),fl=(down?(r2-.5)*.5+kick*3.*sin(uTime2()*9.+r*9.):t*w*1.7+r3*6.3);
+ vec3 X=vec3(cos(a),0.,sin(a)),Z=vec3(-sin(a)*cos(fl),sin(fl),cos(a)*cos(fl));
+ vN=normalize(cross(Z,X));vUV=q*.5+.5;vP=p+X*q.x*.25+Z*q.y*.107;gl_Position=t<=0.?vec4(2.,2.,2.,1.):uVP*vec4(vP,1.);}`.replace(
+                "uTime2()",
+                "uAge",
+              ),
+              HEAD +
+                `
+in vec3 vP;in vec3 vN;in vec2 vUV;out vec4 o;uniform sampler2D uTex;
+void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec2 uv=vUV;if(dot(n,Vd)<0.){n=-n;uv.x=1.-uv.x;}vec3 a=pow(texture(uTex,uv).rgb,vec3(2.2));
+ vec3 light=vec3(.1,.11,.16)+vec3(.75,.48,.24)*(.4+.6*abs(n.y))*exp(-vP.y*.05)+vec3(.2,.22,.3)*max(dot(n,MOON),0.)+uFlash*.12;
+ o=vec4(fogged(a*light,vP),1.);}`,
+            );
             P.tag = prog(
               `#version 300 es
 layout(location=0) in vec3 aP;layout(location=1) in vec4 aU;uniform mat4 uVP;out vec3 vP;out vec4 vU;
@@ -3099,12 +3625,17 @@ void main(){float w[5]=float[5](.227027,.1945946,.1216216,.054054,.016216);vec3 
             P.comp = prog(
               FSQ,
               `#version 300 es
-precision highp float;in vec2 vUV;out vec4 o;uniform sampler2D uS,uB1,uB2;uniform float uTime;uniform float uFlash;
+precision highp float;in vec2 vUV;out vec4 o;uniform sampler2D uS,uB1,uB2,uB3,uB4;uniform float uTime;uniform float uFlash;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV).rgb*.85;
- c=aces(c*1.45);c=pow(c,vec3(1./2.2));
- vec2 q=vUV-.5;c*=1.-dot(q,q)*.75;
- c+=(fract(sin(dot(vUV*1e3+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)*.018;
+void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
+ vec3 c=vec3(texture(uS,vUV-ca).r,texture(uS,vUV).g,texture(uS,vUV+ca).b);
+ c+=texture(uB1,vUV).rgb*.34+texture(uB2,vUV).rgb*.42+texture(uB3,vUV).rgb*.5+texture(uB4,vUV).rgb*vec3(.10,.17,.34);
+ c=aces(c*1.5);c=pow(c,vec3(1./2.2));
+ // The grade: night blue in the shadows, the lamps' amber in the lights, a little more contrast.
+ float l=dot(c,vec3(.3,.59,.11));c=mix(c,c*c*(3.-2.*c),.35);
+ c=mix(vec3(l),c,1.12);c*=mix(vec3(.86,.97,1.16),vec3(1.05,1.,.93),smoothstep(.02,.6,l));
+ c*=1.-r2*.7;
+ c+=(fract(sin(dot(vUV*1e3+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)*.02;
  o=vec4(c,1.);}`,
             );
           } catch (e) {
@@ -3137,7 +3668,60 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             attr(1, 3, 11, 3);
             attr(2, 4, 11, 6);
             attr(3, 1, 11, 10);
+            buildData = null; // the graphics card has it now
           });
+          // The street map, a texel a metre: row 0 the avenues along x, row 1 the streets along z, row 2 Broadway's middle.
+          const mapTex = gl.createTexture();
+          {
+            const m = new Float32Array(4096 * 3 * 4);
+            const row = (r, A) => {
+              for (let i = 0, k = -1; i < 4096; i++) {
+                while (k + 1 < A.length && A[k + 1].l <= i) k++;
+                const a = k < 0 ? { l: -200, w: 0, two: false } : A[k];
+                m.set(
+                  [a.l, a.w, k + 1 < A.length ? A[k + 1].l : 5000, a.two ? 1 : 0],
+                  (r * 4096 + i) * 4,
+                );
+              }
+            };
+            row(0, AV);
+            row(1, ST);
+            for (let i = 0; i < 4096; i++) m[(2 * 4096 + i) * 4] = broadwayX(i);
+            gl.bindTexture(gl.TEXTURE_2D, mapTex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 4096, 3, 0, gl.RGBA, gl.FLOAT, m);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          }
+          // The squares of the island in sight: within reach, and not wholly behind one plane of the view.
+          function drawIsland(VP, eye, reach) {
+            gl.bindVertexArray(buildVAO);
+            const planes = [];
+            for (const [r, g] of [
+              [0, 1],
+              [0, -1],
+              [1, 1],
+              [1, -1],
+              [2, 1],
+            ])
+              planes.push([0, 4, 8, 12].map((c) => VP[c + 3] + g * VP[c + r]));
+            for (const c of CH) {
+              const dx = Math.max(c.x0 - eye[0], 0, eye[0] - c.x1),
+                dz = Math.max(c.z0 - eye[2], 0, eye[2] - c.z1);
+              if (dx * dx + dz * dz > reach * reach) continue;
+              if (
+                planes.some(
+                  (p) =>
+                    p[0] * (p[0] > 0 ? c.x1 : c.x0) +
+                      p[1] * (p[1] > 0 ? c.y1 : 0) +
+                      p[2] * (p[2] > 0 ? c.z1 : c.z0) +
+                      p[3] <
+                    0,
+                )
+              )
+                continue;
+              gl.drawArrays(gl.TRIANGLES, c.first, c.count);
+            }
+          }
           // ---------- the endless shores (I053): the city beyond the rivers, in squares of 120 m built around the player, released behind ----------
           const CS = 120,
             MAXB = 160,
@@ -3368,12 +3952,18 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             city.mode === "written"
               ? `${side},${ci},${cj}`
               : ((cj + 1048576) * 4096 + ci) * 2 + (side > 0 ? 1 : 0);
-          const citySquare = (x) =>
-            x < -160
-              ? [-1, Math.floor((-160 - x) / CS)]
-              : x > W + 160
-                ? [1, Math.floor((x - W - 160) / CS)]
-                : null;
+          const citySquare = (x, z) => {
+            if (x < -160) return [-1, Math.floor((-160 - x) / CS)];
+            if (x > W + 160) return [1, Math.floor((x - W - 160) / CS)];
+            const k = Math.floor(z / CS) * CS;
+            if (k >= 0 && k < D) return null;
+            // north and south of the real city, between its rivers and beside the park
+            const ci = Math.floor((x - W - 160) / CS),
+              mid = W + 160 + (ci + 0.5) * CS;
+            return mid < 40 || mid > W - 40 || (k > 0 && mid > PARK[0] - 60 && mid < PARK[2] + 60)
+              ? null
+              : [1, ci];
+          };
           function cityFree(s) {
             city.live[s] = 0;
             city.byKey.delete(city.keyOf[s]);
@@ -3442,7 +4032,7 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
               }
             let n = 0;
             for (let q = 0; q < CITY_OFF.length; q++) {
-              const at = citySquare(px + CITY_OFF[q][0] * CS);
+              const at = citySquare(px + CITY_OFF[q][0] * CS, pz + CITY_OFF[q][1] * CS);
               if (!at) continue;
               const cj = Math.floor((pz + CITY_OFF[q][1] * CS) / CS),
                 key = cityKey(at[0], at[1], cj);
@@ -3456,7 +4046,7 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
           }
           // The buildings of the square under (x, z), for the collisions, the camera and the tags.
           function cityTiers(x, z) {
-            const at = citySquare(x);
+            const at = citySquare(x, z);
             if (!at || !city.mode) return null;
             const s = city.byKey.get(cityKey(at[0], at[1], Math.floor(z / CS)));
             if (s === undefined) return null;
@@ -3488,6 +4078,7 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             gl.uniform1f(P.buildI.u("uTime"), time);
             gl.uniform3fv(P.buildI.u("uFlash"), sim.fw.flash);
             gl.uniform1i(P.buildI.u("uPaint"), 1);
+            signsOn(P.buildI);
             gl.uniform1f(P.buildI.u("uSnow"), sim.weather.snow);
             gl.bindVertexArray(city.vao);
             gl.bindBuffer(gl.ARRAY_BUFFER, city.buf);
@@ -3678,6 +4269,19 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             gl.bindVertexArray(birdVAO);
             gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, m);
           }
+          // The screens and the vertical neon signs of the facades, drawn here: no real brand.
+          const facadeTex = (w, h, draw) => {
+            const c = document.createElement("canvas");
+            c.width = w;
+            c.height = h;
+            draw(c.getContext("2d"));
+            const t = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+            return t;
+          };
           const carVAO = vao(() => {
             const b = gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -3734,19 +4338,21 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
           // Near cars first, grouped by model (the colour id picks one of four), far ones after.
           const carSorted = new Float32Array(CARMAX * 4);
+          // Seven bins: the four trucks, the yellow cabs, the sedans, and the far ones as boxes.
+          const carBin = (id) => (id < 4 ? 4 : id < 7 ? 5 : id % 4);
           function carSort(eye) {
-            const near2 = (Q().city >= 0 ? 170 : Q().city >= -2 ? 120 : 80) ** 2,
-              cnt = [0, 0, 0, 0, 0],
+            const near2 = (Q().city >= 0 ? 190 : Q().city >= -2 ? 130 : 80) ** 2,
+              cnt = [0, 0, 0, 0, 0, 0, 0],
               type = new Int8Array(carN);
             for (let c = 0; c < carN; c++) {
               const o = c * 4,
                 dx = carInst[o] - eye[0],
                 dz = carInst[o + 1] - eye[2];
-              type[c] = dx * dx + dz * dz < near2 ? carInst[o + 3] % 4 : 4;
+              type[c] = dx * dx + dz * dz < near2 ? carBin(carInst[o + 3] % 10) : 6;
               cnt[type[c]]++;
             }
-            const start = [0, 0, 0, 0, 0];
-            for (let t = 1; t < 5; t++) start[t] = start[t - 1] + cnt[t - 1];
+            const start = [0, 0, 0, 0, 0, 0, 0];
+            for (let t = 1; t < 7; t++) start[t] = start[t - 1] + cnt[t - 1];
             const at = start.slice();
             for (let c = 0; c < carN; c++) {
               const d = at[type[c]]++ * 4,
@@ -3756,7 +4362,460 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
               carSorted[d + 2] = carInst[o + 2];
               carSorted[d + 3] = carInst[o + 3];
             }
-            return { cnt, start, total: start[4] };
+            return { cnt, start, total: start[6] };
+          }
+          // The sedan, made here: its side's outline drawn once, given a width, its cabin narrower at the roof. The third
+          // number of aU is what each face is: 0 paint, 1 glass, 2 wheel, 3 headlight, 4 tail light, 5 the roof's lamp, 6 the advert.
+          const cabMesh = (() => {
+            const v = [];
+            const tri = (a, b, c, m, ua = [0, 0], ub = [0, 0], uc = [0, 0], out = null) => {
+              const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+                w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+              let n = [
+                u[1] * w[2] - u[2] * w[1],
+                u[2] * w[0] - u[0] * w[2],
+                u[0] * w[1] - u[1] * w[0],
+              ];
+              const l = Math.hypot(...n) || 1;
+              n = n.map((q) => q / l);
+              const o = out ?? [
+                (a[0] + b[0] + c[0]) / 3,
+                (a[1] + b[1] + c[1]) / 3 - 0.75,
+                (a[2] + b[2] + c[2]) / 6,
+              ];
+              if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) n = n.map((q) => -q);
+              for (const [p, t] of [
+                [a, ua],
+                [b, ub],
+                [c, uc],
+              ])
+                v.push(...p, ...n, ...t, m);
+            };
+            const quad = (a, b, c, d, m, out = null, u = null) => {
+              const [ua, ub, uc, ud] = u ?? [
+                [0, 0],
+                [0, 0],
+                [0, 0],
+                [0, 0],
+              ];
+              tri(a, b, c, m, ua, ub, uc, out);
+              tri(a, c, d, m, ua, uc, ud, out);
+            };
+            // an outline [z, y, half width] extruded across x
+            const hull = (P, mat) => {
+              for (let i = 0; i < P.length; i++) {
+                const a = P[i],
+                  b = P[(i + 1) % P.length];
+                quad(
+                  [-a[2], a[1], a[0]],
+                  [a[2], a[1], a[0]],
+                  [b[2], b[1], b[0]],
+                  [-b[2], b[1], b[0]],
+                  mat(i),
+                );
+              }
+              for (const s of [-1, 1]) {
+                const mid = [
+                  (s * P.reduce((q, p) => q + p[2], 0)) / P.length,
+                  P.reduce((q, p) => q + p[1], 0) / P.length,
+                  P.reduce((q, p) => q + p[0], 0) / P.length,
+                ];
+                P.forEach((a, i) => {
+                  const b = P[(i + 1) % P.length];
+                  tri(
+                    mid,
+                    [s * a[2], a[1], a[0]],
+                    [s * b[2], b[1], b[0]],
+                    mat(-1),
+                    [0, 0],
+                    [0, 0],
+                    [0, 0],
+                    [s, 0, 0],
+                  );
+                });
+              }
+            };
+            hull(
+              [
+                [2.34, 0.3, 0.84],
+                [2.42, 0.44, 0.84],
+                [2.4, 0.66, 0.86],
+                [2.2, 0.78, 0.89],
+                [1.0, 0.95, 0.9],
+                [-1.7, 0.98, 0.9],
+                [-2.3, 0.94, 0.87],
+                [-2.42, 0.72, 0.85],
+                [-2.38, 0.32, 0.84],
+              ],
+              () => 0,
+            );
+            hull(
+              [
+                [1.02, 0.94, 0.8],
+                [0.22, 1.42, 0.64],
+                [-0.95, 1.45, 0.64],
+                [-1.75, 0.97, 0.78],
+              ],
+              (i) => (i === 1 ? 0 : 1),
+            );
+            quad(
+              [-0.66, 1.455, 0.26],
+              [0.66, 1.455, 0.26],
+              [0.66, 1.485, -0.99],
+              [-0.66, 1.485, -0.99],
+              0,
+              [0, 1, 0],
+            );
+            for (const [z, s] of [
+              [1.45, 1],
+              [1.45, -1],
+              [-1.42, 1],
+              [-1.42, -1],
+            ])
+              for (let i = 0; i < 12; i++) {
+                const a = (i / 12) * 6.2832,
+                  b = ((i + 1) / 12) * 6.2832,
+                  p = (t, x) => [s * x, 0.34 + 0.34 * Math.sin(t), z + 0.34 * Math.cos(t)];
+                tri(
+                  [s * 0.93, 0.34, z],
+                  p(a, 0.93),
+                  p(b, 0.93),
+                  2,
+                  [0, 0],
+                  [Math.cos(a), Math.sin(a)],
+                  [Math.cos(b), Math.sin(b)],
+                  [s, 0, 0],
+                );
+                quad(
+                  p(a, 0.93),
+                  p(b, 0.93),
+                  p(b, 0.7),
+                  p(a, 0.7),
+                  2,
+                  [0, Math.sin(a), Math.cos(a)],
+                  [
+                    [1, 0],
+                    [1, 0],
+                    [1, 0],
+                    [1, 0],
+                  ],
+                );
+              }
+            for (const s of [-1, 1]) {
+              quad(
+                [s * 0.42, 0.6, 2.425],
+                [s * 0.8, 0.6, 2.42],
+                [s * 0.8, 0.74, 2.33],
+                [s * 0.42, 0.74, 2.36],
+                3,
+                [0, 0, 1],
+              );
+              quad(
+                [s * 0.45, 0.72, -2.43],
+                [s * 0.82, 0.72, -2.43],
+                [s * 0.82, 0.88, -2.37],
+                [s * 0.45, 0.88, -2.37],
+                4,
+                [0, 0, -1],
+              );
+            }
+            const slab = (x, y0, y1, z0, z1, mSide, mEnd) => {
+              const full = [
+                [0, 1],
+                [1, 1],
+                [1, 0],
+                [0, 0],
+              ];
+              for (const s of [-1, 1])
+                quad(
+                  [s * x, y0, s > 0 ? z1 : z0],
+                  [s * x, y0, s > 0 ? z0 : z1],
+                  [s * x, y1, s > 0 ? z0 : z1],
+                  [s * x, y1, s > 0 ? z1 : z0],
+                  mSide,
+                  [s, 0, 0],
+                  full,
+                );
+              quad([-x, y0, z1], [x, y0, z1], [x, y1, z1], [-x, y1, z1], mEnd, [0, 0, 1]);
+              quad([-x, y0, z0], [x, y0, z0], [x, y1, z0], [-x, y1, z0], mEnd, [0, 0, -1]);
+              quad([-x, y1, z0], [x, y1, z0], [x, y1, z1], [-x, y1, z1], mEnd, [0, 1, 0]);
+            };
+            // the lamp that says free or taken, then the lit advert along the roof
+            slab(0.2, 1.46, 1.6, 0.02, 0.2, 5, 5);
+            slab(0.13, 1.52, 1.94, -1.0, -0.12, 6, 5);
+            return new Float32Array(v);
+          })();
+          const cabVAO = vao(() => {
+            const b = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, b);
+            gl.bufferData(gl.ARRAY_BUFFER, cabMesh, gl.STATIC_DRAW);
+            attr(0, 3, 9, 0);
+            attr(1, 3, 9, 3);
+            attr(2, 3, 9, 6);
+            gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
+            attr(3, 4, 4, 0, 1);
+          });
+          const cabAds = facadeTex(1024, 1024, (g) => {
+            const ads = [
+              ["PERAS", "zéro pause, même à Times Square", "#ffffff", "#c81e6a"],
+              ["RAMASSE-MIETTES ?", "descendu au feu rouge.", "#ffd23f", "#14213d"],
+              ["TYPÉ.", "contrairement au chauffeur.", "#0b0b10", "#7df0c4"],
+              ["128 OCTETS", "de trop ? On en parle.", "#ffffff", "#3d1a78"],
+            ];
+            ads.forEach(([title, line, ink, ground], i) => {
+              g.fillStyle = ground;
+              g.fillRect(0, i * 256, 1024, 256);
+              g.fillStyle = ink;
+              g.textAlign = "center";
+              g.font = "900 128px system-ui, sans-serif";
+              g.fillText(title, 512, i * 256 + 132, 960);
+              g.font = "700 58px system-ui, sans-serif";
+              g.fillText(line, 512, i * 256 + 214, 960);
+            });
+          });
+          function drawCabs(VP, eye, near) {
+            const pr = P.cab;
+            gl.useProgram(pr);
+            gl.uniformMatrix4fv(pr.u("uVP"), false, VP);
+            gl.uniform3fv(pr.u("uCam"), eye);
+            gl.uniform1f(pr.u("uTime"), time);
+            gl.uniform3fv(pr.u("uFlash"), sim.fw.flash);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, cabAds);
+            gl.uniform1i(pr.u("uTex"), 0);
+            gl.bindVertexArray(cabVAO);
+            gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
+            for (const t of [4, 5]) {
+              if (!near.cnt[t]) continue;
+              gl.uniform1f(pr.u("uCab"), t === 4 ? 1 : 0);
+              gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 16, near.start[t] * 16);
+              gl.drawArraysInstanced(gl.TRIANGLES, 0, cabMesh.length / 9, near.cnt[t]);
+            }
+            gl.bindVertexArray(null);
+          }
+          // ---------- the Rockefeller Center's bills: a parody drawn here, worth nothing, as they say themselves ----------
+          const BILLS = { desktop: 13000, tablet: 6000, phone: 3000 }[DEVICE],
+            billTex = facadeTex(1024, 512, (g) => {
+              const p = g.createLinearGradient(0, 0, 1024, 512);
+              p.addColorStop(0, "#cfe3bd");
+              p.addColorStop(1, "#a9cb95");
+              g.fillStyle = p;
+              g.fillRect(0, 0, 1024, 512);
+              g.strokeStyle = "#2f6b3a";
+              g.lineWidth = 2;
+              g.globalAlpha = 0.35;
+              for (let k = 0; k < 26; k++) {
+                g.beginPath();
+                for (let x = 0; x <= 1024; x += 8)
+                  g.lineTo(x, 256 + Math.sin(x / 60 + k * 0.5) * (60 + k * 7) * Math.cos(x / 330));
+                g.stroke();
+              }
+              g.globalAlpha = 1;
+              g.lineWidth = 16;
+              g.strokeRect(20, 20, 984, 472);
+              g.lineWidth = 4;
+              g.strokeRect(42, 42, 940, 428);
+              g.fillStyle = "#e4f1d8";
+              g.beginPath();
+              g.ellipse(512, 262, 150, 176, 0, 0, 7);
+              g.fill();
+              g.stroke();
+              // the portrait: a planet and its orbits
+              g.fillStyle = "#1f5a2c";
+              g.beginPath();
+              g.arc(512, 255, 58, 0, 7);
+              g.fill();
+              g.lineWidth = 9;
+              for (const a of [0.5, -0.5]) {
+                g.beginPath();
+                g.ellipse(512, 255, 122, 40, a, 0, 7);
+                g.stroke();
+              }
+              g.textAlign = "center";
+              g.font = "900 96px Georgia, serif";
+              for (const [x, y] of [
+                [150, 142],
+                [874, 142],
+                [150, 442],
+                [874, 442],
+              ])
+                g.fillText("128", x, y);
+              g.font = "800 40px Georgia, serif";
+              g.fillText("BANQUE CENTRALE DE PERAS", 512, 78, 600);
+              g.font = "700 30px Georgia, serif";
+              g.fillText("IN COMPILER WE TRUST", 215, 262, 300);
+              g.fillText("BILLET FACTICE", 812, 240, 300);
+              g.fillText("ne vaut pas un octet", 812, 282, 300);
+              g.font = "800 34px Georgia, serif";
+              g.fillText("CENT VINGT-HUIT OCTETS", 512, 462, 420);
+            });
+          // One burst: how far along the door each bill leaves, how high, when; then how far out, how fast up, how far aside.
+          const billVAO = vao(() => {
+            const d = new Float32Array(BILLS * 8);
+            for (let i = 0; i < BILLS; i++) {
+              const far = Math.random() ** 0.8,
+                aside = (Math.random() + Math.random() + Math.random() - 1.5) * 1.1;
+              d.set(
+                [
+                  (Math.random() - 0.5) * 4,
+                  0.3 + Math.random() * 2.6,
+                  0,
+                  Math.random() ** 1.6 * 2.4,
+                  far,
+                  4 + Math.random() * 34 * (1.1 - far * 0.5),
+                  aside * (0.25 + 0.75 * far),
+                  0,
+                ],
+                i * 8,
+              );
+            }
+            const b = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, b);
+            gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+            attr(0, 4, 8, 0, 1);
+            attr(1, 4, 8, 4, 1);
+          });
+          // The doors: on 5th Avenue, on the plaza and on 6th Avenue. [x of the wall, z, the way out, reach outward, reach aside]
+          const DOORS = [
+            [1293.25, 2212, -1, 27, 52],
+            [1293.25, 2256, -1, 27, 52],
+            [1293, 2300, -1, 27, 52],
+            [1410.25, 2234, -1, 62, 26],
+            [1572.5, 2234, 1, 32, 58],
+          ].map(([x, z, out, far, aside]) => ({ x, z, out, far, aside, armed: true, t: -99 }));
+          // Each door keeps its last two bursts, so that the street stays covered while the next one falls.
+          const bills = { list: [], next: 0, total: 0 };
+          function burst(d, age = 0) {
+            const mine = bills.list.filter((b) => b.d === d);
+            if (mine.length > 1) bills.list.splice(bills.list.indexOf(mine[0]), 1);
+            bills.list.push({ d, t: time - age, seed: (bills.total % 7) * 311 });
+            d.t = time - age;
+            bills.total++;
+          }
+          function billsStep() {
+            for (const d of DOORS) {
+              const out = (pl.p[0] - d.x) * d.out,
+                aside = Math.abs(pl.p[2] - d.z);
+              if (out > 24 || aside > 11 || out < -3 || pl.p[1] > 14) d.armed = true;
+              else if (started && d.armed && out < 21 && aside < 7 && pl.p[1] < 10) {
+                d.armed = false;
+                burst(d);
+                if (bills.total % 3 === 1)
+                  toast(
+                    [
+                      "Rockefeller Center : Peras rend la mémoire. En liquide.",
+                      "Retrait sans pause : le ramasse-miettes n'est pas passé.",
+                      "Encore ! Chaque octet libéré est reversé à la rue.",
+                    ][Math.floor(bills.total / 3) % 3],
+                  );
+              }
+            }
+          }
+          const doorSign = facadeTex(1024, 256, (g) => {
+            g.fillStyle = "#1a1206";
+            g.fillRect(0, 0, 1024, 256);
+            g.strokeStyle = "#e2b34a";
+            g.lineWidth = 10;
+            g.strokeRect(14, 14, 996, 228);
+            g.fillStyle = "#ffd87a";
+            g.textAlign = "center";
+            g.font = "900 104px 'Big Shoulders Display', Georgia, serif";
+            g.fillText("ROCKEFELLER CENTER", 512, 130, 940);
+            g.font = "700 48px Georgia, serif";
+            g.fillText("Peras : retraits de mémoire, sans pause", 512, 206, 900);
+          });
+          // The doors, gilded: they fly open at each burst, then close.
+          function drawDoors(VP) {
+            const pr = P.actor;
+            let on = false;
+            for (const d of DOORS) {
+              if (Math.hypot(camPos[0] - d.x, camPos[2] - d.z) > 260) continue;
+              if (!on) {
+                on = true;
+                gl.useProgram(pr);
+                gl.uniformMatrix4fv(pr.u("uVP"), false, VP);
+                gl.uniform3fv(pr.u("uCam"), camPos);
+                gl.uniform1f(pr.u("uDecal"), 0);
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, doorSign);
+                gl.uniform1i(pr.u("uTex"), 0);
+                gl.bindVertexArray(cubeVAO);
+              }
+              const age = time - d.t,
+                open = Math.min(1, age * 5) * (1 - Math.min(1, Math.max(0, age - 4) / 1.5)),
+                hot = Math.max(0, 1 - age / 3),
+                gold = [0.62, 0.4, 0.1],
+                glow = [0.5 + hot * 1.4, 0.36 + hot, 0.16 + hot * 0.4];
+              const base = chain(M.T(d.x, 0, d.z), M.RY((d.out * Math.PI) / 2)),
+                leaf = (s) => [
+                  [
+                    chain(
+                      M.T(s * 2.3, 1.75, 0.22),
+                      M.RY(-s * open * 1.35),
+                      M.T(-s * 1.1, 0, 0),
+                      M.S(2.2, 3.4, 0.08),
+                    ),
+                    [0.05, 0.035, 0.02],
+                    [0.32, 0.22, 0.1],
+                  ],
+                  ...[0.05, 1.1, 2.15].map((o) => [
+                    chain(
+                      M.T(s * 2.3, 1.75, 0.22),
+                      M.RY(-s * open * 1.35),
+                      M.T(-s * o, 0, 0),
+                      M.S(0.1, 3.4, 0.14),
+                    ),
+                    gold,
+                    [0.12, 0.07, 0.01],
+                  ]),
+                  [
+                    chain(
+                      M.T(s * 2.3, 1.75, 0.22),
+                      M.RY(-s * open * 1.35),
+                      M.T(-s * 1.1, 0, 0),
+                      M.S(2.2, 0.1, 0.14),
+                    ),
+                    gold,
+                    [0.12, 0.07, 0.01],
+                  ],
+                  [chain(M.T(s * 2.55, 1.95, 0.2), M.S(0.5, 3.9, 0.5)), gold, [0.1, 0.06, 0.01]],
+                ];
+              drawFigure(pr, base, [
+                [chain(M.T(0, 1.8, 0.08), M.S(4.7, 3.6, 0.1)), [0.3, 0.22, 0.12], glow],
+                ...leaf(-1),
+                ...leaf(1),
+                [chain(M.T(0, 3.75, 0.2), M.S(5.6, 0.5, 0.55)), gold, [0.1, 0.06, 0.01]],
+                [chain(M.T(0, 4.15, 1.1), M.S(6.8, 0.16, 2.4)), gold, [0.08, 0.05, 0.01]],
+                [
+                  chain(M.T(0, 4.98, 0.6), M.S(6.2, 1.5, 0.16)),
+                  [1, 1, 1],
+                  [0.05, 0.03, 0.005],
+                  [1, 0, -1, 1],
+                ],
+                [chain(M.T(0, 0.02, 2.2), M.S(4, 0.03, 4)), [0.3, 0.02, 0.03]],
+              ]);
+            }
+          }
+          function drawBills(VP, eye) {
+            if (!bills.list.length || Math.hypot(eye[0] - ROCK[0], eye[2] - ROCK[1]) > 900) return;
+            const pr = P.bill;
+            gl.useProgram(pr);
+            gl.uniformMatrix4fv(pr.u("uVP"), false, VP);
+            gl.uniform3fv(pr.u("uCam"), eye);
+            gl.uniform3fv(pr.u("uPl"), pl.p);
+            gl.uniform1f(pr.u("uPs"), Math.min(1, Math.hypot(pl.v[0], pl.v[2]) / 5));
+            gl.uniform3fv(pr.u("uFlash"), sim.fw.flash);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, billTex);
+            gl.uniform1i(pr.u("uTex"), 0);
+            gl.bindVertexArray(billVAO);
+            for (const { d, t, seed } of bills.list) {
+              gl.uniform1f(pr.u("uAge"), time - t);
+              gl.uniform4f(pr.u("uDoor"), d.x, d.z, d.out, seed);
+              gl.uniform2f(pr.u("uSpan"), d.far, d.aside);
+              gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, BILLS);
+            }
+            gl.bindVertexArray(null);
           }
           function drawCarModels(VP, eye, near) {
             const pr = P.model;
@@ -4208,6 +5267,11 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
               b: target(w >> 1, h >> 1),
               c: target(w >> 2, h >> 2),
               d: target(w >> 2, h >> 2),
+              e: target(w >> 4, h >> 4),
+              g: target(w >> 4, h >> 4),
+              s: target(w >> 3, h >> 2),
+              s2: target(w >> 3, h >> 2),
+              refl: Q().mirror ? target(w >> 1, h >> 1, true) : null,
             };
           }
 
@@ -4241,6 +5305,11 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
               m[5] = y;
               m[10] = z;
               return m;
+            },
+            RZ(a) {
+              const c = Math.cos(a),
+                s = Math.sin(a);
+              return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
             },
             RY(a) {
               const c = Math.cos(a),
@@ -4307,7 +5376,7 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
           const chain = (...ms) => ms.reduce((a, b) => M.mul(a, b));
 
           // ---------- state ----------
-          const start = [3 * PX + 10, 0, 620];
+          const start = [SX + 9, 0, SZ];
           const pl = {
             p: saved.p ? saved.p.slice() : start.slice(),
             v: [0, 0, 0],
@@ -5106,9 +6175,9 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
             return t;
           })();
-          const MARCH_X = 3 * PX - 1.6,
-            MARCH_Z0 = 520,
-            MARCH_Z1 = 780;
+          const MARCH_X = SX - 1.6,
+            MARCH_Z0 = SZ - 100,
+            MARCH_Z1 = SZ + 160;
           const marchers = Array.from({ length: 54 }, (_, i) => ({
             row: Math.floor(i / 3),
             col: i % 3,
@@ -5123,7 +6192,7 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             phase: i * 1.7,
           }));
           const march = { s: 0, dir: 1 };
-          const gc = { p: [3 * PX + 22, 0, 600], face: 0, phase: 0, said: "", sayT: 0, calm: 0 };
+          const gc = { p: [SE + 2, 0, SZ - 20], face: 0, phase: 0, said: "", sayT: 0, calm: 0 };
           const bubbles = Array.from({ length: 8 }, () => {
             const d = document.createElement("div");
             d.className = "bubble";
@@ -5385,18 +6454,26 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
           }
 
           // ---------- more of the street's satire: lobbyist, node_modules, guru, cloud king, ministry ----------
+          // node_modules pulls his cart along 44th Street's sidewalk
+          const NPM_Z = street(44).l + street(44).w + 1.6;
           const CROWD = {
-            lob: { p: [298.4, 0, 640], face: 0, phase: 0, home: [298.4, 640], next: 25 },
-            npm: { p: [240, 0, 586], face: Math.PI / 2, phase: 0, dir: 1, hole: null },
-            guru: { p: [321.6, 0, 650], k: 0, t: 0 },
-            king: { p: [321.6, 0, 690], bill: 0 },
+            lob: {
+              p: [SX - 1.6, 0, SZ + 20],
+              face: 0,
+              phase: 0,
+              home: [SX - 1.6, SZ + 20],
+              next: 25,
+            },
+            npm: { p: [SX - 60, 0, NPM_Z], face: Math.PI / 2, phase: 0, dir: 1, hole: null },
+            guru: { p: [SE + 1.6, 0, SZ + 30], k: 0, t: 0 },
+            king: { p: [SE + 1.6, 0, SZ + 70], bill: 0 },
             dealers: [
-              { p: [323.4, 0, 612], face: -Math.PI / 2, open: 0 },
-              { p: [296.8, 0, 735], face: Math.PI / 2, open: 0 },
+              { p: [SE + 3.4, 0, SZ - 8], face: -Math.PI / 2, open: 0 },
+              { p: [SX - 3.2, 0, SZ + 115], face: Math.PI / 2, open: 0 },
             ],
             clerks: [
-              { p: [297.6, 0, 700], face: 0, phase: 0, target: -1, stampT: 0 },
-              { p: [297.6, 0, 704], face: 0, phase: 0, target: -1, stampT: 0 },
+              { p: [SX - 2.4, 0, SZ + 80], face: 0, phase: 0, target: -1, stampT: 0 },
+              { p: [SX - 2.4, 0, SZ + 84], face: 0, phase: 0, target: -1, stampT: 0 },
             ],
           };
           const GURU = [
@@ -5544,6 +6621,348 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
               "Ce qu'on veut ? Peras ! Quand ? Sans saccade !",
             ],
           };
+          // ---------- Times Square's costumed characters: ours, a little tacky, paid by the photo ----------
+          const COSTUMES = [
+            {
+              key: "miettes",
+              at: [SE + 3.4, SZ + 15],
+              model: "rogue",
+              hood: [0.02, 0.12, 0.05],
+              skin: 2,
+              sign: 0,
+            },
+            {
+              key: "crabe",
+              at: [SX - 3.2, SZ + 11],
+              model: "rogue",
+              hood: [0.55, 0.05, 0.03],
+              skin: 0,
+              sign: 1,
+            },
+            {
+              key: "octet",
+              at: [SE + 4.6, SZ + 26],
+              model: "rogue",
+              hood: [0.03, 0.1, 0.4],
+              skin: 3,
+              sign: 2,
+            },
+            {
+              key: "undefined",
+              at: [SX - 4.4, SZ + 33],
+              model: "rogue",
+              hood: [0.16, 0.02, 0.3],
+              skin: 1,
+              sign: 3,
+            },
+            {
+              key: "liberte",
+              at: [SE + 3.2, SZ + 40],
+              model: "rogue",
+              hood: [0.13, 0.42, 0.32],
+              skin: 5,
+              sign: 4,
+            },
+          ].map((c) => ({
+            ...c,
+            p: [c.at[0], 0, c.at[1]],
+            face: c.at[0] > SX ? -Math.PI / 2 : Math.PI / 2,
+            phase: 0,
+          }));
+          Object.assign(LINES, {
+            miettes: [
+              "Peras m'a tué. Zéro pause, zéro miette.",
+              "Vingt ans de ramassage, remplacé par une règle de grammaire.",
+              "Une photo ? Laissez traîner un objet, ça m'occupera.",
+              "Je faisais des pauses de 300 ms. Maintenant, j'en fais une longue.",
+              "Je balaie Times Square. Au moins, ici, on jette encore.",
+            ],
+            crabe: [
+              "Je compile, donc je pince.",
+              "Peras est écrit en Rust. Moi, je suis écrit en mousse.",
+              "Tu empruntes ? Tu rends. Sinon, je pince.",
+              "Je marche de côté, mais mes types vont droit.",
+              "Deux références mutables sur le même trottoir ? Circulez !",
+            ],
+            octet: [
+              "128 octets de trop, et c'est la réunion.",
+              "Je suis petit, mais je suis compté.",
+              "Chez Peras, on me connaît par mon adresse.",
+              "J'étais 165 000 de trop. On m'a mesuré, puis remercié.",
+              "La photo est gratuite. L'alignement, non.",
+            ],
+            undefined: [
+              "Je n'existe pas en Peras.",
+              "Mon super-pouvoir ? Apparaître en production.",
+              "undefined n'est pas une fonction. C'est une vocation.",
+              "Le compilateur m'a vu venir. Personne ne me voyait venir, avant.",
+              "NaN, mon acolyte, n'est même pas égal à lui-même.",
+            ],
+            liberte: [
+              "Donnez-moi la liberté… de la mémoire.",
+              "Donnez-moi vos fuites, vos pointeurs, vos masses confuses.",
+              "Je tiens la pose depuis huit heures. Zéro pause.",
+              "La torche est à pile. Le compilateur, lui, est allumé.",
+              "Libérée à la fin de la portée. Automatiquement.",
+            ],
+          });
+          const signBoard = facadeTex(1024, 1280, (g) => {
+            const S = [
+              ["CHERCHE OBJETS", "À RAMASSER", "ex-ramasse-miettes, 20 ans d'expérience"],
+              ["JE COMPILE,", "DONC JE PINCE", "photo : 5 $ (emprunt immuable)"],
+              ["1 OCTET,", "8 BITS, 0 PAUSE", "photo : 1 octet"],
+              ["JE N'EXISTE PAS", "EN PERAS", "photo : undefined $"],
+              ["LIBERTÉ, TYPAGE,", "PROPRIÉTÉ", "photo : à votre bon cœur"],
+            ];
+            S.forEach(([a, b, c], i) => {
+              const y = i * 256;
+              g.fillStyle = "#b98f5c";
+              g.fillRect(0, y, 1024, 256);
+              g.fillStyle = "#a97f4e";
+              for (let k = 0; k < 40; k++) g.fillRect(0, y + k * 6.5, 1024, 1.5);
+              g.fillStyle = "#17120c";
+              g.textAlign = "center";
+              g.font = "900 88px 'Comic Sans MS', 'Big Shoulders Display', system-ui, sans-serif";
+              g.fillText(a, 512, y + 92, 960);
+              g.fillText(b, 512, y + 178, 960);
+              g.font = "700 40px 'Comic Sans MS', system-ui, sans-serif";
+              g.fillText(c, 512, y + 232, 960);
+            });
+          });
+          const ballVAO = vao(() => {
+            const v = [],
+              N = 16,
+              R = 10,
+              at = (i, j) => {
+                const a = (i / N) * Math.PI * 2,
+                  b = (j / R) * Math.PI;
+                return [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)];
+              };
+            for (let i = 0; i < N; i++)
+              for (let j = 0; j < R; j++)
+                for (const [p, q] of [
+                  [0, 0],
+                  [1, 0],
+                  [1, 1],
+                  [0, 0],
+                  [1, 1],
+                  [0, 1],
+                ]) {
+                  const n = at(i + p, j + q);
+                  v.push(n[0] / 2, n[1] / 2, n[2] / 2, ...n);
+                }
+            const b = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, b);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+            attr(0, 3, 6, 0);
+            attr(1, 3, 6, 3);
+          });
+          // Balls: [x, y, z, width, height, depth, colour, light], the foam and the plastic of a costume.
+          function drawBalls(pr, base, list) {
+            gl.bindVertexArray(ballVAO);
+            for (const [x, y, z, w, h, d, c, e, m] of list) {
+              gl.uniformMatrix4fv(
+                pr.u("uM"),
+                false,
+                chain(base, m ?? M.T(0, 0, 0), M.T(x, y, z), M.S(w, h, d)),
+              );
+              gl.uniform3fv(pr.u("uC"), c);
+              gl.uniform3fv(pr.u("uE"), e || [0, 0, 0]);
+              gl.drawArrays(gl.TRIANGLES, 0, 16 * 10 * 6);
+            }
+            gl.bindVertexArray(cubeVAO);
+          }
+          const eyes = (y, z, r = 0.2, gap = 0.17, look = 0) => [
+            [-gap, y, z, r, r * 1.25, r * 0.6, [0.85, 0.85, 0.85]],
+            [gap, y, z, r, r * 1.25, r * 0.6, [0.85, 0.85, 0.85]],
+            [-gap + look, y - 0.01, z + r * 0.27, r * 0.45, r * 0.55, r * 0.2, [0.01, 0.01, 0.015]],
+            [gap + look, y - 0.01, z + r * 0.27, r * 0.45, r * 0.55, r * 0.2, [0.01, 0.01, 0.015]],
+          ];
+          function costumesStep(dt) {
+            for (const c of COSTUMES) {
+              const dx = pl.p[0] - c.p[0],
+                dz = pl.p[2] - c.p[2],
+                d = Math.hypot(dx, dz);
+              if (d < 14) {
+                const a = Math.atan2(dx, dz) - c.face;
+                c.face += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 3);
+              }
+              chatter(c.key, [c.p[0], 2.75, c.p[2]], dt, 13);
+            }
+          }
+          function drawCostumes(VP) {
+            const pr = P.actor,
+              list = [];
+            gl.useProgram(pr);
+            gl.uniformMatrix4fv(pr.u("uVP"), false, VP);
+            gl.uniform3fv(pr.u("uCam"), camPos);
+            gl.uniform1f(pr.u("uDecal"), 0);
+            gl.uniform1i(pr.u("uTex"), 0);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, signBoard);
+            gl.bindVertexArray(cubeVAO);
+            const zero = [0, 0, 0];
+            for (const c of COSTUMES) {
+              const far = Math.hypot(c.p[0] - camPos[0], c.p[2] - camPos[2]);
+              if (far > 130) continue;
+              const near = Math.hypot(pl.p[0] - c.p[0], pl.p[2] - c.p[2]) < 9,
+                t = time * 1.6 + c.sign * 1.9,
+                sway = Math.sin(t) * 0.05,
+                base = chain(
+                  M.T(c.p[0], Math.abs(Math.sin(t)) * 0.03, c.p[2]),
+                  M.RY(c.face + sway),
+                ),
+                wave = near ? Math.sin(time * 7) * 0.5 : Math.sin(t * 0.5) * 0.12;
+              // Undefined comes and goes, as undefined does
+              if (
+                c.key === "undefined" &&
+                Math.sin(time * 1.3) > 0.82 &&
+                Math.sin(time * 47) > -0.2
+              )
+                continue;
+              list.push({
+                model: c.model,
+                clip: near && c.key !== "liberte" ? "Use_Item" : "Idle",
+                t: time + c.sign * 1.3,
+                base,
+                hood: c.hood,
+                skin: c.key === "liberte" ? [0.2, 0.55, 0.42] : NPC_SKIN[c.skin],
+              });
+              if (c.key === "miettes") {
+                // a bin with eyes, its lid ajar, and the broom of better days
+                const g = [0.03, 0.2, 0.08],
+                  k = [0.015, 0.09, 0.04];
+                drawBalls(pr, base, [
+                  [0, 0.95, 0, 1.26, 1.45, 1.22, g],
+                  [0, 1.52, -0.02, 1.3, 1.1, 1.26, g],
+                  ...eyes(1.68, 0.56, 0.27, 0.2, wave * 0.06),
+                  [0, 1.34, 0.61, 0.42, 0.07, 0.1, [0.01, 0.01, 0.01]],
+                ]);
+                drawFigure(pr, base, [
+                  [
+                    chain(
+                      M.T(0, 2.14, -0.08),
+                      M.RX(-0.25 - Math.abs(wave) * 0.3),
+                      M.S(1.12, 0.1, 1.12),
+                    ),
+                    k,
+                  ],
+                  [chain(M.T(0, 2.24, -0.1), M.S(0.3, 0.08, 0.12)), k],
+                  [chain(M.T(0.78, 1.05, 0.15), M.S(0.05, 1.7, 0.05)), [0.4, 0.26, 0.12]],
+                  [chain(M.T(0.78, 0.16, 0.15), M.S(0.42, 0.3, 0.16)), [0.55, 0.42, 0.14]],
+                ]);
+              } else if (c.key === "crabe") {
+                const r = [0.72, 0.09, 0.035],
+                  o = [0.8, 0.22, 0.07];
+                drawBalls(pr, base, [
+                  [0, 1.4, 0, 1.72, 1.24, 1.24, r],
+                  [0, 1.16, 0.22, 1.2, 0.72, 0.92, o],
+                  [-0.26, 2.08, 0.25, 0.09, 0.5, 0.09, r],
+                  [0.26, 2.08, 0.25, 0.09, 0.5, 0.09, r],
+                  ...eyes(2.36, 0.27, 0.27, 0.26),
+                  [0, 1.4, 0.62, 0.4, 0.09, 0.08, [0.03, 0.01, 0.01]],
+                  ...[-1, 1].flatMap((s) => [
+                    [s * 0.88, 1.45 + s * wave * 0.25, 0.25, 0.3, 0.6, 0.3, r],
+                    [s * 1.0, 1.92 + s * wave * 0.4, 0.3, 0.5, 0.5, 0.34, r],
+                    [s * 1.18, 2.22 + s * wave * 0.4, 0.3, 0.2, 0.44, 0.22, o],
+                    [s * 0.86, 2.24 + s * wave * 0.4, 0.3, 0.16, 0.36, 0.2, o],
+                    [s * 0.75, 0.7, 0.05, 0.16, 0.62, 0.16, r],
+                    [s * 0.95, 0.75, -0.15, 0.14, 0.55, 0.14, r],
+                  ]),
+                ]);
+                // the site's helmet, since he compiles
+                drawBalls(pr, base, [[0, 1.98, -0.12, 0.7, 0.42, 0.62, [0.85, 0.62, 0.02]]]);
+              } else if (c.key === "octet") {
+                const b = Math.floor(time * 2.5) % 256;
+                drawFigure(pr, base, [
+                  [chain(M.T(0, 1.42, 0), M.S(1.12, 1.12, 0.9)), [0.03, 0.12, 0.5]],
+                  [chain(M.T(0, 1.42, 0.452), M.S(0.98, 0.98, 0.01)), [0.02, 0.05, 0.2]],
+                  ...Array.from({ length: 8 }, (_, i) => {
+                    const on = (b >> (7 - i)) & 1;
+                    return [
+                      chain(M.T(-0.4 + i * 0.114, 1.1, 0.462), M.S(0.085, 0.2, 0.02)),
+                      on ? [0.2, 0.9, 0.5] : [0.02, 0.06, 0.05],
+                      on ? [0.1, 1.5, 0.7] : zero,
+                    ];
+                  }),
+                ]);
+                drawBalls(pr, base, [
+                  ...eyes(1.68, 0.46, 0.27, 0.22, wave * 0.05),
+                  [0, 1.4, 0.47, 0.34, 0.1, 0.06, [0.75, 0.1, 0.12]],
+                  [-0.68, 1.35 + wave * 0.3, 0.1, 0.24, 0.24, 0.24, [0.85, 0.85, 0.85]],
+                  [0.68, 1.35 - wave * 0.3, 0.1, 0.24, 0.24, 0.24, [0.85, 0.85, 0.85]],
+                ]);
+              } else if (c.key === "undefined") {
+                const v = [0.2, 0.03, 0.42];
+                drawFigure(pr, base, [
+                  [
+                    chain(
+                      M.T(0, 0.86, -0.34),
+                      M.RX(0.16 + Math.abs(wave) * 0.35),
+                      M.S(0.96, 1.36, 0.04),
+                    ),
+                    [0.75, 0.55, 0.02],
+                  ],
+                  [chain(M.T(0, 1.12, 0.31), M.S(0.36, 0.3, 0.04)), [0.75, 0.55, 0.02]],
+                  [chain(M.T(0, 1.17, 0.335), M.S(0.2, 0.05, 0.02)), v],
+                  [chain(M.T(0.075, 1.12, 0.335), M.S(0.05, 0.1, 0.02)), v],
+                  [chain(M.T(0, 1.08, 0.335), M.S(0.05, 0.07, 0.02)), v],
+                  [chain(M.T(0, 1.005, 0.335), M.S(0.05, 0.04, 0.02)), v],
+                ]);
+                drawBalls(pr, base, [
+                  [0, 1.68, 0, 0.86, 0.88, 0.8, v],
+                  [0, 1.64, 0.2, 0.62, 0.6, 0.48, [0.004, 0.004, 0.006]],
+                  [-0.13, 1.7, 0.41, 0.12, 0.05, 0.05, [0.2, 0.9, 1], [0.3, 1.6, 2]],
+                  [0.13, 1.7, 0.41, 0.12, 0.05, 0.05, [0.2, 0.9, 1], [0.3, 1.6, 2]],
+                ]);
+              } else {
+                const g = [0.16, 0.46, 0.35];
+                drawFigure(pr, base, [
+                  [chain(M.T(0, 0.12, 0), M.S(0.95, 0.24, 0.95)), [0.32, 0.3, 0.27]],
+                  ...Array.from({ length: 7 }, (_, i) => [
+                    chain(
+                      M.T(0, 1.98, 0),
+                      M.RX(-0.25),
+                      M.RZ((i - 3) * 0.44),
+                      M.T(0, 0.42, 0),
+                      M.S(0.07, 0.42, 0.05),
+                    ),
+                    g,
+                  ]),
+                  [chain(M.T(0.5, 1.78, 0.08), M.RZ(-0.12), M.S(0.13, 0.95, 0.13)), g],
+                  [chain(M.T(0.56, 2.35, 0.08), M.S(0.2, 0.16, 0.2)), [0.6, 0.45, 0.12]],
+                  [
+                    chain(M.T(-0.42, 1.12, 0.28), M.RX(-0.3), M.S(0.34, 0.46, 0.07)),
+                    [0.75, 0.75, 0.7],
+                  ],
+                ]);
+                drawBalls(pr, base, [
+                  [0, 1.98, 0, 0.98, 0.16, 0.9, g],
+                  [
+                    0.56,
+                    2.56,
+                    0.08,
+                    0.2,
+                    0.36 + 0.05 * Math.sin(time * 17),
+                    0.2,
+                    [1, 0.6, 0.1],
+                    [3, 1.5, 0.3],
+                  ],
+                ]);
+              }
+              // the cardboard sign, on its stick beside them
+              drawFigure(pr, base, [
+                [chain(M.T(-1.32, 0.62, 0), M.S(0.05, 1.24, 0.05)), [0.35, 0.24, 0.12]],
+                [
+                  chain(M.T(-1.32, 1.35, 0.03), M.S(1.24, 0.42, 0.03)),
+                  [1, 1, 1],
+                  zero,
+                  [1, c.sign / 5, -1, 1 / 5],
+                ],
+              ]);
+            }
+            drawNPCs(VP, list);
+          }
           const talk = {};
           function chatter(key, at, dt, r = 24) {
             const k = (talk[key] ??= { t: 2 + Math.random() * 4, last: -1 });
@@ -5729,6 +7148,8 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
                 );
               }
             }
+            costumesStep(dt);
+            billsStep();
             chatter("gc", [gc.p[0], 2.6, gc.p[2]], dt, 18);
             chatter("lob", [CROWD.lob.p[0], 2.5, CROWD.lob.p[2]], dt);
             chatter("npm", [CROWD.npm.p[0], 2.5, CROWD.npm.p[2]], dt);
@@ -5765,9 +7186,9 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             if (!cookieEl.hidden && (cookieT -= dt) <= 0) hideCookie("");
             // node_modules: pulls his cart along the sidewalk; a bump drops left-pad
             const N = C.npm;
-            if (walkTo(N, N.dir > 0 ? 400 : 230, 586, 1.4, dt)) N.dir = -N.dir;
+            if (walkTo(N, N.dir > 0 ? SE + 60 : SX - 60, NPM_Z, 1.4, dt)) N.dir = -N.dir;
             if (near(N, 2.2) && !N.hole && started) {
-              N.hole = { x: N.p[0] - Math.sin(N.face) * 2.2, z: 586, t: 12 };
+              N.hole = { x: N.p[0] - Math.sin(N.face) * 2.2, z: NPM_Z, t: 12 };
               say([N.p[0], 2.4, N.p[2]], "Oups, left-pad est dépublié !");
               toast("Un bout de trottoir a disparu avec left-pad");
             }
@@ -5782,13 +7203,7 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             for (const c of C.clerks) {
               const ti = tags.findIndex((t) => !t.stamped && time - t.t > 20);
               if (ti < 0) {
-                walkTo(
-                  c,
-                  297.6 + (c === C.clerks[1] ? 0 : 0),
-                  c === C.clerks[1] ? 704 : 700,
-                  1.5,
-                  dt,
-                );
+                walkTo(c, SX - 2.4, c === C.clerks[1] ? SZ + 84 : SZ + 80, 1.5, dt);
                 continue;
               }
               const t = tags[ti],
@@ -5892,7 +7307,7 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
                 "mage",
                 d.open > 0.5 ? "Use_Item" : "Idle",
                 [0.2, 0.15, 0.09],
-                d.p[2] > 700 ? 4 : 3,
+                d.p[2] > SZ + 80 ? 4 : 3,
               );
               if (d.open > 0.2) {
                 const cookies = [];
@@ -5915,7 +7330,7 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
                 "knight",
                 c.stampT > 0 ? "Use_Item" : npcMoving(c) ? "Walking_A" : "Idle",
                 [0.32, 0.3, 0.26],
-                c.p[2] > 702 ? 0 : 2,
+                c.p[2] > SZ + 82 ? 0 : 2,
               );
               at(c, [
                 [chain(M.T(0.35, 1.2, 0.3), M.S(0.12, 0.2, 0.12)), [0.6, 0.05, 0.05], [0.2, 0, 0]],
@@ -6258,8 +7673,8 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             };
             sim.duel = {
               t: 0,
-              A: mk(7, -90),
-              B: mk(7, W + 90),
+              A: mk(7, pl.p[0] + 90),
+              B: mk(7, pl.p[0] - 90),
               msA: 0,
               msB: 0,
               launchedA: 0,
@@ -6416,9 +7831,11 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
               for (let i = 0; i < n && drawn < 11000; i++) {
                 const sv = sim.engine === "fast" ? sim.T.s[st + i] : sim.TO[l].cars[i].s;
                 const along = ln.dir > 0 ? sv : ln.len - sv;
-                const wx = ln.ax ? along : ln.c,
-                  wz = ln.ax ? ln.c : along;
+                const wx = ln.ax ? wX(along) : ln.c,
+                  wz = ln.ax ? ln.c : wZ(along);
                 if ((wx - cx) ** 2 + (wz - cz) ** 2 > R2 || inPark(wx, wz)) continue;
+                // where a street does not run through (a station, a plaza), its cars are under it
+                if (groundH(wx, wz) > 4) continue;
                 drawn++;
                 if (carN < CARMAX) {
                   const o = carN * 4;
@@ -6549,11 +7966,11 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
               }
             }
             const green = time % 30 < 14;
-            for (let k = 1; k < NX; k++)
-              for (let m = 1; m < NZ; m++) {
-                const x = k * PX - 1,
-                  z = m * PZ - 1;
-                if (inPark(x, z)) continue;
+            for (const a of AV)
+              for (const b of ST) {
+                const x = a.l - 1,
+                  z = b.l - 1;
+                if (Math.abs(x - cx) > 700 || Math.abs(z - cz) > 700 || inPark(x, z)) continue;
                 put(x, 5, z, green ? 0.1 : 1, green ? 1 : 0.08, green ? 0.35 : 0.05, 0.35);
               }
             for (const a of antennas) {
@@ -6946,6 +8363,145 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             setup?.();
             gl.drawArrays(gl.TRIANGLES, 0, 3);
           }
+          const facadeAds = facadeTex(1024, 1024, (g) => {
+            const ads = [
+              ["PERAS", "zéro ramasse-miettes", "#ff2a7f", "#3b0a6b"],
+              ["OPÉRA", "ce soir, 20 h 30", "#ffb02e", "#7a1010"],
+              ["DÉCOLLEZ", "jet packs à louer", "#29d3ff", "#062a5e"],
+              ["PIZZA", "la part à minuit", "#ffd23f", "#b3261e"],
+              ["WASM", "au plus près du métal", "#8c7bff", "#120a3a"],
+              ["TAXI !", "ou volez vous-même", "#111111", "#ffc400"],
+              ["NÉON", "la nuit en couleurs", "#ff5fd2", "#052c2c"],
+              ["JAZZ", "cave du 52, entrée libre", "#ffe9c4", "#0d3b66"],
+            ];
+            ads.forEach(([title, line, ink, ground], i) => {
+              const x = (i % 2) * 512,
+                y = (i >> 1) * 256;
+              g.save();
+              g.beginPath();
+              g.rect(x, y, 512, 256);
+              g.clip();
+              const l = g.createLinearGradient(x, y, x + 512, y + 256);
+              l.addColorStop(0, ground);
+              l.addColorStop(1, ink === "#111111" ? "#ff8a00" : "#05050c");
+              g.fillStyle = l;
+              g.fillRect(x, y, 512, 256);
+              g.globalAlpha = 0.28;
+              g.fillStyle = ink;
+              for (let k = 0; k < 7; k++) {
+                g.beginPath();
+                g.arc(
+                  x + 90 + ((k * 137 + i * 61) % 400),
+                  y + ((k * 83 + i * 47) % 256),
+                  18 + ((k * 29) % 60),
+                  0,
+                  7,
+                );
+                g.fill();
+              }
+              g.globalAlpha = 1;
+              g.textAlign = "center";
+              g.fillStyle = ink;
+              g.font = "900 108px system-ui, sans-serif";
+              g.fillText(title, x + 256, y + 142, 420);
+              g.font = "600 34px system-ui, sans-serif";
+              g.fillStyle = ink === "#111111" ? "#111111" : "#ffffff";
+              g.fillText(line, x + 256, y + 200, 420);
+              g.restore();
+            });
+          });
+          const facadeNeon = facadeTex(512, 1024, (g) => {
+            g.fillStyle = "#060608";
+            g.fillRect(0, 0, 512, 1024);
+            const words = ["HÔTEL", "BAR", "CINÉMA", "JAZZ", "RAMEN", "CLUB", "DINER", "MUSIC"],
+              inks = [
+                "#ff3b6b",
+                "#2ee6ff",
+                "#ffb02e",
+                "#b06bff",
+                "#ff5a1f",
+                "#42ff9b",
+                "#ff4fd8",
+                "#5aa2ff",
+              ];
+            words.forEach((word, i) => {
+              g.strokeStyle = g.fillStyle = g.shadowColor = inks[i];
+              g.lineWidth = 3;
+              g.shadowBlur = 12;
+              g.strokeRect(i * 64 + 7, 10, 50, 1004);
+              g.font = "800 58px system-ui, sans-serif";
+              g.textAlign = "center";
+              const step = 960 / word.length;
+              [...word].forEach((ch, k) => {
+                g.save();
+                g.translate(i * 64 + 32, 30 + step * (k + 0.5));
+                g.scale(0.9, 1.9);
+                g.fillText(ch, 0, 20);
+                g.restore();
+              });
+            });
+          });
+          function signsOn(p) {
+            gl.activeTexture(gl.TEXTURE2);
+            gl.bindTexture(gl.TEXTURE_2D, facadeAds);
+            gl.activeTexture(gl.TEXTURE3);
+            gl.bindTexture(gl.TEXTURE_2D, facadeNeon);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.uniform1i(p.u("uAds"), 2);
+            gl.uniform1i(p.u("uNeon"), 3);
+          }
+          // The city seen in the street: the sky, the facades and the lights mirrored below the ground, at half the resolution.
+          function drawMirror(VP, eye, at, R, U, F, n, fov, aspect) {
+            const m = M.mul(VP, M.S(1, -1, 1)),
+              e = [eye[0], -eye[1], eye[2]],
+              flip = (v) => [v[0], -v[1], v[2]];
+            gl.bindFramebuffer(gl.FRAMEBUFFER, RT.refl.f);
+            gl.viewport(0, 0, RT.refl.w, RT.refl.h);
+            gl.disable(gl.BLEND);
+            gl.depthMask(true);
+            gl.clearColor(0, 0, 0, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.disable(gl.DEPTH_TEST);
+            gl.depthMask(false);
+            gl.bindVertexArray(emptyVAO);
+            gl.useProgram(P.sky);
+            gl.uniform3fv(P.sky.u("uR"), flip(R));
+            gl.uniform3fv(P.sky.u("uU"), flip(U));
+            gl.uniform3fv(P.sky.u("uF"), flip(F));
+            gl.uniform2f(P.sky.u("uTan"), Math.tan(fov / 2) * aspect, Math.tan(fov / 2));
+            gl.uniform1f(P.sky.u("uTime"), time);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthMask(true);
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, paintTex);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.useProgram(P.build);
+            gl.uniformMatrix4fv(P.build.u("uVP"), false, m);
+            gl.uniform3fv(P.build.u("uCam"), e);
+            gl.uniform1f(P.build.u("uTime"), time);
+            gl.uniform3fv(P.build.u("uFlash"), sim.fw.flash);
+            gl.uniform1i(P.build.u("uPaint"), 1);
+            gl.uniform1f(P.build.u("uSnow"), sim.weather.snow);
+            signsOn(P.build);
+            drawIsland(m, eye, 700);
+            cityDraw(m, e, [at[0], -at[1], at[2]]);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE);
+            gl.depthMask(false);
+            gl.useProgram(P.sprite);
+            gl.uniformMatrix4fv(P.sprite.u("uVP"), false, m);
+            gl.uniform3fv(P.sprite.u("uR"), R);
+            gl.uniform3fv(P.sprite.u("uU"), U);
+            gl.uniform3fv(P.sprite.u("uCam"), eye);
+            gl.uniform1f(P.sprite.u("uMirror"), 0);
+            gl.bindVertexArray(lampVAO);
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lampCount);
+            gl.bindVertexArray(dynVAO);
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+            gl.disable(gl.BLEND);
+            gl.depthMask(true);
+          }
           let runFov = 0;
           function render(dt) {
             resize();
@@ -6961,6 +8517,11 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             const R = [view[0], view[4], view[8]],
               U = [view[1], view[5], view[9]],
               F = [-view[2], -view[6], -view[10]];
+            const n = fillSprites();
+            uploadPaint();
+            gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, dyn, 0, n * 7);
+            if (RT.refl) drawMirror(VP, eye, at, R, U, F, n, fov, aspect);
             const fb = RT.ms ? RT.ms.f : RT.scene.f;
             gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
             gl.viewport(0, 0, RT.w, RT.h);
@@ -6977,10 +8538,6 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             gl.uniform1f(P.sky.u("uTime"), time);
             gl.uniform3fv(P.sky.u("uCam"), eye);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
-            const n = fillSprites();
-            uploadPaint();
-            gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
-            gl.bufferSubData(gl.ARRAY_BUFFER, 0, dyn, 0, n * 7);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE);
             gl.useProgram(P.sprite);
@@ -6989,7 +8546,7 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             gl.uniform3fv(P.sprite.u("uU"), U);
             gl.uniform3fv(P.sprite.u("uCam"), eye);
             gl.uniform1f(P.sprite.u("uMirror"), 1);
-            if (Q().mirror) {
+            if (Q().mirror && !RT.refl) {
               gl.bindVertexArray(lampVAO);
               gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lampCount);
               gl.bindVertexArray(dynVAO);
@@ -7009,6 +8566,17 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
               Math.round(eye[2] / 100) * 100,
             );
             gl.uniform1i(P.ground.u("uPaint"), 1);
+            gl.uniform1i(P.ground.u("uRefl"), 4);
+            gl.activeTexture(gl.TEXTURE5);
+            gl.bindTexture(gl.TEXTURE_2D, mapTex);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.uniform1i(P.ground.u("uMap"), 5);
+            gl.uniform3f(P.ground.u("uRS"), 1 / RT.w, 1 / RT.h, RT.refl ? 1 : 0);
+            if (RT.refl) {
+              gl.activeTexture(gl.TEXTURE4);
+              gl.bindTexture(gl.TEXTURE_2D, RT.refl.t);
+              gl.activeTexture(gl.TEXTURE0);
+            }
             gl.uniformMatrix4fv(P.ground.u("uVP"), false, VP);
             gl.uniform3fv(P.ground.u("uCam"), eye);
             gl.uniform1f(P.ground.u("uTime"), time);
@@ -7025,9 +8593,9 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             gl.uniform1f(P.build.u("uTime"), time);
             gl.uniform3fv(P.build.u("uFlash"), sim.fw.flash);
             gl.uniform1i(P.build.u("uPaint"), 1);
+            signsOn(P.build);
             gl.uniform1f(P.build.u("uSnow"), sim.weather.snow);
-            gl.bindVertexArray(buildVAO);
-            gl.drawArrays(gl.TRIANGLES, 0, buildCount);
+            drawIsland(VP, eye, { 0: 3200, [-2]: 2200 }[Q().city] ?? 1300);
             cityDraw(VP, eye, at);
             if (tagCount) {
               gl.enable(gl.BLEND);
@@ -7056,6 +8624,7 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             if (camMode !== 2) drawPlayer(VP);
             drawStreet(VP);
             drawCrowd(VP);
+            drawCostumes(VP);
             drawBirds(VP);
             placeBubbles(VP);
             gl.useProgram(P.car);
@@ -7074,8 +8643,13 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
                 gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, carN - near.total);
                 gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, 0);
               }
-              if (near.total) drawCarModels(VP, eye, near);
+              if (near.total) {
+                drawCarModels(VP, eye, near);
+                drawCabs(VP, eye, near);
+              }
             }
+            drawDoors(VP);
+            drawBills(VP, eye);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE);
             gl.depthMask(false);
@@ -7120,6 +8694,19 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
             });
             pass(P.blur, RT.d, RT.c.t, () => gl.uniform2f(P.blur.u("uD"), 2 / RT.c.w, 0));
             pass(P.blur, RT.c, RT.d.t, () => gl.uniform2f(P.blur.u("uD"), 0, 2 / RT.c.h));
+            // A wide halo, and the streak an anamorphic lens draws from each lamp.
+            pass(P.bright, RT.e, RT.c.t, () => {
+              gl.uniform2f(P.bright.u("uPx"), 2 / RT.c.w, 2 / RT.c.h);
+              gl.uniform1f(P.bright.u("uTh"), -1);
+            });
+            pass(P.blur, RT.g, RT.e.t, () => gl.uniform2f(P.blur.u("uD"), 1.6 / RT.e.w, 0));
+            pass(P.blur, RT.e, RT.g.t, () => gl.uniform2f(P.blur.u("uD"), 0, 1.6 / RT.e.h));
+            pass(P.bright, RT.s, RT.a.t, () => {
+              gl.uniform2f(P.bright.u("uPx"), 1 / RT.a.w, 1 / RT.a.h);
+              gl.uniform1f(P.bright.u("uTh"), 0.8);
+            });
+            pass(P.blur, RT.s2, RT.s.t, () => gl.uniform2f(P.blur.u("uD"), 2 / RT.s.w, 0));
+            pass(P.blur, RT.s, RT.s2.t, () => gl.uniform2f(P.blur.u("uD"), 7 / RT.s.w, 0));
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             gl.viewport(0, 0, RT.w, RT.h);
             gl.useProgram(P.comp);
@@ -7127,6 +8714,8 @@ void main(){vec3 c=texture(uS,vUV).rgb+texture(uB1,vUV).rgb*.55+texture(uB2,vUV)
               [RT.scene.t, "uS"],
               [RT.a.t, "uB1"],
               [RT.c.t, "uB2"],
+              [RT.e.t, "uB3"],
+              [RT.s.t, "uB4"],
             ].forEach(([t, nm], i) => {
               gl.activeTexture(gl.TEXTURE0 + i);
               gl.bindTexture(gl.TEXTURE_2D, t);

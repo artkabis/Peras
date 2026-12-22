@@ -182,8 +182,8 @@ export fn flock(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, v
   }
 }
 
-// The heights' map: a cell every 2 m from (-160, -160), 0 outside.
-const HFR = 2.0;
+// The heights' map: a cell every 4 m from (-160, -160), 0 outside.
+const HFR = 4.0;
 const HX0 = -160.0;
 const HZ0 = -160.0;
 const SPAN = 360.0;
