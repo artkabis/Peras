@@ -624,12 +624,16 @@ impl<'src> Parser<'src> {
         if self.at_word("extern") {
             return self.extern_decl(start);
         }
-        let mut attributes = Vec::new();
-        while self.eat(TokenKind::At).is_some() {
-            attributes.extend(self.ident(NameOf::Attribute));
-        }
+        let attributes = self.attributes();
         let exported = self.eat(TokenKind::Export).is_some();
         let is_async = self.eat(TokenKind::Async).is_some();
+        // An attribute before what is not a function is read by nothing.
+        if !self.at(TokenKind::Fn)
+            && let Some(first) = attributes.first()
+        {
+            let name = self.ast.name(first.symbol).to_owned();
+            self.soft_error(errors::attribute(first.span, &name, false));
+        }
 
         if self.at_word("function") {
             let token = self.peek();
@@ -831,10 +835,7 @@ impl<'src> Parser<'src> {
         let mut methods = Vec::new();
         while !self.at(TokenKind::RBrace) && !self.at_eof() {
             self.recovering = false;
-            let mut attributes = Vec::new();
-            while self.eat(TokenKind::At).is_some() {
-                attributes.extend(self.ident(NameOf::Attribute));
-            }
+            let attributes = self.attributes();
             if !self.at(TokenKind::Fn) {
                 let found = self.peek();
                 self.expect(TokenKind::Fn, "fn");
@@ -1222,6 +1223,22 @@ impl<'src> Parser<'src> {
     }
 
     /// `let` or `const`, after which the caller expects `;`.
+    /// `@frame` and the attributes before an item; one the compiler does not
+    /// know is refused (decision 0081, finding F366).
+    fn attributes(&mut self) -> Vec<Ident> {
+        let mut attributes = Vec::new();
+        while self.eat(TokenKind::At).is_some() {
+            if let Some(name) = self.ident(NameOf::Attribute) {
+                let text = self.ast.name(name.symbol).to_owned();
+                if text != "frame" {
+                    self.soft_error(errors::attribute(name.span, &text, true));
+                }
+                attributes.push(name);
+            }
+        }
+        attributes
+    }
+
     fn local(&mut self) -> Option<Local> {
         let keyword = self.bump();
         let mutable = keyword.kind != TokenKind::Const;

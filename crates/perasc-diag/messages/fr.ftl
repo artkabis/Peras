@@ -221,6 +221,13 @@ parse-compound-bitwise-label = pas de forme d’affectation de `{ $operator }`
 parse-compound-bitwise-why = Peras affecte avec `=`, `+=`, `-=`, `*=`, `/=` et `%=` ; les opérateurs bit à bit et de décalage n’ont pas de forme d’affectation.
 parse-compound-bitwise-fix = écris l’affectation en entier : `x = x { $operator } valeur`
 
+parse-attribute = { $reason ->
+    [unknown] `@{ $name }` n’est pas un attribut de Peras
+   *[place] `@{ $name }` se trouve devant ce qui n’est pas une fonction
+}
+parse-attribute-label = ici
+parse-attribute-why = Peras connaît un attribut, `@frame`, écrit devant une fonction : il prouve que la fonction ne fait ni n’agrandit aucun bloc du tas (décision 0081). Tout autre, ou un attribut devant une structure, une énumération ou une variable, ne serait lu par rien, et promettrait ce que rien ne tient.
+parse-attribute-fix = écrivez `@frame` devant une fonction, ou retirez l’attribut
 # E0105
 parse-expected-type = type attendu, trouvé { $eof ->
     [1] la fin du fichier
@@ -877,6 +884,11 @@ check-sort-key-why = `sortBy` et `sortByDescending` calculent une clé par élé
 check-sort-key-fix = triez par un nombre ou une chaîne : un champ, `(o) => o.amount`, ou une clé construite en texte
 
 # E0900
+gen-frame-allocates = `{ $name }` est marquée `@frame`, et fait ou agrandit un bloc du tas
+gen-frame-allocates-through = `{ $name }` est marquée `@frame`, et fait ou agrandit un bloc du tas, par `{ $through }`, qu’elle appelle
+gen-frame-allocates-label = marquée `@frame`
+gen-frame-allocates-why = Une fonction marquée `@frame` dessine une image : la mémoire où elle dessine ne doit pas grandir pendant qu’elle le fait, sinon chaque vue que JavaScript tient sur cette mémoire devient périmée (décision 0081). Un tableau, une chaîne ou une table faits, un `push`, une copie, une valeur de fonction appelée, tous peuvent agrandir le tas ; toute fonction qu’une telle fonction appelle aussi.
+gen-frame-allocates-fix = faites ce dont l’image a besoin avant elle, une fois, et donnez-le comme tableau `inout` ; ou retirez `@frame` de cette fonction
 gen-unsupported = la génération de code ne prend pas encore en charge { $feature ->
     [struct] les structures
     [global] les constantes et variables de module

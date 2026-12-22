@@ -1951,7 +1951,10 @@ fn used_helpers(helpers: &str, rest: &str) -> String {
 /// WebAssembly returns as an array when there are several, become an object.
 fn object_wrapper(name: &str, shape: &JsShape) -> String {
     let params: Vec<&str> = shape.params.iter().map(|(n, _)| n.as_str()).collect();
-    let mut marshal = Marshal::default();
+    let mut marshal = Marshal {
+        frame: shape.frame,
+        ..Marshal::default()
+    };
     for (param, value) in &shape.params {
         flatten(param, value, false, &mut marshal);
     }
@@ -2351,6 +2354,8 @@ struct Marshal {
     args: Vec<String>,
     pre: Vec<String>,
     post: Vec<String>,
+    /// A `@frame` function's: a plain array refused, not copied.
+    frame: bool,
 }
 
 /// The name the loader's helpers give an element type.
@@ -2384,11 +2389,18 @@ fn flatten_array(path: &str, elem: Elem, pass: Pass, optional: bool, out: &mut M
     // A `PerasArray` already lives in the module's memory: it is lent,
     // or given to a `sink` parameter, with no copy.
     let take = if pass == Pass::Sink { "$give" } else { "$lend" };
+    // A `@frame` function makes no block: a plain array, which would be
+    // copied into a new one, is refused (decision 0081).
+    let other = if out.frame {
+        format!("$notFrame(\"{path}\")")
+    } else {
+        format!("$toBuf({values}, \"{kind}\")")
+    };
     out.pre.push(format!(
-        "const {buffer} = {values} instanceof PerasArray ? {values}.{take}(\"{kind}\") : $toBuf({values}, \"{kind}\");"
+        "const {buffer} = {values} instanceof PerasArray ? {values}.{take}(\"{kind}\") : {other};"
     ));
     let copied = format!("!({values} instanceof PerasArray)");
-    if pass == Pass::Inout {
+    if pass == Pass::Inout && !out.frame {
         out.post.push(format!(
             "if ({copied}) $e ??= $copyBack({path}, {buffer}, \"{kind}\");"
         ));
@@ -2954,6 +2966,8 @@ const $tagOf = (kind, names) => {
 /// copies: into a new buffer, and out of one.
 const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and out of one.\n\
          const $kinds = { i32: [4, \"getInt32\", \"setInt32\"], i64: [8, \"getBigInt64\", \"setBigInt64\"], f32: [4, \"getFloat32\", \"setFloat32\"], f64: [8, \"getFloat64\", \"setFloat64\"], bool: [4, \"getInt32\", \"setInt32\"], u8: [1, \"getUint8\", \"setUint8\"], i8: [1, \"getInt8\", \"setInt8\"], i16: [2, \"getInt16\", \"setInt16\"], u16: [2, \"getUint16\", \"setUint16\"], u32: [4, \"getUint32\", \"setUint32\"], u64: [8, \"getBigUint64\", \"setBigUint64\"], ptr: [4, \"getInt32\", \"setInt32\"] };\n\
+         // A `@frame` function makes no block of the heap (decision 0081).\n\
+         const $notFrame = (name) => { throw new TypeError(`${name}: a @frame function takes a PerasArray, not an array it would copy into the module's memory`); };\n\
          const $toBuf = (values, kind) => {\n  \
          const [size, , set] = $kinds[kind];\n  \
          const n = values.length;\n  \

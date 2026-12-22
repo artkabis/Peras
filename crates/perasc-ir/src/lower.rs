@@ -236,6 +236,24 @@ pub fn lower_units(
     // The jobs of `parallel for` loops come after every other function.
     lowering.job_base = u32::try_from(compiled.len()).unwrap_or(u32::MAX);
     let functions = lowering.bodies(units, &tables, &compiled, &mut errors);
+    // Decision 0081: a `@frame` function that allocates, itself or through
+    // what it calls, is refused at its name.
+    let allocating = crate::frame::allocating(&functions);
+    for (i, (u, decl, _)) in compiled.iter().enumerate() {
+        let Some(unit) = units.get(*u) else { continue };
+        let frame = decl
+            .attributes
+            .iter()
+            .any(|a| unit.ast.name(a.symbol) == "frame");
+        if frame
+            && let Some(Some(how)) = allocating.get(i)
+            && let Some(e) = errors.get_mut(*u)
+        {
+            let name = unit.ast.name(decl.name.symbol);
+            let through = how.and_then(|g| functions.get(g)).map(|g| g.name.as_str());
+            e.push(crate::frame::refused(decl.name.span, name, through));
+        }
+    }
     let failed: Vec<(usize, Vec<Diagnostic>)> = errors
         .into_iter()
         .enumerate()
@@ -1156,10 +1174,15 @@ impl Lowering<'_> {
         // The loader converts the integers of decision 0024 each way.
         has_struct |= shapes.iter().any(|(_, p)| ints::shape_has_int(p))
             || result_shape.as_ref().is_some_and(ints::shape_has_int);
-        let shape = (decl.exported && self.root && has_struct).then_some(JsShape {
+        let frame = decl
+            .attributes
+            .iter()
+            .any(|a| self.ast.name(a.symbol) == "frame");
+        let shape = (decl.exported && self.root && (has_struct || frame)).then_some(JsShape {
             params: shapes,
             result: result_shape,
             writeback,
+            frame,
         });
         Function {
             name: self.function_name(decl),

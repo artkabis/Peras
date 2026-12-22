@@ -221,6 +221,13 @@ parse-compound-bitwise-label = no assignment form of `{ $operator }`
 parse-compound-bitwise-why = Peras assigns with `=`, `+=`, `-=`, `*=`, `/=` and `%=`; the bitwise and shift operators have no assignment form.
 parse-compound-bitwise-fix = write the assignment in full: `x = x { $operator } value`
 
+parse-attribute = { $reason ->
+    [unknown] `@{ $name }` is not an attribute of Peras
+   *[place] `@{ $name }` stands before what is not a function
+}
+parse-attribute-label = here
+parse-attribute-why = Peras knows one attribute, `@frame`, written before a function: it proves the function makes and grows no block of the heap (decision 0081). Any other, or one before a structure, an enumeration or a variable, would be read by nothing, and promise what nothing keeps.
+parse-attribute-fix = write `@frame` before a function, or take the attribute off
 # E0105
 parse-expected-type = expected a type, found { $eof ->
     [1] the end of the file
@@ -877,6 +884,11 @@ check-sort-key-why = `sortBy` and `sortByDescending` compute a key once per elem
 check-sort-key-fix = sort by a number or a string: a field, `(o) => o.amount`, or a key built as text
 
 # E0900
+gen-frame-allocates = `{ $name }` is marked `@frame`, and it makes or grows a block of the heap
+gen-frame-allocates-through = `{ $name }` is marked `@frame`, and it makes or grows a block of the heap, through `{ $through }`, which it calls
+gen-frame-allocates-label = marked `@frame`
+gen-frame-allocates-why = A function marked `@frame` draws a frame: the memory it draws into must not grow while it does, or every view JavaScript holds of that memory goes stale (decision 0081). An array, a string or a map made, a `push`, a copy, a function value called, all can grow the heap; so can any function such a function calls.
+gen-frame-allocates-fix = make what the frame needs before it, once, and give it as an `inout` array; or take `@frame` off this function
 gen-unsupported = code generation does not support { $feature ->
     [struct] structures
     [global] module-level constants and variables

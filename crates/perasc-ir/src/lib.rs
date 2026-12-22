@@ -11,6 +11,7 @@
 use std::fmt::{self, Write as _};
 
 mod bounds;
+pub mod frame;
 mod inline;
 /// The interpreter of the IR, the oracle of the tests: what a module gives,
 /// computed without any backend.
@@ -174,6 +175,9 @@ pub struct JsShape {
     /// The `inout` parameters whose numbers the function returns after its
     /// result, to be written back into the objects JavaScript passed.
     pub writeback: Vec<(String, Shape)>,
+    /// Marked `@frame` (decision 0081): an array is taken only as a
+    /// `PerasArray`, never copied into the module's memory.
+    pub frame: bool,
 }
 
 /// An integer type other than `i32` and `i64`, as JavaScript sees it: the
