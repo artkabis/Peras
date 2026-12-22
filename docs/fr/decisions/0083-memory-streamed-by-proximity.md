@@ -71,3 +71,37 @@ La scène : une page, la ville vue de haut, un panneau par option et le même tr
 - Un budget de 200 contre un disque de 380 est un rapport ; un second, `B = 300`, est lancé pour les comptes seulement, pour dire si l’ordre des options tient.
 
 ## Registre
+
+### Les prototypes (2026-12-22)
+
+- **Construits** à `c1cee40` (`bench/proximity`) : le magasin de la décision 0082 avec un emplacement de plus, pour vérifier un carré contre le noyau seul ; un module géré commun, `world.apeiron`, avec J1, J2, la vue et les sondes ; et les quatre politiques, chacune un module géré qui ne diffère des autres que par son `choose`. Aucun changement du compilateur (0 octet).
+- **Un défaut du premier s1, trouvé avant toute mesure** : ses candidats étaient pris autour de la position prévue, seize carrés devant à la vitesse du jet pack, hors de la vue, et il manquait 54 % des carrés en vue à un premier essai de J1. Le protocole dit « chaque carré » ; les candidats sont maintenant ceux de p0, le disque autour de l’observateur, chacun noté par sa distance à la position prévue.
+
+### Les mesures (2026-12-22)
+
+`scripts/bench-proximity.mjs`, `bench/proximity/results.json` ; Node 24.22, un Intel Xeon à 2,30 GHz, 4 cœurs ; `perasc build --allocator tlsf`, la construction de production, à `c1cee40`.
+
+- **Comptes, `B = 200`** (chaque passage lancé deux fois, le même les deux fois ; chaque carré gardé est celui du noyau seul) : les carrés en vue manqués, et les carrés dessinés pour rien.
+
+| Trajet        | n0         | p0                  | l1              | s1                  |
+| ------------- | ---------- | ------------------- | --------------- | ------------------- |
+| J1            | 0,04165, 0 | 0,00098, 12 910     | 0,01469, 33 146 | **0,00043**, 14 184 |
+| J2, graine 1  | 0,03008, 0 | 0,00105, 0          | 0,00105, 0      | **0,00048**, 0      |
+| J2, graine 2  | 0,03805, 0 | **0,00150**, 9 826  | 0,00584, 26 065 | 0,00586, 10 770     |
+| J2, graine 3  | 0,03659, 0 | **0,00099**, 11 611 | 0,01651, 33 796 | 0,00444, 12 731     |
+| Moyenne de J2 | 0,03491, 0 | **0,00118**, 7 146  | 0,00780, 19 954 | 0,00360, 7 834      |
+
+- **L’attente** d’un carré qui entre en vue : 0 image en médiane pour chaque option ; au 95e centile, p0 et s1 0, l1 de 0 à 3, n0 de 2 à 4.
+- **`B = 300`**, les comptes seulement : le même ordre sur J1 (s1 0,00043, p0 0,00098, l1 0,00101, n0 0,04165) et sur J2.
+- **Temps**, J1, cinq tours : la médiane d’une image, n0 0,0128 ms, p0 0,1201, l1 0,0189, s1 0,0835 ; contre p0, n0 0,107, l1 0,158, s1 **0,695** (0,555 à 0,791) ; l’A/A de p0 contre lui-même 0,951 (0,742 à 1,004). Le 99e centile au plus 0,332 ms (p0). La politique seule, rien dessiné : n0 0,0115, p0 0,1071, l1 0,0086, s1 0,0754 ms. **Aucune image manquée** par aucune option (aucune au-delà de 8 ms).
+- **Mémoire** : les 65 pages du magasin à chaque relevé, pour chaque option ; le tas JavaScript sur un vol, de 199 à 232 Ko de plus.
+- **Facilité** : les politiques, sans lignes vides ni commentaires, n0 77 lignes, p0 79, l1 77, s1 121, sur le `world.apeiron` commun de 174 ; les notions de s1, une position prévue et un score, sont celles dont les autres n’ont pas besoin.
+
+### Verdict (2026-12-22)
+
+- **K1, justesse** : tenu par chaque option.
+- **K2, une mémoire plate** : tenu par chaque option.
+- **K3, le score mérite sa place** : sur J1, s1 manque 0,44 de ce que manque p0 et 0,03 de ce que manque l1, avec 1,10 fois les carrés dessinés pour rien de p0, et ses images à 0,695 de celles de p0 : tenu là. **Sur la moyenne de J2, il manque 3,05 fois ce que manque p0** (0,00360 contre 0,00118) : **non tenu**. Sa prévision regarde devant, le long d’un cap que la marche au hasard change, et y dessine ce que la marche n’atteint pas.
+- **K4, aucune image manquée** : tenu par chaque option.
+- **K5, facilité** : n0, p0 et l1 se valent, s1 le plus long.
+- **Choix, selon la règle enregistrée** : s1 ne tient pas K3 ; parmi les autres, p0 manque le moins sur chaque trajet, et s1 ne fait mieux que p0 que sur J1 et la première graine de J2 ; sur la moyenne des quatre trajets, p0 manque 0,00113, s1 0,00280 : **p0 reste**, la règle du jeu. Ni un score ni LRU ne mérite sa place sur cette ville ; LRU manque jusqu’à dix-sept fois ce que manque p0 sur J2. Rien de nouveau n’atterrit comme politique ; que le magasin et p0 atterrissent comme paquet, avec la scène, est la parole du propriétaire, la scène pas encore construite.

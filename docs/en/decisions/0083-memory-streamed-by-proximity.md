@@ -71,3 +71,37 @@ The scene: a page, the city seen from above, one pane by option and the same jou
 - A budget of 200 against a disc of 380 is one ratio; a second, `B = 300`, is run for the counts only, to say whether the order of the options holds.
 
 ## Record
+
+### The prototypes (2026-12-22)
+
+- **Built** at `c1cee40` (`bench/proximity`): decision 0082's store with one more slot, to check a square against the kernel alone; a shared managed module, `world.apeiron`, with J1, J2, the view and the probes; and the four policies, each a managed module that differs from the others by its `choose`. No change to the compiler (0 bytes).
+- **A fault of the first s1, found before any measure**: its candidates were taken around the predicted position, sixteen squares ahead at the jet pack's speed, out of view, and it missed 54 % of the squares in view on a first try of J1. The protocol says "each square"; the candidates are now p0's, the disc around the viewer, each scored by its distance to the predicted position.
+
+### The measures (2026-12-22)
+
+`scripts/bench-proximity.mjs`, `bench/proximity/results.json`; Node 24.22, an Intel Xeon at 2.30 GHz, 4 cores; `perasc build --allocator tlsf`, the production build, at `c1cee40`.
+
+- **Counts, `B = 200`** (each run twice, the same both times; every square kept is the kernel's alone): the squares in view missed, and the squares drawn for nothing.
+
+| Journey    | n0         | p0                  | l1              | s1                  |
+| ---------- | ---------- | ------------------- | --------------- | ------------------- |
+| J1         | 0.04165, 0 | 0.00098, 12,910     | 0.01469, 33,146 | **0.00043**, 14,184 |
+| J2, seed 1 | 0.03008, 0 | 0.00105, 0          | 0.00105, 0      | **0.00048**, 0      |
+| J2, seed 2 | 0.03805, 0 | **0.00150**, 9,826  | 0.00584, 26,065 | 0.00586, 10,770     |
+| J2, seed 3 | 0.03659, 0 | **0.00099**, 11,611 | 0.01651, 33,796 | 0.00444, 12,731     |
+| J2's mean  | 0.03491, 0 | **0.00118**, 7,146  | 0.00780, 19,954 | 0.00360, 7,834      |
+
+- **The wait** for a square that comes into view: 0 frames at the median for every option; at the 95th percentile, p0 and s1 0, l1 0 to 3, n0 2 to 4.
+- **`B = 300`**, the counts only: the same order on J1 (s1 0.00043, p0 0.00098, l1 0.00101, n0 0.04165) and on J2.
+- **Times**, J1, five rounds: a frame's median, n0 0.0128 ms, p0 0.1201, l1 0.0189, s1 0.0835; against p0, n0 0.107, l1 0.158, s1 **0.695** (0.555 to 0.791); the A/A of p0 against itself 0.951 (0.742 to 1.004). The 99th percentile at most 0.332 ms (p0). The policy alone, nothing drawn: n0 0.0115, p0 0.1071, l1 0.0086, s1 0.0754 ms. **No frame missed** by any option (none over 8 ms).
+- **Memory**: the store's 65 pages at every reading, for every option; the JavaScript heap over a flight, 199 to 232 KB more.
+- **Ease**: the policies, without blank lines and comments, n0 77 lines, p0 79, l1 77, s1 121, on the shared `world.apeiron` of 174; s1's notions, a predicted position and a score, are the ones the others do not need.
+
+### Verdict (2026-12-22)
+
+- **K1, correctness**: met by every option.
+- **K2, a flat memory**: met by every option.
+- **K3, the score earns its place**: on J1, s1 misses 0.44 of p0's and 0.03 of l1's, with 1.10 times p0's squares drawn for nothing, and its frames at 0.695 of p0's: met there. **On J2's mean it misses 3.05 times p0's** (0.00360 against 0.00118): **not met**. Its prediction looks ahead along a heading the random walk changes, and draws there what the walk does not reach.
+- **K4, no frame missed**: met by every option.
+- **K5, ease**: n0, p0 and l1 alike, s1 the longest.
+- **Choice, by the rule registered**: s1 does not meet K3; among the others, p0 misses least on every journey, and s1 does better than p0 only on J1 and J2's first seed; on the mean of the four journeys p0 misses 0.00113, s1 0.00280: **p0 stays**, the game's rule. Neither a score nor LRU earns its place on this city; LRU misses up to seventeen times p0's on J2. Nothing new lands as a policy; whether the store and p0 land as a package, with the scene, is the owner's word, the scene not yet built.
