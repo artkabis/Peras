@@ -896,7 +896,7 @@
       <div id="keys" class="desk">
         <kbd>ZQSD</kbd> marcher · <kbd>Maj</kbd> ou <kbd>R</kbd> courir · <kbd>Espace</kbd> jet
         pack<br /><kbd>E</kbd> agir · <kbd>T</kbd> taguer · <kbd>F</kbd> feu d'artifice ·
-        <kbd>G</kbd> ou <kbd>1</kbd> à <kbd>9</kbd> lieux animés · <kbd>N</kbd> météo ·
+        <kbd>G</kbd> ou <kbd>1</kbd> à <kbd>0</kbd> lieux animés · <kbd>N</kbd> météo ·
         <kbd>C</kbd> vue (épaule, 2,5D, première personne) · <kbd>L</kbd> labo · <kbd>M</kbd> son ·
         <kbd>Échap</kbd> pause
       </div>
@@ -1644,12 +1644,47 @@
             }
             MT.buildings = "";
           }
+          // The cemetery of the packages, in the park, just north of 59th Street: no tree grows there.
+          const YARD = { x: 1610, z: 3056 };
+          const TOMBS = [-14, -6, 2, 10].flatMap((z) =>
+            [-17, -11, -5, 5, 11, 17].map((x) => [YARD.x + x, YARD.z + z]),
+          );
+          const inYard = (x, z) => Math.abs(x - YARD.x) < 26 && Math.abs(z - YARD.z + 6) < 34;
+          for (const [x, z] of TOMBS)
+            tiers.push({ x0: x - 0.62, x1: x + 0.62, z0: z - 0.12, z1: z + 0.12, y0: 0, y1: 1.4 });
+          for (const s of [-1, 1]) {
+            tiers.push({
+              x0: YARD.x + s * 22 - 0.1,
+              x1: YARD.x + s * 22 + 0.1,
+              z0: YARD.z - 22,
+              z1: YARD.z + 22,
+              y0: 0,
+              y1: 1.8,
+            });
+            tiers.push({
+              x0: YARD.x + s * 12.4 - 9.6,
+              x1: YARD.x + s * 12.4 + 9.6,
+              z0: YARD.z - 22.2,
+              z1: YARD.z - 21.8,
+              y0: 0,
+              y1: 1.8,
+            });
+          }
+          tiers.push({
+            x0: YARD.x - 22,
+            x1: YARD.x + 22,
+            z0: YARD.z + 21.9,
+            z1: YARD.z + 22.1,
+            y0: 0,
+            y1: 1.8,
+          });
           // Central Park: trees and lamps
           for (let i = 0; i < 1500; i++) {
             const x = PARK[0] + 6 + rand() * (PARK[2] - PARK[0] - 12),
               z = PARK[1] + 6 + rand() * (D - PARK[1]);
             const r = 2 + rand() * 2.5,
               h = 5 + rand() * 6;
+            if (inYard(x, z)) continue;
             chunkAt(x, z);
             prism(x, z, 0.35, 0.35, 0, h * 0.35, 5, rand() * 99, 5, h, false);
             prism(x, z, r, 0, h * 0.3, h, 7, rand() * 99, 4, h, false);
@@ -7072,6 +7107,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               "un vent de restructuration",
               "trois ballons, un dégonflé",
               "les drapeaux des disparus",
+              "ils sont morts, votre projet en dépend",
             ],
           };
           const SHOW_LINES = {
@@ -8156,6 +8192,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             drawRates(pr);
             drawDrone(pr);
             drawBenches(pr);
+            drawYard(pr, VP);
+            drawAmbulance(pr, VP);
           }
 
           // ---------- the citizen's score, the dismissal drone, the bench that charges (idea I069) ----------
@@ -8687,6 +8725,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             citizenStep(dt);
             droneStep(dt);
             benchStep(dt);
+            yardStep(dt);
+            ambStep(dt);
           }
 
           // ---------- inside the nine buildings (idea I070): one room each, made when the player first enters ----------
@@ -11317,6 +11357,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                   offer(d[0] + d[2], d[1] + d[3], 4.6, `Entrer : ${R.name}`, () => knock(i, d));
               });
               streetDeeds(offer);
+              yardDeeds(offer);
+              ambDeeds(offer);
             }
             return best;
           }
@@ -11509,6 +11551,832 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             });
           }
 
+          // ---------- the cemetery of the abandoned packages, in Central Park (idea I069) ----------
+          // Invented names: no real package lies here. [name, dates, epitaph, what one hears when leaning closer]
+          const TOMB_TEXT = [
+            [
+              "pad-gauche",
+              "11 lignes",
+              "Il tenait le monde. On l'a su le lendemain.",
+              "Onze lignes. Deux continents à genoux. Son auteur avait demandé un merci.",
+            ],
+            [
+              "est-impair",
+              "v1.0.0 – v1.0.0",
+              "Dépendait de est-pair, enterré en face.",
+              "Ils se renvoyaient la question. Ils se la renvoient encore. Écoutez.",
+            ],
+            [
+              "est-pair",
+              "v1.0.0 – v1.0.0",
+              "Dépendait de est-impair, enterré en face.",
+              "« Et toi, tu es pair ? — Demande-lui. » Toutes les nuits.",
+            ],
+            [
+              "un-seul-mainteneur",
+              "2009 – 2026",
+              "40 millions d'installations. 1 couronne.",
+              "La couronne est de sa mère. Elle a signé « elle non plus n'avait pas de tests ».",
+            ],
+            [
+              "couleurs-joyeuses",
+              "saboté par amour",
+              "Il a tout cassé pour qu'on le voie.",
+              "On l'a vu. On a fait un fork. On ne l'a plus vu.",
+            ],
+            [
+              "date-facile",
+              "né le 31/02",
+              "Mort hier. Ou demain, selon le fuseau.",
+              "L'enterrement a eu lieu deux fois, au changement d'heure.",
+            ],
+            [
+              "cadre-du-mois",
+              "remplacé 14 fois",
+              "Tout le monde l'aimait, en mars.",
+              "En avril, on l'a appelé « legacy ». Il avait six semaines.",
+            ],
+            [
+              "securite-max",
+              "37 failles",
+              "Il protégeait les autres.",
+              "Le mot de passe de sa tombe est « admin ».",
+            ],
+            [
+              "promesse",
+              "en attente",
+              "« Je reviens. »",
+              "État : pending. Sa veuve attend toujours le catch.",
+            ],
+            [
+              "rappel-de-rappel",
+              "de rappel de rap…",
+              "Il est tombé dans la pyramide.",
+              "On creuse encore. Il y a un rappel au fond.",
+            ],
+            [
+              "mini-outil",
+              "4 Ko – 380 Mo",
+              "Il avait commencé petit.",
+              "Le cercueil n'est pas passé par la porte. On a démoli l'église.",
+            ],
+            [
+              "licence-floue",
+              "© ???",
+              "Repose ici, sauf usage commercial.",
+              "Vous venez de lire son épitaphe. Un avocat vous écrira.",
+            ],
+            [
+              "todo",
+              "2011 – jamais",
+              "À faire : vivre.",
+              "« // je reviendrai nettoyer ça ». Il n'est pas revenu. C'est propre, pourtant.",
+            ],
+            [
+              "beta",
+              "0.0.1 – 0.99.9",
+              "Il n'a jamais osé la 1.0.",
+              "Sa dernière note de version : « bientôt ».",
+            ],
+            [
+              "ia-de-tout",
+              "3 semaines",
+              "2 milliards levés. 1 croix.",
+              "La croix a été générée. Elle a six branches.",
+            ],
+            [
+              "polyfill",
+              "mort utile",
+              "Il est devenu natif. C'est beau.",
+              "Le seul ici qui soit monté au ciel. On ne le lui pardonne pas.",
+            ],
+            [
+              "stagiaire-js",
+              "1er août – 31 août",
+              "Il a poussé en production.",
+              "On ne sait pas ce qu'il a poussé. La production non plus.",
+            ],
+            [
+              "valide-courriel",
+              "a@b",
+              "Expression régulière de 6 000 signes.",
+              "Il a refusé l'adresse du prêtre.",
+            ],
+            [
+              "cache-infini",
+              "expire : jamais",
+              "On n'a pas pu l'invalider.",
+              "Il est encore vivant quelque part. Videz votre cache. Trop tard.",
+            ],
+            [
+              "singleton",
+              "1 – 1",
+              "Une seule tombe, partagée.",
+              "On l'a enterré trois fois. C'était toujours le même.",
+            ],
+            [
+              "microservice-77",
+              "parmi 412",
+              "Personne ne sait ce qu'il faisait.",
+              "On l'a éteint. Rien n'est tombé. C'est le plus triste.",
+            ],
+            [
+              "tests-unitaires",
+              "ignorés",
+              "Ils étaient verts jusqu'au bout.",
+              "Ils ne testaient rien. Ils sont morts rassurés.",
+            ],
+            [
+              "merci-au-mainteneur",
+              "0 téléchargement",
+              "Le seul paquet que personne n'a installé.",
+              "La terre n'a jamais été remuée. Vous êtes la première visite.",
+            ],
+            [
+              "ramasse-miettes",
+              "1959 – 2026",
+              "Il passe encore, par habitude.",
+              "« Ici on ne libère personne. On compacte. »",
+            ],
+          ];
+          const tombTex = facadeTex(2048, 2048, (g) => {
+            TOMB_TEXT.forEach(([a, b, c], i) => {
+              const x = (i % 5) * 409,
+                y = Math.floor(i / 5) * 409,
+                n = 34 + (i % 3) * 5;
+              g.fillStyle = `rgb(${n}, ${n + 2}, ${n + 6})`;
+              g.fillRect(x, y, 409, 409);
+              for (let k = 0; k < 90; k++) {
+                g.fillStyle = `rgba(${k % 2 ? "0,0,0" : "150,165,140"}, 0.07)`;
+                g.beginPath();
+                g.arc(
+                  x + ((k * 89 + i * 31) % 409),
+                  y + ((k * 57 + i * 77) % 409),
+                  4 + ((k * 13) % 22),
+                  0,
+                  7,
+                );
+                g.fill();
+              }
+              g.fillStyle = "#c9ccd2";
+              g.textAlign = "center";
+              g.fillRect(x + 197, y + 24, 14, 66);
+              g.fillRect(x + 178, y + 42, 52, 13);
+              g.font = "800 50px Georgia, serif";
+              g.fillText(a, x + 204, y + 156, 376);
+              g.font = "500 30px Georgia, serif";
+              g.fillText(b, x + 204, y + 204, 370);
+              g.font = "italic 500 31px Georgia, serif";
+              const words = c.split(" "),
+                L = [""];
+              for (const w of words) {
+                const t = L[L.length - 1] ? `${L[L.length - 1]} ${w}` : w;
+                if (g.measureText(t).width > 350) L.push(w);
+                else L[L.length - 1] = t;
+              }
+              L.forEach((t, k) => g.fillText(t, x + 204, y + 270 + k * 38, 372));
+            });
+          });
+          const graveGate = facadeTex(1024, 256, (g) => {
+            g.fillStyle = "#0b0c0e";
+            g.fillRect(0, 0, 1024, 256);
+            g.strokeStyle = "#8d949c";
+            g.lineWidth = 8;
+            g.strokeRect(12, 12, 1000, 232);
+            g.fillStyle = "#d9dde2";
+            g.textAlign = "center";
+            g.font = "900 92px 'Big Shoulders Display', Georgia, serif";
+            g.fillText("CIMETIÈRE DES PAQUETS", 512, 122, 940);
+            g.font = "italic 500 46px Georgia, serif";
+            g.fillText("non maintenus, encore installés", 512, 196, 900);
+          });
+          const TOMBS_KEY = "manhattan-tombs";
+          let tombsRead = new Set();
+          try {
+            tombsRead = new Set(JSON.parse(localStorage.getItem(TOMBS_KEY) || "[]"));
+          } catch (_) {
+            tombsRead = new Set();
+          }
+          const yard = { in: false, t: -99, hand: -1, handT: -99, bell: 0, say: 2, last: -1 };
+          const EULOGY = [
+            "Il laisse 14 000 projets orphelins. Aucun n'a pris le train.",
+            "Il est parti comme il a vécu : sans réponse à ses tickets.",
+            "Que ceux qui l'ont utilisé se lèvent. Que ceux qui l'ont payé… bon.",
+            "Prions pour la dernière version stable. Personne ne l'a vue.",
+            "Ni fleurs ni pull requests.",
+            "La famille accepte les dons. Elle n'en a jamais reçu, elle ne saurait pas quoi en faire.",
+          ];
+          const DIG = [
+            "Le fossoyeur : « Une faille critique ? Je creuse plus large. »",
+            "Le fossoyeur : « J'étais architecte logiciel. C'est pareil, mais là, ça tient. »",
+            "Le fossoyeur : « Celui-ci bouge encore. C'est une dépendance indirecte. »",
+            "Le fossoyeur : « Réservez. Les places partent plus vite que les correctifs. »",
+          ];
+          let digK = 0;
+          function readTomb(i) {
+            const [name, , , more] = TOMB_TEXT[i],
+              [x, z] = TOMBS[i];
+            speech.length = 0;
+            say([x, 2.2, z], more, 3 + more.length * 0.05);
+            // some are not quite dead
+            if (i % 3 !== 1) {
+              yard.hand = i;
+              yard.handT = time;
+              rumble(110, 0.6, 0.6);
+            } else rumble(240, 0.25, 0.4);
+            if (tombsRead.has(i)) return;
+            tombsRead.add(i);
+            try {
+              localStorage.setItem(TOMBS_KEY, JSON.stringify([...tombsRead]));
+            } catch (_) {
+              /* a convenience only */
+            }
+            toast(
+              tombsRead.size === TOMBS.length
+                ? "24 tombes lues. Vous êtes désormais leur seul mainteneur"
+                : `${name} : tombe ${tombsRead.size} / ${TOMBS.length}`,
+            );
+          }
+          function yardStep(dt) {
+            const dx = pl.p[0] - YARD.x,
+              dz = pl.p[2] - YARD.z,
+              near = Math.abs(dx) < 26 && dz > -34 && dz < 26 && pl.p[1] < 30;
+            if (near && !yard.in && started) {
+              yard.in = true;
+              yard.t = time;
+              yard.say = 5;
+              yard.bell = 3;
+              toast("Cimetière des paquets : ils sont morts, votre projet en dépend");
+            } else if (Math.abs(dx) > 60 || Math.abs(dz) > 70) yard.in = false;
+            if (!yard.in) return;
+            // the bell, three times
+            if (yard.bell > 0 && time - yard.t > (3 - yard.bell) * 1.7) {
+              yard.bell--;
+              rumble(170, 1, 2.2);
+            }
+            if (Math.hypot(dx, dz - 13) < 26)
+              tell(yard, [YARD.x - 3.4, 2.7, YARD.z + 19], EULOGY, dt, 6);
+          }
+          function yardDeeds(offer) {
+            if (Math.abs(pl.p[0] - YARD.x) > 40 || Math.abs(pl.p[2] - YARD.z) > 45) return;
+            TOMBS.forEach(([x, z], i) =>
+              offer(x, z - 1.2, 2.1, `Se pencher sur « ${TOMB_TEXT[i][0]} »`, () => readTomb(i)),
+            );
+            offer(YARD.x + 3.4, YARD.z + 15.6, 2.4, "Parler au fossoyeur", () => {
+              speech.length = 0;
+              say([YARD.x + 3.4, 2.6, YARD.z + 17], DIG[digK++ % DIG.length], 4.4);
+            });
+            offer(YARD.x, YARD.z + 14.2, 2.2, "Regarder dans la fosse", () => {
+              speech.length = 0;
+              say(
+                [YARD.x, 1.6, YARD.z + 17],
+                "La plaque est déjà gravée : « votre-projet, v1.0.0 ». La date est à demain.",
+                6,
+              );
+              rumble(60, 1.1, 1.6);
+              judge(3, "prévoyance obsèques");
+            });
+          }
+          function drawYard(pr, VP) {
+            if (Math.hypot(camPos[0] - YARD.x, camPos[2] - YARD.z) > 190) return;
+            const o = M.T(YARD.x, 0, YARD.z),
+              iron = [0.03, 0.032, 0.036],
+              stone = [0.2, 0.205, 0.22],
+              lit = [0.018, 0.02, 0.026],
+              earth = [0.07, 0.045, 0.025];
+            const bars = [];
+            for (const s of [-1, 1]) {
+              for (const y of [0.35, 1.7])
+                bars.push([chain(M.T(s * 22, y, 0), M.S(0.06, 0.06, 44)), iron]);
+              for (const y of [0.35, 1.7])
+                bars.push([chain(M.T(s * 12.6, y, -22), M.S(18.8, 0.06, 0.06)), iron]);
+              bars.push(
+                [chain(M.T(s * 3, 1.7, -22), M.S(0.8, 3.4, 0.8)), stone, lit],
+                [chain(M.T(s * 3, 3.55, -22), M.S(1.05, 0.3, 1.05)), stone, lit],
+              );
+              for (let k = 0; k < 15; k++)
+                bars.push([chain(M.T(s * 22, 1, -21 + k * 3), M.S(0.07, 2, 0.07)), iron]);
+              for (let k = 0; k < 13; k++)
+                bars.push([chain(M.T(s * (4.4 + k * 1.45), 1, -22), M.S(0.05, 2, 0.05)), iron]);
+            }
+            for (const y of [0.35, 1.7])
+              bars.push([chain(M.T(0, y, 22), M.S(44, 0.06, 0.06)), iron]);
+            // the open grave, its heap, the coffin on its trestles
+            bars.push(
+              [chain(M.T(0, 0.02, 17), M.S(1.7, 0.03, 3)), [0.004, 0.003, 0.003]],
+              [chain(M.T(0, 0.55, 20.8), M.RX(0.05), M.S(1.3, 1.1, 0.2)), stone, lit],
+              [
+                chain(M.T(-4.6, 0.75, 15), M.RY(0.3), M.S(0.95, 0.6, 2.5)),
+                [0.17, 0.08, 0.035],
+                [0.02, 0.01, 0.004],
+              ],
+              [
+                chain(M.T(-4.6, 1.07, 15), M.RY(0.3), M.S(1.05, 0.08, 2.6)),
+                [0.22, 0.11, 0.05],
+                [0.02, 0.01, 0.004],
+              ],
+              [chain(M.T(-4.6, 0.22, 15), M.RY(0.3), M.S(0.7, 0.44, 1.8)), iron],
+              [chain(M.T(3.05, 0.85, 16.8), M.RZ(0.12), M.S(0.05, 1.7, 0.05)), [0.3, 0.19, 0.09]],
+              [chain(M.T(2.94, 0.12, 16.8), M.RZ(0.12), M.S(0.26, 0.34, 0.05)), [0.3, 0.31, 0.33]],
+            );
+            drawFigure(pr, o, bars);
+            drawBalls(pr, o, [
+              [2, 0.25, 18.6, 1.9, 1, 3, earth],
+              [2.3, 0.4, 17.4, 1.3, 0.9, 1.6, earth],
+            ]);
+            // the gate's name
+            gl.bindTexture(gl.TEXTURE_2D, graveGate);
+            gl.uniform1f(pr.u("uDecal"), 2);
+            gl.uniform3f(pr.u("uE"), 0, 0, 0);
+            gl.uniform4f(pr.u("uAtlas"), 1, 0, -1, 1);
+            gl.uniformMatrix4fv(
+              pr.u("uM"),
+              false,
+              chain(o, M.T(0, 4.35, -22), M.RY(Math.PI), M.S(6.8, 1.6, 0.14)),
+            );
+            gl.drawArrays(gl.TRIANGLES, 0, 36);
+            // the stones: a rounded top behind, the words in front
+            gl.bindTexture(gl.TEXTURE_2D, tombTex);
+            TOMBS.forEach(([x, z], i) => {
+              gl.uniform4f(
+                pr.u("uAtlas"),
+                ((i % 5) + 1) * 0.19971,
+                Math.floor(i / 5) * 0.19971,
+                -0.19971,
+                0.19971,
+              );
+              gl.uniformMatrix4fv(
+                pr.u("uM"),
+                false,
+                chain(
+                  M.T(x, 0.74, z),
+                  M.RY(Math.PI + ((i * 37) % 9) * 0.012 - 0.05),
+                  M.RZ((((i * 53) % 11) - 5) * 0.012),
+                  M.S(1.24, 1.42, 0.2),
+                ),
+              );
+              gl.drawArrays(gl.TRIANGLES, 0, 36);
+            });
+            gl.uniform1f(pr.u("uDecal"), 0);
+            const mounds = [],
+              slabs = [];
+            TOMBS.forEach(([x, z], i) => {
+              slabs.push([chain(M.T(x, 0.06, z), M.S(1.6, 0.14, 0.5)), stone, lit]);
+              mounds.push(
+                [x, 0.02, z - 1.1, 1.3, 0.26, 2, earth],
+                [x, 1.43, z + 0.02, 1.22, 0.42, 0.22, stone, lit],
+              );
+              if (i % 4 === 0)
+                mounds.push(
+                  [x + 0.3, 0.24, z - 0.5, 0.3, 0.26, 0.3, [0.6, 0.05, 0.1], [0.06, 0, 0.01]],
+                  [x + 0.05, 0.22, z - 0.55, 0.24, 0.22, 0.24, [0.7, 0.6, 0.1], [0.06, 0.05, 0]],
+                );
+            });
+            drawFigure(pr, M.T(0, 0, 0), slabs);
+            drawBalls(pr, M.T(0, 0, 0), mounds);
+            // a hand comes up from the one just read
+            const h = time - yard.handT;
+            if (yard.hand >= 0 && h < 4.5) {
+              const [x, z] = TOMBS[yard.hand],
+                up = ease(0.2, 0.9, h) * (1 - ease(3.6, 4.4, h)),
+                w = Math.sin(time * 9) * 0.25,
+                m = chain(M.T(x + 0.15, -0.95 + up * 1, z - 1), M.RZ(w * 0.5)),
+                b = (q) => [q, bone, [0.14, 0.13, 0.1]];
+              drawFigure(pr, m, [
+                b(chain(M.T(-0.04, 0.4, 0), M.S(0.06, 0.8, 0.06))),
+                b(chain(M.T(0.05, 0.4, 0), M.S(0.05, 0.8, 0.05))),
+                b(chain(M.T(0, 0.88, 0), M.S(0.24, 0.2, 0.08))),
+                ...[-0.1, -0.035, 0.03, 0.095].map((k, q) =>
+                  b(
+                    chain(
+                      M.T(k, 1.09, 0),
+                      M.RZ(-k * 2 + w * 0.4),
+                      M.S(0.04, q === 1 ? 0.27 : 0.23, 0.045),
+                    ),
+                  ),
+                ),
+                b(chain(M.T(0.17, 0.93, 0), M.RZ(-0.9), M.S(0.045, 0.2, 0.045))),
+                // the ticket it still holds out
+                [
+                  chain(M.T(-0.05, 1.32, 0.03), M.RZ(w * 0.3), M.S(0.46, 0.3, 0.01)),
+                  [0.75, 0.72, 0.62],
+                  [0.2, 0.19, 0.16],
+                ],
+                [
+                  chain(M.T(-0.05, 1.34, 0.02), M.RZ(w * 0.3), M.S(0.34, 0.05, 0.012)),
+                  [0.6, 0.05, 0.05],
+                  [0.2, 0.01, 0.01],
+                ],
+              ]);
+            }
+            // those who came, and two who never left
+            const g = [];
+            for (let i = 0; i < 5; i++) {
+              const a = time * 0.22 + i * 1.3,
+                x = YARD.x + Math.sin(a) * (9 + i * 2.2),
+                z = YARD.z - 2 + Math.cos(a * 0.8 + i) * 13,
+                y = 1.9 + Math.sin(time * 1.4 + i * 2) * 0.3,
+                c = [0.3, 0.42, 0.5],
+                l = [0.11, 0.19, 0.25];
+              g.push(
+                [x, y, z, 0.62, 0.72, 0.62, c, l],
+                [x, y - 0.48, z, 0.78, 0.8, 0.7, c, l],
+                [x - 0.02, y - 0.96, z, 0.5, 0.5, 0.42, c, l],
+              );
+              const f = Math.atan2(camPos[0] - x, camPos[2] - z),
+                fx = Math.sin(f) * 0.27,
+                fz = Math.cos(f) * 0.27,
+                sx = Math.cos(f) * 0.12,
+                sz = -Math.sin(f) * 0.12;
+              for (const s of [-1, 1])
+                g.push([
+                  x + fx + sx * s,
+                  y + 0.06,
+                  z + fz + sz * s,
+                  0.12,
+                  0.17,
+                  0.12,
+                  [0.005, 0.005, 0.01],
+                ]);
+              g.push([
+                x + fx * 1.03,
+                y - 0.15,
+                z + fz * 1.03,
+                0.13,
+                0.2,
+                0.13,
+                [0.005, 0.005, 0.01],
+              ]);
+            }
+            drawBalls(pr, M.T(0, 0, 0), g);
+            const who = (x, z, a, model, clip, hood, skin, t) => ({
+              model,
+              clip,
+              t: time + t,
+              base: chain(M.T(YARD.x + x, 0, YARD.z + z), M.RY(a)),
+              hood,
+              skin: NPC_SKIN[skin],
+            });
+            const black = [0.02, 0.02, 0.025];
+            drawNPCs(VP, [
+              who(-3.4, 19, 2.6, "mage", "Spellcasting", black, 1, 0),
+              who(3.4, 17, -1.7, "barbarian", "Use_Item", [0.16, 0.1, 0.05], 2, 0.7),
+              who(-2.4, 12.4, 0.35, "rogue", "Idle", black, 3, 1.1),
+              who(-0.6, 11.8, 0, "knight", "Idle", black, 0, 2.3),
+              who(1.4, 12.2, -0.3, "rogue", "Idle", black, 4, 0.4),
+            ]);
+            gl.useProgram(pr);
+            gl.bindVertexArray(cubeVAO);
+          }
+          function yardLights(put) {
+            if (Math.hypot(camPos[0] - YARD.x, camPos[2] - YARD.z) > 220) return;
+            TOMBS.forEach(([x, z], i) => {
+              const k = 0.75 + 0.25 * Math.sin(time * 11 + i * 3.1) * Math.sin(time * 7.3 + i);
+              put(x - 0.55, 0.3, z - 0.45, 1.1 * k, 0.55 * k, 0.16 * k, 0.3);
+              if (tombsRead.has(i)) put(x, 1.75, z, 0.1, 0.5 * k, 0.35, 0.22);
+            });
+            for (const s of [-1, 1]) put(YARD.x + s * 3, 3.95, YARD.z - 22, 0.5, 0.7, 0.9, 0.7);
+            // a low mist among the stones
+            for (let i = 0; i < 26; i++) {
+              const a = i * 2.4 + time * 0.03;
+              put(
+                YARD.x + Math.sin(a) * (4 + (i % 9) * 2.1),
+                0.7 + (i % 3) * 0.3,
+                YARD.z + Math.cos(a * 1.3) * (4 + (i % 7) * 2.6),
+                0.016,
+                0.022,
+                0.028,
+                5,
+              );
+            }
+          }
+
+          // ---------- the ambulance by subscription ----------
+          const amb = {
+            t: -1,
+            scene: 0,
+            step: 0,
+            from: [0, 0],
+            at: [0, 0],
+            dir: 0,
+            side: 1,
+            wait: 0,
+            fall: 0,
+            paid: 0,
+            k: 0,
+          };
+          const AMB_SCENES = [
+            [
+              ["a", "Restez calme. Votre forfait est en train de mourir."],
+              ["b", "Pouls faible. Carte bancaire : très faible."],
+              ["a", "Le sang est en option. Vous aviez pris « Basique avec publicité »."],
+              ["b", "On vous laisse un pansement d'essai. Il expire dans sept jours. Vous, avant."],
+            ],
+            [
+              ["a", "Sur une échelle de 1 à 10, où situez-vous votre découvert ?"],
+              ["b", "Il respire. C'est un comportement d'abonné Premium. Fraude possible."],
+              ["a", "Pour l'oxygène, regardez d'abord cette vidéo de 30 secondes."],
+              ["b", "Trop tard, il a passé la publicité. On remballe."],
+            ],
+            [
+              ["a", "Bonne nouvelle : votre jambe n'est pas cassée. Elle est résiliée."],
+              ["b", "Son contact d'urgence est un robot conversationnel. Il compatit."],
+              ["a", "L'hôpital le plus proche accepte votre assurance. Il est à Osaka."],
+              ["b", "Notez-nous cinq étoiles, sinon l'anesthésie redevient payante."],
+            ],
+          ];
+          const AMB_BILL = [
+            "Facture : 8 400 € de déplacement, 0 € de soins. Pourboire suggéré : 20 %",
+            "Diagnostic : pauvre. Pronostic : pareil. 6 200 €",
+            "Vous êtes stabilisé, financièrement mort. 11 900 €",
+          ];
+          const POSTS = [
+            [SX - 5.6, SZ - 14, 1, 0],
+            [1292.2, 2186, -1, 0],
+            [1530, 1009.4, 0, -1],
+            [955, 1664.4, 0, -1],
+            [1604, 3024, 0, -1],
+          ].map(([x, z, nx, nz]) => ({ x, z, nx, nz, a: Math.atan2(nx, nz) }));
+          const ambTex = facadeTex(1024, 512, (g) => {
+            g.fillStyle = "#f2f2ee";
+            g.fillRect(0, 0, 1024, 512);
+            g.fillStyle = "#c81e2c";
+            g.fillRect(0, 300, 1024, 74);
+            g.textAlign = "center";
+            g.font = "900 150px 'Big Shoulders Display', Impact, sans-serif";
+            g.fillText("AMBULANCE+", 512, 168, 940);
+            g.fillStyle = "#1a1a1f";
+            g.font = "700 54px Barlow, system-ui, sans-serif";
+            g.fillText("7 jours d'essai, si vous les avez", 512, 250, 940);
+            g.fillStyle = "#ffffff";
+            g.font = "800 50px Barlow, system-ui, sans-serif";
+            g.fillText("VOTRE SURVIE EST IMPORTANTE POUR NOTRE CHIFFRE", 512, 355, 990);
+            g.fillStyle = "#1a1a1f";
+            g.font = "600 42px Barlow, system-ui, sans-serif";
+            g.fillText("sirène sponsorisée · civière en leasing", 512, 446, 940);
+          });
+          const postTex = facadeTex(512, 512, (g) => {
+            g.fillStyle = "#c81e2c";
+            g.fillRect(0, 0, 512, 512);
+            g.fillStyle = "#ffffff";
+            g.fillRect(206, 50, 100, 220);
+            g.fillRect(146, 110, 220, 100);
+            g.textAlign = "center";
+            g.font = "900 86px 'Big Shoulders Display', Impact, sans-serif";
+            g.fillText("URGENCES", 256, 370, 460);
+            g.font = "700 40px Barlow, system-ui, sans-serif";
+            g.fillText("abonnés seulement", 256, 436, 460);
+          });
+          // It comes by the nearest road, and stops beside the player.
+          function callAmbulance(why) {
+            if (amb.t >= 0 || amb.wait > 0) return;
+            const near = (A, v) =>
+                A.reduce((b, a) =>
+                  Math.abs(a.l + a.w / 2 - v) < Math.abs(b.l + b.w / 2 - v) ? a : b,
+                ),
+              a = near(AV, pl.p[0]),
+              s = near(ST, pl.p[2]),
+              da = Math.abs(a.l + a.w / 2 - pl.p[0]),
+              ds = Math.abs(s.l + s.w / 2 - pl.p[2]),
+              alongZ = da < ds;
+            amb.dir = alongZ ? 0 : 1;
+            const road = alongZ ? a : s,
+              lane = road.l + (pl.p[alongZ ? 0 : 2] > road.l + road.w / 2 ? road.w - 2.2 : 2.2);
+            amb.at = alongZ ? [lane, pl.p[2] + 9.5] : [pl.p[0] + 9.5, lane];
+            amb.t = 0;
+            amb.step = -1;
+            amb.scene = amb.k++ % AMB_SCENES.length;
+            amb.paid = 0;
+            toast(why);
+          }
+          const ambPlace = () => {
+            const t = amb.t,
+              off = t < 4.5 ? -(110 * (1 - t / 4.5) ** 2) : t < 21 ? 0 : (t - 21) ** 2 * 7;
+            return amb.dir ? [amb.at[0] + off, amb.at[1]] : [amb.at[0], amb.at[1] + off];
+          };
+          function ambStep(dt) {
+            amb.wait -= dt;
+            // a hard landing calls it by itself
+            if (pl.ground) {
+              if (amb.fall < -21 && started)
+                callAmbulance("Chute détectée. Une ambulance vérifie votre solvabilité");
+              amb.fall = 0;
+            } else amb.fall = pl.v[1];
+            if (amb.t < 0) return;
+            amb.t += dt;
+            if (amb.t < 6) {
+              if (Math.floor(amb.t * 1.6) !== Math.floor((amb.t - dt) * 1.6))
+                rumble(Math.floor(amb.t * 1.6) % 2 ? 900 : 680, 0.35, 0.5);
+              return;
+            }
+            const S = AMB_SCENES[amb.scene],
+              n = Math.floor((amb.t - 6.4) / 3.4);
+            if (n >= 0 && n < S.length && n !== amb.step) {
+              amb.step = n;
+              const m = medic(S[n][0] === "a" ? 0 : 1);
+              say([m[0], 2.5, m[1]], S[n][1], 3.3);
+            }
+            if (amb.t > 20.4 && amb.step < 9) {
+              amb.step = 9;
+              toast(
+                amb.paid ? "Premium à vie. Durée de vie estimée : 11 minutes" : AMB_BILL[amb.scene],
+              );
+              judge(amb.paid ? 60 : -35, null);
+            }
+            if (amb.t > 28) {
+              amb.t = -1;
+              amb.wait = 20;
+            }
+          }
+          // Where the two medics stand: out of the back, to the player, and back again.
+          function medic(i) {
+            const p = ambPlace(),
+              o = ease(5, 7, amb.t) * (1 - ease(18.6, 20.4, amb.t)),
+              side = i ? 1.1 : -1.1,
+              back = amb.dir ? [p[0] - 3.4, p[1] + side * 0.5] : [p[0] + side * 0.5, p[1] - 3.4],
+              dx = pl.p[0] - back[0],
+              dz = pl.p[2] - back[1],
+              d = Math.hypot(dx, dz) || 1,
+              k = (Math.min(d, 26) - 1.5) / d;
+            const gx = back[0] + dx * k + (dz / d) * side,
+              gz = back[1] + dz * k - (dx / d) * side;
+            return [
+              back[0] + (gx - back[0]) * o,
+              back[1] + (gz - back[1]) * o,
+              Math.atan2(dx, dz) + (amb.t > 18.6 ? Math.PI : 0),
+              o > 0.02 && o < 0.98,
+            ];
+          }
+          function ambDeeds(offer) {
+            for (const b of POSTS)
+              offer(
+                b.x + b.nx,
+                b.z + b.nz,
+                2,
+                amb.t >= 0 ? "Votre ambulance compare les prix" : "Appeler une ambulance",
+                () => {
+                  if (amb.wait > 0 && amb.t < 0)
+                    toast("Toutes nos équipes sont en réunion de rentabilité");
+                  else callAmbulance("Appel surtaxé : 4 € la minute, la mort est à la seconde");
+                },
+              );
+            if (amb.t > 6.5 && amb.t < 18.5 && !amb.paid)
+              offer(pl.p[0], pl.p[2], 2, "Passer Premium (un rein)", () => {
+                amb.paid = 1;
+                amb.t = Math.max(amb.t, 17.6);
+                amb.step = 8;
+                speech.length = 0;
+                const m = medic(0);
+                say(
+                  [m[0], 2.5, m[1]],
+                  "Merci. On prend celui de gauche, le droit est déjà chez un partenaire.",
+                  4,
+                );
+              });
+          }
+          function drawAmbulance(pr, VP) {
+            for (const b of POSTS) {
+              if (Math.hypot(camPos[0] - b.x, camPos[2] - b.z) > 130) continue;
+              const m = chain(M.T(b.x, 0, b.z), M.RY(b.a));
+              drawFigure(pr, m, [
+                [chain(M.T(0, 0.85, 0), M.S(0.16, 1.7, 0.16)), [0.4, 0.4, 0.42]],
+                [chain(M.T(0, 0.05, 0), M.S(0.5, 0.1, 0.5)), [0.25, 0.25, 0.27]],
+                [chain(M.T(0, 1.3, 0.14), M.S(0.34, 0.5, 0.2)), [0.6, 0.05, 0.07], [0.06, 0, 0]],
+                [
+                  chain(M.T(0, 1.42, 0.25), M.S(0.24, 0.14, 0.03)),
+                  [0.02, 0.02, 0.02],
+                  [0.05, 0.4, 0.15],
+                ],
+              ]);
+              gl.bindTexture(gl.TEXTURE_2D, postTex);
+              gl.uniform1f(pr.u("uDecal"), 2);
+              gl.uniform3f(pr.u("uE"), 0, 0, 0);
+              gl.uniform4f(pr.u("uAtlas"), 1, 0, -1, 1);
+              gl.uniformMatrix4fv(
+                pr.u("uM"),
+                false,
+                chain(m, M.T(0, 2.15, 0), M.S(0.9, 0.9, 0.12)),
+              );
+              gl.drawArrays(gl.TRIANGLES, 0, 36);
+              gl.uniform1f(pr.u("uDecal"), 0);
+            }
+            if (amb.t < 0) return;
+            const [x, z] = ambPlace(),
+              m = chain(M.T(x, 0, z), M.RY(amb.dir ? Math.PI / 2 : 0)),
+              white = [0.62, 0.63, 0.64],
+              l = [0.05, 0.05, 0.055],
+              red = [0.6, 0.03, 0.05],
+              dark = [0.015, 0.017, 0.02],
+              open = ease(4.8, 5.4, amb.t) * (1 - ease(19.8, 20.5, amb.t));
+            drawFigure(pr, m, [
+              [chain(M.T(0, 1.62, -0.75), M.S(2.2, 2.2, 3.9)), white, l],
+              [chain(M.T(0, 1.05, 1.95), M.S(2.1, 1.05, 1.7)), white, l],
+              [chain(M.T(0, 1.85, 1.6), M.RX(0), M.S(2, 0.75, 0.9)), dark, [0.03, 0.035, 0.05]],
+              [chain(M.T(0, 2.25, 1.45), M.S(2.06, 0.1, 1.1)), white, l],
+              [chain(M.T(0, 1.15, 2.81), M.S(2.12, 0.22, 0.03)), red, [0.06, 0, 0]],
+              [chain(M.T(0, 0.55, 2.8), M.S(2.14, 0.26, 0.14)), dark],
+              [chain(M.T(0, 0.5, 0), M.S(2.05, 0.2, 5.4)), dark],
+              [chain(M.T(0, 2.84, 0.4), M.S(1.7, 0.2, 0.4)), dark],
+              [
+                chain(M.T(-0.55, 2.86, 0.4), M.S(0.5, 0.22, 0.42)),
+                red,
+                time % 0.5 < 0.25 ? [2.4, 0.1, 0.1] : [0.2, 0, 0],
+              ],
+              [
+                chain(M.T(0.55, 2.86, 0.4), M.S(0.5, 0.22, 0.42)),
+                [0.05, 0.1, 0.6],
+                time % 0.5 < 0.25 ? [0, 0.05, 0.25] : [0.1, 0.4, 2.8],
+              ],
+              ...[-0.75, 0.75].map((o) => [
+                chain(M.T(o, 0.95, 2.82), M.S(0.36, 0.2, 0.05)),
+                [0.6, 0.6, 0.55],
+                [1.6, 1.5, 1.2],
+              ]),
+              // the back doors, and the light inside
+              [
+                chain(M.T(0, 1.6, -2.71), M.S(1.9, 1.9, 0.03)),
+                [0.5, 0.5, 0.5],
+                [0.5 * open + 0.02, 0.5 * open + 0.02, 0.45 * open + 0.02],
+              ],
+              ...[-1, 1].map((s) => [
+                chain(
+                  M.T(s * 1.08, 1.62, -2.74),
+                  M.RY(-s * open * 1.9),
+                  M.T(-s * 0.54, 0, 0),
+                  M.S(1.06, 2.1, 0.07),
+                ),
+                white,
+                l,
+              ]),
+            ]);
+            drawBalls(
+              pr,
+              m,
+              [-1, 1].flatMap((s) =>
+                [1.75, -1.7].flatMap((q) => [
+                  [s * 1.02, 0.42, q, 0.3, 0.84, 0.84, dark],
+                  [s * 1.15, 0.42, q, 0.12, 0.44, 0.44, [0.4, 0.4, 0.42]],
+                ]),
+              ),
+            );
+            gl.bindTexture(gl.TEXTURE_2D, ambTex);
+            gl.uniform1f(pr.u("uDecal"), 1);
+            gl.uniform3f(pr.u("uE"), 0.05, 0.05, 0.055);
+            gl.uniform4f(pr.u("uAtlas"), 1, 0, -1, 1);
+            for (const s of [-1, 1]) {
+              gl.uniformMatrix4fv(
+                pr.u("uM"),
+                false,
+                chain(m, M.T(s * 1.11, 1.75, -0.75), M.RY((s * Math.PI) / 2), M.S(3.7, 1.8, 0.03)),
+              );
+              gl.drawArrays(gl.TRIANGLES, 0, 36);
+            }
+            gl.uniform1f(pr.u("uDecal"), 0);
+            if (amb.t > 5 && amb.t < 20.5) {
+              const M2 = [medic(0), medic(1)];
+              drawNPCs(
+                VP,
+                M2.map(([px, pz, a, moving], i) => ({
+                  model: i ? "rogue" : "knight",
+                  clip: moving ? "Walking_A" : i ? "Use_Item" : "Idle",
+                  t: time + i * 0.6,
+                  base: chain(M.T(px, 0, pz), M.RY(a)),
+                  hood: i ? [0.55, 0.04, 0.06] : [0.6, 0.6, 0.62],
+                  skin: NPC_SKIN[i ? 3 : 0],
+                })),
+              );
+              gl.useProgram(pr);
+              gl.bindVertexArray(cubeVAO);
+              // the stretcher carries the card reader
+              const [px, pz, a] = M2[1];
+              drawFigure(pr, chain(M.T(px, 0, pz), M.RY(a), M.T(0.95, 0, 0)), [
+                [chain(M.T(0, 0.78, 0), M.S(0.62, 0.1, 1.7)), [0.5, 0.5, 0.52], [0.03, 0.03, 0.03]],
+                [chain(M.T(0, 0.4, 0), M.S(0.06, 0.76, 1.3)), [0.3, 0.3, 0.32]],
+                [chain(M.T(0, 0.98, 0.1), M.RX(-0.5), M.S(0.36, 0.12, 0.5)), dark],
+                [
+                  chain(M.T(0, 1.06, 0.18), M.RX(-0.5), M.S(0.28, 0.03, 0.2)),
+                  [0.02, 0.05, 0.03],
+                  [0.1, 0.9, 0.35],
+                ],
+              ]);
+            }
+          }
+          function ambLights(put) {
+            if (amb.t < 0) return;
+            const [x, z] = ambPlace(),
+              r = time % 0.5 < 0.25,
+              s = r ? -0.55 : 0.55;
+            put(
+              x + (amb.dir ? 0.4 : s),
+              2.95,
+              z + (amb.dir ? -s : 0.4),
+              r ? 1.6 : 0.1,
+              0.12,
+              r ? 0.1 : 1.8,
+              3.4,
+            );
+          }
+
           // ---------- the places with a show, one key or one tap away ----------
           const PLACES = [
             { name: "Times Square", p: [1849, 0, 1788], yaw: Math.PI, pitch: 0.5 },
@@ -11526,6 +12394,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             { name: "Flatiron", p: [1246, 0, 148], yaw: 2.95, pitch: 0.2 },
             { name: "Parade de la 34ᵉ Rue", p: [1668, 0, 1003], yaw: 1.65, pitch: 0.2 },
             { name: "Nations unies", p: [200.5, 0, 1688], yaw: -0.06, pitch: 0.12 },
+            { name: "Cimetière des paquets", p: [1610, 0, 3027], yaw: 0, pitch: 0.02 },
           ].map((a, i) => ({ ...a, what: SHOW_TEXT.places[i] }));
           const placesEl = document.getElementById("places"),
             fadeEl = document.getElementById("fade");
@@ -11567,6 +12436,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                 nations.armed =
                 storm.armed =
                   true;
+              yard.in = false;
               storm.t = parade.t = gust.t = nations.t = -1;
               if (ball.t < 0) ball.wait = 0;
               for (const d of DOORS) d.armed = true;
@@ -11580,23 +12450,26 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               n = document.createElement("span"),
               w = document.createElement("small");
             b.type = "button";
-            k.textContent = String(i + 1);
+            k.textContent = String((i + 1) % 10);
             n.textContent = a.name;
             w.textContent = a.what;
             b.append(k, n, w);
             b.addEventListener("click", () => goTo(i));
-            const inside = document.createElement("button");
-            inside.type = "button";
-            inside.className = "in";
-            inside.textContent = "Entrer";
-            inside.setAttribute("aria-label", `Entrer : ${ROOMS[i].name}`);
-            inside.addEventListener("click", () => {
-              setPlaces(false);
-              enter(i);
-            });
             const row = document.createElement("div");
             row.className = "place";
-            row.append(b, inside);
+            row.append(b);
+            if (ROOMS[i]) {
+              const inside = document.createElement("button");
+              inside.type = "button";
+              inside.className = "in";
+              inside.textContent = "Entrer";
+              inside.setAttribute("aria-label", `Entrer : ${ROOMS[i].name}`);
+              inside.addEventListener("click", () => {
+                setPlaces(false);
+                enter(i);
+              });
+              row.append(inside);
+            }
             placesEl.append(row);
           });
           document
@@ -11605,8 +12478,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           addEventListener("keydown", (e) => {
             if (e.repeat || !started) return;
             if (e.code === "KeyG") setPlaces(placesEl.hidden);
-            const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
-            if (n) goTo(Number(n[1]) - 1);
+            const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+            if (n) goTo((Number(n[1]) + 9) % 10);
           });
 
           function costumesStep(dt) {
@@ -12808,6 +13681,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             ballLights(put);
             stormLights(put);
             droneLights(put);
+            yardLights(put);
+            ambLights(put);
             for (const a of antennas) {
               const on = Math.sin(time * 2.4 + a[3]) > 0.55;
               if (on) put(a[0], a[1], a[2], 1.6, 0.08, 0.04, 1.4);
