@@ -36,6 +36,8 @@ export default defineConfig(
       "bench/frame/**",
       // Decision 0076's versions, measured as written; checked by bench/cave/tsconfig.json.
       "bench/cave/**",
+      // Decision 0084's scene, a page measured as written (scripts/bench-webgpu.mjs).
+      "bench/webgpu/**",
       // The versions of decision 0031, measured as written (scripts/bench-parallel.mjs).
       "bench/parallel/**",
       // The versions of decision 0014, measured as written (scripts/bench-data.mjs).

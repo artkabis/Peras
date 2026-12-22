@@ -55,3 +55,12 @@ A skeleton of g2 was built on 2026-12-22 at `aa70769` and set aside: the method 
 - A frame of WebGPU in a page is also a frame of the browser; what the options change is the page's part, and that is what is timed.
 
 ## Record
+
+### Departures, written before the measure (2026-12-22)
+
+Decided while the bench was written, after its check mode (one round of 120 frames) had been seen, before any measured run; the criteria are not changed.
+
+- **The arrays are the page's, not the module's.** The protocol keeps the particles in module variables (decision 0082). A page cannot read such an array: an exported function that returns it would move it out (E0209), and nothing else gives JavaScript its address (finding F372). The scene keeps them as `PerasArray`s made once by `__perasHeap.array` and lent to the `@frame` kernel at each frame, as the game does.
+- **g2 is measured by its floor** (finding M041): the page itself gives `writeBuffer` the module's memory, with the array's offset and size found once, which is the least a `write` method could cost. The method is not in the compiler; its bytes are the skeleton's.
+- **Drawn into a texture, not a canvas.** In this headless Chromium, one frame presented to a canvas breaks WebGPU's instance ("A valid external Instance reference no longer exists" at the next `onSubmittedWorkDone`), reduced to an empty render pass. The pass and its particles are the same; presenting is not measured.
+- **One measure added: the bytes allocated a frame**, the sum of the heap's rises read at each frame without a collection. K4 reads the heap after a forced collection, which has already taken the views g0 leaves behind: it sees what is kept, not the garbage it was written for (finding M036's trap). K4 is judged as registered, and this measure is given beside it.

@@ -80,3 +80,5 @@ bench/frame-rule/w1.json
 bench/module-arrays/results.json
 # Written by scripts/bench-proximity.mjs (decision 0083).
 bench/proximity/results.json
+# Written by scripts/bench-webgpu.mjs (decision 0084).
+bench/webgpu/results.json

@@ -55,3 +55,12 @@ Un squelette de g2 a été construit le 2026-12-22 à `aa70769` et mis de côté
 - Une image de WebGPU dans une page est aussi une image du navigateur ; ce que les options changent est la part de la page, et c’est elle qui est mesurée.
 
 ## Registre
+
+### Écarts, écrits avant la mesure (2026-12-22)
+
+Décidés pendant l’écriture du banc, après avoir vu son mode de contrôle (un tour de 120 images), avant tout passage mesuré ; les critères ne changent pas.
+
+- **Les tableaux sont ceux de la page, pas du module.** Le protocole garde les particules dans des variables de module (décision 0082). Une page ne peut pas lire un tel tableau : une fonction exportée qui le rendrait le déplacerait (E0209), et rien d’autre ne donne son adresse à JavaScript (constat F372). La scène les garde comme des `PerasArray` créés une fois par `__perasHeap.array` et prêtés au noyau `@frame` à chaque image, comme le fait le jeu.
+- **g2 est mesuré par son plancher** (constat M041) : la page donne elle-même à `writeBuffer` la mémoire du module, avec le décalage et la taille du tableau trouvés une fois, ce qui est le moins que pourrait coûter une méthode `write`. La méthode n’est pas dans le compilateur ; ses octets sont ceux du squelette.
+- **Dessinée dans une texture, pas dans un canvas.** Dans ce Chromium sans écran, une image présentée dans un canvas casse l’instance de WebGPU (« A valid external Instance reference no longer exists » au `onSubmittedWorkDone` suivant), cas réduit à une passe de rendu vide. La passe et ses particules sont les mêmes ; la présentation n’est pas mesurée.
+- **Une mesure ajoutée : les octets alloués par image**, la somme des hausses du tas lues à chaque image sans collecte. K4 lit le tas après une collecte forcée, qui a déjà pris les vues que g0 laisse derrière lui : il voit ce qui est gardé, pas les déchets pour lesquels il était écrit (le piège du constat M036). K4 est jugé tel qu’enregistré, et cette mesure est donnée à côté.
