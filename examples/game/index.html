@@ -590,6 +590,17 @@
       #places[hidden] {
         display: none;
       }
+      #places .place {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+      }
+      #places button.in {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        color: #160a02;
+        background: var(--amber);
+      }
       #places button {
         display: grid;
         grid-template-columns: 28px 1fr;
@@ -616,6 +627,46 @@
       #places kbd {
         color: var(--amber);
         font: inherit;
+      }
+      #deed {
+        position: fixed;
+        z-index: 3;
+        left: 50%;
+        bottom: calc(24% + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        max-width: calc(100vw - 32px);
+        min-height: 44px;
+        padding: 8px 16px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 179, 71, 0.6);
+        background: rgba(5, 6, 12, 0.78);
+        color: var(--ink);
+        font:
+          700 17px Barlow,
+          sans-serif;
+        cursor: pointer;
+      }
+      #deed[hidden] {
+        display: none;
+      }
+      #deed kbd {
+        margin-right: 8px;
+        padding: 1px 8px;
+        border-radius: 5px;
+        background: var(--amber);
+        color: #160a02;
+        font: inherit;
+      }
+      body.is-touch #deed {
+        bottom: auto;
+        top: 46%;
+      }
+      body.is-touch #deed kbd {
+        display: none;
+      }
+      #deed:focus-visible {
+        outline: 3px solid var(--cyan);
+        outline-offset: 2px;
       }
       #fade {
         position: fixed;
@@ -823,6 +874,7 @@
     <div id="toast"></div>
     <div id="bolt"></div>
     <div id="fade"></div>
+    <button id="deed" type="button" hidden><kbd>E</kbd><span></span></button>
     <div id="places" role="dialog" aria-label="Aller à un lieu animé" hidden></div>
     <div id="hud">
       <div id="gauge">
@@ -835,14 +887,18 @@
         <div class="row">
           <span>Météo <b id="wx">Dégagé</b></span>
         </div>
+        <div class="row">
+          <span>Note citoyenne <b id="note">620</b></span>
+        </div>
         <button id="placesBtn" type="button">Lieux</button>
         <button id="labBtn" type="button">Labo des moteurs</button>
       </div>
       <div id="keys" class="desk">
         <kbd>ZQSD</kbd> marcher · <kbd>Maj</kbd> ou <kbd>R</kbd> courir · <kbd>Espace</kbd> jet
-        pack<br /><kbd>T</kbd> taguer · <kbd>F</kbd> feu d'artifice · <kbd>G</kbd> ou <kbd>1</kbd> à
-        <kbd>9</kbd> lieux animés · <kbd>N</kbd> météo · <kbd>C</kbd> vue (épaule, 2,5D, première
-        personne) · <kbd>L</kbd> labo · <kbd>M</kbd> son · <kbd>Échap</kbd> pause
+        pack<br /><kbd>E</kbd> agir · <kbd>T</kbd> taguer · <kbd>F</kbd> feu d'artifice ·
+        <kbd>G</kbd> ou <kbd>1</kbd> à <kbd>9</kbd> lieux animés · <kbd>N</kbd> météo ·
+        <kbd>C</kbd> vue (épaule, 2,5D, première personne) · <kbd>L</kbd> labo · <kbd>M</kbd> son ·
+        <kbd>Échap</kbd> pause
       </div>
     </div>
     <div id="cookie" hidden role="dialog" aria-label="Bannière de cookies">
@@ -1666,7 +1722,9 @@
                 if (!grid.has(k)) grid.set(k, []);
                 grid.get(k).push(t);
               }
+          let room = null; // the room the player is in, if any
           const near = (x, z) => {
+            if (room) return room.tiers;
             const a = grid.get(Math.floor(x / CELL) + "," + Math.floor(z / CELL)),
               c = cityTiers(x, z);
             return c ? (a ? a.concat(c) : c) : a || [];
@@ -3545,12 +3603,12 @@ mat4 J(uint i){int k=int(i)*3;return transpose(mat4(uJ[k],uJ[k+1],uJ[k+2],vec4(0
 void main(){mat4 S=J(aJ.x)*aW.x+J(aJ.y)*aW.y+J(aJ.z)*aW.z+J(aJ.w)*aW.w;vec4 w=uM*S*vec4(aP,1.);vP=w.xyz;vN=mat3(uM)*mat3(S)*aN;vU=aU;vK=aK;gl_Position=uVP*w;}`,
               HEAD +
                 `
-in vec3 vP;in vec3 vN;in vec2 vU;flat in float vK;out vec4 o;uniform sampler2D uTex;uniform vec3 uHood,uSkin;uniform vec2 uRef;
+in vec3 vP;in vec3 vN;in vec2 vU;flat in float vK;out vec4 o;uniform sampler2D uTex;uniform vec3 uHood,uSkin;uniform vec2 uRef;uniform float uIn;
 void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec3 a=pow(texture(uTex,vU).rgb,vec3(2.2));float l=dot(a,vec3(.3,.59,.11));
  if(vK>.5&&vK<1.5)a=uHood*min(2.,l/uRef.x);else if(vK>1.5)a=uSkin*min(1.6,l/uRef.y);
  vec3 light=mix(vec3(.03,.03,.05),vec3(.07,.08,.13),n.y*.5+.5)+vec3(.16,.18,.3)*max(dot(n,MOON),0.)+vec3(.3,.17,.07)*exp(-vP.y/10.)+uFlash*.1;
  float rim=pow(1.-max(dot(n,Vd),0.),3.);
- vec3 col=a*light*1.6+vec3(.3,.45,.7)*rim*.22;o=vec4(fogged(col,vP),1.);}`,
+ light+=uIn*(vec3(.12,.1,.08)+vec3(.1,.085,.065)*max(n.y,0.));vec3 col=a*light*1.6+vec3(.3,.45,.7)*rim*.22;o=vec4(fogged(col,vP),1.);}`,
             );
             P.actor = prog(
               `#version 300 es
@@ -3558,12 +3616,12 @@ layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;uniform mat4 uVP,uM;
 void main(){vec4 w=uM*vec4(aP,1.);vP=w.xyz;vN=mat3(uM)*aN;vL=aP;gl_Position=uVP*w;}`,
               HEAD +
                 `
-in vec3 vP;in vec3 vN;in vec3 vL;out vec4 o;uniform vec3 uC,uE;uniform float uDecal;uniform sampler2D uTex;uniform vec4 uAtlas;
+in vec3 vP;in vec3 vN;in vec3 vL;out vec4 o;uniform vec3 uC,uE;uniform float uDecal;uniform float uIn;uniform sampler2D uTex;uniform vec4 uAtlas;
 void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec3 alb=uC,ee=uE;
  if(uDecal>.5){vec2 uv=vec2(.5-vL.x,.5-vL.y);if(uAtlas.z!=0.)uv=uAtlas.xy+uv*uAtlas.zw;alb=pow(texture(uTex,uv).rgb,vec3(2.2))*.8;if(uDecal>1.5)ee+=alb*2.4;}
  vec3 light=mix(vec3(.02,.02,.035),vec3(.05,.06,.1),n.y*.5+.5)+vec3(.12,.14,.24)*max(dot(n,MOON),0.)+vec3(.25,.14,.06)*exp(-vP.y/10.);
  float rim=pow(1.-max(dot(n,Vd),0.),3.);
- vec3 col=alb*light+ee+vec3(.3,.45,.7)*rim*.25;o=vec4(fogged(col,vP),1.);}`,
+ light+=uIn*(vec3(.15,.13,.105)+vec3(.13,.11,.085)*max(n.y,0.)+vec3(.09,.085,.08)*max(dot(n,normalize(vec3(.4,.5,-.7))),0.));vec3 col=alb*light+ee+vec3(.3,.45,.7)*rim*.25;o=vec4(fogged(col,vP),1.);}`,
             );
 
             P.car = prog(
@@ -3642,6 +3700,57 @@ in vec3 vP;in vec3 vN;in vec2 vUV;out vec4 o;uniform sampler2D uTex;uniform vec4
 void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec2 uv=vUV;if(dot(n,Vd)<0.){n=-n;if(uKind.w<.5)uv.x=1.-uv.x;}vec3 a=pow(texture(uTex,uv).rgb,vec3(2.2));
  vec3 light=vec3(.1,.11,.16)+vec3(.75,.48,.24)*(.4+.6*abs(n.y))*exp(-vP.y*.05)+vec3(.2,.22,.3)*max(dot(n,MOON),0.)+uFlash*.12;
  light+=uKind.w*vec3(1.1);o=vec4(fogged(a*light,vP),1.);}`,
+            );
+            // The rooms: a material for each number, ten lamps, and a floor that lets its reflection through.
+            P.room = prog(
+              `#version 300 es
+layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aM;
+uniform mat4 uVP;out vec3 vP;out vec3 vN;out vec2 vUV;flat out vec2 vK;
+void main(){vP=aP;vN=aN;vUV=aM.xy;vK=aM.zw;gl_Position=uVP*vec4(aP,1.);}`,
+              HEAD +
+                `
+in vec3 vP;in vec3 vN;in vec2 vUV;flat in vec2 vK;out vec4 o;
+uniform sampler2D uTex;uniform vec4 uL[10],uLC[10];uniform int uN;uniform vec3 uBox;uniform vec2 uO;uniform float uMir,uAlarm,uZap;
+float vein(vec2 p){float a=fbm(p*.9),b=abs(vn(p*1.3+a*4.)-.5);return smoothstep(.05,.0,b)*.7+smoothstep(.12,.0,abs(vn(p*.6+a*3.+9.)-.5))*.3;}
+void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);if(dot(n,Vd)<0.)n=-n;
+ int m=int(vK.y+.5);vec2 uv=vUV;float s=vK.x;vec3 p=vP-vec3(uO.x,0.,uO.y);
+ if(uMir>.5&&uMir<1.5&&p.y<.03)discard;
+ float px=fwidth(uv.x)+fwidth(uv.y),near=1.-smoothstep(.02,.12,px);
+ vec3 c=vec3(.5),em=vec3(0.);float gloss=.04,al=1.;
+ if(m==0){vec2 q=uv/1.5,f=fract(q);float k=mod(floor(q.x)+floor(q.y),2.);c=mix(vec3(.56,.5,.42),vec3(.3,.22,.17),k);c*=.86+.2*vn(uv*1.7+k*9.);c=mix(c,vec3(.75,.7,.62),vein(uv+k*7.)*.35);c*=mix(1.,step(.012,f.x)*step(.012,f.y),near*.6);gloss=.5;}
+ else if(m==11){vec2 q=uv/2.4;float k=h21(floor(q));c=vec3(.03,.028,.032)*(.7+.6*vn(uv*2.+k*9.));c=mix(c,vec3(.6,.42,.16),vein(uv*.8+k*5.)*.6);vec2 f=fract(q);c=mix(vec3(.5,.36,.13),c,step(.01,f.x)*step(.01,f.y));gloss=.6;}
+ else if(m==1){vec2 b=vec2(uv.x/1.5+.5*mod(floor(uv.y/.75),2.),uv.y/.75),f=fract(b);c=vec3(.46,.4,.32)*(.8+.3*h21(floor(b)))*(.86+.24*vn(uv*3.));c*=mix(1.,.55+.45*smoothstep(0.,.035,min(f.x*1.6,f.y)),near);}
+ else if(m==2){float k=floor(uv.x/.32);float g=vn(vec2(uv.x*26.+k*7.,uv.y*1.4+k*3.));c=mix(vec3(.17,.08,.035),vec3(.31,.16,.07),g*.7+.3*h11(k+s));c*=mix(1.,.6+.4*step(.03,fract(uv.x/.32)),near);gloss=.16;}
+ else if(m==3){c=vec3(.62,.42,.13)*(.75+.35*vn(uv*vec2(3.,22.)));gloss=1.;}
+ else if(m==4){vec2 q=fract(uv/1.6)-.5;float d=abs(abs(q.x)+abs(q.y)-.34);c=mix(vec3(.26,.02,.035),vec3(.5,.3,.09),smoothstep(.03,.01,d)*.7);c*=.75+.4*h21(floor(uv*60.))*near+.15;gloss=0.;}
+ else if(m==5){c=vec3(.6,.55,.47)*(.93+.1*vn(uv*2.));vec2 f=abs(fract(uv/2.2)-.5);if(abs(n.y)>.5){float e=max(f.x,f.y);c*=.72+.28*smoothstep(.36,.4,e);c=mix(c,vec3(.6,.42,.15),smoothstep(.02,.0,abs(e-.37))*.6);}}
+ else if(m==6){vec2 q=uv/vec2(1.1,1.4),f=fract(q);vec3 r=normalize(vP-uCam);vec2 w=vec2(atan(r.x,r.z)*26.+s*3.,r.y*34.);vec3 sky=mix(vec3(.10,.07,.13),vec3(.01,.02,.07),clamp(r.y*2.2+.2,0.,1.));float b=step(w.y*.12,vn(vec2(floor(w.x*.5)*.7,s))*2.2-.2);vec2 cw=w*vec2(5.,3.4),cf=fract(cw);float dw=fwidth(cw.x)+fwidth(cw.y),lit=step(.66,h21(floor(cw)+s))*step(.25,cf.x)*step(.3,cf.y);lit=mix(lit,.2,smoothstep(.5,1.5,dw));float bl=h21(vec2(floor(w.x*.5),s));sky=mix(sky,vec3(.022,.024,.04)*(1.+bl*1.6)+mix(vec3(1.,.66,.34),vec3(.7,.82,1.),step(.75,h21(floor(cw)*1.7)))*lit*.6,b);em=sky*1.5;c=vec3(.01);gloss=.25;float fr=step(.05,f.x)*step(.04,f.y);em*=fr;c=mix(vec3(.1,.075,.045),c,fr);}
+ else if(m==7){vec2 q=vec2(uv.x,uv.y/.46);float row=floor(q.y),y=fract(q.y);float x=uv.x*15.+h11(row+s)*9.;float k=floor(x),h=h21(vec2(k,row+s*3.));float tall=.62+.3*h;c=mix(vec3(.3,.05,.04),vec3(.06,.12,.16),h);c=mix(c,vec3(.34,.23,.09),step(.66,h21(vec2(k+4.,row+s))));c*=.55+.6*smoothstep(0.,.2,fract(x))*smoothstep(1.,.75,fract(x));c=mix(c,vec3(.6,.42,.16),step(abs(y-.62),.03)*step(.4,h)*.8);c*=step(y,tall);if(y>.9||abs(n.y)>.5)c=vec3(.15,.075,.035);}
+ else if(m==8){c=vec3(.03,.032,.038);vec2 q=uv*vec2(9.,11.);float h=h21(floor(q)+s);float on=step(.62,h)*step(.35,fract(h*7.+uTime*(.4+h)));vec2 f=abs(fract(q)-.5);em=mix(vec3(.05,1.,.35),h>.9?vec3(1.,.1,.05):vec3(.1,.5,1.),step(.8,h))*on*step(f.x,.16)*step(f.y,.1)*1.3;c*=.6+.4*step(.08,fract(uv.y*2.75));gloss=.2;}
+ else if(m==9){em=vec3(2.,1.6,1.1)*(.9+.1*vn(uv*4.));c=vec3(.8,.7,.5);}
+ else if(m==10){c=vec3(.04,.17,.2)*(.7+.5*vn(uv*.35));vec2 g=floor(uv*.9),f=fract(uv*.9)-.5;float h=h21(g);vec2 d=f-(vec2(h,fract(h*31.))-.5)*.7;em=vec3(1.,.85,.5)*smoothstep(.1,.0,length(d))*step(.5,h)*(1.6+.5*sin(uTime*2.+h*40.));float a=h21(g+3.);em+=vec3(.5,.42,.2)*smoothstep(.012,.0,abs(dot(d,vec2(sin(a*6.3),cos(a*6.3)))))*step(.8,h)*.6;em+=c*.55;}
+ else if(m==12){c=vec3(.36,.37,.4)*(.8+.3*vn(uv*vec2(2.,30.)));gloss=.55;}
+ else if(m==13){c=vec3(.03,.17,.07)*(.8+.3*h21(floor(uv*70.)));}
+ else if(m==14){vec3 t=pow(texture(uTex,uv).rgb,vec3(2.2));em=t*2.1;c=vec3(.02);gloss=.1;}
+ else if(m==15){c=pow(texture(uTex,uv).rgb,vec3(2.2))*.95;em=c*.12;}
+ else if(m==16){c=mix(vec3(.24,.045,.03),vec3(.42,.12,.07),fbm(uv*1.1));c=mix(c,vec3(.62,.4,.3),vein(uv*1.2+3.)*.5);gloss=.35;}
+ else if(m==17){c=vec3(.27,.27,.26)*(.75+.3*vn(uv*.8)+.15*vn(uv*9.));vec2 f=fract(uv/3.);c*=mix(1.,step(.01,f.x)*step(.01,f.y),near*.5);if(n.y>.5)gloss=.12;}
+ else if(m==18){float f=fbm(uv*.16+uTime*.004);vec3 sky=mix(vec3(.12,.2,.36),vec3(.8,.55,.42),smoothstep(.35,.7,f));c=sky*.7;em=sky*.16;vec2 q=abs(fract(uv/7.)-.5);float e=max(q.x,q.y);float b=smoothstep(.43,.45,e);c=mix(c,vec3(.45,.29,.1),b);em*=1.-b;}
+ else if(m==19){c=vec3(.028,.028,.032);gloss=.12;}
+ else {c=vec3(.42,.29,.15)*(.85+.2*vn(uv*7.));c*=1.-.35*step(abs(fract(uv.x/.6)-.5),.05);}
+ // The light: the lamps, their warm return from the walls, the dark of the corners.
+ vec3 L=vec3(.05,.045,.042)+vec3(.05,.036,.024)*(1.-n.y*.4);vec3 sp=vec3(0.);
+ for(int i=0;i<uN;i++){vec3 d=uL[i].xyz-vP;float q=dot(d,d);vec3 l=d/sqrt(q);float k=uL[i].w/(1.+q);L+=uLC[i].rgb*k*(.18+.82*max(dot(n,l),0.));vec3 h=normalize(l+Vd);sp+=uLC[i].rgb*k*pow(max(dot(n,h),0.),70.);}
+ float hx=uBox.x*.5;float e=min(min(hx-abs(p.x),p.z),uBox.z-p.z),f=p.y,g=uBox.y-p.y;float ao=1.;
+ if(abs(n.y)>.5)ao=.5+.5*smoothstep(0.,1.6,e);else ao=(.55+.45*smoothstep(0.,1.3,f))*(.7+.3*smoothstep(0.,1.6,g));
+ float fr=pow(1.-max(dot(n,Vd),0.),4.);
+ vec3 R=reflect(-Vd,n);vec3 env=vec3(.42,.36,.29)*(.35+.65*vn(vec2(atan(R.x,R.z)*5.,R.y*7.)+p.xz*.12));
+ vec3 col=c*L*ao;
+ if(m==3||m==12)col=c*(L*.35+env*(dot(L,vec3(.33))*1.5+.12))*ao;
+ col+=sp*gloss*.9+env*gloss*(.05+.5*fr)*min(1.,dot(L,vec3(.4)))*(m==3?0.:1.)+em;
+ if(p.y<.03&&n.y>.5&&uMir<.5){float w=m==0||m==11?.42:m==2?.16:m==17?.1:0.;al=1.-w*(.4+.6*fr)-w*.25;}
+ col=mix(col,col*vec3(1.6,.12,.1)+vec3(.12,0.,0.),uAlarm*.75);col+=vec3(.3,.5,1.)*uZap*c*2.;
+ o=vec4(col*vec3(.40,.415,.44),al);}`,
             );
             // The flags of the United Nations: a strip of cloth each, raised one after the other.
             P.flag = prog(
@@ -4925,7 +5034,10 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             }
           }
           function drawBills(VP, eye) {
-            if (!bills.list.length) return;
+            if (bills.list.length) drawBursts(VP, eye, bills.list);
+          }
+          function drawBursts(VP, eye, list) {
+            if (!list.length) return;
             const pr = P.bill;
             gl.useProgram(pr);
             gl.uniformMatrix4fv(pr.u("uVP"), false, VP);
@@ -4936,7 +5048,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             gl.activeTexture(gl.TEXTURE0);
             gl.uniform1i(pr.u("uTex"), 0);
             gl.bindVertexArray(billVAO);
-            for (const { d, t, seed } of bills.list) {
+            for (const { d, t, seed } of list) {
               if (Math.hypot(eye[0] - d.x, eye[2] - d.z) > 700) continue;
               const [tex, w, h, many] = KINDS[d.kind ?? "bill"];
               gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -4948,7 +5060,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                 gl.TRIANGLES,
                 0,
                 6,
-                d.kind === "page" ? BILLS >> (d === gustPages ? 2 : 1) : BILLS,
+                room ? BILLS >> 3 : d.kind === "page" ? BILLS >> (d === gustPages ? 2 : 1) : BILLS,
               );
             }
             gl.bindVertexArray(null);
@@ -6178,6 +6290,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             tags.push({ c: best.c, n: best.n, w: best.w, k: tags.length % 4, t: time });
             uploadTags();
             toast("PERAS tagué ! (" + tags.length + ")");
+            judge(-60, "tag. Les murs sont réservés à la publicité");
             for (let i = 0; i < 70; i++) {
               const f = Math.random() * best.k;
               parts.push({
@@ -6209,7 +6322,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           addEventListener("keydown", (e) => {
             if (e.code === "KeyN" && !e.repeat) nextWeather();
             if (e.code === "Enter" && !cookieEl.hidden)
-              hideCookie("1 412 partenaires héritent de vous");
+              (judge(25, null), hideCookie("1 412 partenaires héritent de vous. Note +25"));
             if (e.code === "KeyT" && !e.repeat && started) sprayTag();
             if (e.code === "KeyF" && !e.repeat) {
               launchShow(sim.fw, 26, pl.p[0], pl.p[2]);
@@ -6646,7 +6759,10 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           }
           document
             .getElementById("cookieYes")
-            .addEventListener("click", () => hideCookie("1 412 partenaires héritent de vous"));
+            .addEventListener(
+              "click",
+              () => (judge(25, null), hideCookie("1 412 partenaires héritent de vous. Note +25")),
+            );
           const flee = () => {
             cookieNo.style.transform = `translate(${Math.round((Math.random() - 0.5) * 220)}px, ${Math.round((Math.random() - 0.5) * 80)}px)`;
           };
@@ -8036,6 +8152,3361 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             drawGust(pr);
             drawParade(pr);
             drawNations(pr, VP);
+            drawEntrances(pr);
+            drawRates(pr);
+            drawDrone(pr);
+            drawBenches(pr);
+          }
+
+          // ---------- the citizen's score, the dismissal drone, the bench that charges (idea I069) ----------
+          const citizen = { v: 620, gone: 0, idle: 0, fly: 0, quiet: 0 };
+          const noteEl = document.getElementById("note");
+          const rank = (v) =>
+            v < 150
+              ? "ombre"
+              : v < 350
+                ? "suspect"
+                : v < 600
+                  ? "toléré"
+                  : v < 800
+                    ? "utile"
+                    : "délateur émérite";
+          function judge(n, why) {
+            if (citizen.gone > 0) return;
+            citizen.v = Math.max(0, Math.min(1000, citizen.v + n));
+            if (why && citizen.quiet <= 0) {
+              toast(`Note ${n > 0 ? "+" : "−"}${Math.abs(n)} : ${why}`);
+              citizen.quiet = 3;
+            }
+            if (citizen.v === 0) {
+              citizen.gone = 25;
+              toast(
+                "Compte citoyen supprimé. Vous êtes mort, administrativement. Le loyer reste dû",
+              );
+              rumble(70, 1.2, 1.6);
+            }
+          }
+          function citizenStep(dt) {
+            citizen.quiet -= dt;
+            if (citizen.gone > 0) {
+              citizen.gone -= dt;
+              if (citizen.gone <= 0) {
+                citizen.v = 140;
+                toast("Réinscrit d'office : la mort n'exonère pas. Note : 140");
+              }
+            } else if (started) {
+              const slow = Math.hypot(pl.v[0], pl.v[2]) < 0.3 && pl.ground;
+              citizen.idle = slow ? citizen.idle + dt : 0;
+              if (citizen.idle > 14) {
+                citizen.idle = 0;
+                judge(5, "immobilité remarquable, ambition absente");
+              }
+              citizen.fly = pl.ground ? 0 : citizen.fly + dt;
+              if (citizen.fly > 12) {
+                citizen.fly = 0;
+                judge(-15, "vol sans abonnement");
+              }
+            }
+            const t = citizen.gone > 0 ? "décédé" : `${citizen.v} · ${rank(citizen.v)}`;
+            if (noteEl.textContent !== t) {
+              noteEl.textContent = t;
+              noteEl.style.color =
+                citizen.gone > 0 || citizen.v < 350
+                  ? "#ff5a6a"
+                  : citizen.v < 600
+                    ? "#ffb347"
+                    : "#7dffa8";
+            }
+          }
+          // The score each passer-by carries above their head: whoever sells you out is well rated.
+          const RATES = [
+            "★ 990",
+            "★ 951",
+            "★ 874",
+            "☆ 12",
+            "☆ 128",
+            "☆ NaN",
+            "☆ 0",
+            "★ 777",
+            "☆ 41",
+            "☆ −5",
+            "★ 802",
+            "☆ 404",
+            "☆ 207",
+            "★ 666",
+            "☆ 3",
+            "☆ 1",
+          ];
+          const rateTex = facadeTex(1024, 512, (g) => {
+            RATES.forEach((t, i) => {
+              const x = (i % 4) * 256,
+                y = Math.floor(i / 4) * 128,
+                good = t[0] === "★";
+              g.fillStyle = good ? "#04240f" : "#2a0508";
+              g.fillRect(x, y, 256, 128);
+              g.fillStyle = good ? "#7dffa8" : "#ff6a6a";
+              g.fillRect(x, y, 256, 6);
+              g.textAlign = "center";
+              g.textBaseline = "middle";
+              g.font = "800 76px Barlow, system-ui, sans-serif";
+              g.fillText(t, x + 128, y + 70, 236);
+            });
+          });
+          function drawRates(pr) {
+            const C = CROWD,
+              who = [
+                [C.lob.p, 0],
+                [C.king.p, 1, 2.75],
+                [C.guru.p, 2, 3.1],
+                [C.npm.p, 8],
+                [gc.p, 6, 2.6],
+                [C.dealers[0].p, 7],
+                [C.dealers[1].p, 10],
+                [C.clerks[0].p, 12],
+                [C.clerks[1].p, 13],
+                [COSTUMES[0].p, 14, 2.75],
+                [COSTUMES[1].p, 3, 2.95],
+                [COSTUMES[2].p, 4, 2.45],
+                [COSTUMES[3].p, 5, 2.55],
+                [COSTUMES[4].p, 11, 3.1],
+              ];
+            gl.bindTexture(gl.TEXTURE_2D, rateTex);
+            gl.uniform1f(pr.u("uDecal"), 2);
+            gl.uniform3f(pr.u("uE"), 0, 0, 0);
+            for (const [p, i, h] of who) {
+              const dx = camPos[0] - p[0],
+                dz = camPos[2] - p[2];
+              if (dx * dx + dz * dz > 42 * 42) continue;
+              gl.uniform4f(pr.u("uAtlas"), ((i % 4) + 1) / 4, Math.floor(i / 4) / 4, -1 / 4, 1 / 4);
+              gl.uniformMatrix4fv(
+                pr.u("uM"),
+                false,
+                chain(
+                  M.T(p[0], (h ?? 2.4) + Math.sin(time * 2 + i) * 0.03, p[2]),
+                  M.RY(Math.atan2(dx, dz)),
+                  M.S(0.86, 0.36, 0.03),
+                ),
+              );
+              gl.drawArrays(gl.TRIANGLES, 0, 36);
+            }
+            gl.uniform1f(pr.u("uDecal"), 0);
+          }
+
+          // The drone of the human resources: it finds you, says it kindly, and drops the box.
+          const drone = {
+            t: -1,
+            wait: 40,
+            p: [0, 0, 0],
+            v: [0, 0, 0],
+            fall: 0,
+            spin: 0,
+            box: null,
+            last: -1,
+          };
+          const DRONE_LINES = [
+            "BONJOUR. CECI N'EST PAS UN LICENCIEMENT. C'EST UN ENVOL !",
+            "VOTRE POSTE A ÉTÉ LIBÉRÉ. COMME LA MÉMOIRE, MAIS SANS PERAS !",
+            "NE COUREZ PAS. LA COURSE N'EST PLUS PRISE EN CHARGE !",
+            "SOURIEZ : CET ENTRETIEN SERT À ENTRAÎNER VOTRE REMPLAÇANT !",
+            "VOTRE BADGE EST DÉSACTIVÉ. VOTRE CŒUR SUIVRA, C'EST LE MÊME FOURNISSEUR !",
+            "NOUS SOMMES UNE FAMILLE. VOUS ÊTES L'ONCLE !",
+          ];
+          const BOX_LINES = [
+            "Une plante morte. L'étiquette : « Votre successeur l'arrosera mieux. »",
+            "Un mug « Meilleur collègue ». Le nom a été gratté, puis le vôtre, puis gratté.",
+            "Votre solde de tout compte : 3 € et un code de réduction sur ce même carton.",
+            "Un questionnaire : « Recommanderiez-vous ce licenciement à un proche ? »",
+          ];
+          const droneTex = facadeTex(1024, 512, (g) => {
+            g.fillStyle = "#1c0204";
+            g.fillRect(0, 0, 1024, 512);
+            g.strokeStyle = "#ff3b3b";
+            g.lineWidth = 14;
+            g.strokeRect(18, 18, 988, 476);
+            g.fillStyle = "#ff5a4a";
+            g.textAlign = "center";
+            g.font = "900 128px 'Big Shoulders Display', Impact, sans-serif";
+            g.fillText("RESTRUCTURATION", 512, 178, 920);
+            g.font = "700 58px Barlow, system-ui, sans-serif";
+            g.fillText("poste supprimé : VOUS", 512, 288, 900);
+            g.fillText("merci de rendre vos jambes à l'accueil", 512, 384, 900);
+          });
+          function droneStep(dt) {
+            drone.spin += dt * 40;
+            if (drone.box) {
+              const b = drone.box;
+              b.t += dt;
+              if (b.p[1] > 0) {
+                b.vy -= 14 * dt;
+                b.p[1] = Math.max(0, b.p[1] + b.vy * dt);
+                if (b.p[1] === 0) rumble(130, 0.9, 0.5);
+              }
+              if (b.t > 75) drone.box = null;
+            }
+            if (drone.t < 0) {
+              if (started) drone.wait -= dt;
+              if (started && drone.wait <= 0 && pl.p[1] < 40) {
+                drone.t = 0;
+                drone.fall = 0;
+                drone.say = 2.6;
+                drone.p = [
+                  pl.p[0] - Math.sin(yaw) * 26,
+                  pl.p[1] + 24,
+                  pl.p[2] - Math.cos(yaw) * 26,
+                ];
+                toast("Un drone des ressources humaines vous a trouvé");
+              }
+              return;
+            }
+            drone.t += dt;
+            const p = drone.p;
+            if (drone.fall > 0) {
+              drone.fall += dt;
+              p[1] -= (2 + drone.fall * 9) * dt;
+              if (p[1] < 0.2 || drone.fall > 4) {
+                burst({
+                  x: p[0],
+                  z: p[2],
+                  out: Math.random() < 0.5 ? 1 : -1,
+                  far: 14,
+                  aside: 10,
+                  kind: "page",
+                });
+                rumble(90, 1.3, 0.9);
+                drone.t = -1;
+                drone.wait = 100;
+              }
+              return;
+            }
+            const away = drone.t > 19,
+              a = yaw - 0.45 + Math.sin(drone.t * 0.5) * 0.25,
+              goal = away
+                ? [p[0] + 10, pl.p[1] + 70, p[2] + 14]
+                : [
+                    pl.p[0] + Math.sin(a) * 6.2,
+                    pl.p[1] + 3.7 + Math.sin(drone.t * 1.7) * 0.25,
+                    pl.p[2] + Math.cos(a) * 6.2,
+                  ];
+            const k = Math.min(1, dt * (away ? 0.7 : 1.9));
+            for (let i = 0; i < 3; i++) p[i] += (goal[i] - p[i]) * k;
+            if (!away && drone.t > 2) tell(drone, [p[0], p[1] + 0.9, p[2]], DRONE_LINES, dt, 3.4);
+            if (drone.t > 17 && !drone.box) {
+              drone.box = { p: [p[0], Math.max(0, p[1] - 0.6), p[2]], vy: 0, t: 0, k: 0 };
+              toast("Vous avez reçu un carton. La plante est morte en vol");
+            }
+            if (Math.hypot(pl.p[0] - p[0], pl.p[1] + 1 - p[1], pl.p[2] - p[2]) < 1.5 && !away) {
+              drone.fall = 0.01;
+              judge(-120, "drone RH abattu. Votre licenciement lui survit");
+            }
+            if (drone.t > 25) {
+              drone.t = -1;
+              drone.wait = 130;
+            }
+          }
+          function drawDrone(pr) {
+            if (drone.box) {
+              const b = drone.box,
+                m = chain(M.T(b.p[0], b.p[1], b.p[2]), M.RY(0.5));
+              drawFigure(pr, m, [
+                [
+                  chain(M.T(0, 0.26, 0), M.S(0.8, 0.52, 0.6)),
+                  [0.45, 0.31, 0.16],
+                  [0.03, 0.02, 0.01],
+                ],
+                [chain(M.T(0, 0.3, 0.305), M.S(0.4, 0.08, 0.01)), [0.7, 0.1, 0.1]],
+                ...[-0.3, 0, 0.3].map((a) => [
+                  chain(M.T(0.12, 0.6, 0), M.RZ(a * 1.6), M.T(0, 0.2, 0), M.S(0.04, 0.42, 0.04)),
+                  [0.3, 0.2, 0.07],
+                ]),
+              ]);
+              drawBalls(pr, m, [
+                [0.36, 0.92, 0, 0.26, 0.12, 0.2, [0.34, 0.24, 0.06]],
+                [-0.08, 0.95, 0.06, 0.26, 0.12, 0.2, [0.3, 0.2, 0.05]],
+              ]);
+            }
+            if (drone.t < 0) return;
+            const p = drone.p,
+              f = drone.fall,
+              face = Math.atan2(pl.p[0] - p[0], pl.p[2] - p[2]),
+              m = chain(M.T(p[0], p[1], p[2]), M.RY(face + f * 9), M.RX(0.14), M.RZ(f * 5)),
+              dark = [0.05, 0.05, 0.06],
+              white = [0.6, 0.6, 0.64],
+              l = [0.05, 0.05, 0.06];
+            drawFigure(pr, m, [
+              [M.S(0.72, 0.24, 0.9), white, l],
+              [chain(M.T(0, 0.14, 0), M.S(0.5, 0.1, 0.6)), dark],
+              // a shirt collar and a tie, for the human touch
+              [chain(M.T(0, -0.16, 0.42), M.S(0.36, 0.1, 0.06)), [0.8, 0.8, 0.8], [0.1, 0.1, 0.1]],
+              [
+                chain(
+                  M.T(0, -0.42 + Math.sin(time * 9) * 0.01, 0.46),
+                  M.RX(0.15 + Math.sin(time * 5) * 0.12),
+                  M.S(0.11, 0.5, 0.02),
+                ),
+                [0.6, 0.03, 0.05],
+                [0.12, 0, 0.01],
+              ],
+              ...[
+                [-1, -1],
+                [1, -1],
+                [-1, 1],
+                [1, 1],
+              ].flatMap(([a, b]) => [
+                [
+                  chain(
+                    M.T(a * 0.46, 0.05, b * 0.46),
+                    M.RY((a * b * Math.PI) / 4),
+                    M.S(0.07, 0.06, 0.8),
+                  ),
+                  dark,
+                ],
+                [
+                  chain(
+                    M.T(a * 0.76, 0.16, b * 0.76),
+                    M.RY(drone.spin * a * b),
+                    M.S(0.94, 0.02, 0.07),
+                  ),
+                  [0.2, 0.2, 0.22],
+                ],
+                [
+                  chain(
+                    M.T(a * 0.76, 0.16, b * 0.76),
+                    M.RY(drone.spin * a * b + 1.57),
+                    M.S(0.94, 0.02, 0.07),
+                  ),
+                  [0.2, 0.2, 0.22],
+                ],
+              ]),
+            ]);
+            drawBalls(pr, m, [
+              [0, 0, 0.44, 0.24, 0.24, 0.16, [0.02, 0.02, 0.02]],
+              [0, 0, 0.51, 0.12, 0.12, 0.08, [0.9, 0.1, 0.1], [2.4, 0.15, 0.1]],
+            ]);
+            // the news, projected at your feet
+            if (drone.t > 1.5 && drone.t < 19 && !f) {
+              const x = (p[0] + pl.p[0]) / 2,
+                z = (p[2] + pl.p[2]) / 2;
+              gl.bindTexture(gl.TEXTURE_2D, droneTex);
+              gl.uniform1f(pr.u("uDecal"), 2);
+              gl.uniform4f(pr.u("uAtlas"), 1, 0, -1, 1);
+              gl.uniform3f(pr.u("uE"), 0, 0, 0);
+              gl.uniformMatrix4fv(
+                pr.u("uM"),
+                false,
+                chain(
+                  M.T(x, pl.ground ? pl.p[1] + 0.04 : 0.04, z),
+                  M.RY(yaw + Math.PI),
+                  M.RX(-Math.PI / 2),
+                  M.S(4.4, 2.2, 0.02),
+                ),
+              );
+              gl.drawArrays(gl.TRIANGLES, 0, 36);
+              gl.uniform1f(pr.u("uDecal"), 0);
+            }
+          }
+          function droneLights(put) {
+            if (drone.t < 0 || drone.fall > 0) return;
+            const p = drone.p;
+            put(p[0], p[1], p[2], 0.9, 0.06, 0.04, 0.9);
+            for (const [a, b] of [
+              [-0.76, -0.76],
+              [0.76, 0.76],
+            ])
+              put(p[0] + a, p[1] + 0.2, p[2] + b, 0.1, time % 1 < 0.5 ? 1 : 0.1, 0.2, 0.2);
+          }
+
+          // The bench: one leans on it, for ten seconds; the eleventh has spikes.
+          const BENCHES = [
+            [SE + 5.4, SZ - 9, -1, 0],
+            [1292.1, 2232, -1, 0],
+            [1314.6, 1526, -1, 0],
+            [1392, 979.7, 0, 1],
+            [936, 1664.4, 0, -1],
+            [1245, 141, 0, -1],
+            [1690, 1009.3, 0, -1],
+            [198.4, 1694, 1, 0],
+            [747, 1648.2, 0, -1],
+          ].map(([x, z, nx, nz]) => ({ x, z, nx, nz, a: Math.atan2(nx, nz), out: 0 }));
+          const lean = { b: null, t: 0, more: 0 };
+          const BENCH_LINES = [
+            "Dix secondes de repos offertes. Votre fatigue est cotée en Bourse.",
+            "Les pauvres s'asseyaient. Nous avons corrigé ce bug.",
+            "Votre bassin est désormais notre partenaire.",
+            "Un sans-abri a dormi ici, une fois. Il est dans la rubrique « témoignages ».",
+          ];
+          function leanOn(b) {
+            lean.b = b;
+            lean.t = 0;
+            lean.more = 0;
+            lean.say = 0.4;
+            pl.p = [b.x + b.nx * 0.62, 0, b.z + b.nz * 0.62];
+            pl.v = [0, 0, 0];
+            pl.face = b.a;
+          }
+          function benchStep(dt) {
+            for (const b of BENCHES) b.out = Math.max(0, b.out - dt * 0.35);
+            const b = lean.b;
+            if (!b) return;
+            lean.t += dt;
+            if (
+              Math.hypot(pl.p[0] - b.x - b.nx * 0.62, pl.p[2] - b.z - b.nz * 0.62) > 1 ||
+              pl.p[1] > 0.6
+            ) {
+              lean.b = null;
+              judge(-3, "départ sans remercier le banc");
+              return;
+            }
+            tell(lean, [b.x, 2.35, b.z], BENCH_LINES, dt, 3);
+            if (lean.t > 10 + lean.more) {
+              b.out = 1.6;
+              pl.v = [b.nx * 9, 8.5, b.nz * 9];
+              pl.ground = false;
+              lean.b = null;
+              rumble(600, 1, 0.5);
+              if (lean.more) judge(-30, "offre Premium expirée. Les pointes l'étaient aussi");
+              else
+                judge(
+                  -20,
+                  "stationnement humain prolongé. Passez Premium pour garder vos vertèbres",
+                );
+            }
+          }
+          const benchTex = facadeTex(512, 256, (g) => {
+            g.fillStyle = "#06121a";
+            g.fillRect(0, 0, 512, 256);
+            g.fillStyle = "#5fe3ff";
+            g.textAlign = "center";
+            g.font = "900 76px 'Big Shoulders Display', Impact, sans-serif";
+            g.fillText("BANC PREMIUM", 256, 92, 480);
+            g.font = "600 38px Barlow, system-ui, sans-serif";
+            g.fillText("10 s offertes, puis pointes", 256, 156, 480);
+            g.fillText("vertèbres non remboursées", 256, 208, 480);
+          });
+          function drawBenches(pr) {
+            for (const b of BENCHES) {
+              if (Math.hypot(camPos[0] - b.x, camPos[2] - b.z) > 110) continue;
+              const m = chain(M.T(b.x, 0, b.z), M.RY(b.a)),
+                steel = [0.3, 0.31, 0.34],
+                wood = [0.3, 0.16, 0.07],
+                l = [0.02, 0.015, 0.01],
+                up = Math.min(1, b.out * 3);
+              drawFigure(pr, m, [
+                ...[-1.2, 1.2].flatMap((x) => [
+                  [chain(M.T(x, 0.55, -0.1), M.S(0.09, 1.1, 0.09)), steel],
+                  [chain(M.T(x, 0.03, 0), M.S(0.3, 0.06, 0.6)), steel],
+                ]),
+                ...[0, 1, 2].map((i) => [
+                  chain(M.T(0, 0.74 + i * 0.13, 0.06 - i * 0.1), M.RX(-0.7), M.S(2.7, 0.04, 0.13)),
+                  wood,
+                  l,
+                ]),
+                ...Array.from({ length: 13 }, (_, i) => [
+                  chain(
+                    M.T(-1.2 + i * 0.2, 0.86, 0),
+                    M.RX(0.8),
+                    M.T(0, up * 0.2 - 0.06, 0),
+                    M.S(0.03, 0.34 * up + 0.01, 0.03),
+                  ),
+                  [0.7, 0.72, 0.75],
+                  [0.08 * up, 0.08 * up, 0.09 * up],
+                ]),
+                [chain(M.T(1.62, 0.7, 0), M.S(0.12, 1.4, 0.12)), steel],
+                [chain(M.T(1.62, 1.62, 0), M.S(0.98, 0.56, 0.1)), [0.05, 0.05, 0.06]],
+              ]);
+              gl.uniform1f(pr.u("uDecal"), 2);
+              gl.uniform3f(pr.u("uE"), 0, 0, 0);
+              const left =
+                lean.b === b ? Math.max(1, Math.min(10, Math.ceil(10 + lean.more - lean.t))) : 0;
+              if (left) {
+                gl.bindTexture(gl.TEXTURE_2D, countTex);
+                gl.uniform4f(
+                  pr.u("uAtlas"),
+                  ((left % 4) + 1) / 4,
+                  Math.floor(left / 4) / 3,
+                  -1 / 4,
+                  1 / 3,
+                );
+              } else {
+                gl.bindTexture(gl.TEXTURE_2D, benchTex);
+                gl.uniform4f(pr.u("uAtlas"), 1, 0, -1, 1);
+              }
+              gl.uniformMatrix4fv(
+                pr.u("uM"),
+                false,
+                chain(m, M.T(1.62, 1.62, 0.06), M.S(left ? 0.5 : 0.92, 0.5, 0.02)),
+              );
+              gl.drawArrays(gl.TRIANGLES, 0, 36);
+              gl.uniform1f(pr.u("uDecal"), 0);
+            }
+          }
+          const PHOTO = [
+            "Photo floue. 5 $ débités, plus 2 $ pour le flou",
+            "Belle photo. Elle appartient désormais à 1 412 partenaires",
+            "Vous avez cligné. L'algorithme vous a déclaré décédé",
+            "Souvenir impérissable. Conservé 13 mois, revendu 14 fois",
+          ];
+          // What the street offers: the benches, the box, a photo with a costume.
+          function streetDeeds(offer) {
+            for (const b of BENCHES) {
+              if (lean.b === b)
+                offer(
+                  b.x,
+                  b.z,
+                  3,
+                  lean.more ? "Premium activé" : "Passer Premium (−80 de note)",
+                  () => {
+                    if (lean.more) return;
+                    lean.more = 15;
+                    judge(-80, "abonnement Premium souscrit avec le dos");
+                  },
+                );
+              else offer(b.x + b.nx, b.z + b.nz, 2, "S'appuyer sur le banc", () => leanOn(b));
+            }
+            const x = drone.box;
+            if (x && x.p[1] === 0)
+              offer(x.p[0], x.p[2], 2.6, "Ouvrir le carton", () => {
+                say([x.p[0], 1.9, x.p[2]], BOX_LINES[x.k % BOX_LINES.length], 5);
+                x.k++;
+                x.t = Math.min(x.t, 50);
+              });
+            for (const c of COSTUMES)
+              offer(c.p[0], c.p[2], 2.7, "Prendre une photo (5 $)", () => {
+                const f = sim.fw.flash;
+                f[0] += 5;
+                f[1] += 5;
+                f[2] += 5;
+                toast(PHOTO[Math.floor(Math.random() * PHOTO.length)]);
+              });
+          }
+          function knock(i, door) {
+            if (citizen.gone > 0) toast("Les morts entrent par la réserve");
+            else if (citizen.v < 300) toast(`Note ${citizen.v} : entrée par le local à poubelles`);
+            enter(i, door);
+          }
+          function satireStep(dt) {
+            citizenStep(dt);
+            droneStep(dt);
+            benchStep(dt);
+          }
+
+          // ---------- inside the nine buildings (idea I070): one room each, made when the player first enters ----------
+          // A room is far from the city, its own floor, walls and things to search; its corner of the world is empty.
+          const MAT = {
+            marble: 0,
+            stone: 1,
+            wood: 2,
+            brass: 3,
+            carpet: 4,
+            plaster: 5,
+            window: 6,
+            books: 7,
+            rack: 8,
+            lamp: 9,
+            stars: 10,
+            black: 11,
+            steel: 12,
+            felt: 13,
+            screen: 14,
+            picture: 15,
+            red: 16,
+            concrete: 17,
+            clouds: 18,
+            rubber: 19,
+            card: 20,
+          };
+          const EGGS_KEY = "manhattan-eggs";
+          let eggsFound = new Set();
+          try {
+            eggsFound = new Set(JSON.parse(localStorage.getItem(EGGS_KEY) || "[]"));
+          } catch (_) {
+            eggsFound = new Set();
+          }
+          function roomBuilder(id) {
+            const ox = -9000 - id * 400,
+              oz = -9000,
+              g = [],
+              tiers = [];
+            const v = (x, y, z, n, u, w, m, s) =>
+              g.push(ox + x, y, oz + z, n[0], n[1], n[2], u, w, s, m, 0);
+            const quad = (a, b, c, d, n, uw, vh, m, s = 0, u0 = 0, v0 = 0) => {
+              v(...a, n, u0, v0, m, s);
+              v(...b, n, u0 + uw, v0, m, s);
+              v(...c, n, u0 + uw, v0 + vh, m, s);
+              v(...a, n, u0, v0, m, s);
+              v(...c, n, u0 + uw, v0 + vh, m, s);
+              v(...d, n, u0, v0 + vh, m, s);
+            };
+            const B = {
+              id,
+              ox,
+              oz,
+              g,
+              tiers,
+              eggs: [],
+              lights: [],
+              glows: [],
+              npcs: [],
+              dyn: [],
+              pics: [],
+              quad,
+              solid(x0, x1, y0, y1, z0, z1) {
+                tiers.push({ x0: ox + x0, x1: ox + x1, z0: oz + z0, z1: oz + z1, y0, y1 });
+              },
+              box(x0, x1, y0, y1, z0, z1, m, solid = true, s = 0) {
+                const w = x1 - x0,
+                  h = y1 - y0,
+                  d = z1 - z0;
+                quad(
+                  [x1, y0, z0],
+                  [x0, y0, z0],
+                  [x0, y1, z0],
+                  [x1, y1, z0],
+                  [0, 0, -1],
+                  w,
+                  h,
+                  m,
+                  s,
+                  0,
+                  y0,
+                );
+                quad(
+                  [x0, y0, z1],
+                  [x1, y0, z1],
+                  [x1, y1, z1],
+                  [x0, y1, z1],
+                  [0, 0, 1],
+                  w,
+                  h,
+                  m,
+                  s,
+                  0,
+                  y0,
+                );
+                quad(
+                  [x0, y0, z0],
+                  [x0, y0, z1],
+                  [x0, y1, z1],
+                  [x0, y1, z0],
+                  [-1, 0, 0],
+                  d,
+                  h,
+                  m,
+                  s,
+                  0,
+                  y0,
+                );
+                quad(
+                  [x1, y0, z1],
+                  [x1, y0, z0],
+                  [x1, y1, z0],
+                  [x1, y1, z1],
+                  [1, 0, 0],
+                  d,
+                  h,
+                  m,
+                  s,
+                  0,
+                  y0,
+                );
+                quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], [0, 1, 0], w, d, m, s);
+                if (y0 > 0.02)
+                  quad(
+                    [x0, y0, z1],
+                    [x1, y0, z1],
+                    [x1, y0, z0],
+                    [x0, y0, z0],
+                    [0, -1, 0],
+                    w,
+                    d,
+                    m,
+                    s,
+                  );
+                if (solid) B.solid(x0, x1, y0, y1, z0, z1);
+              },
+              // centred: x, y of the base, z, width, height, depth
+              at(x, y, z, w, h, d, m, solid = true, s = 0) {
+                B.box(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2, m, solid, s);
+              },
+              cyl(x, z, r, y0, y1, m, n = 14, r1 = r, solid = true) {
+                for (let i = 0; i < n; i++) {
+                  const a = (i / n) * Math.PI * 2,
+                    b = ((i + 1) / n) * Math.PI * 2,
+                    q = (a + b) / 2,
+                    L = (2 * Math.PI * r) / n;
+                  const p = (t, k, y) => [x + Math.cos(t) * k, y, z + Math.sin(t) * k];
+                  quad(
+                    p(a, r, y0),
+                    p(b, r, y0),
+                    p(b, r1, y1),
+                    p(a, r1, y1),
+                    [Math.cos(q), 0, Math.sin(q)],
+                    L,
+                    y1 - y0,
+                    m,
+                    0,
+                    i * L,
+                    y0,
+                  );
+                  v(x, y1, z, [0, 1, 0], 0, 0, m, 0);
+                  v(...p(a, r1, y1), [0, 1, 0], r1, 0, m, 0);
+                  v(...p(b, r1, y1), [0, 1, 0], r1, r1, m, 0);
+                }
+                if (solid) B.solid(x - r * 0.8, x + r * 0.8, y0, y1, z - r * 0.8, z + r * 0.8);
+              },
+              ball(x, y, z, a, b, c, m) {
+                const N = 14,
+                  R = 9,
+                  P3 = (i, j) => {
+                    const t = (i / N) * Math.PI * 2,
+                      q = (j / R) * Math.PI;
+                    return [Math.sin(q) * Math.cos(t), Math.cos(q), Math.sin(q) * Math.sin(t)];
+                  };
+                for (let i = 0; i < N; i++)
+                  for (let j = 0; j < R; j++)
+                    for (const [p, q] of [
+                      [0, 0],
+                      [1, 0],
+                      [1, 1],
+                      [0, 0],
+                      [1, 1],
+                      [0, 1],
+                    ]) {
+                      const n = P3(i + p, j + q);
+                      v(
+                        x + (n[0] * a) / 2,
+                        y + (n[1] * b) / 2,
+                        z + (n[2] * c) / 2,
+                        n,
+                        (i + p) * 0.3,
+                        (j + q) * 0.3,
+                        m,
+                        0,
+                      );
+                    }
+              },
+              // a picture or a screen, one cell of the room's own atlas; it faces -z, +z, -x or +x
+              pic(x, y, z, w, h, face, draw, lit = true) {
+                const i = B.pics.length;
+                B.pics.push(draw);
+                const m = lit ? MAT.screen : MAT.picture,
+                  a = w / 2,
+                  u = (i % 4) / 4,
+                  t = Math.floor(i / 4) / 4,
+                  k = 1 / 4,
+                  Y = [y, y + h];
+                const q = {
+                  "-z": [
+                    [x + a, z],
+                    [x - a, z],
+                    [0, 0, -1],
+                  ],
+                  "+z": [
+                    [x - a, z],
+                    [x + a, z],
+                    [0, 0, 1],
+                  ],
+                  "-x": [
+                    [x, z - a],
+                    [x, z + a],
+                    [-1, 0, 0],
+                  ],
+                  "+x": [
+                    [x, z + a],
+                    [x, z - a],
+                    [1, 0, 0],
+                  ],
+                }[face];
+                quad(
+                  [q[0][0], Y[0], q[0][1]],
+                  [q[1][0], Y[0], q[1][1]],
+                  [q[1][0], Y[1], q[1][1]],
+                  [q[0][0], Y[1], q[0][1]],
+                  q[2],
+                  k,
+                  -k,
+                  m,
+                  0,
+                  u,
+                  t + k,
+                );
+              },
+              light(x, y, z, k, c = [1, 0.82, 0.6]) {
+                B.lights.push([ox + x, y, oz + z, k, ...c]);
+              },
+              glow(x, y, z, r, c = [1, 0.7, 0.4]) {
+                B.glows.push([ox + x, y, oz + z, r, ...c]);
+              },
+              egg(x, y, z, r, label, lines, fx = null) {
+                B.eggs.push({
+                  key: `${id}:${B.eggs.length}`,
+                  x: ox + x,
+                  y,
+                  z: oz + z,
+                  r,
+                  label,
+                  lines,
+                  k: 0,
+                  fx,
+                  t: -99,
+                });
+                return B.eggs[B.eggs.length - 1];
+              },
+              // the shell: floor, walls, ceiling; the way out is in the middle of the wall at z = 0
+              shell(w, d, h, floor, wall, ceil) {
+                const a = w / 2;
+                B.w = w;
+                B.d = d;
+                B.h = h;
+                quad([-a, 0, 0], [a, 0, 0], [a, 0, d], [-a, 0, d], [0, 1, 0], w, d, floor);
+                quad([-a, h, d], [a, h, d], [a, h, 0], [-a, h, 0], [0, -1, 0], w, d, ceil);
+                quad([a, 0, d], [-a, 0, d], [-a, h, d], [a, h, d], [0, 0, -1], w, h, wall);
+                quad([-a, 0, 0], [a, 0, 0], [a, h, 0], [-a, h, 0], [0, 0, 1], w, h, wall);
+                quad([-a, 0, d], [-a, 0, 0], [-a, h, 0], [-a, h, d], [1, 0, 0], d, h, wall);
+                quad([a, 0, 0], [a, 0, d], [a, h, d], [a, h, 0], [-1, 0, 0], d, h, wall);
+                B.solid(-a - 3, -a, -1, h + 3, -3, d + 3);
+                B.solid(a, a + 3, -1, h + 3, -3, d + 3);
+                B.solid(-a, a, -1, h + 3, -3, 0);
+                B.solid(-a, a, -1, h + 3, d, d + 3);
+                B.solid(-a, a, h, h + 3, 0, d);
+                // the doors one came by
+                B.box(-2.3, -1.9, 0, 3.6, 0, 0.35, MAT.brass, false);
+                B.box(1.9, 2.3, 0, 3.6, 0, 0.35, MAT.brass, false);
+                B.box(-2.3, 2.3, 3.6, 4, 0, 0.45, MAT.brass, false);
+                B.box(-1.9, 1.9, 0, 3.6, 0, 0.08, MAT.window, false);
+                B.box(-0.06, 0.06, 0, 3.6, 0, 0.16, MAT.brass, false);
+                B.box(-1.6, 1.6, 0, 0.02, 0.4, 3, MAT.carpet, false);
+              },
+              table(x, z, w, d, m = MAT.wood, h = 0.95) {
+                B.at(x, h - 0.09, z, w, 0.09, d, m);
+                for (const i of [-1, 1])
+                  for (const j of [-1, 1])
+                    B.at(
+                      x + i * (w / 2 - 0.12),
+                      0,
+                      z + j * (d / 2 - 0.12),
+                      0.11,
+                      h - 0.09,
+                      0.11,
+                      m,
+                      false,
+                    );
+                B.solid(x - w / 2, x + w / 2, 0, h, z - d / 2, z + d / 2);
+              },
+              chair(x, z, back = 1, m = MAT.wood) {
+                B.at(x, 0.44, z, 0.5, 0.07, 0.5, m, false);
+                B.at(x, 0.5, z + back * 0.23, 0.5, 0.62, 0.06, m, false);
+                for (const i of [-1, 1])
+                  for (const j of [-1, 1])
+                    B.at(x + i * 0.2, 0, z + j * 0.2, 0.06, 0.44, 0.06, m, false);
+              },
+              deskLamp(x, y, z, c = MAT.felt) {
+                B.cyl(x, z, 0.11, y, y + 0.05, MAT.brass, 8, 0.11, false);
+                B.at(x, y, z, 0.035, 0.44, 0.035, MAT.brass, false);
+                B.cyl(x, z, 0.2, y + 0.36, y + 0.5, c, 10, 0.1, false);
+                B.at(x, y + 0.34, z, 0.2, 0.03, 0.2, MAT.lamp, false);
+                B.glow(x, y + 0.34, z, 0.5);
+              },
+              carton(x, y, z, s = 0.6) {
+                B.at(x, y, z, s, s * 0.7, s * 0.75, MAT.card, y < 0.1);
+                B.ball(x + s * 0.12, y + s * 0.95, z, s * 0.5, s * 0.7, s * 0.5, MAT.felt);
+              },
+              lift(x, z, face, i) {
+                const s = face === "-z" ? -1 : 1;
+                B.at(x, 0, z + s * 0.1, 2.5, 3.1, 0.2, MAT.brass, false);
+                B.at(
+                  x - 0.52,
+                  0.05,
+                  z + s * 0.18,
+                  1,
+                  2.8,
+                  0.12,
+                  i % 2 ? MAT.wood : MAT.steel,
+                  false,
+                  i,
+                );
+                B.at(
+                  x + 0.52,
+                  0.05,
+                  z + s * 0.18,
+                  1,
+                  2.8,
+                  0.12,
+                  i % 2 ? MAT.wood : MAT.steel,
+                  false,
+                  i + 1,
+                );
+                B.at(x, 3.2, z + s * 0.12, 1, 0.3, 0.12, MAT.lamp, false);
+              },
+            };
+            return B;
+          }
+
+          // A sign, a painting, a screen: a title, lines beneath, on a ground; the atlas cell is 512 by 512.
+          const sign =
+            (title, lines = [], ink = "#ffe9c4", ground = "#2a1408", size = 74) =>
+            (c) => {
+              c.fillStyle = ground;
+              c.fillRect(0, 0, 512, 512);
+              c.strokeStyle = ink;
+              c.lineWidth = 8;
+              c.strokeRect(16, 16, 480, 480);
+              c.fillStyle = ink;
+              c.textAlign = "center";
+              const T = title.split("|");
+              c.font = `900 ${size}px "Big Shoulders Display", Georgia, serif`;
+              const H = T.length * size * 0.98,
+                gap = lines.length ? 26 : 0,
+                L = lines.length * 40,
+                y0 = 256 - (H + gap + L) / 2;
+              T.forEach((t, i) => c.fillText(t, 256, y0 + size * 0.82 + i * size * 0.98, 440));
+              c.font = "600 32px Barlow, system-ui, sans-serif";
+              lines.forEach((t, i) => c.fillText(t, 256, y0 + H + gap + 28 + i * 40, 448));
+            };
+          const board =
+            (head, rows, ink = "#ffb347", ground = "#07080c") =>
+            (c) => {
+              c.fillStyle = ground;
+              c.fillRect(0, 0, 512, 512);
+              c.fillStyle = ink;
+              c.textAlign = "center";
+              c.font = "900 46px Barlow, system-ui, sans-serif";
+              c.fillText(head, 256, 58, 480);
+              c.fillRect(20, 76, 472, 3);
+              c.font = "600 30px ui-monospace, Consolas, monospace";
+              rows.forEach(([a, b, k], i) => {
+                const y = 122 + i * 46;
+                c.fillStyle = "#e8e2d2";
+                c.textAlign = "left";
+                c.fillText(a, 22, y, 288);
+                c.fillStyle = k ?? ink;
+                c.textAlign = "right";
+                c.fillText(b, 490, y, 176);
+              });
+            };
+          // A portrait of someone nobody misses.
+          const portrait =
+            (name, motto, coat, face = "#d9a07a") =>
+            (c) => {
+              const l = c.createLinearGradient(0, 0, 0, 512);
+              l.addColorStop(0, "#3b2a1c");
+              l.addColorStop(1, "#120b07");
+              c.fillStyle = l;
+              c.fillRect(0, 0, 512, 512);
+              c.fillStyle = coat;
+              c.beginPath();
+              c.ellipse(256, 420, 168, 150, 0, Math.PI, 0);
+              c.fill();
+              c.fillRect(88, 418, 336, 40);
+              c.fillStyle = face;
+              c.beginPath();
+              c.ellipse(256, 200, 82, 104, 0, 0, 7);
+              c.fill();
+              c.fillStyle = "#1a1210";
+              c.beginPath();
+              c.ellipse(256, 128, 88, 48, 0, Math.PI, 0);
+              c.fill();
+              for (const x of [224, 288]) {
+                c.fillStyle = "#fff";
+                c.beginPath();
+                c.ellipse(x, 194, 17, 11, 0, 0, 7);
+                c.fill();
+                c.fillStyle = "#111";
+                c.beginPath();
+                c.arc(x + 5, 196, 6, 0, 7);
+                c.fill();
+              }
+              c.strokeStyle = "#5a2a20";
+              c.lineWidth = 6;
+              c.beginPath();
+              c.arc(256, 292, 30, 3.6, 5.8);
+              c.stroke();
+              c.fillStyle = "#f4efe4";
+              c.fillRect(238, 300, 36, 26);
+              c.fillStyle = "#8e1515";
+              c.fillRect(248, 318, 16, 96);
+              c.fillStyle = "#0b0705";
+              c.fillRect(0, 446, 512, 66);
+              c.fillStyle = "#ffd87a";
+              c.textAlign = "center";
+              c.font = "800 30px Georgia, serif";
+              c.fillText(name, 256, 474, 490);
+              c.font = "500 24px Georgia, serif";
+              c.fillText(motto, 256, 502, 490);
+            };
+
+          // Things that move in a room: drawn each frame by the actor's shader, at x, y, z of the room.
+          const bone = [0.72, 0.68, 0.56],
+            boneLit = [0.1, 0.09, 0.07];
+          function skeleton(pr, base, hat = null, nod = 0) {
+            const h = chain(M.T(0, 1.32, 0.05), M.RX(0.25 + nod), M.T(0, 0.12, 0));
+            const q = (l, m) => l.map((v) => [...v, bone, boneLit, m]);
+            drawBalls(pr, base, [
+              ...q(
+                [
+                  [0, 0.08, 0, 0.34, 0.36, 0.38],
+                  [0, -0.07, 0.07, 0.24, 0.14, 0.26],
+                ],
+                h,
+              ),
+              [-0.075, 0.08, 0.17, 0.1, 0.11, 0.06, [0.01, 0.01, 0.01], [0, 0, 0], h],
+              [0.075, 0.08, 0.17, 0.1, 0.11, 0.06, [0.01, 0.01, 0.01], [0, 0, 0], h],
+              ...(hat
+                ? [[0, 0.26, -0.02, 0.44, 0.22, 0.44, hat, hat.map((v) => v * 0.15), h]]
+                : []),
+            ]);
+            const b = (m) => [m, bone, boneLit];
+            drawFigure(pr, base, [
+              b(chain(M.T(0, 0.98, 0), M.S(0.06, 0.72, 0.06))),
+              ...[1.24, 1.13, 1.02, 0.91].map((y, i) =>
+                b(chain(M.T(0, y, 0.04), M.S(0.4 - i * 0.03, 0.045, 0.22))),
+              ),
+              b(chain(M.T(0, 0.62, 0), M.S(0.34, 0.1, 0.2))),
+              ...[-1, 1].flatMap((s) => [
+                b(chain(M.T(s * 0.24, 1.05, 0.02), M.RZ(s * 0.12), M.S(0.055, 0.42, 0.055))),
+                b(chain(M.T(s * 0.25, 0.88, 0.2), M.RX(1.4), M.S(0.05, 0.4, 0.05))),
+                b(chain(M.T(s * 0.12, 0.58, 0.24), M.RX(1.57), M.S(0.07, 0.46, 0.07))),
+                b(chain(M.T(s * 0.12, 0.3, 0.46), M.S(0.06, 0.56, 0.06))),
+                b(chain(M.T(s * 0.12, 0.03, 0.54), M.S(0.08, 0.05, 0.24))),
+              ]),
+            ]);
+          }
+          const place = (B, x, y, z, a = 0) => chain(M.T(B.ox + x, y, B.oz + z), M.RY(a));
+
+          // ---------- the nine rooms ----------
+          const ROOMS = [
+            // 1. Times Square: the room that lowers the ball
+            {
+              name: "Salle de la boule",
+              doors: [[1843, 1692.75, 0, 1]],
+              make(B) {
+                B.shell(20, 26, 8, MAT.concrete, MAT.concrete, MAT.concrete);
+                for (let i = 0; i < 6; i++) {
+                  B.at(-9.3, 0, 5 + i * 2.6, 1.3, 3.4, 2.2, MAT.rack, true, i);
+                  if (i < 4) B.at(9.3, 0, 9 + i * 2.6, 1.3, 3.4, 2.2, MAT.rack, true, i + 9);
+                }
+                for (const x of [-6, 0, 6]) B.at(x, 7.3, 13, 0.4, 0.5, 26, MAT.steel, false);
+                for (const z of [5, 12, 19]) {
+                  B.at(0, 7, z, 6, 0.16, 0.5, MAT.lamp, false);
+                  B.light(0, 6.4, z, 26, [0.8, 0.9, 1]);
+                }
+                B.pic(0, 2.4, 25.9, 8.6, 4.9, "-z", (c) => {
+                  board("NOUVELLE ANNÉE v2027", [
+                    ["paix dans le monde", "REPORTÉ", "#ff5a4a"],
+                    ["semaine de 4 jours", "4 × 12 h", "#ff5a4a"],
+                    ["loyers", "+9 %", "#7dffa8"],
+                    ["intelligence", "ARTIFICIELLE"],
+                    ["résolutions tenues", "0"],
+                    ["année précédente", "NON RECYCLABLE"],
+                    ["prochaine mise à jour", "PIRE", "#ff5a4a"],
+                  ])(c);
+                });
+                // the console and its lever
+                B.at(0, 0, 21.5, 7, 1, 1.3, MAT.steel);
+                B.at(0, 1, 21.8, 6.6, 0.5, 0.5, MAT.rack, false, 3);
+                B.light(0, 3.4, 22, 12, [1, 0.4, 0.7]);
+                B.table(-4.6, 9, 2.6, 1.2);
+                B.table(4.6, 8, 2.8, 1.2);
+                B.chair(4.6, 7, -1);
+                B.at(4.3, 0.95, 8, 0.7, 0.5, 0.06, MAT.rubber, false);
+                B.pic(
+                  4.3,
+                  0.99,
+                  7.96,
+                  0.62,
+                  0.42,
+                  "-z",
+                  sign("ERREUR|2020", ["encore ?"], "#7dffa8", "#04140a"),
+                );
+                for (let i = 0; i < 9; i++)
+                  B.at(
+                    6.6 + (i % 3) * 0.9,
+                    Math.floor(i / 3) * 0.62,
+                    4.6,
+                    0.8,
+                    0.58,
+                    1.1,
+                    MAT.card,
+                    i < 3,
+                  );
+                B.pic(
+                  -4.4,
+                  2.5,
+                  0.1,
+                  2.6,
+                  2.6,
+                  "+z",
+                  sign(
+                    "RÉSOLUTIONS|2026",
+                    ["1. dormir", "2. vivre", "3. lire les CGU", "barré par la direction"],
+                    "#1a1210",
+                    "#e9dcb8",
+                    60,
+                  ),
+                  false,
+                );
+                B.pic(
+                  5,
+                  2.2,
+                  0.1,
+                  2.4,
+                  2.4,
+                  "+z",
+                  sign("0 JOUR", ["depuis la dernière", "fin du monde"], "#ffffff", "#8e1515", 110),
+                  false,
+                );
+                B.egg(
+                  0,
+                  1.4,
+                  20.6,
+                  2,
+                  "Tirer le grand levier",
+                  [
+                    "CLAC. L'année avance d'un an. Vous avez pris dix ans.",
+                    "CLAC. Le stagiaire qui tirait ce levier a fêté ses quarante ans ici. Seul.",
+                    "CLAC. Quelque part, un homme politique est réélu.",
+                  ],
+                  "lever",
+                );
+                B.egg(
+                  -4.6,
+                  1.2,
+                  9,
+                  1.8,
+                  "Regarder dans la roue",
+                  [
+                    "Le hamster fournit l'énergie de la boule. Il a demandé une prime. Il a eu une deuxième roue.",
+                    "Son contrat : « course à durée indéterminée ».",
+                    "Il ne court pas vers le fromage. Il fuit le service client.",
+                  ],
+                  "wheel",
+                );
+                B.egg(4.6, 1.3, 8, 1.8, "Lire l'écran du technicien", [
+                  "« 2020 : erreur non reproduite. » Fermé. Rouvert. Fermé. Rouvert.",
+                  "Son dernier commit : « ça devrait aller ». Il date du 31 décembre 2019.",
+                ]);
+                B.egg(7.4, 1.2, 4.8, 2, "Ouvrir les archives des vœux", [
+                  "8 milliards de vœux de bonheur. Classés sans suite. Triés par taille de tumeur.",
+                  "« Que cette année soit meilleure » : 2 026 exemplaires, même écriture.",
+                ]);
+                B.egg(
+                  -8,
+                  1.6,
+                  12,
+                  2.2,
+                  "Écouter les serveurs",
+                  [
+                    "Ils calculent le bonheur restant. Le résultat tient sur un octet. Signé.",
+                    "Température : 61 °C. La salle de repos : 14 °C. Les priorités sont claires.",
+                  ],
+                  "alarm",
+                );
+                B.egg(-4.4, 2.6, 1, 2, "Lire la liste des résolutions", [
+                  "« 3. lire les CGU » : le seul qui a essayé est toujours en réanimation.",
+                ]);
+                B.egg(
+                  5,
+                  2,
+                  1,
+                  2,
+                  "Remettre le compteur à zéro",
+                  [
+                    "Il y était déjà. Il y est depuis qu'on l'a branché.",
+                    "Record : 11 jours. En 1904. On avait oublié de regarder.",
+                  ],
+                  "alarm",
+                );
+                B.egg(
+                  6.2,
+                  1.2,
+                  15.5,
+                  1.9,
+                  "Appuyer sur NE PAS APPUYER",
+                  [
+                    "Merci. Vous venez de reconduire votre abonnement à la salle de sport.",
+                    "Encore ? Cette fois, c'était votre retraite.",
+                    "Le bouton n'est relié à rien. Comme le comité d'éthique.",
+                  ],
+                  "alarm",
+                );
+                B.at(6.2, 0, 15.5, 0.6, 1, 0.6, MAT.steel);
+                B.cyl(6.2, 15.5, 0.2, 1, 1.14, MAT.carpet, 12, 0.17, false);
+                B.dyn.push((pr, room) => {
+                  const e = room.eggs,
+                    pull = Math.max(0, 1 - (time - e[0].t) / 1.2),
+                    turn = time * (time - e[1].t < 4 ? 14 : 5);
+                  drawFigure(pr, place(B, 0, 1.1, 21.1), [
+                    [
+                      chain(M.RX(-0.5 + pull * 1.3), M.T(0, 0.8, 0), M.S(0.12, 1.6, 0.12)),
+                      [0.5, 0.36, 0.1],
+                      [0.06, 0.04, 0],
+                    ],
+                  ]);
+                  drawBalls(pr, place(B, 0, 1.1, 21.1), [
+                    [
+                      0,
+                      1.65,
+                      0,
+                      0.36,
+                      0.36,
+                      0.36,
+                      [0.7, 0.05, 0.06],
+                      [0.25, 0.01, 0.02],
+                      M.RX(-0.5 + pull * 1.3),
+                    ],
+                  ]);
+                  // the wheel, and who runs in it
+                  const w = place(B, -4.6, 1.6, 9);
+                  drawFigure(
+                    pr,
+                    w,
+                    Array.from({ length: 16 }, (_, i) => [
+                      chain(
+                        M.RZ(turn * 0.4 + (i / 16) * 6.2832),
+                        M.T(0, 0.6, 0),
+                        M.S(0.25, 0.03, 0.42),
+                      ),
+                      [0.6, 0.6, 0.62],
+                      [0.05, 0.05, 0.05],
+                    ]),
+                  );
+                  const hop = Math.abs(Math.sin(turn)) * 0.05;
+                  drawBalls(pr, w, [
+                    [0, -0.36 + hop, 0, 0.46, 0.32, 0.3, [0.62, 0.36, 0.14], [0.08, 0.05, 0.02]],
+                    [-0.22, -0.28 + hop, 0, 0.24, 0.24, 0.24, [0.7, 0.45, 0.2], [0.08, 0.05, 0.02]],
+                    [-0.32, -0.25 + hop, 0.08, 0.05, 0.06, 0.05, [0.01, 0.01, 0.01]],
+                    [-0.32, -0.25 + hop, -0.08, 0.05, 0.06, 0.05, [0.01, 0.01, 0.01]],
+                    [-0.18, -0.15 + hop, 0.09, 0.08, 0.08, 0.05, [0.7, 0.3, 0.25]],
+                  ]);
+                  // last year's ball, spare
+                  const s = 0.6 + 0.4 * Math.sin(time * 2);
+                  drawBalls(pr, place(B, 6.4, 1.9, 20.6, time * 0.3), [
+                    [0, 0, 0, 2.6, 2.6, 2.6, [0.5, 0.5, 0.55], [0.25 * s, 0.2, 0.45]],
+                  ]);
+                });
+                B.at(6.4, 0, 20.6, 1.8, 0.7, 1.8, MAT.wood);
+                B.light(6.4, 3.6, 19.6, 9, [0.7, 0.5, 1]);
+              },
+            },
+            // 2. The Rockefeller Center: the lobby of the bank of Peras
+            {
+              name: "Banque centrale de Peras",
+              doors: [
+                [1410.25, 2234, -1, 0],
+                [1572.5, 2234, 1, 0],
+                [1293.25, 2212, -1, 0],
+                [1293.25, 2256, -1, 0],
+                [1293, 2300, -1, 0],
+              ],
+              make(B) {
+                B.shell(24, 38, 12, MAT.black, MAT.stone, MAT.plaster);
+                for (const s of [-1, 1])
+                  for (let i = 0; i < 5; i++) {
+                    const z = 6 + i * 6.4;
+                    B.at(s * 10.6, 0, z, 1.5, 12, 1.5, MAT.black);
+                    B.at(s * 10.6, 0, z, 1.7, 0.7, 1.7, MAT.brass);
+                    B.at(s * 10.6, 10.8, z, 1.8, 0.8, 1.8, MAT.brass, false);
+                    B.at(s * 9.78, 4, z, 0.16, 1.6, 0.6, MAT.lamp, false);
+                    B.glow(s * 9.6, 4.8, z, 1.3);
+                    if (i % 2 === 0) B.light(s * 8.4, 5, z, 24);
+                  }
+                B.pic(
+                  0,
+                  3.6,
+                  37.9,
+                  14,
+                  7.6,
+                  "-z",
+                  (c) => {
+                    const l = c.createLinearGradient(0, 0, 0, 512);
+                    l.addColorStop(0, "#3b2206");
+                    l.addColorStop(1, "#0d0804");
+                    c.fillStyle = l;
+                    c.fillRect(0, 0, 512, 512);
+                    c.strokeStyle = "#ffd87a";
+                    c.lineWidth = 3;
+                    for (let i = 0; i < 40; i++) {
+                      c.beginPath();
+                      c.moveTo(256, 210);
+                      c.lineTo(
+                        256 + Math.cos((i / 40) * 6.283) * 600,
+                        210 + Math.sin((i / 40) * 6.283) * 600,
+                      );
+                      c.stroke();
+                    }
+                    c.fillStyle = "#ffd87a";
+                    c.beginPath();
+                    c.arc(256, 210, 92, 0, 7);
+                    c.fill();
+                    c.fillStyle = "#3b2206";
+                    c.textAlign = "center";
+                    c.font = "900 84px Georgia, serif";
+                    c.fillText("128", 256, 240);
+                    c.fillStyle = "#ffd87a";
+                    c.font = "900 40px Georgia, serif";
+                    c.fillText("L'OCTET TOUJOURS À AUTRUI", 256, 410, 480);
+                    c.font = "600 28px Georgia, serif";
+                    c.fillText("fondée sur la sueur, de préférence la vôtre", 256, 456, 470);
+                  },
+                  false,
+                );
+                B.light(0, 7, 33, 40);
+                B.at(0, 0, 25, 8, 1.15, 1.4, MAT.black);
+                B.at(0, 1.15, 25, 8.3, 0.12, 1.7, MAT.brass, false);
+                B.pic(
+                  -7.4,
+                  1.5,
+                  14.9,
+                  2.6,
+                  2.6,
+                  "-z",
+                  sign(
+                    "DIVIDENDES",
+                    ["guichet ouvert 24 h/24", "champagne offert"],
+                    "#2a1a04",
+                    "#ffd87a",
+                    82,
+                  ),
+                  false,
+                );
+                B.pic(
+                  7.4,
+                  1.5,
+                  14.9,
+                  2.6,
+                  2.6,
+                  "-z",
+                  sign(
+                    "SALAIRES",
+                    ["guichet fermé", "sonnez, puis pleurez"],
+                    "#e8e2d2",
+                    "#33363c",
+                    90,
+                  ),
+                  false,
+                );
+                B.box(-9, -5.8, 0, 1.3, 15, 16.6, MAT.brass);
+                B.box(5.8, 9, 0, 1.3, 15, 16.6, MAT.concrete);
+                B.at(7.4, 1.3, 15.6, 0.7, 0.05, 0.5, MAT.card, false);
+                // heaps of bills
+                for (let i = 0; i < 26; i++)
+                  B.at(
+                    -7.4 + ((i * 37) % 28) / 10 - 1.4,
+                    1.3 + Math.floor(i / 9) * 0.14,
+                    15.4 + ((i * 53) % 10) / 12,
+                    0.42,
+                    0.13,
+                    0.22,
+                    MAT.felt,
+                    false,
+                  );
+                for (let i = 0; i < 60; i++)
+                  B.at(
+                    4.4 + ((i * 29) % 26) / 10,
+                    Math.floor(i / 20) * 0.22,
+                    32.2 + ((i * 41) % 30) / 10,
+                    0.6,
+                    0.2,
+                    0.32,
+                    MAT.felt,
+                    false,
+                  );
+                B.solid(4.2, 7.2, 0, 0.6, 32, 35.4);
+                B.at(-6.5, 0, 33.6, 1.5, 0.5, 1.5, MAT.black);
+                B.pic(
+                  -11.9,
+                  2.6,
+                  9,
+                  2.6,
+                  3,
+                  "+x",
+                  portrait("Le Fondateur", "« Je suis parti de rien. Le vôtre. »", "#14141a"),
+                  false,
+                );
+                B.pic(
+                  -11.9,
+                  2.6,
+                  22,
+                  2.6,
+                  3,
+                  "+x",
+                  portrait(
+                    "Le Petit-fils",
+                    "« J'ai hérité du sens de l'effort. »",
+                    "#3b0f1c",
+                    "#f1c9a5",
+                  ),
+                  false,
+                );
+                B.pic(
+                  11.9,
+                  2.6,
+                  22,
+                  2.6,
+                  2.6,
+                  "-x",
+                  sign(
+                    "RUISSELLEMENT",
+                    ["schéma de principe :", "↑", "↑", "↑"],
+                    "#0a3a6b",
+                    "#d6f5ff",
+                    62,
+                  ),
+                  false,
+                );
+                B.egg(
+                  -7.4,
+                  1.6,
+                  14.4,
+                  2.1,
+                  "Prendre un billet au guichet Dividendes",
+                  [
+                    "Le guichet vous demande vos trois maisons. Vous n'en avez aucune. L'alarme est polie.",
+                    "« Votre argent travaille pour vous. » Le sien, oui. Le vôtre est en arrêt maladie.",
+                  ],
+                  "bills",
+                );
+                B.egg(7.4, 1.6, 14.4, 2.1, "Sonner au guichet Salaires", [
+                  "Une voix : « Vous êtes le 4 012ᵉ. Le 11ᵉ est mort ce matin, donc 4 011ᵉ. »",
+                  "Une main sort, prend votre montre, referme.",
+                  "« La grille est en cours de revalorisation. » C'est la grille en fer. On la repeint.",
+                ]);
+                B.egg(0, 1.6, 24, 2.4, "Parler au réceptionniste", [
+                  "« Bienvenue. Souriez, c'est déduit. »",
+                  "Il est là depuis 1933. Il attend toujours la fin de sa période d'essai.",
+                  "« Les toilettes ? Au dividende, à gauche. »",
+                ]);
+                B.egg(
+                  -6.5,
+                  2,
+                  33.6,
+                  2.2,
+                  "Caresser la tirelire",
+                  [
+                    "C'est le fonds de pension. Elle est vide. Elle a été vidée par-derrière.",
+                    "Elle grogne : « Vous toucherez vos droits à 94 ans. Bougez pas. »",
+                  ],
+                  "pig",
+                );
+                B.egg(
+                  5.6,
+                  1,
+                  32.8,
+                  2.2,
+                  "Plonger dans le tas de billets",
+                  [
+                    "Vous nagez. C'est rêche, ça sent le licenciement.",
+                    "Au fond, un homme. Il était venu chercher un remboursement de 12 €. En 1987.",
+                  ],
+                  "bills",
+                );
+                B.egg(
+                  0,
+                  2,
+                  36.4,
+                  2.6,
+                  "Ouvrir le coffre",
+                  [
+                    "Dedans : un autre coffre. Dedans : une société écran. Dedans : votre loyer.",
+                    "Code : 1234. Le comité de sécurité a coûté 40 millions.",
+                  ],
+                  "vault",
+                );
+                B.egg(-11, 3, 9, 2.4, "Regarder le Fondateur dans les yeux", [
+                  "Les yeux vous suivent. Ce sont des caméras. Il est mort, elles facturent.",
+                ]);
+                B.egg(11, 3, 22, 2.4, "Étudier le ruissellement", [
+                  "On a vérifié la flèche. Deux fois. On a licencié celui qui vérifiait.",
+                ]);
+                B.npcs.push({
+                  x: 0,
+                  z: 26.3,
+                  a: Math.PI,
+                  model: "knight",
+                  clip: "Idle",
+                  hood: [0.45, 0.3, 0.05],
+                  skin: 0,
+                });
+                B.dyn.push((pr, room) => {
+                  const o =
+                      ease(0, 1.4, time - room.eggs[5].t) *
+                      (1 - ease(6, 7.5, time - room.eggs[5].t)),
+                    v = place(B, 0, 1.9, 37.4);
+                  drawBalls(pr, chain(v, M.T(-1.7, 0, 0), M.RY(o * 1.7), M.T(1.7, 0, 0)), [
+                    [0, 0, 0, 3.4, 3.4, 0.7, [0.42, 0.42, 0.45], [0.05, 0.05, 0.05]],
+                    [0, 0, -0.34, 1.3, 1.3, 0.3, [0.6, 0.42, 0.12], [0.08, 0.05, 0.01]],
+                  ]);
+                  drawFigure(
+                    pr,
+                    chain(v, M.T(-1.7, 0, 0), M.RY(o * 1.7), M.T(1.7, 0, -0.5), M.RZ(o * 5)),
+                    [0, 1.047, 2.094].map((a) => [
+                      chain(M.RZ(a), M.S(1.7, 0.1, 0.1)),
+                      [0.6, 0.42, 0.12],
+                      [0.08, 0.05, 0.01],
+                    ]),
+                  );
+                  // the pension fund
+                  const g = time - room.eggs[3].t < 2 ? Math.sin(time * 40) * 0.05 : 0,
+                    p = [0.8, 0.32, 0.4],
+                    l = [0.12, 0.04, 0.05];
+                  drawBalls(pr, place(B, -6.5 + g, 1.15, 33.6, Math.PI), [
+                    [0, 0, 0, 1.2, 1.05, 1.5, p, l],
+                    [0, 0.12, 0.72, 0.42, 0.36, 0.3, [0.85, 0.42, 0.48], l],
+                    [-0.09, 0.12, 0.87, 0.08, 0.12, 0.04, [0.2, 0.03, 0.05]],
+                    [0.09, 0.12, 0.87, 0.08, 0.12, 0.04, [0.2, 0.03, 0.05]],
+                    [-0.3, 0.52, 0.42, 0.26, 0.32, 0.12, p, l],
+                    [0.3, 0.52, 0.42, 0.26, 0.32, 0.12, p, l],
+                    [-0.22, 0.3, 0.6, 0.12, 0.14, 0.08, [0.01, 0.01, 0.01]],
+                    [0.22, 0.3, 0.6, 0.12, 0.14, 0.08, [0.01, 0.01, 0.01]],
+                    ...[-1, 1].flatMap((s) => [
+                      [s * 0.36, -0.5, 0.45, 0.26, 0.4, 0.26, p, l],
+                      [s * 0.36, -0.5, -0.45, 0.26, 0.4, 0.26, p, l],
+                    ]),
+                  ]);
+                });
+              },
+            },
+            // 3. The Empire State Building: the lobby, and what is left of the managing agent
+            {
+              name: "Hall de l'Empire State",
+              doors: [[1362, 978.5, 0, 1]],
+              make(B) {
+                B.shell(18, 42, 11, MAT.marble, MAT.red, MAT.plaster);
+                B.box(-9, 9, 0, 1.1, 41.2, 42, MAT.black, false);
+                // the relief at the end: the tower and its rays, in brass
+                const z = 41.7;
+                B.box(-6.5, 6.5, 1.1, 10.2, z, 41.95, MAT.black, false);
+                for (const [w, y0, y1] of [
+                  [3.4, 1.4, 3],
+                  [2.6, 3, 4.4],
+                  [1.9, 4.4, 7.4],
+                  [1.3, 7.4, 8.3],
+                  [0.6, 8.3, 9],
+                  [0.14, 9, 10],
+                ])
+                  B.box(-w / 2, w / 2, y0, y1, z - 0.25, z, MAT.brass, false);
+                for (let i = -5; i <= 5; i++)
+                  if (i)
+                    B.quad(
+                      [i * 0.12, 9, z - 0.1],
+                      [i * 0.12 + 0.12, 9, z - 0.1],
+                      [i * 1.15 + 0.3, 2, z - 0.1],
+                      [i * 1.15, 2, z - 0.1],
+                      [0, 0, -1],
+                      0.3,
+                      7,
+                      MAT.brass,
+                    );
+                B.light(0, 6, 37, 34);
+                for (const lz of [7, 16, 25]) {
+                  B.cyl(0, lz, 1.5, 8.6, 9.1, MAT.brass, 16, 1.2, false);
+                  B.cyl(0, lz, 1.15, 8.3, 8.6, MAT.lamp, 16, 1.4, false);
+                  B.at(0, 9.1, lz, 0.12, 1.9, 0.12, MAT.brass, false);
+                  B.glow(0, 8.4, lz, 3.2);
+                  B.light(0, 7.4, lz, 34);
+                }
+                for (let i = 0; i < 4; i++)
+                  for (const s of [-1, 1]) {
+                    const lz = 9 + i * 6.6;
+                    B.at(s * 8.88, 0, lz, 0.24, 3.4, 2.8, MAT.brass, false);
+                    B.at(
+                      s * 8.74,
+                      0.05,
+                      lz - 0.55,
+                      0.1,
+                      3,
+                      1.05,
+                      i % 2 ? MAT.wood : MAT.steel,
+                      false,
+                      i,
+                    );
+                    B.at(
+                      s * 8.74,
+                      0.05,
+                      lz + 0.55,
+                      0.1,
+                      3,
+                      1.05,
+                      i % 2 ? MAT.wood : MAT.steel,
+                      false,
+                      i + 4,
+                    );
+                    B.at(s * 8.74, 3.5, lz, 0.12, 0.34, 1.2, MAT.lamp, false);
+                  }
+                B.at(0, 0, 32, 5, 1.15, 1.3, MAT.red);
+                B.at(0, 1.15, 32, 5.3, 0.1, 1.6, MAT.brass, false);
+                B.pic(
+                  -8.9,
+                  4.6,
+                  32,
+                  2.8,
+                  2.8,
+                  "+x",
+                  sign(
+                    "CHARGES",
+                    [
+                      "ascenseur : 900 €",
+                      "air : 340 €",
+                      "crabe : 12 000 €",
+                      "dignité : non récupérable",
+                    ],
+                    "#1a1210",
+                    "#e9dcb8",
+                    80,
+                  ),
+                  false,
+                );
+                B.pic(
+                  8.9,
+                  4.6,
+                  32,
+                  2.8,
+                  2.8,
+                  "-x",
+                  sign(
+                    "SYNDIC|ABSENT",
+                    ["pour cause de digestion", "laissez un message", "au crabe"],
+                    "#ffffff",
+                    "#8e1515",
+                    78,
+                  ),
+                  false,
+                );
+                B.pic(
+                  8.62,
+                  1.5,
+                  12.3,
+                  0.7,
+                  0.9,
+                  "-x",
+                  sign("1 412|cases", ["à cocher"], "#111111", "#d6f5ff", 130),
+                );
+                for (let i = 0; i < 12; i++)
+                  B.at(
+                    -6.8 + (i % 4) * 0.5,
+                    Math.floor(i / 4) * 0.36,
+                    4,
+                    0.46,
+                    0.34,
+                    0.6,
+                    MAT.card,
+                    i < 4,
+                  );
+                B.egg(
+                  8,
+                  1.6,
+                  9,
+                  2,
+                  "Appeler l'ascenseur",
+                  [
+                    "« Acceptez-vous que cette cabine partage votre poids avec nos partenaires ? »",
+                    "Il arrive. Il descend. Il n'y a pas de sous-sol. Il continue.",
+                    "Étage 86 : belle vue. Étage 87 : locataires expulsés. Vue plus dégagée encore.",
+                  ],
+                  "alarm",
+                );
+                B.egg(8, 1.8, 12.3, 1.6, "Cocher les 1 412 cases", [
+                  "Case 1 411 : « Je renonce à l'escalier en cas d'incendie. » Vous l'aviez cochée, hier, en dormant.",
+                ]);
+                B.egg(-8, 1.6, 15.6, 2, "Forcer l'ascenseur de service", [
+                  "Dedans, six livreurs. Ils y habitent. L'un d'eux vous note : 2 étoiles.",
+                  "« Il est en panne depuis 1931. On nous l'a vendu en l'état, avec Jean-Claude. »",
+                ]);
+                B.egg(0, 1.6, 31, 2.4, "Interroger le gardien", [
+                  "« Le crabe ? Quel crabe ? Ah, le nouveau copropriétaire. Très ponctuel, lui. »",
+                  "« L'ancien syndic ? Il est partout, maintenant. Regardez sous vos chaussures. »",
+                  "« Les avions en papier ? Des préavis d'expulsion. Le crabe les renvoie. On l'adore. »",
+                ]);
+                B.egg(4.6, 1, 36.6, 2.3, "Examiner la cravate du syndic", [
+                  "Soie, taille 41, une bouchée. Dans la poche : votre dossier, « refusé pour bonheur excessif ».",
+                  "Le crabe a laissé les os et les honoraires.",
+                ]);
+                B.egg(
+                  -5,
+                  2,
+                  37,
+                  2.6,
+                  "Serrer la pince",
+                  [
+                    "Elle est ferme. Trop ferme. Vous signez pour 25 ans.",
+                    "La pince vous fait un devis. En sang.",
+                  ],
+                  "claw",
+                );
+                B.egg(-6, 1.2, 4.4, 2, "Fouiller le courrier", [
+                  "« Cher locataire décédé, votre loyer augmente. »",
+                  "Une carte postale : « Je suis tombé du 40ᵉ, la vue était incluse. »",
+                ]);
+                B.egg(-8, 3, 32, 2.4, "Contester les charges", [
+                  "Le formulaire de contestation est facturé 85 €. Sa contestation, 120.",
+                ]);
+                B.egg(0, 3, 40.4, 2.6, "Toucher le bas-relief", [
+                  "Les rayons ne sont pas des rayons. Ce sont des flux de trésorerie.",
+                ]);
+                B.npcs.push({
+                  x: 0,
+                  z: 33.3,
+                  a: Math.PI,
+                  model: "barbarian",
+                  clip: "Idle",
+                  hood: [0.2, 0.02, 0.03],
+                  skin: 2,
+                });
+                B.dyn.push((pr, room) => {
+                  skeleton(pr, place(B, 5, -0.42, 37.4, 2.7), [0.03, 0.03, 0.05]);
+                  drawFigure(pr, place(B, 5, -0.42, 37.4, 2.7), [
+                    [
+                      chain(M.T(0, 0.98, 0.17), M.S(0.12, 0.5, 0.03)),
+                      [0.5, 0.03, 0.05],
+                      [0.08, 0, 0.01],
+                    ],
+                  ]);
+                  // the claw through the wall
+                  const s =
+                      time - room.eggs[5].t < 2.5
+                        ? Math.abs(Math.sin(time * 9))
+                        : 0.35 + 0.1 * Math.sin(time * 1.4),
+                    r = [0.72, 0.09, 0.035],
+                    l = [0.14, 0.02, 0.01];
+                  drawBalls(pr, place(B, -9, 2.4, 37, 0), [
+                    [0.6, 0, 0, 2.6, 1.3, 1.3, r, l],
+                    [2.3, 0.1, 0, 2.2, 1.9, 1.4, r, l],
+                    [3.7, 0.75 + s * 0.35, 0, 2, 0.7, 0.8, [0.8, 0.22, 0.07], l],
+                    [3.7, -0.45 - s * 0.35, 0, 1.9, 0.6, 0.8, [0.8, 0.22, 0.07], l],
+                  ]);
+                });
+              },
+            },
+            // 4. The Public Library: the reading room
+            {
+              name: "Salle de lecture",
+              doors: [[1315.7, 1551, -1, 0]],
+              make(B) {
+                B.shell(28, 56, 16, MAT.stone, MAT.stone, MAT.clouds);
+                for (const s of [-1, 1]) {
+                  for (let i = 0; i < 9; i++) {
+                    const z = 6 + i * 5.6;
+                    B.at(s * 13.2, 0, z, 1.4, 3.2, 5, MAT.books, true, i + (s > 0 ? 20 : 0));
+                    B.at(s * 13.2, 3.2, z, 1.6, 0.16, 5.6, MAT.wood, false);
+                    B.at(s * 13.4, 3.7, z, 1, 2.8, 5, MAT.books, false, i + 40);
+                    B.at(s * 12.3, 3.36, z, 0.07, 0.95, 5.6, MAT.brass, false);
+                    B.at(s * 13.93, 8, z, 0.1, 5.6, 3.4, MAT.window, false, i);
+                    B.at(s * 13.85, 7.6, z + 2.8, 0.3, 7, 0.6, MAT.wood, false);
+                  }
+                  B.at(s * 13, 6.6, 28, 2, 0.4, 56, MAT.wood, false);
+                }
+                for (let r = 0; r < 5; r++)
+                  for (const s of [-1, 1]) {
+                    const z = 12 + r * 7;
+                    B.table(s * 5.6, z, 7.6, 1.7);
+                    for (const k of [-2.4, 0, 2.4]) {
+                      B.deskLamp(s * 5.6 + k, 0.95, z);
+                      B.chair(s * 5.6 + k, z - 1.3, -1);
+                      B.chair(s * 5.6 + k, z + 1.3, 1);
+                      B.at(
+                        s * 5.6 + k + 0.7,
+                        0.95,
+                        z + 0.3,
+                        0.5,
+                        0.07,
+                        0.36,
+                        MAT.books,
+                        false,
+                        r * 7 + k,
+                      );
+                    }
+                  }
+                for (const z of [10, 24, 38, 50]) {
+                  B.cyl(0, z, 1.7, 10.4, 10.9, MAT.brass, 18, 1.5, false);
+                  B.at(0, 10.9, z, 0.14, 5, 0.14, MAT.brass, false);
+                  for (let k = 0; k < 10; k++) {
+                    const a = (k / 10) * 6.283;
+                    B.at(
+                      Math.cos(a) * 1.7,
+                      10.9,
+                      z + Math.sin(a) * 1.7,
+                      0.14,
+                      0.34,
+                      0.14,
+                      MAT.lamp,
+                      false,
+                    );
+                  }
+                  B.glow(0, 11, z, 3.4);
+                  B.light(0, 9.4, z, 70);
+                }
+                B.at(0, 0, 47, 8, 1.2, 1.5, MAT.wood);
+                B.pic(
+                  0,
+                  5.4,
+                  55.9,
+                  9,
+                  5,
+                  "-z",
+                  sign(
+                    "SILENCE",
+                    ["le compilateur lit", "les autres attendent la mort", "de leur batterie"],
+                    "#ffe9c4",
+                    "#1c0f07",
+                    132,
+                  ),
+                  false,
+                );
+                B.pic(
+                  -7.5,
+                  1.4,
+                  55.8,
+                  2.4,
+                  2.4,
+                  "-z",
+                  sign(
+                    "SECTION|INTERDITE",
+                    ["les CGU, texte intégral", "42 000 pages", "3 morts"],
+                    "#ffffff",
+                    "#8e1515",
+                    78,
+                  ),
+                  false,
+                );
+                for (let i = 0; i < 7; i++)
+                  B.at(-7.5, i * 0.42, 53.6, 1.4 + (i % 2) * 0.1, 0.4, 1, MAT.books, i < 5, i + 60);
+                B.at(8, 0, 52.5, 1.3, 0.9, 1.3, MAT.wood);
+                B.at(4, 0, 6, 1, 1.25, 0.8, MAT.wood);
+                B.at(4, 1.25, 6, 0.8, 0.08, 0.6, MAT.books, false, 77);
+                B.egg(-4.3, 1.2, 12, 1.9, "Lire « Apprendre le C en 21 jours »", [
+                  "Jour 22 : il pleure. Jour 23 : segmentation fault (core dumped). Le livre s'arrête là. Lui aussi.",
+                ]);
+                B.egg(5.6, 1.4, 19, 2, "Réveiller le lecteur", [
+                  "Il attend la fin de l'installation. Elle a commencé en 2011.",
+                  "Sur son badge : « Chef de projet ». Il était presque à 90 %.",
+                  "Vous lui prenez son livre. Il était à une page de comprendre les monades.",
+                ]);
+                B.egg(-5.6, 1.4, 33, 2, "Déranger l'autre lecteur", [
+                  "« Chut. Je suis mort pendant la réunion de 14 h. J'y suis plus tranquille. »",
+                  "Son post-it : « Rappeler maman ». Daté de 1998.",
+                ]);
+                B.egg(0, 1.6, 46, 2.4, "Demander un livre à la bibliothécaire", [
+                  "« “L'Avenir du développeur” ? Rayon Fantastique. Ou Horreur, selon l'inventaire. »",
+                  "« Vous avez un retard de 11 ans sur “Mieux gérer son temps”. »",
+                  "« La poésie ? On a tout donné à un modèle. Il a rendu un mode d'emploi. »",
+                ]);
+                B.egg(
+                  -7.5,
+                  2.2,
+                  52.6,
+                  2.4,
+                  "Ouvrir les CGU interdites",
+                  [
+                    "Page 38 211 : « En respirant, vous acceptez. » Vous retenez votre souffle. Trop tard.",
+                    "Page 41 999 : « Nous pouvons modifier votre passé. » C'était donc ça, 2020.",
+                  ],
+                  "pages",
+                );
+                B.egg(
+                  8,
+                  1.7,
+                  52.5,
+                  2,
+                  "Faire tourner le globe",
+                  [
+                    "Il tourne, et s'arrête sur un centre de données. Ça ne marche pas : il y en a partout.",
+                    "Les pays sont classés par latence.",
+                  ],
+                  "globe",
+                );
+                B.egg(4, 1.5, 6, 1.8, "Signer le registre", [
+                  "« Nom, prénom, groupe sanguin, meilleur ennemi. » Le registre est tenu par un courtier.",
+                ]);
+                B.egg(
+                  12,
+                  1.8,
+                  20,
+                  2.2,
+                  "Tirer un livre au hasard",
+                  [
+                    "« Rust pour les nuls qui ont encore de l'espoir ». Le dernier emprunteur a rendu le livre, pas l'espoir.",
+                    "« JavaScript : les bons côtés ». C'est un marque-page.",
+                    "« Peras, premières pages ». Il n'y a pas de page de remerciements au ramasse-miettes.",
+                  ],
+                  "pages",
+                );
+                B.egg(
+                  -12,
+                  1.8,
+                  40,
+                  2.2,
+                  "Tirer le livre rouge",
+                  [
+                    "Un passage secret s'ouvre ! Il mène à un autre open space.",
+                    "Le livre était un manuel. Le vrai passage secret, c'était de démissionner.",
+                  ],
+                  "alarm",
+                );
+                B.npcs.push({
+                  x: 0,
+                  z: 48.4,
+                  a: Math.PI,
+                  model: "mage",
+                  clip: "Idle",
+                  hood: [0.2, 0.14, 0.32],
+                  skin: 1,
+                });
+                B.dyn.push((pr, room) => {
+                  skeleton(
+                    pr,
+                    place(B, 5.6, 0, 20.35, Math.PI),
+                    [0.5, 0.05, 0.05],
+                    Math.sin(time * 0.7) * 0.05,
+                  );
+                  skeleton(pr, place(B, -5.6, 0, 34.35, Math.PI), null, 0.2);
+                  const sp = time * (time - room.eggs[5].t < 5 ? 5 : 0.3);
+                  drawBalls(pr, place(B, 8, 1.75, 52.5, sp), [
+                    [0, 0, 0, 1.5, 1.5, 1.5, [0.04, 0.16, 0.34], [0.01, 0.03, 0.06]],
+                    ...[0, 1, 2, 3, 4].map((i) => [
+                      Math.cos(i * 1.25) * 0.5,
+                      Math.sin(i * 2.1) * 0.35,
+                      Math.sin(i * 1.25) * 0.5,
+                      0.75,
+                      0.6,
+                      0.75,
+                      [0.2, 0.32, 0.1],
+                      [0.03, 0.05, 0.02],
+                    ]),
+                  ]);
+                });
+              },
+            },
+            // 5. The Chrysler Building: the red marble lobby
+            {
+              name: "Hall du Chrysler",
+              doors: [[765, 1649.25, 0, -1]],
+              make(B) {
+                B.shell(22, 30, 11, MAT.black, MAT.red, MAT.wood);
+                B.pic(0, 0, 0, 0.01, 0.01, "-z", sign(" "));
+                for (const s of [-1, 1])
+                  for (let i = 0; i < 4; i++) {
+                    const z = 6 + i * 6;
+                    B.cyl(s * 7.6, z, 0.75, 0, 11, MAT.red, 8);
+                    B.cyl(s * 7.6, z, 0.95, 0, 0.5, MAT.brass, 8);
+                    B.cyl(s * 7.6, z, 0.8, 9.6, 11, MAT.brass, 8, 1.7, false);
+                    B.at(s * 6.7, 3.2, z, 0.12, 2.6, 0.5, MAT.lamp, false);
+                    B.glow(s * 6.6, 4.4, z, 1.5);
+                    if (i % 2) B.light(s * 5, 5, z, 30);
+                  }
+                B.light(0, 7, 8, 30);
+                B.light(0, 6, 25, 34);
+                for (const [i, x] of [-6.6, -3.3, 3.3, 6.6].entries()) B.lift(x, 29.9, "-z", i);
+                for (const [i, x] of [-3.3, 3.3].entries())
+                  B.pic(
+                    x,
+                    0.1,
+                    29.55,
+                    2.1,
+                    2.8,
+                    "-z",
+                    (c) => {
+                      c.fillStyle = "#4a2408";
+                      c.fillRect(0, 0, 512, 512);
+                      for (let k = 0; k < 9; k++) {
+                        c.fillStyle = k % 2 ? "#c98a3a" : "#7a3f12";
+                        c.beginPath();
+                        c.moveTo(256, 500);
+                        c.arc(
+                          256,
+                          500,
+                          480 - k * 46,
+                          Math.PI * 1.1 + i * 0.05,
+                          Math.PI * 1.9 - i * 0.05,
+                        );
+                        c.fill();
+                      }
+                      c.fillStyle = "#1a0c04";
+                      c.fillRect(252, 0, 8, 512);
+                    },
+                    false,
+                  );
+                B.pic(
+                  0,
+                  3.6,
+                  29.8,
+                  4.4,
+                  4.4,
+                  "-z",
+                  sign(
+                    "PARATONNERRE",
+                    ["poste à pourvoir", "CDD de 0,2 seconde", "assurance non comprise"],
+                    "#1a1210",
+                    "#ffd87a",
+                    62,
+                  ),
+                  false,
+                );
+                B.table(-6.5, 24.5, 3, 1.4);
+                B.table(6.3, 22.6, 2.6, 1.3, MAT.steel);
+                B.at(0, 0, 14, 3.6, 0.5, 3.6, MAT.black);
+                B.at(0, 0.5, 14, 2.6, 0.5, 2.6, MAT.red);
+                for (let i = 0; i < 5; i++)
+                  B.at(9.8, i * 0.5, 8 + (i % 2) * 0.1, 1, 0.48, 1, MAT.card, i < 4);
+                B.pic(
+                  -10.9,
+                  2.4,
+                  9,
+                  2.6,
+                  3,
+                  "+x",
+                  portrait("Employé du mois", "« décédé, mais présent »", "#22303b", "#8d8a80"),
+                  false,
+                );
+                B.pic(
+                  10.9,
+                  2.4,
+                  15,
+                  2.6,
+                  2.6,
+                  "-x",
+                  sign("ISSUE|DE SECOURS", ["réservée aux actionnaires"], "#ffffff", "#0f5b3a", 78),
+                  false,
+                );
+                B.egg(-6.5, 1.4, 23.6, 2.1, "Parler à l'employé du mois", [
+                  "Il fume encore. L'évaluation dit : « Charismatique. Un peu volatil. »",
+                  "Foudroyé à 9 h 02. On lui a compté le retard.",
+                  "Son rapport est fini. La conclusion : « Aïe. »",
+                ]);
+                B.egg(
+                  6.3,
+                  1.4,
+                  21.7,
+                  2,
+                  "Toucher le bocal d'éclair",
+                  [
+                    "10 000 volts. Vos cheveux démissionnent. Eux, au moins, ont osé.",
+                    "Étiquette : « Énergie renouvelable. Contient des traces de stagiaire. »",
+                  ],
+                  "zap",
+                );
+                B.egg(
+                  0,
+                  2.2,
+                  14,
+                  2.8,
+                  "Astiquer l'aigle d'acier",
+                  [
+                    "Il cligne. « J'ai vu passer douze PDG. Par la fenêtre, surtout. »",
+                    "« Aérodynamique, moi ? Je suis soudé. C'est une métaphore. »",
+                  ],
+                  "zap",
+                );
+                B.egg(
+                  3.3,
+                  1.6,
+                  28.6,
+                  1.8,
+                  "Prendre l'ascenseur en marqueterie",
+                  [
+                    "Un bois rare. L'espèce est éteinte. L'ascenseur aussi, entre deux étages.",
+                    "Bouton « Ascenseur social » : hors service. Une étiquette : « depuis toujours ».",
+                  ],
+                  "alarm",
+                );
+                B.egg(
+                  0,
+                  3.4,
+                  28.8,
+                  2,
+                  "Postuler au poste de paratonnerre",
+                  [
+                    "« Vous avez un profil conducteur. » Vous êtes pris. Vous serez pris vers 18 h, il y a de l'orage.",
+                  ],
+                  "zap",
+                );
+                B.egg(9.6, 1.6, 8, 1.9, "Ouvrir le carton du 77ᵉ", [
+                  "Une plante, une tasse « Super Papa », et un badge encore chaud.",
+                ]);
+                B.egg(
+                  10,
+                  2.6,
+                  15,
+                  2.2,
+                  "Pousser l'issue de secours",
+                  [
+                    "Elle donne sur une banque aux îles. Il fait beau. L'alarme joue du steel drum.",
+                  ],
+                  "alarm",
+                );
+                B.egg(-10, 2.6, 9, 2.2, "Lire la plaque", [
+                  "« Élu employé du mois 14 mois de suite. Personne n'a osé débrancher. »",
+                ]);
+                B.dyn.push((pr, room) => {
+                  skeleton(
+                    pr,
+                    place(B, -6.5, 0, 25.6, Math.PI),
+                    [0.02, 0.02, 0.02],
+                    Math.sin(time * 3) * 0.04,
+                  );
+                  // the eagle
+                  const st = [0.5, 0.52, 0.56],
+                    l = [0.05, 0.055, 0.07],
+                    e = place(B, 0, 2.1, 14, Math.PI);
+                  drawBalls(pr, e, [
+                    [0, 0, 0, 1.5, 1.7, 2.6, st, l],
+                    [0, 0.9, 1.3, 0.9, 0.9, 1.2, st, l],
+                    [0, 0.78, 2.05, 0.28, 0.34, 0.7, [0.6, 0.42, 0.12], [0.08, 0.05, 0.01]],
+                    [
+                      0.32,
+                      1.02,
+                      1.6,
+                      0.18,
+                      0.18,
+                      0.2,
+                      [0.01, 0.01, 0.01],
+                      time % 4 < 0.15 || time - room.eggs[2].t < 1 ? [1.2, 0.7, 0.1] : [0, 0, 0],
+                    ],
+                    [
+                      -0.32,
+                      1.02,
+                      1.6,
+                      0.18,
+                      0.18,
+                      0.2,
+                      [0.01, 0.01, 0.01],
+                      time % 4 < 0.15 || time - room.eggs[2].t < 1 ? [1.2, 0.7, 0.1] : [0, 0, 0],
+                    ],
+                  ]);
+                  drawFigure(
+                    pr,
+                    e,
+                    [-1, 1].flatMap((s) =>
+                      [0, 1, 2, 3].map((i) => [
+                        chain(
+                          M.T(s * (0.95 + i * 0.42), 0.35 - i * 0.05, -0.3 - i * 0.28),
+                          M.RZ(-s * 0.35),
+                          M.S(0.5, 0.12, 2.1 - i * 0.3),
+                        ),
+                        st,
+                        l,
+                      ]),
+                    ),
+                  );
+                  // the lightning in its jar
+                  const j = place(B, 6.3, 0.95, 22.6);
+                  drawBalls(pr, j, [
+                    [0, 0.5, 0, 0.7, 1, 0.7, [0.05, 0.08, 0.12], [0.03, 0.06, 0.12]],
+                  ]);
+                  let x = 0;
+                  drawFigure(
+                    pr,
+                    j,
+                    Array.from({ length: 6 }, (_, i) => {
+                      x = Math.sin(time * 31 + i * 9) * 0.13;
+                      return [
+                        chain(
+                          M.T(x, 0.14 + i * 0.14, Math.cos(time * 27 + i * 7) * 0.12),
+                          M.RZ(x * 4),
+                          M.S(0.04, 0.17, 0.04),
+                        ),
+                        [0.6, 0.8, 1],
+                        [1.4, 1.9, 3],
+                      ];
+                    }),
+                  );
+                  drawFigure(pr, j, [
+                    [
+                      chain(M.T(0, 1.02, 0), M.S(0.42, 0.1, 0.42)),
+                      [0.6, 0.42, 0.12],
+                      [0.06, 0.04, 0],
+                    ],
+                  ]);
+                });
+                B.glow(6.3, 1.5, 22.6, 1.8, [0.4, 0.6, 1.2]);
+              },
+            },
+            // 6. Grand Central: the main concourse under its stars
+            {
+              name: "Grand hall de Grand Central",
+              doors: [[967, 1664.8, 0, -1]],
+              make(B) {
+                B.shell(66, 38, 26, MAT.marble, MAT.stone, MAT.stars);
+                // the vault: the ceiling's sides come down in steps
+                for (const s of [-1, 1])
+                  for (let i = 0; i < 6; i++) {
+                    const a0 = (i / 6) * 1.2,
+                      a1 = ((i + 1) / 6) * 1.2,
+                      y = (a) => 26 - 9 * (1 - Math.cos(a)) * 1.55,
+                      z = (a) => 19 + s * (4 + 15 * (Math.sin(a) / Math.sin(1.2)));
+                    const p = [
+                      [-33, y(a0), z(a0)],
+                      [33, y(a0), z(a0)],
+                      [33, y(a1), z(a1)],
+                      [-33, y(a1), z(a1)],
+                    ];
+                    B.quad(
+                      p[0],
+                      p[1],
+                      p[2],
+                      p[3],
+                      [0, -Math.cos(a0), -s * Math.sin(a0)],
+                      66,
+                      3,
+                      MAT.stars,
+                      0,
+                      0,
+                      i * 3 * s,
+                    );
+                  }
+                for (const s of [-1, 1])
+                  for (const z of [8, 19, 30]) {
+                    B.at(s * 32.9, 8, z, 0.2, 11, 6.4, MAT.window, false, z);
+                    for (const k of [-3.4, 3.4]) B.at(s * 32.6, 0, z + k, 0.8, 20, 0.8, MAT.stone);
+                    B.at(s * 32.6, 19, z, 0.8, 0.9, 7.6, MAT.stone, false);
+                  }
+                for (const x of [-24, -12, 12, 24])
+                  for (const z of [0.6, 37.4]) {
+                    B.at(x, 0, z, 2.4, 17, 1.2, MAT.stone);
+                    B.at(x, 16.4, z, 3, 0.8, 1.6, MAT.stone, false);
+                  }
+                // the ticket windows
+                for (let i = 0; i < 9; i++) {
+                  const x = -20 + i * 5;
+                  if (Math.abs(x) < 3 || Math.abs(Math.abs(x) - 12) < 1.4) continue;
+                  B.at(x, 0, 37.2, 3.4, 4, 1.4, MAT.marble);
+                  B.at(x, 1.2, 36.46, 2.2, 1.9, 0.08, MAT.lamp, false);
+                  for (let k = -4; k <= 4; k++)
+                    B.at(x + k * 0.25, 1.2, 36.4, 0.04, 1.9, 0.05, MAT.brass, false);
+                }
+                // the great stair, at the west end
+                for (let i = 0; i < 12; i++)
+                  B.box(24 + i * 0.6, 32.8, i * 0.3, (i + 1) * 0.3, 12, 26, MAT.marble);
+                for (const z of [11.6, 26.4])
+                  B.box(23.8, 32.8, 0, 4.6, z - 0.4, z + 0.4, MAT.stone);
+                // the information booth
+                B.cyl(0, 19, 2.6, 0, 1.2, MAT.marble, 18);
+                B.cyl(0, 19, 2.3, 1.2, 2.7, MAT.lamp, 18, 2.3, false);
+                B.cyl(0, 19, 2.7, 2.7, 3.1, MAT.brass, 18, 2.2);
+                B.cyl(0, 19, 0.5, 3.1, 3.7, MAT.brass, 10, 0.3, false);
+                B.glow(0, 4.3, 19, 3);
+                B.light(0, 5, 19, 40);
+                for (const x of [-26, -13, 13, 26]) {
+                  B.cyl(x, 19, 1.8, 13, 14, MAT.brass, 14, 1.4, false);
+                  B.ball(x, 13, 19, 2.4, 1.6, 2.4, MAT.lamp);
+                  B.at(x, 14, 19, 0.12, 12, 0.12, MAT.brass, false);
+                  B.glow(x, 12.8, 19, 5);
+                  B.light(x, 11, 19, 110);
+                }
+                B.light(0, 14, 6, 60, [0.5, 0.75, 0.8]);
+                B.pic(
+                  0,
+                  6,
+                  37.85,
+                  15,
+                  7.5,
+                  "-z",
+                  board("DÉPARTS", [
+                    ["Burn-out (direct)", "À L'HEURE", "#7dffa8"],
+                    ["Retraite", "SUPPRIMÉ", "#ff5a4a"],
+                    ["Week-end", "RETARD 2 ANS"],
+                    ["Propriété", "COMPLET", "#ff5a4a"],
+                    ["Enfance", "VOIE FERMÉE"],
+                    ["Peras", "SANS PAUSE", "#7dffa8"],
+                    ["Undefined", "undefined"],
+                    ["Terminus", "TOUT LE MONDE"],
+                  ]),
+                );
+                B.pic(
+                  -30.5,
+                  2.2,
+                  37.8,
+                  3,
+                  3,
+                  "-z",
+                  sign("OBJETS|TROUVÉS", ["et perdus", "et libérés"], "#ffe9c4", "#12304a", 84),
+                  false,
+                );
+                B.table(-28.6, 33, 4, 1.4);
+                B.at(-29.6, 0.95, 33, 0.5, 0.36, 0.3, MAT.card, false);
+                B.at(-28, 0.95, 33.1, 0.35, 0.5, 0.3, MAT.rubber, false);
+                for (let i = 0; i < 6; i++)
+                  B.at(
+                    -16 + i * 0.8,
+                    0,
+                    9 + (i % 2) * 0.7,
+                    0.66,
+                    0.5 + (i % 3) * 0.2,
+                    0.4,
+                    i % 2 ? MAT.wood : MAT.rubber,
+                    true,
+                    i,
+                  );
+                B.egg(
+                  0,
+                  2,
+                  15.6,
+                  2.6,
+                  "Demander l'heure au kiosque",
+                  [
+                    "« Il est trop tard. Je peux affiner, si vous voulez. »",
+                    "« L'horloge a quatre faces. Aucune ne vous regarde. »",
+                    "« Un renseignement ? Vous n'auriez pas dû quitter votre premier emploi. Suivant. »",
+                  ],
+                  "stop",
+                );
+                B.egg(0, 5.6, 34.6, 4, "Lire le tableau des départs", [
+                  "Quai 9 : « Reconversion ». Le train ralentit. On vous conseille de sauter.",
+                  "Le train de la Retraite a été repoussé de deux ans pendant que vous lisiez.",
+                ]);
+                B.egg(-28.6, 1.4, 32, 2.4, "Fouiller les objets perdus", [
+                  "Une dignité (H, taille M). Une jambe. Quatre mille pointeurs. Personne n'est venu.",
+                  "Un enfant de 1974. Il est directeur, maintenant. Il attend toujours sa mère.",
+                  "Votre motivation ! Ah non. Même modèle, mais elle fonctionne.",
+                ]);
+                B.egg(25.5, 1.8, 19, 3, "S'asseoir sur le grand escalier", [
+                  "Une amende. Puis une amende pour la surprise.",
+                  "En haut des marches : un magasin. En bas : un magasin. L'escalier est le trajet client.",
+                ]);
+                B.egg(
+                  -14,
+                  1,
+                  9.4,
+                  2.6,
+                  "Ouvrir la valise abandonnée",
+                  [
+                    "Dedans : un démineur. Il était très bien rangé.",
+                    "Un mot : « Je pars refaire ma vie. » Le train n'avait pas de wagon.",
+                  ],
+                  "alarm",
+                );
+                B.egg(-10, 1.8, 35.4, 2.2, "Acheter un billet", [
+                  "« Aller simple ? De toute façon, personne ne revient. » Le guichet rit seul. Longtemps.",
+                  "Tarif senior dès 34 ans. C'est le secteur informatique.",
+                ]);
+                B.egg(15, 1.8, 35.4, 2.2, "Réclamer pour un retard", [
+                  "« Le train a 40 minutes de retard. Vous, sept ans. Qui réclame à qui ? »",
+                ]);
+                B.egg(6, 1.6, 6, 2.4, "Lever les yeux", [
+                  "Les constellations sont à l'envers. Le peintre était payé à l'étoile, pas à la relecture.",
+                  "La Grande Ourse vend des données. La Petite est en apprentissage.",
+                ]);
+                B.egg(-22, 1.6, 24, 2.4, "Parler au voyageur immobile", [
+                  "Il s'est figé à la dernière pause du ramasse-miettes. Sa femme croit qu'il est au travail.",
+                  "Il cligne une fois l'an. C'était l'an dernier.",
+                ]);
+                B.npcs.push({
+                  x: 0,
+                  z: 17.2,
+                  a: Math.PI,
+                  model: "knight",
+                  clip: "Idle",
+                  hood: [0.05, 0.1, 0.25],
+                  skin: 3,
+                  y: 0,
+                });
+                B.npcs.push({
+                  x: -22,
+                  z: 25,
+                  a: 2.6,
+                  model: "rogue",
+                  clip: "Walking_B",
+                  hood: [0.2, 0.2, 0.22],
+                  skin: 1,
+                  frozen: 0.42,
+                });
+                for (let i = 0; i < 5; i++)
+                  B.npcs.push({
+                    x: 8 + i * 3,
+                    z: 10 + (i % 3) * 6,
+                    a: i * 1.3,
+                    model: ["mage", "rogue", "barbarian", "knight"][i % 4],
+                    clip: "Walking_A",
+                    hood: [
+                      [0.3, 0.05, 0.06],
+                      [0.05, 0.2, 0.1],
+                      [0.3, 0.2, 0.05],
+                      [0.1, 0.1, 0.3],
+                      [0.2, 0.2, 0.2],
+                    ][i],
+                    skin: i,
+                    walk: 5 + i,
+                  });
+                B.dyn.push((pr) => {
+                  for (let q = 0; q < 4; q++) {
+                    const b = place(B, 0, 4.35, 19, (q * Math.PI) / 2);
+                    drawBalls(pr, b, [
+                      [0, 0, 0.36, 1.1, 1.1, 0.22, [0.6, 0.42, 0.12], [0.1, 0.06, 0.01]],
+                      [0, 0, 0.43, 0.92, 0.92, 0.18, [0.9, 0.87, 0.78], [0.9, 0.8, 0.6]],
+                    ]);
+                    drawFigure(pr, b, [
+                      [
+                        chain(
+                          M.T(0, 0, 0.54),
+                          M.RZ(-time * 0.05),
+                          M.T(0, 0.14, 0),
+                          M.S(0.05, 0.3, 0.02),
+                        ),
+                        [0.01, 0.01, 0.01],
+                      ],
+                      [
+                        chain(
+                          M.T(0, 0, 0.55),
+                          M.RZ(-time * 0.6),
+                          M.T(0, 0.19, 0),
+                          M.S(0.035, 0.4, 0.02),
+                        ),
+                        [0.01, 0.01, 0.01],
+                      ],
+                    ]);
+                  }
+                });
+              },
+            },
+            // 7. The Flatiron: an open space in a triangle
+            {
+              name: "Open space du Flatiron",
+              doors: [[1257, 96.5, 0, 1]],
+              make(B) {
+                B.shell(22, 40, 4.4, MAT.wood, MAT.plaster, MAT.plaster);
+                // the two long walls meet at the prow
+                const half = (z) => 11 - z * 0.245;
+                for (const s of [-1, 1]) {
+                  const n = [-s * 0.971, 0, -0.238],
+                    a = [s * half(0), 0, 0],
+                    b = [s * half(40), 0, 40];
+                  const up = (p, y) => [p[0], y, p[2]];
+                  if (s > 0) B.quad(a, b, up(b, 4.4), up(a, 4.4), n, 41, 4.4, MAT.plaster);
+                  else B.quad(b, a, up(a, 4.4), up(b, 4.4), n, 41, 4.4, MAT.plaster);
+                  for (let i = 0; i < 9; i++) {
+                    const z0 = 2.4 + i * 4.1,
+                      z1 = z0 + 2.6,
+                      p = [s * (half(z0) - 0.05), 1, z0],
+                      q = [s * (half(z1) - 0.05), 1, z1];
+                    if (s > 0)
+                      B.quad(p, q, up(q, 3.6), up(p, 3.6), n, 2.6, 2.6, MAT.window, i, 0, 1);
+                    else B.quad(q, p, up(p, 3.6), up(q, 3.6), n, 2.6, 2.6, MAT.window, i, 0, 1);
+                  }
+                  for (let z = 0; z < 40; z += 1)
+                    B.solid(s > 0 ? half(z + 1) : -11, s > 0 ? 11 : -half(z + 1), 0, 4.4, z, z + 1);
+                }
+                for (const z of [5, 13, 21, 29]) {
+                  B.at(0, 4.26, z, 5 - z * 0.08, 0.08, 0.7, MAT.lamp, false);
+                  B.light(0, 3.8, z, 17, [0.85, 0.95, 1]);
+                }
+                for (let r = 0; r < 5; r++)
+                  for (const s of [-1, 1]) {
+                    const z = 7 + r * 4.6,
+                      x = s * (half(z) - 3.4);
+                    if (x * s < 1.8) continue;
+                    B.table(x, z, 2.2, 1.1, MAT.plaster, 0.85);
+                    B.at(x, 0.85, z + 0.2, 0.8, 0.5, 0.07, MAT.rubber, false);
+                    B.pic(
+                      x,
+                      0.89,
+                      z + 0.155,
+                      0.72,
+                      0.42,
+                      "-z",
+                      [
+                        sign(
+                          "MERCI|DE TOUT",
+                          ["votre session expire", "vous aussi"],
+                          "#7dffa8",
+                          "#04140a",
+                          90,
+                        ),
+                        sign(
+                          "99 %",
+                          ["ne redémarrez pas", "ne respirez pas"],
+                          "#5fe3ff",
+                          "#041018",
+                          150,
+                        ),
+                        sign(
+                          "RÉUNION",
+                          ["« pour préparer", "la réunion »"],
+                          "#ffb347",
+                          "#160d02",
+                          90,
+                        ),
+                        sign(
+                          "💀",
+                          ["compilation réussie", "équipe supprimée"],
+                          "#ffffff",
+                          "#200406",
+                          170,
+                        ),
+                      ][(r * 2 + (s > 0 ? 1 : 0)) % 4],
+                    );
+                    B.chair(x, z - 1, -1, MAT.rubber);
+                    if ((r + (s > 0 ? 1 : 0)) % 2) B.carton(x + 0.7, 0.85, z, 0.5);
+                  }
+                // the prow: the corner office
+                B.table(-0.95, 34, 1.7, 1, MAT.red);
+                B.chair(-0.9, 35.2, 1, MAT.rubber);
+                B.pic(
+                  0,
+                  2.6,
+                  0.1,
+                  6.4,
+                  1.5,
+                  "+z",
+                  sign(
+                    "BIENVEILLANCE",
+                    ["obligatoire, sous peine de renvoi"],
+                    "#1a1210",
+                    "#ffd1dc",
+                    84,
+                  ),
+                  false,
+                );
+                B.pic(
+                  -8.4,
+                  1.1,
+                  0.1,
+                  2.2,
+                  2.2,
+                  "+z",
+                  sign("BABY-FOOT", ["en deuil"], "#ffffff", "#123a6b", 92),
+                  false,
+                );
+                B.at(6.6, 0, 3, 2.4, 0.9, 1.3, MAT.felt);
+                B.at(-6.8, 0, 2.6, 0.9, 1.9, 0.8, MAT.steel);
+                B.pic(
+                  -6.8,
+                  1.1,
+                  3.02,
+                  0.7,
+                  0.6,
+                  "+z",
+                  sign("CAFÉ|2 CONGÉS", [], "#ffb347", "#160d02", 92),
+                );
+                for (let i = 0; i < 14; i++)
+                  B.carton(
+                    -1.6 + (i % 5) * 0.8,
+                    Math.floor(i / 5) * 0.72,
+                    28 + (i % 2) * 0.3,
+                    0.62,
+                  );
+                B.egg(-6.8, 1.6, 3.4, 1.9, "Prendre un café", [
+                  "2 jours de congé débités. Il est froid. C'était celui d'un licencié.",
+                  "« Sucre ? Ajoutez vos RTT. »",
+                  "La machine a démissionné. Elle a eu un pot de départ, elle.",
+                ]);
+                B.egg(6.6, 1.2, 3.6, 2.1, "Jouer au baby-foot", [
+                  "Tous les joueurs sont soudés à la même barre. C'est ça, l'esprit d'équipe.",
+                  "Le gardien a fait un burn-out. Il a une jambe de bois. Comme les autres.",
+                ]);
+                B.egg(4, 1.3, 11.2, 2.2, "Lire l'écran resté allumé", [
+                  "Brouillon non envoyé : « Bonjour, je refuse. » Heure : trois ans.",
+                  "Onglets ouverts : 87. Le 88ᵉ était « Comment élever des chèvres ».",
+                ]);
+                B.egg(-4.6, 1.3, 7.2, 2.2, "Ouvrir la visioconférence", [
+                  "« Vous êtes en muet. » Vous l'êtes depuis votre embauche.",
+                  "Douze caméras éteintes. Onze boucles vidéo. Un mort.",
+                ]);
+                B.egg(0, 1.2, 27.4, 2.3, "Fouiller le mur de cartons", [
+                  "Un cactus. Un badge. Un cactus. Un doudou. Un cactus. Le cactus a survécu à tous.",
+                  "Un carton respire. Vous le refermez, par politesse.",
+                ]);
+                B.egg(-0.6, 1.4, 33, 2, "Parler au manager", [
+                  "« Ma porte est toujours ouverte. » On la lui a retirée. Mesure d'économie.",
+                  "« On est une famille. » Il vous a déjà vendu deux frères.",
+                  "« Je t'ai mis un point à 18 h 58. Vendredi. C'est pour ton bien-être. »",
+                ]);
+                B.egg(0, 1.8, 37.4, 1.8, "Regarder par la proue", [
+                  "La plus belle vue de la ville. On l'a donnée à l'imprimante.",
+                  "En bas, le vent emporte vos collègues. Ils ont l'air légers.",
+                ]);
+                B.egg(0, 2.6, 1.6, 2, "Respecter l'affiche", [
+                  "Vous souriez. Un capteur valide. Vous pouvez arrêter dans 40 ans.",
+                ]);
+                B.npcs.push({
+                  x: -0.9,
+                  z: 34.9,
+                  a: Math.PI,
+                  model: "mage",
+                  clip: "Spellcasting",
+                  hood: [0.45, 0.12, 0.2],
+                  skin: 0,
+                });
+                B.dyn.push((pr) => {
+                  skeleton(
+                    pr,
+                    place(B, half(11.6) - 3.4, 0, 10.6),
+                    [0.05, 0.2, 0.5],
+                    Math.sin(time) * 0.05,
+                  );
+                  skeleton(pr, place(B, -(half(20.8) - 3.4), 0, 19.8), null, 0.3);
+                });
+              },
+            },
+            // 8. 34th Street: where the balloons are kept between two parades
+            {
+              name: "Hangar de la parade",
+              doors: [[1668, 1010.5, 0, -1]],
+              make(B) {
+                B.shell(34, 42, 15, MAT.concrete, MAT.concrete, MAT.steel);
+                for (const z of [6, 14, 22, 30, 38]) {
+                  B.at(0, 12.6, z, 34, 0.35, 0.35, MAT.steel, false);
+                  B.at(0, 14, z, 34, 0.35, 0.35, MAT.steel, false);
+                  for (let x = -16; x < 16; x += 3.2)
+                    for (const k of [0, 1])
+                      B.quad(
+                        [x + k * 1.6, 12.8, z],
+                        [x + k * 1.6 + 0.25, 12.8, z],
+                        [x + 1.6 - k * 1.6 + 1.6 * k + 0.25, 14, z],
+                        [x + 1.6 - k * 1.6 + 1.6 * k, 14, z],
+                        [0, 0, -1],
+                        0.3,
+                        1.4,
+                        MAT.steel,
+                      );
+                  for (const x of [-9, 9]) {
+                    B.cyl(x, z, 0.9, 11.6, 12.2, MAT.steel, 12, 0.3, false);
+                    B.cyl(x, z, 0.6, 11.5, 11.6, MAT.lamp, 12, 0.6, false);
+                    B.glow(x, 11.4, z, 2.6, [1, 0.85, 0.6]);
+                    if (z % 16 === 6 || z === 30) B.light(x, 9.6, z, 60, [1, 0.85, 0.62]);
+                  }
+                }
+                for (let i = 0; i < 9; i++) {
+                  B.cyl(-15.4, 6 + i * 1.3, 0.45, 0, 2.5, i % 3 ? MAT.felt : MAT.carpet, 12, 0.45);
+                  B.cyl(-15.4, 6 + i * 1.3, 0.4, 2.5, 2.8, MAT.steel, 12, 0.12, false);
+                }
+                B.table(13, 8, 5, 1.6, MAT.wood);
+                for (let i = 0; i < 6; i++)
+                  B.at(11.2 + i * 0.75, 0.95, 8, 0.5, 0.16, 0.6, MAT.carpet, false);
+                B.pic(
+                  0,
+                  7,
+                  41.9,
+                  10,
+                  4,
+                  "-z",
+                  sign(
+                    "ZÉRO ACCIDENT",
+                    ["cette semaine (nous sommes lundi)"],
+                    "#1a1210",
+                    "#ffd23f",
+                    74,
+                  ),
+                  false,
+                );
+                B.pic(
+                  13,
+                  2.6,
+                  0.1,
+                  3,
+                  3,
+                  "+z",
+                  sign("BÉNÉVOLES", ["non payés", "non rendus"], "#ffffff", "#8e1515", 82),
+                  false,
+                );
+                B.pic(
+                  -16.9,
+                  3.6,
+                  12,
+                  3,
+                  3,
+                  "+x",
+                  sign(
+                    "HÉLIUM",
+                    ["ne pas inhaler", "avant une rupture"],
+                    "#0b3a4a",
+                    "#d6f5ff",
+                    100,
+                  ),
+                  false,
+                );
+                B.at(10.6, 0, 33, 4.4, 0.6, 3, MAT.wood);
+                B.egg(
+                  -14.4,
+                  1.6,
+                  10,
+                  2.4,
+                  "Inhaler l'hélium",
+                  [
+                    "« Je vous annonce votre licenciement. » Avec cette voix, ça passe beaucoup mieux.",
+                    "Votre voix monte. C'est la seule chose qui monte, ici, avec les loyers.",
+                  ],
+                  "helium",
+                );
+                B.egg(
+                  -7,
+                  1.4,
+                  20,
+                  3.4,
+                  "Regonfler Capitaine Undefined",
+                  [
+                    "Pfff. Il se redresse. Il demande s'il est défini. Vous mentez. Il retombe.",
+                    "La valve porte un mot : « Ne pas réanimer. Signé : le compilateur. »",
+                  ],
+                  "inflate",
+                );
+                B.egg(7.4, 1.6, 21, 3.4, "Consoler l'Octet", [
+                  "« Ils m'ont dit que je prenais trop de place. J'étais un seul octet, monsieur. Un seul. »",
+                  "« Mon frère fait 1 024 fois ma taille. À Noël, on ne m'entend pas. »",
+                ]);
+                B.egg(13, 1.3, 7, 2.4, "Essayer un gilet de bénévole", [
+                  "Il est encore chaud. Au dos : « Si vous me voyez flotter, prévenez ma femme ».",
+                  "Vous signez. C'était un CDD. Puis un testament.",
+                ]);
+                B.egg(10.6, 1.2, 32.4, 2.8, "Soulever la bâche", [
+                  "Le ballon du Fondateur. Interdit de parade : il se gonfle tout seul.",
+                  "Dessous, un lanceur d'alerte. « Refermez, il y a un courant d'air. »",
+                ]);
+                B.egg(
+                  0,
+                  1.8,
+                  40,
+                  3,
+                  "Vérifier le compteur d'accidents",
+                  ["Le panneau tombe. C'est lundi, 9 h 04. On le remet à zéro avec votre main."],
+                  "alarm",
+                );
+                B.egg(13, 2.6, 1.6, 2.4, "Lire l'affiche des bénévoles", [
+                  "Avantage : on vous fournit la corde.",
+                  "« Expérience enrichissante. » Pour qui, c'est en bas, en gris clair.",
+                ]);
+                B.egg(2, 1.2, 12, 2.4, "Parler au chef de parade", [
+                  "« Le vent ? On a un protocole : on crie. Puis on recrute. »",
+                  "« L'an dernier, le Crabe en a emporté quatre. Trois ont été promus. »",
+                ]);
+                B.npcs.push({
+                  x: 2,
+                  z: 13,
+                  a: Math.PI,
+                  model: "barbarian",
+                  clip: "Idle",
+                  hood: [0.5, 0.35, 0.04],
+                  skin: 4,
+                });
+                B.dyn.push((pr, room) => {
+                  const up =
+                      ease(0, 1.6, time - room.eggs[1].t) * (1 - ease(3, 5, time - room.eggs[1].t)),
+                    f = 0.22 + up * 0.7,
+                    v = [0.32, 0.05, 0.62],
+                    l = v.map((q) => q * 0.12);
+                  drawBalls(pr, chain(place(B, -7, 0, 20.5, 0.4), M.S(1 + (1 - up) * 0.35, f, 1)), [
+                    [0, 7.8, 0, 6, 6, 5.4, v, l],
+                    [0, 7.4, 1.8, 4.2, 4, 3, [0.004, 0.004, 0.006]],
+                    [-0.9, 7.8, 3.1, 0.8, 0.35, 0.4, [0.2, 0.9, 1], [0.3 * up, 1.6 * up, 2 * up]],
+                    [0.9, 7.8, 3.1, 0.8, 0.35, 0.4, [0.2, 0.9, 1], [0.3 * up, 1.6 * up, 2 * up]],
+                    [0, 3, 0, 4.8, 5.6, 4, v, l],
+                    [-3.2, 3.4, 0, 1.8, 4.4, 1.8, v, l],
+                    [3.2, 3.4, 0, 1.8, 4.4, 1.8, v, l],
+                  ]);
+                  const b = place(B, 7.4, 3.2 + Math.sin(time * 0.8) * 0.12, 22, Math.PI - 0.35),
+                    blue = [0.05, 0.16, 0.62];
+                  drawFigure(pr, b, [[M.S(6, 6, 4.6), blue, blue.map((q) => q * 0.15)]]);
+                  drawBalls(pr, chain(b, M.S(5.3, 5.3, 5.3), M.T(0, -1.42, 0)), [
+                    ...eyes(1.6, 0.43, 0.27, 0.2),
+                    [0, 1.3, 0.44, 0.34, 0.07, 0.06, [0.75, 0.1, 0.12]],
+                  ]);
+                  // a tear
+                  const t = (time * 0.5) % 1;
+                  drawBalls(pr, b, [
+                    [1.1, 0.7 - t * 3.4, 2.5, 0.34, 0.5, 0.24, [0.3, 0.6, 0.9], [0.05, 0.14, 0.3]],
+                  ]);
+                  drawBalls(pr, place(B, 10.6, 0.9, 33), [
+                    [0, 0, 0, 4.2, 1.9, 2.8, [0.2, 0.22, 0.2], [0.02, 0.02, 0.02]],
+                    [-1.1, 0.5, 0.4, 1.6, 1.4, 1.5, [0.2, 0.22, 0.2], [0.02, 0.02, 0.02]],
+                  ]);
+                });
+              },
+            },
+            // 9. The United Nations: the assembly
+            {
+              name: "Assemblée des langages morts",
+              doors: [[100, 1713, 1, 0]],
+              make(B) {
+                B.shell(38, 46, 17, MAT.carpet, MAT.wood, MAT.plaster);
+                // the wall behind the platform, in brass, and the platform
+                B.box(-9, 9, 0, 15, 44.6, 46, MAT.brass);
+                B.box(-8, 8, 0, 0.7, 36.6, 44.6, MAT.red);
+                B.box(-6, 6, 0.7, 1.4, 40, 44.6, MAT.red);
+                B.box(-3.4, 3.4, 1.4, 2.6, 41, 42.2, MAT.red);
+                B.at(0, 0.7, 37.8, 1.7, 1.2, 0.8, MAT.black);
+                B.at(0, 1.9, 37.8, 0.05, 0.5, 0.05, MAT.steel, false);
+                B.ball(0, 2.44, 37.8, 0.12, 0.16, 0.12, MAT.rubber);
+                for (const s of [-1, 1]) {
+                  B.pic(
+                    s * 13.6,
+                    6,
+                    45.8,
+                    7.4,
+                    6.4,
+                    "-z",
+                    s < 0
+                      ? board("VOTE N° 128", [
+                          ["Libérer la mémoire", "POUR", "#7dffa8"],
+                          ["Ramasse-miettes", "VETO", "#ff5a4a"],
+                          ["Week-end", "ABSTENTION"],
+                          ["Tabulations", "GUERRE", "#ff5a4a"],
+                          ["Espaces", "GUERRE", "#ff5a4a"],
+                          ["Dignité", "HORS SUJET"],
+                          ["Buffet", "UNANIMITÉ", "#7dffa8"],
+                        ])
+                      : board("ORDRE DU JOUR", [
+                          ["1. minute de silence", "4 h"],
+                          ["2. point-virgule", "9 h"],
+                          ["3. paix", "NON RETENU", "#ff5a4a"],
+                          ["4. cookies (à manger)", "2 h"],
+                          ["5. nommer une variable", "2 morts", "#ff5a4a"],
+                          ["6. clôture", "JAMAIS"],
+                        ]),
+                  );
+                  for (let i = 0; i < 5; i++)
+                    B.at(s * 18.9, 5, 6 + i * 8, 0.2, 7, 4, MAT.window, false, i);
+                }
+                const names = [
+                  "COBOL",
+                  "PASCAL",
+                  "ALGOL",
+                  "LOGO",
+                  "FORTRAN",
+                  "BASIC",
+                  "LISP",
+                  "PROLOG",
+                  "ADA",
+                ];
+                let n = 0;
+                for (let r = 0; r < 5; r++) {
+                  const R = 12 + r * 4.6,
+                    seats = 5 + r;
+                  for (let i = 0; i < seats; i++) {
+                    const a = ((i - (seats - 1) / 2) / seats) * 2.2,
+                      x = Math.sin(a) * R,
+                      z = 38 - Math.cos(a) * R;
+                    if (Math.abs(x) < 1.8 || z < 4 || Math.abs(x) > 17) continue;
+                    B.at(x, 0, z, 2.3, 0.95, 0.8, MAT.wood);
+                    B.at(x, 0.95, z, 2.3, 0.05, 0.9, MAT.felt, false);
+                    B.chair(x - 0.5, z - 0.9, -1, MAT.rubber);
+                    B.chair(x + 0.5, z - 0.9, -1, MAT.rubber);
+                    if (n < 9)
+                      B.pic(
+                        x,
+                        0.55,
+                        z - 0.42,
+                        1.2,
+                        0.32,
+                        "-z",
+                        (
+                          (t) => (c) =>
+                            sign(t, [], "#111111", "#f4efe4", 150)(c)
+                        )(names[n]),
+                        false,
+                      );
+                    n++;
+                  }
+                }
+                for (const [x, z] of [
+                  [-9, 12],
+                  [9, 12],
+                  [-9, 28],
+                  [9, 28],
+                ]) {
+                  B.cyl(x, z, 2.4, 16.6, 16.9, MAT.lamp, 18, 2.4, false);
+                  B.glow(x, 16.4, z, 5);
+                  B.light(x, 13, z, 105);
+                }
+                B.light(0, 9, 38, 70);
+                B.table(-14.5, 6, 5, 1.5);
+                for (let i = 0; i < 9; i++)
+                  B.cyl(
+                    -16.4 + i * 0.48,
+                    6 + (i % 2) * 0.4,
+                    0.13,
+                    0.95,
+                    1.12 + (i % 3) * 0.1,
+                    [MAT.card, MAT.lamp, MAT.felt][i % 3],
+                    8,
+                    0.1,
+                    false,
+                  );
+                B.egg(
+                  0,
+                  2,
+                  36,
+                  2.6,
+                  "Prendre la parole à la tribune",
+                  [
+                    "« Mes chers morts… » Applaudissements. Personne ne respire.",
+                    "Votre micro est coupé. Le procès-verbal vous attribue une guerre.",
+                    "« Je propose la paix entre tabulations et espaces. » On vous évacue par les toits.",
+                  ],
+                  "applause",
+                );
+                B.egg(-14.5, 1.4, 7.4, 2.4, "Se servir au buffet", [
+                  "Petits-fours de 1959. Le délégué d'à côté aussi.",
+                  "C'est le seul point voté à l'unanimité. Le deuxième était de ne pas le payer.",
+                ]);
+                B.egg(
+                  -13.6,
+                  3,
+                  43.6,
+                  3.2,
+                  "Contester le vote",
+                  ["Votre objection est inscrite à l'ordre du jour. En 2061. Après le buffet."],
+                  "alarm",
+                );
+                B.egg(13.6, 3, 43.6, 3.2, "Lire l'ordre du jour", [
+                  "Point 5, « nommer une variable » : les deux morts étaient d'accord. C'est ce qui les a tués.",
+                ]);
+                B.egg(5.4, 1.4, 25.5, 2.6, "Réveiller le délégué de COBOL", [
+                  "Il est mort en 1994. Il fait encore tourner votre banque.",
+                  "« Ils m'appellent quand ça brûle. 2 000 € l'heure. Je n'ai jamais été aussi vivant. »",
+                ]);
+                B.egg(-5.6, 1.4, 25.5, 2.6, "Interroger la déléguée de LISP", [
+                  "« (((((aidez-moi))))) »",
+                  "« J'ai eu raison en 1958. (Personne (ne (me (l'a (pardonné))))) »",
+                ]);
+                B.egg(-8.5, 1.4, 18.5, 2.6, "Écouter la traduction simultanée", [
+                  "Canal 1 : la langue. Canal 2 : ce qu'il pense. Canal 2 est interdit par la Convention.",
+                ]);
+                B.egg(
+                  5.6,
+                  2.4,
+                  36,
+                  2.6,
+                  "Admirer l'emblème",
+                  [
+                    "Une planète et ses orbites. Peras tourne autour de rien. C'est ce qui le rend stable.",
+                    "Autour, deux rameaux. D'olivier, à l'origine. De câble réseau, depuis les économies.",
+                  ],
+                  "applause",
+                );
+                B.egg(16.6, 1.6, 6.5, 2.4, "Sortir par la porte de la délégation d'ADA", [
+                  "Elle vérifie tout deux fois. La porte est prouvée correcte. Elle n'a pas de poignée.",
+                ]);
+                B.npcs.push({
+                  x: 0,
+                  z: 42.9,
+                  y: 1.4,
+                  a: Math.PI,
+                  model: "knight",
+                  clip: "Idle",
+                  hood: [0.1, 0.12, 0.3],
+                  skin: 2,
+                });
+                B.dyn.push((pr, room) => {
+                  // the emblem: a planet, its orbits
+                  const g = [0.75, 0.55, 0.16],
+                    l = [0.16, 0.1, 0.02],
+                    e = place(B, 0, 9.4, 44.3);
+                  drawBalls(pr, e, [[0, 0, 0, 3, 3, 1, g, l]]);
+                  for (const a of [0.5, -0.5])
+                    drawFigure(
+                      pr,
+                      chain(e, M.RZ(a)),
+                      Array.from({ length: 30 }, (_, i) => {
+                        const t = (i / 30) * 6.2832;
+                        return [
+                          chain(
+                            M.T(Math.cos(t) * 3.4, Math.sin(t) * 1.15, -0.4),
+                            M.RZ(Math.atan2(Math.cos(t) * 1.15, -Math.sin(t) * 3.4)),
+                            M.S(0.62, 0.13, 0.13),
+                          ),
+                          g,
+                          l,
+                        ];
+                      }),
+                    );
+                  const t = time * 0.9;
+                  drawBalls(pr, chain(e, M.RZ(0.5)), [
+                    [
+                      Math.cos(t) * 3.4,
+                      Math.sin(t) * 1.15,
+                      -0.5,
+                      0.5,
+                      0.5,
+                      0.5,
+                      [1, 0.2, 0.5],
+                      [0.8, 0.1, 0.35],
+                    ],
+                  ]);
+                  const clap = room.fx.applause > 0 ? Math.sin(time * 16) * 0.12 : 0;
+                  for (const [x, z, h] of [
+                    [5.2, 25.3, [0.3, 0.3, 0.32]],
+                    [-5.6, 25.3, [0.4, 0.1, 0.3]],
+                    [-8.4, 18.4, null],
+                    [9.6, 18.6, [0.1, 0.25, 0.12]],
+                    [3.6, 20.4, null],
+                    [-3.4, 16, [0.4, 0.3, 0.05]],
+                    [7, 14.6, [0.05, 0.12, 0.35]],
+                  ])
+                    skeleton(
+                      pr,
+                      place(B, x, clap > 0 ? 0.05 : 0, z),
+                      h,
+                      clap + Math.sin(time * 0.6 + x) * 0.05,
+                    );
+                });
+              },
+            },
+          ];
+
+          // ---------- entering, searching, leaving ----------
+          let roomBack = null,
+            deed = null;
+          const deedEl = document.getElementById("deed");
+          function makeRoom(i) {
+            const R = ROOMS[i];
+            if (R.built) return R.built;
+            const B = roomBuilder(i);
+            R.make(B);
+            B.name = R.name;
+            B.fx = { alarm: 0, helium: 0, applause: 0 };
+            const c = document.createElement("canvas");
+            c.width = c.height = 2048;
+            const g2 = c.getContext("2d");
+            B.pics.slice(0, 16).forEach((draw, k) => {
+              g2.save();
+              g2.translate((k % 4) * 512, Math.floor(k / 4) * 512);
+              g2.beginPath();
+              g2.rect(0, 0, 512, 512);
+              g2.clip();
+              draw(g2);
+              g2.restore();
+            });
+            B.tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, B.tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+            const data = new Float32Array(B.g);
+            B.count = data.length / 11;
+            B.g.length = 0;
+            B.vao = vao(() => {
+              const b = gl.createBuffer();
+              gl.bindBuffer(gl.ARRAY_BUFFER, b);
+              gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+              attr(0, 3, 11, 0);
+              attr(1, 3, 11, 3);
+              attr(2, 4, 11, 6);
+            });
+            // the lamps, as the shader takes them: the ten strongest
+            const L = B.lights.sort((a, b) => b[3] - a[3]).slice(0, 10);
+            B.nl = L.length;
+            B.lp = new Float32Array(40);
+            B.lc = new Float32Array(40);
+            L.forEach((l, k) => {
+              B.lp.set(l.slice(0, 4), k * 4);
+              B.lc.set([...l.slice(4, 7), 0], k * 4);
+            });
+            return (R.built = B);
+          }
+          const fadeTo = (fn) => {
+            fadeEl.style.opacity = "1";
+            setTimeout(() => {
+              fn();
+              fadeEl.style.opacity = "0";
+            }, 230);
+          };
+          function standAt(p, a, pt = 0) {
+            pl.p = p.slice();
+            pl.v = [0, 0, 0];
+            pl.face = a;
+            pl.ground = true;
+            yaw = a;
+            pitch = pt;
+            if (camMode === 1 || byEyes) camMode = 0;
+            byEyes = false;
+            camPos = [p[0] - Math.sin(a) * 4, p[1] + 2.4, p[2] - Math.cos(a) * 4];
+            lastSafe = p.slice();
+            speech.length = 0;
+          }
+          function enter(i, door) {
+            fadeTo(() => {
+              const B = makeRoom(i),
+                [x, z, nx, nz] = door ?? ROOMS[i].doors[0];
+              roomBack = [[x + nx * 3.4, 0, z + nz * 3.4], Math.atan2(nx, nz)];
+              room = B;
+              standAt([B.ox, 0, B.oz + 2.6], 0, -0.02);
+              pl.fuel = 100;
+              const got = B.eggs.filter((e) => eggsFound.has(e.key)).length;
+              toast(`${B.name} : ${got} / ${B.eggs.length} trouvailles`);
+              rumble(180, 0.5, 0.7);
+            });
+          }
+          function leave() {
+            fadeTo(() => {
+              const [p, a] = roomBack;
+              room = null;
+              standAt(p, a);
+              // the show does not start again in the face of whoever comes out
+              for (const d of DOORS) d.armed = false;
+            });
+          }
+          function search(e) {
+            const line = e.lines[e.k % e.lines.length];
+            e.k++;
+            e.t = time;
+            speech.length = 0;
+            say([e.x, Math.min(e.y + 1.1, 7), e.z], line, 2.6 + line.length * 0.05);
+            if (e.fx) roomFx(e.fx, e);
+            if (!eggsFound.has(e.key)) {
+              eggsFound.add(e.key);
+              try {
+                localStorage.setItem(EGGS_KEY, JSON.stringify([...eggsFound]));
+              } catch (_) {
+                /* a convenience only */
+              }
+              const n = room.eggs.filter((q) => eggsFound.has(q.key)).length,
+                all = ROOMS.reduce((a, R) => a + (R.built?.eggs.length ?? 0), 0);
+              toast(
+                n === room.eggs.length
+                  ? `${room.name} : tout trouvé. Votre vie sociale vous remercie`
+                  : `Trouvaille ${n} / ${room.eggs.length}`,
+              );
+              judge(4, null);
+              if (all === eggsFound.size && ROOMS.every((R) => R.built))
+                toast("Tout trouvé, partout. Personne ne vous attend chez vous ?");
+            } else rumble(300, 0.25, 0.3);
+          }
+          function roomFx(k, e) {
+            const F = room.fx;
+            if (k === "alarm") {
+              F.alarm = 3;
+              rumble(500, 0.8, 1.2);
+            } else if (k === "lever" || k === "stop") {
+              F.alarm = 0.6;
+              rumble(110, 1.2, 1);
+            } else if (k === "helium") F.helium = 6;
+            else if (k === "applause") {
+              F.applause = 4;
+              rumble(1400, 0.4, 2.6);
+            } else if (k === "zap") {
+              F.zap = 0.7;
+              rumble(700, 1, 0.5);
+              pl.v[1] = 6;
+              pl.ground = false;
+            } else if (k === "bills" || k === "pages" || k === "inflate") {
+              if (k !== "inflate") {
+                room.bursts = (room.bursts ?? []).slice(-1);
+                room.bursts.push({
+                  d: {
+                    x: e.x,
+                    z: e.z + (e.z < room.oz + room.d / 2 ? -0.5 : 0.5),
+                    out: 1,
+                    far: 4,
+                    aside: 5,
+                    kind: k === "bills" ? "bill" : "page",
+                  },
+                  t: time,
+                  seed: 311 * room.bursts.length,
+                });
+              }
+              rumble(260, 0.7, 1.2);
+            } else rumble(220, 0.5, 0.8);
+          }
+          // What the player can do here: the nearest thing within reach.
+          function findDeed() {
+            const p = pl.p;
+            let best = null,
+              bd = 1e9;
+            const offer = (x, z, r, label, run) => {
+              const d = Math.hypot(p[0] - x, p[2] - z);
+              if (d < r && d / r < bd) {
+                bd = d / r;
+                best = { label, run };
+              }
+            };
+            if (room) {
+              offer(room.ox, room.oz + 0.6, 2.4, "Sortir", leave);
+              for (const e of room.eggs)
+                if (Math.abs(p[1] - e.y) < 6.5)
+                  offer(e.x, e.z, e.r + 0.4, e.label, () => search(e));
+            } else if (p[1] < 6) {
+              ROOMS.forEach((R, i) => {
+                for (const d of R.doors)
+                  offer(d[0] + d[2], d[1] + d[3], 4.6, `Entrer : ${R.name}`, () => knock(i, d));
+              });
+              streetDeeds(offer);
+            }
+            return best;
+          }
+          function deedStep() {
+            const d = started && placesEl.hidden ? findDeed() : null;
+            if ((d?.label ?? "") !== (deed?.label ?? "")) {
+              deedEl.hidden = !d;
+              deedEl.querySelector("span").textContent = d?.label ?? "";
+            }
+            deed = d;
+          }
+          deedEl.addEventListener("click", () => deed?.run());
+          addEventListener("keydown", (e) => {
+            if (e.code === "KeyE" && !e.repeat && started) deed?.run();
+          });
+          function roomStep(dt) {
+            for (let i = speech.length - 1; i >= 0; i--) {
+              speech[i].t -= dt;
+              if (speech[i].t <= 0) speech.splice(i, 1);
+            }
+            for (const k of Object.keys(room.fx)) room.fx[k] = Math.max(0, room.fx[k] - dt);
+            for (const n of room.npcs)
+              if (n.walk) {
+                const a = time * 0.22 + n.walk;
+                n.a = Math.atan2(Math.cos(a), -Math.sin(a) * 0.6);
+                n.x = Math.sin(a) * (9 + n.walk) * 1.1;
+                n.z = 19 + Math.cos(a) * (9 + (n.walk % 3) * 2) * 0.9;
+              }
+          }
+          function drawRoom(VP, eye, R, U) {
+            const B = room,
+              pr = P.room;
+            const set = (vp, cam, mir) => {
+              gl.useProgram(pr);
+              gl.uniformMatrix4fv(pr.u("uVP"), false, vp);
+              gl.uniform3fv(pr.u("uCam"), cam);
+              gl.uniform1f(pr.u("uTime"), time);
+              gl.uniform1f(pr.u("uMir"), mir);
+              gl.uniform1f(
+                pr.u("uAlarm"),
+                Math.min(1, B.fx.alarm * 2) * (0.5 + 0.5 * Math.sin(time * 12)),
+              );
+              gl.uniform1f(pr.u("uZap"), B.fx.zap ?? 0);
+              gl.uniform1i(pr.u("uN"), B.nl);
+              gl.uniform4fv(pr.u("uL"), B.lp);
+              gl.uniform4fv(pr.u("uLC"), B.lc);
+              gl.uniform3f(pr.u("uBox"), B.w, B.h, B.d);
+              gl.uniform2f(pr.u("uO"), B.ox, B.oz);
+              gl.activeTexture(gl.TEXTURE0);
+              gl.bindTexture(gl.TEXTURE_2D, B.tex);
+              gl.uniform1i(pr.u("uTex"), 0);
+              gl.bindVertexArray(B.vao);
+              gl.drawArrays(gl.TRIANGLES, 0, B.count);
+            };
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthMask(true);
+            gl.disable(gl.BLEND);
+            // the polished floor: the room drawn below it, then the floor laid over, a little see-through
+            if (Q().mirror) set(M.mul(VP, M.S(1, -1, 1)), [eye[0], -eye[1], eye[2]], 1);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            set(VP, eye, 0);
+            gl.disable(gl.BLEND);
+            const a = P.actor;
+            gl.useProgram(a);
+            gl.uniformMatrix4fv(a.u("uVP"), false, VP);
+            gl.uniform3fv(a.u("uCam"), eye);
+            gl.uniform1f(a.u("uDecal"), 0);
+            gl.uniform1f(a.u("uIn"), 1);
+            gl.uniform1i(a.u("uTex"), 0);
+            gl.bindVertexArray(cubeVAO);
+            for (const f of B.dyn) f(a, B);
+            gl.useProgram(P.skin);
+            gl.uniform1f(P.skin.u("uIn"), 1);
+            drawNPCs(
+              VP,
+              B.npcs.map((n, i) => ({
+                model: n.model,
+                clip: n.clip,
+                t: n.frozen ?? time + i * 1.3,
+                base: chain(M.T(B.ox + n.x, n.y ?? 0, B.oz + n.z), M.RY(n.a)),
+                hood: n.hood,
+                skin: NPC_SKIN[n.skin % NPC_SKIN.length],
+              })),
+            );
+            if (camMode !== 2) drawPlayer(VP);
+            drawBursts(VP, eye, B.bursts ?? []);
+            placeBubbles(VP);
+            // the lamps' halos, the marks of what has not been searched yet, the jet's fire
+            let n = 0;
+            const put = (x, y, z, r, g, b, s) => {
+              const o = n * 7;
+              dyn[o] = x;
+              dyn[o + 1] = y;
+              dyn[o + 2] = z;
+              dyn[o + 3] = r;
+              dyn[o + 4] = g;
+              dyn[o + 5] = b;
+              dyn[o + 6] = s;
+              n++;
+            };
+            for (const [x, y, z, s, r, g, b] of B.glows)
+              put(x, y, z, r * 0.07, g * 0.07, b * 0.07, s);
+            for (const e of B.eggs)
+              if (!eggsFound.has(e.key)) {
+                const k = 0.5 + 0.5 * Math.sin(time * 3 + e.x);
+                put(
+                  e.x,
+                  Math.min(e.y + 0.55, 5) + k * 0.12,
+                  e.z,
+                  1.1 * k + 0.2,
+                  0.3,
+                  0.75 * k + 0.1,
+                  0.16,
+                );
+              }
+            for (const q of parts) {
+              const t = q.l / q.m,
+                k = (1 - t) * (1 - t);
+              put(
+                q.x,
+                q.y,
+                q.z,
+                1.3 * k,
+                (0.45 + 0.5 * (1 - t)) * k,
+                (0.2 + 0.9 * (1 - t)) * k * (1 - t),
+                0.18 + t * 0.3,
+              );
+            }
+            gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, dyn, 0, n * 7);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE);
+            gl.depthMask(false);
+            gl.useProgram(P.sprite);
+            gl.uniformMatrix4fv(P.sprite.u("uVP"), false, VP);
+            gl.uniform3fv(P.sprite.u("uR"), R);
+            gl.uniform3fv(P.sprite.u("uU"), U);
+            gl.uniform3fv(P.sprite.u("uCam"), eye);
+            gl.uniform1f(P.sprite.u("uMirror"), 0);
+            gl.bindVertexArray(dynVAO);
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+            gl.disable(gl.BLEND);
+            gl.depthMask(true);
+          }
+          // The entrances, on the street: a lit door, its brass, its sign.
+          const entranceSign = facadeTex(512, 128, (g) => {
+            g.fillStyle = "#120b05";
+            g.fillRect(0, 0, 512, 128);
+            g.strokeStyle = "#ffd87a";
+            g.lineWidth = 6;
+            g.strokeRect(8, 8, 496, 112);
+            g.fillStyle = "#ffd87a";
+            g.textAlign = "center";
+            g.font = "900 78px 'Big Shoulders Display', Georgia, serif";
+            g.fillText("ENTRÉE LIBRE", 256, 90, 460);
+          });
+          function drawEntrances(pr) {
+            const gold = [0.6, 0.42, 0.14],
+              lamp = [0.1, 0.06, 0.01];
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, entranceSign);
+            ROOMS.forEach((R, i) => {
+              if (i === 1) return;
+              for (const [x, z, nx, nz] of R.doors) {
+                if (Math.hypot(camPos[0] - x, camPos[2] - z) > 220) continue;
+                const b = chain(M.T(x, 0, z), M.RY(Math.atan2(nx, nz)));
+                drawFigure(pr, b, [
+                  [
+                    chain(M.T(0, 1.7, 0.1), M.S(3.5, 3.4, 0.12)),
+                    [0.3, 0.22, 0.12],
+                    [0.55, 0.38, 0.17],
+                  ],
+                  ...[-1.85, 0, 1.85].map((o) => [
+                    chain(M.T(o, 1.75, 0.2), M.S(o ? 0.3 : 0.1, 3.5, 0.3)),
+                    gold,
+                    lamp,
+                  ]),
+                  [chain(M.T(0, 3.6, 0.25), M.S(4.2, 0.4, 0.5)), gold, lamp],
+                  [chain(M.T(0, 1.75, 0.2), M.S(3.5, 0.08, 0.2)), gold, lamp],
+                  [
+                    chain(M.T(0, 4.3, 0.3), M.S(3.8, 0.95, 0.12)),
+                    [1, 1, 1],
+                    [0.05, 0.03, 0],
+                    [1, 0, -1, 1],
+                  ],
+                  [chain(M.T(0, 0.02, 1.7), M.S(3, 0.03, 3)), [0.3, 0.02, 0.03]],
+                ]);
+              }
+            });
           }
 
           // ---------- the places with a show, one key or one tap away ----------
@@ -8073,6 +11544,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             setPlaces(false);
             fadeEl.style.opacity = "1";
             setTimeout(() => {
+              room = null;
               pl.p = a.p.slice();
               pl.v = [0, 0, 0];
               pl.face = a.yaw;
@@ -8113,7 +11585,19 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             w.textContent = a.what;
             b.append(k, n, w);
             b.addEventListener("click", () => goTo(i));
-            placesEl.append(b);
+            const inside = document.createElement("button");
+            inside.type = "button";
+            inside.className = "in";
+            inside.textContent = "Entrer";
+            inside.setAttribute("aria-label", `Entrer : ${ROOMS[i].name}`);
+            inside.addEventListener("click", () => {
+              setPlaces(false);
+              enter(i);
+            });
+            const row = document.createElement("div");
+            row.className = "place";
+            row.append(b, inside);
+            placesEl.append(row);
           });
           document
             .getElementById("placesBtn")
@@ -8297,6 +11781,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
           function chatter(key, at, dt, r = 24) {
             const k = (talk[key] ??= { t: 2 + Math.random() * 4, last: -1 });
             k.t -= dt;
+            // nobody speaks to the officially dead
+            if (citizen.gone > 0) return;
             if (k.t > 0 || Math.hypot(pl.p[0] - at[0], pl.p[2] - at[2]) > r) return;
             const pool = LINES[key];
             let i = Math.floor(Math.random() * pool.length);
@@ -8492,6 +11978,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             costumesStep(dt);
             billsStep();
             showsStep(dt);
+            satireStep(dt);
             chatter("gc", [gc.p[0], 2.6, gc.p[2]], dt, 18);
             chatter("lob", [CROWD.lob.p[0], 2.5, CROWD.lob.p[2]], dt);
             chatter("npm", [CROWD.npm.p[0], 2.5, CROWD.npm.p[2]], dt);
@@ -9320,6 +12807,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               }
             ballLights(put);
             stormLights(put);
+            droneLights(put);
             for (const a of antennas) {
               const on = Math.sin(time * 2.4 + a[3]) > 0.55;
               if (on) put(a[0], a[1], a[2], 1.6, 0.08, 0.04, 1.4);
@@ -9864,154 +13352,167 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             const R = [view[0], view[4], view[8]],
               U = [view[1], view[5], view[9]],
               F = [-view[2], -view[6], -view[10]];
-            const n = fillSprites();
-            uploadPaint();
-            gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
-            gl.bufferSubData(gl.ARRAY_BUFFER, 0, dyn, 0, n * 7);
-            if (RT.refl) drawMirror(VP, eye, at, R, U, F, n, fov, aspect);
-            const fb = RT.ms ? RT.ms.f : RT.scene.f;
-            gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-            gl.viewport(0, 0, RT.w, RT.h);
-            gl.clearColor(0, 0, 0, 1);
-            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-            gl.bindVertexArray(emptyVAO);
-            gl.disable(gl.DEPTH_TEST);
-            gl.depthMask(false);
-            gl.useProgram(P.sky);
-            gl.uniform3fv(P.sky.u("uR"), R);
-            gl.uniform3fv(P.sky.u("uU"), U);
-            gl.uniform3fv(P.sky.u("uF"), F);
-            gl.uniform2f(P.sky.u("uTan"), Math.tan(fov / 2) * aspect, Math.tan(fov / 2));
-            gl.uniform1f(P.sky.u("uTime"), time);
-            gl.uniform3fv(P.sky.u("uCam"), eye);
-            gl.drawArrays(gl.TRIANGLES, 0, 3);
-            gl.enable(gl.BLEND);
-            gl.blendFunc(gl.ONE, gl.ONE);
-            gl.useProgram(P.sprite);
-            gl.uniformMatrix4fv(P.sprite.u("uVP"), false, VP);
-            gl.uniform3fv(P.sprite.u("uR"), R);
-            gl.uniform3fv(P.sprite.u("uU"), U);
-            gl.uniform3fv(P.sprite.u("uCam"), eye);
-            gl.uniform1f(P.sprite.u("uMirror"), 1);
-            if (Q().mirror && !RT.refl) {
+            gl.useProgram(P.actor);
+            gl.uniform1f(P.actor.u("uIn"), 0);
+            gl.useProgram(P.skin);
+            gl.uniform1f(P.skin.u("uIn"), 0);
+            if (room) {
+              gl.bindFramebuffer(gl.FRAMEBUFFER, RT.ms ? RT.ms.f : RT.scene.f);
+              gl.viewport(0, 0, RT.w, RT.h);
+              gl.depthMask(true);
+              gl.clearColor(0, 0, 0, 1);
+              gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+              drawRoom(VP, eye, R, U);
+            } else {
+              const n = fillSprites();
+              uploadPaint();
+              gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
+              gl.bufferSubData(gl.ARRAY_BUFFER, 0, dyn, 0, n * 7);
+              if (RT.refl) drawMirror(VP, eye, at, R, U, F, n, fov, aspect);
+              const fb = RT.ms ? RT.ms.f : RT.scene.f;
+              gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+              gl.viewport(0, 0, RT.w, RT.h);
+              gl.clearColor(0, 0, 0, 1);
+              gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+              gl.bindVertexArray(emptyVAO);
+              gl.disable(gl.DEPTH_TEST);
+              gl.depthMask(false);
+              gl.useProgram(P.sky);
+              gl.uniform3fv(P.sky.u("uR"), R);
+              gl.uniform3fv(P.sky.u("uU"), U);
+              gl.uniform3fv(P.sky.u("uF"), F);
+              gl.uniform2f(P.sky.u("uTan"), Math.tan(fov / 2) * aspect, Math.tan(fov / 2));
+              gl.uniform1f(P.sky.u("uTime"), time);
+              gl.uniform3fv(P.sky.u("uCam"), eye);
+              gl.drawArrays(gl.TRIANGLES, 0, 3);
+              gl.enable(gl.BLEND);
+              gl.blendFunc(gl.ONE, gl.ONE);
+              gl.useProgram(P.sprite);
+              gl.uniformMatrix4fv(P.sprite.u("uVP"), false, VP);
+              gl.uniform3fv(P.sprite.u("uR"), R);
+              gl.uniform3fv(P.sprite.u("uU"), U);
+              gl.uniform3fv(P.sprite.u("uCam"), eye);
+              gl.uniform1f(P.sprite.u("uMirror"), 1);
+              if (Q().mirror && !RT.refl) {
+                gl.bindVertexArray(lampVAO);
+                gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lampCount);
+                gl.bindVertexArray(dynVAO);
+                gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+              }
+              gl.uniform1f(P.sprite.u("uMirror"), 0);
+              gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+              gl.enable(gl.DEPTH_TEST);
+              gl.depthMask(true);
+              gl.activeTexture(gl.TEXTURE1);
+              gl.bindTexture(gl.TEXTURE_2D, paintTex);
+              gl.activeTexture(gl.TEXTURE0);
+              gl.useProgram(P.ground);
+              gl.uniform2f(
+                P.ground.u("uGO"),
+                Math.round(eye[0] / 100) * 100,
+                Math.round(eye[2] / 100) * 100,
+              );
+              gl.uniform1i(P.ground.u("uPaint"), 1);
+              gl.uniform1i(P.ground.u("uRefl"), 4);
+              gl.activeTexture(gl.TEXTURE5);
+              gl.bindTexture(gl.TEXTURE_2D, mapTex);
+              gl.activeTexture(gl.TEXTURE0);
+              gl.uniform1i(P.ground.u("uMap"), 5);
+              gl.uniform3f(P.ground.u("uRS"), 1 / RT.w, 1 / RT.h, RT.refl ? 1 : 0);
+              if (RT.refl) {
+                gl.activeTexture(gl.TEXTURE4);
+                gl.bindTexture(gl.TEXTURE_2D, RT.refl.t);
+                gl.activeTexture(gl.TEXTURE0);
+              }
+              gl.uniformMatrix4fv(P.ground.u("uVP"), false, VP);
+              gl.uniform3fv(P.ground.u("uCam"), eye);
+              gl.uniform1f(P.ground.u("uTime"), time);
+              gl.uniform4fv(P.ground.u("uPark"), PARK);
+              gl.uniform3fv(P.ground.u("uFlash"), sim.fw.flash);
+              gl.uniform1f(P.ground.u("uWet"), sim.weather.wet);
+              gl.uniform1f(P.ground.u("uSnow"), sim.weather.snow);
+              gl.bindVertexArray(groundVAO);
+              gl.drawArrays(gl.TRIANGLES, 0, 6);
+              gl.disable(gl.BLEND);
+              gl.useProgram(P.build);
+              gl.uniformMatrix4fv(P.build.u("uVP"), false, VP);
+              gl.uniform3fv(P.build.u("uCam"), eye);
+              gl.uniform1f(P.build.u("uTime"), time);
+              gl.uniform3fv(P.build.u("uFlash"), sim.fw.flash);
+              gl.uniform1i(P.build.u("uPaint"), 1);
+              signsOn(P.build);
+              gl.uniform1f(P.build.u("uSnow"), sim.weather.snow);
+              drawIsland(VP, eye, { 0: 3200, [-2]: 2200 }[Q().city] ?? 1300);
+              cityDraw(VP, eye, at);
+              if (tagCount) {
+                gl.enable(gl.BLEND);
+                gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+                gl.depthMask(false);
+                gl.enable(gl.POLYGON_OFFSET_FILL);
+                gl.polygonOffset(-2, -2);
+                gl.useProgram(P.tag);
+                gl.uniformMatrix4fv(P.tag.u("uVP"), false, VP);
+                gl.uniform3fv(P.tag.u("uCam"), eye);
+                gl.uniform1f(P.tag.u("uTime"), time);
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, tagTex);
+                gl.uniform1i(P.tag.u("uTex"), 0);
+                gl.bindVertexArray(tagVAO);
+                gl.drawArrays(gl.TRIANGLES, 0, tagCount);
+                if (stampCount) {
+                  gl.bindTexture(gl.TEXTURE_2D, stampTex);
+                  gl.bindVertexArray(stampVAO);
+                  gl.drawArrays(gl.TRIANGLES, 0, stampCount);
+                }
+                gl.disable(gl.POLYGON_OFFSET_FILL);
+                gl.disable(gl.BLEND);
+                gl.depthMask(true);
+              }
+              if (camMode !== 2) drawPlayer(VP);
+              drawStreet(VP);
+              drawCrowd(VP);
+              drawCostumes(VP);
+              drawShows(VP);
+              drawBirds(VP);
+              placeBubbles(VP);
+              gl.useProgram(P.car);
+              gl.uniformMatrix4fv(P.car.u("uVP"), false, VP);
+              gl.uniform3fv(P.car.u("uCam"), eye);
+              gl.uniform1f(P.car.u("uTime"), time);
+              gl.uniform3fv(P.car.u("uFlash"), sim.fw.flash);
+              {
+                const near = carSort(eye);
+                gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
+                gl.bufferSubData(gl.ARRAY_BUFFER, 0, carSorted, 0, carN * 4);
+                if (carN > near.total) {
+                  gl.bindVertexArray(carVAO);
+                  gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
+                  gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, near.total * 16);
+                  gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, carN - near.total);
+                  gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, 0);
+                }
+                if (near.total) {
+                  drawCarModels(VP, eye, near);
+                  drawCabs(VP, eye, near);
+                }
+              }
+              drawDoors(VP);
+              drawBills(VP, eye);
+              gl.enable(gl.BLEND);
+              gl.blendFunc(gl.ONE, gl.ONE);
+              gl.depthMask(false);
+              gl.useProgram(P.sprite);
+              gl.uniformMatrix4fv(P.sprite.u("uVP"), false, VP);
+              gl.uniform3fv(P.sprite.u("uR"), R);
+              gl.uniform3fv(P.sprite.u("uU"), U);
+              gl.uniform3fv(P.sprite.u("uCam"), eye);
               gl.bindVertexArray(lampVAO);
               gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lampCount);
               gl.bindVertexArray(dynVAO);
               gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
-            }
-            gl.uniform1f(P.sprite.u("uMirror"), 0);
-            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-            gl.enable(gl.DEPTH_TEST);
-            gl.depthMask(true);
-            gl.activeTexture(gl.TEXTURE1);
-            gl.bindTexture(gl.TEXTURE_2D, paintTex);
-            gl.activeTexture(gl.TEXTURE0);
-            gl.useProgram(P.ground);
-            gl.uniform2f(
-              P.ground.u("uGO"),
-              Math.round(eye[0] / 100) * 100,
-              Math.round(eye[2] / 100) * 100,
-            );
-            gl.uniform1i(P.ground.u("uPaint"), 1);
-            gl.uniform1i(P.ground.u("uRefl"), 4);
-            gl.activeTexture(gl.TEXTURE5);
-            gl.bindTexture(gl.TEXTURE_2D, mapTex);
-            gl.activeTexture(gl.TEXTURE0);
-            gl.uniform1i(P.ground.u("uMap"), 5);
-            gl.uniform3f(P.ground.u("uRS"), 1 / RT.w, 1 / RT.h, RT.refl ? 1 : 0);
-            if (RT.refl) {
-              gl.activeTexture(gl.TEXTURE4);
-              gl.bindTexture(gl.TEXTURE_2D, RT.refl.t);
-              gl.activeTexture(gl.TEXTURE0);
-            }
-            gl.uniformMatrix4fv(P.ground.u("uVP"), false, VP);
-            gl.uniform3fv(P.ground.u("uCam"), eye);
-            gl.uniform1f(P.ground.u("uTime"), time);
-            gl.uniform4fv(P.ground.u("uPark"), PARK);
-            gl.uniform3fv(P.ground.u("uFlash"), sim.fw.flash);
-            gl.uniform1f(P.ground.u("uWet"), sim.weather.wet);
-            gl.uniform1f(P.ground.u("uSnow"), sim.weather.snow);
-            gl.bindVertexArray(groundVAO);
-            gl.drawArrays(gl.TRIANGLES, 0, 6);
-            gl.disable(gl.BLEND);
-            gl.useProgram(P.build);
-            gl.uniformMatrix4fv(P.build.u("uVP"), false, VP);
-            gl.uniform3fv(P.build.u("uCam"), eye);
-            gl.uniform1f(P.build.u("uTime"), time);
-            gl.uniform3fv(P.build.u("uFlash"), sim.fw.flash);
-            gl.uniform1i(P.build.u("uPaint"), 1);
-            signsOn(P.build);
-            gl.uniform1f(P.build.u("uSnow"), sim.weather.snow);
-            drawIsland(VP, eye, { 0: 3200, [-2]: 2200 }[Q().city] ?? 1300);
-            cityDraw(VP, eye, at);
-            if (tagCount) {
-              gl.enable(gl.BLEND);
-              gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-              gl.depthMask(false);
-              gl.enable(gl.POLYGON_OFFSET_FILL);
-              gl.polygonOffset(-2, -2);
-              gl.useProgram(P.tag);
-              gl.uniformMatrix4fv(P.tag.u("uVP"), false, VP);
-              gl.uniform3fv(P.tag.u("uCam"), eye);
-              gl.uniform1f(P.tag.u("uTime"), time);
-              gl.activeTexture(gl.TEXTURE0);
-              gl.bindTexture(gl.TEXTURE_2D, tagTex);
-              gl.uniform1i(P.tag.u("uTex"), 0);
-              gl.bindVertexArray(tagVAO);
-              gl.drawArrays(gl.TRIANGLES, 0, tagCount);
-              if (stampCount) {
-                gl.bindTexture(gl.TEXTURE_2D, stampTex);
-                gl.bindVertexArray(stampVAO);
-                gl.drawArrays(gl.TRIANGLES, 0, stampCount);
-              }
-              gl.disable(gl.POLYGON_OFFSET_FILL);
               gl.disable(gl.BLEND);
               gl.depthMask(true);
             }
-            if (camMode !== 2) drawPlayer(VP);
-            drawStreet(VP);
-            drawCrowd(VP);
-            drawCostumes(VP);
-            drawShows(VP);
-            drawBirds(VP);
-            placeBubbles(VP);
-            gl.useProgram(P.car);
-            gl.uniformMatrix4fv(P.car.u("uVP"), false, VP);
-            gl.uniform3fv(P.car.u("uCam"), eye);
-            gl.uniform1f(P.car.u("uTime"), time);
-            gl.uniform3fv(P.car.u("uFlash"), sim.fw.flash);
-            {
-              const near = carSort(eye);
-              gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
-              gl.bufferSubData(gl.ARRAY_BUFFER, 0, carSorted, 0, carN * 4);
-              if (carN > near.total) {
-                gl.bindVertexArray(carVAO);
-                gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
-                gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, near.total * 16);
-                gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, carN - near.total);
-                gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, 0);
-              }
-              if (near.total) {
-                drawCarModels(VP, eye, near);
-                drawCabs(VP, eye, near);
-              }
-            }
-            drawDoors(VP);
-            drawBills(VP, eye);
-            gl.enable(gl.BLEND);
-            gl.blendFunc(gl.ONE, gl.ONE);
-            gl.depthMask(false);
-            gl.useProgram(P.sprite);
-            gl.uniformMatrix4fv(P.sprite.u("uVP"), false, VP);
-            gl.uniform3fv(P.sprite.u("uR"), R);
-            gl.uniform3fv(P.sprite.u("uU"), U);
-            gl.uniform3fv(P.sprite.u("uCam"), eye);
-            gl.bindVertexArray(lampVAO);
-            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lampCount);
-            gl.bindVertexArray(dynVAO);
-            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
-            gl.disable(gl.BLEND);
-            gl.depthMask(true);
             gl.disable(gl.DEPTH_TEST);
             if (RT.ms) {
               gl.bindFramebuffer(gl.READ_FRAMEBUFFER, RT.ms.f);
@@ -10686,11 +14187,17 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             const js0 = performance.now(),
               gapMs = now - lastFrame;
             if (started) update(dt);
-            stepSims(w);
-            cityStep(pl.p[0], pl.p[2]);
+            if (room) roomStep(dt);
+            else {
+              stepSims(w);
+              cityStep(pl.p[0], pl.p[2]);
+            }
             musicStep();
-            streetStep(w, now - lastFrame);
-            crowdStep(w);
+            if (!room) {
+              streetStep(w, now - lastFrame);
+              crowdStep(w);
+            }
+            deedStep();
             lastFrame = now;
             labFrame(dt);
             render(dt);
