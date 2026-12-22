@@ -59,3 +59,25 @@ Un squelette de c2 a été construit le 2026-12-22 à `3fb17b3` et mis de côté
 - Les temps de P2 sont ceux de Node ; ils sont refaits dans Chromium pour la ligne G10 de la décision 0054.
 
 ## Registre
+
+### Le prototype (2026-12-22)
+
+- **c2, construit** à `c1490ae` : une variable de module d’un module possédé tient un tableau de nombres, ou de structures de nombres, un tampon par champ (`let pool: Array<f32> = [];`, `let is: Array<i32> = [1, 2, 3];`, `let ps: Array<P> = [];`), créé par une fonction de démarrage qu’ajoute la lowering et que WebAssembly lance quand il instancie le module, avant tout appel. Ses fonctions le lisent, l’écrivent, l’agrandissent et le prêtent `inout`, et une fonction `@frame` s’en sert sans allouer (E0252 ne voit pas la fonction de démarrage). Le déplacer hors de la variable reste refusé (E0209) ; le remplacer, `pool = [1.0]`, est refusé (E0900, « un nouveau tableau donné à une variable de module, qui garde le sien »), comme le protocole l’enregistrait : construit d’abord en gardant son tampon, il coûtait 4 638 octets. Un module géré qui importe une fonction `@frame` prenant un tableau est refusé à l’import (E0243, F369). L’interpréteur lance d’abord la fonction de démarrage et ne compte pas les tableaux gardés comme laissés sur le tas.
+- **Trouvé en construisant** (constat F370) : l’éditeur de liens gardait la fonction de démarrage du runtime et perdait celle du module ; lié, le tableau initial d’une variable de module lisait n’importe quoi. Corrigé, son test échouant avec l’ancienne règle.
+- **La taille** : **11 016 octets**, au-delà du budget de 8 192 (de 2 824, 34 %). Mesurée pièce par pièce (`nm`, F369) : 3,1 Ko pour créer les tableaux, 1,5 Ko la fonction de démarrage, 0,8 Ko le démarrage de l’interpréteur, 0,5 Ko le prêt `inout`, 0,4 Ko chacun le vérificateur, la section de démarrage et l’éditeur de liens, environ 1,8 Ko le refus de F369 avec ses messages.
+
+### Les mesures (2026-12-22)
+
+- **P1** (`crates/perasc-driver/tests/module_arrays.rs`) : chaque cas tel qu’écrit, à côté de son runtime et lié avec lui, dans wasmi, et par l’interpréteur ; trois appels `@frame` laissent les blocs vivants tels qu’ils étaient ; les refus donnent E0209, E0900, E0900 pour une chaîne, E0243.
+- **Aucun coût** (`check-regression cc57891`) : 468 modules comparés, aucun plus gros, aucun plus petit, aucun changé ; le temps du compilateur 0,981 (0,833 à 1,149), médiane de 11 tours.
+- **P2** (`scripts/bench-module-arrays.mjs`, `bench/module-arrays/results.json` ; Node 24.22, un Intel Xeon à 2,30 GHz, 4 cœurs ; `perasc build` release à `7784cbe` ; cinq tours de 7 200 images, l’ordre alterné, chaque version une instance neuve) : les mêmes 569 653 bâtiments dessinés et les mêmes octets sous les deux. Une image, **c0 de 35,8 à 37,1 ms, c2 de 0,133 à 0,137 ms** : c2 contre c0 **0,0037** (0,0036 à 0,0037) ; l’A/A de c0 contre lui-même 1,005 (0,970 à 1,037). La mémoire du magasin, **c2 65 pages à chaque relevé**, c0 1 513 (environ 95 Mo : les emplacements copiés à chaque appel). Le tas JavaScript sur un vol, c0 environ 3,1 Mo de plus, c2 environ 70 Ko.
+- **Facilité** : le magasin et sa politique, sans lignes vides ni commentaires, **c2 42 lignes** (magasin 23, politique 19), **c0 37** (13 et 24). c2 a une fonction qui crée ses emplacements une fois (`reserve`) et deux marques `@frame` ; c0 passe les emplacements et un tableau d’état à chaque appel. La notion de c2, une variable de module qui tient un tableau, est celle de TypeScript ; celles de c0 ne sont pas nouvelles non plus.
+
+### Verdict (2026-12-22)
+
+- **K1, justesse** : tenu.
+- **K2, aucun coût** : chaque module identique et le compilateur pas plus lent, tenu ; **hors du budget de c2** (11 016 sur 8 192), non tenu.
+- **K3, vitesse** : 0,0037 du temps de c0, bien sous 0,5 et hors de la marge de l’A/A : tenu.
+- **K4, une mémoire plate** : les 65 pages de c2 à chaque relevé : tenu.
+- **K5, facilité** : le magasin et la politique de c2 font 42 lignes contre 37 pour c0, donc **non tenu tel qu’écrit** ; sans ses deux marques `@frame` facultatives, 40.
+- **Choix, selon la règle enregistrée** : c2 ne tient ni K2 ni K5, donc rien n’atterrit sauf le refus de F369 à la construction, mesuré comme un changement à part. Que c2 atterrisse malgré eux, son coût et ses cinq lignes contre sa vitesse et sa mémoire, est la parole du propriétaire.

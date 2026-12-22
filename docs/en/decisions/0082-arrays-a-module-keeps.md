@@ -59,3 +59,25 @@ A skeleton of c2 was built on 2026-12-22 at `3fb17b3` and set aside (`git diff` 
 - P2's times are Node's; they are run again in Chromium for line G10 of decision 0054.
 
 ## Record
+
+### The prototype (2026-12-22)
+
+- **c2, built** at `c1490ae`: a module variable of an owned module holds an array of numbers, or of structures of numbers, one buffer a field (`let pool: Array<f32> = [];`, `let is: Array<i32> = [1, 2, 3];`, `let ps: Array<P> = [];`), made by a start function the lowering adds and WebAssembly runs when it instantiates the module, before any call. Its functions read, write, grow and lend it `inout`, and a `@frame` function uses it without allocating (E0252 does not see the start function). Moving it out stays refused (E0209); replacing it, `pool = [1.0]`, is refused (E0900, "a new array given to a module variable, which keeps its own"), as the protocol registered: built first, keeping its buffer, it cost 4,638 bytes. A managed module importing a `@frame` function that takes an array is refused at the import (E0243, F369). The interpreter runs the start function first and does not count the arrays kept as left on the heap.
+- **Found while building** (finding F370): the linker kept the runtime's start function and dropped the module's; linked, a module variable's initial array read garbage. Fixed, its test failing with the old rule.
+- **The size**: **11,016 bytes**, over the budget of 8,192 (by 2,824, 34 %). Measured piece by piece (`nm`, F369): 3.1 KB making the arrays, 1.5 KB the start function, 0.8 KB the interpreter's start, 0.5 KB lending one `inout`, 0.4 KB each the verifier, the start section and the linker, about 1.8 KB F369's refusal with its messages.
+
+### The measures (2026-12-22)
+
+- **P1** (`crates/perasc-driver/tests/module_arrays.rs`): every case as written, beside its runtime and linked with it, in wasmi, and by the interpreter; three `@frame` calls leave the blocks alive as they were; the refusals give E0209, E0900, E0900 for a string, E0243.
+- **No cost** (`check-regression cc57891`): 468 modules compared, none larger, none smaller, none changed; the compiler's time 0.981 (0.833 to 1.149), median of 11 rounds.
+- **P2** (`scripts/bench-module-arrays.mjs`, `bench/module-arrays/results.json`; Node 24.22, an Intel Xeon at 2.30 GHz, 4 cores; `perasc build` release at `7784cbe`; five rounds of 7,200 frames, the order alternated, each version a fresh instance): the same 569,653 buildings drawn and the same bytes under both. A frame, **c0 35.8 to 37.1 ms, c2 0.133 to 0.137 ms**: c2 against c0 **0.0037** (0.0036 to 0.0037); the A/A of c0 against itself 1.005 (0.970 to 1.037). The store's memory, **c2 65 pages at every reading**, c0 1,513 (about 95 MB: the slots copied in at every call). The JavaScript heap over a flight, c0 about 3.1 MB more, c2 about 70 KB.
+- **Ease**: the store and its policy, without blank lines and comments, **c2 42 lines** (store 23, policy 19), **c0 37** (13 and 24). c2 has a function to make its slots once (`reserve`) and two `@frame` marks; c0 passes the slots and a state array at each call. c2's notion, a module variable holding an array, is TypeScript's; c0's are not new either.
+
+### Verdict (2026-12-22)
+
+- **K1, correctness**: met.
+- **K2, no cost**: every module identical and the compiler no slower, met; **not within c2's budget** (11,016 of 8,192), not met.
+- **K3, speed**: 0.0037 of c0's time, far below 0.5 and outside the A/A's margin: met.
+- **K4, a flat memory**: c2's 65 pages at every reading: met.
+- **K5, ease**: c2's store and policy are 42 lines against c0's 37, so **not met as written**; without its two optional `@frame` marks, 40.
+- **Choice, by the rule registered**: c2 does not meet K2 and K5, so nothing lands but F369's refusal at build, measured as its own change. Whether c2 lands despite them, its cost and its five lines against its speed and its memory, is the owner's word.
