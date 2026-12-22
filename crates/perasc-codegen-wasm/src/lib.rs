@@ -1952,7 +1952,7 @@ fn used_helpers(helpers: &str, rest: &str) -> String {
 fn object_wrapper(name: &str, shape: &JsShape) -> String {
     let params: Vec<&str> = shape.params.iter().map(|(n, _)| n.as_str()).collect();
     let mut marshal = Marshal {
-        frame: shape.frame,
+        frame: shape.frame.is_some(),
         ..Marshal::default()
     };
     for (param, value) in &shape.params {

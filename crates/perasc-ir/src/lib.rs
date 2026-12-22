@@ -176,8 +176,9 @@ pub struct JsShape {
     /// result, to be written back into the objects JavaScript passed.
     pub writeback: Vec<(String, Shape)>,
     /// Marked `@frame` (decision 0081): an array is taken only as a
-    /// `PerasArray`, never copied into the module's memory.
-    pub frame: bool,
+    /// `PerasArray`, never copied into the module's memory; the span of its
+    /// name, where a refusal of prototype f4 points.
+    pub frame: Option<perasc_diag::Span>,
 }
 
 /// An integer type other than `i32` and `i64`, as JavaScript sees it: the

@@ -238,7 +238,13 @@ pub fn lower_units(
     let functions = lowering.bodies(units, &tables, &compiled, &mut errors);
     // Decision 0081: a `@frame` function that allocates, itself or through
     // what it calls, is refused at its name.
-    let allocating = crate::frame::allocating(&functions);
+    // Prototype f4 proves it on the WebAssembly instead (the driver).
+    let f4 = std::env::var("PERAS_PROTO_FRAME").is_ok_and(|v| v == "f4");
+    let allocating = if f4 {
+        Vec::new()
+    } else {
+        crate::frame::allocating(&functions)
+    };
     for (i, (u, decl, _)) in compiled.iter().enumerate() {
         let Some(unit) = units.get(*u) else { continue };
         let frame = decl
@@ -1182,7 +1188,7 @@ impl Lowering<'_> {
             params: shapes,
             result: result_shape,
             writeback,
-            frame,
+            frame: frame.then_some(decl.name.span),
         });
         Function {
             name: self.function_name(decl),

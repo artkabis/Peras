@@ -1,11 +1,16 @@
 //! Decision 0081, P2: the `@frame` rule on a probe of every way to allocate,
 //! directly and through a call, and of what allocates nothing.
 
-use perasc_driver::{ToolError, compile_ir};
+use perasc_diag::i18n::Localizer;
+use perasc_diag::messages::Language;
+use perasc_driver::{DirectOptions, ToolError, build_direct};
 
-/// The codes of a source's refusal, or none when it compiles.
+/// The codes of a source's refusal, or none when it builds: built whole, so
+/// that prototype f4 (`PERAS_PROTO_FRAME=f4`), which proves the rule on the
+/// WebAssembly, is judged by the same cases as f2.
 fn codes(source: &str) -> Vec<String> {
-    match compile_ir(source) {
+    let localizer = Localizer::new(Language::English);
+    match build_direct(source, "m.wasm", DirectOptions::default(), &localizer) {
         Ok(_) => Vec::new(),
         Err(ToolError::Diagnostics(checked)) => checked
             .diagnostics

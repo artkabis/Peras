@@ -671,6 +671,8 @@ pub struct DirectOutput {
     pub js: String,
     /// TypeScript declarations of the exported functions.
     pub dts: String,
+    /// Prototype f4 of decision 0081: the `@frame` functions refused.
+    pub refused: Vec<perasc_diag::Diagnostic>,
 }
 
 /// Compiles a source straight to WebAssembly, without any external tool, after
@@ -693,7 +695,18 @@ pub fn build_direct(
     if !options.simd && module.uses_vectors() {
         return Err(ToolError::VectorsWithoutSimd);
     }
-    Ok(emit_direct_for(&module, wasm_file, options, localizer))
+    frame_checked(emit_direct_for(&module, wasm_file, options, localizer))
+}
+
+/// The output, or prototype f4's refusals of `@frame` functions.
+fn frame_checked(output: DirectOutput) -> Result<DirectOutput, ToolError> {
+    if output.refused.is_empty() {
+        return Ok(output);
+    }
+    Err(ToolError::Diagnostics(Checked {
+        diagnostics: output.refused,
+        hidden: 0,
+    }))
 }
 
 /// [`build_direct`] for a file, with the files it imports compiled into the
@@ -718,7 +731,7 @@ pub fn build_direct_file(
         return Err(ToolError::VectorsWithoutSimd);
     }
     Ok((
-        emit_direct_for(&module, wasm_file, options, localizer),
+        frame_checked(emit_direct_for(&module, wasm_file, options, localizer))?,
         inputs,
     ))
 }
@@ -850,6 +863,28 @@ pub fn emit_direct_for(
         .chain(called.iter().map(String::as_str))
         .collect();
     let allocator = perasc_runtime::prune(full, &keep).unwrap_or_else(|_| full.to_vec());
+    // Decision 0081, prototype f4: each `@frame` function proved on the
+    // WebAssembly, through the runtime it calls.
+    let frames: Vec<(u32, perasc_diag::Span, &str)> = module
+        .functions
+        .iter()
+        .zip(0u32..)
+        .filter_map(|(f, i)| Some((i, f.shape.as_ref()?.frame?, f.name.as_str())))
+        .collect();
+    let refused =
+        if frames.is_empty() || !std::env::var("PERAS_PROTO_FRAME").is_ok_and(|v| v == "f4") {
+            Vec::new()
+        } else {
+            let from: Vec<u32> = frames.iter().map(|f| f.0).collect();
+            let grows = perasc_runtime::frame_grows(&compiled.wasm, full, &from)
+                .unwrap_or_else(|_| vec![true; from.len()]);
+            frames
+                .iter()
+                .zip(grows)
+                .filter(|(_, g)| *g)
+                .map(|(&(_, span, name), _)| perasc_ir::frame::refused(span, name, None))
+                .collect()
+        };
     // Linked: one module, the runtime's functions called from inside it.
     let wasm = if options.link && !threads && module.needs_runtime() {
         perasc_runtime::link(&allocator, &compiled.wasm).unwrap_or(compiled.wasm)
@@ -860,6 +895,7 @@ pub fn emit_direct_for(
         js: loader(&allocator),
         dts: perasc_codegen_wasm::dts(module),
         wasm,
+        refused,
     }
 }
 
