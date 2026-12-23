@@ -36,6 +36,8 @@
 //!
 //! **Bounds check elimination**, on every function: see [`crate::bounds`].
 //!
+//! **Functions no call reaches** are emptied first: see [`crate::reach`].
+//!
 //! **Recursion unrolling** then copies the body into the remaining self calls; see
 //! [`crate::inline`] for why Peras does it rather than leave it to the engine.
 
@@ -43,6 +45,7 @@ use crate::{BinOp, Const, Expr, ExprKind, FnId, Function, Local, LocalId, Module
 
 /// Runs every optimization pass on a module.
 pub fn optimize(module: &mut Module) {
+    crate::reach::drop_unreached(module);
     for (index, function) in module.functions.iter_mut().enumerate() {
         let id = FnId(u32::try_from(index).unwrap_or(u32::MAX));
         // It only removes checks, never a release: it applies to every function.

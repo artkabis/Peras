@@ -100,3 +100,14 @@ Prendre les octets d’un texte créait un encodeur et un tableau du moteur à c
 - **S4**, un module qui ne prend les octets d’aucun texte est identique à l’octet près, et un module qui les prend grossit d’au plus 256 octets par fonction d’appui.
 
 Si S1 ou S4 échoue, ou si S2 ou S3 est tout entier au-dessus de sa borne, les fonctions d’avant reviennent.
+
+### La mesure (2026-12-23)
+
+`bench/bytes/SHORT.md`, à `01c0d0b`, un processeur et un moteur : aucune affirmation publique (G10).
+
+| après / avant    | S1, `short`           | S2, `accented`        | S3, `long`            |
+| ---------------- | --------------------- | --------------------- | --------------------- |
+| première version | 0,304 (0,273 à 0,333) | 1,489 (1,246 à 1,595) | 0,999 (0,997 à 1,000) |
+| ce qui atterrit  | 0,282 (0,260 à 0,327) | 1,002 (0,980 à 1,024) | 0,999 (0,996 à 1,001) |
+
+La première version, à `03b47e5`, faisait son tableau avant de savoir si le texte était ASCII, et manquait S2 ; ce qui atterrit regarde d’abord le texte, et a été mesuré par les mêmes critères. **S1 à S3 sont tenus.** S4 : 505 modules comparés, aucun changé ; un module qui prend les octets d’un texte grossit de 181 octets avec `$utf8`, de 207 avec `$bytes`. Il atterrit, et F381 est corrigé. Face à TypeScript, qui lit les mêmes clés sans tableau, 1,965 (1,460 à 2,501), contre 5,498 avant.

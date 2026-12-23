@@ -100,3 +100,14 @@ Taking a text's bytes made an encoder and an array of the engine's at each call,
 - **S4**, a module that takes no text's bytes is identical to the byte, and one that does grows by at most 256 bytes for each helper.
 
 If S1 or S4 fails, or S2 or S3 is wholly over its bound, the helpers of before come back.
+
+### The measure (2026-12-23)
+
+`bench/bytes/SHORT.md`, at `01c0d0b`, one processor and one engine: no public claim (G10).
+
+| after / before | S1, `short`            | S2, `accented`         | S3, `long`             |
+| -------------- | ---------------------- | ---------------------- | ---------------------- |
+| first version  | 0.304 (0.273 to 0.333) | 1.489 (1.246 to 1.595) | 0.999 (0.997 to 1.000) |
+| what lands     | 0.282 (0.260 to 0.327) | 1.002 (0.980 to 1.024) | 0.999 (0.996 to 1.001) |
+
+The first version, at `03b47e5`, made its array before it knew the text was ASCII, and failed S2; what lands looks at the text first, and was measured by the same criteria. **S1 to S3 are met.** S4: 505 modules compared, none changed; a module that takes a text's bytes grows by 181 bytes with `$utf8`, 207 with `$bytes`. It lands, and F381 is fixed. Against TypeScript, which reads the same keys with no array, 1.965 (1.460 to 2.501), where it was 5.498.

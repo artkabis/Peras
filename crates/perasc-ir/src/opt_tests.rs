@@ -552,3 +552,36 @@ fn a_loop_of_four_lanes_proves_its_bounds() {
     let (_, kept) = same_results(&wide, &pairs(0..=9, 0..=9));
     assert!(!kept.to_string().contains("2147483644"), "{kept}");
 }
+
+/// Finding F391: what no exported function reaches is emptied, its texts
+/// too, and what is reached by any way stays: a call, a call with several
+/// results, a function value, itself.
+#[test]
+fn functions_no_call_reaches_are_emptied() {
+    let source = "struct Pair { a: i32; b: i32; }\n\
+                  fn lost(n: i32): String { return `lost ${n}`; }\n\
+                  fn losing(n: i32): String { return lost(n) + lost(n + 1); }\n\
+                  fn called(n: i32): i32 { return n * 3; }\n\
+                  fn pair(n: i32): Pair { return Pair(called(n), n); }\n\
+                  fn valued(n: i32): i32 { return deep(n, 4); }\n\
+                  fn deep(n: i32, d: i32): i32 { if (d == 0) { return n; } return deep(n, d - 1) * 2 + deep(1, d - 1); }\n\
+                  fn apply(f: (i32) => i32, n: i32): i32 { return f(n); }\n\
+                  export fn main(n: i32): i32 { const p = pair(n); return p.a + p.b + apply(valued, n); }\n";
+    let after = optimized(&compile(source));
+    let names = |empty: bool| -> Vec<&str> {
+        after
+            .functions
+            .iter()
+            .filter(|f| f.body.is_empty() == empty)
+            .map(|f| f.name.as_str())
+            .collect()
+    };
+    assert_eq!(names(true), ["lost", "losing"]);
+    assert_eq!(names(false).len(), after.functions.len() - 2);
+    assert!(after.data.iter().all(Vec::is_empty));
+    let seventh = after.functions.get(7).map(|f| f.name.as_str());
+    assert_eq!(seventh, Some("main"));
+    let id = FnId(7);
+    let args = [Value::I32(5)];
+    assert_eq!(run(&after, id, &args), run(&compile(source), id, &args));
+}
