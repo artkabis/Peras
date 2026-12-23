@@ -136,6 +136,18 @@ impl Module<'_> {
         }
     }
 
+    /// Whether an expression calls and waits for nothing.
+    pub(crate) fn calls_nothing(&self, id: ExprId) -> bool {
+        let none = usize::MAX;
+        self.quiet(
+            id,
+            Proof {
+                counter: none,
+                array: none,
+            },
+        )
+    }
+
     /// Whether an expression calls and waits for nothing: only a number's
     /// methods, which change nothing, are allowed.
     fn quiet(&self, id: ExprId, proof: Proof) -> bool {

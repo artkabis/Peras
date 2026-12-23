@@ -118,11 +118,17 @@ fn suggestion_fix(span: Span, suggestion: Option<&str>, otherwise: &'static str)
 
 /// `E0200`
 pub fn undefined(span: Span, name: &str, suggestion: Option<&str>) -> Diagnostic {
+    // What decision 0088 measured and did not keep, or keeps whole.
+    let fix = match name {
+        "range" => "check-undefined-range",
+        "Array" | "new Array" | "{ length }" => "check-undefined-array",
+        _ => "check-undefined-fix",
+    };
     diagnostic(
         codes::UNDEFINED_NAME,
         Message::new("check-undefined").text("name", name),
         vec![primary(span, Message::new("check-undefined-label"))],
-        suggestion_fix(span, suggestion, "check-undefined-fix"),
+        suggestion_fix(span, suggestion, fix),
     )
 }
 

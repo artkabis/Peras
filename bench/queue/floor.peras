@@ -1,0 +1,62 @@
+// Decision 0089, the floor of d3: a ring as a type of its own, in Peras, on
+// the two programs where d2 is furthest from a ring written in the loop.
+struct Ring {
+  places: Array<f64>;
+  head: i32;
+  count: i32;
+}
+
+impl Ring {
+  fn grow(inout self) {
+    // Twice the places: those before the head again after the others.
+    const old = self.places.length;
+    for (let i = 0; i < old; i++) self.places.push(self.places[i]);
+  }
+  fn pushBack(inout self, x: f64) {
+    if (self.count == self.places.length) self.grow();
+    self.places[(self.head + self.count) & (self.places.length - 1)] = x;
+    self.count += 1;
+  }
+  fn popFront(inout self): Option<f64> {
+    if (self.count == 0) return None;
+    const x = self.places[self.head];
+    self.head = (self.head + 1) & (self.places.length - 1);
+    self.count -= 1;
+    return Some(x);
+  }
+  fn pushFront(inout self, x: f64) {
+    if (self.count == self.places.length) self.grow();
+    self.head = (self.head - 1) & (self.places.length - 1);
+    self.places[self.head] = x;
+    self.count += 1;
+  }
+  fn popBack(inout self): Option<f64> {
+    if (self.count == 0) return None;
+    self.count -= 1;
+    return Some(self.places[(self.head + self.count) & (self.places.length - 1)]);
+  }
+}
+
+export fn samples(n: i32): f64 {
+  let last = Ring(new Array(4).fill(0.0), 0, 0);
+  let sum = 0.0;
+  let peak = 0.0;
+  for (let i = 0; i < n; i++) {
+    const x = (i * 37 % 1001).toF64() / 4;
+    last.pushBack(x);
+    sum += x;
+    if (last.count > 120) sum -= last.popFront().unwrapOr(0.0);
+    peak = Math.max(peak, sum / last.count.toF64());
+  }
+  return peak;
+}
+
+export fn history(n: i32): f64 {
+  let entries = Ring(new Array(4).fill(0.0), 0, 0);
+  let sum = 0.0;
+  for (let i = 0; i < n; i++) {
+    entries.pushFront((i % 1000).toF64());
+    if (entries.count > 100) sum += entries.popBack().unwrapOr(0.0);
+  }
+  return sum + entries.count.toF64();
+}

@@ -94,13 +94,15 @@ WebAssembly has no instruction for `round`, `exp`, `log`, the trigonometry, `pow
 
 ## `Array<T>`
 
-| Member     | Gives                                                                         | Status                                        |
-| ---------- | ----------------------------------------------------------------------------- | --------------------------------------------- |
-| `length`   | the number of elements, an `i32`                                              | <span class="status compiled">compiled</span> |
-| `push(x)`  | adds `x` at the end                                                           | <span class="status compiled">compiled</span> |
-| `pop()`    | removes and gives the last element, `None` when empty                         | <span class="status compiled">compiled</span> |
-| `copy()`   | a new array with the same elements                                            | <span class="status compiled">compiled</span> |
-| `toText()` | of an `Array<u8>`: the string its bytes write, `None` when they are not UTF-8 | <span class="status compiled">compiled</span> |
+| Member       | Gives                                                                                                                                                                                                           | Status                                        |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `length`     | the number of elements, an `i32`                                                                                                                                                                                | <span class="status compiled">compiled</span> |
+| `push(x)`    | adds `x` at the end                                                                                                                                                                                             | <span class="status compiled">compiled</span> |
+| `pop()`      | removes and gives the last element, `None` when empty                                                                                                                                                           | <span class="status compiled">compiled</span> |
+| `shift()`    | removes the first element: `Option<T>`, `None` when empty; the others move seldom, so a long queue costs no more than a short one; in a managed module, where the array is only pushed to, shifted and measured | <span class="status compiled">compiled</span> |
+| `unshift(x)` | adds `x` at the front; the others move seldom, one place each time in a managed module                                                                                                                          | <span class="status compiled">compiled</span> |
+| `copy()`     | a new array with the same elements                                                                                                                                                                              | <span class="status compiled">compiled</span> |
+| `toText()`   | of an `Array<u8>`: the string its bytes write, `None` when they are not UTF-8                                                                                                                                   | <span class="status compiled">compiled</span> |
 
 ### Order, parts and search
 
@@ -130,7 +132,7 @@ Each of these methods takes an arrow function, written in place, `(x) => …`, a
 
 | Method                | Gives                                                                                                                                                      | Status                                        |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `map(f)`              | a new array of `f(x)` for each element                                                                                                                     | <span class="status compiled">compiled</span> |
+| `map(f)`              | a new array of `f(x)` for each element; the arrow of `map`, `filter`, `find`, `findIndex`, `some` and `every` may take the index too, `(x, i) => …`        | <span class="status compiled">compiled</span> |
 | `filter(f)`           | a new array of copies of the elements for which `f(x)` is `true`; on a temporary array, as `text.split(" ")`, the same array, kept in place without copies | <span class="status compiled">compiled</span> |
 | `reduce(f, start)`    | `f(acc, x)` folded over the elements, from `start`, of any type: numbers, strings, arrays, structures                                                      | <span class="status compiled">compiled</span> |
 | `find(f)`             | a copy of the first element for which `f(x)` is `true`, or `None`                                                                                          | <span class="status compiled">compiled</span> |

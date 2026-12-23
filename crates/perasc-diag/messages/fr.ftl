@@ -341,6 +341,8 @@ check-undefined = `{ $name }` n’est pas défini
 check-undefined-label = introuvable dans cette portée
 check-undefined-why = Un nom doit être déclaré avant d’être utilisé, dans cette portée ou une portée englobante : avec `let`, `const`, `fn` ou `struct`, ou comme paramètre.
 check-undefined-fix = déclare-le, ou vérifie son orthographe
+check-undefined-range = écrivez la boucle comptée, `for (let i = 0; i < n; i++)`
+check-undefined-array = écrivez `new Array(n).fill(value)`, ou `Array.from({"{"} length: n {"}"}, (_, i) => value)`
 
 # E0201
 check-shadowing = `{ $name }` masque une autre déclaration

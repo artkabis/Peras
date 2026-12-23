@@ -94,13 +94,15 @@ WebAssembly n’a pas d’instruction pour `round`, `exp`, `log`, la trigonomét
 
 ## `Array<T>`
 
-| Membre     | Donne                                                                                         | État                                         |
-| ---------- | --------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `length`   | le nombre d’éléments, un `i32`                                                                | <span class="status compiled">compilé</span> |
-| `push(x)`  | ajoute `x` à la fin                                                                           | <span class="status compiled">compilé</span> |
-| `pop()`    | retire et donne le dernier élément, `None` si vide                                            | <span class="status compiled">compilé</span> |
-| `copy()`   | un nouveau tableau avec les mêmes éléments                                                    | <span class="status compiled">compilé</span> |
-| `toText()` | d’un `Array<u8>` : la chaîne que ses octets écrivent, `None` quand ils ne sont pas de l’UTF-8 | <span class="status compiled">compilé</span> |
+| Membre       | Donne                                                                                                                                                                                                                                            | État                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `length`     | le nombre d’éléments, un `i32`                                                                                                                                                                                                                   | <span class="status compiled">compilé</span> |
+| `push(x)`    | ajoute `x` à la fin                                                                                                                                                                                                                              | <span class="status compiled">compilé</span> |
+| `pop()`      | retire et donne le dernier élément, `None` si vide                                                                                                                                                                                               | <span class="status compiled">compilé</span> |
+| `shift()`    | retire le premier élément : `Option<T>`, `None` si le tableau est vide ; les autres se déplacent rarement, donc une longue file ne coûte pas plus qu’une courte ; dans un module géré, là où le tableau ne sert qu’à `push`, `shift` et `length` | <span class="status compiled">compilé</span> |
+| `unshift(x)` | ajoute `x` au début ; les autres se déplacent rarement, d’une place à chaque fois dans un module géré                                                                                                                                            | <span class="status compiled">compilé</span> |
+| `copy()`     | un nouveau tableau avec les mêmes éléments                                                                                                                                                                                                       | <span class="status compiled">compilé</span> |
+| `toText()`   | d’un `Array<u8>` : la chaîne que ses octets écrivent, `None` quand ils ne sont pas de l’UTF-8                                                                                                                                                    | <span class="status compiled">compilé</span> |
 
 ### Ordre, morceaux et recherche
 
@@ -130,7 +132,7 @@ Chacune de ces méthodes prend une fonction fléchée, écrite sur place, `(x) =
 
 | Méthode               | Donne                                                                                                                                                                         | Statut                                       |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `map(f)`              | un nouveau tableau des `f(x)` de chaque élément                                                                                                                               | <span class="status compiled">compilé</span> |
+| `map(f)`              | un nouveau tableau des `f(x)` de chaque élément ; la flèche de `map`, `filter`, `find`, `findIndex`, `some` et `every` peut aussi prendre l’indice, `(x, i) => …`             | <span class="status compiled">compilé</span> |
 | `filter(f)`           | un nouveau tableau des copies des éléments pour lesquels `f(x)` vaut `true` ; sur un tableau temporaire, comme `text.split(" ")`, le même tableau, gardé sur place sans copie | <span class="status compiled">compilé</span> |
 | `reduce(f, start)`    | `f(acc, x)` replié sur les éléments, depuis `start`, de tout type : nombres, chaînes, tableaux, structures                                                                    | <span class="status compiled">compilé</span> |
 | `find(f)`             | une copie du premier élément pour lequel `f(x)` vaut `true`, ou `None`                                                                                                        | <span class="status compiled">compilé</span> |

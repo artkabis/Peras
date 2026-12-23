@@ -45,7 +45,7 @@ fn float_literal(value: f64) -> String {
 /// change: a literal or a temporary, whole. A helper's call, `$text(xs)`, or
 /// a method of a literal, `"b".startsWith(s)`, starts as one does and reads
 /// what follows (finding F379).
-fn settled(js: &str) -> bool {
+pub(crate) fn settled(js: &str) -> bool {
     let bytes = js.as_bytes();
     match bytes {
         [b'$', b't', digits @ ..] => !digits.is_empty() && digits.iter().all(u8::is_ascii_digit),
@@ -699,6 +699,9 @@ impl Module<'_> {
             }
         }
         if let Some(js) = self.group_new(id, base, name) {
+            return js;
+        }
+        if let Some(js) = self.array_made(id) {
             return js;
         }
         if let Some(js) = self.library_call(id, base, args) {

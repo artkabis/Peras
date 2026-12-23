@@ -1,0 +1,29 @@
+struct P {
+  v: i32;
+  w: Array<i32>
+}
+let calls = 0;
+fn tick(n: i32): i32 {
+  calls += 1;
+  return n;
+}
+export fn lazy(xs: Array<i32>, ys: Array<i32>): String {
+  calls = 0;
+  const a = ys.length > 9 && xs.some((x, i) => tick(ys[i]) > x);
+  const b = tick(1) +
+    xs.map((x, i) => tick(x * i)).length +
+    (xs.find((x, i) => i == 2).unwrapOr(-5));
+  let n = 0;
+  while (xs.some((x, i) => x > n && i >= 0)) n += 1;
+  return `${a} ${b} ${calls} ${n}`;
+}
+export fn held(n: i32): i32 {
+  let ps = Array.from({ length: n }, (_, k) => P(k, [k]));
+  let kept = ps.filter((p, i) => i > 0);
+  kept[0].w.push(9);
+  let one = ps.find((p, i) => i == 1);
+  if (one.isNone()) return -1;
+  let m = ps.map((p, i) => p.w.copy());
+  m[1].push(7);
+  return ps[1].w.length * 100 + kept[0].w.length * 10 + m[1].length;
+}

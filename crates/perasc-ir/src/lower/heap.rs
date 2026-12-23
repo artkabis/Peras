@@ -841,7 +841,7 @@ impl Lowering<'_> {
             return values;
         }
         match method {
-            "push" => {
+            "push" | "unshift" => {
                 let Some(&arg) = args.first() else {
                     return Vec::new();
                 };
@@ -849,11 +849,19 @@ impl Lowering<'_> {
                 for ((buffer, elem), value) in buffers.into_iter().zip(columns).zip(values) {
                     state
                         .pre
-                        .push(Stmt::Buf(BufStmt::Push(elem), vec![buffer, value]));
+                        .push(Stmt::Buf(BufStmt::Push(elem), vec![buffer.clone(), value]));
+                    // Added at the end, then brought to the front.
+                    if method == "unshift" {
+                        let first = runtime(crate::RuntimeFn::ArrToFront, buffer);
+                        state.pre.push(first);
+                    }
                 }
                 Vec::new()
             }
-            "pop" => Self::pop_values(state, &first, buffers, &columns, mode),
+            "pop" | "shift" => {
+                let front = method == "shift";
+                Self::pop_values(state, &first, buffers, &columns, (mode, front))
+            }
             "toText" => Self::text_of(state, &first, mode),
             // The bytes of a text are the text's own, copied.
             "copy" | "toUtf8" => {
@@ -1073,14 +1081,19 @@ impl Lowering<'_> {
         first: &Expr,
         buffers: Vec<Expr>,
         columns: &[Elem],
-        mode: Mode,
+        (mode, front): (Mode, bool),
     ) -> Vec<Expr> {
-        // n = len; if (n > 0) { v = xs[n - 1]; truncate to n - 1 }
+        // n = len; if (n > 0) { v = xs[n - 1]; truncate to n - 1 }, or, for
+        // `shift`, `v = xs[0]`, the others one place down (decision 0089).
         let n = state.temp(Ty::I32);
         state.pre.push(Stmt::Set(n, len(first)));
         let n = super::local_expr(state, n);
         let some = super::binary(BinOp::Gt, n.clone(), int(0));
-        let last = super::binary(BinOp::Sub, n, int(1));
+        let last = if front {
+            int(0)
+        } else {
+            super::binary(BinOp::Sub, n, int(1))
+        };
         let some_temp = state.temp(Ty::Bool);
         state.pre.push(Stmt::Set(some_temp, some));
         let mut out = vec![super::local_expr(state, some_temp)];
@@ -1110,7 +1123,11 @@ impl Lowering<'_> {
             out.push(super::local_expr(state, value));
         }
         for buffer in buffers {
-            then.push(Stmt::Buf(BufStmt::Truncate, vec![buffer, last.clone()]));
+            then.push(if front {
+                runtime(crate::RuntimeFn::ArrShift, buffer)
+            } else {
+                Stmt::Buf(BufStmt::Truncate, vec![buffer, last.clone()])
+            });
         }
         state.pre.push(Stmt::If {
             cond: super::local_expr(state, some_temp),
@@ -1330,7 +1347,7 @@ impl Lowering<'_> {
         step: Vec<Stmt>,
         turn: &mut Vec<Stmt>,
     ) -> Vec<Stmt> {
-        self.loop_lowered(state, cond, before, step, turn, |this, state| {
+        self.loop_lowered(state, cond, before, step, turn, &mut |this, state| {
             this.body(state, body)
         })
     }
@@ -1344,7 +1361,7 @@ impl Lowering<'_> {
         before: Vec<Stmt>,
         step: Vec<Stmt>,
         turn: &mut Vec<Stmt>,
-        lower: impl FnOnce(&mut Self, &mut FnState) -> Vec<Stmt>,
+        lower: &mut dyn FnMut(&mut Self, &mut FnState) -> Vec<Stmt>,
     ) -> Vec<Stmt> {
         let head = state.live.clone();
         state.loops.push(LoopFrame {
@@ -1488,4 +1505,12 @@ fn case_equal(x: Expr, y: Expr, lower: bool) -> Expr {
             kept,
         ),
     )
+}
+
+/// A runtime function that changes an array and gives nothing.
+fn runtime(f: crate::RuntimeFn, buffer: Expr) -> Stmt {
+    Stmt::Expr(Expr {
+        kind: ExprKind::Buf(BufOp::Runtime(f), vec![buffer]),
+        ty: Ty::Void,
+    })
 }

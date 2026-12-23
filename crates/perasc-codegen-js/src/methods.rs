@@ -8,7 +8,7 @@ use crate::{Module, is_big, range, round, wrap};
 
 /// Whether copying a collection of these needs a deep copy: its elements
 /// are objects, arrays or collections of their own.
-fn shallow(element: &Ty) -> bool {
+pub(crate) fn shallow(element: &Ty) -> bool {
     matches!(element, Ty::Int(_) | Ty::Float(_) | Ty::Bool | Ty::String)
 }
 
@@ -97,6 +97,9 @@ impl Module<'_> {
         name: &str,
         args: &[ExprId],
     ) -> String {
+        if let Some(js) = self.indexed(base, name, args) {
+            return js;
+        }
         let receiver = self.ty(base);
         let result = self.ty(id);
         let mut all = Vec::with_capacity(args.len() + 1);
@@ -335,8 +338,8 @@ impl Module<'_> {
     ) -> Option<String> {
         let arg = |i: usize| rest.get(i).cloned().unwrap_or_default();
         Some(match name {
-            "push" => format!("{me}.push({})", arg(0)),
-            "pop" => format!("{me}.pop()"),
+            "push" | "unshift" => format!("{me}.{name}({})", arg(0)),
+            "pop" | "shift" => format!("{me}.{name}()"),
             "copy" if shallow(element) => format!("{me}.slice()"),
             "copy" => self.copy_of(&Ty::Array(Box::new(element.clone())), me, 0),
             // Decision 0077: the elements an array gives back are taken.

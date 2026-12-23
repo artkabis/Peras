@@ -1,0 +1,28 @@
+// Decision 0089: a queue only its function sees, longer than the places an
+// array's header can count as empty; `queue.test.ts` runs the same.
+export fn long(waiting: i32, served: i32): String {
+  let queue: Array<i32> = [];
+  for (let i = 0; i < waiting; i++) queue.push(i);
+  let sum = 0;
+  for (let i = 0; i < served; i++) {
+    queue.push(i * 2);
+    if (i % 3 == 0) queue.push(i);
+    sum = (sum * 3 + queue.shift().unwrapOr(-1)) % 65521;
+  }
+  while (queue.length > 7) sum = (sum * 3 + queue.shift().unwrapOr(-1)) % 65521;
+  const rest = queue.length;
+  while (queue.length > 0) sum = (sum * 3 + queue.shift().unwrapOr(-1)) % 65521;
+  queue.push(5);
+  return `${sum} ${rest} ${queue.shift().unwrapOr(-1)} ${queue.shift().isNone()} ${queue.length}`;
+}
+
+// The same from the front: `unshift`, then `pop`.
+export fn turned(waiting: i32, served: i32): String {
+  let line: Array<u8> = [];
+  let sum = 0;
+  for (let i = 0; i < waiting + served; i++) {
+    line.unshift((i % 251).toU8());
+    if (i >= waiting) sum = (sum * 3 + line.pop().unwrapOr(0).toI32()) % 65521;
+  }
+  return `${sum} ${line.length} ${line[0]} ${line[line.length - 1]}`;
+}

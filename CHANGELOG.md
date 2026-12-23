@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - **`random-peras`**, a package of the workspace, not published: random numbers with a seed, the same in every engine, by sfc32 ([README](packages/random-peras/README.md)).
 - **A text and its bytes** ([decision 0086](docs/en/decisions/0086-text-and-its-bytes.md), b1): `text.toUtf8()` gives an `Array<u8>`, `bytes.toText()` an `Option<String>`, `None` when the bytes are not UTF-8; the same in both modes.
 - **`encodeURIComponent(text)`**, as JavaScript writes it, in both modes; and a managed module no longer copies the bytes of `text.toUtf8()` where the program only reads them ([decision 0087](docs/en/decisions/0087-bytes-read-in-managed-modules.md)).
+- **Arrays filled at once**, as JavaScript writes them, `new Array(n).fill(value)`, each place its own copy, and `Array.from({ length: n }, (_, i) => …)`; **the index given to an arrow**, `xs.map((x, i) => …)`, and `filter`, `find`, `findIndex`, `some`, `every` ([decision 0088](docs/en/decisions/0088-ranges-filled-arrays-and-the-index.md)).
+- **A queue**, `xs.shift()` and `xs.unshift(x)` as in JavaScript, as fast on 100,000 elements as on 100 ([decision 0089](docs/en/decisions/0089-a-queue.md)). A module that uses the heap is 31 bytes larger.
+- Fixed: in an owned module, an arrow given to `map` whose value is a function stopped the compiler (F382).
 - Fixed: in a managed module, `xs.toText()`, `x.toJson()` or a method of a literal could be read after a later part of the same expression had changed it, a wrong result with no error (F379).
 - Built by the Rust backend, an infinite or NaN float compiles.
 

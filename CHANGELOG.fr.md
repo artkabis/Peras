@@ -12,6 +12,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 - **`random-peras`**, un paquet de l’espace de travail, non publié : des nombres aléatoires avec une graine, les mêmes dans tous les moteurs, par sfc32 ([README](packages/random-peras/README.fr.md)).
 - **Un texte et ses octets** ([décision 0086](docs/fr/decisions/0086-text-and-its-bytes.md), b1) : `text.toUtf8()` donne un `Array<u8>`, `bytes.toText()` une `Option<String>`, `None` quand les octets ne sont pas de l’UTF-8 ; pareil dans les deux modes.
 - **`encodeURIComponent(text)`**, comme JavaScript l’écrit, dans les deux modes ; et un module géré ne copie plus les octets de `text.toUtf8()` là où le programme ne fait que les lire ([décision 0087](docs/fr/decisions/0087-bytes-read-in-managed-modules.md)).
+- **Les tableaux remplis d’un coup**, comme JavaScript les écrit, `new Array(n).fill(value)`, chaque place ayant sa copie, et `Array.from({ length: n }, (_, i) => …)` ; **l’indice donné à une flèche**, `xs.map((x, i) => …)`, et `filter`, `find`, `findIndex`, `some`, `every` ([décision 0088](docs/fr/decisions/0088-ranges-filled-arrays-and-the-index.md)).
+- **Une file**, `xs.shift()` et `xs.unshift(x)` comme en JavaScript, aussi rapide sur 100 000 éléments que sur 100 ([décision 0089](docs/fr/decisions/0089-a-queue.md)). Un module qui utilise le tas pèse 31 octets de plus.
+- Corrigé : dans un module possédé, une flèche donnée à `map` dont la valeur est une fonction arrêtait le compilateur (F382).
 - Corrigé : dans un module géré, `xs.toText()`, `x.toJson()` ou une méthode d’un littéral pouvaient être lus après qu’une partie suivante de la même expression les avait changés, un résultat faux sans erreur (F379).
 - Construit par le générateur Rust, un flottant infini ou NaN compile.
 

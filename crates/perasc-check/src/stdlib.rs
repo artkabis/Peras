@@ -54,31 +54,41 @@ impl Checker<'_> {
         let Some(&f) = args.first() else {
             return Some(Ty::Error);
         };
+        // `(x, i) => …`: the index after the element, as in JavaScript
+        // (decision 0088, i1).
+        let indexed = [element.clone(), Ty::Int(IntTy::I32)];
+        let two = matches!(&self.ast.expr(f).kind,
+            ExprKind::Lambda { params, .. } if params.len() == 2);
+        let given = if two && !name.starts_with("sortBy") {
+            &indexed[..]
+        } else {
+            &indexed[..1]
+        };
         let ty = match name {
             "map" => {
-                let value = self.arrow(f, std::slice::from_ref(element), None);
+                let value = self.arrow(f, given, None);
                 Ty::Array(Box::new(value))
             }
             "filter" => {
-                self.arrow(f, std::slice::from_ref(element), Some(&Ty::Bool));
+                self.arrow(f, given, Some(&Ty::Bool));
                 Ty::Array(Box::new(element.clone()))
             }
             "find" => {
-                self.arrow(f, std::slice::from_ref(element), Some(&Ty::Bool));
+                self.arrow(f, given, Some(&Ty::Bool));
                 Ty::Option(Box::new(element.clone()))
             }
             "findIndex" => {
-                self.arrow(f, std::slice::from_ref(element), Some(&Ty::Bool));
+                self.arrow(f, given, Some(&Ty::Bool));
                 Ty::Int(IntTy::I32)
             }
             "some" | "every" => {
-                self.arrow(f, std::slice::from_ref(element), Some(&Ty::Bool));
+                self.arrow(f, given, Some(&Ty::Bool));
                 Ty::Bool
             }
             // `xs.sortBy((o) => o.amount)`: a key per element, a number or a
             // string; the array is sorted in place, stably.
             "sortBy" | "sortByDescending" => {
-                let key = self.arrow(f, std::slice::from_ref(element), None);
+                let key = self.arrow(f, given, None);
                 if !is_sort_key(&key) && key != Ty::Error {
                     let at = match &self.ast.expr(f).kind {
                         ExprKind::Lambda {
@@ -115,6 +125,32 @@ impl Checker<'_> {
             self.infer(extra, None);
         }
         Some(ty)
+    }
+
+    /// `new Array(n).fill(value)`, a copy of the value in each place, and
+    /// `Array.from({ length: n }, (_, i) => …)`, a value made from the index,
+    /// the arrow's first parameter nothing (decision 0088).
+    pub(crate) fn array_made(&mut self, at: &crate::methods::CallSite<'_>) -> Option<Ty> {
+        let (n, value, from) = self.ast.array_made(at.call)?;
+        self.expect(n, &Ty::Int(IntTy::I32));
+        let wanted = match at.expected {
+            Some(Ty::Array(element)) => Some(&**element),
+            _ => None,
+        };
+        let element = if from {
+            let given = [Ty::Void, Ty::Int(IntTy::I32)];
+            let taken = match &self.ast.expr(value).kind {
+                ExprKind::Lambda { params, .. } => params.len().min(2),
+                _ => 2,
+            };
+            self.arrow(value, &given[..taken], wanted)
+        } else if let Some(wanted) = wanted {
+            self.expect(value, wanted);
+            wanted.clone()
+        } else {
+            self.infer(value, None).defaulted()
+        };
+        Some(Ty::Array(Box::new(element)))
     }
 
     /// Checks an arrow function given parameters of these types, and a value
@@ -159,6 +195,10 @@ impl Checker<'_> {
         self.arrows.push((id, self.scopes.bindings.len(), value));
         self.scopes.push();
         for ((name, annotation), ty) in written.iter().zip(params) {
+            // What `Array.from` gives first, nothing: no name to read.
+            if *ty == Ty::Void {
+                continue;
+            }
             let mut ty = ty.clone();
             if let Some(annotation) = annotation {
                 let given = self.value_type(annotation);

@@ -161,6 +161,7 @@ impl Parser<'_> {
         self.alloc(ExprKind::Template { parts, exprs }, span)
     }
 
+    #[allow(clippy::too_many_lines)]
     fn prefix(&mut self) -> ExprId {
         let token = self.peek();
         let unary = match token.kind {
@@ -194,6 +195,34 @@ impl Parser<'_> {
             }
             // `x => body`
             TokenKind::Ident if self.nth(1).kind == TokenKind::FatArrow => self.lambda(token),
+            // `new Array` and `{ length: n }` (decision 0088): calls of names
+            // no program can write, which only the array they make takes.
+            TokenKind::Ident if self.at_word("new") && self.text(self.nth(1)) == "Array" => {
+                self.bump();
+                self.bump();
+                let symbol = self.ast.interner.intern("new Array");
+                self.alloc(ExprKind::Name(symbol), token.span)
+            }
+            TokenKind::LBrace
+                if self.text(self.nth(1)) == "length" && self.nth(2).kind == TokenKind::Colon =>
+            {
+                self.bump();
+                let length = self.bump();
+                self.bump();
+                let n = self.expr();
+                self.expect_close(token, TokenKind::RBrace, "}");
+                let symbol = self.ast.interner.intern("{ length }");
+                let callee = self.alloc(ExprKind::Name(symbol), length.span);
+                let span = self.since(token.span.start);
+                self.alloc(
+                    ExprKind::Call {
+                        callee,
+                        types: Vec::new(),
+                        args: vec![n],
+                    },
+                    span,
+                )
+            }
             TokenKind::Ident => {
                 self.bump();
                 let symbol = self.ast.interner.intern(self.text(token));

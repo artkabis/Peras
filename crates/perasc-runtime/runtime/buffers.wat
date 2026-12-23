@@ -17,6 +17,10 @@
   ;; elements move to a block of their own, INLINE goes, and the room after
   ;; the header stays unused until the header is released. Every `size` argument below may carry DEEP, and INLINE, which
   ;; `buf_new` ignores; only its low byte is a size.
+  ;;
+  ;; Its high half counts the places `arr_shift` left empty before the
+  ;; elements (decision 0089): the address at +8 has moved past them, and the
+  ;; capacity counts from there.
 
   (global $INLINE i32 (i32.const 0x200))
   ;; An array of views (`str_split_views`): its elements are headers in its
@@ -38,7 +42,7 @@
   ;; A new, empty buffer with room for `cap` elements of `size` bytes.
   (func $buf_new (export "buf_new") (param $cap i32) (param $size i32) (param $site i32) (result i32)
     (local $h i32) (local $bytes i32)
-    (local.set $size (i32.and (local.get $size) (i32.xor (global.get $INLINE) (i32.const -1))))
+    (local.set $size (i32.and (local.get $size) (i32.const 0xFDFF)))
     ;; A new array made from an array of views owns its strings.
     (if (i32.and (local.get $size) (global.get $VIEWS))
       (then (local.set $size (i32.or
@@ -101,12 +105,21 @@
           (call $bytes (local.get $len) (local.get $size) (local.get $site)))
         ;; Elements in the header's block stay there, unused, until the
         ;; header is released; the buffer is no longer INLINE.
-        (if (call $inline (local.get $h))
-          (then (i32.store offset=12 (local.get $h)
-            (i32.and (i32.load offset=12 (local.get $h)) (i32.xor (global.get $INLINE) (i32.const -1)))))
-          (else (call $release (i32.load offset=8 (local.get $h)) (local.get $site))))))
+        (if (i32.eqz (call $inline (local.get $h)))
+          (then (call $release (call $block (local.get $h)) (local.get $site))))
+        (i32.store offset=12 (local.get $h)
+          (i32.and (i32.load offset=12 (local.get $h)) (i32.const 0xFDFF)))))
     (i32.store offset=4 (local.get $h) (local.get $new_cap))
     (i32.store offset=8 (local.get $h) (local.get $data)))
+
+  ;; Where the block of the elements of `h` starts, before the places
+  ;; `arr_shift` left empty.
+  (func $block (param $h i32) (result i32)
+    (local $shape i32)
+    (local.set $shape (i32.load offset=12 (local.get $h)))
+    (i32.sub (i32.load offset=8 (local.get $h))
+      (i32.mul (i32.shr_u (local.get $shape) (i32.const 16))
+        (i32.and (local.get $shape) (i32.const 0xFF)))))
 
   ;; Releases a buffer: its header first, which catches a buffer released twice
   ;; before its poisoned contents are read, then the buffers it owns, if its
@@ -155,8 +168,8 @@
     (local.set $len (i32.load (local.get $h)))
     (local.set $deep (i32.and (i32.load offset=12 (local.get $h)) (global.get $DEEP)))
     ;; Elements in the header's block are released with it.
-    (if (call $inline (local.get $h))
-      (then (local.set $data (i32.const 0))))
+    (if (i32.eqz (call $inline (local.get $h)))
+      (then (local.set $shape (call $block (local.get $h)))))
     (call $release (local.get $h) (local.get $site))
     (if (local.get $deep)
       (then
@@ -168,8 +181,8 @@
               (local.get $site))
             (local.set $i (i32.add (local.get $i) (i32.const 1)))
             (br $next)))))
-    (if (local.get $data)
-      (then (call $release (local.get $data) (local.get $site)))))
+    (if (local.get $shape)
+      (then (call $release (local.get $shape) (local.get $site)))))
 
   ;; A copy of a buffer, with copies of the buffers it owns.
   (func $buf_clone (export "buf_clone") (param $h i32) (param $site i32) (result i32)
@@ -1150,6 +1163,69 @@
   ;; JavaScript's for typed arrays: -0 before +0, and every NaN last, whatever
   ;; its sign; a NaN comes back as the canonical one, as WebAssembly does not
   ;; fix the bits of a NaN either.
+
+  ;; Decision 0089. The first element, taken already, goes: its place is
+  ;; left empty. The elements move down over the empty places only when no
+  ;; room is left at the end and these are a quarter of them, so that each
+  ;; moves a few times on average.
+  (func (export "arr_shift") (param $h i32)
+    (local $shape i32) (local $len i32) (local $cap i32)
+    (local.set $shape (i32.add (i32.load offset=12 (local.get $h)) (i32.const 0x10000)))
+    (local.set $len (i32.sub (i32.load (local.get $h)) (i32.const 1)))
+    (local.set $cap (i32.sub (i32.load offset=4 (local.get $h)) (i32.const 1)))
+    (i32.store (local.get $h) (local.get $len))
+    (i32.store offset=4 (local.get $h) (local.get $cap))
+    (i32.store offset=8 (local.get $h) (i32.add (i32.load offset=8 (local.get $h))
+      (i32.and (local.get $shape) (i32.const 0xFF))))
+    (i32.store offset=12 (local.get $h) (local.get $shape))
+    (if (i32.or
+          (i32.ge_u (local.get $shape) (i32.const 0xFFFF0000))
+          (i32.and (i32.eq (local.get $cap) (local.get $len))
+            (i32.ge_u (i32.shr_u (local.get $shape) (i32.const 14)) (local.get $len))))
+      (then (call $arr_slide (local.get $h) (i32.const 0)))))
+
+  ;; Moves the elements of `h` within its block, to leave `empty` places
+  ;; before them.
+  (func $arr_slide (param $h i32) (param $empty i32)
+    (local $shape i32) (local $block i32) (local $size i32)
+    (local.set $shape (i32.load offset=12 (local.get $h)))
+    (local.set $size (i32.and (local.get $shape) (i32.const 0xFF)))
+    (local.set $block (i32.add (call $block (local.get $h))
+      (i32.mul (local.get $empty) (local.get $size))))
+    (memory.copy (local.get $block) (i32.load offset=8 (local.get $h))
+      (i32.mul (i32.load (local.get $h)) (local.get $size)))
+    (i32.store offset=8 (local.get $h) (local.get $block))
+    (i32.store offset=4 (local.get $h) (i32.sub
+      (i32.add (i32.load offset=4 (local.get $h)) (i32.shr_u (local.get $shape) (i32.const 16)))
+      (local.get $empty)))
+    (i32.store offset=12 (local.get $h) (i32.or
+      (i32.and (local.get $shape) (i32.const 0xFFFF))
+      (i32.shl (local.get $empty) (i32.const 16)))))
+
+  ;; The last element, one there is, goes first, into an empty place before
+  ;; the others; with none, they all move once to leave there the room there
+  ;; is. Its own place, at the end, is room for the next.
+  (func (export "arr_front") (param $h i32)
+    (local $size i32) (local $data i32) (local $room i32)
+    (local.set $size (i32.and (i32.load offset=12 (local.get $h)) (i32.const 0xFF)))
+    (if (i32.lt_u (i32.load offset=12 (local.get $h)) (i32.const 0x10000))
+      (then
+        (call $buf_reserve (local.get $h) (i32.const 1) (local.get $size) (i32.const 0))
+        (local.set $room (i32.sub (i32.load offset=4 (local.get $h)) (i32.load (local.get $h))))
+        (call $arr_slide (local.get $h)
+          (select (local.get $room) (i32.const 0xFFFF)
+            (i32.lt_u (local.get $room) (i32.const 0xFFFF))))))
+    (local.set $data (i32.sub (i32.load offset=8 (local.get $h)) (local.get $size)))
+    (local.set $room
+      (i32.add (local.get $data) (i32.mul (i32.load (local.get $h)) (local.get $size))))
+    ;; Four bytes by a load: a copy that short costs an engine a call.
+    (if (i32.eq (local.get $size) (i32.const 4))
+      (then (i32.store (local.get $data) (i32.load (local.get $room))))
+      (else (memory.copy (local.get $data) (local.get $room) (local.get $size))))
+    (i32.store offset=4 (local.get $h) (i32.add (i32.load offset=4 (local.get $h)) (i32.const 1)))
+    (i32.store offset=8 (local.get $h) (local.get $data))
+    (i32.store offset=12 (local.get $h)
+      (i32.sub (i32.load offset=12 (local.get $h)) (i32.const 0x10000))))
 
   ;; The key of a 32-bit number: the sign bit flipped for an integer; for a
   ;; float, every bit flipped when it is negative, else the sign bit, and the
