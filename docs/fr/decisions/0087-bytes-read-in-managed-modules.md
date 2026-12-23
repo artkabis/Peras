@@ -53,3 +53,9 @@ Rapports de temps dans un même processus, 3 passages de 21 tours, ordre altern�
 - **K6, aucune régression** : aucun module comparé ne grossit, sauf ceux qui prennent v1 ou `encodeURIComponent` ; le compilateur prend au plus 1,05 de son temps ; son budget est de 4 Kio pour v1 et w1 ensemble, de 4 Kio pour `encodeURIComponent`. Les deux méthodes de la décision 0086 et leur fonction du runtime, construites, pesaient 3 224.
 
 **Le choix.** v1 atterrit sur K1, K2, K3 et K6 ; w1 sur sa part de K3 ; de e1 et e2, celle qui change le moins de jetons atterrit sur K1, K4, K5 et K6, l’autre si elle seule dépasse son budget. Chaque partie atterrit ou non sans les autres. Ce qui n’atterrit pas quitte le compilateur.
+
+## Le premier passage, et ce qui est reconstruit (2026-12-23)
+
+À `3044e5e`, [le premier passage](../../../bench/bytes/first/RESULTS.md) tient tous les critères sauf une part de K4 : dans un module possédé, T4e prend 1,014 (1,002 à 1,026) du temps de T4, là où 1,00 au plus était enregistré. e2 est celle que K5 choisit, 11 jetons changés contre 12 pour e1 et 155 pour la boucle.
+
+La cause, cherchée à part : la fonction du runtime branche à chaque octet, gardé ou écrit `%` et deux chiffres, et un processeur ne peut pas deviner lequel. **Enregistré maintenant, avant d’être mesuré : la même fonction sans branchement sur le texte**, rien d’autre ne change ; son sens, ses tests et chaque critère restent. Si K4 est encore manqué, `encodeURIComponent` n’atterrit pas.

@@ -53,3 +53,9 @@ Ratios of times in one process, 3 runs of 21 rounds, order alternated, 95 % inte
 - **K6, no regression**: no module compared grows but those that take v1 or `encodeURIComponent`; the compiler takes at most 1.05 of its time; its budget is 4 KiB for v1 and w1 together, 4 KiB for `encodeURIComponent`. Decision 0086's two methods and their runtime function, built, weighed 3,224.
 
 **The choice.** v1 lands on K1, K2, K3 and K6; w1 on its part of K3; of e1 and e2 the one with fewer tokens lands on K1, K4, K5 and K6, the other if it alone is over its budget. Each part lands or not without the others. What does not land leaves the compiler.
+
+## The first run, and what is built again (2026-12-23)
+
+At `3044e5e`, [the first run](../../../bench/bytes/first/RESULTS.md) meets every criterion but one part of K4: in an owned module T4e takes 1.014 (1.002 to 1.026) of T4's time, where at most 1.00 was registered. e2 is the one chosen by K5, 11 tokens changed against 12 for e1 and 155 for the loop.
+
+The cause, looked for apart: the runtime's function branches on each byte, kept or written as `%` and two digits, and a processor cannot guess which. **Registered now, before it is measured: the same function with no branch on the text**, nothing else changed; its meaning, its tests and every criterion stay. If K4 is missed again, `encodeURIComponent` does not land.
