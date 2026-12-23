@@ -315,6 +315,37 @@ fn build_uses_simd_unless_told_otherwise() {
     let _ = std::fs::remove_file(&heap);
 }
 
+/// Decision 0078, prototype: a module computing with vectors needs SIMD;
+/// its loader checks for it, and `--simd off` is refused rather than giving
+/// a module some browsers cannot load.
+#[test]
+fn vectors_need_simd() {
+    let file = std::env::temp_dir().join("perasc-vectors.peras");
+    let _ = std::fs::write(
+        &file,
+        "export fn f(k: f32): f32 {\n  return (f32x4.splat(k) * f32x4(1.0, 2.0, 3.0, 4.0)).lane(3);\n}\n",
+    );
+    let path = file.to_string_lossy().into_owned();
+    let dir = out_dir("vectors");
+    let out_path = dir.to_string_lossy().into_owned();
+    let (code, _, err) = cli(&["build", path.as_str(), "--out", out_path.as_str()]);
+    assert_eq!((code, err.as_str()), (SUCCESS, ""));
+    let loader = std::fs::read_to_string(dir.join("perasc-vectors.js")).unwrap_or_default();
+    assert!(loader.contains("WebAssembly.validate"), "{loader}");
+    let (code, _, err) = cli(&[
+        "build",
+        path.as_str(),
+        "--out",
+        out_path.as_str(),
+        "--simd",
+        "off",
+    ]);
+    assert_eq!(code, USAGE_OR_IO);
+    assert!(err.contains("`--simd off`"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_file(&file);
+}
+
 #[test]
 fn build_reports_as_json_on_request() {
     let dir = out_dir("json");

@@ -524,3 +524,31 @@ fn loops_that_change_a_length_assign_the_index_or_call_keep_their_checks() {
         assert_eq!(loops(&after), loops(&before), "{after}");
     }
 }
+
+/// Decision 0078's v1b: a loop written `i + 3 < xs.length; i += 4` proves its
+/// reads and writes of four lanes, and keeps every result and trap of the
+/// loop as written: a shorter second array still stops it where it did.
+#[test]
+fn a_loop_of_four_lanes_proves_its_bounds() {
+    let source = "export fn f(n: i32, m: i32): i32 {\n  \
+        let xs: Array<i32> = [];\n  for (let k = 0; k < n; k++) xs.push(k);\n  \
+        let ys: Array<i32> = [];\n  for (let k = 0; k < m; k++) ys.push(2 * k);\n  \
+        for (let i = 0; i + 3 < xs.length; i += 4) {\n    \
+          xs.setVec4(i, xs.vec4(i) + ys.vec4(i));\n  }\n  \
+        let total = 0;\n  for (let i = 0; i < xs.length; i++) total += xs[i];\n  \
+        return total;\n}\n";
+    // The loop of four lanes is versioned: under its guard, a copy with no
+    // check; the loop as written, its six checks kept, otherwise.
+    let (_, after) = same_results(source, &pairs(0..=9, 0..=9));
+    let text = after.to_string();
+    let fast = text
+        .split("2147483644")
+        .nth(1)
+        .and_then(|rest| rest.split("  else").next())
+        .unwrap_or_default();
+    assert!(!fast.is_empty() && !fast.contains("check_index"), "{after}");
+    // A step larger than the lanes the condition covers proves nothing.
+    let wide = source.replace("i += 4", "i += 5");
+    let (_, kept) = same_results(&wide, &pairs(0..=9, 0..=9));
+    assert!(!kept.to_string().contains("2147483644"), "{kept}");
+}

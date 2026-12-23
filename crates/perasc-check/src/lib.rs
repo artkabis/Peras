@@ -22,6 +22,7 @@ mod stdlib;
 mod stmt;
 mod time;
 pub mod ty;
+mod vectors;
 
 use std::collections::{HashMap, HashSet};
 
@@ -97,6 +98,9 @@ pub struct Analysis {
     /// checker gives each: the import it came through, as written, and its
     /// type's name and its own (decision 0059, step (a)).
     pub imported_methods: HashMap<FnId, (String, String, String)>,
+    /// The functions and methods taken from another managed module, at
+    /// whose calls the importer copies what it changes (decision 0080).
+    pub javascript_fns: Vec<FnId>,
     /// The instances it asks of the modules it imports, of their generic
     /// types' methods: the import, as written, and the request (decision
     /// 0059, step (b)).
@@ -126,15 +130,9 @@ pub struct Analysis {
     /// moves while they live: they cannot lend what they capture (decision
     /// 0027, prototype `auto`).
     pub escaping: HashSet<ExprId>,
-    /// The arguments that move a variable a later argument reads, which
-    /// the program moves a copy of (decision 0028, option 1c, prototype).
-    pub copies: HashSet<ExprId>,
     /// The names of options read after a test that leaves when they are
     /// `None`: their value (decision 0028, option 2e).
     pub narrowed: HashSet<ExprId>,
-    /// Integer values converted to the float type they are used as
-    /// (decision 0030, option c, prototype).
-    pub widened: HashMap<ExprId, Ty>,
     /// The fields and elements on the way to a place the program changes:
     /// `b.items` in `b.items.push(4)`. A shared value read on such a way is
     /// made the holder's own first (decision 0032, prototype r1).
@@ -333,34 +331,36 @@ pub type Request = (String, String, Vec<Portable>);
 /// index in either, so that a structure of the module that asks crosses to
 /// the module that makes the instance as a copy of its fields (decision
 /// 0059, step (b), b2). A structure passes as its scalars, so two copies of
-/// the same fields are one value to both.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// the same fields are one value to both. Its variants are in the order of
+/// their names, the order the instances asked were sorted in by their
+/// `Debug` text (F231).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Portable {
-    /// A sized integer.
-    Int(ty::IntTy),
-    /// A float.
-    Float(ty::FloatTy),
-    /// `bool`.
-    Bool,
-    /// `String`.
-    String,
-    /// `void`.
-    Void,
     /// `Array<T>`.
     Array(Box<Portable>),
-    /// `Option<T>`.
-    Option(Box<Portable>),
-    /// `Set<T>`.
-    Set(Box<Portable>),
+    /// `bool`.
+    Bool,
+    /// An enumeration: its file, its name, and its variants.
+    Enum(String, String, Option<Vec<(String, Vec<Portable>)>>),
+    /// A float.
+    Float(ty::FloatTy),
+    /// A sized integer.
+    Int(ty::IntTy),
     /// `Map<K, V>`.
     Map(Box<Portable>, Box<Portable>),
+    /// `Option<T>`.
+    Option(Box<Portable>),
     /// `Result<T, E>`.
     Result(Box<Portable>, Box<Portable>),
+    /// `Set<T>`.
+    Set(Box<Portable>),
+    /// `String`.
+    String,
     /// A structure: the file that declares it, its name, and its fields;
     /// `None` for one already described above it, which contains itself.
     Struct(String, String, Option<Vec<(String, Portable)>>),
-    /// An enumeration: its file, its name, and its variants.
-    Enum(String, String, Option<Vec<(String, Vec<Portable>)>>),
+    /// `void`.
+    Void,
 }
 
 /// A method of a structure or an enumeration of an owned module, as another
@@ -392,6 +392,9 @@ pub struct ImportedFn {
     pub params: Vec<(Ty, Convention)>,
     /// Its result.
     pub ret: Ty,
+    /// Marked `@frame` (decision 0081), so that a managed module, whose
+    /// arrays it would refuse, does not import it with one (decision 0082).
+    pub frame: bool,
 }
 
 /// `E0250`, for the driver, which follows the imports: `span` the import
@@ -408,119 +411,6 @@ pub fn import_cycle(span: Span, path: &str) -> Diagnostic {
 #[must_use]
 pub fn import_package(span: Span, reason: &str, name: &str, package: &str) -> Diagnostic {
     errors::import_package(span, reason, name, package)
-}
-
-/// What a closure does with a string, an array, a map, a set or a function
-/// value it captures (decision 0027): `auto`, option F, copied into its
-/// environment unless the closure cannot escape, then lent. The other
-/// options measured, `move`, `copy` and `lend`, are built when the
-/// environment variable `PERAS_PROTO_CLOSURE` names one, for the measure
-/// script only (`scripts/bench-closures.mjs`).
-#[must_use]
-pub fn proto_closure() -> String {
-    std::env::var("PERAS_PROTO_CLOSURE")
-        .ok()
-        .filter(|m| matches!(m.as_str(), "move" | "copy" | "lend"))
-        .unwrap_or_else(|| "auto".to_owned())
-}
-
-/// The option of decision 0032 a build follows for shared values: `r1`,
-/// chosen, `Rc<T>` read only and copied on write; unless `PERAS_PROTO_RC`
-/// names `r0`, no `Rc`, the reference of the measure script
-/// (`scripts/bench-shared.mjs`). Option r2 was removed once measured: it
-/// was not chosen, and its runtime cost every build of the compiler 90 KB.
-#[must_use]
-pub fn proto_rc() -> String {
-    match std::env::var("PERAS_PROTO_RC").as_deref() {
-        Ok("r0") => "r0".to_owned(),
-        _ => "r1".to_owned(),
-    }
-}
-
-/// The option of decision 0034 a build follows for an integer division
-/// met where a float is expected: `d1`, chosen, the error shows the
-/// division and fixes it there; unless `PERAS_PROTO_DIV` names `d0`, the
-/// error as it was, the reference of the measure script
-/// (`scripts/bench-division.mjs`). Options d2 and d3 were removed once
-/// measured: each made programs of the repository no longer build.
-#[must_use]
-pub fn proto_div() -> String {
-    match std::env::var("PERAS_PROTO_DIV").as_deref() {
-        Ok("d0") => "d0".to_owned(),
-        _ => "d1".to_owned(),
-    }
-}
-
-/// The options of decision 0035 a build follows: `a2`, chosen, `Math` as
-/// JavaScript writes it; `b3`, chosen, `floor` or `round` on an integer
-/// division shown and converted, removed on any other integer. Unless
-/// `PERAS_PROTO_MATH` names `a0` and `PERAS_PROTO_WHOLE` `b0`, the errors
-/// as they were, the reference of the measure script
-/// (`scripts/bench-math.mjs`). Options a1, b1 and b2 were removed once
-/// measured.
-#[must_use]
-pub fn proto_math() -> String {
-    match std::env::var("PERAS_PROTO_MATH").as_deref() {
-        Ok("a0") => "a0".to_owned(),
-        _ => "a2".to_owned(),
-    }
-}
-
-/// See [`proto_math`].
-#[must_use]
-pub fn proto_whole() -> String {
-    match std::env::var("PERAS_PROTO_WHOLE").as_deref() {
-        Ok("b0") => "b0".to_owned(),
-        _ => "b3".to_owned(),
-    }
-}
-
-/// The option of decision 0031 a build follows for `parallel for`: `p2`,
-/// pure calls and parts in a turn, the one chosen, unless `PERAS_PROTO_PAR`
-/// names another option measured, `p0` (the rules before it, as `before`)
-/// or `p1` (pure calls only), for the measure script only
-/// (`scripts/bench-parallel.mjs`).
-#[must_use]
-pub fn proto_par() -> String {
-    match std::env::var("PERAS_PROTO_PAR").as_deref() {
-        Ok("p0" | "before") => "p0".to_owned(),
-        Ok("p1") => "p1".to_owned(),
-        _ => "p2".to_owned(),
-    }
-}
-
-/// The option of decisions 0028 and 0030 a build follows for one of their
-/// questions: the one chosen, 1b for `PERAS_PROTO_MOVE`, 2e for
-/// `PERAS_PROTO_TAKE`, 3b for `PERAS_PROTO_FALLBACK`, b for
-/// `PERAS_PROTO_NUM`, unless the variable names another option measured (`a`
-/// to `e`), or `before`, the compiler before the decision, for the measure
-/// scripts only (`scripts/bench-options.mjs`, `scripts/bench-numbers.mjs`).
-#[must_use]
-pub fn proto(variable: &str) -> String {
-    let chosen = match variable {
-        "PERAS_PROTO_TAKE" => "e",
-        // Decision 0030's option b for `PERAS_PROTO_NUM`; 0028's 1b and 3b.
-        _ => "b",
-    };
-    std::env::var(variable)
-        .ok()
-        .filter(|v| matches!(v.as_str(), "a" | "b" | "c" | "d" | "e" | "before"))
-        .unwrap_or_else(|| chosen.to_owned())
-}
-
-/// Whether an option is narrowed through `!`, `&&`, `||`, `else` and
-/// `while`: decision 0045's n2, chosen; `PERAS_PROTO_NARROW=n0` builds the
-/// compiler before it, for `scripts/bench-narrow.mjs` only. Read once.
-pub(crate) fn narrows_through_conditions() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0"))
-}
-
-/// Whether an integer literal takes the float type it is used as (decision
-/// 0030, option b, the default; c too); option a and `before`, today's
-/// refusal, for `scripts/bench-numbers.mjs` only.
-pub(crate) fn literals_take_their_type() -> bool {
-    matches!(proto("PERAS_PROTO_NUM").as_str(), "b" | "c")
 }
 
 /// The exported functions of an owned module's source, as a managed module
@@ -544,6 +434,24 @@ pub fn module_exports(source: &str) -> Option<(Vec<ImportedFn>, ExportedTypes)> 
         .diagnostics
         .is_empty()
         .then_some((analysis.exports, analysis.exported_types))
+}
+
+/// The functions of a module marked `@frame` (decision 0081), by name.
+fn frame_names(ast: &Ast) -> Vec<&str> {
+    ast.items
+        .iter()
+        .filter_map(|item| match &item.kind {
+            ItemKind::Fn(decl)
+                if decl
+                    .attributes
+                    .iter()
+                    .any(|a| ast.name(a.symbol) == "frame") =>
+            {
+                Some(ast.name(decl.name.symbol))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// The structures and enumerations of a module, as another imports them:
@@ -773,6 +681,7 @@ pub fn analyze_with_requests(
     let requests = checker.requests_of(&instances);
     let fn_generics = checker.fns.iter().map(|f| f.generics.len()).collect();
     let bindings = bound(&checker.scopes.bindings);
+    let frames = frame_names(ast);
     let exports = checker
         .exported
         .iter()
@@ -787,6 +696,7 @@ pub fn analyze_with_requests(
                 .zip(f.conventions.iter().copied())
                 .collect(),
             ret: f.ret.clone(),
+            frame: frames.contains(&f.name.as_str()),
         })
         .collect();
     let exported_types = exported_types(&checker, ast);
@@ -827,6 +737,7 @@ pub fn analyze_with_requests(
         dyn_targets,
         exports,
         imported_methods: checker.imported_methods,
+        javascript_fns: checker.javascript_fns,
         requests,
         request_of: checker.request_of,
         answers: checker.answers,
@@ -835,9 +746,7 @@ pub fn analyze_with_requests(
         names: checker.resolved,
         captures: checker.captures,
         escaping: checker.escaping,
-        copies: checker.copies,
         narrowed: checker.narrowed,
-        widened: checker.widened,
         changed: checker.changed,
         mutations: checker.mutations,
         math_calls: checker.math_calls,
@@ -941,6 +850,8 @@ struct Checker<'a> {
     /// The methods taken in with imported types (decision 0059, step (a)):
     /// for each, the import it came through, its type's name and its own.
     imported_methods: HashMap<FnId, (String, String, String)>,
+    /// See [`Analysis::javascript_fns`].
+    javascript_fns: Vec<FnId>,
     /// The imported types whose methods are taken in once this file's own
     /// functions are registered, so that those keep the indices of
     /// [`Ast::functions`]: the module, the type's place there, and its type.
@@ -991,8 +902,6 @@ struct Checker<'a> {
     captures: HashMap<ExprId, Vec<(Symbol, usize)>>,
     /// See [`Analysis::escaping`].
     escaping: HashSet<ExprId>,
-    /// See [`Analysis::copies`].
-    copies: HashSet<ExprId>,
     /// The options narrowed to their value now, with the type of the option,
     /// and every name read so (decision 0028, option 2e).
     narrowed_now: HashMap<usize, Ty>,
@@ -1001,7 +910,6 @@ struct Checker<'a> {
     /// `if (child.parent.isSome())`: a binding, the fields' names from it,
     /// and the type of the option's value (finding F115).
     narrowed_fields: Vec<(usize, Vec<Symbol>, Ty)>,
-    widened: HashMap<ExprId, Ty>,
     /// See [`Analysis::changed`].
     changed: HashSet<ExprId>,
     /// See [`Analysis::mutations`].
@@ -1075,6 +983,10 @@ impl<'a> Checker<'a> {
         for float in [FloatTy::Duration, FloatTy::Instant] {
             types.insert(float.name().to_owned(), TypeDef::Plain(Ty::Float(float)));
         }
+        // Decision 0078, prototype: vectors written by hand.
+        for v in ty::VecTy::ALL {
+            types.insert(v.name().to_owned(), TypeDef::Plain(Ty::Vector(v)));
+        }
         types.insert("bool".to_owned(), TypeDef::Plain(Ty::Bool));
         types.insert("String".to_owned(), TypeDef::Plain(Ty::String));
         types.insert("void".to_owned(), TypeDef::Plain(Ty::Void));
@@ -1083,10 +995,8 @@ impl<'a> Checker<'a> {
         types.insert("Set".to_owned(), TypeDef::Set);
         types.insert("Option".to_owned(), TypeDef::Option);
         types.insert("Result".to_owned(), TypeDef::Result);
-        // Decision 0032's options, prototyped: `Rc<T>`.
-        if proto_rc() != "r0" {
-            types.insert("Rc".to_owned(), TypeDef::Rc);
-        }
+        // Decision 0032's `Rc<T>`.
+        types.insert("Rc".to_owned(), TypeDef::Rc);
         // Managed only, each refused in an owned module.
         types.insert("number".to_owned(), TypeDef::Number);
         types.insert("Promise".to_owned(), TypeDef::Promise);
@@ -1103,6 +1013,7 @@ impl<'a> Checker<'a> {
             imported_types: HashMap::new(),
             homes: HashMap::new(),
             imported_methods: HashMap::new(),
+            javascript_fns: Vec::new(),
             methods_to_import: Vec::new(),
             requests: Vec::new(),
             answers: HashMap::new(),
@@ -1127,11 +1038,9 @@ impl<'a> Checker<'a> {
             value_arrows: HashSet::new(),
             captures: HashMap::new(),
             escaping: HashSet::new(),
-            copies: HashSet::new(),
             narrowed_now: HashMap::new(),
             narrowed: HashSet::new(),
             narrowed_fields: Vec::new(),
-            widened: HashMap::new(),
             changed: HashSet::new(),
             mutations: Vec::new(),
             math_calls: HashSet::new(),
@@ -1606,6 +1515,13 @@ impl<'a> Checker<'a> {
     /// `inout`, which says the function changes it for its caller; one it
     /// copies, a number, a string or an option, cannot be.
     fn managed_conventions(&mut self, decl: &FnDecl, id: FnId) {
+        // Decision 0081: `@frame` is proved on an owned module's memory;
+        // a managed module's belongs to the garbage collector (finding F367).
+        for attribute in &decl.attributes {
+            if self.name(attribute.symbol) == "frame" {
+                self.report(errors::owned_only(attribute.span, "frame"));
+            }
+        }
         let types = self
             .fns
             .get(id.0)
@@ -1845,8 +1761,28 @@ impl<'a> Checker<'a> {
                     None => self.import_enum(index, id.0, at)?,
                 }
             }
+            // Between managed modules, JavaScript on both sides: what only a
+            // managed module holds crosses too (decision 0080).
+            Ty::Promise(t) if self.imports_managed(index) => Ty::Promise(inner(self, t)?),
+            Ty::Rc(t) if self.imports_managed(index) => Ty::Rc(inner(self, t)?),
+            Ty::Callback(params, ret) if self.imports_managed(index) => {
+                let params: Option<Vec<Ty>> = params
+                    .iter()
+                    .map(|t| self.import_ty(index, t, at))
+                    .collect();
+                Ty::Callback(params?, inner(self, ret)?)
+            }
+            Ty::Host(_) | Ty::Vector(_) if self.imports_managed(index) => ty.clone(),
             _ => return None,
         })
+    }
+
+    /// Whether the module `index` imports is managed: JavaScript, as this
+    /// one (decision 0080).
+    fn imports_managed(&self, index: usize) -> bool {
+        self.imports
+            .get(index)
+            .is_some_and(|m| m.from.ends_with(".apeiron"))
     }
 
     /// The generic structure or enumeration `name` imported module `index`
@@ -2042,8 +1978,9 @@ impl<'a> Checker<'a> {
 
     /// Decision 0059, step (a): the methods of imported type `owner`, at
     /// `(enumeration, at)` in module `index`, taken in with it, as methods of
-    /// its type here. A managed module takes none: they are compiled into the
-    /// owned module, not exported to JavaScript. One whose types do not
+    /// its type here. A managed module takes none of an owned module's: they
+    /// are compiled into it, not exported to JavaScript; it takes a managed
+    /// module's, which exports them (decision 0080). One whose types do not
     /// cross is left out, as a function would be.
     fn import_methods(
         &mut self,
@@ -2052,7 +1989,19 @@ impl<'a> Checker<'a> {
         owner: &Ty,
         span: Span,
     ) {
-        if self.managed {
+        if self.managed && !self.imports_managed(index) {
+            return;
+        }
+        // A managed module exports the methods of the types it declares
+        // `export`, and only those (decision 0080).
+        let declared = |m: &ImportedModule| {
+            if enumeration {
+                m.types.enums.get(at).is_some_and(|e| e.2)
+            } else {
+                m.types.structs.get(at).is_some_and(|s| s.2)
+            }
+        };
+        if self.imports_managed(index) && !self.imports.get(index).is_some_and(declared) {
             return;
         }
         let Some(module) = self.imports.get(index) else {
@@ -2109,6 +2058,9 @@ impl<'a> Checker<'a> {
                 has_self: m.has_self,
             });
             self.methods.insert((key, m.name.clone()), id);
+            if self.imports_managed(index) {
+                self.javascript_fns.push(id);
+            }
             self.imported_methods
                 .insert(id, (from.clone(), type_name.clone(), m.name));
         }
@@ -2164,7 +2116,12 @@ impl<'a> Checker<'a> {
         }
         let module = self.imports.iter().find(|m| m.from == decl.from);
         let Some(functions) = module.and_then(|m| m.functions.as_ref()) else {
-            self.report(errors::import(decl.from_span, "module", &decl.from));
+            let reason = if decl.from.ends_with(".apeiron") {
+                "managed-module"
+            } else {
+                "module"
+            };
+            self.report(errors::import(decl.from_span, reason, &decl.from));
             return;
         };
         let functions = functions.clone();
@@ -2212,7 +2169,16 @@ impl<'a> Checker<'a> {
                 }
                 continue;
             };
+            // F369: a managed module's array would be refused by a `@frame`
+            // function at every call; the owned module keeps it instead.
+            if self.managed && f.frame && f.params.iter().any(|(t, _)| matches!(t, Ty::Array(_))) {
+                self.report(errors::owned_only(name.span, "frame-array"));
+                continue;
+            }
             let id = FnId(self.fns.len());
+            if self.imports_managed(index) {
+                self.javascript_fns.push(id);
+            }
             self.fns.push(FnSig {
                 name: text,
                 name_span: name.span,

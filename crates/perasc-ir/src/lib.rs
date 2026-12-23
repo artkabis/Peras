@@ -11,6 +11,7 @@
 use std::fmt::{self, Write as _};
 
 mod bounds;
+pub mod frame;
 mod inline;
 /// The interpreter of the IR, the oracle of the tests: what a module gives,
 /// computed without any backend.
@@ -25,7 +26,7 @@ mod putback;
 pub mod text;
 mod verify;
 
-pub use lower::{Unit, lower, lower_units, lower_with};
+pub use lower::{START, Unit, lower, lower_units, lower_with};
 pub use opt::optimize;
 pub use verify::verify;
 
@@ -49,6 +50,9 @@ pub enum Ty {
     /// Read-only access to a block someone else owns: only a parameter has this
     /// type, so a reference is never stored.
     Borrowed,
+    /// 128 bits, a vector of lanes (decision 0078, prototype): its shape is
+    /// the operation's, [`Lanes`].
+    V128,
 }
 
 impl Ty {
@@ -64,6 +68,7 @@ impl Ty {
             Self::Void => "void",
             Self::Owned => "owned",
             Self::Borrowed => "borrowed",
+            Self::V128 => "v128",
         }
     }
 
@@ -170,6 +175,9 @@ pub struct JsShape {
     /// The `inout` parameters whose numbers the function returns after its
     /// result, to be written back into the objects JavaScript passed.
     pub writeback: Vec<(String, Shape)>,
+    /// Marked `@frame` (decision 0081): an array is taken only as a
+    /// `PerasArray`, never copied into the module's memory.
+    pub frame: bool,
 }
 
 /// An integer type other than `i32` and `i64`, as JavaScript sees it: the
@@ -320,6 +328,24 @@ impl Module {
             });
         }
         found.into_iter().map(|(at, index)| (index, at)).collect()
+    }
+
+    /// Whether a function computes with vectors written by hand (decision
+    /// 0078, prototype): the module then needs WebAssembly SIMD.
+    #[must_use]
+    pub fn uses_vectors(&self) -> bool {
+        let mut found = false;
+        for f in &self.functions {
+            if f.locals.iter().any(|l| l.ty == Ty::V128) || f.ret == Ty::V128 {
+                return true;
+            }
+            each_expr(&f.body, &mut |e| {
+                if e.ty == Ty::V128 || matches!(e.kind, ExprKind::Vector(..)) {
+                    found = true;
+                }
+            });
+        }
+        found
     }
 
     /// Whether the module is linked to the runtime: it uses the heap, or, in
@@ -592,12 +618,110 @@ pub enum ExprKind {
     Buf(BufOp, Vec<Expr>),
     /// A function value, its environment (decision 0026): see [`EnvOp`].
     Env(EnvOp, Vec<Expr>),
+    /// A vector operation (decision 0078, prototype): see [`VecOp`].
+    Vector(VecOp, Vec<Expr>),
     /// A call to the function a value names, with one result or none: the
     /// arguments given here, then its environment, lent, the function's last
     /// argument, evaluated after the others. The signature is that of the
     /// arguments, the environment and the expression; WebAssembly checks it
     /// when it calls.
     CallIndirect(Box<Expr>, Vec<Expr>),
+}
+
+/// The lanes of a vector (decision 0078, prototype).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Lanes {
+    /// Four `f32`.
+    F32x4,
+    /// Four `i32`.
+    I32x4,
+    /// Two `f64`.
+    F64x2,
+}
+
+impl Lanes {
+    /// The type of one lane.
+    #[must_use]
+    pub const fn lane(self) -> Ty {
+        match self {
+            Self::F32x4 => Ty::F32,
+            Self::I32x4 => Ty::I32,
+            Self::F64x2 => Ty::F64,
+        }
+    }
+
+    /// How many lanes.
+    #[must_use]
+    pub const fn count(self) -> u32 {
+        match self {
+            Self::F32x4 | Self::I32x4 => 4,
+            Self::F64x2 => 2,
+        }
+    }
+
+    /// The element of the buffer a vector of these lanes is read from.
+    #[must_use]
+    pub const fn elem(self) -> Elem {
+        match self {
+            Self::F32x4 => Elem::F32,
+            Self::I32x4 => Elem::I32,
+            Self::F64x2 => Elem::F64,
+        }
+    }
+
+    /// Its name in the text form.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::F32x4 => "f32x4",
+            Self::I32x4 => "i32x4",
+            Self::F64x2 => "f64x2",
+        }
+    }
+}
+
+/// A vector operation (decision 0078, prototype). Every operand and result
+/// is a [`Ty::V128`] of the operation's lanes, but where said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VecOp {
+    /// `[lane]`: every lane the value.
+    Splat(Lanes),
+    /// `[lane…]`: the lanes in order, as many as the shape has.
+    Make(Lanes),
+    /// `[vector]`: the lane at this index, a scalar.
+    Lane(Lanes, u8),
+    /// `[a, b]`: lane by lane; `Add`, `Sub`, `Mul`, `Div` on floats, `BitAnd`,
+    /// `BitOr`, `BitXor`; integers wrap.
+    Bin(Lanes, BinOp),
+    /// `[vector, i32]`: `Shl` or `Shr` (signed) of every lane by the count,
+    /// taken modulo 32.
+    Shift(Lanes, BinOp),
+    /// `[vector]`: every lane negated.
+    Neg(Lanes),
+    /// `[vector]`: every lane's absolute value; an integer's wraps, as
+    /// `i32x4.abs` (decision 0078).
+    Abs(Lanes),
+    /// `[vector]`: every lane's square root; floats only.
+    Sqrt(Lanes),
+    /// `[a, b]`: `Eq`, `Ne`, `Lt`, `Le`, `Gt` or `Ge` of each pair of lanes,
+    /// all ones or zero in an `i32x4` mask; `f32x4` and `i32x4` only.
+    Cmp(Lanes, BinOp),
+    /// `[a, b, mask]`: each lane of `a` where the mask's is not zero, of `b`
+    /// elsewhere; four lanes.
+    Select,
+    /// `[vector]`: `f32x4` to `i32x4`, truncated and saturated, NaN to 0,
+    /// or `i32x4` to `f32x4`; the lanes it is converted from.
+    Convert(Lanes),
+    /// `[a, b]`: the smaller of each pair of lanes.
+    Min(Lanes),
+    /// `[a, b]`: the larger of each pair of lanes.
+    Max(Lanes),
+    /// `[buffer, index]`: the lanes from `index`, which the code has checked
+    /// with its last lane ([`BufStmt::CheckIndex`] on both).
+    Load(Lanes),
+    /// `[buffer, index, vector]`: stores the lanes from a checked `index`;
+    /// `void`.
+    Store(Lanes),
 }
 
 /// How an element is stored in a buffer.
@@ -1479,7 +1603,7 @@ pub enum UnOp {
 }
 
 /// Binary operators. Integer arithmetic wraps around; division by zero traps.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BinOp {
     /// `+`
     Add,
@@ -1928,7 +2052,10 @@ fn each_in(e: &Expr, visit: &mut impl FnMut(&Expr)) {
             each_in(a, visit);
             each_in(b, visit);
         }
-        ExprKind::Call(_, args) | ExprKind::Buf(_, args) | ExprKind::Env(_, args) => {
+        ExprKind::Call(_, args)
+        | ExprKind::Buf(_, args)
+        | ExprKind::Env(_, args)
+        | ExprKind::Vector(_, args) => {
             for a in args {
                 each_in(a, visit);
             }
@@ -2171,6 +2298,10 @@ fn expr(e: &Expr) -> String {
             let args: Vec<String> = args.iter().map(expr).collect();
             format!("({} {})", op.name(), args.join(" "))
         }
+        ExprKind::Vector(op, args) => {
+            let args: Vec<String> = args.iter().map(expr).collect();
+            format!("(vec.{op:?} {})", args.join(" "))
+        }
     }
 }
 
@@ -2197,8 +2328,12 @@ mod own_tests;
 #[cfg(test)]
 mod parallel_tests;
 #[cfg(test)]
+mod shift_tests;
+#[cfg(test)]
 mod sort_tests;
 #[cfg(test)]
 mod string_tests;
 #[cfg(test)]
 mod struct_tests;
+#[cfg(test)]
+mod vector_tests;

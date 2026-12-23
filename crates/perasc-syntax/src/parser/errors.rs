@@ -195,6 +195,24 @@ pub(super) fn unexpected(token: Token, text: &str, label: Message) -> Diagnostic
     }
 }
 
+/// `E0104`: `>>>=`, `&=` and their kind, which Peras does not have
+/// (decision 0079).
+pub(super) fn compound_bitwise(span: Span, operator: &str, binary: &str) -> Diagnostic {
+    Diagnostic {
+        code: codes::UNEXPECTED_TOKEN,
+        message: Message::new("parse-compound-bitwise").text("operator", operator),
+        labels: vec![primary(
+            span,
+            Message::new("parse-compound-bitwise-label").text("operator", binary),
+        )],
+        cause: Message::new("parse-compound-bitwise-why"),
+        fix: fix(
+            Message::new("parse-compound-bitwise-fix").text("operator", binary),
+            Vec::new(),
+        ),
+    }
+}
+
 /// `E0105`
 pub(super) fn expected_type(token: Token, text: &str) -> Diagnostic {
     Diagnostic {
@@ -476,5 +494,20 @@ pub(super) fn empty_body(semicolon: Span, keyword: &str, replacement: &str) -> D
                 replacement: replacement.to_owned(),
             }],
         ),
+    }
+}
+
+/// `E0104`: an attribute the compiler does not know, or one before what is
+/// not a function, which nothing would read (decision 0081, finding F366).
+pub(super) fn attribute(span: Span, name: &str, unknown: bool) -> Diagnostic {
+    let reason = if unknown { "unknown" } else { "place" };
+    Diagnostic {
+        code: codes::UNEXPECTED_TOKEN,
+        message: Message::new("parse-attribute")
+            .text("reason", reason)
+            .text("name", name),
+        labels: vec![primary(span, Message::new("parse-attribute-label"))],
+        cause: Message::new("parse-attribute-why"),
+        fix: fix(Message::new("parse-attribute-fix"), Vec::new()),
     }
 }

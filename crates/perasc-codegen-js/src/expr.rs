@@ -100,14 +100,11 @@ impl Module<'_> {
 
     /// An expression.
     pub(crate) fn expr(&mut self, id: ExprId) -> String {
-        // Decision 0030's option c, prototyped: an integer used as a float;
-        // a `BigInt` becomes a number.
-        if self.analysis.widened.contains_key(&id) {
-            let inner = self.expr_as_written(id);
-            return match self.analysis.types.get(&id) {
-                Some(Ty::Int(int)) if crate::is_big(*int) => format!("Number({inner})"),
-                _ => inner,
-            };
+        // Decision 0078: a vector is its lanes, never one JavaScript value.
+        if matches!(self.ty(id), Ty::Vector(_)) {
+            let span = self.ast.expr(id).span;
+            self.unsupported(span, "vector");
+            return "undefined".to_owned();
         }
         // A shared value read to be held once more (decision 0033).
         if self.is_rc_place(id) {
@@ -367,6 +364,7 @@ impl Module<'_> {
             BinaryOp::BitXor => "^",
             BinaryOp::Shl => "<<",
             BinaryOp::Shr => ">>",
+            BinaryOp::ShrU => ">>>",
             BinaryOp::And => "&&",
             BinaryOp::Or => "||",
         };
@@ -429,6 +427,7 @@ impl Module<'_> {
                 let signed = !matches!(int, IntTy::U8 | IntTy::U16 | IntTy::U32 | IntTy::U64);
                 wrap(int, &format!("{helper}({a}, {b}, {signed})"))
             }
+            BinaryOp::ShrU => unsigned_shift(int, a, b),
             BinaryOp::Shl if big => wrap(int, &format!("{a} << ({b} & 63n)")),
             BinaryOp::Shr if big => format!("({a} >> ({b} & 63n))"),
             BinaryOp::Shl => wrap(int, &format!("{a} << {b}")),
@@ -582,7 +581,9 @@ impl Module<'_> {
                 Some((_, NameKind::Fn(f))) => {
                     let name = self.callee_name(id, f.0);
                     let values = self.exprs(args);
-                    format!("{name}({})", values.join(", "))
+                    let values = self.seam_arguments(f, args, values);
+                    let call = format!("{name}({})", values.join(", "));
+                    self.seam_result(f, id, call)
                 }
                 Some((_, NameKind::Struct(_))) => {
                     let ty = self.ty(id);
@@ -685,6 +686,9 @@ impl Module<'_> {
         if let Some(js) = self.library_call(id, base, args) {
             return js;
         }
+        if let Some(js) = self.vector_scalar(id, base, text, args) {
+            return js;
+        }
         // `Math.f(x, …)`, the method `f` of `x` (decision 0035, a2).
         if self.analysis.math_calls.contains(&id)
             && let Some((&first, rest)) = args.split_first()
@@ -739,7 +743,11 @@ impl Module<'_> {
             }
             all.extend_from_slice(args);
             let values = self.exprs(&all);
-            return format!("{function}({})", values.join(", "));
+            let Some(&MethodCall::Fn { id: f, .. }) = self.analysis.method_calls.get(&id) else {
+                return format!("{function}({})", values.join(", "));
+            };
+            let values = self.seam_arguments(f, &all, values);
+            return self.seam_result(f, id, format!("{function}({})", values.join(", ")));
         }
         self.builtin(id, base, text, args)
     }
@@ -801,5 +809,15 @@ impl Module<'_> {
             });
         }
         None
+    }
+}
+
+/// Decision 0079: `a >>> b`, the bits shifted in as zeros, the result read
+/// unsigned.
+fn unsigned_shift(int: IntTy, a: &str, b: &str) -> String {
+    if is_big(int) {
+        format!("(BigInt.asUintN(64, {a}) >> (BigInt({b}) & 63n))")
+    } else {
+        format!("({a} >>> {b})")
     }
 }

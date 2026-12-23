@@ -19,6 +19,7 @@ mod parallel;
 mod parts;
 mod shared;
 mod values;
+mod vectors;
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -112,6 +113,10 @@ struct Names {
 
 /// A method's type's name and its own, by which another unit reaches it
 /// (decision 0059); `None` for a function that is no method.
+/// The start function of a module whose variables hold arrays (decision
+/// 0082, skeleton c2).
+pub const START: &str = "__peras_start";
+
 fn method_key(unit: &Unit<'_>, decl: &FnDecl) -> Option<(String, String)> {
     let owner = decl.impl_of.as_ref()?;
     Some((
@@ -194,6 +199,9 @@ pub fn lower_units(
         root: true,
         globals: HashMap::new(),
         module_globals: Vec::new(),
+        heap_globals: Vec::new(),
+        start: FnState::new(),
+        start_body: Vec::new(),
         fns: HashMap::new(),
         by_index: HashMap::new(),
         constants: HashMap::new(),
@@ -234,7 +242,26 @@ pub fn lower_units(
     }
     // The jobs of `parallel for` loops come after every other function.
     lowering.job_base = u32::try_from(compiled.len()).unwrap_or(u32::MAX);
-    let functions = lowering.bodies(units, &tables, &compiled, &mut errors);
+    let mut functions = lowering.bodies(units, &tables, &compiled, &mut errors);
+    functions.extend(lowering.start_function());
+    // Decision 0081: a `@frame` function that allocates, itself or through
+    // what it calls, is refused at its name.
+    let allocating = crate::frame::allocating(&functions);
+    for (i, (u, decl, _)) in compiled.iter().enumerate() {
+        let Some(unit) = units.get(*u) else { continue };
+        let frame = decl
+            .attributes
+            .iter()
+            .any(|a| unit.ast.name(a.symbol) == "frame");
+        if frame
+            && let Some(Some(how)) = allocating.get(i)
+            && let Some(e) = errors.get_mut(*u)
+        {
+            let name = unit.ast.name(decl.name.symbol);
+            let through = how.and_then(|g| functions.get(g)).map(|g| g.name.as_str());
+            e.push(crate::frame::refused(decl.name.span, name, through));
+        }
+    }
     let failed: Vec<(usize, Vec<Diagnostic>)> = errors
         .into_iter()
         .enumerate()
@@ -490,6 +517,12 @@ impl<'a> Lowering<'a> {
                 return;
             }
         };
+        if let CheckTy::Array(inner) = &ty
+            && let Some(elems) = self.held_elems(inner, leaves.len())
+        {
+            self.held_array(local, init, &elems);
+            return;
+        }
         if leaves
             .iter()
             .any(|(_, t)| !(t.is_int() || t.is_float() || *t == Ty::Bool))
@@ -550,6 +583,83 @@ impl<'a> Lowering<'a> {
         self.globals.insert(local.name.symbol, ids);
     }
 
+    /// Decision 0082: the kinds of the buffers of an array of `inner`, one a
+    /// field, when each is a number: `None` for an array of strings, of
+    /// arrays or of maps, which a module variable does not hold.
+    fn held_elems(&self, inner: &CheckTy, buffers: usize) -> Option<Vec<crate::Elem>> {
+        let elems: Vec<crate::Elem> = match ints::array_elem(inner) {
+            Some(e) => vec![e],
+            None => self
+                .leaves(inner)
+                .ok()?
+                .iter()
+                .map(|(_, t)| crate::Elem::of(*t))
+                .collect::<Option<_>>()?,
+        };
+        (elems.len() == buffers && elems.iter().all(|e| *e != crate::Elem::Handle)).then_some(elems)
+    }
+
+    /// Decision 0082: a module variable holding an array, its buffers made
+    /// by the start function from its initial value, and kept.
+    fn held_array(
+        &mut self,
+        local: &perasc_syntax::ast::Local,
+        init: ExprId,
+        elems: &[crate::Elem],
+    ) {
+        let name = self.ast.name(local.name.symbol).to_owned();
+        let mut state = std::mem::replace(&mut self.start, FnState::new());
+        let values = self.value(&mut state, init);
+        let mut ids = Vec::with_capacity(elems.len());
+        for (k, elem) in elems.iter().enumerate() {
+            let id = GlobalId(u32::try_from(self.module_globals.len()).unwrap_or(u32::MAX));
+            self.module_globals.push(crate::Global {
+                name: if elems.len() == 1 {
+                    name.clone()
+                } else {
+                    format!("{name}_{k}")
+                },
+                ty: Ty::Borrowed,
+                init: Const::Int(0),
+            });
+            self.heap_globals.push((id, *elem));
+            ids.push(id);
+        }
+        self.start_body.append(&mut state.pre);
+        for (id, value) in ids.iter().zip(values) {
+            self.start_body.push(Stmt::SetGlobal(*id, value));
+        }
+        self.start = state;
+        self.globals.insert(local.name.symbol, ids);
+    }
+
+    /// Decision 0082, c2: the function that makes the arrays the module's
+    /// variables hold, once, when the module is instantiated (WebAssembly's
+    /// start function); none when they hold none.
+    fn start_function(&mut self) -> Option<Function> {
+        (!self.heap_globals.is_empty()).then(|| Function {
+            name: START.to_owned(),
+            // Run by WebAssembly once, never by JavaScript.
+            exported: false,
+            job: false,
+            param_count: 0,
+            locals: std::mem::take(&mut self.start.locals),
+            ret: Ty::Void,
+            more: Vec::new(),
+            shape: None,
+            body: std::mem::take(&mut self.start_body),
+        })
+    }
+
+    /// The kind of the elements of module variable `id`'s buffer, when it
+    /// holds an array (decision 0082).
+    fn held(&self, id: GlobalId) -> Option<crate::Elem> {
+        self.heap_globals
+            .iter()
+            .find(|(g, _)| *g == id)
+            .map(|(_, e)| *e)
+    }
+
     /// A read of module variable `id`.
     fn global_expr(&self, id: GlobalId) -> Expr {
         let ty = usize::try_from(id.0)
@@ -590,6 +700,12 @@ impl<'a> Lowering<'a> {
         (value, kind): (ExprId, Option<IntTy>),
         out: &mut Vec<Stmt>,
     ) {
+        // Decision 0082: the array a module variable holds is never replaced;
+        // emptied and filled, it keeps its buffer.
+        if globals.iter().any(|g| self.held(*g).is_some()) {
+            self.unsupported(self.ast.expr(value).span, "global-replace");
+            return;
+        }
         let values = self.value(state, value);
         state.flush(out);
         if let (Some(op), [global], [value]) = (assign_op(op), globals, values.as_slice()) {
@@ -655,6 +771,12 @@ struct Lowering<'a> {
     globals: HashMap<Symbol, Vec<GlobalId>>,
     /// Every module variable of the build, by its [`GlobalId`].
     module_globals: Vec<crate::Global>,
+    /// Decision 0082: the module variables holding an array, one buffer a
+    /// field, by the kind of their elements; the start function that makes
+    /// them, before any call.
+    heap_globals: Vec<(GlobalId, crate::Elem)>,
+    start: FnState,
+    start_body: Vec<Stmt>,
     ast: &'a Ast,
     analysis: &'a Analysis,
     /// The name of the function being lowered, which its jobs carry.
@@ -784,6 +906,8 @@ struct FnState {
 }
 
 impl FnState {
+    // One copy of the constructor, not one by caller (decision 0082's budget).
+    #[inline(never)]
     fn new() -> Self {
         Self {
             locals: Vec::new(),
@@ -909,6 +1033,7 @@ impl Lowering<'_> {
             | CheckTy::FloatLit => Ty::F64,
             CheckTy::Bool => Ty::Bool,
             CheckTy::Void => Ty::Void,
+            CheckTy::Vector(_) => Ty::V128,
             _ => return None,
         })
     }
@@ -1154,10 +1279,15 @@ impl Lowering<'_> {
         // The loader converts the integers of decision 0024 each way.
         has_struct |= shapes.iter().any(|(_, p)| ints::shape_has_int(p))
             || result_shape.as_ref().is_some_and(ints::shape_has_int);
-        let shape = (decl.exported && self.root && has_struct).then_some(JsShape {
+        let frame = decl
+            .attributes
+            .iter()
+            .any(|a| self.ast.name(a.symbol) == "frame");
+        let shape = (decl.exported && self.root && (has_struct || frame)).then_some(JsShape {
             params: shapes,
             result: result_shape,
             writeback,
+            frame,
         });
         Function {
             name: self.function_name(decl),
@@ -1522,10 +1652,6 @@ impl Lowering<'_> {
         local: &perasc_syntax::ast::Local,
         out: &mut Vec<Stmt>,
     ) {
-        if let (Some(block), Some(init)) = (&local.otherwise, local.init) {
-            self.local_else(state, local, init, block, out);
-            return;
-        }
         if self.part_local(state, local, out) {
             return;
         }
@@ -1598,97 +1724,6 @@ impl Lowering<'_> {
             state.fixed.insert(id);
         }
         out.push(Stmt::Set(id, value));
-        state.end_statement(out);
-    }
-
-    /// `const name = init else { … };`, decision 0028's option 2c,
-    /// prototyped: the option or result is taken whole into temporaries; when
-    /// it has no value, they are released and the block runs, which leaves;
-    /// otherwise the value moves into the variable, and an `Err` side left
-    /// empty is released.
-    fn local_else(
-        &mut self,
-        state: &mut FnState,
-        local: &perasc_syntax::ast::Local,
-        init: ExprId,
-        block: &perasc_syntax::ast::Block,
-        out: &mut Vec<Stmt>,
-    ) {
-        let (inner, err) = match self.check_type(init) {
-            Some(CheckTy::Option(inner)) => (*inner, None),
-            Some(CheckTy::Result(ok, err)) => (*ok, Some(*err)),
-            _ => return,
-        };
-        let values = self.value(state, init);
-        state.flush(out);
-        let mut temps = Vec::with_capacity(values.len());
-        for value in values {
-            let temp = state.temp(value.ty);
-            if value.ty == Ty::Owned {
-                state.live.insert(temp.0);
-            }
-            out.push(Stmt::Set(temp, value));
-            temps.push(temp);
-        }
-        let width = self.leaves(&inner).map_or(0, |l| l.len());
-        let (head, rest) = temps.split_at(1.min(temps.len()));
-        let (payload, err_side) = rest.split_at(width.min(rest.len()));
-        let head = head.first().map(|&t| local_expr(state, t));
-        let missing = match (head, &err) {
-            (Some(tag), Some(_)) => binary(BinOp::Ne, tag, zero(Ty::I32)),
-            (Some(some), None) => Expr {
-                kind: ExprKind::Unary(UnOp::Not, Box::new(some)),
-                ty: Ty::Bool,
-            },
-            (None, _) => return,
-        };
-        // No value: everything taken is released, then the block leaves.
-        let mut leave = Vec::new();
-        let owned: Vec<LocalId> = temps
-            .iter()
-            .copied()
-            .filter(|t| state.is_owned(*t))
-            .collect();
-        for &t in &owned {
-            leave.push(state.release(t));
-        }
-        let gone = state.gone;
-        self.block(state, &block.stmts, &mut leave);
-        state.gone = gone;
-        for &t in &owned {
-            state.live.insert(t.0);
-        }
-        out.push(Stmt::If {
-            cond: missing,
-            then: leave,
-            otherwise: Vec::new(),
-        });
-        // A value: the `Err` side, left empty, is released; the rest moves.
-        for &t in err_side {
-            if state.is_owned(t) {
-                out.push(state.release(t));
-            }
-        }
-        let name = self.ast.name(local.name.symbol);
-        let taken: Vec<Expr> = payload
-            .iter()
-            .map(|&t| {
-                if state.is_owned(t) {
-                    heap::moved(state, t)
-                } else {
-                    local_expr(state, t)
-                }
-            })
-            .collect();
-        let leaves = self.leaves(&inner).unwrap_or_default();
-        let ids = if values::is_aggregate(&inner) {
-            state.add_struct(local.name.symbol, name, &leaves)
-        } else {
-            let ty = leaves.first().map_or(Ty::Void, |(_, t)| *t);
-            vec![state.add(local.name.symbol, name, ty)]
-        };
-        state.fixed.extend(ids.iter().copied());
-        Self::assign(state, &ids, taken, out);
         state.end_statement(out);
     }
 
@@ -1826,6 +1861,16 @@ impl Lowering<'_> {
     pub(super) fn place(&mut self, state: &FnState, target: ExprId) -> Option<Vec<LocalId>> {
         let expr = self.ast.expr(target);
         match &expr.kind {
+            // An array a module variable holds, passed `inout`, is lent its
+            // buffer: no number to write back (decision 0082).
+            AstExpr::Name(symbol)
+                if state.lookup(*symbol).is_none()
+                    && self.globals.get(symbol).is_some_and(|ids| {
+                        !ids.is_empty() && ids.iter().all(|g| self.held(*g).is_some())
+                    }) =>
+            {
+                Some(Vec::new())
+            }
             // A module variable is assigned by `global_place`; passed `inout`,
             // it is not compiled yet (decision 0023).
             AstExpr::Name(symbol)
@@ -1868,15 +1913,6 @@ impl Lowering<'_> {
     }
 
     fn expr(&mut self, state: &mut FnState, id: ExprId) -> Expr {
-        // Decision 0030's option c, prototyped: an integer used as a float.
-        if let Some(target) = self.analysis.widened.get(&id).cloned() {
-            let inner = self.expr_as_written(state, id);
-            let ty = Self::ir_type(&target).unwrap_or(Ty::F64);
-            return Expr {
-                kind: ExprKind::Convert(Box::new(inner)),
-                ty,
-            };
-        }
         if let Some(constant) = self.math_constant(id) {
             return constant;
         }
@@ -1919,8 +1955,8 @@ impl Lowering<'_> {
     }
 
     fn expr_as_written(&mut self, state: &mut FnState, id: ExprId) -> Expr {
-        if self.applied.contains_key(&id) {
-            return self.applied_expr(state, id);
+        if let Some(e) = self.applied_or_vector(state, id) {
+            return e;
         }
         if self.is_aggregate(id) {
             // Structures and options go through `value`: never a single scalar.
@@ -2459,6 +2495,7 @@ const fn bin_op(op: BinaryOp) -> BinOp {
         BinaryOp::BitXor => BinOp::BitXor,
         BinaryOp::Shl => BinOp::Shl,
         BinaryOp::Shr => BinOp::Shr,
+        BinaryOp::ShrU => BinOp::ShrU,
         BinaryOp::Eq => BinOp::Eq,
         BinaryOp::Ne => BinOp::Ne,
         BinaryOp::Lt => BinOp::Lt,

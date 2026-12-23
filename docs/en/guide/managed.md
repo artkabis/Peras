@@ -151,6 +151,44 @@ Both modes give a structure to JavaScript as a plain object, and an enumeration 
 
 An owned module cannot import a managed one: computation does not call the interface.
 
+## Importing managed modules
+
+A managed module imports another managed module's exported functions, structures and enumerations in the same way, by its relative path ([decision 0080](../decisions/0080-managed-modules-that-import-each-other.md)). Both are JavaScript: every value of a managed module crosses, `Promise`, `Rc`, functions and the browser's types included, and the methods of a structure or an enumeration declared `export` come with it.
+
+```apeiron build
+// notes.apeiron
+export struct Note {
+  title: String;
+  done: bool;
+}
+
+impl Note {
+  fn label(self): String {
+    if (self.done) {
+      return `[x] ${self.title}`;
+    }
+    return `[ ] ${self.title}`;
+  }
+}
+
+export fn note(title: String): Note {
+  return Note(title, false);
+}
+```
+
+```apeiron build
+// app.apeiron
+import { Note, note } from "./notes.apeiron";
+
+export fn first(titles: Array<String>): String {
+  let n = note(titles[0]);
+  n.done = true;
+  return n.label();
+}
+```
+
+Each file stays its own ES module: `perasc build app.apeiron` writes `app.js`, which imports `./notes.js`, written next to it; Vite loads `./notes.apeiron` through the plugin. A structure stays a value across files as within one: the file that imports copies, at a call of the other's functions, what it changes in place, so that the other never sees it change. Two files cannot import each other, directly or through others. Split this way, the programs of decision 0080 run at the speed of the same program in one file, and their bundle weighs the same, give or take a hundred bytes.
+
 ## Building
 
 `perasc build app.apeiron` writes `app.js` and `app.d.ts`, and builds each owned module it imports at the same relative path: `./lib/stats.peras` becomes `lib/stats.wasm`, `lib/stats.js` and `lib/stats.d.ts`, which `app.js` imports. `--imports source` keeps the imports of `.peras` files as they are, for a bundler that compiles them itself.
@@ -314,7 +352,7 @@ export fn save(s: Settings): String {
 
 `T.fromJson(text)` gives a `Result<T, String>`. A text that is not JSON, or whose value is not a `T`, is an `Err` the program tests, which names where and what: `servers[0].port: expected an integer from -2147483648 to 2147483647, found "80"`. A missing field is an error unless it is an option; a number that does not fit its integer type is refused, never rounded. An enumeration is written as JSON writes one: a variant without data as its name, `"Dark"`; one with data as an object of one key, `{ "Circle": [2.5] }`. A map takes its keys as an object's; a 64-bit integer is read only when a JSON number holds it exactly.
 
-The reader of each type is made once, the first time it is used: reading 100,000 records takes the time of `JSON.parse` followed by the fields checked by hand, `extern` or not. An owned module cannot read JSON yet ([E0900](../errors/E0900.md)): its application parses the text and passes the object, which the loader checks.
+The reader of each type is made once, the first time it is used: reading 100,000 records takes the time of `JSON.parse` followed by the fields checked by hand, `extern` or not. An owned module reads and writes JSON too, with the same `T.fromJson(text)` and `x.toJson()` ([decision 0067](../decisions/0067-json-in-owned-modules.md), j1w): a reader and a writer made for each type in WebAssembly, the same paths and messages; `u64` and enumerations with data are not read there yet ([E0900](../errors/E0900.md)). It is faster than `JSON.parse` and the object passed on large texts; on many small texts read one by one in Chromium, a managed module is faster still (finding F364).
 
 ## Not yet
 

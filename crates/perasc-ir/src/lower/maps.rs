@@ -433,27 +433,18 @@ impl Lowering<'_> {
         let mark = state.pre.len();
         let drops = state.drops.len();
         let fallback = self.arguments(state, None, args);
-        if Self::lazy_since(state, mark, drops, &fallback) {
-            let making = Self::fallback_making(state, mark, drops);
-            let mut fields = vec![some];
-            fields.extend(
-                table
-                    .slots
-                    .iter()
-                    .enumerate()
-                    .map(|(slot, &ty)| read(&handle, &entry, slot, ty)),
-            );
-            return Some(Self::unwrap_or_lazily(
-                state, fields, fallback, making, false, mode,
-            ));
-        }
-        // The value read before the fallback runs, as `get` then `unwrapOr`
-        // would.
-        let making = state.pre.split_off(mark);
-        let fields = Self::map_get(state, &handle, entry, &table.slots, Mode::Borrow);
-        let mark = state.pre.len();
-        state.pre.extend(making);
-        Some(Self::unwrap_or_eagerly(state, fields, fallback, mark, mode))
+        let making = Self::fallback_making(state, mark, drops);
+        let mut fields = vec![some];
+        fields.extend(
+            table
+                .slots
+                .iter()
+                .enumerate()
+                .map(|(slot, &ty)| read(&handle, &entry, slot, ty)),
+        );
+        Some(Self::unwrap_or_lazily(
+            state, fields, fallback, making, false, mode,
+        ))
     }
 
     /// `m.get(k)`, the entry found: whether there is one, then each scalar

@@ -182,9 +182,12 @@ impl Module<'_> {
                     .collect();
                 format!("[\"enum\", {{ {} }}]", items.join(", "))
             }
-            Ty::Promise(_) | Ty::Callback(..) | Ty::Fn(..) | Ty::Param(..) | Ty::Error => {
-                "\"any\"".to_owned()
-            }
+            Ty::Promise(_)
+            | Ty::Callback(..)
+            | Ty::Fn(..)
+            | Ty::Param(..)
+            | Ty::Vector(_)
+            | Ty::Error => "\"any\"".to_owned(),
         }
     }
 }

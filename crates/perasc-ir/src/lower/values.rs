@@ -333,11 +333,6 @@ impl Lowering<'_> {
         if mode == Mode::Consume && self.check_type(id).is_some_and(|t| self.holds_fn(&t)) {
             return Self::retained(values);
         }
-        // Decision 0028's option 1c, prototyped: a copy moves, the variable
-        // a later argument reads stays.
-        if mode == Mode::Consume && self.analysis.copies.contains(&id) {
-            return Self::retained(values);
-        }
         values
     }
 
@@ -687,9 +682,6 @@ impl Lowering<'_> {
         if self.is_buffer(base) {
             return self.array_method(state, base, method, args, mode, span);
         }
-        if method == "unwrap" {
-            return self.unwrap_values(state, base, mode);
-        }
         if self.is_map(base) {
             return self.map_method(state, base, method, args, mode, span);
         }
@@ -802,7 +794,6 @@ impl Lowering<'_> {
                 }
             }
             "unwrapOr" => self.unwrap_or_values(state, fields, args, mode),
-            "unwrapOrElse" => self.unwrap_or_else_values(state, fields, args, mode, span),
             _ => {
                 self.unsupported(span, "method");
                 Vec::new()
@@ -822,81 +813,10 @@ impl Lowering<'_> {
         let mark = state.pre.len();
         let drops = state.drops.len();
         let fallback = self.arguments(state, None, args);
-        if Self::lazy_since(state, mark, drops, &fallback) {
-            let making = Self::fallback_making(state, mark, drops);
-            return Self::unwrap_or_lazily(state, fields, fallback, making, true, mode);
-        }
-        Self::unwrap_or_eagerly(state, fields, fallback, mark, mode)
-    }
-
-    /// `option.unwrap()`, decision 0028's option 2d, prototyped: the value,
-    /// taken from an option made for it or copied from one a variable keeps;
-    /// with none, the program stops (as an index out of bounds, for now).
-    fn unwrap_values(&mut self, state: &mut FnState, base: ExprId, mode: Mode) -> Vec<Expr> {
-        let fields = self.value_as(state, base, Mode::Consume);
-        let fields: Vec<Expr> = fields.into_iter().map(|e| state.spill(e)).collect();
-        let Some((some, payload)) = fields.split_first() else {
-            return Vec::new();
-        };
-        let zero = Expr {
-            kind: ExprKind::Const(Const::Int(0)),
-            ty: Ty::I32,
-        };
-        state.pre.push(Stmt::If {
-            cond: Expr {
-                kind: ExprKind::Unary(UnOp::Not, Box::new(some.clone())),
-                ty: Ty::Bool,
-            },
-            then: vec![Stmt::Buf(
-                crate::BufStmt::CheckIndex,
-                vec![zero.clone(), zero],
-            )],
-            otherwise: Vec::new(),
-        });
-        let payload = Self::retained(payload.to_vec());
-        Self::fresh(state, payload, mode)
-    }
-
-    /// `option.unwrapOrElse(() => fallback)`, decision 0028's option 3c,
-    /// prototyped: the arrow function's body is lowered in place, in the
-    /// branch where there is no value.
-    fn unwrap_or_else_values(
-        &mut self,
-        state: &mut FnState,
-        fields: Vec<Expr>,
-        args: &[ExprId],
-        mode: Mode,
-        span: perasc_diag::Span,
-    ) -> Vec<Expr> {
-        let body = args.first().and_then(|&f| match &self.ast.expr(f).kind {
-            AstExpr::Lambda {
-                body: perasc_syntax::ast::LambdaBody::Expr(body),
-                ..
-            } => Some(*body),
-            _ => None,
-        });
-        let Some(body) = body else {
-            self.unsupported(span, "method");
-            return Vec::new();
-        };
-        let mark = state.pre.len();
-        let drops = state.drops.len();
-        let fallback = self.value_as(state, body, Mode::Consume);
+        // Made only when the option is empty, as JavaScript's `??` (decision
+        // 0028, option 3b).
         let making = Self::fallback_making(state, mark, drops);
         Self::unwrap_or_lazily(state, fields, fallback, making, true, mode)
-    }
-
-    /// Whether the fallback lowered since `mark` is made only when the option
-    /// is empty: a quiet one always, and any one under decision 0028's option
-    /// 3b, the default, as JavaScript's `??` does.
-    pub(super) fn lazy_since(
-        state: &FnState,
-        mark: usize,
-        drops: usize,
-        fallback: &[Expr],
-    ) -> bool {
-        Self::quiet_since(state, mark, drops, fallback)
-            || perasc_check::proto("PERAS_PROTO_FALLBACK") == "b"
     }
 
     /// What a fallback lowered since `mark` made, to run only in the branch
@@ -916,82 +836,8 @@ impl Lowering<'_> {
         (making, late)
     }
 
-    /// Whether the fallback lowered since `mark`, with no drop registered
-    /// since `drops`, is quiet: a fallback that only makes literals and
-    /// copies, and reads values, cannot be seen to run, so it is made only
-    /// when the option is empty (decisions 0016 and 0017, finding F209).
-    /// Anything else runs first, as written.
-    pub(super) fn quiet_since(
-        state: &FnState,
-        mark: usize,
-        drops: usize,
-        fallback: &[Expr],
-    ) -> bool {
-        state.drops.len() == drops
-            && state.pre[mark..]
-                .iter()
-                .all(|s| matches!(s, Stmt::Set(_, e) if quiet_value(e)))
-            && fallback.iter().all(quiet_value)
-    }
-
-    /// `unwrapOr` whose fallback, lowered since `mark`, runs first: the
-    /// value when there is one, else the fallback.
-    pub(super) fn unwrap_or_eagerly(
-        state: &mut FnState,
-        mut fields: Vec<Expr>,
-        fallback: Vec<Expr>,
-        mark: usize,
-        mode: Mode,
-    ) -> Vec<Expr> {
-        state.keep_before(mark, &mut fields);
-        let fields: Vec<Expr> = fields.into_iter().map(|e| state.spill(e)).collect();
-        let Some((some, payload)) = fields.split_first() else {
-            return Vec::new();
-        };
-        let mut out = Vec::new();
-        let mut then = Vec::new();
-        for (value, fallback) in payload.iter().zip(fallback) {
-            // A fallback read from a variable that keeps it: a copy.
-            let fallback = if fallback.ty == Ty::Borrowed {
-                Expr {
-                    kind: ExprKind::Buf(crate::BufOp::Clone, vec![fallback]),
-                    ty: Ty::Owned,
-                }
-            } else {
-                fallback
-            };
-            if fallback.ty == Ty::Owned {
-                // A buffer: the fallback, or a copy of the one inside.
-                let temp = state.owned_temp(fallback);
-                then.push(heap::release_stmt(temp));
-                then.push(Stmt::Set(
-                    temp,
-                    Expr {
-                        kind: ExprKind::Buf(crate::BufOp::Clone, vec![value.clone()]),
-                        ty: Ty::Owned,
-                    },
-                ));
-                out.push(Expr {
-                    kind: ExprKind::Local(temp),
-                    ty: Ty::Owned,
-                });
-                continue;
-            }
-            let temp = state.temp(fallback.ty);
-            state.pre.push(Stmt::Set(temp, fallback));
-            then.push(Stmt::Set(temp, value.clone()));
-            out.push(super::local_expr(state, temp));
-        }
-        state.pre.push(Stmt::If {
-            cond: some.clone(),
-            then,
-            otherwise: Vec::new(),
-        });
-        Self::fresh(state, out, mode)
-    }
-
-    /// `unwrapOr` whose fallback, made by the statements `making`, is quiet:
-    /// the value when there is one, else the fallback, made only then. With
+    /// `unwrapOr` whose fallback is made by the statements `making`: the
+    /// value when there is one, else the fallback, made only then. With
     /// `spill`, the value is evaluated before the choice; without, it is read
     /// only when there is one, as the entry of a map that `get` found.
     pub(super) fn unwrap_or_lazily(
@@ -1394,22 +1240,6 @@ impl Lowering<'_> {
     }
 }
 
-/// A value whose making cannot be seen: pure, a literal or an empty
-/// buffer made, or a block moved out of a temporary.
-/// A value whose making cannot be seen: a read, a literal, a new buffer, or a
-/// copy of a value read (decision 0017, step 1). Each only allocates, which a
-/// program cannot observe, and reads what is not changed before the choice.
-fn quiet_value(e: &Expr) -> bool {
-    heap::pure(e)
-        || matches!(
-            &e.kind,
-            ExprKind::Buf(
-                crate::BufOp::Literal(_) | crate::BufOp::New(_) | crate::BufOp::Clone,
-                args
-            ) if args.iter().all(heap::pure)
-        )
-}
-
 /// The locals `stmts` move without setting them first: variables made
 /// before them, in the order first moved.
 fn moved_from_before(stmts: &[Stmt]) -> Vec<LocalId> {
@@ -1606,9 +1436,10 @@ fn reads(e: &Expr, local: LocalId) -> bool {
         | ExprKind::Math(_, x)
         | ExprKind::Alloc(x) => reads(x, local),
         ExprKind::Binary(_, a, b) => reads(a, local) || reads(b, local),
-        ExprKind::Call(_, args) | ExprKind::Buf(_, args) | ExprKind::Env(_, args) => {
-            args.iter().any(|a| reads(a, local))
-        }
+        ExprKind::Call(_, args)
+        | ExprKind::Buf(_, args)
+        | ExprKind::Env(_, args)
+        | ExprKind::Vector(_, args) => args.iter().any(|a| reads(a, local)),
         ExprKind::CallIndirect(callee, args) => {
             reads(callee, local) || args.iter().any(|a| reads(a, local))
         }

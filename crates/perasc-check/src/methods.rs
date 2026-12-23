@@ -557,11 +557,7 @@ impl<'a> Checker<'a> {
             return None;
         };
         let method = self.name(name.symbol).to_owned();
-        if self.name(symbol) != "Rc"
-            || method != "new"
-            || crate::proto_rc() == "r0"
-            || self.scopes.lookup(symbol).is_some()
-        {
+        if self.name(symbol) != "Rc" || method != "new" || self.scopes.lookup(symbol).is_some() {
             return None;
         }
         let [value] = at.args else {

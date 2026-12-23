@@ -80,3 +80,5 @@ Ce que cela dit :
 ### L’option d1 arrive (2026-11-17)
 
 Acceptée par le propriétaire, au commit e4988c6. d2 et d3 sont retirées du compilateur, leurs chiffres gardés plus haut et leur code à 4dc37e9 ; `PERAS_PROTO_DIV=d0` construit l’erreur telle qu’elle était, pour `scripts/bench-division.mjs`. Testé par `tests/ui/check/E0210-integer-division.peras`, et par les exemples du guide et de la page de E0210, que construisent les tests de la documentation. Contre 4dc37e9, `node scripts/check-regression.mjs 4dc37e9` : 167 modules comparés, chacun identique ; temps de compilation à 0,974 du sien ; le compilateur plus petit de 3 168 octets, le code de d2 et d3 parti.
+
+- **2026-12-16, les options non choisies quittent le compilateur** ([constat F328](../findings.md)) : `PERAS_PROTO_DIV` n’est plus lue. `scripts/bench-division.mjs` les construit avec perasc à `b78b73f`, le dernier commit qui les tenait (`scripts/proto-compiler.mjs`), chaque option du script mesurée par ce compilateur, comme cette décision les a mesurées. Avec les autres options des décisions 0027 à 0045, le compilateur perd 42 072 octets, chaque module de `check-regression` identique.

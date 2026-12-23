@@ -6,7 +6,24 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 ## Non publié
 
-Rien encore.
+## 0.6.0 — 23 décembre 2026
+
+La phase 6 de la feuille de route, le graphisme et la performance, est faite : six phases sur sept. La version est celle du dépôt ; elle ne publie rien sur npm.
+
+### Langage et compilateur
+
+- **Le JSON dans les modules possédés** ([décision 0067](docs/fr/decisions/0067-json-in-owned-modules.md), j1w) : `T.fromJson(text)` et `x.toJson()`, comme dans un module géré, par un lecteur et un écrivain faits pour chaque type en WebAssembly ; plus rapide que `JSON.parse` et l’objet passé sur les grands textes, plus lent sur beaucoup de petits textes dans Chromium (constat F364). `u64` et les énumérations à données n’y sont pas encore lus.
+- **Des vecteurs écrits à la main** ([décision 0078](docs/fr/decisions/0078-vectors-written-by-hand.md), [guide](docs/fr/guide/vectors.md)) : `f32x4`, `i32x4` et `f64x2`, leur arithmétique, `min`, `max`, `sum`, `abs`, `sqrt`, des comparaisons qui donnent un masque, `select` et des conversions, lus et écrits dans les tableaux avec `vec4` et `setVec4`, en SIMD WebAssembly et dans les modules gérés, découpés en voies ; un produit scalaire à 0,345 de la même boucle.
+- **La règle `@frame`** ([décision 0081](docs/fr/decisions/0081-the-frame-rule.md), f2, [guide](docs/fr/guide/frame.md)) : une fonction marquée `@frame` ne peut pas allouer, elle-même ou à travers ce qu’elle appelle, et le compilateur le prouve (E0252, qui nomme la fonction appelée qui alloue) ; son chargeur ne prend qu’un `PerasArray`. Un attribut inconnu ou mal placé est refusé (E0104, F366), `@frame` dans un module géré aussi (E0243, F367). Les huit noyaux du jeu sont marqués, son chargeur a 3 594 octets de moins ; le compilateur environ 12 800 octets de plus (F368).
+- **`framebuffer-peras`**, le framebuffer de la décision 0047 en paquet de l’espace de travail (`packages/framebuffer-peras`, non publié) : `Framebuffer.new`, `Rgba8.of`, `setPixel`, `clear`, `byteAt`, ses méthodes de dessin `@frame`, importé par son nom ([décision 0073](docs/fr/decisions/0073-packages.md)).
+- **Les tableaux qu’un module garde** ([décision 0082](docs/fr/decisions/0082-arrays-a-module-keeps.md), c2) : une variable de module d’un module possédé peut tenir un tableau de nombres ou de structures de nombres, créé une fois quand le module est instancié ; une fonction `@frame` s’en sert sans allouer, et un module géré ne passe au module possédé que des nombres, 0,0015 du temps de lui donner le tableau à chaque appel sur un magasin de 200 carrés de ville. Importer dans un module géré une fonction `@frame` qui prend un tableau est refusé à la construction (E0243, F369). L’éditeur de liens ne gardait que le démarrage du runtime (F370, corrigé). Le compilateur environ 11 Ko de plus (F371).
+- **Des modules gérés qui s’importent entre eux** ([décision 0080](docs/fr/decisions/0080-managed-modules-that-import-each-other.md), m1) : un fichier `.apeiron` importe les fonctions, structures, énumérations et méthodes des types exportés d’un autre, chaque fichier son propre module ES, avec `perasc build` et avec Vite ; une structure reste une valeur d’un fichier à l’autre ; les programmes découpés tournent aussi vite qu’en un fichier, leur bundle à 100 octets près.
+- **`>>>`**, le décalage non signé, tel que TypeScript le lit ([décision 0079](docs/fr/decisions/0079-unsigned-shift.md)) ; `>>>=` et les autres affectations binaires sont refusées avec E0104, qui dit quoi écrire.
+- **Le compilateur perd 98 000 octets** depuis le 2026-12-16 (5 413 240 → 5 315 440), chaque module identique : un test qui formatait l’IR (F363), un tri par texte `Debug` (F231), et les onze options mesurées et non choisies, avec le code qu’elles seules gardaient (F328).
+
+### Documentation
+
+- **Envoyer des données à WebGPU**, une [page de guide](docs/fr/guide/webgpu.md) : le tableau d’un module va au GPU par `queue.writeBuffer(buffer, 0, xs.view())`, une copie et aucune conversion ; un pont a été mesuré et rien n’a été ajouté ([décision 0084](docs/fr/decisions/0084-a-bridge-to-webgpu.md)).
 
 ## 0.5.0 — 11 décembre 2026
 

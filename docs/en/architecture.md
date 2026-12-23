@@ -199,13 +199,13 @@ For heavy computation, Web Workers give real parallelism without fibers.
 
 ### 14. A bridge to WebGPU
 
-**Technical detail.** Buffers aligned on 256 bytes, the offset alignment WebGPU requires for uniform and storage buffers.
+**Technical detail.** An array of numbers of an owned module lies packed in the module's memory, in the types WGSL reads (`f32`, `i32`, `u32`); its view goes to `writeBuffer` as it is ([guide](guide/webgpu.md)).
 
 **Value.** Data ready for the GPU, without repacking.
 
-**Status.** <span class="status planned">planned</span>, phase 6.
+**Status.** <span class="status compiled">done</span>, with nothing added to the compiler or the loader: a method for it was measured and not kept ([decision 0084](decisions/0084-a-bridge-to-webgpu.md)).
 
-**Engineering note.** WebGPU reads neither JavaScript nor WebAssembly memory directly. Data goes through `writeBuffer` or a mapped buffer, so there is **at least one copy**, even on chips with unified memory, where the browser keeps control. Aligning on 256 bytes removes the repacking, not the copy. The promise that holds: one copy, with no conversion.
+**Engineering note.** WebGPU reads neither JavaScript nor WebAssembly memory directly. Data goes through `writeBuffer` or a mapped buffer, so there is **at least one copy**, even on chips with unified memory, where the browser keeps control. The 256 bytes WebGPU asks for are those of an offset inside the GPU's own uniform and storage buffers: aligning the module's memory on them would spare nothing. The promise that holds: one copy, with no conversion.
 
 ## IV. Tooling, safety and telemetry
 
@@ -215,12 +215,12 @@ For heavy computation, Web Workers give real parallelism without fibers.
 
 **Value.** Proof, before deployment, that part of the code does not allocate.
 
-**Status.** <span class="status planned">planned</span>, as the spec's `@frame` rule: a `@frame` function may neither allocate nor call a function that allocates, and the compiler proves it or refuses the build.
+**Status.** <span class="status compiled">done</span> for the spec's `@frame` rule ([decision 0081](decisions/0081-the-frame-rule.md), [guide](guide/frame.md)): a `@frame` function may neither allocate nor call a function that allocates, and the compiler proves it on the IR or refuses the build (E0252); shared mutation that is not atomic, below, was already impossible.
 
 **Engineering note.**
 
 - A `.peras` module holds no JavaScript object: `push` grows a buffer in WebAssembly memory and never involves the browser's garbage collector. Forbidding `push` everywhere would remove arrays from the language.
-- The right rule targets `@frame` functions, and the JavaScript glue, which today creates objects at the boundary.
+- The rule targets `@frame` functions, and the JavaScript glue: the loader of a `@frame` function takes a `PerasArray` only, and refuses an array it would have to copy.
 - Shared mutation that is not atomic is already impossible: `inout` is exclusive ([E0207](errors/E0207.md)).
 - ISO 27001 and DORA certify how a company is organized, not a program. These proofs can feed its audits; they do not replace them.
 
@@ -248,8 +248,8 @@ For heavy computation, Web Workers give real parallelism without fibers.
 | Deterministic allocator  | TLSF, `i32.clz`                              | Bounded time and fragmentation   | Stable heavy applications | <span class="status compiled">done</span>           |
 | Compaction               | Elements moved behind their header           | Memory recovered while running   | No saturation over time   | **to decide**                                       |
 | Transfer between threads | `sink`: a move without a copy                | O(1) instead of O(n)             | Background processing     | **to decide**                                       |
-| WebGPU alignment         | Buffers aligned on 256 bytes                 | One copy, no conversion          | Local 3D and AI           | <span class="status planned">planned</span>         |
-| `@frame`                 | Proof of no allocation                       | No memory growth while rendering | Steady frames             | <span class="status planned">planned</span>         |
+| WebGPU                   | Arrays packed in the types WGSL reads        | One copy, no conversion          | Local 3D and AI           | <span class="status compiled">done</span>           |
+| `@frame`                 | Proof of no allocation                       | No memory growth while rendering | Steady frames             | <span class="status compiled">done</span>           |
 | Energy profiling         | RAPL on a native bench                       | Reproducible measurement         | GreenTech reports         | **to decide**                                       |
 
 What these choices cost, and in which order they come: the [roadmap](reference/roadmap.md). Every choice still **to decide** will go through a written decision, with measurements, like [0001](decisions/0001-webassembly-backend.md).

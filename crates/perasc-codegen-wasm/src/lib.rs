@@ -14,7 +14,7 @@ mod strings;
 
 use perasc_ir::{
     BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, Function, HostMath, IntKind,
-    JsShape, MapShape, MathOp, Module, Pass, RuntimeFn, Shape, Stmt, Ty, UnOp,
+    JsShape, MapShape, MathOp, Module, Pass, RuntimeFn, Shape, Stmt, Ty, UnOp, VecOp,
 };
 use wasm_encoder::{
     BlockType, CodeSection, ConstExpr, DataCountSection, DataSection, EntityType, ExportKind,
@@ -31,6 +31,7 @@ const fn val_type(ty: Ty) -> Option<ValType> {
         Ty::I64 => Some(ValType::I64),
         Ty::F32 => Some(ValType::F32),
         Ty::F64 => Some(ValType::F64),
+        Ty::V128 => Some(ValType::V128),
         Ty::Void => None,
     }
 }
@@ -391,6 +392,28 @@ fn globals_section(module: &Module) -> GlobalSection {
     section
 }
 
+/// The exports, then the start function, which makes the arrays of the
+/// module's variables when it is instantiated (decision 0082), after the
+/// `offset` imports.
+fn exports_and_start(
+    wasm: &mut wasm_encoder::Module,
+    exports: &ExportSection,
+    module: &Module,
+    offset: u32,
+) {
+    wasm.section(exports);
+    let start = module
+        .functions
+        .iter()
+        .position(|f| f.name == perasc_ir::START)
+        .and_then(|i| u32::try_from(i).ok());
+    if let Some(i) = start {
+        wasm.section(&wasm_encoder::StartSection {
+            function_index: i + offset,
+        });
+    }
+}
+
 /// [`compile_for`], with threads when `threads`: the memory imported with
 /// its maximum, so that the loader can share it between threads; each job
 /// exported as `__job0`, `__job1`…, and each call to one made to the
@@ -485,7 +508,7 @@ pub fn compile_with(module: &Module, simd: bool, threads: bool) -> Compiled {
     if !module.globals.is_empty() {
         wasm.section(&globals_section(module));
     }
-    wasm.section(&exports);
+    exports_and_start(&mut wasm, &exports, module, offset);
     if let Some((_, elements)) = &table_sections {
         wasm.section(elements);
     }
@@ -896,6 +919,7 @@ impl<'a> FnEncoder<'a> {
                 self.emit(&I::Call(ALLOC));
             }
             ExprKind::Buf(op, args) => self.buf_op(*op, args),
+            ExprKind::Vector(op, args) => self.vector(*op, args),
             ExprKind::Unary(op, operand) => self.unary(*op, operand, e.ty),
             ExprKind::Binary(op, lhs, rhs) => self.binary(*op, lhs, rhs),
             ExprKind::Call(id, args) => {
@@ -1401,9 +1425,54 @@ impl<'a> FnEncoder<'a> {
             Ty::I32 | Ty::Bool | Ty::Owned | Ty::Borrowed => int32(op),
             Ty::I64 => int64(op),
             Ty::F32 => float32(op),
-            Ty::F64 | Ty::Void => float64(op),
+            Ty::F64 | Ty::Void | Ty::V128 => float64(op),
         };
         self.emit(&instruction);
+    }
+
+    /// A vector operation (decision 0078, prototype): WebAssembly's own.
+    fn vector(&mut self, op: VecOp, args: &[Expr]) {
+        for arg in args {
+            if !matches!(op, VecOp::Load(_) | VecOp::Store(_) | VecOp::Make(_)) {
+                self.expr(arg);
+            }
+        }
+        match (op, args) {
+            (VecOp::Load(l), [buffer, index]) => {
+                self.element_address(buffer, index, l.elem());
+                self.emit(&I::V128Load(mem(0, l.elem().size())));
+            }
+            (VecOp::Store(l), [buffer, index, value]) => {
+                self.element_address(buffer, index, l.elem());
+                self.expr(value);
+                self.emit(&I::V128Store(mem(0, l.elem().size())));
+            }
+            (VecOp::Make(l), lanes) => {
+                for (k, lane) in lanes.iter().enumerate() {
+                    self.expr(lane);
+                    let k = u8::try_from(k).unwrap_or(0);
+                    if k == 0 {
+                        self.emit(&simd::splat_lanes(l));
+                    } else {
+                        self.emit(&simd::replace_lane(l, k));
+                    }
+                }
+            }
+            (VecOp::Splat(l), _) => self.emit(&simd::splat_lanes(l)),
+            // `[a, b, mask]`: the mask's lanes made all ones where not zero,
+            // so that a lane is chosen whole, then `v128.bitselect`.
+            (VecOp::Select, _) => {
+                self.emit(&I::V128Const(0));
+                self.emit(&I::I32x4Ne);
+                self.emit(&I::V128Bitselect);
+            }
+            (VecOp::Lane(l, k), _) => self.emit(&simd::extract_lane(l, k)),
+            (op, _) => {
+                if let Some(instruction) = simd::lanes_op(op) {
+                    self.emit(&instruction);
+                }
+            }
+        }
     }
 
     fn math(&mut self, op: MathOp, operand: &Expr) {
@@ -1904,7 +1973,10 @@ fn used_helpers(helpers: &str, rest: &str) -> String {
 /// WebAssembly returns as an array when there are several, become an object.
 fn object_wrapper(name: &str, shape: &JsShape) -> String {
     let params: Vec<&str> = shape.params.iter().map(|(n, _)| n.as_str()).collect();
-    let mut marshal = Marshal::default();
+    let mut marshal = Marshal {
+        frame: shape.frame,
+        ..Marshal::default()
+    };
     for (param, value) in &shape.params {
         flatten(param, value, false, &mut marshal);
     }
@@ -2304,6 +2376,8 @@ struct Marshal {
     args: Vec<String>,
     pre: Vec<String>,
     post: Vec<String>,
+    /// A `@frame` function's: a plain array refused, not copied.
+    frame: bool,
 }
 
 /// The name the loader's helpers give an element type.
@@ -2337,11 +2411,18 @@ fn flatten_array(path: &str, elem: Elem, pass: Pass, optional: bool, out: &mut M
     // A `PerasArray` already lives in the module's memory: it is lent,
     // or given to a `sink` parameter, with no copy.
     let take = if pass == Pass::Sink { "$give" } else { "$lend" };
+    // A `@frame` function makes no block: a plain array, which would be
+    // copied into a new one, is refused (decision 0081).
+    let other = if out.frame {
+        format!("$notFrame(\"{path}\")")
+    } else {
+        format!("$toBuf({values}, \"{kind}\")")
+    };
     out.pre.push(format!(
-        "const {buffer} = {values} instanceof PerasArray ? {values}.{take}(\"{kind}\") : $toBuf({values}, \"{kind}\");"
+        "const {buffer} = {values} instanceof PerasArray ? {values}.{take}(\"{kind}\") : {other};"
     ));
     let copied = format!("!({values} instanceof PerasArray)");
-    if pass == Pass::Inout {
+    if pass == Pass::Inout && !out.frame {
         out.post.push(format!(
             "if ({copied}) $e ??= $copyBack({path}, {buffer}, \"{kind}\");"
         ));
@@ -2907,6 +2988,8 @@ const $tagOf = (kind, names) => {
 /// copies: into a new buffer, and out of one.
 const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and out of one.\n\
          const $kinds = { i32: [4, \"getInt32\", \"setInt32\"], i64: [8, \"getBigInt64\", \"setBigInt64\"], f32: [4, \"getFloat32\", \"setFloat32\"], f64: [8, \"getFloat64\", \"setFloat64\"], bool: [4, \"getInt32\", \"setInt32\"], u8: [1, \"getUint8\", \"setUint8\"], i8: [1, \"getInt8\", \"setInt8\"], i16: [2, \"getInt16\", \"setInt16\"], u16: [2, \"getUint16\", \"setUint16\"], u32: [4, \"getUint32\", \"setUint32\"], u64: [8, \"getBigUint64\", \"setBigUint64\"], ptr: [4, \"getInt32\", \"setInt32\"] };\n\
+         // A `@frame` function makes no block of the heap (decision 0081).\n\
+         const $notFrame = (name) => { throw new TypeError(`${name}: a @frame function takes a PerasArray, not an array it would copy into the module's memory`); };\n\
          const $toBuf = (values, kind) => {\n  \
          const [size, , set] = $kinds[kind];\n  \
          const n = values.length;\n  \

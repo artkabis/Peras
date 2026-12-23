@@ -27,11 +27,17 @@ export default defineConfig(
       "bench/next/**",
       // Decision 0077's W2, decision 0046's A1 changed in a copy, kept as written; checked by bench/share/tsconfig.json.
       "bench/share/**",
+      // Decision 0079's TypeScript, the ports' source, kept as written; checked by bench/shift/tsconfig.json.
+      "bench/shift/**",
+      // Decision 0078's W4, AssemblyScript read and counted, not TypeScript.
+      "bench/vectors/ease/**",
       // Decision 0047's specification and versions, kept as written; the
       // TypeScript checked by bench/frame/tsconfig.json.
       "bench/frame/**",
       // Decision 0076's versions, measured as written; checked by bench/cave/tsconfig.json.
       "bench/cave/**",
+      // Decision 0084's scene, a page measured as written (scripts/bench-webgpu.mjs).
+      "bench/webgpu/**",
       // The versions of decision 0031, measured as written (scripts/bench-parallel.mjs).
       "bench/parallel/**",
       // The versions of decision 0014, measured as written (scripts/bench-data.mjs).

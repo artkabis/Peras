@@ -34,12 +34,34 @@ impl Parser<'_> {
         self.alloc(ExprKind::Error, span)
     }
 
+    /// A bitwise or shift operator followed by `=` at the current position,
+    /// which Peras does not have: its text and its number of tokens.
+    pub(super) fn compound_bitwise(&self) -> Option<(&'static str, usize)> {
+        let at = |i: usize| self.nth(i);
+        let joined = |i: usize| at(i + 1).span.start == at(i).span.end;
+        Some(match (at(0).kind, at(1).kind, at(2).kind) {
+            (TokenKind::Gt, TokenKind::Gt, TokenKind::GtEq) if joined(0) && joined(1) => {
+                (">>>=", 3)
+            }
+            (TokenKind::Gt, TokenKind::GtEq, _) if joined(0) => (">>=", 2),
+            (TokenKind::Lt, TokenKind::LtEq, _) if joined(0) => ("<<=", 2),
+            (TokenKind::Amp, TokenKind::Eq, _) if joined(0) => ("&=", 2),
+            (TokenKind::Pipe, TokenKind::Eq, _) if joined(0) => ("|=", 2),
+            (TokenKind::Caret, TokenKind::Eq, _) if joined(0) => ("^=", 2),
+            _ => return None,
+        })
+    }
+
     /// The binary operator at the current position: (operator, left and right
     /// binding powers, number of tokens). `<<` and `>>` are two adjacent tokens.
     fn infix(&self) -> Option<(BinaryOp, u8, u8, usize)> {
         let token = self.peek();
         let next = self.nth(1);
         let adjacent = next.span.start == token.span.end;
+        // `>>>=`, `&=` and their kind: no operator, the statement reports it.
+        if self.compound_bitwise().is_some() {
+            return None;
+        }
         let (op, power) = match token.kind {
             TokenKind::PipePipe => (BinaryOp::Or, 1),
             TokenKind::AmpAmp => (BinaryOp::And, 3),
@@ -52,6 +74,10 @@ impl Parser<'_> {
                 return Some((BinaryOp::Shl, 15, 16, 2));
             }
             TokenKind::Gt if adjacent && next.kind == TokenKind::Gt => {
+                let third = self.nth(2);
+                if third.kind == TokenKind::Gt && third.span.start == next.span.end {
+                    return Some((BinaryOp::ShrU, 15, 16, 3));
+                }
                 return Some((BinaryOp::Shr, 15, 16, 2));
             }
             TokenKind::Lt => (BinaryOp::Lt, 13),

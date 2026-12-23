@@ -80,3 +80,5 @@ What it says:
 ### Option d1 lands (2026-11-17)
 
 Accepted by the owner, in commit e4988c6. d2 and d3 are removed from the compiler, their figures kept above and their code at 4dc37e9; `PERAS_PROTO_DIV=d0` builds the error as it was, for `scripts/bench-division.mjs`. Tested by `tests/ui/check/E0210-integer-division.peras`, and by the examples of the guide and of the page of E0210, which the docs tests build. Against 4dc37e9, `node scripts/check-regression.mjs 4dc37e9`: 167 modules compared, every one identical; compile time at 0.974 of its own; the compiler 3,168 bytes smaller, the code of d2 and d3 gone.
+
+- **2026-12-16, the options not chosen leave the compiler** ([finding F328](../findings.md)): `PERAS_PROTO_DIV` is no longer read. `scripts/bench-division.mjs` builds them with perasc at `b78b73f`, the last commit that held them (`scripts/proto-compiler.mjs`), every option of the script measured by that compiler, as this decision measured them. With the other options of decisions 0027 to 0045, the compiler is 42,072 bytes smaller, every module of `check-regression` identical.

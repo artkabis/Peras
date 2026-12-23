@@ -1,0 +1,25 @@
+// Decision 0082, P2, c2: the policy passes the store numbers only.
+import { reserve, draw, checksum } from "./store-c2.peras";
+import { Flight, flight, next } from "./flight.apeiron";
+
+let f: Flight = flight(200);
+
+export fn start(): i32 {
+  return reserve(200);
+}
+
+let drawn = 0;
+
+export fn run(n: i32): i32 {
+  for (let i = 0; i < n; i++) {
+    const p = next(&f);
+    for (let k = 0; k + 2 < p.length; k += 3) {
+      drawn += draw(p[k], p[k + 1], p[k + 2]);
+    }
+  }
+  return drawn;
+}
+
+export fn sum(): f64 {
+  return checksum();
+}

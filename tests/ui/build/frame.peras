@@ -1,0 +1,25 @@
+// Decision 0081: a `@frame` function may not allocate, itself or through a
+// function it calls (E0252, at the `@frame` function's name).
+fn grow(xs: inout Array<f32>): void {
+  xs.push(1.0);
+}
+
+@frame
+export fn trail(xs: inout Array<f32>, n: i32): void {
+  let marks: Array<f32> = [];
+  for (let i = 0; i < n; i++) {
+    marks.push(xs[i]);
+  }
+}
+
+@frame
+export fn through(xs: inout Array<f32>): void {
+  grow(&xs);
+}
+
+@frame
+export fn quiet(xs: inout Array<f32>, k: f32): void {
+  for (let i = 0; i < xs.length; i++) {
+    xs[i] = xs[i] * k;
+  }
+}

@@ -42,7 +42,7 @@ export fn describe(): i32 {
 
 ## Module variables
 
-A `let` outside any function is a module variable: the module's functions share it, and it keeps its value from one call to the next, for as long as the module's instance lives ([decision 0023](../decisions/0023-module-variables.md)). In an owned module, its initial value is a constant, as a module constant's is ([E0233](../errors/E0233.md)): it is set before any call, and no code runs when the module loads. <span class="status compiled">compiled</span>
+A `let` outside any function is a module variable: the module's functions share it, and it keeps its value from one call to the next, for as long as the module's instance lives ([decision 0023](../decisions/0023-module-variables.md)). In an owned module, its initial value is a constant, as a module constant's is ([E0233](../errors/E0233.md)): it is set before any call; only the arrays it holds are made when the module loads. <span class="status compiled">compiled</span>
 
 ```peras build
 const START: i32 = 10;
@@ -62,7 +62,29 @@ export fn next(): i32 {
 }
 ```
 
-- It holds numbers and booleans, or structures, enumerations and options of them. One holding a string, an array, a map or a set is checked but not compiled yet ([E0900](../errors/E0900.md)), nor one passed `inout`.
+- It holds numbers and booleans, or structures, enumerations and options of them; or an array of numbers or of structures of numbers ([decision 0082](../decisions/0082-arrays-a-module-keeps.md)), made once when the module is instantiated, before any call. The module's functions read it, write it, grow it and lend it `inout`, and a `@frame` function uses it without allocating ([frames](frame.md)), so a managed module passes the owned one numbers only:
+
+```peras build
+let slots: Array<f32> = [];
+
+export fn reserve(n: i32): i32 {
+  for (let i = 0; i < n; i++) {
+    slots.push(0.0);
+  }
+  return slots.length;
+}
+
+@frame
+export fn paint(slot: i32, v: f32): f32 {
+  if (slot < slots.length) {
+    slots[slot] = v;
+    return slots[slot];
+  }
+  return -1.0;
+}
+```
+
+- An array a module variable holds is never moved out ([E0209](../errors/E0209.md)) nor replaced by another (`pool = [1.0]`, [E0900](../errors/E0900.md)): change its elements, `push` and `pop` them. One holding a string, a map or a set, or an array of them, is checked but not compiled yet ([E0900](../errors/E0900.md)), nor a number passed `inout`.
 - A `parallel for` cannot read or write one: each thread has its own copy ([E0241](../errors/E0241.md)).
 - Two pages, or two workers, each load their own instance of the module, so each has its own values. A managed module's `let` is a JavaScript `let`.
 - A module imported in a module worker, even with a static `import`, gets every message the page posts to the worker while it loads, in order: its loader holds them and gives them to the worker's listeners once they are added ([decision 0058](../decisions/0058-a-module-in-a-worker.md)).

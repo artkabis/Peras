@@ -4,7 +4,7 @@
 //! checked and wrapping arithmetic; arrays and strings have a `length`, maps
 //! and sets a `size`.
 
-use crate::ty::{FloatTy, IntTy, Ty};
+use crate::ty::{FloatTy, IntTy, Ty, VecTy};
 
 /// A method: parameter types and return type.
 pub struct Method {
@@ -71,6 +71,9 @@ pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
             ret,
         })
     };
+    if let Some(m) = vector_method(&me, name) {
+        return Some(m);
+    }
     match &me {
         Ty::Int(_) | Ty::Float(_) => {
             if let Some((_, target)) = CONVERSIONS.iter().find(|(n, _)| *n == name) {
@@ -122,9 +125,9 @@ pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
                 params: vec![Ty::String],
                 ret: Ty::String,
             }),
-            // `part`, decision 0031's option p2, prototyped: the part of a
-            // turn of `parallel for`, a view the code generation checks.
-            "slice" | "part" if name == "slice" || crate::proto_par() == "p2" => Some(Method {
+            // `part`, decision 0031's option p2: the part of a turn of
+            // `parallel for`, a view the code generation checks.
+            "slice" | "part" => Some(Method {
                 params: vec![Ty::Int(IntTy::I32), Ty::Int(IntTy::I32)],
                 ret: me.clone(),
             }),
@@ -157,8 +160,6 @@ pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
         },
         Ty::Option(inner) => match name {
             "isSome" | "isNone" => simple(Ty::Bool),
-            // Decision 0028's option 2d, prototyped.
-            "unwrap" if crate::proto("PERAS_PROTO_TAKE") == "d" => simple((**inner).clone()),
             "unwrapOr" => Some(Method {
                 params: vec![(**inner).clone()],
                 ret: (**inner).clone(),
@@ -282,9 +283,7 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
                 names.extend(["includes", "indexOf"]);
             }
             // A turn's part of `parallel for` (decision 0031).
-            if crate::proto_par() == "p2" {
-                names.push("part");
-            }
+            names.push("part");
             names.extend(crate::stdlib::FUNCTION_METHODS);
         }
         Ty::String => {
@@ -305,4 +304,61 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
         _ => {}
     }
     names
+}
+
+/// Decision 0078, prototype: the methods of a vector, and those that read
+/// and write one in an array of its lanes' type.
+fn vector_method(me: &Ty, name: &str) -> Option<Method> {
+    let method = |params: Vec<Ty>, ret: Ty| Some(Method { params, ret });
+    match me {
+        Ty::Vector(v) => {
+            let v = Ty::Vector(*v);
+            let lane = match &v {
+                Ty::Vector(shape) => shape.lane(),
+                _ => return None,
+            };
+            match name {
+                "lane" => method(vec![Ty::Int(IntTy::I32)], lane),
+                "min" | "max" => method(vec![v.clone()], v),
+                "sum" => method(Vec::new(), lane),
+                "abs" => method(Vec::new(), v),
+                // Decision 0078: a lane-by-lane comparison gives an `i32x4`
+                // mask; not of an `f64x2`, whose mask WebAssembly gives in
+                // 64-bit lanes.
+                "eq" | "ne" | "lt" | "le" | "gt" | "ge" if lane != Ty::Float(FloatTy::F64) => {
+                    method(vec![v.clone()], Ty::Vector(VecTy::I32x4))
+                }
+                "toI32x4" if lane == Ty::Float(FloatTy::F32) => {
+                    method(Vec::new(), Ty::Vector(VecTy::I32x4))
+                }
+                "toF32x4" if lane == Ty::Int(IntTy::I32) => {
+                    method(Vec::new(), Ty::Vector(VecTy::F32x4))
+                }
+                // Decision 0078: a square root of floats.
+                "sqrt" if lane != Ty::Int(IntTy::I32) => method(Vec::new(), v),
+                _ => None,
+            }
+        }
+        Ty::Array(element) => {
+            let shape = match **element {
+                Ty::Float(FloatTy::F32) => VecTy::F32x4,
+                Ty::Int(IntTy::I32) => VecTy::I32x4,
+                Ty::Float(FloatTy::F64) => VecTy::F64x2,
+                _ => return None,
+            };
+            let (read, write) = if shape.lanes() == 4 {
+                ("vec4", "setVec4")
+            } else {
+                ("vec2", "setVec2")
+            };
+            if name == read {
+                method(vec![Ty::Int(IntTy::I32)], Ty::Vector(shape))
+            } else if name == write {
+                method(vec![Ty::Int(IntTy::I32), Ty::Vector(shape)], Ty::Void)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
 }

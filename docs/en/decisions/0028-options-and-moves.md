@@ -129,3 +129,5 @@ _Each part is recorded here as it lands._
   - **Narrowing broke the programs written before it** (F014), found by the end-to-end tests of `examples/stream`: `parsed.unwrapOr(…)` after `if (parsed.isNone()) { continue; }`. On a narrowed name, the methods of `Option` read the option whole; the decision did not say so.
   - **The end-to-end test builds its managed module without `sink`**, which a managed module refuses (`E0243`) and which changes nothing there, since nothing moves.
   - **The differential test's 2,000 seeds were run in the release build** (66 s); its default seeds in the debug build the CI runs (70 s, finding M022).
+
+- **2026-12-16, the options not chosen leave the compiler** ([finding F328](../findings.md)): `PERAS_PROTO_MOVE`, `PERAS_PROTO_TAKE` and `PERAS_PROTO_FALLBACK` are no longer read. `scripts/bench-options.mjs` builds them with perasc at `b78b73f`, the last commit that held them (`scripts/proto-compiler.mjs`), every option of the script measured by that compiler, as this decision measured them. With the other options of decisions 0027 to 0045, the compiler is 42,072 bytes smaller, every module of `check-regression` identical.

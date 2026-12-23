@@ -31,6 +31,7 @@ mod runtime;
 mod share;
 mod shared;
 mod stmt;
+mod vectors;
 
 pub use dts::declarations;
 
@@ -131,18 +132,35 @@ pub fn generate(
                 analysis.structs.iter().any(|(n, _)| n == name)
                     || analysis.enums.iter().any(|(n, _)| n == name)
             };
-            let names: Vec<&str> = decl
+            let mut names: Vec<String> = decl
                 .names
                 .iter()
                 .map(|n| ast.name(n.symbol))
                 .filter(|n| !is_type(n))
+                .map(str::to_owned)
                 .collect();
+            // The methods of a managed module's types, which it exports
+            // (decision 0080).
+            // In the order the checker took them in.
+            let mut ids: Vec<usize> = analysis
+                .imported_methods
+                .iter()
+                .filter(|(_, (from, ..))| *from == decl.from)
+                .map(|(id, _)| id.0)
+                .collect();
+            ids.sort_unstable();
+            for id in ids {
+                if let Some((_, of, name)) = analysis.imported_methods.get(&FnId(id)) {
+                    names.push(format!("{of}${name}"));
+                }
+            }
             if names.is_empty() {
                 continue;
             }
             let from = if options.peras_imports_as_js {
                 decl.from
                     .strip_suffix(".peras")
+                    .or_else(|| decl.from.strip_suffix(".apeiron"))
                     .map_or_else(|| decl.from.clone(), |stem| format!("{stem}.js"))
             } else {
                 decl.from.clone()
@@ -188,6 +206,8 @@ struct Module<'a> {
     current: Function,
     /// The structure types some statement changes in place (decision 0077, s2).
     changed: std::cell::OnceCell<std::collections::HashSet<usize>>,
+    /// The locals split into lanes (decision 0078), by binding.
+    vector_locals: std::collections::HashSet<usize>,
 }
 
 /// What generating one function needs.
@@ -313,6 +333,7 @@ impl<'a> Module<'a> {
             top: HashMap::new(),
             current: Function::default(),
             changed: std::cell::OnceCell::new(),
+            vector_locals: std::collections::HashSet::new(),
         }
     }
 
@@ -345,6 +366,13 @@ impl<'a> Module<'a> {
                 };
                 self.instances
                     .insert((id.0, args.clone()), unique(format!("{base}${k}")));
+            }
+        }
+        // The methods of a managed module's types, by the name it exports
+        // them under (decision 0080).
+        for (id, (from, of, name)) in &self.analysis.imported_methods {
+            if from.ends_with(".apeiron") {
+                self.fns.insert(id.0, format!("{of}${name}"));
             }
         }
         // Imported functions come after the module's own, by the checker.
@@ -417,6 +445,20 @@ impl<'a> Module<'a> {
         }
     }
 
+    /// Whether `name`, a method's function, is one a module importing this
+    /// one may call: a method of a type it declares `export` (decision 0080).
+    fn method_reached(&self, name: &str) -> bool {
+        let types = &self.analysis.exported_types;
+        types.methods.iter().any(|m| {
+            let of = if m.enumeration {
+                types.enums.get(m.at).filter(|e| e.2).map(|e| &e.0)
+            } else {
+                types.structs.get(m.at).filter(|s| s.2).map(|s| &s.0)
+            };
+            of.is_some_and(|of| name.strip_prefix(of.as_str()) == Some(&format!("${}", m.name)))
+        })
+    }
+
     fn function(&mut self, decl: &FnDecl, name: &str, args: Vec<Ty>, out: &mut String) {
         self.current = Function {
             args,
@@ -429,7 +471,7 @@ impl<'a> Module<'a> {
             .map(|p| self.declare(p.name.span, self.ast.name(p.name.symbol)))
             .collect();
         self.block_stmts(&decl.body);
-        let export = if decl.exported && decl.impl_of.is_none() {
+        let export = if (decl.exported && decl.impl_of.is_none()) || self.method_reached(name) {
             "export "
         } else {
             ""
@@ -559,11 +601,6 @@ impl<'a> Module<'a> {
 
     /// The type of an expression, in the instance being generated.
     fn ty(&self, id: perasc_syntax::ast::ExprId) -> Ty {
-        // Decision 0030's option c, prototyped: an integer used as a float
-        // is that float to what surrounds it.
-        if let Some(target) = self.analysis.widened.get(&id) {
-            return target.clone();
-        }
         self.analysis.types.get(&id).map_or(Ty::Error, |t| {
             self.analysis.subst(t, &self.current.args).defaulted()
         })

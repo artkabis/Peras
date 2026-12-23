@@ -5,6 +5,25 @@ use std::collections::BTreeSet;
 
 /// Each helper: its name, the helpers it calls, and its source.
 const HELPERS: &[(&str, &[&str], &str)] = &[
+    // Decision 0078: a lane's `min` and `max` of floats, as WebAssembly's
+    // SIMD gives them: NaN if either is, -0 below +0.
+    (
+        "$vmin",
+        &[],
+        "const $vmin = (a, b) => (a !== a || b !== b ? NaN : a === 0 && b === 0 ? (Object.is(a, -0) || Object.is(b, -0) ? -0 : 0) : a < b ? a : b);",
+    ),
+    // `f32x4.toI32x4()`: truncated, saturated, NaN to 0, as WebAssembly's
+    // `i32x4.trunc_sat_f32x4_s` gives it (decision 0078).
+    (
+        "$vtrunc",
+        &[],
+        "const $vtrunc = (x) => (x !== x ? 0 : x >= 2147483647 ? 2147483647 : x <= -2147483648 ? -2147483648 : Math.trunc(x) | 0);",
+    ),
+    (
+        "$vmax",
+        &[],
+        "const $vmax = (a, b) => (a !== a || b !== b ? NaN : a === 0 && b === 0 ? (Object.is(a, 0) || Object.is(b, 0) ? 0 : -0) : a > b ? a : b);",
+    ),
     // An index out of bounds throws the `RangeError` of owned modules,
     // its text given by the build (`BOUNDS`); a division traps as theirs do.
     (

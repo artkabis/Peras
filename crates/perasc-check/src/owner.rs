@@ -241,15 +241,6 @@ impl<'c, 'a> Owner<'c, 'a> {
                 self.expr(init, Use::Consume, path);
             }
         }
-        // Option 2c: the block run when there is no value, a path
-        // that leaves (decision 0028, prototype).
-        if let Some(block) = &local.otherwise {
-            let mut other = path.clone();
-            for s in &block.stmts {
-                self.stmt(s, &mut other);
-            }
-            merge(path, &other);
-        }
         // A new variable, also at each turn of a loop.
         if let Some(&binding) = self.checker.declared.get(&local.name.span.start) {
             give_back(&mut path.moved, binding, &[]);
@@ -530,11 +521,9 @@ impl<'c, 'a> Owner<'c, 'a> {
                     self.expr(*body, mode, path);
                     self.in_lambda -= 1;
                 }
-                self.captures_moved(id, path);
                 if self.is_lending(id) {
                     if mode == Use::Consume {
-                        let span = self.checker.ast.expr(id).span;
-                        self.escapes(id, span, "lending-closure");
+                        self.escapes(id);
                     }
                     let captured = self.checker.captures.get(&id).cloned().unwrap_or_default();
                     for (_, b) in captured {
@@ -566,22 +555,16 @@ impl<'c, 'a> Owner<'c, 'a> {
         {
             uses.reads.push((binding, Vec::new(), span));
         }
-        // Option D: a lending arrow function never leaves its variable, and
-        // what it borrows never moves.
+        // A lending arrow function that leaves its variable, or whose
+        // capture moves, copies what it captures (`auto`).
         if mode == Use::Consume
             && let Some(&lambda) = self.lending.get(&binding)
-            && self.escapes(lambda, span, "lending-closure")
         {
-            return;
+            self.escapes(lambda);
         }
         if mode == Use::Consume && self.moves(id) {
-            let lambdas = self.pinned.get(&binding).cloned().unwrap_or_default();
-            let mut refused = false;
-            for lambda in lambdas {
-                refused |= self.escapes(lambda, span, "lent-to-closure");
-            }
-            if refused {
-                return;
+            for lambda in self.pinned.get(&binding).cloned().unwrap_or_default() {
+                self.escapes(lambda);
             }
         }
         let part = path
@@ -731,55 +714,17 @@ impl<'c, 'a> Owner<'c, 'a> {
         }
     }
 
-    /// Decision 0027's option A, prototyped: an arrow function used as a
-    /// value takes what it captures that lives on the heap, which moves into
-    /// its environment where it is made.
-    fn captures_moved(&mut self, id: ExprId, path: &mut Path) {
-        if crate::proto_closure() != "move" || !self.checker.value_arrows.contains(&id) {
-            return;
-        }
-        let span = self.checker.ast.expr(id).span;
-        let captured = self.checker.captures.get(&id).cloned().unwrap_or_default();
-        for (_, binding) in captured {
-            let Some(b) = self.checker.scopes.bindings.get(binding) else {
-                continue;
-            };
-            if !self.checker.is_move_type(&b.ty.clone()) {
-                continue;
-            }
-            let name = self.binding_name(binding);
-            if let Some(&at) = path.moved.get(&(binding, Vec::new())) {
-                self.report(errors::moved(span, &name, at, None, true));
-            } else if !self.owns(binding) {
-                self.report(errors::move_borrowed_parameter(span, &name, None));
-            } else {
-                path.moved.insert((binding, Vec::new()), span);
-            }
-        }
+    /// A lending arrow function that escapes, or whose capture moves: the
+    /// option found by measuring (`auto`, decision 0027) copies what it
+    /// captures instead.
+    fn escapes(&mut self, lambda: ExprId) {
+        self.checker.escaping.insert(lambda);
     }
 
-    /// A lending arrow function that escapes, or whose capture moves: option
-    /// D refuses it, and says so; the option found by measuring (`auto`)
-    /// copies what it captures instead.
-    fn escapes(&mut self, lambda: ExprId, span: Span, what: &'static str) -> bool {
-        if crate::proto_closure() == "auto" {
-            self.checker.escaping.insert(lambda);
-            false
-        } else {
-            self.report(errors::move_out(span, what, false));
-            true
-        }
-    }
-
-    /// Decision 0028's option 1b, and 1c for the measure script: an argument that moves
-    /// a variable a later argument of the same call reads. Under 1b it moves
-    /// at the call, once the others are evaluated; under 1c the program
-    /// moves a copy of it. Lent to the same call as a whole, it stays refused.
+    /// Decision 0028's option 1b: an argument that moves a variable a later
+    /// argument of the same call reads moves at the call, once the others
+    /// are evaluated. Lent to the same call as a whole, it stays refused.
     fn late_moves(&self, items: &[(ExprId, Use)]) -> Vec<ExprId> {
-        let proto = crate::proto("PERAS_PROTO_MOVE");
-        if !matches!(proto.as_str(), "b" | "c") {
-            return Vec::new();
-        }
         let mut late = Vec::new();
         for (k, &(e, mode)) in items.iter().enumerate() {
             let Some(binding) = self.bare_name(e) else {
@@ -801,7 +746,7 @@ impl<'c, 'a> Owner<'c, 'a> {
     }
 
     /// The arguments of a call walked in order, those of [`Self::late_moves`]
-    /// last (1b), or read and copied (1c).
+    /// last (1b).
     fn ordered_arguments(&mut self, items: &[(ExprId, Use)], path: &mut Path) {
         let late = self.late_moves(items);
         for &(e, mode) in items {
@@ -809,18 +754,8 @@ impl<'c, 'a> Owner<'c, 'a> {
                 self.expr(e, mode, path);
             }
         }
-        self.finish_late(&late, path);
-    }
-
-    fn finish_late(&mut self, late: &[ExprId], path: &mut Path) {
-        let copy = crate::proto("PERAS_PROTO_MOVE") == "c";
-        for &e in late {
-            if copy {
-                self.checker.copies.insert(e);
-                self.expr(e, Use::Read, path);
-            } else {
-                self.expr(e, Use::Consume, path);
-            }
+        for &e in &late {
+            self.expr(e, Use::Consume, path);
         }
     }
 
@@ -842,11 +777,10 @@ impl<'c, 'a> Owner<'c, 'a> {
         })
     }
 
-    /// Option D, prototyped, or the option found by measuring: an arrow
-    /// function used as a value that lends what it captures on the heap.
+    /// An arrow function used as a value that lends what it captures on the
+    /// heap (decision 0027, `auto`).
     fn is_lending(&self, id: ExprId) -> bool {
-        matches!(crate::proto_closure().as_str(), "lend" | "auto")
-            && self.checker.value_arrows.contains(&id)
+        self.checker.value_arrows.contains(&id)
             && self.checker.captures.get(&id).is_some_and(|c| {
                 c.iter().any(|(_, b)| {
                     self.checker
@@ -1114,7 +1048,9 @@ impl<'c, 'a> Owner<'c, 'a> {
                 roots.push((root, place, span, convention == Convention::Inout));
             }
         }
-        self.finish_late(&deferred, path);
+        for &e in &deferred {
+            self.expr(e, Use::Consume, path);
+        }
         // Each argument that reaches the place of an earlier one, when either is
         // `inout`, is reported once. Different fields of one structure do not
         // overlap.

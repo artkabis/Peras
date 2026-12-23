@@ -42,7 +42,7 @@ export fn describe(): i32 {
 
 ## Variables de module
 
-Un `let` hors de toute fonction est une variable de module : les fonctions du module la partagent, et elle garde sa valeur d’un appel à l’autre, aussi longtemps que vit l’instance du module ([décision 0023](../decisions/0023-module-variables.md)). Dans un module owned, sa valeur initiale est une constante, comme celle d’une constante de module ([E0233](../errors/E0233.md)) : elle est posée avant tout appel, et aucun code ne s’exécute au chargement du module. <span class="status compiled">compilé</span>
+Un `let` hors de toute fonction est une variable de module : les fonctions du module la partagent, et elle garde sa valeur d’un appel à l’autre, aussi longtemps que vit l’instance du module ([décision 0023](../decisions/0023-module-variables.md)). Dans un module owned, sa valeur initiale est une constante, comme celle d’une constante de module ([E0233](../errors/E0233.md)) : elle est posée avant tout appel ; seuls les tableaux qu’elle tient sont créés au chargement du module. <span class="status compiled">compilé</span>
 
 ```peras build
 const START: i32 = 10;
@@ -62,7 +62,29 @@ export fn next(): i32 {
 }
 ```
 
-- Elle tient des nombres et des booléens, ou des structures, énumérations et options de ceux-ci. Une qui tient une chaîne, un tableau, une table ou un ensemble est vérifiée mais pas encore compilée ([E0900](../errors/E0900.md)), ni une passée en `inout`.
+- Elle tient des nombres et des booléens, ou des structures, énumérations et options de ceux-ci ; ou un tableau de nombres ou de structures de nombres ([décision 0082](../decisions/0082-arrays-a-module-keeps.md)), créé une fois quand le module est instancié, avant tout appel. Les fonctions du module le lisent, l’écrivent, l’agrandissent et le prêtent `inout`, et une fonction `@frame` s’en sert sans allouer ([images](frame.md)), si bien qu’un module géré ne passe au module possédé que des nombres :
+
+```peras build
+let slots: Array<f32> = [];
+
+export fn reserve(n: i32): i32 {
+  for (let i = 0; i < n; i++) {
+    slots.push(0.0);
+  }
+  return slots.length;
+}
+
+@frame
+export fn paint(slot: i32, v: f32): f32 {
+  if (slot < slots.length) {
+    slots[slot] = v;
+    return slots[slot];
+  }
+  return -1.0;
+}
+```
+
+- Le tableau d’une variable de module n’est jamais déplacé hors d’elle ([E0209](../errors/E0209.md)) ni remplacé par un autre (`pool = [1.0]`, [E0900](../errors/E0900.md)) : changez ses éléments, ajoutez-les par `push`, retirez-les par `pop`. Une variable qui tient une chaîne, une table ou un ensemble, ou un tableau de ceux-ci, est vérifiée mais pas encore compilée ([E0900](../errors/E0900.md)), ni un nombre passé en `inout`.
 - Une `parallel for` ne peut ni en lire ni en écrire une : chaque thread en a sa propre copie ([E0241](../errors/E0241.md)).
 - Deux pages, ou deux workers, chargent chacun leur propre instance du module, donc chacun a ses propres valeurs. Le `let` d’un module managed est un `let` JavaScript.
 - Un module importé dans un worker de type module, même par un `import` statique, reçoit chaque message que la page envoie au worker pendant son chargement, dans l’ordre : son chargeur les garde et les donne aux écouteurs du worker une fois ajoutés ([décision 0058](../decisions/0058-a-module-in-a-worker.md)).

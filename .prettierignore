@@ -8,6 +8,7 @@ bench/case-study/RESULTS.md
 bench/demo/RESULTS.md
 bench/garden/RESULTS.md
 bench/garden/results.json
+bench/webgpu/results.json
 # Written by scripts/bench-cave.mjs (decision 0076).
 bench/cave/RESULTS.md
 bench/cave/AA.md
@@ -74,3 +75,11 @@ bench/spheres/results.json
 
 # The game's models, as the game reads them (examples/game/README.md).
 examples/game/public/data/
+# Written by scripts/bench-frame-rule.mjs (decision 0081).
+bench/frame-rule/w1.json
+# Written by scripts/bench-module-arrays.mjs (decision 0082).
+bench/module-arrays/results.json
+# Written by scripts/bench-proximity.mjs (decision 0083).
+bench/proximity/results.json
+# Written by scripts/bench-webgpu.mjs (decision 0084).
+bench/webgpu/results.json

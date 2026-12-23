@@ -46,18 +46,13 @@ fn placeholder() -> Function {
 /// the others, numbered once the owned ones are counted.
 type Planned = (Symbol, CheckTy, Option<Vec<(bool, usize)>>);
 
-/// What the environment takes of a buffer captured, by the option of
-/// decision 0027 prototyped: a function value copies freely; a buffer moves
-/// (A) or is copied (B); `None` when it is lent (D).
-fn taken(state: &mut FnState, value: &Expr, proto: Option<&str>, fns: bool) -> Option<Expr> {
-    match (&value.kind, proto) {
-        (_, Some("lend" | "lent")) => None,
-        (ExprKind::Borrow(l), Some("move")) if !fns => Some(super::heap::moved(state, *l)),
-        _ => Some(Expr {
-            kind: ExprKind::Buf(crate::BufOp::Clone, vec![value.clone()]),
-            ty: Ty::Owned,
-        }),
-    }
+/// What the environment takes of a buffer captured (decision 0027, option
+/// F): a copy, or `None` when it is lent.
+fn taken(value: &Expr, lent: bool) -> Option<Expr> {
+    (!lent).then(|| Expr {
+        kind: ExprKind::Buf(crate::BufOp::Clone, vec![value.clone()]),
+        ty: Ty::Owned,
+    })
 }
 
 /// A scalar as the `i64` of a slot: an integer extended, a float by its
@@ -106,11 +101,7 @@ impl Lowering<'_> {
         let found = self.analysis.captures.get(&id).cloned().unwrap_or_default();
         // Option F copies what an escaping closure captures, and lends to
         // one that cannot escape (decision 0027).
-        let proto = match perasc_check::proto_closure().as_str() {
-            "auto" if self.analysis.escaping.contains(&id) => "copy".to_owned(),
-            "auto" => "lent".to_owned(),
-            other => other.to_owned(),
-        };
+        let lent = !self.analysis.escaping.contains(&id);
         // The buffers the environment owns come first, then the rest.
         let mut owned: Vec<Expr> = Vec::new();
         let mut rest: Vec<Expr> = Vec::new();
@@ -151,7 +142,6 @@ impl Lowering<'_> {
                     .collect(),
                 Binding::Lent(values) => values,
             };
-            let fns = self.holds_fn(&ty);
             let mut at = Vec::new();
             for value in values {
                 if !value.ty.is_handle() {
@@ -159,7 +149,7 @@ impl Lowering<'_> {
                     rest.push(to_slot(value));
                     continue;
                 }
-                if let Some(e) = taken(state, &value, Some(proto.as_str()), fns) {
+                if let Some(e) = taken(&value, lent) {
                     at.push((true, owned.len()));
                     owned.push(e);
                 } else {

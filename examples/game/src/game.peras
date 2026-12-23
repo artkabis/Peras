@@ -11,6 +11,7 @@ const BR2 = 25.0;
 const BMAX = 12;
 
 // The sparks: slowed, fallen, moved; the dead ones dropped, the living packed.
+@frame
 export fn sparks(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, vx: inout Array<f64>, vy: inout Array<f64>, vz: inout Array<f64>, life: inout Array<f64>, col: inout Array<u8>, n: i32, dt: f64): i32 {
   const d = 1.0 - 1.1 * dt;
   let w = 0;
@@ -48,6 +49,7 @@ fn bcell(v: f64, o: f64, n: i32): i32 {
 // The pigeons: a grid of cells sorted by counting, then for each bird its
 // first twelve neighbours closer than five metres, then the steering, then
 // the move. cell, order, start and fill are the page's scratch arrays.
+@frame
 export fn flock(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, vx: inout Array<f64>, vy: inout Array<f64>, vz: inout Array<f64>, nvx: inout Array<f64>, nvy: inout Array<f64>, nvz: inout Array<f64>, cellOf: inout Array<i32>, order: inout Array<i32>, start: inout Array<i32>, fill: inout Array<i32>, n: i32, dt: f64, tx: f64, ty: f64, tz: f64, hx: f64, hz: f64): void {
   const cells = BGX * BGY * BGZ;
   const ox = tx - BGX.toF64() * BCELL / 2.0;
@@ -180,8 +182,8 @@ export fn flock(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, v
   }
 }
 
-// The heights' map: a cell every 2 m from (-160, -160), 0 outside.
-const HFR = 2.0;
+// The heights' map: a cell every 4 m from (-160, -160), 0 outside.
+const HFR = 4.0;
 const HX0 = -160.0;
 const HZ0 = -160.0;
 const SPAN = 360.0;
@@ -218,6 +220,7 @@ fn rnd(st: inout Array<i32>): f64 {
 }
 
 // The traffic: each car follows the one ahead, and stops at a red light.
+@frame
 export fn traffic(cnt: Array<i32>, start: Array<i32>, s: inout Array<f64>, v: inout Array<f64>, vm: Array<f64>, llen: Array<f64>, ldir: Array<i32>, lp: Array<f64>, lxw: Array<f64>, lave: Array<i32>, ln: i32, dt: f64, green: bool): void {
   for (let l = 0; l < ln; l++) {
     const n = cnt[l];
@@ -273,6 +276,7 @@ export fn traffic(cnt: Array<i32>, start: Array<i32>, s: inout Array<f64>, v: in
 
 // The rain: each drop falls and drifts; one that reaches a roof or the
 // street splashes and starts again near the player. st: seed, splashes.
+@frame
 export fn rain(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, vy: inout Array<f64>, hf: Array<f64>, st: inout Array<i32>, n: i32, dt: f64, cx: f64, cz: f64, wind: f64, vb: f64, vr: f64, hw: i32, hd: i32): void {
   for (let i = 0; i < n; i++) {
     let yy = y[i] - vy[i] * dt;
@@ -292,6 +296,7 @@ export fn rain(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, vy
 
 // The mist: each cell takes the density the wind brings, read between the
 // eight cells around where it comes from; the vents feed it.
+@frame
 export fn mist(d: Array<f64>, out: inout Array<f64>, solid: Array<u8>, src: Array<i32>, nsrc: i32, n: i32, t: f64, dt: f64, ox: f64, oz: f64): void {
   const plane = MNY * n;
   const keep = 1.0 - 0.06 * dt;
@@ -342,6 +347,7 @@ export fn mist(d: Array<f64>, out: inout Array<f64>, solid: Array<u8>, src: Arra
 
 // The jet pack's powder: each grain falls and drifts; one that lands is
 // written in landed, (x, z) a grain, for the page to paint. st[0]: grains landed.
+@frame
 export fn dust(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, vx: inout Array<f64>, vy: inout Array<f64>, vz: inout Array<f64>, hf: Array<f64>, landed: inout Array<f64>, st: inout Array<i32>, n: i32, dt: f64, hw: i32, hd: i32): i32 {
   let w = 0;
   let m = 0;
@@ -438,6 +444,7 @@ fn cbuilding(out: inout Array<f32>, st: inout Array<i32>, base: i32, k: i32, max
 
 // A square: its seed from its place, then its four blocks, each one or two
 // large buildings or two rows of narrow ones. Gives the number of boxes.
+@frame
 export fn city(out: inout Array<f32>, st: inout Array<i32>, base: i32, side: i32, ci: i32, cj: i32, maxb: i32, x0: f64, z0: f64, hf: f64): i32 {
   let salt = 461845907;
   if (side > 0) {
@@ -488,6 +495,7 @@ export fn city(out: inout Array<f32>, st: inout Array<i32>, base: i32, side: i32
 // same numbers in the same order. ----------
 const UMAX = 64;
 
+@frame
 export fn music(outL: inout Array<f64>, outR: inout Array<f64>, st: inout Array<f64>, seed: inout Array<i32>, freq: Array<f64>, n: i32, s0: f64, sr: f64, u: i32): void {
   const stepLen = sr * 60.0 / 88.0 / 4.0;
   const uf = u.toF64();

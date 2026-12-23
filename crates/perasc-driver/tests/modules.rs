@@ -724,10 +724,11 @@ fn generic_structures_cross_for_types_of_the_importing_file() {
 
 /// Finding F120: what `perasc build` refuses with `E0900`, `perasc check`
 /// and an editor report too, at the same place, rather than say the file is
-/// valid; JSON in an owned module first.
+/// valid; JSON read into a `u64` in an owned module, which decision 0067's
+/// j1w leaves to E0900.
 #[test]
 fn check_reports_what_build_refuses() {
-    let main = "export struct Stop {\n  name: String;\n  x: i32;\n}\n\n\
+    let main = "export struct Stop {\n  name: String;\n  x: i32;\n  big: u64;\n}\n\n\
                 export fn count(text: String): i32 {\n  match (Stop.fromJson(text)) {\n    Ok(s) => {\n      return s.x;\n    }\n    Err(e) => {\n      return -1;\n    }\n  }\n}\n";
     let root = write("check-refused", &[("main.peras", main)]);
     let refused = match compile(&root) {
@@ -805,6 +806,37 @@ const GEOMETRY_JSON: &str = "{\n  \"name\": \"geometry\",\n  \"version\": \"1.0.
                              \"peras\": { \".\": \"./src/index.peras\", \"./half.peras\": \"./src/half.peras\" }\n}\n";
 const HALF: &str = "export fn half(x: f64): f64 {\n  return x / 2.0;\n}\n";
 
+/// The workspace's `framebuffer-peras` (decision 0047's f3 as a package),
+/// installed and imported by its name; its drawing functions are `@frame`,
+/// and a `@frame` function of the program may call them (decision 0081).
+#[test]
+fn the_framebuffer_package_is_imported_by_its_name() {
+    let root = write(
+        "framebuffer-package",
+        &[
+            (
+                "src/main.peras",
+                "import { Framebuffer, Rgba8 } from \"framebuffer-peras\";\n\
+                 @frame\nfn draw(fb: inout Framebuffer): void {\n  fb.clear(Rgba8.of(1.0, 2.0, 3.0, 4.0));\n  \
+                 fb.setPixel(1, 0, Rgba8.of(9.0, 8.0, 7.0, 6.0));\n}\n\
+                 export fn f(): i32 {\n  let fb = Framebuffer.new(2, 1);\n  draw(&fb);\n  \
+                 return fb.byteAt(0).toI32() * 1000 + fb.byteAt(4).toI32();\n}\n",
+            ),
+            (
+                "node_modules/framebuffer-peras/package.json",
+                include_str!("../../../packages/framebuffer-peras/package.json"),
+            ),
+            (
+                "node_modules/framebuffer-peras/src/index.peras",
+                include_str!("../../../packages/framebuffer-peras/src/index.peras"),
+            ),
+        ],
+    );
+    let (module, _) = compile(&root).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let got = interp::run(&module, exported(&module, "f"), &[]);
+    assert!(matches!(got, Ok(Value::I32(1009))), "{got:?}");
+}
+
 #[test]
 fn a_package_is_found_in_node_modules_above_the_file() {
     let root = write(
@@ -853,4 +885,105 @@ fn a_package_not_installed_or_a_file_not_listed_is_refused() {
         "main.peras",
         &["E0244", &import("exposed", "geometry/src/index.peras")],
     );
+}
+
+/// Decision 0080's m1, prototyped: a managed module imports another's
+/// function, structure, enumeration and a structure's method; it names
+/// `./geo.js`, and the module imported exports the method it reaches.
+#[test]
+fn a_managed_module_imports_another() {
+    let geo = "export struct Point {\n  x: number;\n  y: number;\n}\n\nimpl Point {\n  fn len2(self): number {\n    return self.x * self.x + self.y * self.y;\n  }\n}\n\nexport enum Shape {\n  Dot,\n  Circle(number),\n}\n\nexport fn moved(p: Point, by: number): Point {\n  return Point(p.x + by, p.y);\n}\n";
+    let main = "import { Point, Shape, moved } from \"./geo.apeiron\";\n\nexport fn main(): number {\n  const p = moved(Point(2, 4), 1);\n  return p.len2();\n}\n";
+    let root = write(
+        "managed-imports",
+        &[("main.apeiron", main), ("geo.apeiron", geo)],
+    );
+    let english = Localizer::new(Language::English);
+    let built = perasc_driver::build_managed(&root, main, true, false, &english)
+        .unwrap_or_else(|e| unreachable!("{e:?}"));
+    assert!(
+        built
+            .js
+            .contains("import { moved, Point$len2 } from \"./geo.js\";"),
+        "{}",
+        built.js
+    );
+    assert!(built.js.contains("Point$len2(p)"), "{}", built.js);
+    assert_eq!(built.managed_imports.len(), 1);
+    let geo_built = perasc_driver::build_managed(
+        &root.with_file_name("geo.apeiron"),
+        geo,
+        true,
+        false,
+        &english,
+    )
+    .unwrap_or_else(|e| unreachable!("{e:?}"));
+    assert!(
+        geo_built.js.contains("export function Point$len2(self)"),
+        "{}",
+        geo_built.js
+    );
+    // A cycle of imports is refused, as between owned modules.
+    let a = "import { b } from \"./b.apeiron\";\n\nexport fn a(): number {\n  return b();\n}\n";
+    let b = "import { a } from \"./a.apeiron\";\n\nexport fn b(): number {\n  return a();\n}\n";
+    let root = write("managed-cycle", &[("a.apeiron", a), ("b.apeiron", b)]);
+    assert!(perasc_driver::build_managed(&root, a, true, false, &english).is_err());
+}
+
+/// Node, from `PATH` or the folders it is installed in here.
+fn node() -> Option<PathBuf> {
+    std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .chain(
+            std::fs::read_dir("/opt")
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.path().join("bin")),
+        )
+        .map(|dir| dir.join("node"))
+        .find(|path| path.is_file())
+}
+
+/// Decision 0080, P3: the seams of decision 0077 across files. A structure
+/// kept by a module that never changes it, then changed by the module that
+/// gave it, stays as it was given, as in one file (`one.apeiron`, a0),
+/// exported (`S`) or not (`T`); built without the copies at the seam, the
+/// program gives `4 4 4 4`.
+#[test]
+fn a_value_kept_across_files_is_not_changed_by_the_other() {
+    let Some(node) = node() else {
+        return;
+    };
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/seams");
+    let english = Localizer::new(Language::English);
+    let out = folder("seams-out");
+    for file in ["main", "store", "bump", "one"] {
+        let path = fixtures.join(format!("{file}.apeiron"));
+        let source = std::fs::read_to_string(&path).unwrap_or_else(|e| unreachable!("{e}"));
+        let built = perasc_driver::build_managed(&path, &source, true, false, &english)
+            .unwrap_or_else(|e| unreachable!("{file}: {e:?}"));
+        std::fs::write(out.join(format!("{file}.js")), built.js)
+            .unwrap_or_else(|e| unreachable!("{e}"));
+    }
+    let run = |file: &str| {
+        let script = format!(
+            "import({:?}).then((m) => console.log(m.seams()))",
+            out.join(file).display().to_string()
+        );
+        let output = std::process::Command::new(&node)
+            .args(["--input-type=module", "-e", &script])
+            .output()
+            .unwrap_or_else(|e| unreachable!("{e}"));
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).trim().to_owned()
+    };
+    assert_eq!(run("one.js"), "1 2 3 4 1 11 1 9 1 2");
+    assert_eq!(run("main.js"), run("one.js"));
 }
