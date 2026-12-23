@@ -115,9 +115,8 @@ impl Lowering<'_> {
                 if let (Goal::Reduce(acc), Some((name, _))) = (&goal, params.first()) {
                     bind_locals(state, name, acc);
                 }
-                if let Some((name, _)) = params.get(element_param) {
-                    this.bind_element(state, name, &element, (columns, buffers), &i_expr, &mut out);
-                }
+                let names = params.get(element_param..).unwrap_or_default();
+                this.bind_element(state, names, &element, (columns, buffers), i, &mut out);
                 this.turn(state, &goal, body, buffers, &i_expr, &mut out);
                 state.end_statement(&mut out);
                 state.close(&mut out);
@@ -681,12 +680,21 @@ impl Lowering<'_> {
     fn bind_element(
         &self,
         state: &mut FnState,
-        name: &Ident,
+        names: &[(Ident, Option<perasc_syntax::ast::Type>)],
         element: &CheckTy,
         array: (&[Elem], &[Expr]),
-        i: &Expr,
+        i: LocalId,
         out: &mut Vec<Stmt>,
     ) {
+        // `(x, i) => …`: the index is the counter, which the body only reads
+        // (decision 0088).
+        if let Some((index, _)) = names.get(1) {
+            bind_locals(state, index, &[i]);
+        }
+        let Some((name, _)) = names.first() else {
+            return;
+        };
+        let i = &super::local_expr(state, i);
         let (columns, buffers) = array;
         if columns.contains(&Elem::Handle) {
             let values = buffers

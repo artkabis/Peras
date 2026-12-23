@@ -16,8 +16,8 @@ diagnostics:
     primary 7:20-7:21: check-mismatch-label { found: "{integer}" }
     cause: check-mismatch-why
     fix: check-mismatch-fix { expected: "(i32) => ?" }
-  error[E0214] check-argument-count { name: "=>", expected: 1, found: 2 }
-    primary 9:20-9:31: check-argument-count-label { found: 2 }
+  error[E0214] check-argument-count { name: "=>", expected: 1, found: 3 }
+    primary 9:20-9:36: check-argument-count-label { found: 3 }
     cause: check-argument-count-why
     fix: check-argument-count-fix { expected: 1 }
   error[E0210] check-mismatch { expected: "i32", found: "f64" }

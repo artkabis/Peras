@@ -91,11 +91,13 @@ const PADS: [&str; 3] = [
 
 /// Decision 0086: a text's bytes, and the text bytes write, whole, broken in
 /// the middle of a character or given a byte no character has.
-const BYTES: [&str; 3] = [
+const BYTES: [&str; 4] = [
     "const raw = `${k}é${i}🌊`.toUtf8(); for (const b of raw) { acc += b.toI32() % 7; } acc += raw.length + raw.toText().unwrapOr(\"\").length;",
     "let cut: Array<u8> = []; for (const b of `${s}é${i % 5}`.toUtf8()) { if (cut.length != i % 4) { cut.push(b); } else { cut.push((acc % 256).toU8()); } } acc += cut.toText().unwrapOr(\"none\").length * 3; if (cut.toText().isNone()) { acc += 1; }",
     // Decision 0087: percent-encoding, its bytes summed.
     "for (const b of encodeURIComponent(`${k} é${i}/🌊~'(${s})`).toUtf8()) { acc = acc * 3 % 100003 + b.toI32(); } acc += k.encodeURIComponent().length;",
+    // Decision 0088: the index given to an arrow, over numbers and strings.
+    "const ws2 = `${k},${s},a${i}`.split(\",\").filter((w, j) => j % 2 == i % 2 || w.length > 3).map((w, j) => w.length * 3 + j); acc += ws2.reduce((a, x) => (a * 7 + x) % 10007, 1) + ws2.findIndex((x, j) => x == j * 4) * 5; if (ws2.some((x, j) => j > 1 && x > 9)) { acc += 2; }",
 ];
 
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {

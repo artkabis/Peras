@@ -54,31 +54,41 @@ impl Checker<'_> {
         let Some(&f) = args.first() else {
             return Some(Ty::Error);
         };
+        // `(x, i) => …`: the index after the element, as in JavaScript
+        // (decision 0088, i1).
+        let indexed = [element.clone(), Ty::Int(IntTy::I32)];
+        let two = matches!(&self.ast.expr(f).kind,
+            ExprKind::Lambda { params, .. } if params.len() == 2);
+        let given = if two && !name.starts_with("sortBy") {
+            &indexed[..]
+        } else {
+            &indexed[..1]
+        };
         let ty = match name {
             "map" => {
-                let value = self.arrow(f, std::slice::from_ref(element), None);
+                let value = self.arrow(f, given, None);
                 Ty::Array(Box::new(value))
             }
             "filter" => {
-                self.arrow(f, std::slice::from_ref(element), Some(&Ty::Bool));
+                self.arrow(f, given, Some(&Ty::Bool));
                 Ty::Array(Box::new(element.clone()))
             }
             "find" => {
-                self.arrow(f, std::slice::from_ref(element), Some(&Ty::Bool));
+                self.arrow(f, given, Some(&Ty::Bool));
                 Ty::Option(Box::new(element.clone()))
             }
             "findIndex" => {
-                self.arrow(f, std::slice::from_ref(element), Some(&Ty::Bool));
+                self.arrow(f, given, Some(&Ty::Bool));
                 Ty::Int(IntTy::I32)
             }
             "some" | "every" => {
-                self.arrow(f, std::slice::from_ref(element), Some(&Ty::Bool));
+                self.arrow(f, given, Some(&Ty::Bool));
                 Ty::Bool
             }
             // `xs.sortBy((o) => o.amount)`: a key per element, a number or a
             // string; the array is sorted in place, stably.
             "sortBy" | "sortByDescending" => {
-                let key = self.arrow(f, std::slice::from_ref(element), None);
+                let key = self.arrow(f, given, None);
                 if !is_sort_key(&key) && key != Ty::Error {
                     let at = match &self.ast.expr(f).kind {
                         ExprKind::Lambda {
