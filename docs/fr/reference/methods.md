@@ -70,6 +70,25 @@ export fn price(amount: f64, count: i32): String {
 | `pow(b)`                  | la valeur à la puissance `b`                                                                                                                                      | <span class="status compiled">compilé</span> |
 | `atan2(x)`                | sur `y`, l’angle du point `(x, y)`, en radians                                                                                                                    | <span class="status compiled">compilé</span> |
 | `hypot(b)`                | `sqrt(a * a + b * b)`                                                                                                                                             | <span class="status compiled">compilé</span> |
+| `isNaN()`, `isFinite()`   | s’il est NaN ; s’il n’est ni NaN ni infini ; aussi écrits `Number.isNaN(x)` et `Number.isFinite(x)`                                                               | <span class="status compiled">compilé</span> |
+
+Les constantes ne se déclarent pas, et peuvent être la valeur d’une `const` de module ([décision 0085](../decisions/0085-constants-and-seeded-random.md)) : `Infinity` et `NaN`, un `f32` là où il en faut un ; `Math.PI`, `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT2`, `SQRT1_2` ; `Number.EPSILON`, `MAX_VALUE`, `MIN_VALUE`, `MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER` ; et les bornes de chaque type entier, `i32.MAX`, `u8.MIN`.
+
+```peras build
+const TAU: f64 = 2.0 * Math.PI;
+
+export fn smallest(xs: Array<f64>): f64 {
+  let low = Infinity;
+  for (const x of xs) {
+    low = Math.min(low, x);
+  }
+  return low;
+}
+
+export fn wave(t: f64): f64 {
+  return Math.sin(TAU * t);
+}
+```
 
 WebAssembly n’a pas d’instruction pour `round`, `exp`, `log`, la trigonométrie, `pow` et `atan2` : un module qui s’en sert les importe du `Math` de JavaScript, et ils donnent donc exactement ce que donne JavaScript. Un `f32` est calculé comme un `f64`, puis rearrondi.
 

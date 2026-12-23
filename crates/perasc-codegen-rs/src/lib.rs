@@ -564,6 +564,15 @@ fn constant(c: Const, ty: Ty) -> String {
         (Const::Int(v), Ty::I64) if v == i64::MIN => "i64::MIN".to_owned(),
         (Const::Int(v), Ty::I32) if v == i64::from(i32::MIN) => "i32::MIN".to_owned(),
         (Const::Int(v), _) => format!("({v}{})", rust_type(ty)),
+        // Rust has no literal for these (decision 0085).
+        (Const::Float(v), _) if !v.is_finite() => {
+            let name = match (v.is_nan(), v > 0.0) {
+                (true, _) => "NAN",
+                (_, true) => "INFINITY",
+                _ => "NEG_INFINITY",
+            };
+            format!("{}::{name}", rust_type(ty))
+        }
         (Const::Float(v), _) => format!("({v:?}{})", rust_type(ty)),
         (Const::Bool(v), _) => v.to_string(),
     }

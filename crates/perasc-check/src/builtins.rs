@@ -40,6 +40,9 @@ const FLOAT_METHODS: [&str; 10] = [
     "log",
 ];
 /// The methods of floats with a second operand of the same type.
+/// The tests of a float (decision 0085).
+pub const FLOAT_TESTS: [&str; 2] = ["isNaN", "isFinite"];
+
 const FLOAT_BINARY: [&str; 3] = ["pow", "atan2", "hypot"];
 const WRAPPING: [&str; 3] = ["wrappingAdd", "wrappingSub", "wrappingMul"];
 const CHECKED: [&str; 3] = ["checkedAdd", "checkedSub", "checkedMul"];
@@ -61,6 +64,14 @@ pub fn is_conversion(name: &str) -> bool {
     CONVERSIONS.iter().any(|(n, _)| *n == name)
 }
 
+/// `x.isNaN()` or `x.isFinite()` of a float (decision 0085).
+fn float_test(me: &Ty, name: &str) -> Option<Method> {
+    (me.is_float() && FLOAT_TESTS.contains(&name)).then(|| Method {
+        params: Vec::new(),
+        ret: Ty::Bool,
+    })
+}
+
 /// A method of a built-in type.
 #[must_use]
 pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
@@ -71,7 +82,7 @@ pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
             ret,
         })
     };
-    if let Some(m) = vector_method(&me, name) {
+    if let Some(m) = vector_method(&me, name).or_else(|| float_test(&me, name)) {
         return Some(m);
     }
     match &me {
@@ -260,6 +271,7 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
             if me.is_float() {
                 names.extend(FLOAT_METHODS);
                 names.extend(FLOAT_BINARY);
+                names.extend(FLOAT_TESTS);
             } else {
                 names.extend(WRAPPING);
                 names.extend(CHECKED);

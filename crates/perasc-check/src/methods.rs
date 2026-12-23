@@ -788,6 +788,8 @@ impl<'a> Checker<'a> {
             | ExprKind::String(_)
             | ExprKind::Bool(_)
             | ExprKind::Error => {}
+            // `2.0 * Math.PI`, `i32.MAX` (decision 0085).
+            _ if self.constants.contains_key(&id) => {}
             ExprKind::Paren(inner) => self.check_constant(*inner),
             ExprKind::Unary { operand, .. } => self.check_constant(*operand),
             ExprKind::Binary { lhs, rhs, .. } => {

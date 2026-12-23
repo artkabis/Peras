@@ -24,6 +24,7 @@ mod vectors;
 use std::collections::{BTreeSet, HashMap};
 
 use perasc_check::Analysis;
+use perasc_check::constants::Constant;
 use perasc_check::ty::{FloatTy, IntTy, Ty as CheckTy};
 use perasc_diag::{Diagnostic, Fix, Label, Message, Span, codes};
 use perasc_syntax::ast::{
@@ -1913,7 +1914,7 @@ impl Lowering<'_> {
     }
 
     fn expr(&mut self, state: &mut FnState, id: ExprId) -> Expr {
-        if let Some(constant) = self.math_constant(id) {
+        if let Some(constant) = self.named_constant(id) {
             return constant;
         }
         self.expr_as_written(state, id)
@@ -1936,21 +1937,17 @@ impl Lowering<'_> {
         })
     }
 
-    /// `Math.PI`, `Math.E` (decision 0035, a2): the number.
-    fn math_constant(&self, id: ExprId) -> Option<Expr> {
-        let AstExpr::Field { base, name } = &self.ast.expr(id).kind else {
-            return None;
-        };
-        let math = matches!(self.ast.expr(*base).kind, AstExpr::Name(s) if self.ast.name(s) == "Math")
-            && !self.analysis.names.contains_key(base);
-        let value = match self.ast.name(name.symbol) {
-            "PI" if math => std::f64::consts::PI,
-            "E" if math => std::f64::consts::E,
-            _ => return None,
+    /// `Math.PI`, `Infinity`, `i32.MAX` (decisions 0035 and 0085): the
+    /// number.
+    fn named_constant(&mut self, id: ExprId) -> Option<Expr> {
+        let value = match *self.analysis.constants.get(&id)? {
+            Constant::Float(value) => Const::Float(value),
+            Constant::Max(int) => ints::literal(int.max(), int),
+            Constant::Min(int) => int_const(int.min_magnitude(), true),
         };
         Some(Expr {
-            kind: ExprKind::Const(Const::Float(value)),
-            ty: Ty::F64,
+            kind: ExprKind::Const(value),
+            ty: self.type_of(id),
         })
     }
 
@@ -2316,6 +2313,9 @@ impl Lowering<'_> {
                 ty,
             };
         }
+        if matches!(method, "isNaN" | "isFinite") {
+            return float_test(state, receiver, method == "isNaN");
+        }
         if let Some(op) = math {
             return Expr {
                 kind: ExprKind::Math(op, Box::new(receiver)),
@@ -2382,6 +2382,27 @@ fn int_const(value: u64, negative: bool) -> Const {
     let wide = i128::from(value);
     let signed = if negative { -wide } else { wide };
     Const::Int(i64::try_from(signed).unwrap_or(i64::MIN))
+}
+
+/// `x.isNaN()` or `x.isFinite()` (decision 0085): `x != x` is true of NaN
+/// alone, and `x - x == 0` of no NaN and no infinity; `x` computed once.
+fn float_test(state: &mut FnState, receiver: Expr, nan: bool) -> Expr {
+    let of = receiver.ty;
+    let x = state.temp(of);
+    state.pre.push(Stmt::Set(x, receiver));
+    let read = || Expr {
+        kind: ExprKind::Local(x),
+        ty: of,
+    };
+    let (op, left, right) = if nan {
+        (BinOp::Ne, read(), read())
+    } else {
+        (BinOp::Eq, binary(BinOp::Sub, read(), read()), zero(of))
+    };
+    Expr {
+        kind: ExprKind::Binary(op, Box::new(left), Box::new(right)),
+        ty: Ty::Bool,
+    }
 }
 
 fn zero(ty: Ty) -> Expr {

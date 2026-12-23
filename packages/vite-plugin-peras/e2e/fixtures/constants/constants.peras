@@ -1,0 +1,180 @@
+// Decision 0085: the constants a program names without declaring them, each
+// given back, in an owned module and in a managed one.
+
+// A module constant computed from one (finding F374).
+const TAU: f64 = 2.0 * Math.PI;
+const TOP: i32 = i32.MAX;
+
+export fn infinite(): f64 {
+  return Infinity;
+}
+
+export fn notANumber(): f64 {
+  return NaN;
+}
+
+export fn Math_PI(): f64 {
+  return Math.PI;
+}
+
+export fn Math_E(): f64 {
+  return Math.E;
+}
+
+export fn Math_LN2(): f64 {
+  return Math.LN2;
+}
+
+export fn Math_LN10(): f64 {
+  return Math.LN10;
+}
+
+export fn Math_LOG2E(): f64 {
+  return Math.LOG2E;
+}
+
+export fn Math_LOG10E(): f64 {
+  return Math.LOG10E;
+}
+
+export fn Math_SQRT2(): f64 {
+  return Math.SQRT2;
+}
+
+export fn Math_SQRT1_2(): f64 {
+  return Math.SQRT1_2;
+}
+
+export fn Number_EPSILON(): f64 {
+  return Number.EPSILON;
+}
+
+export fn Number_MAX_VALUE(): f64 {
+  return Number.MAX_VALUE;
+}
+
+export fn Number_MIN_VALUE(): f64 {
+  return Number.MIN_VALUE;
+}
+
+export fn Number_MAX_SAFE_INTEGER(): f64 {
+  return Number.MAX_SAFE_INTEGER;
+}
+
+export fn Number_MIN_SAFE_INTEGER(): f64 {
+  return Number.MIN_SAFE_INTEGER;
+}
+
+export fn i8_MAX(): i8 {
+  return i8.MAX;
+}
+
+export fn i8_MIN(): i8 {
+  return i8.MIN;
+}
+
+export fn i16_MAX(): i16 {
+  return i16.MAX;
+}
+
+export fn i16_MIN(): i16 {
+  return i16.MIN;
+}
+
+export fn i32_MAX(): i32 {
+  return i32.MAX;
+}
+
+export fn i32_MIN(): i32 {
+  return i32.MIN;
+}
+
+export fn i64_MAX(): i64 {
+  return i64.MAX;
+}
+
+export fn i64_MIN(): i64 {
+  return i64.MIN;
+}
+
+export fn u8_MAX(): u8 {
+  return u8.MAX;
+}
+
+export fn u8_MIN(): u8 {
+  return u8.MIN;
+}
+
+export fn u16_MAX(): u16 {
+  return u16.MAX;
+}
+
+export fn u16_MIN(): u16 {
+  return u16.MIN;
+}
+
+export fn u32_MAX(): u32 {
+  return u32.MAX;
+}
+
+export fn u32_MIN(): u32 {
+  return u32.MIN;
+}
+
+export fn u64_MAX(): u64 {
+  return u64.MAX;
+}
+
+export fn u64_MIN(): u64 {
+  return u64.MIN;
+}
+
+export fn tau(): f64 {
+  return TAU;
+}
+
+export fn top(): i32 {
+  return TOP;
+}
+
+// `Infinity` is a literal: an `f32` where one is asked for.
+export fn largest(xs: Array<f32>): f32 {
+  let best: f32 = -Infinity;
+  for (const x of xs) {
+    if (x > best) {
+      best = x;
+    }
+  }
+  return best;
+}
+
+export fn nan64(x: f64): bool {
+  return Number.isNaN(x);
+}
+
+export fn finite64(x: f64): bool {
+  return Number.isFinite(x);
+}
+
+export fn nan32(x: f32): bool {
+  return x.isNaN();
+}
+
+export fn finite32(x: f32): bool {
+  return x.isFinite();
+}
+
+// Computed once, though tested by two reads.
+export fn nanOfPop(xs: Array<f64>): i32 {
+  let ys = xs.copy();
+  if (ys.pop().unwrapOr(0.0).isNaN()) {
+    return ys.length;
+  }
+  return -1;
+}
+
+// A program's own names come first.
+export fn own(x: f64): f64 {
+  const Infinity = 3.0;
+  return Infinity + x;
+}

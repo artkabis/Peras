@@ -77,8 +77,8 @@ const probes = [
   },
   {
     what: "`Infinity`",
-    source: "decision 0046, rank 9",
-    today: "E0200",
+    source: "decision 0046, rank 9; decision 0085, prototyped",
+    today: "builds",
     program: "export fn f(): f64 {\n  return Infinity;\n}\n",
   },
   {

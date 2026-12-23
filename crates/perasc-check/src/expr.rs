@@ -9,6 +9,7 @@
 use perasc_diag::Span;
 use perasc_syntax::ast::{BinaryOp, Convention, ExprId, ExprKind, Symbol, Type, UnaryOp};
 
+use crate::constants::{self, Constant};
 use crate::errors::{self, Conversion};
 use crate::generics::GenericUse;
 use crate::scope::{self, Kind};
@@ -282,6 +283,10 @@ impl Checker<'_> {
                     if self.narrowed_now.contains_key(&index) {
                         self.narrowed.insert(id);
                     }
+                } else if let Some(value) = constants::alone(self.name(*symbol)) {
+                    // A float literal: the type its place asks for.
+                    self.constants.insert(id, Constant::Float(value));
+                    return Ty::FloatLit;
                 }
                 self.read_name(*symbol, span)
             }
@@ -310,7 +315,7 @@ impl Checker<'_> {
                 Ty::String
             }
             ExprKind::Field { base, name } => {
-                if let Some(ty) = self.math_constant(*base, name, span) {
+                if let Some(ty) = self.named_constant(id, *base, name) {
                     return ty;
                 }
                 if let Some(ty) = self.enum_variant(*base, name, None, span, expected) {
@@ -1278,19 +1283,34 @@ impl Checker<'_> {
             if self.name(s) == "Math" && self.scopes.lookup(s).is_none())
     }
 
-    /// `Math.PI`, `Math.E`: the numbers (decision 0035, a2).
-    fn math_constant(
+    /// `Math.PI`, `Number.EPSILON`, `i32.MAX`: a constant named by its owner
+    /// (decisions 0035 and 0085), the owner no binding of the program.
+    fn named_constant(
         &mut self,
+        id: ExprId,
         base: ExprId,
         name: &perasc_syntax::ast::Ident,
-        span: Span,
     ) -> Option<Ty> {
-        if !self.is_math(base) {
+        let ExprKind::Name(owner) = self.ast.expr(base).kind else {
+            return None;
+        };
+        if self.scopes.lookup(owner).is_some() {
             return None;
         }
-        let _ = span;
-        let constant = matches!(self.name(name.symbol), "PI" | "E");
-        constant.then_some(Ty::Float(crate::ty::FloatTy::F64))
+        let constant = constants::member(self.name(owner), self.name(name.symbol))?;
+        self.constants.insert(id, constant);
+        Some(match constant {
+            Constant::Float(_) => Ty::Float(crate::ty::FloatTy::F64),
+            Constant::Max(int) | Constant::Min(int) => Ty::Int(int),
+        })
+    }
+
+    /// `Number.isNaN` and `Number.isFinite`, JavaScript's tests of a float,
+    /// the methods of the same names (decision 0085).
+    fn is_number_test(&self, base: ExprId, name: &perasc_syntax::ast::Ident) -> bool {
+        matches!(self.ast.expr(base).kind, ExprKind::Name(s)
+            if self.name(s) == "Number" && self.scopes.lookup(s).is_none())
+            && builtins::FLOAT_TESTS.contains(&self.name(name.symbol))
     }
 
     /// `Math.f(x, …)`, as JavaScript writes it: the method `f` of `x`
@@ -1301,7 +1321,7 @@ impl Checker<'_> {
         base: ExprId,
         name: &perasc_syntax::ast::Ident,
     ) -> Option<Ty> {
-        if !self.is_math(base) {
+        if !self.is_math(base) && !self.is_number_test(base, name) {
             return None;
         }
         let (&first, rest) = at.args.split_first()?;
