@@ -221,7 +221,7 @@ fn searchable(element: &Ty) -> bool {
 }
 
 /// The methods of strings beyond `copy`.
-const STRING_METHODS: [&str; 17] = [
+const STRING_METHODS: [&str; 18] = [
     "indexOf",
     "includes",
     "startsWith",
@@ -230,6 +230,7 @@ const STRING_METHODS: [&str; 17] = [
     "trim",
     "toUpperCase",
     "toLowerCase",
+    "encodeURIComponent",
     "repeat",
     "padStart",
     "replace",
@@ -245,7 +246,9 @@ const STRING_METHODS: [&str; 17] = [
 fn string_method(name: &str) -> Option<Method> {
     let int = Ty::Int(IntTy::I32);
     let (params, ret) = match name {
-        "copy" | "trim" | "toUpperCase" | "toLowerCase" => (Vec::new(), Ty::String),
+        "copy" | "trim" | "toUpperCase" | "toLowerCase" | "encodeURIComponent" => {
+            (Vec::new(), Ty::String)
+        }
         "toUtf8" => (Vec::new(), Ty::Array(Box::new(Ty::Int(IntTy::U8)))),
         "indexOf" => (vec![Ty::String], int),
         "includes" | "startsWith" | "endsWith" => (vec![Ty::String], Ty::Bool),

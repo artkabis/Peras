@@ -213,11 +213,12 @@ Une fonction de comparaison, `sort((a, b) => …)`, n’est pas proposée : une 
 
 ## `String`
 
-| Membre     | Donne                                                                    | État                                         |
-| ---------- | ------------------------------------------------------------------------ | -------------------------------------------- |
-| `length`   | la longueur                                                              | <span class="status compiled">compilé</span> |
-| `copy()`   | une nouvelle chaîne avec le même texte                                   | <span class="status compiled">compilé</span> |
-| `toUtf8()` | ses octets en UTF-8, un `Array<u8>` à lui, les mêmes dans les deux modes | <span class="status compiled">compilé</span> |
+| Membre                                             | Donne                                                                                                                                                                            | État                                         |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `length`                                           | la longueur                                                                                                                                                                      | <span class="status compiled">compilé</span> |
+| `copy()`                                           | une nouvelle chaîne avec le même texte                                                                                                                                           | <span class="status compiled">compilé</span> |
+| `toUtf8()`                                         | ses octets en UTF-8, un `Array<u8>` à lui, les mêmes dans les deux modes                                                                                                         | <span class="status compiled">compilé</span> |
+| `encodeURIComponent()`, ou `encodeURIComponent(s)` | celle de JavaScript : chaque octet sauf les lettres, les chiffres et `-_.!~*'()` écrit `%` et deux chiffres ; une moitié de paire de substitution donne `%EF%BF%BD`, sans erreur | <span class="status compiled">compilé</span> |
 
 Les indices et les longueurs comptent les octets UTF-8, comme `length`. Un indice tombé au milieu d’un caractère recule à son début : une tranche est toujours un texte valide. Chaque méthode qui donne une chaîne en donne une nouvelle ; la chaîne sur laquelle on l’appelle ne change pas.
 

@@ -362,6 +362,54 @@
   (func (export "str_lower") (param $h i32) (result i32)
     (call $str_case (local.get $h) (i32.const 65) (i32.const 32)))
 
+  ;; Whether `encodeURIComponent` keeps the byte `b`: a letter, a digit or one
+  ;; of -_.!~*'(), a bit of two masks of 64.
+  (func $uri_keeps (param $b i32) (result i32)
+    (i32.and (i32.lt_u (local.get $b) (i32.const 128))
+      (i32.wrap_i64 (i64.and (i64.const 1) (i64.shr_u
+        (select (i64.const 0x3ff678200000000) (i64.const 0x47fffffe87fffffe) (i32.lt_u (local.get $b) (i32.const 64)))
+        (i64.extend_i32_u (local.get $b)))))))
+
+  ;; One digit of 0 to 15, in upper case.
+  (func $uri_digit (param $n i32) (result i32)
+    (i32.add (local.get $n) (select (i32.const 48) (i32.const 55) (i32.lt_u (local.get $n) (i32.const 10)))))
+
+  ;; Decision 0087: JavaScript's `encodeURIComponent`: the bytes to write
+  ;; counted first, so that the string is made once.
+  (func (export "str_encode_uri") (param $h i32) (result i32)
+    (local $at i32) (local $end i32) (local $size i32) (local $out i32) (local $to i32) (local $b i32)
+    (local.set $at (i32.load offset=8 (local.get $h)))
+    (local.set $size (i32.load (local.get $h)))
+    (local.set $end (i32.add (local.get $at) (local.get $size)))
+    (block $counted
+      (loop $next
+        (br_if $counted (i32.ge_u (local.get $at) (local.get $end)))
+        (if (i32.eqz (call $uri_keeps (i32.load8_u (local.get $at))))
+          (then (local.set $size (i32.add (local.get $size) (i32.const 2)))))
+        (local.set $at (i32.add (local.get $at) (i32.const 1)))
+        (br $next)))
+    ;; At most three times 2^30: more than one block can hold is refused there.
+    (local.set $out (call $buf_new (local.get $size) (i32.const 1) (i32.const 0)))
+    (i32.store (local.get $out) (local.get $size))
+    (local.set $to (i32.load offset=8 (local.get $out)))
+    (local.set $at (i32.load offset=8 (local.get $h)))
+    (block $done
+      (loop $next
+        (br_if $done (i32.ge_u (local.get $at) (local.get $end)))
+        (local.set $b (i32.load8_u (local.get $at)))
+        (local.set $at (i32.add (local.get $at) (i32.const 1)))
+        (if (call $uri_keeps (local.get $b))
+          (then
+            (i32.store8 (local.get $to) (local.get $b))
+            (local.set $to (i32.add (local.get $to) (i32.const 1))))
+          (else
+            (i32.store8 (local.get $to) (i32.const 37))
+            (i32.store8 offset=1 (local.get $to) (call $uri_digit (i32.shr_u (local.get $b) (i32.const 4))))
+            (i32.store8 offset=2 (local.get $to) (call $uri_digit (i32.and (local.get $b) (i32.const 15))))
+            (local.set $to (i32.add (local.get $to) (i32.const 3)))))
+        (br $next)))
+    (local.get $out))
+
   (func (export "str_repeat") (param $h i32) (param $n i32) (result i32)
     (local $out i32) (local $i i32) (local $len i32)
     (local.set $len (i32.load (local.get $h)))

@@ -139,6 +139,10 @@ impl Module<'_> {
             // A structure's copy: plain data, its arrays, maps and sets made
             // again (decision 0021, finding F102).
             Ty::Struct(..) if name == "copy" => Some(self.copy_of(&receiver, &me, 0)),
+            // Decision 0087: bytes only read are the encoder's own.
+            Ty::String if self.views.contains(&id) => {
+                Some(format!("{}({me})", self.helper("$bytes")))
+            }
             Ty::String => self.string_method(name, &me, rest),
             Ty::Map(_, value) => match name {
                 "copy" if shallow(value) => Some(format!("new Map({me})")),
@@ -383,7 +387,7 @@ impl Module<'_> {
             // UTF-16 units, as `length` counts in a managed module.
             "padStart" => format!("{me}.padStart({}, {})", arg(0), arg(1)),
             "trim" | "toUpperCase" | "toLowerCase" | "split" | "parseI32" | "parseI64"
-            | "parseF64" | "repeat" | "toUtf8" => {
+            | "parseF64" | "repeat" | "toUtf8" | "encodeURIComponent" => {
                 let helper = self.helper(match name {
                     "trim" => "$trim",
                     "toUpperCase" => "$upper",
@@ -393,6 +397,7 @@ impl Module<'_> {
                     "parseI64" => "$parseI64",
                     "parseF64" => "$parseF64",
                     "toUtf8" => "$utf8",
+                    "encodeURIComponent" => "$encodeUri",
                     _ => "$repeat",
                 });
                 let args: Vec<String> = std::iter::once(me.to_owned())

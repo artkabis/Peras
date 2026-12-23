@@ -213,11 +213,12 @@ A comparison function, `sort((a, b) => …)`, is not offered: a key says the sam
 
 ## `String`
 
-| Member     | Gives                                                              | Status                                        |
-| ---------- | ------------------------------------------------------------------ | --------------------------------------------- |
-| `length`   | the length                                                         | <span class="status compiled">compiled</span> |
-| `copy()`   | a new string with the same text                                    | <span class="status compiled">compiled</span> |
-| `toUtf8()` | its UTF-8 bytes, an `Array<u8>` of its own, the same in both modes | <span class="status compiled">compiled</span> |
+| Member                                             | Gives                                                                                                                                      | Status                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| `length`                                           | the length                                                                                                                                 | <span class="status compiled">compiled</span> |
+| `copy()`                                           | a new string with the same text                                                                                                            | <span class="status compiled">compiled</span> |
+| `toUtf8()`                                         | its UTF-8 bytes, an `Array<u8>` of its own, the same in both modes                                                                         | <span class="status compiled">compiled</span> |
+| `encodeURIComponent()`, or `encodeURIComponent(s)` | JavaScript's: every byte but the letters, the digits and `-_.!~*'()` as `%` and two digits; half a surrogate pair is `%EF%BF%BD`, no error | <span class="status compiled">compiled</span> |
 
 Indices and lengths count bytes of UTF-8, as `length` does. An index inside a character moves back to its start, so a slice is always valid text. Every method that gives a string gives a new one; the string it is called on does not change.
 

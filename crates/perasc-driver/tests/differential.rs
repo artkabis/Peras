@@ -91,9 +91,11 @@ const PADS: [&str; 3] = [
 
 /// Decision 0086: a text's bytes, and the text bytes write, whole, broken in
 /// the middle of a character or given a byte no character has.
-const BYTES: [&str; 2] = [
+const BYTES: [&str; 3] = [
     "const raw = `${k}é${i}🌊`.toUtf8(); for (const b of raw) { acc += b.toI32() % 7; } acc += raw.length + raw.toText().unwrapOr(\"\").length;",
     "let cut: Array<u8> = []; for (const b of `${s}é${i % 5}`.toUtf8()) { if (cut.length != i % 4) { cut.push(b); } else { cut.push((acc % 256).toU8()); } } acc += cut.toText().unwrapOr(\"none\").length * 3; if (cut.toText().isNone()) { acc += 1; }",
+    // Decision 0087: percent-encoding, its bytes summed.
+    "for (const b of encodeURIComponent(`${k} é${i}/🌊~'(${s})`).toUtf8()) { acc = acc * 3 % 100003 + b.toI32(); } acc += k.encodeURIComponent().length;",
 ];
 
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {

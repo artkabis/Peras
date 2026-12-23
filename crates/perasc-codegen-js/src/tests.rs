@@ -1016,3 +1016,85 @@ fn a_call_is_read_before_what_follows_changes_it() {
     gives(source, r#"["AB 66","[1,2] 2","true 1","A"]"#);
     assert_eq!(js(source).matches("$text(xs)").count(), 2, "{}", js(source));
 }
+
+/// Bytes the program only reads are the encoder's own; any other use, one by
+/// one, keeps an array of the module's (decision 0087, v1).
+#[test]
+fn bytes_only_read_are_not_copied() {
+    let program = |body: &str| {
+        format!(
+            "struct Held {{ bytes: Array<u8> }}\n\
+             fn length(xs: Array<u8>): i32 {{ return xs.length; }}\n\
+             fn give(text: String): Array<u8> {{ const b = text.toUtf8(); return b; }}\n\
+             export fn main(): String {{ const text = \"né\"; {body} }}\n"
+        )
+    };
+    let reads = [
+        (
+            "let n = 0; for (const c of text.toUtf8()) n += c.toI32(); return `${n}`;",
+            "474",
+        ),
+        (
+            "const b = text.toUtf8(); let n = 0; for (let i = 0; i < b.length; i++) n += b[i].toI32(); return `${n}`;",
+            "474",
+        ),
+        (
+            "const b = (text.toUtf8()); let n = 0; for (const c of b) n += c.toI32(); return `${n}`;",
+            "474",
+        ),
+        (
+            "const b = text.toUtf8(); return `${b.includes(110)} ${b.indexOf(169)} ${b.toText().unwrapOr(\"\")}`;",
+            "true 2 né",
+        ),
+        (
+            "const b = text.toUtf8(); const at = (i: i32) => b[i].toI32(); return `${at(1)}`;",
+            "195",
+        ),
+    ];
+    for (body, expected) in reads {
+        let source = program(body);
+        assert_eq!(js(&source).matches("$bytes(").count(), 1, "{}", js(&source));
+        gives(&source, &format!("{expected:?}"));
+    }
+    let held = [
+        (
+            "let b = text.toUtf8(); b.push(33); return b.toText().unwrapOr(\"\");",
+            "né!",
+        ),
+        (
+            "let b = text.toUtf8(); b[0] = 78; return b.toText().unwrapOr(\"\");",
+            "Né",
+        ),
+        ("const b = text.toUtf8(); return `${length(b)}`;", "3"),
+        (
+            "const b = text.toUtf8(); const c = b; return `${c.length}`;",
+            "3",
+        ),
+        (
+            "const b = text.toUtf8(); const h = Held(b); return `${h.bytes.length}`;",
+            "3",
+        ),
+        (
+            "const b = text.toUtf8(); let c = b.copy(); c.push(33); return `${c.length}`;",
+            "4",
+        ),
+        (
+            "const b = text.toUtf8(); return `${b.map((x) => x.toI32() + 300).length} ${b.map((x) => x.toI32() + 300)[0]}`;",
+            "3 410",
+        ),
+        (
+            "const b = text.toUtf8(); let c = b.slice(0, 1); c.push(111); return c.toText().unwrapOr(\"\");",
+            "no",
+        ),
+        (
+            "let b = give(text); b.push(33); return b.toText().unwrapOr(\"\");",
+            "né!",
+        ),
+        ("return `${text.toUtf8().toJson()}`;", "[110,195,169]"),
+    ];
+    for (body, expected) in held {
+        let source = program(body);
+        assert!(!js(&source).contains("$bytes("), "{}", js(&source));
+        gives(&source, &format!("{expected:?}"));
+    }
+}

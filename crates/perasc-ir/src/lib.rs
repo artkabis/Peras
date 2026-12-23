@@ -923,6 +923,8 @@ pub enum RuntimeFn {
     Upper,
     /// `(s) -> owned`: ASCII letters in lower case.
     Lower,
+    /// `(s) -> owned`: `encodeURIComponent` of it (decision 0087).
+    EncodeUri,
     /// `(s, n) -> owned`: `s` repeated `n` times.
     Repeat,
     /// `(s, from, to) -> owned`: the first `from` replaced by `to`.
@@ -1161,7 +1163,7 @@ pub enum RuntimeFn {
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 87] = [
+    pub const ALL: [Self; 88] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1169,6 +1171,7 @@ impl RuntimeFn {
         Self::Trim,
         Self::Upper,
         Self::Lower,
+        Self::EncodeUri,
         Self::Repeat,
         Self::Replace,
         Self::ReplaceAll,
@@ -1262,6 +1265,7 @@ impl RuntimeFn {
             Self::Trim => "str_trim",
             Self::Upper => "str_upper",
             Self::Lower => "str_lower",
+            Self::EncodeUri => "str_encode_uri",
             Self::Repeat => "str_repeat",
             Self::Replace => "str_replace",
             Self::ReplaceAll => "str_replace_all",
@@ -1406,6 +1410,7 @@ impl RuntimeFn {
             | Self::IsUtf8
             | Self::Upper
             | Self::Lower
+            | Self::EncodeUri
             | Self::ArrReverse
             | Self::FmtInt
             | Self::FmtBool

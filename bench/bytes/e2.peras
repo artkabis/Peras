@@ -1,0 +1,4 @@
+// Decision 0087, T4e under e2: each address percent-encoded.
+export fn percent(text: String): String {
+  return text.split("\n").map((s) => encodeURIComponent(s)).join("\n");
+}

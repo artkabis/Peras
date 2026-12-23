@@ -1,0 +1,12 @@
+// Decision 0087, T6: FNV-1a of each of many short keys, taken one by one.
+fn hash(key: String): i32 {
+  let h = -2128831035;
+  for (const b of key.toUtf8()) h = (h ^ b.toI32()).wrappingMul(16777619);
+  return h;
+}
+
+export fn short(text: String): i32 {
+  let all = 0;
+  for (const key of text.split("\n")) all = all.wrappingMul(31).wrappingAdd(hash(key));
+  return all;
+}

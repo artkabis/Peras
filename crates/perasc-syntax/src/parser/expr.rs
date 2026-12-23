@@ -502,6 +502,34 @@ impl Parser<'_> {
         None
     }
 
+    /// A call, at its `(`. `encodeURIComponent(text)`, as JavaScript writes
+    /// it, is the method of the same name (decision 0087, e2), unless the
+    /// program has its own.
+    fn call(&mut self, mut callee: ExprId, types: Vec<Type>) -> ExprId {
+        let open = self.bump();
+        let mut args = self.arguments(open);
+        let named = self.ast.expr(callee);
+        let start = named.span.start;
+        if let (&ExprKind::Name(symbol), &[base]) = (&named.kind, &args[..])
+            && self.encodes
+            && self.ast.name(symbol) == "encodeURIComponent"
+        {
+            let span = named.span;
+            let name = Ident { symbol, span };
+            callee = self.alloc(ExprKind::Field { base, name }, span);
+            args.clear();
+        }
+        let span = self.since(start);
+        self.alloc(
+            ExprKind::Call {
+                callee,
+                types,
+                args,
+            },
+            span,
+        )
+    }
+
     /// Calls, indexing, fields and `?`, which bind tighter than any operator.
     fn postfix(&mut self, mut expr: ExprId) -> ExprId {
         loop {
@@ -512,36 +540,14 @@ impl Parser<'_> {
             let token = self.peek();
             let start = self.ast.expr(expr).span.start;
             expr = match token.kind {
-                TokenKind::LParen => {
-                    self.bump();
-                    let args = self.arguments(token);
-                    let span = self.since(start);
-                    self.alloc(
-                        ExprKind::Call {
-                            callee: expr,
-                            types: Vec::new(),
-                            args,
-                        },
-                        span,
-                    )
-                }
+                TokenKind::LParen => self.call(expr, Vec::new()),
                 // `larger<i64>(a, b)`: a comparison cannot be followed by
                 // another (`E0108`), so `name<…>(` is always a call.
                 TokenKind::Lt if matches!(self.ast.expr(expr).kind, ExprKind::Name(_)) => {
                     let Some(types) = self.type_arguments() else {
                         return expr;
                     };
-                    let open = self.bump(); // `(`
-                    let args = self.arguments(open);
-                    let span = self.since(start);
-                    self.alloc(
-                        ExprKind::Call {
-                            callee: expr,
-                            types,
-                            args,
-                        },
-                        span,
-                    )
+                    self.call(expr, types)
                 }
                 TokenKind::LBracket => {
                     self.bump();

@@ -146,6 +146,8 @@ pub struct Analysis {
     /// `Math.f(x, …)` calls, each the method `f` of `x` (decision 0035,
     /// option a2).
     pub math_calls: HashSet<ExprId>,
+    /// What each `for … of` walks (decision 0087).
+    pub walked: HashSet<ExprId>,
     /// The constants the program names, `Math.PI` or `Infinity`, by
     /// expression (decision 0085).
     pub constants: HashMap<ExprId, f64>,
@@ -754,6 +756,7 @@ pub fn analyze_with_requests(
         changed: checker.changed,
         mutations: checker.mutations,
         math_calls: checker.math_calls,
+        walked: checker.walked,
         constants: checker.constants,
         json_calls: checker.json_calls,
         time_calls: checker.time_calls,
@@ -921,6 +924,8 @@ struct Checker<'a> {
     mutations: Vec<(usize, Span)>,
     /// See [`Analysis::constants`].
     constants: HashMap<ExprId, f64>,
+    /// See [`Analysis::walked`].
+    walked: HashSet<ExprId>,
     /// See [`Analysis::math_calls`].
     math_calls: HashSet<ExprId>,
     /// See [`Analysis::json_calls`].
@@ -1051,6 +1056,7 @@ impl<'a> Checker<'a> {
             changed: HashSet::new(),
             mutations: Vec::new(),
             math_calls: HashSet::new(),
+            walked: HashSet::new(),
             constants: HashMap::new(),
             json_calls: HashMap::new(),
             time_calls: HashMap::new(),

@@ -1196,6 +1196,7 @@ impl Machine<'_> {
                 self.string(&part)
             }
             F::Upper => self.string(&s.to_ascii_uppercase()),
+            F::EncodeUri => self.string(&crate::text::encode_uri(&s)),
             F::Lower => self.string(&s.to_ascii_lowercase()),
             F::Repeat => {
                 let n = usize::try_from(int(1)?.max(0)).unwrap_or(0);

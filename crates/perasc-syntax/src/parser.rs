@@ -114,6 +114,8 @@ struct Parser<'src> {
     unterminated: Vec<u32>,
     /// Number of loops around the current statement, for `break` and `continue`.
     loop_depth: usize,
+    /// Whether `encodeURIComponent(x)` is JavaScript's (decision 0087).
+    encodes: bool,
 }
 
 const EOF: Token = Token {
@@ -133,7 +135,21 @@ impl<'src> Parser<'src> {
             recovering: false,
             unterminated: Vec::new(),
             loop_depth: 0,
+            encodes: Self::encodes(source, tokens),
         }
+    }
+
+    /// Whether `encodeURIComponent(x)` is JavaScript's: every use of the name
+    /// is a call or a method, so none gives it to something of the program.
+    fn encodes(source: &str, tokens: &[Token]) -> bool {
+        let near = |i: usize| tokens.get(i).map_or(TokenKind::Eof, |t| t.kind);
+        !tokens.iter().enumerate().any(|(i, t)| {
+            let before = near(i.wrapping_sub(1));
+            t.kind == TokenKind::Ident
+                && t.text(source) == "encodeURIComponent"
+                && before != TokenKind::Dot
+                && (before == TokenKind::Fn || near(i + 1) != TokenKind::LParen)
+        })
     }
 
     // --- Token navigation ---------------------------------------------------

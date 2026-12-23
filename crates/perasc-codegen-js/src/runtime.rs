@@ -206,10 +206,22 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         &[],
         "const $utf8 = (s) => { const b = new TextEncoder().encode(s), out = new Array(b.length); for (let i = 0; i < b.length; i++) out[i] = b[i]; return out; };",
     ),
+    // Decision 0087: the bytes of a text, only read.
+    (
+        "$bytes",
+        &[],
+        "const $bytes = (s) => new TextEncoder().encode(s);",
+    ),
+    // Half a pair is U+FFFD, as `TextEncoder` writes it: no error.
+    (
+        "$encodeUri",
+        &[],
+        "const $encodeUri = (s) => globalThis.encodeURIComponent(s.toWellFormed());",
+    ),
     (
         "$text",
         &[],
-        "const $text = (xs) => { try { return new TextDecoder(\"utf-8\", { fatal: true, ignoreBOM: true }).decode(new Uint8Array(xs)); } catch { return undefined; } };",
+        "const $text = (xs) => { try { const b = new Uint8Array(xs.length); b.set(xs); return new TextDecoder(\"utf-8\", { fatal: true, ignoreBOM: true }).decode(b); } catch { return undefined; } };",
     ),
     (
         "$parseF64",

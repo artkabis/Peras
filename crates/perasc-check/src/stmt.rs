@@ -340,6 +340,7 @@ impl Checker<'_> {
                 iterable,
                 body,
             } => {
+                self.walked.insert(*iterable);
                 let element = self.iterable(*iterable);
                 let element = match ty {
                     Some(annotation) => {
