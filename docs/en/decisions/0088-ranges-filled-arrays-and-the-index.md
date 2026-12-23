@@ -1,0 +1,64 @@
+# Decision 0088: ranges, filled arrays and the index
+
+[Version française](../../fr/decisions/0088-ranges-filled-arrays-and-the-index.md)
+
+_Status: protocol registered on 2026-12-23, before any prototype or measure. The third point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; a part that is none does not land, and the decision says so._
+
+## Context
+
+The inventory said: no range, no index given to an arrow, no array filled at once. The repository's own Peras files, at `5ee00c1`, say which of the three is missed. They hold 731 loops `for (let i = a; i < b; …)`, sorted by a script that reads their bodies:
+
+| What the loop does                                                       | Loops |
+| ------------------------------------------------------------------------ | ----- |
+| counts, its index in a calculation                                       | 482   |
+| fills an array, `xs.push(…)` its whole body, one value for all           | 47    |
+| fills an array, `xs.push(…)` its whole body, a value made from the index | 37    |
+| repeats, its index unused                                                | 68    |
+| walks several arrays together, or writes into the one it measures        | 60    |
+| walks one array, its index only to read or write it                      | 26    |
+| walks one array, its index used elsewhere too                            | 11    |
+
+Most are a loop TypeScript writes the same way, letter for letter: a range takes nothing away that a TypeScript developer misses, and must earn its place by its tokens alone. The 84 that fill an array are a call in TypeScript, `new Array(n).fill(0)` or `Array.from({ length: n }, (_, i) => …)`, and in Peras a loop whose array grows as it goes. An arrow with an index, `xs.map((x, i) => …)`, is E0214 today; the loops above cannot count the programs that gave it up.
+
+## The options
+
+Three parts, each landing or not without the others.
+
+**The index of an arrow.** **i0**, today: a counted loop. **i1**, JavaScript's: the arrow given to `map`, `filter`, `find`, `findIndex`, `some` and `every` may take a second parameter, the index, an `i32`. An arrow of one parameter compiles as it does today, to the byte.
+
+**An array filled at once.** **f0**, today: an empty array and a loop of `push`. Then, each with its room taken once:
+
+- **f1**: `Array.fill(n, value)`, a copy of the value in each place, and `Array.from(n, (i) => …)`, a value made from the index;
+- **f2**, JavaScript's own writing: `new Array(n).fill(value)` and `Array.from({ length: n }, (_, i) => …)`, read whole, neither `new` nor `{ length: n }` meaning anything elsewhere.
+
+A length below zero stops the program, as an index out of bounds does.
+
+**A range.** **r0**, today: the counted loop. Both others only after `of`, their end left out, `i` a constant of the turn, their bounds computed once:
+
+- **r1**: `for (const i of range(a, b))`, or `range(b)` from 0, `range` left to a program that has its own;
+- **r2**: `for (const i of a..b)`.
+
+Not part of it: a step (20 loops of 731) and counting down (2), left to the counted loop; a range kept in a variable or given to `map`; `xs.entries()`, which needs a pair taken apart in a declaration, a decision of its own.
+
+## The programs
+
+TypeScript written as a developer writes it, then Peras under each option, a million elements where a size is needed:
+
+- **P1**, the index: a price weighted by its rank, `map`; the first element equal to its index, `findIndex`; one row in three kept, `filter`.
+- **P2**, one value: a grid of zeros, `f64`, then as many `true`, a sieve's start.
+- **P3**, from the index: a table of squares modulo 97, and 100,000 strings, `` `k${i}` ``.
+- **P4**, small arrays: 100,000 rows of 16 zeros, each made and summed. Here making the array costs more than filling it.
+- **P5**, ranges: a product of two matrices of 200 by 200, three loops, and a sum over a triangle, `j` from `i` to `n`.
+
+## The criteria
+
+Ratios of times in one process, 3 runs of 21 rounds, order alternated, 95 % intervals, TypeScript and each reference timed twice (A/A); every module, managed ones too, built for production, the script failing if one it times checks an integer operation (M084). "At most" is of the interval's upper end; where a module's A/A spreads wider than the bound's margin, the criterion is undetermined there and is measured again with more rounds, not passed.
+
+- **K1, right.** Every program gives TypeScript's result in debug, in production, managed and by the Rust backend; the differential test draws the new forms, 2,000 seeds, and fails when one is broken on purpose; no block is left alive.
+- **K2, ease.** Over its programs, the option changes fewer tokens of the TypeScript than today's writing. Between f1 and f2, and between r1 and r2, the fewer.
+- **K3, fast in an owned module.** i1 on P1 and r1 or r2 on P5: at most 1.05 of the counted loop's time. f1 or f2 on P2, P3 and P4: at most 1.00 of f0's.
+- **K4, fast in a managed module.** The same bounds against today's managed writing, and at most 1.25 of TypeScript's time.
+- **K5, bytes.** The module of P5 by a range is no larger than by the counted loop; those of P1 to P4 at most 5 % larger than today's.
+- **K6, no regression.** No module compared changes; the compiler takes at most 1.05 of its time; its budget is 4 KiB for each part. The parts built last weighed 3,224 (0086), 3,720 and 3,512 (0087).
+
+**The choice.** A part lands with the option K2 names, on K1 to K6; with the other if that one alone fails one of them; else not at all. What does not land leaves the compiler, and its diagnostic says what to write instead.

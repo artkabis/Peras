@@ -1,0 +1,64 @@
+# Décision 0088 : intervalles, tableaux remplis et indice
+
+[English version](../../en/decisions/0088-ranges-filled-arrays-and-the-index.md)
+
+_Statut : protocole enregistré le 2026-12-23, avant tout prototype et toute mesure. Troisième point de l’inventaire de la phase 3 (idée I071), dans l’ordre pris par le propriétaire. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; une partie qui n’en est pas une n’atterrit pas, et la décision le dit._
+
+## Contexte
+
+L’inventaire disait : pas d’intervalle, pas d’indice donné à une flèche, pas de tableau rempli d’un coup. Les fichiers Peras du dépôt, à `5ee00c1`, disent lequel des trois manque. Ils contiennent 731 boucles `for (let i = a; i < b; …)`, triées par un script qui lit leur corps :
+
+| Ce que fait la boucle                                                          | Boucles |
+| ------------------------------------------------------------------------------ | ------- |
+| compte, son indice dans un calcul                                              | 482     |
+| remplit un tableau, `xs.push(…)` pour tout corps, une même valeur              | 47      |
+| remplit un tableau, `xs.push(…)` pour tout corps, une valeur tirée de l’indice | 37      |
+| répète, son indice inutilisé                                                   | 68      |
+| parcourt plusieurs tableaux ensemble, ou écrit dans celui qu’elle mesure       | 60      |
+| parcourt un tableau, son indice seulement pour le lire ou l’écrire             | 26      |
+| parcourt un tableau, son indice utilisé ailleurs aussi                         | 11      |
+
+La plupart sont une boucle que TypeScript écrit de la même façon, à la lettre près : un intervalle n’enlève rien qui manque à un développeur TypeScript, et doit gagner sa place par ses seuls jetons. Les 84 qui remplissent un tableau sont un appel en TypeScript, `new Array(n).fill(0)` ou `Array.from({ length: n }, (_, i) => …)`, et en Peras une boucle dont le tableau grandit en chemin. Une flèche avec un indice, `xs.map((x, i) => …)`, est E0214 aujourd’hui ; les boucles ci-dessus ne peuvent pas compter les programmes qui y ont renoncé.
+
+## Les options
+
+Trois parties, chacune atterrissant ou non sans les autres.
+
+**L’indice d’une flèche.** **i0**, aujourd’hui : une boucle comptée. **i1**, celle de JavaScript : la flèche donnée à `map`, `filter`, `find`, `findIndex`, `some` et `every` peut prendre un second paramètre, l’indice, un `i32`. Une flèche à un paramètre compile comme aujourd’hui, à l’octet près.
+
+**Un tableau rempli d’un coup.** **f0**, aujourd’hui : un tableau vide et une boucle de `push`. Puis, chacune avec sa place prise une fois :
+
+- **f1** : `Array.fill(n, value)`, une copie de la valeur à chaque place, et `Array.from(n, (i) => …)`, une valeur tirée de l’indice ;
+- **f2**, l’écriture même de JavaScript : `new Array(n).fill(value)` et `Array.from({ length: n }, (_, i) => …)`, lues d’un bloc, ni `new` ni `{ length: n }` ne voulant rien dire ailleurs.
+
+Une longueur sous zéro arrête le programme, comme le fait un indice hors limites.
+
+**Un intervalle.** **r0**, aujourd’hui : la boucle comptée. Les deux autres seulement après `of`, leur fin exclue, `i` une constante du tour, leurs bornes calculées une fois :
+
+- **r1** : `for (const i of range(a, b))`, ou `range(b)` depuis 0, `range` laissé à un programme qui a le sien ;
+- **r2** : `for (const i of a..b)`.
+
+N’en font pas partie : un pas (20 boucles sur 731) et le compte à rebours (2), laissés à la boucle comptée ; un intervalle gardé dans une variable ou donné à `map` ; `xs.entries()`, qui demande une paire défaite dans une déclaration, une décision à elle seule.
+
+## Les programmes
+
+Du TypeScript écrit comme un développeur l’écrit, puis Peras sous chaque option, un million d’éléments là où il faut une taille :
+
+- **P1**, l’indice : un prix pondéré par son rang, `map` ; le premier élément égal à son indice, `findIndex` ; une ligne sur trois gardée, `filter`.
+- **P2**, une même valeur : une grille de zéros, `f64`, puis autant de `true`, le début d’un crible.
+- **P3**, tirée de l’indice : une table de carrés modulo 97, et 100 000 chaînes, `` `k${i}` ``.
+- **P4**, petits tableaux : 100 000 lignes de 16 zéros, chacune créée et sommée. Ici, créer le tableau coûte plus que le remplir.
+- **P5**, les intervalles : un produit de deux matrices de 200 par 200, trois boucles, et une somme sur un triangle, `j` de `i` à `n`.
+
+## Les critères
+
+Rapports de temps dans un même processus, 3 passages de 21 tours, ordre alterné, intervalles à 95 %, TypeScript et chaque référence chronométrés deux fois (A/A) ; chaque module, gérés compris, construit pour la production, le script échouant si l’un de ceux qu’il chronomètre vérifie une opération entière (M084). « Au plus » s’entend de la borne haute de l’intervalle ; là où l’A/A d’un module s’étale plus que la marge de la borne, le critère y est indéterminé et se mesure de nouveau avec plus de tours, il n’est pas tenu.
+
+- **K1, juste.** Chaque programme donne le résultat de TypeScript en débogage, en production, en géré et par le générateur Rust ; le test différentiel tire les nouvelles formes, 2 000 graines, et échoue quand l’une est cassée exprès ; aucun bloc ne reste vivant.
+- **K2, facilité.** Sur ses programmes, l’option change moins de jetons du TypeScript que l’écriture d’aujourd’hui. Entre f1 et f2, et entre r1 et r2, celle qui en change le moins.
+- **K3, rapide dans un module possédé.** i1 sur P1 et r1 ou r2 sur P5 : au plus 1,05 du temps de la boucle comptée. f1 ou f2 sur P2, P3 et P4 : au plus 1,00 de celui de f0.
+- **K4, rapide dans un module géré.** Les mêmes bornes contre l’écriture gérée d’aujourd’hui, et au plus 1,25 du temps de TypeScript.
+- **K5, octets.** Le module de P5 par un intervalle n’est pas plus gros que par la boucle comptée ; ceux de P1 à P4 au plus 5 % plus gros que ceux d’aujourd’hui.
+- **K6, aucune régression.** Aucun module comparé ne change ; le compilateur prend au plus 1,05 de son temps ; son budget est de 4 Kio pour chaque partie. Les dernières parties construites pesaient 3 224 (0086), 3 720 et 3 512 (0087).
+
+**Le choix.** Une partie atterrit avec l’option que K2 désigne, sur K1 à K6 ; avec l’autre si celle-là seule manque l’un d’eux ; sinon pas du tout. Ce qui n’atterrit pas quitte le compilateur, et son diagnostic dit quoi écrire à la place.
