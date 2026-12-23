@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0086-text-and-its-bytes.md)
 
-_Statut : protocole enregistré le 2026-12-23, avant toute mesure. Deuxième point de l’inventaire de la phase 3 (idée I071), dans l’ordre pris par le propriétaire. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; si rien ne l’est, la décision le dit et rien n’atterrit._
+_Statut : atterrie le 2026-12-23, b1 : `text.toUtf8()` et `bytes.toText()`. Protocole enregistré le même jour, avant toute mesure. Deuxième point de l’inventaire de la phase 3 (idée I071), dans l’ordre pris par le propriétaire. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; si rien ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -69,3 +69,28 @@ Chacun d’abord écrit en TypeScript pour la vitesse (`charCodeAt` là où le t
 À `8fce1d8`, [le premier passage](../../../bench/utf8/first/RESULTS.md) : b1 tient K1, K2, K3, K5 et **manque K4**. En possédé, elle prend 0,043, 0,105 et 0,057 du temps de b0 sur T1, T2 et T5, et 0,153 à 0,974 de celui de TypeScript. En géré, elle prend 1,385, 1,274 et 1,372 de celui de b0 : plus lente que ce qu’elle remplace.
 
 **Enregistré maintenant, avant d’être mesuré : b1 de nouveau, sa copie gérée écrite autrement.** La cause a été cherchée à part, sur un texte d’un mégaoctet : `Array.from` sur les octets de l’encodeur prend 38 ms, une boucle qui remplit un tableau de la bonne longueur 6 ms, et lire le tableau 5 à 6 ms dans les deux cas. La méthode, son sens et chaque critère sont inchangés ; le module possédé est le même à l’octet près. Si K4 est encore manqué, rien n’atterrit.
+
+### Le verdict (2026-12-23)
+
+À `1dcafa4`, trois passages de 21 tours ([tableaux](../../../bench/utf8/RESULTS.md)) ; rapports de temps avec leurs intervalles à 95 % :
+
+|                        | T1, lignes            | T2, jetons            | T3, base64            | T4, pourcent          | T5, clés              |
+| ---------------------- | --------------------- | --------------------- | --------------------- | --------------------- | --------------------- |
+| Jetons changés, b0     | 50                    | 58                    | ne s’écrit pas        | ne s’écrit pas        | 63                    |
+| Jetons changés, b1     | 30                    | 50                    | 193                   | 155                   | 43                    |
+| b1 sur elle-même (A/A) | 0,998 (0,978 à 1,025) | 0,993 (0,956 à 1,059) | 1,005 (0,999 à 1,015) | 1,012 (1,002 à 1,020) | 0,998 (0,987 à 1,009) |
+| b1 sur TypeScript      | 0,444 (0,432 à 0,454) | 0,598 (0,589 à 0,609) | 0,146 (0,144 à 0,148) | 0,947 (0,943 à 0,953) | 0,394 (0,392 à 0,398) |
+| b1 sur b0              | 0,042 (0,041 à 0,044) | 0,100 (0,098 à 0,101) | –                     | –                     | 0,056 (0,055 à 0,056) |
+| b1 sur b0, géré        | 0,333 (0,325 à 0,340) | 0,363 (0,356 à 0,375) | –                     | –                     | 0,323 (0,320 à 0,342) |
+| b1 géré sur TypeScript | 3,720                 | 2,020                 | 1,044                 | 4,722                 | 2,304                 |
+
+- **K1, juste : tenu.** 100 000 suites d’octets, aller et retour, égalent le décodeur du moteur en debug, en production et en géré, les 47 235 qui ne sont pas de l’UTF-8 refusées des deux côtés ; les cinq programmes égalent ceux de TypeScript.
+- **K2, facilité : tenu.** Les cinq programmes s’écrivent, deux pour la première fois, avec moins de jetons changés que b0 partout où b0 en écrit un.
+- **K3, rapide dans un module possédé : tenu.**
+- **K4, pas plus lent dans un module géré : tenu par la copie réécrite**, un tiers du temps de b0 ; manqué au premier passage, 1,27 à 1,39.
+- **K5, mémoire : tenu.** T1 occupe 33 pages pour un texte de 15,3.
+- **K6, aucune régression : tenu.** Aucun des 483 modules comparés n’a changé, le compilateur prend 0,947 de son temps (0,773 à 1,032) et pèse 3 224 octets de plus, sous le budget de 4 Kio (F378).
+
+**Selon la règle enregistrée, b1 atterrit** : `text.toUtf8()` et `bytes.toText()`. b3 n’est pas construite, b1 ne manquant ni K3 ni K5.
+
+**Ce que cela ne montre pas.** Un module géré reste 2 à 4,7 fois plus lent que le `charCodeAt` de TypeScript sur quatre programmes sur cinq : il copie le texte dans un tableau là où TypeScript le lit sur place. Un seul processeur et un seul moteur ont été mesurés, donc aucune affirmation publique n’en est tirée (G10).

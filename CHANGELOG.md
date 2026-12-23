@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 - **JavaScript's constants** ([decision 0085](docs/en/decisions/0085-constants-and-seeded-random.md), n1): `Infinity` and `NaN`, an `f32` where one is asked for; `Math.SQRT2` and the others of `Math`; `Number.EPSILON`, `MAX_SAFE_INTEGER` and the others of `Number`; the tests `Number.isNaN(x)` and `Number.isFinite(x)`, or `x.isNaN()` and `x.isFinite()`. Each may be the value of a module `const`, `const TAU = 2.0 * Math.PI;`, which was refused (F374). A module that names none is unchanged.
 - **`random-peras`**, a package of the workspace, not published: random numbers with a seed, the same in every engine, by sfc32 ([README](packages/random-peras/README.md)).
+- **A text and its bytes** ([decision 0086](docs/en/decisions/0086-text-and-its-bytes.md), b1): `text.toUtf8()` gives an `Array<u8>`, `bytes.toText()` an `Option<String>`, `None` when the bytes are not UTF-8; the same in both modes.
 - Built by the Rust backend, an infinite or NaN float compiles.
 
 ## 0.6.0 — 2026-12-23

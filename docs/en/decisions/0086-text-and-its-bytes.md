@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0086-text-and-its-bytes.md)
 
-_Status: protocol registered on 2026-12-23, before any measure. The second point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; if nothing is, the decision says so and nothing lands._
+_Status: landed on 2026-12-23, b1: `text.toUtf8()` and `bytes.toText()`. Protocol registered the same day, before any measure. The second point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; if nothing is, the decision says so and nothing lands._
 
 ## Context
 
@@ -69,3 +69,28 @@ Each written in TypeScript for speed first (`charCodeAt` where the text is ASCII
 At `8fce1d8`, [the first run](../../../bench/utf8/first/RESULTS.md): b1 meets K1, K2, K3, K5 and **misses K4**. Owned, it takes 0.043, 0.105 and 0.057 of b0's time on T1, T2 and T5, and 0.153 to 0.974 of TypeScript's. Managed, it takes 1.385, 1.274 and 1.372 of b0's: slower than what it replaces.
 
 **Registered now, before it is measured: b1 again, its managed copy written otherwise.** The cause was looked for apart, on a text of a megabyte: `Array.from` over the encoder's bytes takes 38 ms, a loop that fills an array of the right length 6 ms, and reading the array 5 to 6 ms in both. The method, its meaning and every criterion are unchanged; the owned module is the same to the byte. If K4 is missed again, nothing lands.
+
+### The verdict (2026-12-23)
+
+At `1dcafa4`, three runs of 21 rounds ([tables](../../../bench/utf8/RESULTS.md)); ratios of times with their 95 % intervals:
+
+|                            | T1, rows               | T2, tokens             | T3, base64             | T4, percent            | T5, keys               |
+| -------------------------- | ---------------------- | ---------------------- | ---------------------- | ---------------------- | ---------------------- |
+| Tokens changed, b0         | 50                     | 58                     | cannot be written      | cannot be written      | 63                     |
+| Tokens changed, b1         | 30                     | 50                     | 193                    | 155                    | 43                     |
+| b1 over itself (A/A)       | 0.998 (0.978 to 1.025) | 0.993 (0.956 to 1.059) | 1.005 (0.999 to 1.015) | 1.012 (1.002 to 1.020) | 0.998 (0.987 to 1.009) |
+| b1 over TypeScript         | 0.444 (0.432 to 0.454) | 0.598 (0.589 to 0.609) | 0.146 (0.144 to 0.148) | 0.947 (0.943 to 0.953) | 0.394 (0.392 to 0.398) |
+| b1 over b0                 | 0.042 (0.041 to 0.044) | 0.100 (0.098 to 0.101) | –                      | –                      | 0.056 (0.055 to 0.056) |
+| b1 over b0, managed        | 0.333 (0.325 to 0.340) | 0.363 (0.356 to 0.375) | –                      | –                      | 0.323 (0.320 to 0.342) |
+| b1 managed over TypeScript | 3.720                  | 2.020                  | 1.044                  | 4.722                  | 2.304                  |
+
+- **K1, right: met.** 100,000 byte strings taken there and back equal the engine's decoder in debug, in production and managed, the 47,235 that are not UTF-8 refused by both; the five programs equal TypeScript's.
+- **K2, ease: met.** The five programs are written, two for the first time, with fewer tokens changed than b0 wherever b0 writes one.
+- **K3, fast in an owned module: met.**
+- **K4, no slower in a managed module: met by the copy written again**, a third of b0's time; missed by the first run, 1.27 to 1.39.
+- **K5, memory: met.** T1 holds 33 pages for a text of 15.3.
+- **K6, no regression: met.** None of the 483 modules compared changed, the compiler takes 0.947 of its time (0.773 to 1.032) and is 3,224 bytes larger, under the budget of 4 KiB (F378).
+
+**By the rule registered, b1 lands**: `text.toUtf8()` and `bytes.toText()`. b3 is not built, since b1 fails neither K3 nor K5.
+
+**What it does not show.** A managed module is still 2 to 4.7 times slower than TypeScript's `charCodeAt` on four programs of five: it copies the text into an array where TypeScript reads it in place. One processor and one engine were measured, so no public claim is made (G10).
