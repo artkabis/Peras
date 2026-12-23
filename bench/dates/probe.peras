@@ -1,0 +1,52 @@
+// What scripts/bench-dates.mjs asks of each version of the package to check
+// that it is right (decision 0090, K1); never timed.
+import { PlainDate, PlainDateTime, instantToIso, parseInstant } from "./days/index.peras";
+
+// A number no date gives, for `None`.
+const NOTHING: i32 = -2000000000;
+
+export fn daysOf(year: i32, month: i32, day: i32): i32 {
+  const date = PlainDate.of(year, month, day);
+  if (date.isNone()) {
+    return NOTHING;
+  }
+  return date.toEpochDays();
+}
+
+// The date as one number, and its weekday last: 202612233.
+export fn numbers(days: i32): i32 {
+  const date = PlainDate.fromEpochDays(days);
+  return ((date.year() * 100 + date.month()) * 100 + date.day()) * 10 + date.weekday();
+}
+
+export fn iso(days: i32): String {
+  return PlainDate.fromEpochDays(days).toIso();
+}
+
+export fn parsed(text: String): i32 {
+  const date = PlainDate.parse(text);
+  if (date.isNone()) {
+    return NOTHING;
+  }
+  return date.toEpochDays();
+}
+
+export fn later(days: i32, months: i32): i32 {
+  return PlainDate.fromEpochDays(days).addMonths(months).toEpochDays();
+}
+
+export fn localIso(text: String): String {
+  const at = PlainDateTime.parse(text);
+  if (at.isNone()) {
+    return "none";
+  }
+  return at.toIso();
+}
+
+export fn stamp(ms: f64): String {
+  return instantToIso(ms);
+}
+
+export fn instant(text: String): f64 {
+  return parseInstant(text).unwrapOr(NaN);
+}
