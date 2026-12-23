@@ -338,8 +338,8 @@ impl Module<'_> {
     ) -> Option<String> {
         let arg = |i: usize| rest.get(i).cloned().unwrap_or_default();
         Some(match name {
-            "push" => format!("{me}.push({})", arg(0)),
-            "pop" => format!("{me}.pop()"),
+            "push" | "unshift" => format!("{me}.{name}({})", arg(0)),
+            "pop" | "shift" => format!("{me}.{name}()"),
             "copy" if shallow(element) => format!("{me}.slice()"),
             "copy" => self.copy_of(&Ty::Array(Box::new(element.clone())), me, 0),
             // Decision 0077: the elements an array gives back are taken.

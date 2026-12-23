@@ -1151,6 +1151,44 @@
   ;; its sign; a NaN comes back as the canonical one, as WebAssembly does not
   ;; fix the bits of a NaN either.
 
+  ;; Decision 0089. The first element, taken already, goes: the others move
+  ;; one place down.
+  (func (export "arr_shift") (param $h i32)
+    (local $size i32) (local $len i32) (local $data i32)
+    (local.set $size (i32.and (i32.load offset=12 (local.get $h)) (i32.const 0xFF)))
+    (local.set $len (i32.sub (i32.load (local.get $h)) (i32.const 1)))
+    (local.set $data (i32.load offset=8 (local.get $h)))
+    (memory.copy (local.get $data) (i32.add (local.get $data) (local.get $size))
+      (i32.mul (local.get $len) (local.get $size)))
+    (i32.store (local.get $h) (local.get $len)))
+
+  ;; The last element, one there is, goes first: the others move one place up.
+  (func (export "arr_to_front") (param $h i32)
+    (local $size i32) (local $bytes i32) (local $data i32) (local $last i64)
+    (local.set $size (i32.and (i32.load offset=12 (local.get $h)) (i32.const 0xFF)))
+    (local.set $bytes (i32.mul (local.get $size) (i32.sub (i32.load (local.get $h)) (i32.const 1))))
+    (local.set $data (i32.load offset=8 (local.get $h)))
+    ;; Its own bytes and no more: a block may end there.
+    (local.set $last (call $element (i32.add (local.get $data) (local.get $bytes)) (local.get $size)))
+    (memory.copy (i32.add (local.get $data) (local.get $size)) (local.get $data) (local.get $bytes))
+    (if (i32.eq (local.get $size) (i32.const 8))
+      (then (i64.store (local.get $data) (local.get $last)))
+      (else (if (i32.eq (local.get $size) (i32.const 4))
+        (then (i64.store32 (local.get $data) (local.get $last)))
+        (else (if (i32.eq (local.get $size) (i32.const 2))
+          (then (i64.store16 (local.get $data) (local.get $last)))
+          (else (i64.store8 (local.get $data) (local.get $last)))))))))
+
+  ;; The element of `size` bytes at `at`.
+  (func $element (param $at i32) (param $size i32) (result i64)
+    (if (i32.eq (local.get $size) (i32.const 8))
+      (then (return (i64.load (local.get $at)))))
+    (if (i32.eq (local.get $size) (i32.const 4))
+      (then (return (i64.load32_u (local.get $at)))))
+    (if (i32.eq (local.get $size) (i32.const 2))
+      (then (return (i64.load16_u (local.get $at)))))
+    (i64.load8_u (local.get $at)))
+
   ;; The key of a 32-bit number: the sign bit flipped for an integer; for a
   ;; float, every bit flipped when it is negative, else the sign bit, and the
   ;; largest key for a NaN.

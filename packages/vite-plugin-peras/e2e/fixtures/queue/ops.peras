@@ -1,0 +1,307 @@
+// Decision 0089: draws of operations on a queue, on elements of each size, on
+// strings and on structures; `queue.test.ts` runs the same in JavaScript.
+struct Job {
+  id: i32;
+  name: String
+}
+
+export fn ints(ops: Array<i32>): String {
+  let q: Array<i32> = [];
+  let sum = 0;
+  for (let k = 0; k + 1 < ops.length; k += 2) {
+    const op = ops[k];
+    const v = ops[k + 1];
+    if (op < 4) {
+      q.push(v);
+    } else if (op < 7) {
+      const taken = q.shift();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 31 + x) % 1000003;
+      } else {
+        sum += 1;
+      }
+    } else if (op == 7) {
+      q.unshift(v);
+    } else if (op == 8) {
+      const taken = q.pop();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 37 + x) % 1000003;
+      }
+    } else if (op == 9 && q.length > 0) {
+      q[v % q.length] = v;
+    } else if (op == 10) {
+      let other = q.copy();
+      other.shift();
+      other.push(v);
+      sum += other.length;
+      q = other;
+    } else if (op == 11) {
+      q = q.slice(1, q.length).concat(q.slice(0, 1));
+    } else {
+      q.reverse();
+    }
+  }
+  let shown = `${sum}`;
+  for (const x of q) shown += `,${x}`;
+  return shown;
+}
+
+export fn bytes(ops: Array<i32>): String {
+  let q: Array<u8> = [];
+  let sum = 0;
+  for (let k = 0; k + 1 < ops.length; k += 2) {
+    const op = ops[k];
+    const v = ops[k + 1];
+    if (op < 4) {
+      q.push((v & 255).toU8());
+    } else if (op < 7) {
+      const taken = q.shift();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 31 + x.toI32()) % 1000003;
+      } else {
+        sum += 1;
+      }
+    } else if (op == 7) {
+      q.unshift((v & 255).toU8());
+    } else if (op == 8) {
+      const taken = q.pop();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 37 + x.toI32()) % 1000003;
+      }
+    } else if (op == 9 && q.length > 0) {
+      q[v % q.length] = (v & 255).toU8();
+    } else if (op == 10) {
+      let other = q.copy();
+      other.shift();
+      other.push((v & 255).toU8());
+      sum += other.length;
+      q = other;
+    } else if (op == 11) {
+      q = q.slice(1, q.length).concat(q.slice(0, 1));
+    } else {
+      q.reverse();
+    }
+  }
+  let shown = `${sum}`;
+  for (const x of q) shown += `,${x.toI32()}`;
+  return shown;
+}
+
+export fn shorts(ops: Array<i32>): String {
+  let q: Array<i16> = [];
+  let sum = 0;
+  for (let k = 0; k + 1 < ops.length; k += 2) {
+    const op = ops[k];
+    const v = ops[k + 1];
+    if (op < 4) {
+      q.push((v % 30000).toI16());
+    } else if (op < 7) {
+      const taken = q.shift();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 31 + x.toI32()) % 1000003;
+      } else {
+        sum += 1;
+      }
+    } else if (op == 7) {
+      q.unshift((v % 30000).toI16());
+    } else if (op == 8) {
+      const taken = q.pop();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 37 + x.toI32()) % 1000003;
+      }
+    } else if (op == 9 && q.length > 0) {
+      q[v % q.length] = (v % 30000).toI16();
+    } else if (op == 10) {
+      let other = q.copy();
+      other.shift();
+      other.push((v % 30000).toI16());
+      sum += other.length;
+      q = other;
+    } else if (op == 11) {
+      q = q.slice(1, q.length).concat(q.slice(0, 1));
+    } else {
+      q.reverse();
+    }
+  }
+  let shown = `${sum}`;
+  for (const x of q) shown += `,${x.toI32()}`;
+  return shown;
+}
+
+export fn floats(ops: Array<i32>): String {
+  let q: Array<f64> = [];
+  let sum = 0;
+  for (let k = 0; k + 1 < ops.length; k += 2) {
+    const op = ops[k];
+    const v = ops[k + 1];
+    if (op < 4) {
+      q.push(v.toF64() / 2.0);
+    } else if (op < 7) {
+      const taken = q.shift();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 31 + (x * 2.0).toI32()) % 1000003;
+      } else {
+        sum += 1;
+      }
+    } else if (op == 7) {
+      q.unshift(v.toF64() / 2.0);
+    } else if (op == 8) {
+      const taken = q.pop();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 37 + (x * 2.0).toI32()) % 1000003;
+      }
+    } else if (op == 9 && q.length > 0) {
+      q[v % q.length] = v.toF64() / 2.0;
+    } else if (op == 10) {
+      let other = q.copy();
+      other.shift();
+      other.push(v.toF64() / 2.0);
+      sum += other.length;
+      q = other;
+    } else if (op == 11) {
+      q = q.slice(1, q.length).concat(q.slice(0, 1));
+    } else {
+      q.reverse();
+    }
+  }
+  let shown = `${sum}`;
+  for (const x of q) shown += `,${(x * 2.0).toI32()}`;
+  return shown;
+}
+
+export fn longs(ops: Array<i32>): String {
+  let q: Array<i64> = [];
+  let sum = 0;
+  for (let k = 0; k + 1 < ops.length; k += 2) {
+    const op = ops[k];
+    const v = ops[k + 1];
+    if (op < 4) {
+      q.push(v.toI64() * 4294967296 + 7);
+    } else if (op < 7) {
+      const taken = q.shift();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 31 + (x / 4294967296).toI32()) % 1000003;
+      } else {
+        sum += 1;
+      }
+    } else if (op == 7) {
+      q.unshift(v.toI64() * 4294967296 + 7);
+    } else if (op == 8) {
+      const taken = q.pop();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 37 + (x / 4294967296).toI32()) % 1000003;
+      }
+    } else if (op == 9 && q.length > 0) {
+      q[v % q.length] = v.toI64() * 4294967296 + 7;
+    } else if (op == 10) {
+      let other = q.copy();
+      other.shift();
+      other.push(v.toI64() * 4294967296 + 7);
+      sum += other.length;
+      q = other;
+    } else if (op == 11) {
+      q = q.slice(1, q.length).concat(q.slice(0, 1));
+    } else {
+      q.reverse();
+    }
+  }
+  let shown = `${sum}`;
+  for (const x of q) shown += `,${(x / 4294967296).toI32()}`;
+  return shown;
+}
+
+export fn words(ops: Array<i32>): String {
+  let q: Array<String> = [];
+  let sum = 0;
+  for (let k = 0; k + 1 < ops.length; k += 2) {
+    const op = ops[k];
+    const v = ops[k + 1];
+    if (op < 4) {
+      q.push(`w${v}-`);
+    } else if (op < 7) {
+      const taken = q.shift();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 31 + x.length) % 1000003;
+      } else {
+        sum += 1;
+      }
+    } else if (op == 7) {
+      q.unshift(`w${v}-`);
+    } else if (op == 8) {
+      const taken = q.pop();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 37 + x.length) % 1000003;
+      }
+    } else if (op == 9 && q.length > 0) {
+      q[v % q.length] = `w${v}-`;
+    } else if (op == 10) {
+      let other = q.copy();
+      other.shift();
+      other.push(`w${v}-`);
+      sum += other.length;
+      q = other;
+    } else if (op == 11) {
+      q = q.slice(1, q.length).concat(q.slice(0, 1));
+    } else {
+      q.reverse();
+    }
+  }
+  let shown = `${sum}`;
+  for (const x of q) shown += `,${x.length}`;
+  return shown;
+}
+
+export fn jobs(ops: Array<i32>): String {
+  let q: Array<Job> = [];
+  let sum = 0;
+  for (let k = 0; k + 1 < ops.length; k += 2) {
+    const op = ops[k];
+    const v = ops[k + 1];
+    if (op < 4) {
+      q.push(Job(v, `j${v}`));
+    } else if (op < 7) {
+      const taken = q.shift();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 31 + x.id + x.name.length) % 1000003;
+      } else {
+        sum += 1;
+      }
+    } else if (op == 7) {
+      q.unshift(Job(v, `j${v}`));
+    } else if (op == 8) {
+      const taken = q.pop();
+      if (taken.isSome()) {
+        const x = taken;
+        sum = (sum * 37 + x.id + x.name.length) % 1000003;
+      }
+    } else if (op == 9 && q.length > 0) {
+      q[v % q.length] = Job(v, `j${v}`);
+    } else if (op == 10) {
+      let other = q.copy();
+      other.shift();
+      other.push(Job(v, `j${v}`));
+      sum += other.length;
+      q = other;
+    } else if (op == 11) {
+      q = q.slice(1, q.length).concat(q.slice(0, 1));
+    } else {
+      q.reverse();
+    }
+  }
+  let shown = `${sum}`;
+  for (const x of q) shown += `,${x.id + x.name.length}`;
+  return shown;
+}

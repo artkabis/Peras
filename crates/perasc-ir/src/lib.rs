@@ -943,6 +943,11 @@ pub enum RuntimeFn {
     ArrConcat,
     /// `(column)`: reverses its elements in place.
     ArrReverse,
+    /// `(array)`: its first element goes, already taken, the others one place
+    /// down (decision 0089).
+    ArrShift,
+    /// `(array)`: its last element, one there is, goes first.
+    ArrToFront,
     /// `(column, kind)`: sorts its numbers in increasing order, in place;
     /// `kind` is 0 for `i32`, 1 `i64`, 2 `f32`, 3 `f64`.
     ArrSort,
@@ -1163,7 +1168,7 @@ pub enum RuntimeFn {
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 88] = [
+    pub const ALL: [Self; 90] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1180,6 +1185,8 @@ impl RuntimeFn {
         Self::ArrSlice,
         Self::ArrConcat,
         Self::ArrReverse,
+        Self::ArrShift,
+        Self::ArrToFront,
         Self::ArrSort,
         Self::ArrIndexOfStr,
         Self::FmtInt,
@@ -1274,6 +1281,8 @@ impl RuntimeFn {
             Self::ArrSlice => "arr_slice",
             Self::ArrConcat => "arr_concat",
             Self::ArrReverse => "arr_reverse",
+            Self::ArrShift => "arr_shift",
+            Self::ArrToFront => "arr_to_front",
             Self::ArrSort => "arr_sort",
             Self::ArrIndexOfStr => "arr_index_of_str",
             Self::ArrSortIndex => "arr_sort_index",
@@ -1412,6 +1421,8 @@ impl RuntimeFn {
             | Self::Lower
             | Self::EncodeUri
             | Self::ArrReverse
+            | Self::ArrShift
+            | Self::ArrToFront
             | Self::FmtInt
             | Self::FmtBool
             | Self::ParseInt
@@ -1495,6 +1506,8 @@ impl RuntimeFn {
             | Self::JsonFloat
             | Self::JsonInt => Ty::F64,
             Self::ArrReverse
+            | Self::ArrShift
+            | Self::ArrToFront
             | Self::ArrSort
             | Self::ArrPermute
             | Self::ArrKeep

@@ -934,6 +934,8 @@ impl<'c, 'a> Owner<'c, 'a> {
                     method,
                     "push"
                         | "pop"
+                        | "shift"
+                        | "unshift"
                         | "reverse"
                         | "sort"
                         | "sortBy"
@@ -950,7 +952,10 @@ impl<'c, 'a> Owner<'c, 'a> {
                 }
                 // `set` and `add` take a map's or a set's key; `get`, `has` and
                 // `delete` only lend theirs.
-                let consume = matches!(method, "push" | "map" | "reduce" | "set" | "add");
+                let consume = matches!(
+                    method,
+                    "push" | "unshift" | "map" | "reduce" | "set" | "add"
+                );
                 // The array cannot change while a function goes through it.
                 let lambdas = args
                     .iter()

@@ -125,11 +125,11 @@ pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
             None
         }
         Ty::Array(element) => match name {
-            "push" => Some(Method {
+            "push" | "unshift" => Some(Method {
                 params: vec![(**element).clone()],
                 ret: Ty::Void,
             }),
-            "pop" => simple(Ty::Option(element.clone())),
+            "pop" | "shift" => simple(Ty::Option(element.clone())),
             "copy" => simple(me.clone()),
             // The text these bytes write, `None` when they are not UTF-8.
             "toText" if **element == Ty::Int(IntTy::U8) => simple(Ty::Option(Box::new(Ty::String))),
@@ -290,7 +290,7 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
         }
         Ty::Array(element) => {
             names.extend([
-                "length", "push", "pop", "copy", "slice", "concat", "reverse",
+                "length", "push", "pop", "shift", "unshift", "copy", "slice", "concat", "reverse",
             ]);
             if **element == Ty::Int(IntTy::U8) {
                 names.push("toText");

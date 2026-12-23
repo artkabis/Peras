@@ -307,7 +307,7 @@ impl Module<'_> {
         all: &[ExprId],
         values: Vec<String>,
     ) -> Vec<String> {
-        if name != "push" || !matches!(receiver, Ty::Array(_)) {
+        if !matches!(name, "push" | "unshift") || !matches!(receiver, Ty::Array(_)) {
             return values;
         }
         values

@@ -16,6 +16,23 @@ use crate::scope::{self, Kind};
 use crate::ty::{Bound, IntTy, Ty};
 use crate::{Checker, builtins};
 
+/// Whether a method changes the array it is called on.
+fn changes_array(name: &str) -> bool {
+    matches!(
+        name,
+        "push"
+            | "pop"
+            | "shift"
+            | "unshift"
+            | "reverse"
+            | "sort"
+            | "sortBy"
+            | "sortByDescending"
+            | "setVec4"
+            | "setVec2"
+    )
+}
+
 impl Checker<'_> {
     /// Checks an expression against an expected type, reporting a mismatch.
     pub(crate) fn expect(&mut self, id: ExprId, expected: &Ty) {
@@ -747,19 +764,7 @@ impl Checker<'_> {
                 // `push` and `pop` change the array, `set` and `delete` the map: it must
                 // be one that can change.
                 let changes = match receiver {
-                    Ty::Array(_) => {
-                        matches!(
-                            self.name(name.symbol),
-                            "push"
-                                | "pop"
-                                | "reverse"
-                                | "sort"
-                                | "sortBy"
-                                | "sortByDescending"
-                                | "setVec4"
-                                | "setVec2"
-                        )
-                    }
+                    Ty::Array(_) => changes_array(self.name(name.symbol)),
                     Ty::Map(..) | Ty::Set(_) => {
                         matches!(self.name(name.symbol), "set" | "add" | "delete" | "clear")
                     }

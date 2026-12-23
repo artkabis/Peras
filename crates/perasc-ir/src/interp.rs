@@ -1191,10 +1191,7 @@ impl Machine<'_> {
             F::StartsWith => Value::Bool(s.starts_with(&text(self, 1)?)),
             F::EndsWith => Value::Bool(s.ends_with(&text(self, 1)?)),
             F::Slice => self.string(&crate::text::slice(&s, int(1)?, int(2)?)),
-            F::Trim => {
-                let part = crate::text::trim(&s);
-                self.string(&part)
-            }
+            F::Trim => self.string(&crate::text::trim(&s)),
             F::Upper => self.string(&s.to_ascii_uppercase()),
             F::EncodeUri => self.string(&crate::text::encode_uri(&s)),
             F::Lower => self.string(&s.to_ascii_lowercase()),
@@ -1225,6 +1222,8 @@ impl Machine<'_> {
             F::ArrSlice
             | F::ArrConcat
             | F::ArrReverse
+            | F::ArrShift
+            | F::ArrToFront
             | F::ArrSort
             | F::ArrSortIndex
             | F::ArrPermute
@@ -1377,8 +1376,13 @@ impl Machine<'_> {
                 elements.extend(self.elements(other)?.clone());
                 column(self, elements)?
             }
-            F::ArrReverse => {
-                self.elements(first)?.reverse();
+            F::ArrReverse | F::ArrShift | F::ArrToFront => {
+                let elements = self.elements(first)?;
+                match f {
+                    F::ArrShift => drop(elements.remove(0)),
+                    F::ArrToFront => elements.rotate_right(1),
+                    _ => elements.reverse(),
+                }
                 Value::Void
             }
             F::ArrSortIndex | F::ArrPermute => self.sorting(f, operands)?,
