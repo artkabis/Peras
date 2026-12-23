@@ -42,14 +42,26 @@ fn float_literal(value: f64) -> String {
 }
 
 /// Whether a JavaScript expression reads nothing that statements could
-/// change: a literal or a temporary.
+/// change: a literal or a temporary, whole. A helper's call, `$text(xs)`, or
+/// a method of a literal, `"b".startsWith(s)`, starts as one does and reads
+/// what follows (finding F379).
 fn settled(js: &str) -> bool {
-    js.starts_with("$t")
-        || js.starts_with('"')
-        || js == "undefined"
-        || js == "true"
-        || js == "false"
-        || js.chars().next().is_some_and(|c| c.is_ascii_digit())
+    let bytes = js.as_bytes();
+    match bytes {
+        [b'$', b't', digits @ ..] => !digits.is_empty() && digits.iter().all(u8::is_ascii_digit),
+        [b'"', text @ .., b'"'] => {
+            let mut escaped = false;
+            text.iter().all(|&c| {
+                let closes = c == b'"' && !escaped;
+                escaped = c == b'\\' && !escaped;
+                !closes
+            })
+        }
+        [b'0'..=b'9', rest @ ..] => rest
+            .iter()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_')),
+        _ => matches!(js, "undefined" | "true" | "false"),
+    }
 }
 
 /// Whether a JavaScript expression can be read twice for the same value and

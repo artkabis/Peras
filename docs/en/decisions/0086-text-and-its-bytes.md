@@ -94,3 +94,7 @@ At `1dcafa4`, three runs of 21 rounds ([tables](../../../bench/utf8/RESULTS.md))
 **By the rule registered, b1 lands**: `text.toUtf8()` and `bytes.toText()`. b3 is not built, since b1 fails neither K3 nor K5.
 
 **What it does not show.** A managed module is still 2 to 4.7 times slower than TypeScript's `charCodeAt` on four programs of five: it copies the text into an array where TypeScript reads it in place. One processor and one engine were measured, so no public claim is made (G10).
+
+### Correction: the managed figures were a debug build's (2026-12-23)
+
+The managed modules of both runs above were built with no option, in debug, every integer operation checked (M084). The owned figures stand. **Registered before the measure**: the same script, its managed modules built for production, and a defect of the code generator that computed `toText()` twice repaired (F379); K4 is judged again by the same criterion, and if it is missed, b1 leaves managed modules. The new run replaces the table's managed rows.

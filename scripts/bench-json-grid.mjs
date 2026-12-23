@@ -111,19 +111,7 @@ const programs = ["p1", "p2", "p3", "w2", "a4"];
 function build(source, dir, env, compiler = perasc) {
   mkdirSync(dir, { recursive: true });
   const managed = source.endsWith(".apeiron");
-  run(
-    compiler,
-    [
-      "build",
-      source,
-      ...(managed ? [] : ["--allocator", "tlsf"]),
-      "--out",
-      dir,
-      "--color",
-      "never",
-    ],
-    env,
-  );
+  run(compiler, ["build", source, "--allocator", "tlsf", "--out", dir, "--color", "never"], env);
   const name = source.slice(source.lastIndexOf("/") + 1).replace(/\.(peras|apeiron)$/, "");
   const glue = readFileSync(join(dir, `${name}.js`), "utf8");
   if (managed) {

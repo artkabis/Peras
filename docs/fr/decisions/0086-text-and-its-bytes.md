@@ -94,3 +94,7 @@ Chacun d’abord écrit en TypeScript pour la vitesse (`charCodeAt` là où le t
 **Selon la règle enregistrée, b1 atterrit** : `text.toUtf8()` et `bytes.toText()`. b3 n’est pas construite, b1 ne manquant ni K3 ni K5.
 
 **Ce que cela ne montre pas.** Un module géré reste 2 à 4,7 fois plus lent que le `charCodeAt` de TypeScript sur quatre programmes sur cinq : il copie le texte dans un tableau là où TypeScript le lit sur place. Un seul processeur et un seul moteur ont été mesurés, donc aucune affirmation publique n’en est tirée (G10).
+
+### Correction : les chiffres gérés étaient ceux du débogage (2026-12-23)
+
+Les modules gérés des deux passages ci-dessus étaient construits sans option, en débogage, chaque opération entière vérifiée (M084). Les chiffres possédés tiennent. **Enregistré avant la mesure** : le même script, ses modules gérés construits pour la production, et un défaut du générateur de code qui calculait `toText()` deux fois réparé (F379) ; K4 est jugé de nouveau par le même critère, et s’il est manqué, b1 quitte les modules gérés. Le nouveau passage remplace les lignes gérées du tableau.

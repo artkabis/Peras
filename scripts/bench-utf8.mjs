@@ -127,7 +127,8 @@ function build(tag, port, flags, ext) {
 const MODES = /** @type {[string, string[], string][]} */ ([
   ["debug", [], ".peras"],
   ["tlsf", ["--allocator", "tlsf"], ".peras"],
-  ["managed", [], ".apeiron"],
+  ["managed, debug", [], ".apeiron"],
+  ["managed", ["--allocator", "tlsf"], ".apeiron"],
 ]);
 
 // 1. Right.
@@ -249,12 +250,9 @@ for (const [name, port, managed] of /** @type {[string, string, boolean][]} */ (
   ["b0 managed", "b0", true],
 ])) {
   const tag = `time-${name.replace("′", "b").replace(" ", "-")}`;
-  const file = build(
-    tag,
-    port,
-    managed ? [] : ["--allocator", "tlsf"],
-    managed ? ".apeiron" : ".peras",
-  );
+  const file = build(tag, port, ["--allocator", "tlsf"], managed ? ".apeiron" : ".peras");
+  if (managed && readFileSync(file, "utf8").includes("$ov("))
+    throw new Error(`${name}: a debug build is timed (M084)`);
   timed[name] = /** @type {Module} */ (await load(file));
   if (!managed) bytes[name] = statSync(file.replace(".js", ".wasm")).size;
 }

@@ -992,3 +992,27 @@ fn durations_and_instants_compute_in_milliseconds() {
         "[2000,2000,120,1.5]",
     );
 }
+
+/// A helper's call or a method of a literal is no temporary nor literal,
+/// whatever it starts with: it is read before the statements that follow it
+/// change what it reads, and once (finding F379).
+#[test]
+fn a_call_is_read_before_what_follows_changes_it() {
+    let source = "struct Box { n: i32 }\n\
+         fn text(a: Option<String>, b: i32): String { return `${a.unwrapOr(\"?\")} ${b}`; }\n\
+         fn json(a: String, b: i32): String { return `${a} ${b}`; }\n\
+         fn at(a: bool, b: i32): String { return `${a} ${b}`; }\n\
+         export fn main(): Array<String> {\n  \
+           let xs: Array<u8> = [65, 66];\n  \
+           let ys = [1, 2];\n  \
+           let zs = [\"a\", \"b\"];\n  \
+           return [\n    \
+             text(xs.toText(), xs.pop().unwrapOr(0).toI32()),\n    \
+             json(ys.toJson(), ys.pop().unwrapOr(0)),\n    \
+             at(\"b\".startsWith(zs[zs.length - 1]), zs.pop().unwrapOr(\"\").length),\n    \
+             xs.toText().unwrapOr(\"\")\n  \
+           ];\n\
+         }\n";
+    gives(source, r#"["AB 66","[1,2] 2","true 1","A"]"#);
+    assert_eq!(js(source).matches("$text(xs)").count(), 2, "{}", js(source));
+}
