@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0089-a-queue.md)
 
-_Status: protocol registered on 2026-12-23, before any prototype or measure. The fourth point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; if nothing is, the decision says so and nothing lands._
+_Status: measured on 2026-12-23, waiting for the owner: `shift` and `unshift` whose elements seldom move (d2) miss one bound of K3 on two programs. Protocol registered the same day, before any prototype or measure. The fourth point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; if nothing is, the decision says so and nothing lands._
 
 ## Context
 
@@ -57,3 +57,26 @@ As decision 0088's, corrected by what it taught: ratios of times in one process,
 - In a managed one, the queue is an object of the module, `$Queue`, with `push`, `shift` and `length`, so that the rest of the code is written as it was; a local read by `[i]` keeps the engine's array.
 - **D3 takes 10,000 turns, not a million**: at some 15 µs each, one round of TypeScript would last 15 seconds (M055).
 - **d3's floor is measured before d3 is built** (M041): a ring as a type of its own, written in Peras with its methods, `bench/queue/floor.peras`, on D2 and D5, the two programs where a look puts d2 past K3. If the floor misses K3 there too, d3 is not built.
+
+## The measure: what the rule says (2026-12-23)
+
+At `8ada78d`, 8 runs of 21 rounds, every version loaded again at each ([tables](../../../bench/queue/RESULTS.md)); a program against itself reads 0.983 to 1.011:
+
+|                              | D1, search             | D2, window                 | D3, long               | D4, strings            | D5, history                |
+| ---------------------------- | ---------------------- | -------------------------- | ---------------------- | ---------------------- | -------------------------- |
+| **owned**, d2 / d0           | 1.063 (1.055 to 1.074) | **2.027 (2.003 to 2.037)** | 0.957 (0.945 to 0.967) | 1.261 (1.256 to 1.268) | **2.893 (2.873 to 2.913)** |
+| d1 / d0                      | 2.129                  | 6.531                      | 187.7                  | 6.786                  | 7.552                      |
+| d3's floor / d0              | –                      | 1.327 (1.308 to 1.339)     | –                      | –                      | **1.544 (1.517 to 1.566)** |
+| d2 / TypeScript              | 0.246                  | 0.089                      | 0.003                  | 0.935 (0.929 to 0.940) | 0.189                      |
+| d1 / TypeScript              | 0.487                  | 0.287                      | 0.498                  | 5.019                  | 0.494                      |
+| **managed**, d2 / TypeScript | 0.388                  | 0.372                      | 0.012                  | 0.465                  | 1.001 (0.985 to 1.016)     |
+| d1 / TypeScript              | 1.023                  | 1.018                      | 0.998                  | 0.965                  | 1.004                      |
+
+- **K1, right: met by d1 and d2**, by the programs in the four modes, 2,500 drawn programs on seven kinds of elements, a line of 90,000 from both ends (`queue.test.ts`), and 2,000 seeds of the differential test; with the count of empty places let past its bits on purpose, the long line's test fails.
+- **K2, ease: met.** 97 tokens changed over the five programs, 332 by d0.
+- **K3, fast in an owned module: missed by d2 on two programs of five**, D2 and D5, at 2.0 and 2.9 times a ring written in the loop, some 2.4 and 2.9 ns more for each turn; at most 1.00 of TypeScript's time is met on all five. d1 misses it on every program. The floor of d3 misses it too, on D5: **d3 is not built**.
+- **K4, fast in a managed module: met by d2**, D3 at 0.012 of TypeScript's time, and by d1.
+- **K5, memory: met by d2.** The module that serves 100,000 waiting holds 17 pages after a thousand turns and after a million, 2.8 times the 6.1 of its elements.
+- **K6, no regression: met by d2 as registered.** 404 of the 503 modules compared are larger, by 31 bytes each, at most 64 registered: what `buf_release` and `buf_reserve` need to find the block of an array whose first places are empty. This is wider than the project's rule, by which a program that does not choose a feature stays identical. The dashboard of `ab-data.mjs` is not slower, 1.011 (0.997 to 1.045) before over after; the compiler takes 1.005 of its time and is 6,136 bytes larger.
+
+**By the rule registered, nothing lands**: d2 misses K3, d1 too, and d3 by its floor. The prototype stays on its branch, and the owner is asked whether d2 lands, its miss and its 31 bytes as open findings.
