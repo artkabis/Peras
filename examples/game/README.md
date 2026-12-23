@@ -11,7 +11,7 @@ Build: `cargo build --release -p perasc`, then `pnpm --filter peras-example-game
 ## Credits
 
 - Characters and their animations: [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) by Kay Lousberg, CC0.
-- Trucks: [Kenney](https://kenney.nl), CC0.
+- The cars are made by the code, of no real make.
 - `public/data/*.js` hold those models as the game reads them, their vertices and animations in base64, one file each to stay under the repository's limit of 1 MiB a file.
 - The city: [NYC Open Data](https://opendata.cityofnewyork.us), "Building Footprints" (outlines, heights of the roofs, years) and "Centerline" (the streets), turned into `public/data/midtown.js` by `node scripts/game-manhattan.mjs`. The setbacks of the towers, the shape of five famous ones, the facades, the shops and the signs are drawn by the code: they are not surveyed. The rooms inside the buildings are invented. The blocks north, south and beyond the rivers are invented, and the rivers are narrower than they are.
 - The costumed characters, the adverts and the bills (a parody, worth nothing) are made here, of no real brand.

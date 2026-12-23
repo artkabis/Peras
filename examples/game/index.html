@@ -867,6 +867,23 @@
           max-height: 55%;
         }
       }
+      /* A phone held upright: the panel goes up beside the pause button, out of the way of the thumbs. */
+      @media (orientation: portrait) and (max-width: 700px) {
+        body.is-touch #hud {
+          bottom: auto;
+          top: 0;
+          padding-top: calc(14px + env(safe-area-inset-top, 0px));
+          align-items: flex-start;
+        }
+        body.is-touch #toast {
+          top: calc(206px + env(safe-area-inset-top, 0px));
+        }
+        body.is-touch #gauge {
+          margin-left: 58px;
+          max-width: 250px;
+          font-size: 13px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1075,7 +1092,6 @@
       </div>
     </div>
 
-    <script src="./data/cars.js"></script>
     <script src="./data/rogue.js"></script>
     <script src="./data/people.js"></script>
     <script src="./data/people-knight.js"></script>
@@ -3368,6 +3384,11 @@
           }
           const HEAD = `#version 300 es
 precision highp float;
+// A phone's GPU gives no number for the power of a negative one, and the glow then spreads it into black squares.
+float sq(float x){return x*x;}
+float power(float x,float y){return pow(max(x,0.),y);}
+vec3 power(vec3 x,vec3 y){return pow(max(x,vec3(0.)),y);}
+#define pow power
 uniform vec3 uCam; uniform float uTime; uniform vec3 uFlash; uniform sampler2D uPaint; uniform float uWet, uSnow;
 float paintAt(vec2 p){return texture(uPaint,(p-vec2(-160.,-160.))/vec2(${PWc}.,${PDc}.)).r;}
 vec3 painted(vec3 col,vec3 light,float pc){vec3 pink=vec3(1.,.16,.5);return mix(col,pink*(light*.9+.02)+pink*.015,pc*.88);}
@@ -3376,7 +3397,7 @@ float h21(vec2 p){vec3 q=fract(mod(p.xyx,4096.)*.1031);q+=dot(q,q.yzx+33.33);ret
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}
 const vec3 MOON=normalize(vec3(-.35,.42,-.83));
-vec3 skyCol(vec3 d){float y=max(d.y,0.);vec3 top=vec3(.003,.007,.028),hor=vec3(.035,.05,.105),glow=vec3(.34,.17,.13);
+vec3 skyCol(vec3 d){float y=max(d.y,0.);vec3 top=vec3(.003,.007,.028),hor=vec3(.055,.05,.082),glow=vec3(.4,.2,.105);
  vec3 c=mix(hor,top,pow(y,.42));c+=glow*exp(-y*11.)*.75;return c;}
 vec3 fogged(vec3 col,vec3 wp){vec3 d=wp-uCam;float dist=length(d);
  float hi=smoothstep(20.,220.,uCam.y);float f=1.-exp(-(dist*.0011+max(0.,dist-300.)*.0007)*(1.-.62*hi));f*=.6+.4*exp(-max(wp.y,0.)*.006);
@@ -3393,13 +3414,45 @@ out vec2 vUV;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);vUV=p;gl_
               FSQ,
               HEAD +
                 `in vec2 vUV;out vec4 o;uniform vec3 uR,uU,uF;uniform vec2 uTan;
+// A world close enough to fill the end of an avenue: a globe lit from the side, its night the colour of the sky, its air a
+// thin glow on the lit edge, and the city's dust rising over its foot. a and b are its ground's two tones; air none for a moon.
+const vec3 SUN=normalize(vec3(-.8,.2,-.5));
+vec3 globe(vec3 c,vec3 d,vec3 at,float rad,vec3 a,vec3 b,vec3 air,float seed){
+ if(dot(d,at)<cos(rad*1.5))return c;
+ vec3 X=normalize(cross(at,vec3(0.,1.,0.))),Y=cross(X,at);vec2 u=vec2(dot(d,X),dot(d,Y))/sin(rad);float r=length(u);
+ float dust=smoothstep(-.02,.34,d.y),px=.006;
+ vec3 rim=(X*u.x+Y*u.y)/max(r,1e-4);float day=smoothstep(-.25,.75,dot(rim,SUN));
+ c+=air*day*exp(-max(r-1.,0.)*16.)*.2*dust;if(r>1.)return c;
+ float z=sqrt(max(0.,1.-r*r));vec3 N=X*u.x+Y*u.y-at*z;
+ float t=.42+seed;vec3 g=vec3(u.x*cos(t)-u.y*sin(t),u.x*sin(t)+u.y*cos(t),z);
+ float lit=dot(N,SUN);vec3 col;
+ if(air.x>0.){
+  // long bands of dunes, bent by wide slow swirls, and paler plains
+  vec2 q=vec2(asin(clamp(g.x/sqrt(max(.0004,1.-g.y*g.y)),-1.,1.))*1.6*sqrt(max(.05,1.-g.y*g.y)),g.y*3.2)+seed;vec2 w=vec2(fbm(q*1.3),fbm(q*1.3+9.));
+  float f=fbm(vec2(q.x*1.1,q.y*3.6)+w*2.2),e=fbm(q*7.+w*3.);
+  col=mix(a,b,smoothstep(.25,.75,f*.75+e*.25));col=mix(col,b*1.12,smoothstep(.62,.8,w.x)*.5);
+  col*=.86+.28*e;
+ }else{
+  float f=fbm(g.xy*3.+seed)*.6+fbm(g.xy*9.+seed)*.4;col=mix(a,b,smoothstep(.3,.62,f));
+  // craters: a dark bowl, a bright lip on the side of the light
+  for(int i=0;i<2;i++){float s=i==0?4.:9.;vec2 p=g.xy*s+seed,ci=floor(p),cf=fract(p)-.5-.25*(vec2(h21(ci),h21(ci+5.))-.5);float R=.14+.2*h21(ci+9.),k=length(cf)/R;
+   if(h21(ci+3.)>.45)col*=1.-.32*(1.-smoothstep(.5,1.,k))+.3*exp(-sq((k-1.)*5.))*sign(-cf.x);}
+ }
+ float sun=smoothstep(-.06,.5,lit)*(.35+.65*max(lit,0.));
+ vec3 s=col*sun*.62+air*pow(r,5.)*day*.3+air*exp(-sq(lit*5.))*.045;
+ // the dust in between, and a night that is no blacker than the air in front of it
+ return mix(c,c*.72+s*(.3+.7*dust),1.-smoothstep(1.-px*2.,1.,r));}
 void main(){vec3 d=normalize(uF+(vUV.x*2.-1.)*uTan.x*uR+(vUV.y*2.-1.)*uTan.y*uU);
  vec3 c=skyCol(d);float y=d.y;
  if(y>0.){vec3 q=d*420.;vec3 id=floor(q);float st=h21(id.xz+id.y*7.3);
-  float star=step(.9965,st)*smoothstep(.5,.0,length(fract(q)-.5))*(.6+.4*sin(uTime*2.+st*90.));c+=vec3(.9,.92,1.)*star*.9*smoothstep(0.,.25,y);
-  vec2 cu=d.xz/(y+.12)*.55+vec2(uTime*.004,0.);float n=fbm(cu*1.6);float cl=smoothstep(.48,.86,n)*(1.-smoothstep(.3,.95,y));
+  float star=step(.9965,st)*smoothstep(.5,.0,length(fract(q)-.5))*(.6+.4*sin(uTime*2.+st*90.));c+=vec3(.9,.92,1.)*star*.9*smoothstep(0.,.25,y);}
+ if(y>-.12){
+  c=globe(c,d,normalize(vec3(-.03,.44,1.)),.34,vec3(.5,.24,.1),vec3(1.,.72,.42),vec3(1.,.5,.22),0.);
+  c=globe(c,d,normalize(vec3(.2,.4,-1.)),.24,vec3(.3,.1,.07),vec3(.85,.42,.26),vec3(1.,.36,.2),11.);
+  c=globe(c,d,MOON,.062,vec3(.3,.3,.33),vec3(.95,.92,.86),vec3(0.),23.);}
+ if(y>0.){vec2 cu=d.xz/(y+.12)*.55+vec2(uTime*.004,0.);float n=fbm(cu*1.6);float cl=smoothstep(.48,.86,n)*(1.-smoothstep(.3,.95,y));
   c=mix(c,vec3(.16,.08,.07)*(.5+n),cl*.7);}
- float m=dot(d,MOON);c+=vec3(1.,.96,.86)*smoothstep(.99955,.9997,m)*2.2+vec3(.35,.4,.55)*pow(max(m,0.),180.)*.6;
+ float m=dot(d,MOON);c+=vec3(.35,.4,.55)*pow(max(m,0.),180.)*.35;
  o=vec4(c,1.);}`,
             );
 
@@ -3614,22 +3667,6 @@ void main(){
  o=vec4(fogged(col,vP),1.-wetO*.45);}`,
             );
 
-            P.model = prog(
-              `#version 300 es
-layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aU;layout(location=3) in vec4 aI;
-uniform mat4 uVP;out vec3 vP;out vec3 vN;out vec2 vU;
-void main(){float d=aI.z>1.5?1.:-1.;vec3 p=aP*vec3(1.22,1.05,1.5),n=aN;
- if(mod(aI.z,2.)>.5){p=vec3(p.z*d,p.y,-p.x*d);n=vec3(n.z*d,n.y,-n.x*d);}else{p=vec3(p.x*d,p.y,p.z*d);n=vec3(n.x*d,n.y,n.z*d);}
- vec3 w=vec3(aI.x,0.,aI.y)+p;vP=w;vN=n;vU=aU;gl_Position=uVP*vec4(w,1.);}`,
-              HEAD +
-                `
-in vec3 vP;in vec3 vN;in vec2 vU;out vec4 o;uniform sampler2D uTex;
-void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP),R=reflect(-Vd,n);vec3 alb=pow(texture(uTex,vU).rgb,vec3(2.2));
- vec3 light=mix(vec3(.03,.03,.05),vec3(.07,.08,.13),n.y*.5+.5)+vec3(.14,.16,.28)*max(dot(n,MOON),0.)+vec3(.42,.24,.1)*(1.-max(n.y,0.))*.8+uFlash*.12;
- float fr=pow(1.-max(dot(n,Vd),0.),3.);
- vec3 col=alb*light*1.5+skyCol(R)*(.03+.35*fr)*(.4+.6*max(n.y,0.));
- o=vec4(fogged(col,vP),1.);}`,
-            );
             P.skin = prog(
               `#version 300 es
 layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aU;layout(location=3) in vec4 aW;layout(location=4) in uvec4 aJ;layout(location=5) in float aK;
@@ -3664,7 +3701,7 @@ void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);vec3 alb=uC,ee=uE;
 layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aI;
 uniform mat4 uVP;out vec3 vP;out vec3 vN;out vec3 vL;flat out float vC;
 void main(){vec3 p=aP*vec3(1.85,1.3,4.4),n=aN;if(mod(aI.z,2.)>.5){p=p.zyx;n=n.zyx;}
- vec3 w=vec3(aI.x,.68,aI.y)+p;vP=w;vN=n;vL=aP;vC=aI.w;gl_Position=uVP*vec4(w,1.);}`,
+ vec3 w=vec3(aI.x,.68,aI.y)+p;vP=w;vN=n;vL=aP;vC=mod(aI.w,10.);gl_Position=uVP*vec4(w,1.);}`,
               HEAD +
                 `
 in vec3 vP;in vec3 vN;in vec3 vL;flat in float vC;out vec4 o;
@@ -3679,35 +3716,116 @@ void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);
             P.cab = prog(
               `#version 300 es
 layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec3 aU;layout(location=3) in vec4 aI;
-uniform mat4 uVP;uniform float uCab;out vec3 vP;out vec3 vN;out vec3 vU;out vec3 vL;flat out float vC;
-void main(){float d=aI.z>1.5?1.:-1.;vec3 p=aP,n=aN;if(uCab<.5&&aU.z>4.5)p=vec3(0.);
- if(mod(aI.z,2.)>.5){p=vec3(p.z*d,p.y,-p.x*d);n=vec3(n.z*d,n.y,-n.x*d);}else{p=vec3(p.x*d,p.y,p.z*d);n=vec3(n.x*d,n.y,n.z*d);}
- vec3 w=vec3(aI.x,0.,aI.y)+p;vP=w;vN=n;vU=aU;vL=aP;vC=aI.w;gl_Position=uVP*vec4(w,1.);}`,
+uniform mat4 uVP;uniform float uCab,uWheel;uniform vec3 uCam;out vec3 vP;out vec3 vN;out vec3 vU;out vec3 vL;out vec3 vNL;flat out vec3 vE;flat out float vC;
+void main(){float d=aI.z>1.5?1.:-1.;vec3 p=aP,n=aN,u=aU,e=uCam-vec3(aI.x,0.,aI.y);if(uCab<.5&&aU.z>4.5&&aU.z<6.5)p=vec3(0.);
+ bool along=mod(aI.z,2.)>.5;
+ if(aU.z>2.5&&aU.z<3.5){float a=(along?aI.x:aI.y)*d/uWheel,c=cos(a),s=sin(a);u.xy=vec2(c*u.x-s*u.y,s*u.x+c*u.y);}
+ if(along){p=vec3(p.z*d,p.y,-p.x*d);n=vec3(n.z*d,n.y,-n.x*d);vE=vec3(-e.z*d,e.y,e.x*d);}else{p=vec3(p.x*d,p.y,p.z*d);n=vec3(n.x*d,n.y,n.z*d);vE=vec3(e.x*d,e.y,e.z*d);}
+ vec3 w=vec3(aI.x,0.,aI.y)+p;vP=w;vN=n;vU=u;vL=aP;vNL=aN;vC=aI.w;gl_Position=uVP*vec4(w,1.);}`,
               HEAD +
                 `
-in vec3 vP;in vec3 vN;in vec3 vU;in vec3 vL;flat in float vC;out vec4 o;uniform sampler2D uTex;uniform float uCab;
-void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP),R=reflect(-Vd,n);float m=floor(vU.z+.5);
- vec3 paint=uCab>.5?vec3(.86,.47,.012):vC<4.5?vec3(.012,.013,.016):vC<5.5?vec3(.5,.51,.53):vec3(.07,.08,.1);
- float fr=pow(1.-max(dot(n,Vd),0.),4.);vec3 alb=paint,em=vec3(0.);float gl=.5;
+in vec3 vP;in vec3 vN;in vec3 vU;in vec3 vL;in vec3 vNL;flat in vec3 vE;flat in float vC;out vec4 o;
+uniform sampler2D uTex;uniform float uCab,uWheel,uUp;uniform vec2 uAxle;
+float bx(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+float ink(float d,float w){return 1.-smoothstep(w*.4,w,abs(d));}
+// The street a shiny body shows: the sky, lit windows above, a line of lamps, the dark road below.
+vec3 street(vec3 R){float az=atan(R.x,R.z);vec2 at=vP.xz*.03;
+ vec3 c=skyCol(R)*smoothstep(-.12,.1,R.y);
+ float wall=smoothstep(-.02,.06,R.y)*(1.-smoothstep(.35,.8,R.y));
+ c+=vec3(1.,.6,.3)*pow(vn(vec2(az*11.,R.y*19.)+at),5.)*2.6*wall;
+ c+=vec3(.45,.6,1.)*pow(vn(vec2(az*6.,R.y*10.)+at+37.),7.)*2.2*wall;
+ c+=vec3(1.,.72,.42)*pow(vn(vec2(az*7.+at.x*4.+at.y*4.,3.)),6.)*5.*exp(-sq((R.y-.16)*11.));
+ return c+vec3(.05,.033,.022)*(1.-smoothstep(-.5,.05,R.y));}
+void main(){
+ float m=floor(vU.z+.5);
+ if(m<.5&&abs(vL.x)>.56){vec2 q=vL.zy-vec2(vL.z>0.?uAxle.x:uAxle.y,uWheel);if(length(q)<uWheel+.055)discard;}
+ vec3 n=normalize(vN),Vd=normalize(uCam-vP);if(dot(n,Vd)<0.&&m<1.5&&!gl_FrontFacing)n=-n;
+ vec3 R=reflect(-Vd,n);
+ float k=mod(vC,10.),h=h11(vC*1.7+3.);
+ vec3 paint=uCab>.5?vec3(.9,.47,.008):h<.24?vec3(.012,.013,.016):h<.42?vec3(.62,.63,.64):h<.56?vec3(.2,.21,.23):h<.7?vec3(.02,.045,.13):h<.82?vec3(.22,.012,.014):h<.92?vec3(.03,.075,.06):vec3(.33,.27,.2);
+ float fr=pow(1.-max(dot(n,Vd),0.),4.);vec3 alb=paint,em=vec3(0.);float gl=1.25,f0=.085,ao=1.;
+ float up=uUp*smoothstep(.25,.6,vL.y),y=vL.y-up,X=abs(vL.x),Z=vL.z;
  if(m<.5){
-  // the doors' seams, the black belt of the wheels' arches, the cab's checkers and its number
-  float side=step(.6,abs(n.x)+0.)*step(abs(vL.z),2.3);
-  float seam=min(min(abs(vL.z-.92),abs(vL.z+.12)),abs(vL.z+1.12));alb*=1.-.8*(1.-smoothstep(.006,.02,seam))*step(.4,vL.y)*step(.7,abs(vL.x));
-  float ar=min(length(vec2(vL.z-1.45,vL.y-.34)),length(vec2(vL.z+1.42,vL.y-.34)));alb*=step(.4,ar);
-  alb*=.35+.65*smoothstep(.28,.42,vL.y);
-  if(uCab>.5&&abs(vL.x)>.86&&vL.y>.66&&vL.y<.8&&vL.z<.9&&vL.z>-1.1){vec2 q=floor(vec2(vL.z,vL.y)/.07);alb=mix(alb,vec3(.012),mod(q.x+q.y,2.));}
- }else if(m<1.5){alb=vec3(.006,.008,.011);gl=1.6;
-  float pil=min(abs(vL.z+.28),1.);if(abs(vL.x)>.5&&pil<.04)alb=paint;
-  em=vec3(.05,.035,.02)*(.4+.6*vn(vP.xz*3.));}
- else if(m<2.5){alb=vec3(.012);gl=.12;float r=length(vec2(vU.x,vU.y));alb=mix(vec3(.24,.25,.27)*(.55+.45*step(.5,fract(atan(vU.y,vU.x)*.796))),alb,step(.62,r));}
- else if(m<3.5){em=vec3(1.7,1.6,1.35);alb=vec3(.5);}
- else if(m<4.5){em=vec3(1.5,.04,.02);alb=vec3(.3,.01,.01);}
- else if(m<5.5){em=vec3(.95,.75,.35)*(fract(vC*.37)<.75?1.:.12);alb=vec3(.8,.7,.4);}
- else {float k=mod(vC,4.);vec2 u=vec2(clamp(vU.x,.01,.99),(k+clamp(vU.y,.02,.98))/4.);em=pow(texture(uTex,u).rgb,vec3(2.2))*.75;alb=vec3(.02);gl=.1;}
- vec3 light=mix(vec3(.03,.035,.06),vec3(.09,.1,.16),n.y*.5+.5)+vec3(.14,.16,.28)*max(dot(n,MOON),0.)+vec3(.55,.32,.14)*(.45+.55*max(n.y,0.))+uFlash*.12;
- vec3 city=skyCol(R)+vec3(1.,.55,.28)*pow(vn(vec2(atan(R.x,R.z)*9.,R.y*14.)+vP.xz*.03),5.)*2.4*smoothstep(-.1,.1,R.y)*smoothstep(.9,.1,R.y);
- vec3 col=alb*light*1.25+city*(.05+.75*fr)*gl+em;
+  float side=smoothstep(.55,.75,abs(vNL.x)),lid=smoothstep(.6,.8,vNL.y),line=0.;
+  line=max(line,side*step(.27,y)*max(max(ink(Z-.95,.014),ink(Z+.2,.014)),ink(Z+1.02-max(0.,.62-y)*.9,.014)));
+  line=max(line,side*step(-1.05,Z)*step(Z,.95)*ink(y-.27,.014));
+  line=max(line,lid*step(.98,Z)*ink(X-.76+.05*(Z-1.),.014));
+  line=max(line,step(Z,-2.)*max(ink(X-.7,.013)*step(.66,y),ink(y-.67,.012)*step(X,.7)));
+  alb*=1.-.88*line;gl*=1.-.7*line;
+  // the crease that runs from lamp to lamp, a little lighter above it
+  ao*=.86+.14*smoothstep(-.02,.03,y-.735)+.0*side;
+  float grip=min(bx(vec2(Z+.02,y-.8),vec2(.085,.016),.014),bx(vec2(Z+.9,y-.8),vec2(.085,.016),.014));
+  if(X>.8&&grip<.0){alb=mix(paint*1.3,vec3(.5),.3);}
+  else if(X>.8)ao*=.6+.4*smoothstep(0.,.03,grip);
+  // the sills, the arches' edges and the bumpers' feet, bare plastic
+  float low=1.-smoothstep(.29,.31,y);
+  vec2 q=vL.zy-vec2(Z>0.?uAxle.x:uAxle.y,uWheel);float arch=length(q)-uWheel-.055;
+  low=max(low,(1.-smoothstep(.025,.032,arch))*step(.05,uUp)*side);
+  ao*=.55+.45*smoothstep(0.,.05,arch);
+  alb=mix(alb,vec3(.014),low);gl*=1.-.85*low;
+  if(Z>2.05){
+   float gr=bx(vec2(vL.x,y-.47),vec2(.47,.075),.04),lamp=bx(vec2(X-.68,y-.615+(X-.68)*-.12),vec2(.175,.05),.035),in2=bx(vec2(vL.x,y-.33),vec2(.6,.035),.03),plate=bx(vec2(vL.x,y-.47),vec2(.16,.052),.008);
+   if(min(gr,in2)<0.){alb=vec3(.006);gl=.15;alb+=vec3(.06)*step(.72,fract(y*46.));}
+   else if(min(gr,in2)<.012){alb=vec3(.5);gl=1.6;}
+   if(plate<0.){alb=vec3(.75,.7,.5);gl=.2;alb*=1.-.9*step(.45,h21(floor(vec2(vL.x*52.,(y-.47)*11.+.5))+floor(vC)))*step(abs(vL.x),.125)*step(abs(y-.47),.03);}
+   if(lamp<0.){alb=vec3(.04);gl=2.;float eye=min(length(vec2(X-.6,y-.61)),length(vec2(X-.75,y-.625)));
+    em=vec3(2.6,2.45,2.1)*(1.-smoothstep(.02,.04,eye))+vec3(.9,.95,1.)*(1.-smoothstep(0.,.012,abs(lamp+.014)))*1.1+vec3(.22,.2,.17);}
+   else if(lamp<.014)alb=vec3(.01);
+  }else if(Z<-2.1){
+   float lamp=bx(vec2(X-.66,y-.79),vec2(.2,.055),.03),bar=bx(vec2(vL.x,y-.8),vec2(.5,.012),.01),plate=bx(vec2(vL.x,y-.56),vec2(.16,.052),.008),pipe=length(vec2(X-.58,y-.29))-.035;
+   if(lamp<0.){alb=vec3(.12,.004,.004);gl=1.6;em=vec3(1.5,.035,.02)*(.25+1.1*(1.-smoothstep(.004,.02,abs(lamp+.02))));if(X<.56)em+=vec3(.12,.11,.1);}
+   else if(bar<0.)em=vec3(.7,.02,.012);
+   if(plate<0.){alb=vec3(.75,.7,.5);gl=.2;em=vec3(.09,.08,.06);alb*=1.-.9*step(.45,h21(floor(vec2(vL.x*52.,(y-.56)*11.+.5))+floor(vC)))*step(abs(vL.x),.125)*step(abs(y-.56),.03);}
+   if(pipe<0.){alb=vec3(.3);if(pipe<-.012)alb=vec3(.002);}
+  }
+  if(uCab>.5&&X>.8&&Z<1.02&&Z>-1.05&&y>.625&&y<.715){vec2 c=floor(vec2(Z,y-.625)/.045);alb=mix(alb,vec3(.01),mod(c.x+c.y,2.));}
+ }else if(m<1.5){
+  float s=vU.x,q=vU.y,aw=.006;
+  float post=min(abs(Z+.2),abs(Z+(uUp>.05?1.2:1.13)))-.035;
+  float sideG=min(min(s-.09,.5-s)*1.2,min(min(q-.3,2.3-q),post));
+  float front=min(min(s-.615,1.)*1.4,min(q-.05,.93-q)),back=min((s-.63)*1.4,min(q-2.08,2.9-q));
+  float g=max(sideG,max(front,back));
+  if(g>0.){
+   // Through the glass: the seats and the driver against what the far windows show.
+   vec3 rd=normalize(vL-vE);float dark=0.;
+   for(int i=0;i<2;i++){float z0=i==0?-.32:-1.12,t=(z0-vL.z)/(abs(rd.z)<.001?.001:rd.z);vec3 a=vL+rd*t;
+    if(t>0.&&abs(a.x)<.8){vec2 c=vec2(abs(a.x)-.36,a.y-uUp*1.15);float dd=min(bx(c-vec2(0.,1.13),vec2(.12,.075),.05),bx(c-vec2(0.,.83),vec2(.25,.21),.09));dark=max(dark,1.-smoothstep(-.01,.02,dd));}}
+   {float t=(-.16-vL.z)/(abs(rd.z)<.001?.001:rd.z);vec3 a=vL+rd*t;if(t>0.){vec2 c=vec2(a.x-.36,a.y-uUp*1.15);float dd=min(length(c-vec2(0.,1.16))-.1,bx(c-vec2(0.,.88),vec2(.21,.15),.12));dark=max(dark,1.-smoothstep(-.01,.02,dd));}}
+   vec3 wd=normalize(vP-uCam);
+   em=(street(wd)*.16+vec3(.012,.012,.016))*(1.-.93*dark);
+   em+=vec3(.05,.12,.16)*exp(-60.*sq(length(vec2(vL.x-.36,(vL.y-uUp-1.))*vec2(.6,1.))))*step(q,.6)*step(.6,s);
+   alb=vec3(0.);f0=.09;gl=1.15;
+   em*=smoothstep(0.,.03,g);
+  }else if(g>-.022){alb=vec3(.008);gl=.35;}
+  else if(s<.075){alb=vec3(.012);gl=.4;}
+ }else if(m<2.5){alb=vec3(.013);gl=.09;ao=.75;if(vU.x>.96)ao*=.5+.5*step(.25,fract(X*22.));}
+ else if(m<3.5){float r=length(vU.xy),a=r<1e-4?0.:atan(vU.y,vU.x),sp=abs(fract(a*.79577+.5)-.5)/.79577*r;
+  float twin=min(abs(sp-.075*(r+.25)*1.6),10.),metal=1.-smoothstep(.035,.05,twin);metal=max(metal,1.-smoothstep(.15,.17,r));metal=max(metal,smoothstep(.64,.655,r));
+  float disc=(1.-smoothstep(.5,.515,r))*smoothstep(.16,.18,r);
+  alb=mix(mix(vec3(.004),vec3(.12,.115,.11),disc),uCab>.5?vec3(.42,.42,.43):vec3(.5,.51,.53),metal);gl=mix(.2,1.8,metal);f0=mix(.04,.35,metal);
+  n=normalize(n+(1.-metal)*.0+vec3(0.,.25*vU.y*0.,0.));ao=mix(.45,1.,metal);}
+ else if(m<5.5){em=vec3(1.,.78,.36)*(fract(vC*.37)<.75?1.1:.1);alb=vec3(.8,.7,.4);gl=.4;}
+ else if(m<6.5){float a=mod(floor(vC*.5)+k,4.);vec2 u=vec2(clamp(vU.x,.01,.99),(a+clamp(vU.y,.02,.98))/4.);em=pow(texture(uTex,u).rgb,vec3(2.2))*.75;alb=vec3(.02);gl=.15;}
+ else if(m<7.5){alb=vec3(.01);gl=.12;ao=.5;}
+ else {if(vNL.z<-.55){alb=vec3(.01);gl=2.;f0=.5;}}
+ // What the street above does not reach: the lower a surface looks, the darker, down to the ground.
+ ao*=.4+.6*smoothstep(-.75,.35,n.y);ao*=.55+.45*smoothstep(.1,.6,vL.y);
+ vec3 light=mix(vec3(.03,.032,.05),vec3(.09,.1,.16),n.y*.5+.5)+vec3(.14,.16,.28)*max(dot(n,MOON),0.)+vec3(.6,.35,.15)*(.35+.65*max(n.y,0.))+uFlash*.12;
+ float sun=pow(max(dot(R,normalize(vec3(.35,.8,.3))),0.),90.)*1.1+pow(max(dot(R,normalize(vec3(-.5,.7,-.35))),0.),60.)*.7;
+ vec3 col=alb*light*1.2*ao+(street(R)*(f0+(1.-f0)*fr)+vec3(1.,.72,.42)*sun*f0*2.)*gl*(.35+.65*ao)+em;
  o=vec4(fogged(col,vP),1.);}`,
+            );
+            // The dark a car leaves on the road, softer away from it.
+            P.shade = prog(
+              `#version 300 es
+layout(location=3) in vec4 aI;uniform mat4 uVP;out vec2 vQ;out vec3 vP;
+const vec2 Q[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
+void main(){vec2 q=Q[gl_VertexID]*vec2(1.5,3.05);vQ=q;if(mod(aI.z,2.)>.5)q=q.yx;vP=vec3(aI.x+q.x,.035,aI.y+q.y);gl_Position=uVP*vec4(vP,1.);}`,
+              HEAD +
+                `
+in vec2 vQ;in vec3 vP;out vec4 o;
+void main(){vec2 q=abs(vQ)-vec2(.62,2.05);float d=length(max(q,0.))+min(max(q.x,q.y),0.);
+ o=vec4(vec3(0.),.88*pow(1.-smoothstep(-.35,.85,d),1.6)*exp(-length(vP-uCam)*.004));}`,
             );
             // The bills of the Rockefeller Center: each one's path is a formula of the time since the burst, so nothing is stepped.
             P.bill = prog(
@@ -3847,7 +3965,9 @@ void main(){float d=dot(vUV,vUV);float a=exp(-d*5.)*.55+exp(-d*45.)*1.6;o=vec4(v
               FSQ,
               `#version 300 es
 precision highp float;in vec2 vUV;out vec4 o;uniform sampler2D uT;uniform vec2 uPx;uniform float uTh;
-void main(){vec3 c=(texture(uT,vUV+uPx*vec2(-.5,-.5)).rgb+texture(uT,vUV+uPx*vec2(.5,-.5)).rgb+texture(uT,vUV+uPx*vec2(-.5,.5)).rgb+texture(uT,vUV+uPx*vec2(.5,.5)).rgb)*.25;
+// One pixel that is not a number, or without end, would blacken all the glow around it: it counts for nothing.
+vec3 at(vec2 d){vec3 c=texture(uT,vUV+uPx*d).rgb;float l=c.r+c.g+c.b;return l>=0.&&l<1e4?c:vec3(0.);}
+void main(){vec3 c=(at(vec2(-.5,-.5))+at(vec2(.5,-.5))+at(vec2(-.5,.5))+at(vec2(.5,.5)))*.25;
  float l=max(max(c.r,c.g),c.b);o=vec4(c*smoothstep(uTh,uTh+.5,l),1.);}`,
             );
             P.blur = prog(
@@ -4529,66 +4649,29 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             gl.bufferData(gl.ARRAY_BUFFER, carInst.byteLength, gl.DYNAMIC_DRAW);
             attr(2, 4, 4, 0, 1);
           });
-          // ---------- the cars: four trucks by Kenney (kenney.nl, CC0), from the Starter Kit Racing; near cars drawn as models, far ones as boxes ----------
-          const KTEX =
-            "data:image/png;base64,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";
+          // ---------- the cars: their bodies made by the code; near ones as models, far ones as boxes ----------
           const b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)).buffer;
-          const carModelVAO = vao(() => {
-            const vb = gl.createBuffer();
-            gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b64(KCARS.v)), gl.STATIC_DRAW);
-            attr(0, 3, 8, 0);
-            attr(1, 3, 8, 3);
-            attr(2, 2, 8, 6);
-            const ib = gl.createBuffer();
-            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(b64(KCARS.i)), gl.STATIC_DRAW);
-            gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
-            attr(3, 4, 4, 0, 1);
-          });
-          const carTex = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, carTex);
-          gl.texImage2D(
-            gl.TEXTURE_2D,
-            0,
-            gl.RGBA,
-            1,
-            1,
-            0,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            new Uint8Array([128, 128, 128, 255]),
-          );
-          {
-            const im = new Image();
-            im.onload = () => {
-              gl.bindTexture(gl.TEXTURE_2D, carTex);
-              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-            };
-            im.src = KTEX;
-          }
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-          // Near cars first, grouped by model (the colour id picks one of four), far ones after.
           const carSorted = new Float32Array(CARMAX * 4);
-          // Seven bins: the four trucks, the yellow cabs, the sedans, and the far ones as boxes.
-          const carBin = (id) => (id < 4 ? 4 : id < 7 ? 5 : id % 4);
+          // Nine bins: the cabs and the other cars, each a sedan or an SUV, close (0 to 3) and less close (4 to 7); the last,
+          // the far ones, are boxes.
+          const FAR = 8;
+          const carBin = (id) => (id < 2 ? 0 : id < 4 ? 1 : id < 7 ? 2 : 3);
           function carSort(eye) {
             const near2 = (Q().city >= 0 ? 190 : Q().city >= -2 ? 130 : 80) ** 2,
-              cnt = [0, 0, 0, 0, 0, 0, 0],
+              fine2 = (Q().city >= 0 ? 48 : Q().city >= -2 ? 30 : 16) ** 2,
+              cnt = new Int32Array(FAR + 1),
               type = new Int8Array(carN);
             for (let c = 0; c < carN; c++) {
               const o = c * 4,
                 dx = carInst[o] - eye[0],
                 dz = carInst[o + 1] - eye[2];
-              type[c] = dx * dx + dz * dz < near2 ? carBin(carInst[o + 3] % 10) : 6;
+              const d2 = dx * dx + dz * dz + eye[1] * eye[1] * 0.5,
+                bin = carBin(carInst[o + 3] % 10);
+              type[c] = d2 > near2 ? FAR : d2 > fine2 ? bin + 4 : bin;
               cnt[type[c]]++;
             }
-            const start = [0, 0, 0, 0, 0, 0, 0];
-            for (let t = 1; t < 7; t++) start[t] = start[t - 1] + cnt[t - 1];
+            const start = new Int32Array(FAR + 1);
+            for (let t = 1; t <= FAR; t++) start[t] = start[t - 1] + cnt[t - 1];
             const at = start.slice();
             for (let c = 0; c < carN; c++) {
               const d = at[type[c]]++ * 4,
@@ -4598,196 +4681,312 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               carSorted[d + 2] = carInst[o + 2];
               carSorted[d + 3] = carInst[o + 3];
             }
-            return { cnt, start, total: start[6] };
+            return { cnt, start, total: start[FAR] };
           }
-          // The sedan, made here: its side's outline drawn once, given a width, its cabin narrower at the roof. The third
-          // number of aU is what each face is: 0 paint, 1 glass, 2 wheel, 3 headlight, 4 tail light, 5 the roof's lamp, 6 the advert.
-          const cabMesh = (() => {
+          // The bodies, made here and of no real make: sections along the car, each a rounded outline, joined and smoothed. The
+          // third number of aU is what a face is: 0 body, 1 cabin, 2 tyre, 3 rim, 5 the roof's lamp, 6 the advert, 7 black trim.
+          const BODIES = {
+            // z, half width, underside, widest, shoulder, middle of the top
+            sedan: {
+              up: 0,
+              wheel: 0.34,
+              axles: [1.44, -1.42],
+              body: [
+                [2.45, 0.6, 0.31, 0.48, 0.58, 0.6],
+                [2.4, 0.76, 0.24, 0.5, 0.65, 0.68],
+                [2.26, 0.85, 0.2, 0.54, 0.71, 0.76],
+                [1.95, 0.89, 0.19, 0.58, 0.79, 0.85],
+                [1.44, 0.915, 0.19, 0.6, 0.86, 0.92],
+                [0.95, 0.915, 0.19, 0.61, 0.9, 0.97],
+                [0.2, 0.91, 0.19, 0.62, 0.92, 0.98],
+                [-0.7, 0.91, 0.19, 0.63, 0.94, 1.0],
+                [-1.42, 0.92, 0.19, 0.64, 0.95, 1.02],
+                [-1.95, 0.89, 0.2, 0.65, 0.96, 1.03],
+                [-2.25, 0.85, 0.24, 0.66, 0.94, 1.01],
+                [-2.4, 0.78, 0.3, 0.65, 0.86, 0.9],
+                [-2.46, 0.62, 0.36, 0.62, 0.76, 0.79],
+              ],
+              // z, half width at the belt, at the roof, belt, roof, then where it is: 0 to 1 windscreen, to 2 roof, to 3 rear
+              cabin: [
+                [1.08, 0.74, 0.72, 0.9, 0.95, 0],
+                [0.8, 0.79, 0.7, 0.9, 1.11, 0.33],
+                [0.48, 0.82, 0.67, 0.9, 1.28, 0.68],
+                [0.17, 0.83, 0.65, 0.91, 1.41, 1],
+                [-0.15, 0.835, 0.64, 0.92, 1.455, 1.2],
+                [-0.55, 0.835, 0.64, 0.92, 1.465, 1.5],
+                [-0.95, 0.83, 0.64, 0.93, 1.44, 1.8],
+                [-1.2, 0.82, 0.65, 0.93, 1.385, 2],
+                [-1.5, 0.8, 0.67, 0.94, 1.25, 2.4],
+                [-1.75, 0.77, 0.68, 0.95, 1.12, 2.75],
+                [-1.98, 0.73, 0.68, 0.96, 1.02, 3],
+              ],
+              roof: 1.46,
+            },
+            suv: {
+              up: 0.13,
+              wheel: 0.38,
+              axles: [1.42, -1.38],
+              body: [
+                [2.38, 0.64, 0.4, 0.62, 0.76, 0.79],
+                [2.33, 0.8, 0.32, 0.64, 0.84, 0.88],
+                [2.2, 0.88, 0.27, 0.68, 0.91, 0.97],
+                [1.9, 0.92, 0.25, 0.71, 0.97, 1.03],
+                [1.42, 0.945, 0.25, 0.73, 1.01, 1.07],
+                [0.95, 0.94, 0.25, 0.74, 1.03, 1.1],
+                [0.2, 0.935, 0.25, 0.75, 1.05, 1.11],
+                [-0.7, 0.935, 0.25, 0.76, 1.06, 1.12],
+                [-1.38, 0.945, 0.25, 0.77, 1.07, 1.13],
+                [-1.95, 0.925, 0.27, 0.78, 1.07, 1.13],
+                [-2.22, 0.89, 0.31, 0.78, 1.05, 1.1],
+                [-2.34, 0.82, 0.37, 0.77, 0.98, 1.01],
+                [-2.39, 0.68, 0.43, 0.74, 0.88, 0.9],
+              ],
+              cabin: [
+                [1.02, 0.77, 0.75, 1.02, 1.08, 0],
+                [0.78, 0.82, 0.74, 1.02, 1.25, 0.34],
+                [0.5, 0.85, 0.72, 1.03, 1.44, 0.7],
+                [0.24, 0.86, 0.71, 1.03, 1.59, 1],
+                [-0.1, 0.865, 0.7, 1.04, 1.66, 1.2],
+                [-0.7, 0.865, 0.7, 1.04, 1.68, 1.5],
+                [-1.3, 0.86, 0.7, 1.05, 1.665, 1.75],
+                [-1.8, 0.85, 0.7, 1.05, 1.62, 2],
+                [-2.02, 0.84, 0.72, 1.05, 1.47, 2.35],
+                [-2.18, 0.82, 0.74, 1.05, 1.27, 2.7],
+                [-2.3, 0.79, 0.75, 1.05, 1.11, 3],
+              ],
+              roof: 1.67,
+            },
+          };
+          const carMesh = (B, fine) => {
             const v = [];
-            const tri = (a, b, c, m, ua = [0, 0], ub = [0, 0], uc = [0, 0], out = null) => {
-              const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-                w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-              let n = [
-                u[1] * w[2] - u[2] * w[1],
-                u[2] * w[0] - u[0] * w[2],
-                u[0] * w[1] - u[1] * w[0],
-              ];
+            const put = (p, n, a, b, m) => v.push(p[0], p[1], p[2], n[0], n[1], n[2], a, b, m);
+            const unit = (n) => {
               const l = Math.hypot(...n) || 1;
-              n = n.map((q) => q / l);
-              const o = out ?? [
-                (a[0] + b[0] + c[0]) / 3,
-                (a[1] + b[1] + c[1]) / 3 - 0.75,
-                (a[2] + b[2] + c[2]) / 6,
-              ];
-              if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) n = n.map((q) => -q);
-              for (const [p, t] of [
-                [a, ua],
-                [b, ub],
-                [c, uc],
-              ])
-                v.push(...p, ...n, ...t, m);
+              return n.map((q) => q / l);
             };
-            const quad = (a, b, c, d, m, out = null, u = null) => {
-              const [ua, ub, uc, ud] = u ?? [
-                [0, 0],
-                [0, 0],
-                [0, 0],
-                [0, 0],
-              ];
-              tri(a, b, c, m, ua, ub, uc, out);
-              tri(a, c, d, m, ua, uc, ud, out);
-            };
-            // an outline [z, y, half width] extruded across x
-            const hull = (P, mat) => {
-              for (let i = 0; i < P.length; i++) {
-                const a = P[i],
-                  b = P[(i + 1) % P.length];
-                quad(
-                  [-a[2], a[1], a[0]],
-                  [a[2], a[1], a[0]],
-                  [b[2], b[1], b[0]],
-                  [-b[2], b[1], b[0]],
-                  mat(i),
+            const cross = (a, b) => [
+              a[1] * b[2] - a[2] * b[1],
+              a[2] * b[0] - a[0] * b[2],
+              a[0] * b[1] - a[1] * b[0],
+            ];
+            const less = (a, b) => a.map((q, i) => q - b[i]);
+            // points between the ones given, on a curve through them
+            const smooth = (rows, k) => {
+              if (k < 2) return rows;
+              const out = [];
+              for (let i = 0; i < rows.length - 1; i++) {
+                const [a, b, c, d] = [-1, 0, 1, 2].map(
+                  (q) => rows[Math.max(0, Math.min(rows.length - 1, i + q))],
                 );
-              }
-              for (const s of [-1, 1]) {
-                const mid = [
-                  (s * P.reduce((q, p) => q + p[2], 0)) / P.length,
-                  P.reduce((q, p) => q + p[1], 0) / P.length,
-                  P.reduce((q, p) => q + p[0], 0) / P.length,
-                ];
-                P.forEach((a, i) => {
-                  const b = P[(i + 1) % P.length];
-                  tri(
-                    mid,
-                    [s * a[2], a[1], a[0]],
-                    [s * b[2], b[1], b[0]],
-                    mat(-1),
-                    [0, 0],
-                    [0, 0],
-                    [0, 0],
-                    [s, 0, 0],
+                for (let s = 0; s < k; s++) {
+                  const t = s / k;
+                  out.push(
+                    b.map(
+                      (_, j) =>
+                        0.5 *
+                        (2 * b[j] +
+                          (c[j] - a[j]) * t +
+                          (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t +
+                          (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t),
+                    ),
                   );
-                });
+                }
               }
+              return [...out, rows[rows.length - 1]];
             };
-            hull(
-              [
-                [2.34, 0.3, 0.84],
-                [2.42, 0.44, 0.84],
-                [2.4, 0.66, 0.86],
-                [2.2, 0.78, 0.89],
-                [1.0, 0.95, 0.9],
-                [-1.7, 0.98, 0.9],
-                [-2.3, 0.94, 0.87],
-                [-2.42, 0.72, 0.85],
-                [-2.38, 0.32, 0.84],
-              ],
-              () => 0,
-            );
-            hull(
-              [
-                [1.02, 0.94, 0.8],
-                [0.22, 1.42, 0.64],
-                [-0.95, 1.45, 0.64],
-                [-1.75, 0.97, 0.78],
-              ],
-              (i) => (i === 1 ? 0 : 1),
-            );
-            quad(
-              [-0.66, 1.455, 0.26],
-              [0.66, 1.455, 0.26],
-              [0.66, 1.485, -0.99],
-              [-0.66, 1.485, -0.99],
-              0,
-              [0, 1, 0],
-            );
-            for (const [z, s] of [
-              [1.45, 1],
-              [1.45, -1],
-              [-1.42, 1],
-              [-1.42, -1],
-            ])
-              for (let i = 0; i < 12; i++) {
-                const a = (i / 12) * 6.2832,
-                  b = ((i + 1) / 12) * 6.2832,
-                  p = (t, x) => [s * x, 0.34 + 0.34 * Math.sin(t), z + 0.34 * Math.cos(t)];
-                tri(
-                  [s * 0.93, 0.34, z],
-                  p(a, 0.93),
-                  p(b, 0.93),
-                  2,
-                  [0, 0],
-                  [Math.cos(a), Math.sin(a)],
-                  [Math.cos(b), Math.sin(b)],
-                  [s, 0, 0],
-                );
-                quad(
-                  p(a, 0.93),
-                  p(b, 0.93),
-                  p(b, 0.7),
-                  p(a, 0.7),
-                  2,
-                  [0, Math.sin(a), Math.cos(a)],
+            // a grid of points [x, y, z, a, b], its normals those of the surface
+            const skin = (g, m) => {
+              const N = g.map((r, i) =>
+                r.map((_, j) => {
+                  const along = less(g[Math.min(g.length - 1, i + 1)][j], g[Math.max(0, i - 1)][j]),
+                    round = less(r[Math.min(r.length - 1, j + 1)], r[Math.max(0, j - 1)]);
+                  return unit(cross(round, along));
+                }),
+              );
+              for (let i = 0; i < g.length - 1; i++)
+                for (let j = 0; j < g[i].length - 1; j++)
+                  for (const [q, w] of [
+                    [i, j],
+                    [i + 1, j],
+                    [i + 1, j + 1],
+                    [i, j],
+                    [i + 1, j + 1],
+                    [i, j + 1],
+                  ])
+                    put(g[q][w], N[q][w], g[q][w][3], g[q][w][4], m);
+            };
+            // both halves of a section, from the right side's foot over the top to the left's
+            const both = (half) => [
+              ...half.map(([x, y, a, b]) => [-x, y, a, b]),
+              ...half
+                .slice(0, -1)
+                .reverse()
+                .map(([x, y, a, b]) => [x, y, a, b]),
+            ];
+            const rows = smooth(B.body, fine ? 2 : 1).map(([z, w, y0, ym, ys, yt]) =>
+              both(
+                smooth(
                   [
-                    [1, 0],
-                    [1, 0],
-                    [1, 0],
-                    [1, 0],
+                    [w * 0.8, y0],
+                    [w * 0.95, y0 + 0.05],
+                    [w * 0.985, (y0 + ym) / 2],
+                    [w, ym],
+                    [w * 0.985, ym + (ys - ym) * 0.55],
+                    [w * 0.93, ys],
+                    [w * 0.78, ys + (yt - ys) * 0.62],
+                    [w * 0.42, ys + (yt - ys) * 0.94],
+                    [0, yt],
                   ],
+                  fine ? 2 : 1,
+                ),
+              ).map(([x, y]) => [x, y, z, 0, 0]),
+            );
+            skin(rows, 0);
+            // the nose and the tail, closed on their own middle
+            for (const [r, s] of [
+              [rows[0], 1],
+              [rows[rows.length - 1], -1],
+            ]) {
+              const y = (Math.min(...r.map((p) => p[1])) + Math.max(...r.map((p) => p[1]))) / 2,
+                mid = [0, y, r[0][2] + s * 0.012];
+              for (let j = 0; j < r.length; j++) {
+                const a = r[j],
+                  b = r[(j + 1) % r.length];
+                for (const p of [mid, a, b]) put(p, unit([p[0] * 0.5, 0, s]), 0, 0, 0);
+              }
+            }
+            const top = smooth(B.cabin, fine ? 2 : 1).map(([z, wb, wt, y0, y1, zone]) => {
+              const h = y1 - y0;
+              return both(
+                smooth(
+                  [
+                    [wb, y0, 0],
+                    [wb + (wt - wb) * 0.4, y0 + h * 0.42, 0.25],
+                    [wt + (wb - wt) * 0.12, y0 + h * 0.8, 0.5],
+                    [wt * 0.93, y0 + h * 0.93, 0.62],
+                    [wt * 0.6, y0 + h * 0.985, 0.8],
+                    [0, y1, 1],
+                  ],
+                  fine ? 2 : 1,
+                ),
+              ).map(([x, y, s]) => [x, y, z, s, zone]);
+            });
+            skin(top, 1);
+            const box = (x0, x1, y0, y1, z0, z1, mSide, mEnd) => {
+              const quad = (a, b, c, d, n, m) => {
+                for (const [p, s, t] of [
+                  [a, 0, 1],
+                  [b, 1, 1],
+                  [c, 1, 0],
+                  [a, 0, 1],
+                  [c, 1, 0],
+                  [d, 0, 0],
+                ])
+                  put(p, n, s, t, m);
+              };
+              quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], mSide);
+              quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], mSide);
+              quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], mEnd);
+              quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [0, 0, -1], mEnd);
+              quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], [0, 1, 0], mEnd);
+            };
+            // what the open arches would let one see through
+            box(-0.56, 0.56, 0.2 + B.up * 0.5, 0.74 + B.up, -2.2, 2.2, 7, 7);
+            // the wheels: a tyre turned on its axle, its rim set back inside
+            const seg = fine ? 28 : 10,
+              R = B.wheel;
+            const tyre = fine
+              ? [
+                  [0.67, 0.6],
+                  [0.665, 0.93],
+                  [0.7, 1],
+                  [0.86, 1],
+                  [0.905, 0.95],
+                  [0.915, 0.82],
+                  [0.905, 0.71],
+                  [0.86, 0.68],
+                ]
+              : [
+                  [0.68, 1],
+                  [0.88, 1],
+                  [0.91, 0.72],
+                ];
+            for (const z of B.axles)
+              for (const s of [-1, 1]) {
+                const g = tyre.map(([x, r]) =>
+                  Array.from({ length: seg + 1 }, (_, i) => {
+                    const a = ((s * i) / seg) * 6.28319;
+                    return [s * x, R + R * r * Math.sin(a), z + R * r * Math.cos(a), r, 0];
+                  }),
+                );
+                skin(g, 2);
+                for (let i = 0; i < seg; i++) {
+                  const at = (q, r) => {
+                    const a = (q / seg) * 6.28319;
+                    return [Math.cos(a) * r, Math.sin(a) * r];
+                  };
+                  for (const [c, d] of [[0, 0], at(i, 0.72), at(i + 1, 0.72)])
+                    put([s * (0.865 - 0.02), R + R * d, z + R * c], [s, 0, 0], c, d, 3);
+                }
+              }
+            // the mirrors: a black foot, a painted shell
+            const y = 0.98 + B.up;
+            for (const s of [-1, 1]) {
+              const ball = [];
+              const n = fine ? 7 : 4;
+              for (let i = 0; i <= n; i++) {
+                const a = (i / n) * Math.PI;
+                ball.push(
+                  Array.from({ length: n + 1 }, (_, j) => {
+                    const b = (j / n) * 6.28319;
+                    return [
+                      s * 0.99 + 0.115 * Math.sin(a) * Math.cos(b),
+                      y + 0.075 * Math.cos(a),
+                      0.72 + 0.06 * Math.sin(a) * Math.sin(b),
+                      0,
+                      0,
+                    ];
+                  }),
                 );
               }
-            for (const s of [-1, 1]) {
-              quad(
-                [s * 0.42, 0.6, 2.425],
-                [s * 0.8, 0.6, 2.42],
-                [s * 0.8, 0.74, 2.33],
-                [s * 0.42, 0.74, 2.36],
-                3,
-                [0, 0, 1],
-              );
-              quad(
-                [s * 0.45, 0.72, -2.43],
-                [s * 0.82, 0.72, -2.43],
-                [s * 0.82, 0.88, -2.37],
-                [s * 0.45, 0.88, -2.37],
-                4,
-                [0, 0, -1],
-              );
+              skin(ball, 8);
+              box(s > 0 ? 0.84 : -0.93, s > 0 ? 0.93 : -0.84, y - 0.06, y - 0.03, 0.69, 0.75, 7, 7);
             }
-            const slab = (x, y0, y1, z0, z1, mSide, mEnd) => {
-              const full = [
-                [0, 1],
-                [1, 1],
-                [1, 0],
-                [0, 0],
-              ];
-              for (const s of [-1, 1])
-                quad(
-                  [s * x, y0, s > 0 ? z1 : z0],
-                  [s * x, y0, s > 0 ? z0 : z1],
-                  [s * x, y1, s > 0 ? z0 : z1],
-                  [s * x, y1, s > 0 ? z1 : z0],
-                  mSide,
-                  [s, 0, 0],
-                  full,
-                );
-              quad([-x, y0, z1], [x, y0, z1], [x, y1, z1], [-x, y1, z1], mEnd, [0, 0, 1]);
-              quad([-x, y0, z0], [x, y0, z0], [x, y1, z0], [-x, y1, z0], mEnd, [0, 0, -1]);
-              quad([-x, y1, z0], [x, y1, z0], [x, y1, z1], [-x, y1, z1], mEnd, [0, 1, 0]);
-            };
             // the lamp that says free or taken, then the lit advert along the roof
-            slab(0.2, 1.46, 1.6, 0.02, 0.2, 5, 5);
-            slab(0.13, 1.52, 1.94, -1.0, -0.12, 6, 5);
+            const r = B.roof;
+            box(-0.2, 0.2, r, r + 0.13, 0.0, 0.17, 5, 5);
+            box(-0.13, 0.13, r + 0.03, r + 0.46, -1.02, -0.14, 6, 5);
             return new Float32Array(v);
-          })();
-          const cabVAO = vao(() => {
-            const b = gl.createBuffer();
-            gl.bindBuffer(gl.ARRAY_BUFFER, b);
-            gl.bufferData(gl.ARRAY_BUFFER, cabMesh, gl.STATIC_DRAW);
-            attr(0, 3, 9, 0);
-            attr(1, 3, 9, 3);
-            attr(2, 3, 9, 6);
+          };
+          // Four bodies, near and far: what `carSort` counts as 0 to 3, then 4 to 7.
+          const cabVAOs = [true, false].flatMap((fine) =>
+            [BODIES.sedan, BODIES.suv, BODIES.sedan, BODIES.suv].map((B, i) => {
+              const mesh = i < 2 ? carMesh(B, fine) : null;
+              return { B, mesh };
+            }),
+          );
+          for (let i = 0; i < cabVAOs.length; i++) {
+            const c = cabVAOs[i],
+              same = c.mesh ? null : cabVAOs[i - 2];
+            if (same) {
+              c.vao = same.vao;
+              c.n = same.n;
+              continue;
+            }
+            c.n = c.mesh.length / 9;
+            c.vao = vao(() => {
+              const b = gl.createBuffer();
+              gl.bindBuffer(gl.ARRAY_BUFFER, b);
+              gl.bufferData(gl.ARRAY_BUFFER, c.mesh, gl.STATIC_DRAW);
+              attr(0, 3, 9, 0);
+              attr(1, 3, 9, 3);
+              attr(2, 3, 9, 6);
+              gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
+              attr(3, 4, 4, 0, 1);
+            });
+            c.mesh = null;
+          }
+          const shadeVAO = vao(() => {
             gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
             attr(3, 4, 4, 0, 1);
           });
@@ -4809,7 +5008,27 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               g.fillText(line, 512, i * 256 + 214, 960);
             });
           });
-          function drawCabs(VP, eye, near) {
+          function drawCabs(VP, eye, near, mirrored = false) {
+            if (!mirrored) {
+              gl.enable(gl.BLEND);
+              gl.blendFuncSeparate(
+                gl.SRC_ALPHA,
+                gl.ONE_MINUS_SRC_ALPHA,
+                gl.ZERO,
+                gl.ONE_MINUS_SRC_ALPHA,
+              );
+              gl.depthMask(false);
+              gl.enable(gl.POLYGON_OFFSET_FILL);
+              gl.polygonOffset(-4, -8);
+              gl.useProgram(P.shade);
+              gl.uniformMatrix4fv(P.shade.u("uVP"), false, VP);
+              gl.uniform3fv(P.shade.u("uCam"), eye);
+              gl.bindVertexArray(shadeVAO);
+              gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, near.total);
+              gl.disable(gl.POLYGON_OFFSET_FILL);
+              gl.depthMask(true);
+              gl.disable(gl.BLEND);
+            }
             const pr = P.cab;
             gl.useProgram(pr);
             gl.uniformMatrix4fv(pr.u("uVP"), false, VP);
@@ -4819,13 +5038,17 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             gl.activeTexture(gl.TEXTURE0);
             gl.bindTexture(gl.TEXTURE_2D, cabAds);
             gl.uniform1i(pr.u("uTex"), 0);
-            gl.bindVertexArray(cabVAO);
-            gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
-            for (const t of [4, 5]) {
+            for (let t = 0; t < cabVAOs.length; t++) {
               if (!near.cnt[t]) continue;
-              gl.uniform1f(pr.u("uCab"), t === 4 ? 1 : 0);
+              const { B, vao: shape, n } = cabVAOs[mirrored ? (t % 4) + 4 : t];
+              gl.bindVertexArray(shape);
+              gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
+              gl.uniform1f(pr.u("uCab"), t % 4 < 2 ? 1 : 0);
+              gl.uniform1f(pr.u("uUp"), B.up);
+              gl.uniform1f(pr.u("uWheel"), B.wheel);
+              gl.uniform2f(pr.u("uAxle"), ...B.axles);
               gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 16, near.start[t] * 16);
-              gl.drawArraysInstanced(gl.TRIANGLES, 0, cabMesh.length / 9, near.cnt[t]);
+              gl.drawArraysInstanced(gl.TRIANGLES, 0, n, near.cnt[t]);
             }
             gl.bindVertexArray(null);
           }
@@ -5096,33 +5319,6 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                 0,
                 6,
                 room ? BILLS >> 3 : d.kind === "page" ? BILLS >> (d === gustPages ? 2 : 1) : BILLS,
-              );
-            }
-            gl.bindVertexArray(null);
-          }
-          function drawCarModels(VP, eye, near) {
-            const pr = P.model;
-            gl.useProgram(pr);
-            gl.uniformMatrix4fv(pr.u("uVP"), false, VP);
-            gl.uniform3fv(pr.u("uCam"), eye);
-            gl.uniform1f(pr.u("uTime"), time);
-            gl.uniform3fv(pr.u("uFlash"), sim.fw.flash);
-            gl.uniform1i(pr.u("uPaint"), 1);
-            gl.activeTexture(gl.TEXTURE3);
-            gl.bindTexture(gl.TEXTURE_2D, carTex);
-            gl.uniform1i(pr.u("uTex"), 3);
-            gl.activeTexture(gl.TEXTURE0);
-            gl.bindVertexArray(carModelVAO);
-            gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
-            for (let t = 0; t < 4; t++) {
-              if (!near.cnt[t]) continue;
-              gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 16, near.start[t] * 16);
-              gl.drawElementsInstanced(
-                gl.TRIANGLES,
-                KCARS.r[t][1],
-                gl.UNSIGNED_SHORT,
-                KCARS.r[t][0] * 2,
-                near.cnt[t],
               );
             }
             gl.bindVertexArray(null);
@@ -5930,7 +6126,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                 toast("Glissez avec la souris pour regarder");
               }
             }
-            if (time < 1 || !pl.p) toast("Espace pour décoller");
+            if (time < 1 || !pl.p) toast(isTouch ? "JET pour décoller" : "Espace pour décoller");
           });
 
           // ---------- sound ----------
@@ -13547,7 +13743,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                   carInst[o] = wx;
                   carInst[o + 1] = wz;
                   carInst[o + 2] = ln.ax + (ln.dir > 0 ? 2 : 0);
-                  carInst[o + 3] = (l * 131 + i * 7) % 10;
+                  carInst[o + 3] = ((l * 131 + i * 7) % 10) + 10 * ((l * 17 + i * 29) % 8);
                   carN++;
                 }
                 for (const sd of [-0.75, 0.75]) {
@@ -14161,7 +14357,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             gl.uniform1i(p.u("uNeon"), 3);
           }
           // The city seen in the street: the sky, the facades and the lights mirrored below the ground, at half the resolution.
-          function drawMirror(VP, eye, at, R, U, F, n, fov, aspect) {
+          function drawMirror(VP, eye, at, R, U, F, n, fov, aspect, near) {
             const m = M.mul(VP, M.S(1, -1, 1)),
               e = [eye[0], -eye[1], eye[2]],
               flip = (v) => [v[0], -v[1], v[2]];
@@ -14196,6 +14392,8 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             signsOn(P.build);
             drawIsland(m, eye, 700);
             cityDraw(m, e, [at[0], -at[1], at[2]]);
+            // the cars too, the nearest ones under the simpler of their two bodies
+            if (near.total) drawCabs(m, e, near, true);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE);
             gl.depthMask(false);
@@ -14243,7 +14441,10 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               uploadPaint();
               gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
               gl.bufferSubData(gl.ARRAY_BUFFER, 0, dyn, 0, n * 7);
-              if (RT.refl) drawMirror(VP, eye, at, R, U, F, n, fov, aspect);
+              const near = carSort(eye);
+              gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
+              gl.bufferSubData(gl.ARRAY_BUFFER, 0, carSorted, 0, carN * 4);
+              if (RT.refl) drawMirror(VP, eye, at, R, U, F, n, fov, aspect, near);
               const fb = RT.ms ? RT.ms.f : RT.scene.f;
               gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
               gl.viewport(0, 0, RT.w, RT.h);
@@ -14356,9 +14557,6 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               gl.uniform1f(P.car.u("uTime"), time);
               gl.uniform3fv(P.car.u("uFlash"), sim.fw.flash);
               {
-                const near = carSort(eye);
-                gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
-                gl.bufferSubData(gl.ARRAY_BUFFER, 0, carSorted, 0, carN * 4);
                 if (carN > near.total) {
                   gl.bindVertexArray(carVAO);
                   gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
@@ -14367,7 +14565,6 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
                   gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, 0);
                 }
                 if (near.total) {
-                  drawCarModels(VP, eye, near);
                   drawCabs(VP, eye, near);
                 }
               }
