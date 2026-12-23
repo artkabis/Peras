@@ -85,3 +85,18 @@ T4e, l’encodage en pourcent par `encodeURIComponent` : en géré, 1,142 (1,127
 **Selon la règle enregistrée, v1, w1 et e2 atterrissent.** e2 est écrite sur e1, donc `text.encodeURIComponent()` marche aussi, comme `x.floor()` à côté de `Math.floor(x)`.
 
 **Ce que cela ne montre pas.** T6 : un module géré qui prend un par un les octets de 100 000 textes courts met encore environ dix fois le temps de TypeScript, avant cette décision comme après ; la cause n’est pas trouvée, c’est le constat F381. Un seul processeur et un seul moteur ont été mesurés : aucune affirmation publique (G10).
+
+## Addendum : les textes courts, constat F381 (2026-12-23)
+
+_Enregistré le 2026-12-23, avant sa mesure ; les fonctions d’appui ont été essayées à la main pendant l’écriture du paquet de la décision 0090._
+
+Prendre les octets d’un texte créait un encodeur et un tableau du moteur à chaque appel, ce qui coûte plus que le texte quand il est court. Un coup d’œil sur des textes de 10 à 1 024 caractères : une boucle de `charCodeAt` prend le dixième du temps de l’encodeur à 10 caractères, environ le quart à 24, et plus que lui au-delà de 64 à 128. Les fonctions d’appui lisent désormais elles-mêmes un texte d’au plus 32 caractères, et le donnent à l’encodeur dès qu’elles rencontrent un caractère qui n’est pas ASCII.
+
+`node scripts/bench-short.mjs`, les fonctions d’avant remises dans le même module, 8 passages de 21 tours, un A/A à côté :
+
+- **S1, `short`**, 100 000 clés ASCII : tout l’intervalle à au plus 0,50 du temps d’avant.
+- **S2, `accented`**, les mêmes clés terminées par `é`, le plus de travail jeté : au plus 1,10.
+- **S3, `long`**, un texte d’un mégaoctet : au plus 1,05.
+- **S4**, un module qui ne prend les octets d’aucun texte est identique à l’octet près, et un module qui les prend grossit d’au plus 256 octets par fonction d’appui.
+
+Si S1 ou S4 échoue, ou si S2 ou S3 est tout entier au-dessus de sa borne, les fonctions d’avant reviennent.

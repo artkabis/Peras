@@ -85,3 +85,18 @@ T4e, percent-encoding by `encodeURIComponent`: managed, 1.142 (1.127 to 1.154) o
 **By the rule registered, v1, w1 and e2 land.** e2 is written over e1, so `text.encodeURIComponent()` works too, as `x.floor()` beside `Math.floor(x)`.
 
 **What it does not show.** T6: a managed module that takes the bytes of 100,000 short texts one by one still takes about ten times TypeScript's time, before this decision and after it; the cause is not found, and it is finding F381. One processor and one engine were measured: no public claim (G10).
+
+## Addendum: short texts, finding F381 (2026-12-23)
+
+_Registered on 2026-12-23, before its measure; the helpers were tried by hand while decision 0090's package was being written._
+
+Taking a text's bytes made an encoder and an array of the engine's at each call, which costs more than the text when it is short. A look over texts of 10 to 1,024 characters: a loop of `charCodeAt` takes a tenth of the encoder's time at 10 characters, about a quarter at 24, and more than it past 64 to 128. The helpers now read a text of at most 32 characters themselves, and give it to the encoder when they meet a character that is not ASCII.
+
+`node scripts/bench-short.mjs`, the helpers of before put back in the same module, 8 runs of 21 rounds, an A/A beside them:
+
+- **S1, `short`**, 100,000 ASCII keys: the whole interval at most 0.50 of the time before.
+- **S2, `accented`**, the same keys ending in `é`, the most work thrown away: at most 1.10.
+- **S3, `long`**, one text of a megabyte: at most 1.05.
+- **S4**, a module that takes no text's bytes is identical to the byte, and one that does grows by at most 256 bytes for each helper.
+
+If S1 or S4 fails, or S2 or S3 is wholly over its bound, the helpers of before come back.
