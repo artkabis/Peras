@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-23
+
+Phase 6 of the roadmap, graphics and performance, is done: six phases of seven. The version is the repository's; nothing is published on npm by it.
+
 ### Language and compiler
 
 - **JSON in owned modules** ([decision 0067](docs/en/decisions/0067-json-in-owned-modules.md), j1w): `T.fromJson(text)` and `x.toJson()`, as in a managed module, by a reader and a writer made for each type in WebAssembly; faster than `JSON.parse` and the object passed on large texts, slower on many small texts in Chromium (finding F364). `u64` and enumerations with data are not read there yet.
@@ -16,6 +20,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - **Managed modules that import each other** ([decision 0080](docs/en/decisions/0080-managed-modules-that-import-each-other.md), m1): a `.apeiron` file imports another's functions, structures, enumerations and the methods of its exported types, each file its own ES module, with `perasc build` and with Vite; a structure stays a value across files; split programs run as fast as one file, their bundle within 100 bytes.
 - **`>>>`**, the unsigned shift, as TypeScript reads it ([decision 0079](docs/en/decisions/0079-unsigned-shift.md)); `>>>=` and the other bitwise assignments are refused with E0104, which says what to write.
 - **The compiler is 98,000 bytes smaller** than on 2026-12-16 (5,413,240 → 5,315,440), every module identical: a test that formatted the IR (F363), a sort by `Debug` text (F231), and the eleven options measured and not chosen, with the code only they kept (F328).
+
+### Documentation
+
+- **Sending data to WebGPU**, a [guide page](docs/en/guide/webgpu.md): a module's array goes to the GPU with `queue.writeBuffer(buffer, 0, xs.view())`, one copy and no conversion; a bridge was measured and nothing added ([decision 0084](docs/en/decisions/0084-a-bridge-to-webgpu.md)).
 
 ## 0.5.0 — 2026-12-11
 

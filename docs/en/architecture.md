@@ -199,13 +199,13 @@ For heavy computation, Web Workers give real parallelism without fibers.
 
 ### 14. A bridge to WebGPU
 
-**Technical detail.** Buffers aligned on 256 bytes, the offset alignment WebGPU requires for uniform and storage buffers.
+**Technical detail.** An array of numbers of an owned module lies packed in the module's memory, in the types WGSL reads (`f32`, `i32`, `u32`); its view goes to `writeBuffer` as it is ([guide](guide/webgpu.md)).
 
 **Value.** Data ready for the GPU, without repacking.
 
-**Status.** <span class="status planned">planned</span>, phase 6.
+**Status.** <span class="status compiled">done</span>, with nothing added to the compiler or the loader: a method for it was measured and not kept ([decision 0084](decisions/0084-a-bridge-to-webgpu.md)).
 
-**Engineering note.** WebGPU reads neither JavaScript nor WebAssembly memory directly. Data goes through `writeBuffer` or a mapped buffer, so there is **at least one copy**, even on chips with unified memory, where the browser keeps control. Aligning on 256 bytes removes the repacking, not the copy. The promise that holds: one copy, with no conversion.
+**Engineering note.** WebGPU reads neither JavaScript nor WebAssembly memory directly. Data goes through `writeBuffer` or a mapped buffer, so there is **at least one copy**, even on chips with unified memory, where the browser keeps control. The 256 bytes WebGPU asks for are those of an offset inside the GPU's own uniform and storage buffers: aligning the module's memory on them would spare nothing. The promise that holds: one copy, with no conversion.
 
 ## IV. Tooling, safety and telemetry
 
@@ -248,7 +248,7 @@ For heavy computation, Web Workers give real parallelism without fibers.
 | Deterministic allocator  | TLSF, `i32.clz`                              | Bounded time and fragmentation   | Stable heavy applications | <span class="status compiled">done</span>           |
 | Compaction               | Elements moved behind their header           | Memory recovered while running   | No saturation over time   | **to decide**                                       |
 | Transfer between threads | `sink`: a move without a copy                | O(1) instead of O(n)             | Background processing     | **to decide**                                       |
-| WebGPU alignment         | Buffers aligned on 256 bytes                 | One copy, no conversion          | Local 3D and AI           | <span class="status planned">planned</span>         |
+| WebGPU                   | Arrays packed in the types WGSL reads        | One copy, no conversion          | Local 3D and AI           | <span class="status compiled">done</span>           |
 | `@frame`                 | Proof of no allocation                       | No memory growth while rendering | Steady frames             | <span class="status compiled">done</span>           |
 | Energy profiling         | RAPL on a native bench                       | Reproducible measurement         | GreenTech reports         | **to decide**                                       |
 

@@ -168,13 +168,13 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 ### 14. Pont vers WebGPU
 
-**Détail technique.** Des tampons alignés sur 256 octets, l’alignement que WebGPU exige pour les décalages des tampons _uniform_ et _storage_.
+**Détail technique.** Un tableau de nombres d’un module possédé est rangé sans trou dans la mémoire du module, dans les types que lit WGSL (`f32`, `i32`, `u32`) ; sa vue va telle quelle à `writeBuffer` ([guide](guide/webgpu.md)).
 
 **Valeur ajoutée.** Des données prêtes pour le GPU, sans réorganisation.
 
-**Statut.** <span class="status planned">prévu</span>, phase 6.
+**Statut.** <span class="status compiled">fait</span>, sans rien ajouter au compilateur ni au chargeur : une méthode pour cela a été mesurée et n’est pas gardée ([décision 0084](decisions/0084-a-bridge-to-webgpu.md)).
 
-**Note d’ingénierie.** WebGPU ne lit pas directement la mémoire de JavaScript ni celle de WebAssembly : les données passent par `writeBuffer` ou par un tampon mappé, donc **au moins une copie**, même sur une puce à mémoire unifiée, où le navigateur garde la main. L’alignement de 256 octets supprime la réorganisation, pas la copie. Promesse tenable : une seule copie, sans conversion.
+**Note d’ingénierie.** WebGPU ne lit pas directement la mémoire de JavaScript ni celle de WebAssembly : les données passent par `writeBuffer` ou par un tampon mappé, donc **au moins une copie**, même sur une puce à mémoire unifiée, où le navigateur garde la main. Les 256 octets que demande WebGPU sont ceux d’un décalage dans les tampons _uniform_ et _storage_ du GPU lui-même : y aligner la mémoire du module n’épargnerait rien. Promesse tenable : une seule copie, sans conversion.
 
 ## IV. Outillage, sécurité et télémétrie
 
@@ -204,16 +204,16 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 ## Tableau récapitulatif
 
-| Choix technique         | Mécanisme clé                                    | Impact matériel                    | Valeur économique              | Statut                                                     |
-| ----------------------- | ------------------------------------------------ | ---------------------------------- | ------------------------------ | ---------------------------------------------------------- |
-| Possession vérifiée     | Types affines, libérations insérées et vérifiées | Pas de ramasse-miettes             | Pas de pause, pas de fuite     | <span class="status compiled">fait</span>                  |
-| Tableaux en colonnes    | Un tampon par champ                              | Caches pleins de données utiles    | Calculs plus rapides           | <span class="status compiled">fait</span>                  |
-| SIMD                    | Instructions `v128`                              | 2 à 16 valeurs par instruction     | Calculs plus rapides           | <span class="status compiled">fait</span> pour les boucles |
-| Allocateur déterministe | TLSF, `i32.clz`                                  | Temps borné, fragmentation bornée  | Applications lourdes stables   | <span class="status compiled">fait</span>                  |
-| Compactage              | Déplacement des éléments derrière leur en-tête   | Mémoire reprise à chaud            | Pas de saturation sur la durée | **à décider**                                              |
-| Transfert entre fils    | `sink` : déplacement sans copie                  | O(1) au lieu de O(n)               | Traitement en arrière-plan     | **à décider**                                              |
-| Alignement WebGPU       | Tampons alignés sur 256 octets                   | Une copie, sans conversion         | 3D et IA locales               | <span class="status planned">prévu</span>                  |
-| `@frame`                | Preuve d’absence d’allocation                    | Pas de croissance mémoire au rendu | Images régulières              | <span class="status compiled">fait</span>                  |
-| Profilage énergétique   | RAPL sur banc natif                              | Mesure reproductible               | Rapports GreenTech             | **à décider**                                              |
+| Choix technique         | Mécanisme clé                                     | Impact matériel                    | Valeur économique              | Statut                                                     |
+| ----------------------- | ------------------------------------------------- | ---------------------------------- | ------------------------------ | ---------------------------------------------------------- |
+| Possession vérifiée     | Types affines, libérations insérées et vérifiées  | Pas de ramasse-miettes             | Pas de pause, pas de fuite     | <span class="status compiled">fait</span>                  |
+| Tableaux en colonnes    | Un tampon par champ                               | Caches pleins de données utiles    | Calculs plus rapides           | <span class="status compiled">fait</span>                  |
+| SIMD                    | Instructions `v128`                               | 2 à 16 valeurs par instruction     | Calculs plus rapides           | <span class="status compiled">fait</span> pour les boucles |
+| Allocateur déterministe | TLSF, `i32.clz`                                   | Temps borné, fragmentation bornée  | Applications lourdes stables   | <span class="status compiled">fait</span>                  |
+| Compactage              | Déplacement des éléments derrière leur en-tête    | Mémoire reprise à chaud            | Pas de saturation sur la durée | **à décider**                                              |
+| Transfert entre fils    | `sink` : déplacement sans copie                   | O(1) au lieu de O(n)               | Traitement en arrière-plan     | **à décider**                                              |
+| WebGPU                  | Tableaux rangés sans trou, dans les types de WGSL | Une copie, sans conversion         | 3D et IA locales               | <span class="status compiled">fait</span>                  |
+| `@frame`                | Preuve d’absence d’allocation                     | Pas de croissance mémoire au rendu | Images régulières              | <span class="status compiled">fait</span>                  |
+| Profilage énergétique   | RAPL sur banc natif                               | Mesure reproductible               | Rapports GreenTech             | **à décider**                                              |
 
 Ce que coûtent ces choix, et dans quel ordre ils arrivent : la [feuille de route](reference/roadmap.md). Chaque choix **à décider** passera par une décision écrite, avec mesures, comme [0001](decisions/0001-webassembly-backend.md).

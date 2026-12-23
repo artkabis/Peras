@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 ## Non publié
 
+## 0.6.0 — 23 décembre 2026
+
+La phase 6 de la feuille de route, le graphisme et la performance, est faite : six phases sur sept. La version est celle du dépôt ; elle ne publie rien sur npm.
+
 ### Langage et compilateur
 
 - **Le JSON dans les modules possédés** ([décision 0067](docs/fr/decisions/0067-json-in-owned-modules.md), j1w) : `T.fromJson(text)` et `x.toJson()`, comme dans un module géré, par un lecteur et un écrivain faits pour chaque type en WebAssembly ; plus rapide que `JSON.parse` et l’objet passé sur les grands textes, plus lent sur beaucoup de petits textes dans Chromium (constat F364). `u64` et les énumérations à données n’y sont pas encore lus.
@@ -16,6 +20,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 - **Des modules gérés qui s’importent entre eux** ([décision 0080](docs/fr/decisions/0080-managed-modules-that-import-each-other.md), m1) : un fichier `.apeiron` importe les fonctions, structures, énumérations et méthodes des types exportés d’un autre, chaque fichier son propre module ES, avec `perasc build` et avec Vite ; une structure reste une valeur d’un fichier à l’autre ; les programmes découpés tournent aussi vite qu’en un fichier, leur bundle à 100 octets près.
 - **`>>>`**, le décalage non signé, tel que TypeScript le lit ([décision 0079](docs/fr/decisions/0079-unsigned-shift.md)) ; `>>>=` et les autres affectations binaires sont refusées avec E0104, qui dit quoi écrire.
 - **Le compilateur perd 98 000 octets** depuis le 2026-12-16 (5 413 240 → 5 315 440), chaque module identique : un test qui formatait l’IR (F363), un tri par texte `Debug` (F231), et les onze options mesurées et non choisies, avec le code qu’elles seules gardaient (F328).
+
+### Documentation
+
+- **Envoyer des données à WebGPU**, une [page de guide](docs/fr/guide/webgpu.md) : le tableau d’un module va au GPU par `queue.writeBuffer(buffer, 0, xs.view())`, une copie et aucune conversion ; un pont a été mesuré et rien n’a été ajouté ([décision 0084](docs/fr/decisions/0084-a-bridge-to-webgpu.md)).
 
 ## 0.5.0 — 11 décembre 2026
 
