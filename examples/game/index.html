@@ -1262,6 +1262,7 @@
               cur = {
                 a: new Float32Array(1 << 15),
                 n: 0,
+                d: [], // what `dress` works from
                 x0: 1e9,
                 x1: -1e9,
                 z0: 1e9,
@@ -1415,6 +1416,7 @@
             for (const i of ears(q))
               push([q[i][0], y1, q[i][1]], [0, 1, 0], q[i][0], q[i][1], s, t, top);
             if (solid) boxesOf(p, y0, y1);
+            if (solid && q === p && t < 4 && y1 > 5) cur.d.push([p, y0, y1, s, t]);
           }
           const rect = (x0, x1, z0, z1) => [
             [x0, z0],
@@ -1758,6 +1760,8 @@
                 z0: c.z0,
                 z1: c.z1,
                 y1: c.y1,
+                d: c.d,
+                deco: null,
               });
               o += c.n;
             }
@@ -3463,7 +3467,14 @@ void main(){vec3 d=normalize(uF+(vUV.x*2.-1.)*uTan.x*uR+(vUV.y*2.-1.)*uTan.y*uU)
             const BUILD_FS =
               HEAD +
               `
-in vec3 vP;in vec3 vN;in vec2 vW;flat in vec3 vK;out vec4 o;uniform sampler2D uAds,uNeon;
+in vec3 vP;in vec3 vN;in vec2 vW;flat in vec3 vK;out vec4 o;uniform sampler2D uAds,uNeon,uLife;
+bool alone=false;
+// A hole in the wall: where the look enters it, the side of the hole it meets, or the pane at its bottom, f then the place seen
+// there. It gives 0 at the pane, and else what light the side has: the sill most, the lintel's underside least.
+float inset(inout vec2 f,vec2 lo,vec2 hi,vec2 sz,vec3 rd,float dep,out float z){
+ vec2 r=vec2(abs(rd.x)<1e-4?1e-4:rd.x,abs(rd.y)<1e-4?1e-4:rd.y),pl=(f-lo)*sz,t=(step(vec2(0.),r)*(hi-lo)*sz-pl)/r;float tz=dep/max(rd.z,.04),ts=min(t.x,t.y);z=1.;
+ if(ts<tz){z=clamp(ts/tz,0.,1.);return t.y<t.x?(r.y>0.?.42:1.5):.8;}
+ f=clamp(f+rd.xy*tz/sz,lo,hi);return 0.;}
 // A room behind a window: the ray goes on into a box, its walls, its ceiling lamp and, at times, someone standing there.
 vec3 room(vec2 f,vec2 sz,vec3 rd,vec2 id,float seed,vec3 lamp){
  float dep=3.2+2.*h21(id+seed*.7);vec3 p=vec3(f*sz,0.);vec3 r=vec3(abs(rd.x)<1e-4?1e-4:rd.x,abs(rd.y)<1e-4?1e-4:rd.y,max(rd.z,.02));
@@ -3475,7 +3486,7 @@ vec3 room(vec2 f,vec2 sz,vec3 rd,vec2 id,float seed,vec3 lamp){
   c*=mix(.35,1.,smoothstep(.75,1.05,q.y+.35*step(.5,h21(id+floor(q.x*1.4)))));}
  else c=hue*.62;
  c*=.45+.55*smoothstep(0.,sz.y,q.y);
- float tz=(.8+dep*.3)/r.z;vec3 w=p+r*tz;if(tz<m&&h21(id*3.3+seed)>.8){float px=w.x-sz.x*(.3+.4*h21(id*5.1));
+ float tz=(.8+dep*.3)/r.z;vec3 w=p+r*tz;if(!alone&&tz<m&&h21(id*3.3+seed)>.8){float px=w.x-sz.x*(.3+.4*h21(id*5.1));
   float body=step(abs(px),.24-.05*smoothstep(1.1,1.4,w.y))*step(w.y,1.45);float head=step(length(vec2(px,w.y-1.64)),.14);c*=1.-.9*max(body,head);}
  return c*lamp;}
 void main(){
@@ -3485,25 +3496,32 @@ void main(){
  float along=abs(n.x)>.5?mod(vP.z,26.)-13.:mod(vP.x,34.)-17.;
  float scal=exp(-along*along/34.)*exp(-(vP.y-3.)*(vP.y-3.)/42.);
  vec3 bounce=(vec3(.13,.075,.045)*exp(-vP.y/18.)+vec3(1.,.56,.26)*scal*.42)*(1.-max(n.y,0.));
- vec3 light=amb+vec3(.07,.105,.2)*dif+bounce+uFlash*(.35+.65*max(n.y,0.))*.12;
+ vec3 light=amb+vec3(.07,.105,.2)*dif+vec3(.05,.035,.022)*abs(n.z)+vec3(.15,.1,.062)*max(n.y,0.)+bounce+uFlash*(.35+.65*max(n.y,0.))*.12;
  vec3 base,emis=vec3(0.);float r0=h11(seed);
  if(type>4.5){base=vec3(.09,.05,.03)*(.7+.5*vn(vM.xy*vec2(3.,.5)));}
  else if(type>3.5){base=vec3(.012,.035,.018)*(.5+.9*vn(vP.xz*.9+vP.y*1.3));light+=vec3(.12,.08,.04)*exp(-vP.y/5.);}
- else if(n.y>.5){base=vec3(.034,.037,.047)*(.7+.6*vn(vP.xz*.35));base=mix(base,vec3(1.,.16,.5)*.6,paintAt(vP.xz)*.88);base=mix(base,vec3(.62,.64,.72),uSnow*.85*smoothstep(.2,.5,vn(vP.xz*.5)+.3));
-  float ac=step(.985,h21(floor(vP.xz/3.)+seed));emis=vec3(1.,.1,.05)*ac*(.5+.5*sin(uTime*3.+seed))*.4;}
+ else if(n.y>.5){// a roof: gravel or tarred felt, its seams, its puddles
+  vec2 q=vP.xz;float g=vn(q*.35+seed),far=1.-smoothstep(50.,150.,dist);
+  base=r0<.22?vec3(.13,.07,.05):r0<.6?vec3(.075,.075,.082):vec3(.13,.125,.118);
+  base*=.6+.5*g+.35*(vn(q*7.)-.5)*far;base*=1.-.4*smoothstep(.465,.49,abs(fract(q.x/1.05+seed)-.5))*far*step(.22,r0);
+  float pd=smoothstep(.6,.68,vn(q*.2+seed*1.3))*far;base*=1.-.5*pd;emis=skyCol(reflect(-Vd,n))*pd*(.05+.6*pow(1.-max(dot(n,Vd),0.),3.));
+  base=mix(base,vec3(1.,.16,.5)*.6,paintAt(vP.xz)*.88);base=mix(base,vec3(.62,.64,.72),uSnow*.85*smoothstep(.2,.5,vn(vP.xz*.5)+.3));}
  else{
   vec2 uv=vM.xy;bool gls=type>1.5&&type<2.5;
   float bw=gls?2.:(type>2.5?2.4:3.),fh=gls?3.4:3.7;
   vec3 wall=type<.5?mix(vec3(.15,.062,.045),vec3(.2,.12,.09),r0):type<1.5?mix(vec3(.2,.2,.2),vec3(.29,.28,.26),r0):gls?vec3(.018,.03,.045):mix(vec3(.25,.25,.25),vec3(.33,.31,.28),r0);
-  float px=fwidth(uv.y)+fwidth(uv.x);
+  vec2 du=fwidth(uv);float px=du.x+du.y;
+  // Now and then a wide window, and a life behind it (idea I074).
+  float wide=gls?6.:bw*2.;vec2 wl=floor(uv/vec2(wide,fh));float wh=h21(wl*vec2(1.3,2.1)+seed+31.7);
+  bool life=wh>.94&&uv.y>fh&&fract(type)<.2;if(life){bw=wide;alone=true;}
   // The wall's grain: courses of brick or slabs of stone, stains running down, fading before they shimmer.
   float near=1.-smoothstep(.04,.16,px);
   if(!gls){vec2 bk=type<.5?vec2(.44,.15):vec2(1.5,.92);vec2 bc=vec2(uv.x/bk.x+.5*mod(floor(uv.y/bk.y),2.),uv.y/bk.y),bf=fract(bc);
    float mort=step(.06,bf.x)*step(.1,bf.y);wall*=mix(1.,(.55+.45*mort)*(.78+.44*h21(floor(bc)+seed)),near);}
   wall*=.68+.5*vn(vec2(uv.x*.9,uv.y*.09)+seed)+.12*vn(uv*2.3);
   vec2 c=uv/vec2(bw,fh),id=floor(c),f=fract(c);
-  float wx=gls?.05:.2,wy=gls?.08:.22;vec2 aa=fwidth(c)*.8+1e-4;
-  float win=smoothstep(wx-aa.x,wx+aa.x,f.x)*smoothstep(wx-aa.x,wx+aa.x,1.-f.x)*smoothstep(wy-aa.y,wy+aa.y,f.y)*smoothstep(wy*.5-aa.y,wy*.5+aa.y,1.-f.y);
+  vec2 aa=du/vec2(bw,fh)*.8+1e-4,lo=life?vec2(.06,.05):gls?vec2(.05,.08):vec2(.2,.22),hi=life?vec2(.94,.9):gls?vec2(.95,.96):vec2(.8,.89);
+  vec2 wa=smoothstep(lo-aa,lo+aa,f)*smoothstep(lo-aa,lo+aa,lo+hi-f);float win=wa.x*wa.y;vec2 f0=f;
   float fresn=pow(1.-max(dot(Vd,n),0.),4.);
   vec3 R=reflect(-Vd,n+vec3(h21(id+seed)-.5,h21(id+seed+7.)-.5,h21(id+seed+3.)-.5)*.02);
   vec3 cityR=vec3(1.,.62,.34)*pow(vn(vec2(atan(R.x,R.z)*42.,R.y*60.)),7.)*1.6*smoothstep(.35,0.,R.y);
@@ -3516,28 +3534,51 @@ void main(){
   wc*=.3+.75*pow(h21(id*2.3+seed),1.6);
   vec3 T=cross(n,vec3(0.,1.,0.));vec3 rd=vec3(-dot(Vd,T),-Vd.y,dot(Vd,n));
   vec2 sz=vec2(bw,fh);
+  // The pane stands back in the wall, and one sees the sides of the hole.
+  float deep=1.-smoothstep(.07,.22,px),rz=1.,rev=0.;
+  if(deep>0.&&win>0.)rev=inset(f,lo,hi,sz,rd,(gls?.1:.36)*deep,rz);
   vec3 inside=wc*(.5+.45*smoothstep(0.,.8,f.y));
   float par=1.-smoothstep(.1,.45,px);
   if(par>0.&&win>0.)inside=mix(inside,room(f,sz,rd,id,seed,wc*1.25),par);
-  float blind=h21(id*7.7+seed);float bl=blind>.58?smoothstep(.0,.02,f.y-(1.05-.8*fract(blind*17.))):0.;
+  if(life){float k=floor(h21(wl+seed*1.7+floor(uTime/45.+wh*90.))*12.);k=min(k,11.);lit=1.;
+   float tz=.5/max(rd.z,.12);vec2 q=f*sz+rd.xy*tz;vec2 q2=vec2(1.-q.x/sz.x,q.y/(sz.x*.5625));
+   vec3 tc=texture(uLife,(vec2(mod(k,3.),floor(k/3.))+clamp(q2,.004,.996))/vec2(3.,4.)).rgb;inside=mix(vec3(.3,.22,.15),tc*tc*.62,par);}
+  float blind=life?0.:h21(id*7.7+seed);float bl=blind>.58?smoothstep(.0,.02,f.y-(1.05-.8*fract(blind*17.))):0.;
   inside=mix(inside,wc*vec3(.85,.72,.55)*(.42+.12*sin(f.y*fh*70.)*near),bl);
-  // The frame: a sill that catches the light, a shadow under the lintel, a bar across the pane.
-  float bar=gls?0.:(1.-smoothstep(.012,.03,abs(f.y-.58)))*near;
-  float sill=gls?0.:smoothstep(.05,0.,abs(f.y-wy+.04))*step(wx-.05,f.x)*step(f.x,1.05-wx);
+  inside=min(inside,vec3(1.15));
+  // The frame round the pane, a bar across it, the lintel and the sill of the wall around, and the shade under both.
+  vec2 e2=min(f-lo,hi-f)*sz;float edge=1.-smoothstep(.045,.045+px*.7+.01,min(e2.x,e2.y));
+  float bar=gls?0.:max(edge,(1.-smoothstep(.02,.03+px*.5,life?min(abs(f.x-.35),abs(f.x-.65))*sz.x:abs(f.y-.56)*sz.y))*step(rev,.01))*(1.-smoothstep(.1,.3,px));
+  vec2 off=max(lo-f0,f0-hi)*sz;float below=(lo.y-f0.y)*sz.y,above=(f0.y-hi.y)*sz.y;
+  vec3 trim=type<.5?mix(vec3(.26,.2,.16),vec3(.3,.27,.23),r0):wall*1.35;
+  if(!gls&&deep>0.){float sill=step(0.,below)*step(below,.13)*step(off.x,.13),under=step(.13,below)*(1.-smoothstep(.13,.5,below))*step(off.x,.13);
+   float lint=step(0.,above)*step(above,.3)*step(off.x,.14)*step(type,.5);
+   wall=mix(wall,trim*1.35,sill*deep);wall*=1.-.55*under*deep;wall=mix(wall,trim*(.8+.2*step(abs(uv.x/bw-id.x-.5)*sz.x,.16)),lint*deep);
+   // limestone: tall piers, the panels between the floors sunk and darker
+   if(type>2.5)wall*=1.-.42*step(off.x,0.)*step(0.,max(below,above))*(.7+.3*step(.5,fract(f0.x*9.)));}
+  if(rev>0.)wall=trim*rev*(1.-.45*rz);
   bool shop=uv.y<4.6&&type<1.5;
   vec3 dark=vec3(.004,.006,.011);
   if(shop){float cell=floor(uv.x/6.),fx=fract(uv.x/6.);
-   float sw=step(.08,fx)*step(fx,.92)*step(.5,uv.y)*step(uv.y,3.4);
+   float sw=step(.08,fx)*step(fx,.92)*step(.5,uv.y)*step(uv.y,3.4);vec2 sf=vec2(fx,uv.y/4.);float sz2=1.,srev=0.;
+   if(sw>0.&&deep>0.)srev=inset(sf,vec2(.08,.125),vec2(.92,.85),vec2(6.,4.),rd,.6*deep,sz2);vec2 sv=vec2((cell+sf.x)*6.,sf.y*4.);
    float hp=h21(vec2(cell,seed));vec3 neon=hp<.25?vec3(1.,.14,.42):hp<.5?vec3(.1,.8,1.):hp<.8?vec3(1.,.56,.2):vec3(1.,.9,.75);
-   vec3 shp=room(vec2(fx,uv.y/4.),vec2(6.,4.),rd,vec2(cell,2.),seed,mix(vec3(1.,.86,.68),neon,.35)*1.15);
-   float good=step(.35,h21(floor(vec2(uv.x*2.2,uv.y*1.7))+seed))*step(uv.y,1.9);shp=mix(shp*.62,(.5+.5*vec3(h21(floor(vec2(uv.x*2.2,uv.y*1.7))+seed+1.),h21(floor(vec2(uv.x*2.2,uv.y*1.7))+seed+2.),h21(floor(vec2(uv.x*2.2,uv.y*1.7))+seed+3.)))*vec3(.3,.27,.24)*(.4+.6*fract(uv.y*1.7)),good);
+   vec3 shp=room(sf,vec2(6.,4.),rd,vec2(cell,2.),seed,mix(vec3(1.,.86,.68),neon,.35)*1.15);
+   // on the shelves, things of every height
+   vec2 gc=vec2(sv.x*3.6,sv.y*2.1),gi=floor(gc),gf=fract(gc);float gh=h21(gi+seed),thing=step(sv.y,2.4)*step(.5,sv.y)*step(gf.y,.3+.55*gh)*step(.1,gf.x)*step(gf.x,.55+.35*h21(gi+seed+4.));
+   vec3 gcol=mix(vec3(.5,.42,.34),.15+.6*vec3(h21(gi+seed+1.),h21(gi+seed+2.),h21(gi+seed+3.)),.55)*(.35+.5*gf.y+.25*step(gf.x,.3));
+   shp=mix(shp*.7,gcol*mix(vec3(1.,.86,.68),neon,.25)*.8,thing);shp*=1.-.75*step(.93,gf.y)*step(sv.y,2.5)*step(.4,sv.y);
    float sign=step(3.65,uv.y)*step(uv.y,4.3)*step(.12,fx)*step(fx,.88)*step(.3,hp);
    float lett=step(.35,h21(vec2(floor(uv.x*3.1),cell)))*step(3.82,uv.y)*step(uv.y,4.13);
-   base=mix(wall,dark,sw);emis=sw*(shp+glass*.6)+sign*neon*(.35+1.9*lett)*(.92+.08*sin(uTime*9.+cell*3.));}
-  else{base=mix(wall*(1.+sill*.9)*(1.-.5*smoothstep(wy*.5+.09,wy*.5,1.-f.y)*step(wx,f.x)*step(f.x,1.-wx)),dark,win);
-   emis=win*(mix(vec3(.01,.013,.02),inside,lit)*(1.-bar*.85)+glass);}
+   float mull=step(abs(abs(sf.x-.5)-.14),.007)+step(sf.y,.15);shp*=1.-.9*min(mull,1.);
+   base=srev>0.?trim*srev*(1.-.4*sz2):mix(wall,dark,sw);emis=(srev>0.?mix(vec3(1.,.72,.45),neon,.4)*.1*sz2*srev:sw*(shp+glass*.6))+sign*neon*(.35+1.9*lett)*(.92+.08*sin(uTime*9.+cell*3.));}
+  else{vec3 fr=type<.5?vec3(.2,.19,.17):vec3(.035,.033,.03);
+   base=mix(wall,rev>0.?wall:mix(dark,fr*(.6+.8*lit),bar),win);
+   emis=rev>0.?win*wc*lit*.09*rev*rz:win*(mix(vec3(.01,.013,.02),inside,lit)*(1.-bar*.92)+glass*(life?.3:1.)*(1.-bar));}
   if(gls){float sp=smoothstep(.1,.0,f.y)+smoothstep(.06,.0,f.x)*.6;base+=vec3(.03,.04,.055)*sp;}
   else{float led=smoothstep(.12,.0,abs(fract(uv.y/(fh*5.))-.02)*fh*5.*.3);base*=1.+led*.7;}
+  // Under the cornice, and in the corner of the ground, less light comes.
+  if(!gls)base*=mix(.45,1.,smoothstep(.5,2.2,vT-vP.y));
   // Screens and neon signs on some of the lower facades, as a crossing of theatres has.
   bool tsq=fract(type)>.2;float sh=h11(seed*11.7);sh=tsq?.74+.26*sh:sh*.7;
   if(type<3.5&&vT>16.&&sh>.55){
@@ -3577,6 +3618,66 @@ void main(){vec3 p=vec3(mix(aB0.x,aB0.y,aC.x),mix(aB1.x,aB1.y,aC.y),mix(aB0.z,aB
  if(aN.y>.5)w=p.xz;else if(aN.z<-.5)w=vec2(p.x-aB0.x,p.y);else if(aN.z>.5)w=vec2(aB0.y-p.x,p.y);else if(aN.x<-.5)w=vec2(aB0.w-p.z,p.y);else w=vec2(p.z-aB0.z,p.y);
  vP=p;vN=aN;vW=w;vK=vec3(aB1.zw,aTop);gl_Position=uVP*vec4(p,1.);}`,
               BUILD_FS,
+            );
+            // What stands out of the walls close by: each piece is a beam between two points of a wall, from one height to
+            // another, from one distance of the wall to another; it may climb along itself, or slope away from the wall.
+            P.deco = prog(
+              `#version 300 es
+layout(location=0) in vec3 aC;layout(location=1) in vec3 aN;layout(location=2) in vec4 aE;layout(location=3) in vec4 aY;layout(location=4) in vec4 aO;
+uniform mat4 uVP;out vec3 vP;out vec3 vN;out vec3 vU;flat out vec3 vS;flat out vec3 vK;
+void main(){vec2 d=aE.zw-aE.xy;float L=max(length(d),1e-3);vec2 t=d/L,n=vec2(t.y,-t.x);
+ float mt=mod(aO.z,16.),ov=mix(aO.x,aO.y,aC.z);
+ vec2 q=aE.xy+d*aC.x+n*ov;if(mt<1.5)q+=t*(aC.x*2.-1.)*ov;
+ vec3 p=vec3(q.x,mix(aY.x,aY.y,aC.y)+aY.z*aC.x+aY.w*aC.z,q.y);
+ vec3 along=vec3(d.x,aY.z,d.y)/L,out1=normalize(vec3(n.x*(aO.y-aO.x),aY.w,n.y*(aO.y-aO.x))),up=normalize(cross(out1,along));if(up.y<0.)up=-up;
+ vN=abs(aN.x)>.5?vec3(t.x,0.,t.y)*aN.x:abs(aN.y)>.5?up*aN.y:vec3(n.x,0.,n.y)*aN.z;
+ vS=vec3(L,aY.y-aY.x,aO.y-aO.x);vU=aC*vS;vP=p;vK=vec3(mt,floor(aO.z/16.),aO.w);gl_Position=uVP*vec4(p,1.);}`,
+              HEAD +
+                `
+in vec3 vP;in vec3 vN;in vec3 vU;flat in vec3 vS;flat in vec3 vK;out vec4 o;
+void main(){vec3 n=normalize(vN),Vd=normalize(uCam-vP);float m=floor(vK.x+.5),ty=vK.y,s=vK.z,r0=h11(s);
+ vec3 stone=ty<.5?mix(vec3(.26,.2,.16),vec3(.3,.27,.23),r0):ty<1.5?mix(vec3(.27,.27,.26),vec3(.35,.33,.3),r0):ty<2.5?vec3(.07,.085,.1):mix(vec3(.32,.31,.3),vec3(.4,.38,.34),r0);
+ vec3 a=stone,em=vec3(0.);float gl=0.,ao=1.,px=fwidth(vU.x)+fwidth(vU.y)+fwidth(vU.z);bool front=abs(dot(n,vec3(0.,1.,0.)))<.5;
+ float near=1.-smoothstep(.05,.2,px);
+ if(m<.5){a*=.8+.3*vn(vU.xy*vec2(.7,2.)+s);if(front&&vS.y>.5){float d=step(.45,fract(vU.x/.52))*step(vU.y,vS.y*.45);a*=1.-.6*d*near;a*=.75+.25*smoothstep(vS.y*.45,vS.y*.5,vU.y);}if(n.y<-.5)a*=.45;}
+ else if(m<1.5){vec2 bc=vec2(vU.x/.44+.5*mod(floor(vU.y/.15),2.),vU.y/.15),bf=fract(bc);a=ty<.5?mix(vec3(.15,.062,.045),vec3(.2,.12,.09),r0)*(.8+.4*h21(floor(bc)+s)):stone*.75;if(ty<.5)a*=mix(1.,.6+.4*step(.06,bf.x)*step(.1,bf.y),near);
+  if(vU.y>vS.y-.1)a=stone;}
+ else if(m<3.5){// a railing: its bars, its two rails; far away, a grain
+  float pw=fwidth(vU.x);float bar=step(abs(fract(vU.x/.15)-.5),.11+pw*2.),rail=step(vS.y-.05,vU.y)+step(vU.y,.05)+step(abs(vU.y-vS.y*.5),.015);
+  if(pw<.12){if(bar+rail<.5)discard;}else if(rail<.5&&mod(gl_FragCoord.x+gl_FragCoord.y,3.)<1.5)discard;a=vec3(.022,.021,.022);gl=.25;}
+ else if(m<4.5){a=vec3(.24,.25,.26)*(.8+.3*vn(vU.xy*3.+s));
+  if(n.y>.5){vec2 q=vec2(mod(vU.x,1.),vU.z)-vec2(.5,vS.z*.5);float r=length(q),w=atan(q.y,q.x+1e-5)+uTime*(3.+3.*r0);if(r<.4)a=vec3(.03)+vec3(.1)*step(.55,fract(w*.955));if(abs(r-.4)<.025)a=vec3(.12);}
+  else if(front)a*=1.-.55*step(.5,fract(vU.y/.12))*near;}
+ else if(m<5.5){float h=h11(s*3.7);vec3 c=h<.25?vec3(.42,.03,.03):h<.5?vec3(.03,.16,.09):h<.75?vec3(.03,.07,.24):vec3(.38,.2,.03);a=mix(c,vec3(.5,.47,.4),step(.5,fract(vU.x/.8)));
+  em=a*vec3(1.,.72,.42)*(n.y<-.5||front?.5:.06);}
+ else if(m<6.5){float g=step(.5,fract((vS.x>vS.z?vU.x:vU.z)/.14));if(fwidth(vS.x>vS.z?vU.x:vU.z)<.05&&g<.5&&abs(n.y)>.5)discard;a=vec3(.024,.022,.023);gl=.2;}
+ else if(m<7.5){a=vec3(.13,.09,.075)*(.8+.3*vn(vU.xy*4.));if(n.y>.5)a=vec3(.05);
+  if(front&&abs(vN.x*0.+vU.x-vS.x*.5)<.45&&vU.y<2.05){a=vec3(.05,.06,.065);if(vU.y>1.35&&vU.y<1.8&&abs(vU.x-vS.x*.5)<.22)em=vec3(.9,.62,.3)*.7;}
+  if(front&&length(vec2(vU.x-vS.x*.5,vU.y-2.25))<.09)em=vec3(3.,2.1,1.1);}
+ else if(m<8.5){vec2 q=n.y>.5?vU.xz:vU.xy;vec2 g=abs(fract(q/.7)-.5);a=vec3(.05);if(max(g.x,g.y)<.44)em=vec3(1.,.8,.5)*.55*(.6+.4*vn(q*1.5+s));}
+ else if(m<9.5){a=vec3(.3,.31,.32)*(.8+.3*vn(vU.xy*2.));a*=1.-.35*step(.93,fract(vU.x/1.2));gl=.5;}
+ else a=vec3(.07,.05,.035);
+ // the street's lamps come from below, the two worlds' light from the ends of the avenues
+ vec3 l=mix(vec3(.012,.016,.028),vec3(.05,.055,.085),n.y*.5+.5)+vec3(.07,.105,.2)*max(dot(n,MOON),0.)+vec3(.15,.1,.062)*max(n.y,0.)+vec3(.05,.035,.022)*abs(n.z)
+  +(vec3(.13,.075,.045)*exp(-vP.y/18.)+vec3(1.,.56,.26)*exp(-sq(vP.y-3.)/42.)*.3)*(1.-max(n.y,0.))+uFlash*(.35+.65*max(n.y,0.))*.12;
+ float fr=pow(1.-max(dot(n,Vd),0.),4.);
+ vec3 c=a*l*1.15+skyCol(reflect(-Vd,n))*gl*(.1+.6*fr)+em;if(n.y>.6&&m!=5.)c=mix(c,vec3(.62,.64,.72)*l,uSnow*.8);
+ o=vec4(clamp(fogged(c,vP),0.,8.),1.);}`,
+            );
+            // The water tanks: staves, iron hoops, a cone for a roof.
+            P.tank = prog(
+              `#version 300 es
+layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aT;layout(location=3) in vec2 aH;
+uniform mat4 uVP;out vec3 vP;out vec3 vN;out vec3 vL;flat out float vK;
+void main(){float y=aP.y<=1.?aP.y*aH.x:aH.x+(aP.y-1.)*1.5;vec3 p=vec3(aP.x*aT.w,y,aP.z*aT.w);vL=vec3(atan(aP.z,aP.x+1e-5)*aT.w,y,aH.x);vN=aN;vK=aH.y;vP=p+aT.xyz;gl_Position=uVP*vec4(vP,1.);}`,
+              HEAD +
+                `
+in vec3 vP;in vec3 vN;in vec3 vL;flat in float vK;out vec4 o;
+void main(){vec3 n=normalize(vN);float st=floor(vL.x/.16),px=fwidth(vL.y)*2.;
+ vec3 a=vec3(.13,.085,.055)*(.65+.6*h21(vec2(st,vK)))*(.8+.4*vn(vec2(vL.x*4.,vL.y*.6)+vK));a*=1.-.5*step(.9,fract(vL.x/.16))*(1.-smoothstep(.05,.2,px));
+ if(vL.y>vL.z+.001)a=vec3(.07,.06,.058)*(.7+.5*h21(vec2(st,3.)));else if(fract(vL.y/.62)<.1)a=vec3(.03);
+ vec3 l=mix(vec3(.02,.022,.034),vec3(.05,.055,.085),n.y*.5+.5)+vec3(.09,.13,.23)*max(dot(n,MOON),0.)+vec3(.17,.115,.07)*max(n.y,0.)+vec3(.13,.09,.055)*abs(n.z)+uFlash*.12;
+ vec3 c=a*l*1.5;if(n.y>.4)c=mix(c,vec3(.6)*l,uSnow*.8);o=vec4(clamp(fogged(c,vP),0.,8.),1.);}`,
             );
             P.ground = prog(
               `#version 300 es
@@ -4030,6 +4131,2256 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             attr(3, 1, 11, 10);
             buildData = null; // the graphics card has it now
           });
+          // ---------- the lives behind the windows (idea I074): a theatre of twelve small stages, modelled and lit, one played again
+          // at each frame into a sheet that the rooms of the buildings show ----------
+          function livesOf(gl, M, SW, SH) {
+            const compile = (vs, fs) => {
+              const p = gl.createProgram();
+              for (const [t, s] of [
+                [gl.VERTEX_SHADER, vs],
+                [gl.FRAGMENT_SHADER, fs],
+              ]) {
+                const h = gl.createShader(t);
+                gl.shaderSource(h, s);
+                gl.compileShader(h);
+                if (!gl.getShaderParameter(h, gl.COMPILE_STATUS))
+                  throw new Error(gl.getShaderInfoLog(h));
+                gl.attachShader(p, h);
+              }
+              gl.linkProgram(p);
+              const at = {};
+              return { p, u: (n) => (at[n] ??= gl.getUniformLocation(p, n)) };
+            };
+            const VS = `#version 300 es
+layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aU;layout(location=3) in vec4 aX;layout(location=4) in vec4 aY;layout(location=5) in vec4 aZ;layout(location=6) in vec4 aC;layout(location=7) in vec4 aM;
+uniform mat4 uVP,uLP;out vec3 vP;out vec3 vN;out vec2 vU;out vec3 vS;out vec3 vO;flat out vec4 vC;flat out vec4 vM;
+void main(){vec3 x=vec3(aX.x,aY.x,aZ.x),y=vec3(aX.y,aY.y,aZ.y),z=vec3(aX.z,aY.z,aZ.z);vP=x*aP.x+y*aP.y+z*aP.z+vec3(aX.w,aY.w,aZ.w);
+ vN=normalize(mat3(cross(y,z),cross(z,x),cross(x,y))*1e3*aN);vU=aU;vC=aC;vM=aM;vO=aP;vec4 s=uLP*vec4(vP,1.);vS=s.xyz*.5+.5;gl_Position=uVP*vec4(vP,1.);}`;
+            const show = compile(
+              VS,
+              `#version 300 es
+precision highp float;precision highp sampler2DShadow;
+in vec3 vP;in vec3 vN;in vec2 vU;in vec3 vS;in vec3 vO;flat in vec4 vC;flat in vec4 vM;out vec4 o;
+uniform vec3 uEye,uL,uKey,uAmb,uRim;uniform sampler2DShadow uShadow;uniform sampler2D uSigns;
+float h(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+void main(){vec3 n=normalize(vN),v=normalize(uEye-vP);vec3 a=vC.rgb;float gloss=vM.x,em=vC.a;int k=int(vM.y+.5);
+ if(k>=100){float i=float(k-100);vec2 q=vec2(vU.x,1.-vU.y);if(abs(vO.z)>.49&&vO.z>0.){a=texture(uSigns,(vec2(mod(i,4.),floor(i/4.))+clamp(q,.01,.99))/vec2(4.,6.)).rgb;a*=a;}else{a=vec3(.05);em=0.;}}
+ else if(k==1){float b=step(.5,fract(vP.x*2.4));a*=.9+.13*b;a*=.94+.1*n2(vP.xy*30.);}// striped paper
+ else if(k==2){float p=floor(vP.x/.21);a*=.72+.34*h(vec2(p,3.))+.16*(n2(vec2(vP.x*60.,vP.z*3.+p))-.5);a*=1.-.5*step(.965,fract(vP.x/.21));}// boards
+ else if(k==3){vec2 q=vP.xz*3.;a*=.75+.45*n2(q*9.);float r=length(vO.xz);a=mix(a,a*2.1+.03,smoothstep(.02,.0,abs(r-.42)-.012));}// a round rug
+ else if(k==4)a*=.7+.5*n2(vec2(vO.x*3.,vO.y*22.)+vO.z*5.);// wood
+ else if(k==5){a*=.8+.34*n2(vP.xy*70.+vP.z*40.);gloss*=.12;}// cloth
+ else if(k==6){vec2 t=fract(vP.xy*4.);a*=(step(.04,t.x)*step(.04,t.y))*.25+.75;}// tiles
+ else if(k==7){gloss*=.12;float s=step(.5,fract(vO.y*4.));a=mix(vec3(.02),vec3(.75),s);}// a striped jersey
+ float sh=0.;vec2 t=1./vec2(textureSize(uShadow,0));float bias=.0022+.004*(1.-max(dot(n,uL),0.));
+ for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)sh+=texture(uShadow,vec3(vS.xy+vec2(x,y)*t*1.7,vS.z-bias));sh/=9.;
+ float d=dot(n,uL),w=max((d+.25)/1.25,0.)*mix(1.,sh,smoothstep(-.1,.2,d));w=min(w,max(d+.25,0.)*.8*sh+.25*max(d+.25,0.));
+ float ao=.55+.45*smoothstep(0.,.55,vP.y);ao*=.7+.3*smoothstep(-1.35,-.7,vP.z);
+ vec3 l=uAmb*(.65+.35*n.y)*ao+uKey*w;
+ float f=1.-max(dot(n,v),0.);f=f*f*f;vec3 hv=normalize(uL+v);float s=max(dot(n,hv),0.);s=s*s;s=s*s;s=s*s;s=s*s;s=s*s;
+ vec3 c=a*l+uRim*f*(.12+gloss*.5)*ao+uKey*s*gloss*sh*1.6;c=mix(c,a*1.7,em);
+ c=c/(1.+c*.35);o=vec4(sqrt(clamp(c,0.,1.)),1.);}`,
+            );
+            const cast = compile(
+              VS,
+              `#version 300 es
+precision mediump float;out vec4 o;void main(){o=vec4(1.);}`,
+            );
+            // the shapes: a ball, a box with soft edges, a drum
+            const shapes = {};
+            const shape = (name, tri) => {
+              const v = new Float32Array(tri.flat()),
+                a = gl.createVertexArray(),
+                buf = gl.createBuffer(),
+                inst = gl.createBuffer();
+              gl.bindVertexArray(a);
+              gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+              gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+              [
+                [0, 3, 0],
+                [1, 3, 12],
+                [2, 2, 24],
+              ].forEach(([l, n, o]) => {
+                gl.enableVertexAttribArray(l);
+                gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, o);
+              });
+              gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+              for (let i = 0; i < 5; i++) {
+                gl.enableVertexAttribArray(3 + i);
+                gl.vertexAttribPointer(3 + i, 4, gl.FLOAT, false, 80, i * 16);
+                gl.vertexAttribDivisor(3 + i, 1);
+              }
+              gl.bindVertexArray(null);
+              shapes[name] = { vao: a, inst, n: v.length / 8, list: [] };
+            };
+            const unit = (p) => {
+              const l = Math.hypot(...p) || 1;
+              return p.map((q) => q / l);
+            };
+            const grid = (nu, nv, f) => {
+              const out = [];
+              for (let i = 0; i < nu; i++)
+                for (let j = 0; j < nv; j++)
+                  for (const [a, b] of [
+                    [0, 0],
+                    [1, 0],
+                    [1, 1],
+                    [0, 0],
+                    [1, 1],
+                    [0, 1],
+                  ])
+                    out.push(f((i + a) / nu, (j + b) / nv));
+              return out;
+            };
+            shape(
+              "ball",
+              grid(22, 14, (u, v) => {
+                const a = u * Math.PI * 2,
+                  b = v * Math.PI,
+                  n = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)];
+                return [...n.map((q) => q / 2), ...n, u, 1 - v];
+              }),
+            );
+            const soft = (r) =>
+              [
+                [0, 1, 2, 1],
+                [0, 1, 2, -1],
+                [1, 2, 0, 1],
+                [1, 2, 0, -1],
+                [2, 0, 1, 1],
+                [2, 0, 1, -1],
+              ].flatMap(([a, b, c, s]) =>
+                grid(6, 6, (u, v) => {
+                  const e = (q) => {
+                      const t = [0, 0.03, 0.08, 0.5, 0.92, 0.97, 1][Math.round(q * 6)];
+                      return t - 0.5;
+                    },
+                    p = [0, 0, 0];
+                  p[a] = e(s > 0 ? u : 1 - u);
+                  p[b] = e(v);
+                  p[c] = 0.5 * s;
+                  const core = p.map((q) => Math.max(-0.5 + r, Math.min(0.5 - r, q))),
+                    n = unit(p.map((q, i) => q - core[i]));
+                  return [...core.map((q, i) => q + n[i] * r), ...n, p[a] * 1 + 0.5, p[b] + 0.5];
+                }),
+              );
+            shape("box", soft(0.05));
+            shape("pad", soft(0.24));
+            shape("drum", [
+              ...grid(26, 1, (u, v) => {
+                const a = u * Math.PI * 2;
+                return [
+                  Math.cos(a) / 2,
+                  v - 0.5,
+                  Math.sin(a) / 2,
+                  Math.cos(a),
+                  0,
+                  Math.sin(a),
+                  u,
+                  v,
+                ];
+              }),
+              ...[1, -1].flatMap((s) =>
+                grid(26, 1, (u, v) => {
+                  const a = u * Math.PI * 2;
+                  return [(Math.cos(a) / 2) * v, s / 2, (Math.sin(a) / 2) * v, 0, s, 0, v, v];
+                }),
+              ),
+            ]);
+            // the signs and the screens
+            const signs = document.createElement("canvas");
+            signs.width = 1024;
+            signs.height = 960;
+            {
+              const g = signs.getContext("2d");
+              const cell = (i, bg, draw) => {
+                g.save();
+                g.translate((i % 4) * 256, Math.floor(i / 4) * 160);
+                g.beginPath();
+                g.rect(0, 0, 256, 160);
+                g.clip();
+                g.fillStyle = bg;
+                g.fillRect(0, 0, 256, 160);
+                draw(g);
+                g.restore();
+              };
+              const say =
+                (lines, c = "#fff") =>
+                (q) => {
+                  q.fillStyle = c;
+                  q.textAlign = "center";
+                  lines.forEach(([s, y, z, col]) => {
+                    q.fillStyle = col ?? c;
+                    q.font = `900 ${z}px Barlow, system-ui, sans-serif`;
+                    q.fillText(s, 128, y, 244);
+                  });
+                };
+              const face = (q, x, y, r, hair, skin = "#eab08c", sad = false) => {
+                q.fillStyle = hair;
+                q.beginPath();
+                q.arc(x, y - r * 0.15, r * 1.12, 0, 7);
+                q.fill();
+                q.fillStyle = skin;
+                q.beginPath();
+                q.arc(x, y + r * 0.12, r * 0.92, 0, 7);
+                q.fill();
+                q.fillStyle = "#1b1410";
+                for (const s of [-1, 1])
+                  q.fillRect(x + s * r * 0.36 - r * 0.08, y, r * 0.16, r * 0.2);
+                q.strokeStyle = "#7a2f24";
+                q.lineWidth = r * 0.1;
+                q.beginPath();
+                if (sad) q.arc(x, y + r * 0.85, r * 0.32, 3.6, 5.8);
+                else q.arc(x, y + r * 0.35, r * 0.32, 0.3, 2.8);
+                q.stroke();
+              };
+              cell(0, "#10131c", (q) => {
+                for (let i = 0; i < 6; i++) {
+                  q.fillStyle = ["#35557c", "#7c3b35", "#3b6b4a", "#6b5a33", "#55407a", "#2f6b6b"][
+                    i
+                  ];
+                  q.fillRect(8 + (i % 3) * 82, 8 + (i > 2 ? 76 : 0), 76, 68);
+                  face(
+                    q,
+                    46 + (i % 3) * 82,
+                    46 + (i > 2 ? 76 : 0),
+                    20,
+                    ["#2a1a12", "#c79a3a", "#888", "#111", "#7a3015", "#333"][i],
+                  );
+                }
+              });
+              cell(
+                1,
+                "#b3121c",
+                say([
+                  ["POSTE", 70, 58],
+                  ["SUPPRIMÉ", 124, 52],
+                ]),
+              );
+              cell(2, "#c8322c", say([["HUMAIN", 100, 60]]));
+              cell(
+                3,
+                "#f3ead2",
+                say([
+                  ["STUDIO 2 M²", 56, 40, "#1b1b22"],
+                  ["CALME ÉTERNEL", 92, 25, "#1b1b22"],
+                  ["1 900 €", 142, 48, "#b3121c"],
+                ]),
+              );
+              cell(4, "#1f8a3c", say([["LOUÉ", 108, 84]]));
+              cell(
+                5,
+                "#e9e2d2",
+                say([
+                  ["MARI", 74, 66, "#1b1b22"],
+                  ["2.0", 136, 66, "#c81e6a"],
+                ]),
+              );
+              cell(6, "#7fa6b8", (q) => {
+                face(q, 128, 84, 52, "#e6e6ea");
+                q.fillStyle = "#1b1b22";
+                q.font = "800 18px Barlow, system-ui, sans-serif";
+                q.textAlign = "center";
+                q.fillText("MAMIE · VERSION GRATUITE", 128, 154, 250);
+              });
+              cell(
+                7,
+                "#ffd21f",
+                say([
+                  ["PUBLICITÉ", 74, 48, "#1b1b22"],
+                  ["MAMIE REVIENT DANS 30 s", 118, 21, "#1b1b22"],
+                ]),
+              );
+              cell(
+                8,
+                "#0e2a52",
+                say([
+                  ["VOTRE APPEL COMPTE", 50, 24],
+                  ["2e", 130, 86, "#ffd21f"],
+                ]),
+              );
+              cell(
+                9,
+                "#0e2a52",
+                say([
+                  ["VOTRE APPEL COMPTE", 50, 24],
+                  ["3e", 130, 86, "#ff5a4a"],
+                ]),
+              );
+              cell(10, "#f4f1ea", say([["IMPAYÉ", 100, 62, "#b3121c"]]));
+              cell(
+                11,
+                "#ffd21f",
+                say([
+                  ["CERCUEIL PRO", 60, 36, "#1b1b22"],
+                  ["LE 2e À -50 %", 100, 32, "#b3121c"],
+                  ["Ignorer dans 5 s", 146, 24, "#1b1b22"],
+                ]),
+              );
+              cell(12, "#1b1b22", say([["IGNORER ›", 98, 50]]));
+              cell(
+                13,
+                "#e8dcc0",
+                say([
+                  ["AFFAIRES", 76, 46, "#3a2a18"],
+                  ["PERSO", 126, 46, "#3a2a18"],
+                ]),
+              );
+              cell(14, "#b98f5a", (q) => {
+                const P = [
+                  [40, 40],
+                  [120, 32],
+                  [206, 44],
+                  [60, 112],
+                  [150, 104],
+                  [220, 120],
+                ];
+                q.strokeStyle = "#c8161c";
+                q.lineWidth = 4;
+                q.beginPath();
+                P.forEach(([x, y]) => {
+                  q.moveTo(128, 76);
+                  q.lineTo(x, y);
+                });
+                q.stroke();
+                for (const [x, y] of P) {
+                  q.fillStyle = "#fff";
+                  q.fillRect(x - 22, y - 22, 44, 44);
+                  q.fillStyle = "#23283a";
+                  q.fillRect(x - 18, y - 18, 36, 32);
+                  q.fillStyle = "#ff8a3c";
+                  q.fillRect(x - 6, y - 4, 12, 16);
+                  q.fillStyle = "#111";
+                  q.beginPath();
+                  q.arc(x, y - 6, 9, 0, 7);
+                  q.fill();
+                }
+              });
+              cell(
+                15,
+                "#f4f1ea",
+                say([
+                  ["NOTE", 54, 40, "#1b1b22"],
+                  ["−5", 140, 92, "#b3121c"],
+                ]),
+              );
+              [
+                ["80 €", 16],
+                ["240 €", 17],
+                ["1 900 €", 18],
+              ].forEach(([t, i]) => cell(i, "#100c06", say([[t, 108, 70, "#ff8a1f"]])));
+              cell(
+                20,
+                "#e9f2e6",
+                say([
+                  ["MARI", 66, 56, "#1b1b22"],
+                  ["1.0", 132, 70, "#5a6a5c"],
+                ]),
+              );
+              cell(19, "#ffd21f", (q) => {
+                q.fillStyle = "#111";
+                for (let i = -1; i < 6; i++) {
+                  q.beginPath();
+                  q.moveTo(i * 60, 160);
+                  q.lineTo(i * 60 + 60, 0);
+                  q.lineTo(i * 60 + 90, 0);
+                  q.lineTo(i * 60 + 30, 160);
+                  q.fill();
+                }
+              });
+            }
+            const texture = (w, h, src = null) => {
+              const t = gl.createTexture();
+              gl.bindTexture(gl.TEXTURE_2D, t);
+              if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+              else gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+              for (const [k, v] of [
+                [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+                [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+                [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+                [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+              ])
+                gl.texParameteri(gl.TEXTURE_2D, k, v);
+              return t;
+            };
+            gl.activeTexture(gl.TEXTURE0);
+            const signTex = texture(0, 0, signs),
+              sheet = texture(SW * 3, SH * 4),
+              flat = texture(SW, SH);
+            const SM = 512,
+              shadowTex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SM, SM);
+            for (const [k, v] of [
+              [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+              [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+              [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+              [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+              [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE],
+              [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL],
+            ])
+              gl.texParameteri(gl.TEXTURE_2D, k, v);
+            const fbo = (f) => {
+              const b = gl.createFramebuffer();
+              gl.bindFramebuffer(gl.FRAMEBUFFER, b);
+              f();
+              return b;
+            };
+            const shadowFB = fbo(() => {
+              gl.framebufferTexture2D(
+                gl.FRAMEBUFFER,
+                gl.DEPTH_ATTACHMENT,
+                gl.TEXTURE_2D,
+                shadowTex,
+                0,
+              );
+              gl.drawBuffers([gl.NONE]);
+              gl.readBuffer(gl.NONE);
+            });
+            const msFB = fbo(() => {
+              for (const [fmt, at] of [
+                [gl.RGBA8, gl.COLOR_ATTACHMENT0],
+                [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT],
+              ]) {
+                const r = gl.createRenderbuffer();
+                gl.bindRenderbuffer(gl.RENDERBUFFER, r);
+                gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, fmt, SW, SH);
+                gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r);
+              }
+            });
+            const flatFB = fbo(() =>
+              gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, flat, 0),
+            );
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+            // ---- what the stages are made of ----
+            const chain = (...m) => m.reduce((a, b) => M.mul(a, b));
+            const { T, S, RX, RY } = M,
+              RZ = (a) => {
+                const c = Math.cos(a),
+                  s = Math.sin(a);
+                return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+              };
+            const hex = (h) => {
+              const v = parseInt(h.length < 5 ? h.slice(1).replace(/./g, "$&$&") : h.slice(1), 16);
+              return [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((q) => (q / 255) ** 2.2);
+            };
+            const seen = new Map();
+            const lin = (c) =>
+              typeof c === "string" ? (seen.get(c) ?? (seen.set(c, hex(c)), seen.get(c))) : c;
+            // one shape: its kind, its place, its colour; o: glow, gloss, pattern or sign
+            const put = (kind, m, c, o = {}) => {
+              const q = lin(c);
+              shapes[kind].list.push(
+                m[0],
+                m[4],
+                m[8],
+                m[12],
+                m[1],
+                m[5],
+                m[9],
+                m[13],
+                m[2],
+                m[6],
+                m[10],
+                m[14],
+                q[0],
+                q[1],
+                q[2],
+                o.glow ?? 0,
+                o.gloss ?? 0.12,
+                o.sign !== undefined ? 100 + o.sign : (o.pat ?? 0),
+                0,
+                0,
+              );
+            };
+            let root = T(0, 0, 0);
+            const at = (x, y, z, m = null) =>
+              m ? chain(root, T(x, y, z), m) : chain(root, T(x, y, z));
+            const ball = (x, y, z, a, b, c, col, o) =>
+              put("ball", chain(at(x, y, z), S(a, b, c)), col, o);
+            const box = (x, y, z, a, b, c, col, o = {}) =>
+              put(o.pad ? "pad" : "box", chain(at(x, y, z, o.m), S(a, b, c)), col, o);
+            const drum = (x, y, z, r, h, col, o = {}) =>
+              put("drum", chain(at(x, y, z, o.m), S(r * 2, h, r * 2)), col, o);
+            // a limb: a drum between two points, a ball at each end
+            const limb = (p, q, r, col, o, r2 = r) => {
+              const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]],
+                L = Math.hypot(...d) || 1e-4,
+                y = d.map((v) => v / L),
+                x = unit(Math.abs(y[1]) > 0.95 ? [y[1], -y[0], 0] : [y[2], 0, -y[0]]),
+                z = [
+                  x[1] * y[2] - x[2] * y[1],
+                  x[2] * y[0] - x[0] * y[2],
+                  x[0] * y[1] - x[1] * y[0],
+                ];
+              const m = new Float32Array([
+                x[0] * r * 2,
+                x[1] * r * 2,
+                x[2] * r * 2,
+                0,
+                d[0],
+                d[1],
+                d[2],
+                0,
+                z[0] * r * 2,
+                z[1] * r * 2,
+                z[2] * r * 2,
+                0,
+                (p[0] + q[0]) / 2,
+                (p[1] + q[1]) / 2,
+                (p[2] + q[2]) / 2,
+                1,
+              ]);
+              put("drum", chain(root, m), col, o);
+              ball(...p, r * 2, r * 2, r * 2, col, o);
+              ball(...q, r2 * 2, r2 * 2, r2 * 2, col, o);
+            };
+            const bend = (a, c, l, toward) => {
+              const d = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+                D = Math.min(Math.hypot(...d), l * 1.999),
+                u = unit(d),
+                h = Math.sqrt(Math.max(0, l * l - (D * D) / 4)),
+                k = toward[0] * u[0] + toward[1] * u[1] + toward[2] * u[2],
+                w = unit(toward.map((q, i) => q - k * u[i]));
+              return [
+                [0, 1, 2].map((i) => a[i] + (u[i] * D) / 2 + w[i] * h),
+                [0, 1, 2].map((i) => a[i] + u[i] * D),
+              ];
+            };
+            // Someone. Their hips stand at `hip`; hands and feet are given as places, in metres from the ground under them.
+            const who = (x, z, turn, o = {}) => {
+              const keep = root;
+              root = chain(
+                root,
+                T(x, o.y ?? 0, z),
+                RY(turn),
+                S(o.k ?? 1, o.k ?? 1, o.k ?? 1),
+                o.m ?? T(0, 0, 0),
+              );
+              const {
+                  skin = "#e8a783",
+                  hair = "#3a2417",
+                  shirt = "#3f638f",
+                  pants = "#2c3040",
+                  shoes = "#17151a",
+                  hip = [0, 0.62, 0],
+                  lean = 0,
+                  roll = 0,
+                  head = [0, 0, 0],
+                  mood = "flat",
+                  style = "short",
+                  brow = 0,
+                } = o,
+                hands = o.hands ?? [
+                  [-0.36, 0.62, 0.05],
+                  [0.36, 0.62, 0.05],
+                ],
+                feet = o.feet ?? [
+                  [-0.12, 0.05, 0.02],
+                  [0.12, 0.05, 0.02],
+                ],
+                body = chain(T(...hip), RX(lean), RZ(roll)),
+                on = (p) => {
+                  const q = chain(body, T(...p));
+                  return [q[12], q[13], q[14]];
+                };
+              for (const s of [0, 1]) {
+                const g = s ? 1 : -1,
+                  h = on([g * 0.1, 0, 0]),
+                  [kn, ft] = bend(h, feet[s], 0.31, o.knee ?? [g * 0.25, 0.2, 1]),
+                  leg = o.bare ? skin : pants;
+                limb(h, kn, 0.085, o.shorts ?? leg, { pat: o.shorts || !o.bare ? 5 : 0 }, 0.075);
+                limb(kn, ft, 0.066, leg, { pat: o.bare ? 0 : 5 });
+                box(
+                  ft[0],
+                  ft[1] - 0.005,
+                  ft[2] + 0.05,
+                  0.13,
+                  0.1,
+                  0.25,
+                  o.barefoot ? skin : shoes,
+                  { pad: true, gloss: 0.4 },
+                );
+              }
+              const chest = chain(root, body);
+              const part = (kind, p, s, col, q) =>
+                put(kind, chain(chest, T(...p), S(...s)), col, q);
+              part("pad", [0, 0.03, 0], [0.36, 0.24, 0.26], o.shorts ?? (o.bare ? skin : pants), {
+                pat: 5,
+              });
+              part("pad", [0, 0.27, 0], [0.42, 0.46, 0.29], shirt, { pat: o.pat ?? 5 });
+              part("ball", [0, 0.2, 0.05], [0.37, 0.3, 0.26 + (o.belly ?? 0)], shirt, {
+                pat: o.pat ?? 5,
+              });
+              if (o.tie) {
+                part("pad", [0, 0.34, 0.125], [0.13, 0.26, 0.06], "#f3f0ea");
+                part("pad", [0, 0.3, 0.155], [0.05, 0.24, 0.03], o.tie);
+              }
+              for (const s of [0, 1]) {
+                const g = s ? 1 : -1,
+                  h = on([g * 0.2, 0.42, 0]),
+                  [el, hd] = bend(h, hands[s], 0.25, o.elbow ?? [g * 0.8, -0.7, -0.5]);
+                limb(h, el, 0.066, o.sleeve ?? shirt, { pat: o.pat ?? 5 }, 0.058);
+                limb(el, hd, 0.05, o.bareArms ? skin : (o.sleeve ?? shirt), {
+                  pat: o.bareArms ? 0 : (o.pat ?? 5),
+                });
+                ball(hd[0], hd[1], hd[2], 0.125, 0.125, 0.125, o.gloves ?? skin);
+              }
+              // the head
+              const hd = chain(chest, T(0, 0.58, 0.02), RY(head[0]), RX(head[1]), RZ(head[2])),
+                on2 = (kind, p, s, col, q, m) =>
+                  put(
+                    kind,
+                    m ? chain(hd, T(...p), m, S(...s)) : chain(hd, T(...p), S(...s)),
+                    col,
+                    q,
+                  );
+              put("drum", chain(chest, T(0, 0.5, 0), S(0.13, 0.14, 0.13)), skin);
+              on2("ball", [0, 0.17, 0], [0.42, 0.44, 0.4], skin, { gloss: 0.18 });
+              on2("ball", [0, 0.07, 0.03], [0.33, 0.26, 0.32], skin, { gloss: 0.18 });
+              for (const g of [-1, 1])
+                on2("ball", [g * 0.21, 0.15, -0.01], [0.07, 0.11, 0.07], skin);
+              on2("ball", [0, 0.12, 0.205], [0.07, 0.06, 0.07], skin, { gloss: 0.3 });
+              const wide = mood === "fear" ? 1.5 : 1,
+                shut = mood === "sleep" || (o.blink !== false && (now * 0.7 + x * 3.1) % 3.7 < 0.1);
+              for (const g of [-1, 1]) {
+                if (shut) on2("pad", [g * 0.085, 0.175, 0.188], [0.08, 0.015, 0.02], "#3a1d14");
+                else {
+                  on2(
+                    "ball",
+                    [g * 0.085, 0.18, 0.168],
+                    [0.095 * wide, 0.11 * wide, 0.07],
+                    "#f6f4ee",
+                    { gloss: 0.6 },
+                  );
+                  on2(
+                    "ball",
+                    [g * 0.082 + (o.look ?? 0) * 0.018, 0.178 + (o.up ?? 0) * 0.018, 0.196],
+                    [0.045, 0.058, 0.03],
+                    "#140d0b",
+                    { gloss: 1 },
+                  );
+                }
+                const tilt = mood === "sad" || mood === "fear" ? -0.45 : mood === "angry" ? 0.5 : 0;
+                on2(
+                  "pad",
+                  [g * 0.09, 0.262 + brow * 0.02, 0.178],
+                  [0.1, 0.024, 0.03],
+                  hair,
+                  {},
+                  RZ(g * tilt),
+                );
+              }
+              if (mood === "smile" || mood === "sad")
+                for (let i = -3; i <= 3; i++)
+                  on2(
+                    "ball",
+                    [
+                      i * 0.021,
+                      (mood === "smile" ? 0.028 : 0.055) +
+                        (mood === "smile" ? 1 : -1) * i * i * 0.0034,
+                      0.183 - i * i * 0.002,
+                    ],
+                    [0.026, 0.02, 0.02],
+                    "#6b1f1a",
+                  );
+              else if (mood === "fear" || mood === "talk") {
+                const k = mood === "fear" ? 1 : 0.35 + 0.65 * Math.abs(Math.sin(now * 9 + x));
+                on2("ball", [0, 0.04, 0.178], [0.075, 0.09 * k + 0.012, 0.04], "#3a0d0c");
+              } else on2("pad", [0, 0.045, 0.185], [0.08, 0.016, 0.02], "#6b1f1a");
+              if (style !== "bald") {
+                on2("ball", [0, 0.235, -0.045], [0.455, 0.37, 0.42], hair, { gloss: 0.35 });
+                on2("ball", [0.06, 0.345, 0.09], [0.31, 0.13, 0.2], hair, { gloss: 0.35 });
+              }
+              if (style === "bun")
+                on2("ball", [0, 0.44, -0.08], [0.2, 0.18, 0.2], hair, { gloss: 0.35 });
+              if (style === "long")
+                for (const g of [-1, 1])
+                  on2("ball", [g * 0.17, 0.05, -0.08], [0.17, 0.42, 0.22], hair, { gloss: 0.35 });
+              if (o.glasses)
+                for (const g of [-1, 1])
+                  on2(
+                    "drum",
+                    [g * 0.088, 0.178, 0.2],
+                    [0.12, 0.012, 0.12],
+                    "#1b1b22",
+                    { gloss: 1 },
+                    RX(1.57),
+                  );
+              o.on?.(on2, chest);
+              root = keep;
+            };
+            const table = (x, y, z, w, d, c = "#7a4c2c") => {
+              box(x, y, z, w, 0.06, d, c, { pat: 4, gloss: 0.3 });
+              for (const a of [-1, 1])
+                for (const b of [-1, 1])
+                  box(x + a * (w / 2 - 0.07), y / 2, z + b * (d / 2 - 0.07), 0.06, y, 0.06, c, {
+                    pat: 4,
+                  });
+            };
+            const screen = (x, y, z, w, h, i, o = {}) => {
+              box(x, y, z - 0.03, w + 0.07, h + 0.07, 0.05, "#121319", { gloss: 0.8, m: o.m });
+              put("box", chain(at(x, y, z, o.m), S(w, h, 0.03)), "#ffffff", {
+                sign: i,
+                glow: o.glow ?? 0.85,
+              });
+            };
+            const sofa = (x, z, w, c) => {
+              box(x, 0.24, z, w, 0.34, 0.8, c, { pad: true, pat: 5 });
+              box(x, 0.62, z - 0.34, w, 0.68, 0.24, c, { pad: true, pat: 5 });
+              for (const g of [-1, 1])
+                box(x + (g * (w - 0.1)) / 2, 0.42, z + 0.02, 0.24, 0.52, 0.84, c, {
+                  pad: true,
+                  pat: 5,
+                });
+            };
+            const plant = (x, z, c = "#2f6b35", dead = 0) => {
+              drum(x, 0.16, z, 0.15, 0.32, "#a4552e");
+              for (let i = 0; i < 7; i++) {
+                const a = i * 0.9,
+                  h = dead ? 0.42 : 0.85 + (i % 3) * 0.12;
+                limb([x, 0.3, z], [x + Math.cos(a) * 0.12, 0.62, z + Math.sin(a) * 0.1], 0.012, c);
+                limb(
+                  [x + Math.cos(a) * 0.12, 0.62, z + Math.sin(a) * 0.1],
+                  [x + Math.cos(a) * 0.32, h, z + Math.sin(a) * 0.24],
+                  0.012,
+                  c,
+                  {},
+                  0.055,
+                );
+              }
+            };
+            const lamp = (x, z, on = 1) => {
+              drum(x, 0.02, z, 0.14, 0.04, "#2a2a30", { gloss: 0.6 });
+              limb([x, 0.03, z], [x, 1.45, z], 0.015, "#2a2a30");
+              drum(x, 1.58, z, 0.2, 0.3, "#ffdf9e", { glow: 0.9 * on });
+            };
+            const cat = (x, y, z, turn, o = {}) => {
+              const keep = root,
+                c = "#c9702a",
+                l = "#f1d3ab";
+              root = chain(root, T(x, y, z), RY(turn), S(1.25, 1.25, 1.25));
+              ball(0, 0.2, 0, 0.3, 0.42, 0.28, c);
+              ball(0, 0.17, 0.08, 0.2, 0.3, 0.18, l);
+              ball(0, 0.47, 0.03, 0.3, 0.26, 0.27, c, { gloss: 0.2 });
+              ball(0, 0.42, 0.14, 0.15, 0.1, 0.1, l);
+              ball(0, 0.45, 0.19, 0.035, 0.025, 0.03, "#5a2018");
+              for (const g of [-1, 1]) {
+                put("ball", chain(at(g * 0.1, 0.6, 0.02), RZ(-g * 0.35), S(0.09, 0.17, 0.05)), c);
+                ball(g * 0.07, 0.49, 0.145, 0.065, 0.07, 0.05, "#d8e85a", { gloss: 1 });
+                ball(g * 0.07, 0.49, 0.168, 0.018, 0.055, 0.02, "#111", { gloss: 1 });
+                limb(
+                  [g * 0.09, 0.28, 0.1],
+                  o.paws?.[g > 0 ? 1 : 0] ?? [g * 0.09, 0.03, 0.18],
+                  0.035,
+                  c,
+                );
+                for (const k of [-1, 1])
+                  limb([g * 0.05, 0.42, 0.18], [g * 0.22, 0.42 + k * 0.03, 0.17], 0.003, "#fff");
+              }
+              const w = Math.sin(now * 2.2) * 0.12;
+              limb([0, 0.06, -0.12], [0.26, 0.08, -0.16], 0.03, c);
+              limb([0.26, 0.08, -0.16], [0.34 + w * 0.4, 0.34 + w, -0.12], 0.03, c, {}, 0.036);
+              if (o.tie) {
+                box(0, 0.33, 0.13, 0.05, 0.05, 0.04, "#b3121c", { pad: true });
+                box(0, 0.22, 0.165, 0.06, 0.18, 0.03, "#b3121c", { pad: true });
+              }
+              root = keep;
+            };
+            const coffin = (x, y, z, w, open = 0, m = null) => {
+              const keep = root;
+              root = m ? chain(root, T(x, y, z), m) : chain(root, T(x, y, z));
+              const c = "#5b2f17";
+              box(0, 0.03, 0, w, 0.06, 0.62, c, { pat: 4, gloss: 0.5 });
+              for (const g of [-1, 1]) {
+                box(0, 0.2, g * 0.3, w, 0.38, 0.05, c, { pat: 4, gloss: 0.5 });
+                box((g * w) / 2, 0.2, 0, 0.05, 0.38, 0.62, c, { pat: 4, gloss: 0.5 });
+              }
+              box(0, 0.1, 0, w - 0.08, 0.1, 0.52, "#efe3d0", { pad: true });
+              for (const g of [-1, 0, 1])
+                box(g * w * 0.3, 0.22, 0.335, 0.16, 0.03, 0.03, "#d8a93a", { gloss: 1 });
+              if (open < 1)
+                box(0, 0.42, -open * 0.75, w + 0.06, 0.07, 0.68, c, { pat: 4, gloss: 0.6 });
+              root = keep;
+            };
+            const tears = (x, y, z, k, side = 0.12) => {
+              for (const g of [-1, 1])
+                for (let i = 0; i < 4; i++) {
+                  const p = (now * 1.1 + i / 4) % 1;
+                  ball(
+                    x + g * (side + p * 0.16) * k,
+                    y + (0.12 * p - 0.5 * p * p) * k * 1.4,
+                    z + 0.1 * p,
+                    0.035 * k,
+                    0.05 * k,
+                    0.035 * k,
+                    "#8fd6ff",
+                    { gloss: 1, glow: 0.2 },
+                  );
+                }
+            };
+            const ease = (t, a, b) => {
+              const q = Math.max(0, Math.min(1, (t - a) / (b - a)));
+              return q * q * (3 - 2 * q);
+            };
+            let now = 0,
+              mood = null;
+            const wall = (paper, floor, o = {}) => {
+              box(0, 1.4, -1.55, 7, 3.2, 0.1, paper, { pat: o.pat ?? 1, gloss: 0 });
+              box(0, 0.09, -1.48, 7, 0.18, 0.05, o.skirt ?? "#efe7da", { gloss: 0.2 });
+              box(0, -0.05, 0, 7, 0.1, 3.4, floor, { pat: o.floor ?? 2, gloss: 0.25 });
+            };
+
+            // ---- the twelve ----
+            const STAGES = [
+              // The call. He smiles to the end, and claps for his own dismissal; his things come down from the ceiling.
+              [
+                13,
+                "#d9b48a",
+                "#8a5a34",
+                (t) => {
+                  const fired = t > 5,
+                    drop = ease(t, 8.2, 8.6),
+                    hit = t > 8.6;
+                  box(-1.2, 1.75, -1.47, 0.62, 0.42, 0.04, "#fff", { sign: 6 });
+                  plant(-2.1, -1.0);
+                  table(0.75, 0.74, -0.2, 1.7, 0.75);
+                  const keep = root;
+                  root = chain(root, T(1.0, 1.12, -0.3), RY(-0.55));
+                  screen(0, 0, 0, 0.86, 0.54, fired ? 1 : 0, {
+                    glow: fired ? 0.75 + 0.25 * Math.sin(now * 9) : 0.8,
+                  });
+                  drum(0, -0.34, -0.05, 0.03, 0.14, "#121319");
+                  root = keep;
+                  box(-0.42, 0.25, -0.12, 0.5, 0.08, 0.5, "#23262f", { pad: true });
+                  box(-0.68, 0.62, -0.12, 0.09, 0.72, 0.46, "#23262f", { pad: true });
+                  const clap = fired && !hit ? 0.09 * Math.abs(Math.sin(now * 8)) : 0;
+                  who(-0.42, -0.1, 0.95, {
+                    hip: [0, 0.4 - (hit ? 0.06 : 0), 0],
+                    shirt: "#1d2a47",
+                    tie: "#b3121c",
+                    bare: true,
+                    shorts: "#f4f1ea",
+                    barefoot: true,
+                    feet: [
+                      [-0.12, 0.05, 0.36],
+                      [0.12, 0.05, 0.36],
+                    ],
+                    hands: hit
+                      ? [
+                          [-0.3, 0.3, 0.2],
+                          [0.3, 0.3, 0.2],
+                        ]
+                      : fired
+                        ? [
+                            [-0.05 - clap, 0.95, 0.34],
+                            [0.05 + clap, 0.95, 0.34],
+                          ]
+                        : [
+                            [-0.16, 0.8, 0.36],
+                            [0.16, 0.8, 0.38],
+                          ],
+                    mood: hit ? "sleep" : fired ? "smile" : "talk",
+                    brow: fired ? 1 : 0,
+                    head: [0, hit ? 0.5 : 0, hit ? 0.25 : 0],
+                  });
+                  for (const [x, z] of [
+                    [-0.3, 0.14],
+                    [-0.16, 0.05],
+                    [-0.06, 0.16],
+                  ])
+                    ball(x, 0.47, z + 0.02, 0.05, 0.04, 0.05, "#e8264f", { gloss: 0.4 });
+                  if (t > 8)
+                    box(-0.4, hit ? 1.5 : 3.2 - 1.7 * drop, -0.02, 0.62, 0.42, 0.46, "#b98a52", {
+                      sign: 13,
+                      m: RZ(hit ? 0.16 : 0),
+                    });
+                },
+              ],
+              // The cat runs the company. The human fetches the cup.
+              [
+                12,
+                "#3f5a4c",
+                "#6b4426",
+                (t) => {
+                  const push = ease(t, 2, 5.2),
+                    fall = Math.max(0, t - 5.2),
+                    y = Math.max(0.05, 0.99 - 4.2 * fall * fall),
+                    hurry = t > 5.6;
+                  box(-1.35, 1.75, -1.47, 0.9, 0.66, 0.05, "#c9a13b", { gloss: 1 });
+                  box(-1.35, 1.75, -1.44, 0.76, 0.52, 0.04, "#24382f");
+                  {
+                    const keep = root;
+                    root = chain(root, T(-1.35, 1.5, -1.42), S(0.75, 0.75, 0.12));
+                    cat(0, 0, 0, 0, { tie: true });
+                    root = keep;
+                  }
+                  box(-0.55, 0.45, -0.45, 1.9, 0.9, 0.8, "#4a2613", { pat: 4, gloss: 0.6 });
+                  box(-0.55, 0.92, -0.45, 2.05, 0.07, 0.92, "#5b3018", { pat: 4, gloss: 0.8 });
+                  box(-0.75, 1.0, -1.05, 0.7, 1.5, 0.2, "#7a1f22", { pad: true, pat: 5 });
+                  cat(-0.7, 0.95, -0.55, 0.25 + 0.3 * push, {
+                    tie: true,
+                    paws: [
+                      [-0.09, 0.03, 0.18],
+                      [
+                        0.09 + 0.24 * push,
+                        0.12,
+                        0.2 + 0.05 * Math.sin(now * 7) * (t < 5.2 ? 1 : 0),
+                      ],
+                    ],
+                  });
+                  const mx = -0.12 + push * 0.62 + fall * 0.35;
+                  drum(mx, y, -0.2, 0.07, 0.15, "#f4f1ea", {
+                    gloss: 0.8,
+                    m: RZ(-Math.min(1.5, fall * 6)),
+                  });
+                  lamp(-2.1, -1.0);
+                  drum(1.72, 0.07, 0.6, 0.24, 0.14, "#c8322c", { gloss: 0.6 });
+                  box(1.72, 0.1, 0.86, 0.44, 0.16, 0.02, "#fff", { sign: 2 });
+                  ball(1.72, 0.13, 0.6, 0.36, 0.08, 0.36, "#6b3d22");
+                  const go = ease(t, 5.8, 7.4),
+                    st = Math.sin(now * 13) * 0.05 * (hurry && t < 7.4 ? 1 : 0),
+                    X = 1.3 - go * 0.45;
+                  who(X, 0.15, -1.35, {
+                    hip: [0, 0.42, -0.22],
+                    lean: 1.35,
+                    shirt: "#8f8f98",
+                    pants: "#5d5f6b",
+                    hands: [
+                      [-0.17, 0.06, 0.42 + st],
+                      [0.17, 0.06, 0.42 - st],
+                    ],
+                    feet: [
+                      [-0.13, 0.06, -0.62 - st],
+                      [0.13, 0.06, -0.62 + st],
+                    ],
+                    knee: [0, -1, 0.4],
+                    head: [hurry ? 0 : 0.2 * Math.sin(now), -1.05, 0],
+                    mood: hurry ? "sad" : "flat",
+                    up: 0.8,
+                    on: (p) => {
+                      p("drum", [0, -0.06, -0.01], [0.24, 0.05, 0.24], "#b3121c", { gloss: 0.5 });
+                      p("ball", [0, -0.1, 0.13], [0.06, 0.07, 0.02], "#e8c04a", { gloss: 1 });
+                    },
+                  });
+                },
+              ],
+              // The vacuum cleaner wipes away the evidence, under the nose of the law.
+              [
+                12,
+                "#8fa3b5",
+                "#7a5030",
+                (t) => {
+                  const k = ease(t, 1, 9),
+                    x = -1.25 + 2.3 * k,
+                    z = 0.42 + 0.2 * Math.sin(k * 14);
+                  drum(0.0, 0.006, 0.35, 1.55, 0.012, "#7b2f38", { pat: 3 });
+                  // the outline in chalk, what is left of it
+                  const P = [
+                    [-0.95, 0.2],
+                    [-0.72, 0.05],
+                    [-0.45, 0.14],
+                    [-0.1, -0.02],
+                    [0.2, -0.2],
+                    [0.35, -0.1],
+                    [0.15, 0.12],
+                    [0.5, 0.18],
+                    [0.95, 0.08],
+                    [1.0, 0.24],
+                    [0.55, 0.36],
+                    [1.0, 0.6],
+                    [0.9, 0.74],
+                    [0.4, 0.55],
+                    [0.05, 0.52],
+                    [0.1, 0.8],
+                    [-0.1, 0.82],
+                    [-0.2, 0.5],
+                    [-0.5, 0.42],
+                    [-0.74, 0.5],
+                    [-0.95, 0.4],
+                    [-0.95, 0.2],
+                  ];
+                  for (let i = 0; i + 1 < P.length; i++)
+                    if (Math.min(P[i][0], P[i + 1][0]) > x - 0.05)
+                      limb(
+                        [P[i][0], 0.02, P[i][1]],
+                        [P[i + 1][0], 0.02, P[i + 1][1]],
+                        0.022,
+                        "#f7f7f2",
+                        { glow: 0.25 },
+                      );
+                  sofa(-1.45, -0.95, 1.7, "#4c5d49");
+                  // the feet behind the sofa
+                  for (const g of [0, 0.2]) {
+                    limb([-0.25, 0.08, -0.9 - g], [-0.5, 0.08, -0.9 - g], 0.07, "#2c3040");
+                    box(-0.2, 0.12, -0.9 - g, 0.12, 0.26, 0.11, "#17151a", {
+                      pad: true,
+                      gloss: 0.5,
+                    });
+                  }
+                  drum(x, 0.08, z, 0.25, 0.12, "#1b1d25", { gloss: 0.9 });
+                  drum(x, 0.15, z, 0.2, 0.03, "#333846", { gloss: 1 });
+                  for (const g of [-1, 1])
+                    ball(x + 0.17, 0.12, z + g * 0.08, 0.07, 0.045, 0.05, "#ff2a1a", { glow: 1 });
+                  limb([x, 0.16, z], [x - 0.12, 0.42, z], 0.012, "#aab");
+                  ball(x - 0.12, 0.44, z, 0.06, 0.06, 0.06, "#ff2a1a", {
+                    glow: 0.5 + 0.5 * Math.sin(now * 8),
+                  });
+                  box(0, 0.78, 1.15, 5.4, 0.13, 0.01, "#fff", { sign: 19 });
+                  const look = Math.sin(now * 0.9);
+                  who(1.35, -0.45, -0.35, {
+                    shirt: "#1b2b52",
+                    pants: "#141c33",
+                    belly: 0.12,
+                    hands: [
+                      [-0.2, 0.98, 0.25],
+                      [0.2, 1.42 + 0.03 * Math.sin(now * 9), 0.1],
+                    ],
+                    head: [look * 0.5, 0.1, 0],
+                    look,
+                    mood: t > 9.4 ? "smile" : "flat",
+                    brow: 1,
+                    on: (p, ch) => {
+                      p("drum", [0, 0.39, 0], [0.44, 0.13, 0.44], "#141c33", { gloss: 0.4 });
+                      p("drum", [0, 0.33, 0.1], [0.42, 0.03, 0.42], "#0b0f1c", { gloss: 0.9 });
+                      p("ball", [0, 0.4, 0.2], [0.08, 0.08, 0.03], "#e8c04a", { gloss: 1 });
+                      put("ball", chain(ch, T(-0.1, 0.36, 0.16), S(0.09, 0.1, 0.03)), "#e8c04a", {
+                        gloss: 1,
+                      });
+                    },
+                  });
+                  box(1.17, 1.02, -0.18, 0.2, 0.26, 0.03, "#f4f1ea", { m: RX(-0.5) });
+                },
+              ],
+              // Two square metres, quiet neighbours. Someone takes it.
+              [
+                12,
+                "#cbbf9f",
+                "#8a8f98",
+                (t) => {
+                  const lie = t > 4,
+                    shut = ease(t, 7, 8),
+                    let2 = t > 8.3;
+                  box(0.1, 0.24, -0.35, 2.1, 0.48, 0.86, "#d9d3c4", { gloss: 0.1 });
+                  coffin(0.1, 0.48, -0.35, 1.95, 1 - shut);
+                  if (shut < 0.98 && lie) {
+                    who(0.92, -0.35, Math.PI / 2, {
+                      y: 0.74,
+                      m: RX(-Math.PI / 2),
+                      hip: [0, 0.66, 0],
+                      shirt: "#2f7a5c",
+                      hair: "#7a3015",
+                      mood: "smile",
+                      head: [0, 0.35, 0],
+                      hands: [
+                        [-0.3, 0.72, 0.1],
+                        [0.12, 0.98, 0.5 + 0.03 * Math.sin(now * 6)],
+                      ],
+                    });
+                  } else if (!lie)
+                    who(1.7 - ease(t, 2.4, 4) * 0.5, 0.2, -1.2, {
+                      shirt: "#2f7a5c",
+                      hair: "#7a3015",
+                      mood: "smile",
+                      hands: [
+                        [-0.1, 0.98, 0.22],
+                        [0.1, 0.98, 0.22],
+                      ],
+                    });
+                  who(-1.55, 0.1, 0.75, {
+                    shirt: "#a81f5c",
+                    pants: "#2a1522",
+                    hair: "#d2a63f",
+                    style: "bun",
+                    mood: let2 ? "smile" : "talk",
+                    brow: 1,
+                    hands: let2
+                      ? [
+                          [-0.12, 0.98, 0.3],
+                          [0.12, 0.98, 0.3],
+                        ]
+                      : [
+                          [-0.3, 0.8, 0.12],
+                          [0.46, 1.12 + 0.05 * Math.sin(now * 4), 0.26],
+                        ],
+                  });
+                  who(2.05, -0.55, -0.9, {
+                    shirt: "#454b5c",
+                    hair: "#17151a",
+                    skin: "#8d5636",
+                    mood: let2 ? "sad" : "flat",
+                    look: -1,
+                    hands: [
+                      [-0.1, 0.95, 0.2],
+                      [0.1, 0.95, 0.2],
+                    ],
+                  });
+                  box(0.1, 1.75, -1.44, 1.3, 0.8, 0.04, "#fff", { sign: let2 ? 4 : 3, glow: 0.35 });
+                  box(0.72, 0.66, -0.02, 0.12, 0.12, 0.02, "#e8c04a", { gloss: 1 });
+                },
+              ],
+              // The new husband is delivered; the old one waits for the lorry.
+              [
+                13,
+                "#c79aa2",
+                "#8a5a34",
+                (t) => {
+                  const open = ease(t, 2.6, 3.4),
+                    up = ease(t, 3.2, 4.2);
+                  box(0.25, 0.5, -0.45, 0.95, 1.0, 0.8, "#b98a52", { pat: 5 });
+                  box(0.25, 0.55, -0.04, 0.6, 0.4, 0.02, "#fff", { sign: 5 });
+                  for (const g of [-1, 1])
+                    box(
+                      0.25 + g * (0.24 + 0.36 * open),
+                      1.03 + 0.1 * Math.sin(open * 3.1),
+                      -0.45,
+                      0.48,
+                      0.03,
+                      0.8,
+                      "#c99a60",
+                      { m: RZ(-g * open * 2.1) },
+                    );
+                  if (up > 0.01) {
+                    who(0.25, -0.45, 0, {
+                      y: -0.55 + 0.75 * up,
+                      k: 1.08,
+                      shirt: "#f4f1ea",
+                      bareArms: true,
+                      hair: "#d2a63f",
+                      skin: "#d8925f",
+                      mood: "smile",
+                      brow: 1,
+                      hands: [
+                        [-0.42, 1.36, 0.05],
+                        [0.42, 1.36, 0.05],
+                      ],
+                      on: (p, ch) => {
+                        p("ball", [0, 0.045, 0.178], [0.13, 0.06, 0.05], "#ffffff", {
+                          glow: 0.7 + 0.3 * Math.sin(now * 5),
+                          gloss: 1,
+                        });
+                        for (const g of [-1, 1]) {
+                          put("ball", chain(ch, T(g * 0.24, 0.4, 0), S(0.2, 0.2, 0.2)), "#f4f1ea");
+                          put(
+                            "ball",
+                            chain(ch, T(g * 0.09, 0.33, 0.12), S(0.2, 0.16, 0.12)),
+                            "#f4f1ea",
+                          );
+                        }
+                        put("ball", chain(ch, T(0, 0.55, 0.14), S(0.18, 0.1, 0.08)), "#c81e6a", {
+                          gloss: 0.6,
+                        });
+                      },
+                    });
+                    box(0.25, 0.5, -0.06, 0.94, 0.98, 0.03, "#b98a52", { pat: 5 });
+                    box(0.25, 0.55, -0.04, 0.6, 0.4, 0.02, "#fff", { sign: 5 });
+                  }
+                  const joy = up * Math.abs(Math.sin(now * 5)) * 0.1;
+                  who(-1.15, 0.05, 0.9, {
+                    y: joy,
+                    shirt: "#c8506a",
+                    pants: "#3a2a44",
+                    hair: "#5a2412",
+                    style: "long",
+                    mood: "smile",
+                    hands:
+                      up > 0.4
+                        ? [
+                            [-0.08, 1.12, 0.28],
+                            [0.08, 1.12, 0.28],
+                          ]
+                        : [
+                            [-0.3, 0.7, 0.1],
+                            [0.3, 0.7, 0.1],
+                          ],
+                  });
+                  // the bin, and he who is in it
+                  drum(1.85, 0.42, 0.05, 0.36, 0.84, "#2f6b3a", { gloss: 0.4 });
+                  drum(1.85, 0.85, 0.05, 0.4, 0.06, "#25552e", { gloss: 0.4 });
+                  who(1.85, 0.05, -0.55, {
+                    y: 0.42,
+                    shirt: "#9aa0a8",
+                    hair: "#6b6b70",
+                    belly: 0.14,
+                    hip: [0, 0.4, 0],
+                    mood: "sad",
+                    look: -1,
+                    feet: [
+                      [-0.1, 0.05, 0.05],
+                      [0.1, 0.05, 0.05],
+                    ],
+                    hands: [
+                      [-0.42, 1.18 + 0.08 * Math.sin(now * 5), 0.12],
+                      [0.3, 0.5, 0.3],
+                    ],
+                  });
+                  put("box", chain(at(1.85, 0.45, 0.42), S(0.42, 0.3, 0.02)), "#e9f2e6", {
+                    sign: 20,
+                  });
+                },
+              ],
+              // Grandmother, free version.
+              [
+                14,
+                "#a8755a",
+                "#6b4426",
+                (t) => {
+                  const ad = t > 5 && t < 11.2,
+                    coin = ease(t, 9.8, 11);
+                  table(0, 0.74, 0.25, 3.3, 0.95, "#5d351c");
+                  box(0, 0.775, 0.25, 3.36, 0.02, 1.0, "#e9e2d2", { pat: 5 });
+                  who(-1.25, -0.4, 0.35, {
+                    hip: [0, 0.5, 0],
+                    shirt: "#3b6b4a",
+                    mood: ad ? "flat" : "talk",
+                    hands: [
+                      [-0.2, 0.86, 0.35],
+                      [0.2, 0.9 + 0.12 * Math.abs(Math.sin(now * 3)), 0.32],
+                    ],
+                    head: [0.3, 0.12, 0],
+                  });
+                  who(1.25, -0.4, -0.35, {
+                    hip: [0, 0.5, 0],
+                    shirt: "#8a5a9a",
+                    hair: "#7a3015",
+                    style: "long",
+                    mood: "sad",
+                    hands: [
+                      [-0.2, 0.9 + 0.12 * Math.abs(Math.sin(now * 3 + 1)), 0.32],
+                      [0.2, 0.86, 0.35],
+                    ],
+                    head: [-0.3, 0.12, 0],
+                  });
+                  who(2.0, 0.35, -1.15, {
+                    hip: [0, 0.62, 0],
+                    k: 0.72,
+                    y: 0.12,
+                    shirt: "#e0a52e",
+                    hair: "#3a2417",
+                    mood: "flat",
+                    hands: [
+                      [-0.42 * coin - 0.1, 1.05, 0.55],
+                      [0.2, 0.95, 0.3],
+                    ],
+                  });
+                  box(0, 0.86, -0.72, 0.62, 0.8, 0.5, "#5d351c", { pat: 4 });
+                  drum(0, 0.92, 0.0, 0.2, 0.26, "#c9a13b", { gloss: 1 });
+                  drum(0, 1.07, 0.0, 0.14, 0.05, "#a8822a", { gloss: 1 });
+                  screen(0, 1.44, 0, 0.94, 0.62, ad ? 7 : 6, { glow: 0.9 });
+                  box(0.42, 0.84, 0.32, 0.18, 0.16, 0.14, "#b3121c", { gloss: 0.6 });
+                  if (coin > 0 && coin < 1)
+                    drum(
+                      1.3 - 0.88 * coin,
+                      1.02 - 0.05 * coin + 0.3 * Math.sin(coin * 3.1),
+                      0.35,
+                      0.05,
+                      0.012,
+                      "#ffd76a",
+                      { gloss: 1, glow: 0.3, m: RX(now * 9) },
+                    );
+                  for (const [x, z] of [
+                    [-1.15, 0.2],
+                    [1.15, 0.2],
+                    [-0.45, 0.45],
+                  ]) {
+                    drum(x, 0.79, z, 0.17, 0.02, "#f6f3ec", { gloss: 0.7 });
+                    ball(x, 0.81, z, 0.2, 0.08, 0.18, "#9a4a22");
+                  }
+                  for (const g of [-1, 1]) {
+                    drum(g * 0.75, 0.88, 0.0, 0.02, 0.2, "#efe7d2");
+                    ball(
+                      g * 0.75,
+                      1.02,
+                      0.0,
+                      0.035,
+                      0.08 + 0.01 * Math.sin(now * 14 + g),
+                      0.035,
+                      "#ffc24a",
+                      { glow: 1 },
+                    );
+                  }
+                },
+              ],
+              // Still on hold. His place in the queue has just gone back by one.
+              [
+                13,
+                "#5f6b7d",
+                "#4a3524",
+                (t) => {
+                  const back = t > 7,
+                    fall = ease(t, 8.6, 9.2),
+                    bone = "#e9e2cc",
+                    B = { gloss: 0.3 };
+                  sofa(-0.55, -0.5, 1.25, "#6b4a3a");
+                  lamp(-1.75, -0.9, 0.75 + 0.25 * Math.sign(Math.sin(now * 23) + 0.8));
+                  plant(1.9, -0.9, "#5a4a2a", 1);
+                  screen(0.95, 1.55, -1.42, 1.15, 0.74, back ? 9 : 8, { glow: 0.9 });
+                  // the skeleton
+                  const hx = -0.55,
+                    hz = -0.35;
+                  for (let i = 0; i < 7; i++)
+                    ball(hx, 0.5 + i * 0.085, hz - 0.08, 0.08, 0.07, 0.08, bone, B);
+                  for (let i = 0; i < 4; i++)
+                    for (const g of [-1, 1]) {
+                      limb(
+                        [hx, 0.98 - i * 0.09, hz - 0.08],
+                        [hx + g * (0.19 - i * 0.015), 0.94 - i * 0.09, hz + 0.02],
+                        0.018,
+                        bone,
+                        B,
+                      );
+                      limb(
+                        [hx + g * (0.19 - i * 0.015), 0.94 - i * 0.09, hz + 0.02],
+                        [hx + g * 0.04, 0.9 - i * 0.09, hz + 0.12],
+                        0.018,
+                        bone,
+                        B,
+                      );
+                    }
+                  ball(hx, 0.47, hz, 0.34, 0.14, 0.2, bone, B);
+                  for (const g of [-1, 1]) {
+                    limb(
+                      [hx + g * 0.12, 0.46, hz],
+                      [hx + g * 0.17, 0.5, hz + 0.44],
+                      0.035,
+                      bone,
+                      B,
+                    );
+                    limb(
+                      [hx + g * 0.17, 0.5, hz + 0.44],
+                      [hx + g * 0.17, 0.08, hz + 0.5],
+                      0.03,
+                      bone,
+                      B,
+                    );
+                    box(hx + g * 0.17, 0.05, hz + 0.58, 0.11, 0.07, 0.24, "#a4552e", { pad: true });
+                  }
+                  limb([hx - 0.2, 1.02, hz], [hx - 0.36, 0.74, hz + 0.1], 0.026, bone, B);
+                  limb([hx - 0.36, 0.74, hz + 0.1], [hx - 0.26, 0.56, hz + 0.32], 0.024, bone, B);
+                  limb([hx + 0.2, 1.02, hz], [hx + 0.42, 0.86, hz + 0.08], 0.026, bone, B);
+                  limb([hx + 0.42, 0.86, hz + 0.08], [hx + 0.24, 1.24, hz + 0.08], 0.024, bone, B);
+                  box(hx + 0.24, 1.3, hz + 0.06, 0.06, 0.3, 0.08, "#16181f", {
+                    pad: true,
+                    gloss: 0.8,
+                    m: RZ(-0.12),
+                  });
+                  const roll = Math.max(0, t - 9.2),
+                    sx = hx + fall * 0.2 + Math.min(1.5, roll * 0.9),
+                    sy = 1.28 - fall * 1.1,
+                    sz = hz + fall * 0.95;
+                  {
+                    const keep = root;
+                    root = chain(
+                      root,
+                      T(sx, sy, sz),
+                      RZ(-(sx - hx) * 4.6),
+                      RY(fall ? 0 : 0.35 * Math.sin(now * 0.5)),
+                    );
+                    ball(0, 0.04, 0, 0.36, 0.34, 0.38, bone, B);
+                    box(0, -0.13, 0.06, 0.2, 0.14, 0.22, bone, { pad: true });
+                    for (const g of [-1, 1])
+                      ball(g * 0.08, 0.03, 0.155, 0.11, 0.12, 0.09, "#120d0a");
+                    ball(0, -0.05, 0.18, 0.05, 0.06, 0.04, "#120d0a");
+                    for (let i = -2; i < 3; i++)
+                      box(i * 0.036, -0.14, 0.17, 0.028, 0.06, 0.02, "#fffbe8");
+                    root = keep;
+                  }
+                  const sp = 1.75 + 0.4 * Math.sin(now * 0.7);
+                  limb([-1.0, 2.8, -0.3], [-1.0, sp, -0.3], 0.004, "#dde");
+                  ball(-1.0, sp, -0.3, 0.09, 0.09, 0.09, "#15151b", { gloss: 0.8 });
+                  for (let i = 0; i < 8; i++)
+                    limb(
+                      [-1.0, sp, -0.3],
+                      [
+                        -1.0 + Math.cos(i * 0.785) * 0.12,
+                        sp + 0.03,
+                        -0.3 + Math.sin(i * 0.785) * 0.1,
+                      ],
+                      0.006,
+                      "#15151b",
+                    );
+                },
+              ],
+              // The heating is grandmother.
+              [
+                13,
+                "#93a08a",
+                "#6b4a30",
+                (t) => {
+                  const tired = ease(t, 5, 7.6) * (1 - ease(t, 9, 9.6)),
+                    v = 1 - tired * 0.88,
+                    run = now * 9 * v,
+                    poke = ease(t, 8.5, 9) * (1 - ease(t, 9.4, 10));
+                  mood = { key: 0.28 + 0.72 * v };
+                  box(-1.05, 0.14, 0.1, 1.35, 0.16, 0.62, "#23262f", { gloss: 0.5 });
+                  box(-1.05, 0.225, 0.1, 1.25, 0.02, 0.5, "#4a4f5c");
+                  for (const g of [-1, 1])
+                    limb(
+                      [-0.45, 0.2, 0.1 + g * 0.27],
+                      [-0.4, 1.12, 0.1 + g * 0.27],
+                      0.025,
+                      "#aeb4c0",
+                      { gloss: 0.8 },
+                    );
+                  box(-0.4, 1.14, 0.1, 0.1, 0.18, 0.62, "#23262f", { pad: true });
+                  const L = Math.sin(run) * 0.2,
+                    H = Math.max(0, Math.cos(run)) * 0.16 * v,
+                    G = Math.max(0, -Math.cos(run)) * 0.16 * v;
+                  who(-1.1, 0.1, Math.PI / 2, {
+                    y: 0.24,
+                    k: 0.92,
+                    shirt: "#9a5a8a",
+                    pants: "#6a5a7a",
+                    hair: "#dcdce0",
+                    style: "bun",
+                    glasses: true,
+                    mood: tired > 0.4 ? "sad" : "fear",
+                    lean: 0.18 + tired * 0.45,
+                    hip: [0, 0.6 - tired * 0.08 + 0.03 * Math.abs(Math.sin(run)), 0],
+                    feet: [
+                      [-0.1, 0.05 + H, L],
+                      [0.1, 0.05 + G, -L],
+                    ],
+                    hands:
+                      tired > 0.5
+                        ? [
+                            [-0.2, 0.85, 0.5],
+                            [0.2, 0.85, 0.5],
+                          ]
+                        : [
+                            [-0.26, 0.85, 0.2 - L],
+                            [0.26, 0.85, 0.2 + L],
+                          ],
+                  });
+                  tears(-0.98, 1.48, 0.1, 0.7, 0.05);
+                  // the wire, the bulb
+                  limb([-0.4, 1.2, -0.1], [0.1, 1.9, -1.1], 0.012, "#15151b");
+                  limb([0.1, 1.9, -1.1], [0.95, 2.35, -0.2], 0.012, "#15151b");
+                  ball(0.95, 2.2, -0.2, 0.2, 0.24, 0.2, [1, 0.72 * v + 0.12, 0.3 * v + 0.03], {
+                    glow: 0.25 + 0.75 * v,
+                  });
+                  sofa(1.35, -0.45, 1.75, "#7a3b34");
+                  const shiver = tired * 0.012 * Math.sin(now * 40);
+                  for (const [x, c, h, k, s] of [
+                    [0.85, "#3f638f", "#3a2417", 0.98, "short"],
+                    [1.4, "#c8506a", "#7a3015", 0.94, "long"],
+                  ])
+                    who(x + shiver, -0.35, -0.25, {
+                      y: -0.04,
+                      k,
+                      hip: [0, 0.48, 0],
+                      shirt: c,
+                      hair: h,
+                      style: s,
+                      feet: [
+                        [-0.12, 0.05, 0.42],
+                        [0.12, 0.05, 0.42],
+                      ],
+                      hands:
+                        tired > 0.4
+                          ? [
+                              [-0.08, 0.92, 0.2],
+                              [0.08, 0.92, 0.2],
+                            ]
+                          : [
+                              [-0.16, 0.6, 0.3],
+                              [0.16, 0.6, 0.3],
+                            ],
+                      mood: tired > 0.4 ? "angry" : "smile",
+                      look: -1,
+                    });
+                  who(1.9 - poke * 0.75, 0.25, -1.35, {
+                    k: 0.66,
+                    shirt: "#e0a52e",
+                    hair: "#3a2417",
+                    mood: "smile",
+                    hands: [
+                      [-0.1, 0.85, 0.5],
+                      [0.12, 0.9, 0.42],
+                    ],
+                  });
+                  limb(
+                    [1.85 - poke * 0.8, 0.6, 0.18],
+                    [0.45 - poke * 0.95, 0.98, 0.12],
+                    0.018,
+                    "#b98a52",
+                  );
+                  box(0.4 - poke * 0.95, 1.0, 0.12, 0.14, 0.09, 0.26, "#d2a63f", { pad: true });
+                },
+              ],
+              // The burglar has seen their accounts. He leaves something.
+              [
+                14,
+                "#59607a",
+                "#5b3a24",
+                (t) => {
+                  const see = t > 4,
+                    give = ease(t, 7.4, 8.6),
+                    go = ease(t, 10, 12.6);
+                  mood = { key: 0.62 };
+                  box(1.65, 0.95, -0.95, 0.85, 1.9, 0.75, "#dfe4ea", { gloss: 0.5 });
+                  box(1.65, 1.35, -0.565, 0.72, 0.95, 0.02, "#fdf6dc", { glow: 0.75 });
+                  box(1.65, 1.2, -0.54, 0.72, 0.03, 0.05, "#b9c4cc");
+                  box(1.65, 1.5, -0.54, 0.72, 0.03, 0.05, "#b9c4cc");
+                  ball(1.55, 1.27, -0.5, 0.11, 0.09, 0.09, "#ffe14a", { glow: 0.2 });
+                  box(2.17, 1.35, -0.25, 0.06, 1.0, 0.7, "#cfd6de", { gloss: 0.5 });
+                  table(-0.75, 0.74, -0.25, 1.35, 0.8);
+                  for (let i = 0; i < 9; i++)
+                    box(
+                      -1.05 + (i % 3) * 0.22 + 0.03 * Math.sin(i * 5),
+                      0.785 + i * 0.02,
+                      -0.35 + 0.1 * Math.sin(i * 3),
+                      0.42,
+                      0.012,
+                      0.3,
+                      "#f4f1ea",
+                      { m: RY(i * 0.7) },
+                    );
+                  put(
+                    "box",
+                    chain(at(-0.83, 1.0, -0.2, chain(RX(-0.4), RY(0.15))), S(0.5, 0.32, 0.02)),
+                    "#fff",
+                    { sign: 10 },
+                  );
+                  const x = 1.05 - 0.75 * ease(t, 4.6, 6.2) + go * 2.2,
+                    st = Math.sin(now * 8) * (go > 0 && go < 1 ? 0.12 : 0);
+                  who(x, 0.35, go > 0 ? 1.4 : see ? -1.35 : 0.9, {
+                    shirt: "#dcdcdc",
+                    pat: 7,
+                    pants: "#17181f",
+                    gloves: "#17181f",
+                    hair: "#17181f",
+                    mood: see ? "sad" : "flat",
+                    head: [see ? 0 : 0.25, see ? 0.2 : 0, 0],
+                    feet: [
+                      [-0.12, 0.05, st],
+                      [0.12, 0.05, -st],
+                    ],
+                    hands:
+                      give > 0 && go <= 0
+                        ? [
+                            [-0.1, 1.0 - 0.12 * give, 0.2 + 0.36 * give],
+                            [0.26, 0.6, 0.05],
+                          ]
+                        : see
+                          ? [
+                              [-0.12, 1.32, 0.17],
+                              [0.3, 0.6, 0.05],
+                            ]
+                          : [
+                              [-0.3, 0.62, 0.1],
+                              [0.24, 0.98, 0.34],
+                            ],
+                    on: (p) => {
+                      p("ball", [0, 0.3, -0.03], [0.47, 0.36, 0.45], "#17181f");
+                      p("pad", [0, 0.18, 0.13], [0.36, 0.13, 0.12], "#0c0c10");
+                      for (const g of [-1, 1]) {
+                        p("ball", [g * 0.085, 0.18, 0.19], [0.085, 0.09, 0.05], "#f6f4ee", {
+                          gloss: 0.7,
+                        });
+                        p("ball", [g * 0.085, 0.172, 0.212], [0.036, 0.045, 0.025], "#140d0b", {
+                          gloss: 1,
+                        });
+                      }
+                    },
+                  });
+                  if (give > 0.5 || go > 0)
+                    for (let i = 0; i < 3; i++)
+                      box(
+                        -0.3 + i * 0.05,
+                        0.79 + i * 0.012,
+                        0.02 + i * 0.03,
+                        0.3,
+                        0.01,
+                        0.15,
+                        "#5fa06a",
+                        { m: RY(0.3 + i * 0.2), glow: 0.25 },
+                      );
+                  sofa(-2.15, -0.75, 1.0, "#4a4458");
+                  who(-2.2, -0.6, 0.5, {
+                    y: -0.04,
+                    hip: [0, 0.48, 0],
+                    feet: [
+                      [-0.12, 0.05, 0.42],
+                      [0.12, 0.05, 0.42],
+                    ],
+                    shirt: "#7a6a4a",
+                    hair: "#6b6b70",
+                    mood: "sleep",
+                    head: [0.2, 0.3, 0.35],
+                    hands: [
+                      [-0.15, 0.56, 0.3],
+                      [0.15, 0.56, 0.3],
+                    ],
+                  });
+                },
+              ],
+              // The advertisement can be skipped, if one is quick.
+              [
+                13,
+                "#5d5a6b",
+                "#4a3020",
+                (t) => {
+                  const rise = ease(t, 5.6, 6.6) * (1 - ease(t, 8.6, 9.4)),
+                    press = t > 7.2,
+                    shock = t > 6.2 && t < 10;
+                  box(0, 0.22, -0.4, 2.0, 0.44, 0.7, "#2a2030", { pat: 5 });
+                  coffin(0, 0.44, -0.4, 1.9, 1);
+                  box(-0.35, 0.72, -0.42, 0.5, 0.18, 0.4, "#22242e", { pad: true });
+                  screen(0, 1.72, -1.4, 1.5, 0.86, 11, { glow: press ? 0.15 : 0.95 });
+                  box(0.98, 1.36, -1.32, 0.52, 0.24, 0.05, "#fff", {
+                    sign: 12,
+                    glow: press ? 1 : 0.35,
+                  });
+                  if (rise > 0.01) {
+                    const a = [0.35, 0.62, -0.42],
+                      b = [0.35 + 0.5 * rise, 0.62 + 0.72 * rise, -0.72 - 0.5 * rise];
+                    limb(a, [0.58, 0.62 + 0.42 * rise, -0.5], 0.07, "#22242e");
+                    limb([0.58, 0.62 + 0.42 * rise, -0.5], b, 0.055, "#22242e");
+                    ball(...b, 0.14, 0.14, 0.14, "#b9c2ae");
+                    limb(b, [b[0] + 0.03, b[1] + 0.05, b[2] - 0.13], 0.022, "#b9c2ae");
+                  }
+                  for (const [x, z, r, c, s, h] of [
+                    [-1.55, 0.1, 0.7, "#8a8a92", "bun", 0],
+                    [-2.1, -0.5, 0.8, "#17151a", "short", 1],
+                    [1.55, 0.1, -0.7, "#7a3015", "long", 2],
+                    [2.1, -0.5, -0.8, "#3a2417", "short", 3],
+                  ]) {
+                    who(x, z, r, {
+                      y: shock ? 0.07 * Math.abs(Math.sin(now * 11 + h)) : 0,
+                      shirt: "#15161d",
+                      pants: "#15161d",
+                      hair: c,
+                      style: s,
+                      skin: ["#e8a783", "#8d5636", "#f0c3a0", "#c98a5c"][h],
+                      mood: shock ? "fear" : "sad",
+                      head: [0, shock ? 0 : 0.3, 0],
+                      hands: shock
+                        ? [
+                            [-0.26, 1.3, 0.12],
+                            [0.26, 1.3, 0.12],
+                          ]
+                        : [
+                            [-0.05, 0.98, 0.24],
+                            [0.06, 0.98, 0.24],
+                          ],
+                    });
+                    if (!shock) tears(x, 1.32, z + 0.2, 0.7, 0.05);
+                  }
+                  for (const g of [-1, 1]) {
+                    drum(g * 1.12, 0.55, -0.2, 0.03, 1.1, "#c9a13b", { gloss: 1 });
+                    drum(g * 1.12, 1.18, -0.2, 0.035, 0.18, "#efe7d2");
+                    ball(
+                      g * 1.12,
+                      1.33,
+                      -0.2,
+                      0.045,
+                      0.1 + 0.015 * Math.sin(now * 13 + g),
+                      0.045,
+                      "#ffc24a",
+                      { glow: 1 },
+                    );
+                  }
+                },
+              ],
+              // The robot listens. The meter also.
+              [
+                14,
+                "#a9b8ae",
+                "#8a7a66",
+                (t) => {
+                  const step = t < 4 ? 16 : t < 8.5 ? 17 : 18,
+                    roll = ease(t, 8.5, 12);
+                  for (const a of [-1.75, 0.05])
+                    for (const b of [-0.5, 0.0]) drum(a, 0.09, b, 0.03, 0.18, "#2a1a10");
+                  box(-0.85, 0.3, -0.25, 2.2, 0.3, 0.76, "#7a4a2a", {
+                    pad: true,
+                    pat: 5,
+                    gloss: 0.3,
+                  });
+                  box(-1.72, 0.52, -0.25, 0.5, 0.3, 0.74, "#7a4a2a", {
+                    pad: true,
+                    pat: 5,
+                    gloss: 0.3,
+                    m: RZ(-0.3),
+                  });
+                  who(-0.35, -0.2, Math.PI / 2, {
+                    y: 0.6,
+                    m: RX(-Math.PI / 2 + 0.16),
+                    hip: [0, 0.5, 0],
+                    shirt: "#c98a3a",
+                    mood: "sad",
+                    head: [-0.75, 0.15, 0],
+                    feet: [
+                      [-0.1, -0.06, 0.02],
+                      [0.1, -0.06, 0.02],
+                    ],
+                    hands: [
+                      [-0.1, 0.78, 0.2],
+                      [0.1, 0.78, 0.2],
+                    ],
+                    k: 0.95,
+                  });
+                  tears(-1.42, 1.0, 0.05, 1.1, 0.02);
+                  // the robot, its face a lamp, its smile a drawing
+                  const n = 0.06 * Math.sin(now * 2);
+                  box(1.15, 0.28, -0.35, 0.62, 0.5, 0.6, "#3a3f4c", { pad: true });
+                  box(1.15, 0.8, -0.35, 0.56, 0.62, 0.42, "#e4e8ee", { pad: true, gloss: 0.7 });
+                  box(1.15, 1.36, -0.33 + n * 0.3, 0.56, 0.42, 0.42, "#e4e8ee", {
+                    pad: true,
+                    gloss: 0.8,
+                    m: RX(n),
+                  });
+                  box(1.15, 1.36, -0.12 + n * 0.3, 0.44, 0.28, 0.04, "#0e1b22", {
+                    pad: true,
+                    gloss: 1,
+                    m: RX(n),
+                  });
+                  for (const g of [-1, 1])
+                    ball(1.15 + g * 0.1, 1.4, -0.09 + n * 0.3, 0.07, 0.07, 0.03, "#5fe3ff", {
+                      glow: 1,
+                    });
+                  for (let i = -2; i < 3; i++)
+                    ball(
+                      1.15 + i * 0.03,
+                      1.29 + i * i * 0.006,
+                      -0.09 + n * 0.3,
+                      0.025,
+                      0.02,
+                      0.02,
+                      "#5fe3ff",
+                      { glow: 1 },
+                    );
+                  limb([1.15, 1.57, -0.33], [1.15, 1.72, -0.33], 0.01, "#889");
+                  ball(1.15, 1.74, -0.33, 0.06, 0.06, 0.06, "#ff8a1f", {
+                    glow: 0.5 + 0.5 * Math.sin(now * 6),
+                  });
+                  limb([0.86, 0.95, -0.3], [0.5, 0.86, 0.0], 0.035, "#aeb4c0");
+                  box(0.36, 0.93, 0.02, 0.24, 0.12, 0.16, "#dfe9f2", { pad: true });
+                  box(0.36, 1.02, 0.02, 0.1, 0.09, 0.03, "#ffffff", { pad: true });
+                  limb([1.44, 0.95, -0.3], [1.7, 0.78, 0.0], 0.035, "#aeb4c0");
+                  table(1.95, 0.6, -0.3, 0.6, 0.55);
+                  screen(1.95, 0.86, -0.2, 0.62, 0.36, step, { glow: 0.95 });
+                  for (let i = 0; i < 26 * roll; i++) {
+                    const u = i / 26,
+                      x = 1.95 - Math.max(0, i - 5) * 0.16,
+                      y = i < 5 ? 0.62 - i * 0.12 : 0.03 + 0.03 * Math.abs(Math.sin(i * 0.9));
+                    box(
+                      x,
+                      y,
+                      0.12 + Math.min(i, 5) * 0.07 + 0.05 * Math.sin(u * 9),
+                      i < 5 ? 0.17 : 0.17,
+                      i < 5 ? 0.13 : 0.012,
+                      i < 5 ? 0.012 : 0.17,
+                      "#fbf8ef",
+                    );
+                  }
+                  plant(-2.35, -1.0);
+                },
+              ],
+              // The neighbour has a file on you.
+              [
+                12,
+                "#8a8468",
+                "#5b3a24",
+                (t) => {
+                  const mark = t > 7,
+                    s = Math.sin(now * 0.6) * 0.16;
+                  box(-0.95, 1.6, -1.44, 2.0, 1.15, 0.04, "#fff", { sign: 14 });
+                  lamp(2.2, -1.0);
+                  table(1.55, 0.7, -0.15, 0.9, 0.6);
+                  drum(1.4, 0.8, -0.1, 0.07, 0.12, "#f4f1ea", { gloss: 0.8 });
+                  for (const g of [-1, 1])
+                    for (let i = 0; i < 4; i++)
+                      drum(g * (2.05 + i * 0.16), 1.4, 0.95, 0.09, 2.9, "#6b1f2c", { pat: 5 });
+                  who(0.1 + s, 0.62, s * 0.8, {
+                    k: 1.18,
+                    shirt: "#66745a",
+                    pants: "#3a3a30",
+                    hair: "#cfcfd4",
+                    style: "short",
+                    belly: 0.1,
+                    mood: mark ? "smile" : "flat",
+                    hands: mark
+                      ? [
+                          [-0.13, 1.28, 0.42],
+                          [0.42, 1.0 + 0.04 * Math.sin(now * 12), 0.34],
+                        ]
+                      : [
+                          [-0.13, 1.28, 0.42],
+                          [0.13, 1.28, 0.42],
+                        ],
+                    elbow: [0.9, -0.6, 0],
+                    on: (p) => {
+                      for (const g of [-1, 1]) {
+                        p(
+                          "drum",
+                          [g * 0.088, 0.18, 0.28],
+                          [0.13, 0.2, 0.13],
+                          "#15161c",
+                          { gloss: 0.8 },
+                          RX(1.57),
+                        );
+                        p(
+                          "drum",
+                          [g * 0.088, 0.18, 0.395],
+                          [0.15, 0.05, 0.15],
+                          "#23262f",
+                          { gloss: 0.8 },
+                          RX(1.57),
+                        );
+                        p("ball", [g * 0.088, 0.18, 0.41], [0.12, 0.12, 0.04], "#6fb6e8", {
+                          gloss: 1,
+                          glow: 0.35,
+                        });
+                      }
+                      p("box", [0, 0.18, 0.26], [0.08, 0.06, 0.08], "#15161c");
+                    },
+                  });
+                  if (mark)
+                    box(0.95 + s, 1.42, 0.9, 0.62, 0.44, 0.03, "#fff", {
+                      sign: 15,
+                      glow: 0.4,
+                      m: RZ(-0.06),
+                    });
+                },
+              ],
+            ];
+
+            const normal = M.look([0, 1.42, 5.9], [0, 1.08, 0], [0, 1, 0]),
+              view = M.mul(M.persp(0.44, SW / SH, 1, 14), normal),
+              LD = unit([-0.42, 0.78, 0.62]),
+              lview = M.look(
+                LD.map((q) => q * 6),
+                [0, 0.7, -0.2],
+                [0, 1, 0],
+              ),
+              lp = M.mul(
+                new Float32Array([
+                  1 / 3.3,
+                  0,
+                  0,
+                  0,
+                  0,
+                  1 / 2.6,
+                  0,
+                  0,
+                  0,
+                  0,
+                  -2 / 11,
+                  0,
+                  0,
+                  0,
+                  -13 / 11,
+                  1,
+                ]),
+                lview,
+              );
+            let next = 0;
+            const play = () => {
+              for (const s of Object.values(shapes)) {
+                if (!s.list.length) continue;
+                gl.bindVertexArray(s.vao);
+                gl.drawArraysInstanced(gl.TRIANGLES, 0, s.n, s.list.length / 20);
+              }
+            };
+            return {
+              sheet,
+              count: STAGES.length,
+              // one stage more, drawn at `time`; `which`, when given, says which
+              step(time, which = next++ % STAGES.length) {
+                const [len, paper, floor, act] = STAGES[which];
+                for (const s of Object.values(shapes)) s.list.length = 0;
+                root = T(0, 0, 0);
+                now = time;
+                mood = null;
+                wall(paper, floor);
+                act((time + which * 5.3) % len);
+                for (const s of Object.values(shapes)) {
+                  gl.bindBuffer(gl.ARRAY_BUFFER, s.inst);
+                  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(s.list), gl.DYNAMIC_DRAW);
+                }
+                gl.disable(gl.BLEND);
+                gl.enable(gl.DEPTH_TEST);
+                gl.depthMask(true);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFB);
+                gl.viewport(0, 0, SM, SM);
+                gl.clear(gl.DEPTH_BUFFER_BIT);
+                gl.useProgram(cast.p);
+                gl.uniformMatrix4fv(cast.u("uVP"), false, lp);
+                gl.uniformMatrix4fv(cast.u("uLP"), false, lp);
+                play();
+                gl.bindFramebuffer(gl.FRAMEBUFFER, msFB);
+                gl.viewport(0, 0, SW, SH);
+                gl.clearColor(0, 0, 0, 1);
+                gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+                gl.useProgram(show.p);
+                const k = mood?.key ?? 1;
+                gl.uniformMatrix4fv(show.u("uVP"), false, view);
+                gl.uniformMatrix4fv(show.u("uLP"), false, lp);
+                gl.uniform3f(show.u("uEye"), 0, 1.42, 5.9);
+                gl.uniform3f(show.u("uL"), ...LD);
+                gl.uniform3f(show.u("uKey"), 1.75 * k, 1.42 * k, 1.02 * k);
+                gl.uniform3f(show.u("uAmb"), 0.3 + 0.16 * k, 0.32 + 0.12 * k, 0.42 + 0.02 * k);
+                gl.uniform3f(show.u("uRim"), 0.45, 0.55, 0.8);
+                gl.activeTexture(gl.TEXTURE1);
+                gl.bindTexture(gl.TEXTURE_2D, signTex);
+                gl.uniform1i(show.u("uSigns"), 1);
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+                gl.uniform1i(show.u("uShadow"), 0);
+                play();
+                gl.bindVertexArray(null);
+                gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msFB);
+                gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flatFB);
+                gl.blitFramebuffer(0, 0, SW, SH, 0, 0, SW, SH, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, flatFB);
+                gl.bindTexture(gl.TEXTURE_2D, sheet);
+                gl.copyTexSubImage2D(
+                  gl.TEXTURE_2D,
+                  0,
+                  (which % 3) * SW,
+                  Math.floor(which / 3) * SH,
+                  0,
+                  0,
+                  SW,
+                  SH,
+                );
+                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+              },
+            };
+          }
+          // ---------- what stands out of the walls: made for the squares close by, one a frame, kept while they stay close ----------
+          const boxVB = gl.createBuffer(),
+            tankVB = gl.createBuffer();
+          let tankN = 0;
+          {
+            const v = [],
+              F = (n, a, b, c, d) => {
+                for (const p of [a, b, c, a, c, d]) v.push(...p, ...n);
+              };
+            F([0, 0, 1], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]);
+            F([0, 0, -1], [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]);
+            F([0, 1, 0], [0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]);
+            F([0, -1, 0], [0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]);
+            F([1, 0, 0], [1, 0, 0], [1, 0, 1], [1, 1, 1], [1, 1, 0]);
+            F([-1, 0, 0], [0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]);
+            gl.bindBuffer(gl.ARRAY_BUFFER, boxVB);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+            const w = [],
+              S = 16;
+            for (let i = 0; i < S; i++) {
+              const [a, b] = [i, i + 1].map((k) => (k / S) * Math.PI * 2),
+                p = (t, y, r = 1) => [Math.cos(t) * r, y, Math.sin(t) * r],
+                side = (t) => [Math.cos(t), 0, Math.sin(t)],
+                roof = (t) => [Math.cos(t) * 0.7, 0.7, Math.sin(t) * 0.7];
+              for (const [q, n] of [
+                [p(a, 0), side(a)],
+                [p(b, 0), side(b)],
+                [p(b, 1), side(b)],
+                [p(a, 0), side(a)],
+                [p(b, 1), side(b)],
+                [p(a, 1), side(a)],
+                [p(a, 1.0001, 1.1), roof(a)],
+                [p(b, 1.0001, 1.1), roof(b)],
+                [p(a, 2, 0), roof((a + b) / 2)],
+              ])
+                w.push(...q, ...n);
+            }
+            tankN = w.length / 6;
+            gl.bindBuffer(gl.ARRAY_BUFFER, tankVB);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(w), gl.STATIC_DRAW);
+          }
+          function dress(ch) {
+            const big = [],
+              small = [],
+              tanks = [];
+            const beam = (to, x0, z0, x1, z1, y0, y1, o0, o1, m, t, s, climb = 0, drop = 0) =>
+              to.push(x0, z0, x1, z1, y0, y1, climb, drop, o0, o1, m + 16 * Math.floor(t), s);
+            for (const [p, y0, y1, s, t] of ch.d) {
+              const R = { seed: (Math.round(s * 977) + Math.round(p[0][0] * 7) + y1 * 31) | 0 },
+                r = () => rnd(R),
+                kind = Math.floor(t),
+                glass = kind === 2,
+                n = p.length;
+              let u = 0,
+                bx0 = 1e9,
+                bx1 = -1e9,
+                bz0 = 1e9,
+                bz1 = -1e9;
+              const escape = kind === 0 && y0 === 0 && y1 > 13 && y1 < 46 && r() < 0.75 ? 1 : 0;
+              let escapes = escape;
+              for (let i = 0; i < n; i++) {
+                const [ax, az] = p[i],
+                  [cx, cz] = p[(i + 1) % n],
+                  dx = cx - ax,
+                  dz = cz - az,
+                  L = Math.hypot(dx, dz);
+                bx0 = Math.min(bx0, ax);
+                bx1 = Math.max(bx1, ax);
+                bz0 = Math.min(bz0, az);
+                bz1 = Math.max(bz1, az);
+                const from = L > 24 ? 0 : u;
+                u += L;
+                if (L < 1) continue;
+                const tx = dx / L,
+                  tz = dz / L,
+                  nx = tz,
+                  nz = -tx;
+                beam(big, ax, az, cx, cz, y1, y1 + (glass ? 0.6 : 0.95), -0.28, 0, 1, t, s);
+                if (!glass) {
+                  const out = kind === 0 ? 0.42 : 0.55;
+                  beam(big, ax, az, cx, cz, y1 - 0.62, y1 + 0.1, 0, out, 0, t, s);
+                  beam(small, ax, az, cx, cz, y1 - 0.95, y1 - 0.62, 0, out * 0.4, 0, t, s);
+                  if (y0 === 0 && y1 > 9) beam(small, ax, az, cx, cz, 4.4, 4.62, 0, 0.2, 0, t, s);
+                }
+                // what is on the street, and not against a neighbour
+                const street =
+                  y0 === 0 && L > 5 && groundH((ax + cx) / 2 + nx * 4, (az + cz) / 2 + nz * 4) < 2;
+                if (!street) continue;
+                const at = (q) => [ax + tx * q, az + tz * q];
+                if (kind < 2 && y1 > 6)
+                  for (let k = Math.ceil(from / 6); (k + 1) * 6 - from < L; k++) {
+                    if (r() < 0.62) continue;
+                    const q = k * 6 - from,
+                      [x0, z0] = at(q + 0.35),
+                      [x1, z1] = at(q + 5.65),
+                      c = s + k * 3.1;
+                    beam(small, x0, z0, x1, z1, 3.36, 3.41, 0.02, 1.35, 5, t, c, 0, -0.72);
+                    beam(small, x0, z0, x1, z1, 2.42, 2.68, 1.33, 1.36, 5, t, c);
+                  }
+                if (escapes && L > 9) {
+                  escapes--;
+                  const q0 = L * (0.3 + 0.3 * r()) - 1.9,
+                    q1 = q0 + 3.8,
+                    [x0, z0] = at(q0),
+                    [x1, z1] = at(q1);
+                  for (let k = 2; k * 3.7 < y1 - 3; k++) {
+                    const y = k * 3.7 + 0.4,
+                      last = (k + 1) * 3.7 >= y1 - 3;
+                    beam(small, x0, z0, x1, z1, y, y + 0.06, 0.02, 1.2, 6, t, s);
+                    beam(small, x0, z0, x1, z1, y + 0.06, y + 1.05, 1.17, 1.2, 3, t, s);
+                    for (const [x, z] of [
+                      [x0, z0],
+                      [x1, z1],
+                    ])
+                      beam(
+                        small,
+                        x,
+                        z,
+                        x + nx * 1.2,
+                        z + nz * 1.2,
+                        y + 0.06,
+                        y + 1.05,
+                        -0.015,
+                        0.015,
+                        3,
+                        t,
+                        s,
+                      );
+                    if (last) break;
+                    const up = k % 2 ? 1 : -1,
+                      [sx, sz] = at(up > 0 ? q0 + 0.5 : q1 - 0.5),
+                      [ex, ez] = at(up > 0 ? q1 - 0.5 : q0 + 0.5),
+                      [w0, w1] = up > 0 ? [0.45, 1.05] : [-1.05, -0.45];
+                    beam(small, sx, sz, ex, ez, y, y + 0.1, w0, w1, 6, t, s, 3.7);
+                    const w = up > 0 ? 1.07 : -1.07;
+                    beam(
+                      small,
+                      sx,
+                      sz,
+                      ex,
+                      ez,
+                      y + 0.1,
+                      y + 0.95,
+                      w - 0.01,
+                      w + 0.01,
+                      3,
+                      t,
+                      s,
+                      3.7,
+                    );
+                  }
+                  // the ladder that never comes down
+                  const [lx, lz] = at(q0 + 0.6),
+                    [mx, mz] = at(q0 + 1.05);
+                  beam(small, lx, lz, mx, mz, 4.9, 7.8, 0.9, 0.94, 3, t, s);
+                }
+              }
+              // the roof
+              const w = bx1 - bx0,
+                d = bz1 - bz0;
+              if (w < 7 || d < 7) continue;
+              const free = (x, z, m) =>
+                [
+                  [0, 0],
+                  [-m, -m],
+                  [m, -m],
+                  [-m, m],
+                  [m, m],
+                ].every(
+                  ([a, b]) => inside(p, x + a, z + b) && Math.abs(groundH(x + a, z + b) - y1) < 1.6,
+                );
+              const spot = (m) => {
+                for (let k = 0; k < 7; k++) {
+                  const x = bx0 + m + r() * (w - 2 * m),
+                    z = bz0 + m + r() * (d - 2 * m);
+                  if (free(x, z, m)) return [x, z];
+                }
+                return null;
+              };
+              const y = y1 + 0.02;
+              let q;
+              if (y1 > 11 && (q = spot(1.8))) {
+                const [x, z] = q;
+                beam(big, x - 1.4, z, x + 1.4, z, y, y + 2.75, -1.1, 1.1, 7, t, s);
+              }
+              if (kind < 2 && y1 > 16 && y1 < 95 && r() < 0.5 && (q = spot(2.4))) {
+                const [x, z] = q,
+                  rad = 1.65 + r() * 0.5,
+                  leg = 2.2 + r() * 1.6;
+                for (const [a, b] of [
+                  [-1, -1],
+                  [1, -1],
+                  [-1, 1],
+                  [1, 1],
+                ])
+                  beam(
+                    big,
+                    x + a * rad * 0.62 - 0.09,
+                    z + b * rad * 0.62,
+                    x + a * rad * 0.62 + 0.09,
+                    z + b * rad * 0.62,
+                    y,
+                    y + leg,
+                    -0.09,
+                    0.09,
+                    11,
+                    t,
+                    s,
+                  );
+                for (const b of [-1, 1])
+                  beam(
+                    big,
+                    x - rad,
+                    z + b * rad * 0.62,
+                    x + rad,
+                    z + b * rad * 0.62,
+                    y + leg - 0.22,
+                    y + leg,
+                    -0.1,
+                    0.1,
+                    11,
+                    t,
+                    s,
+                  );
+                tanks.push(x, y + leg, z, rad, 2.9 + r() * 0.9, s);
+              }
+              const many = Math.min(8, Math.floor((w * d) / 130));
+              for (let k = 0; k < many; k++) {
+                if (!(q = spot(1.5))) continue;
+                const [x, z] = q,
+                  c = r(),
+                  e = s + k * 1.7;
+                if (c < 0.6) {
+                  const l = 1 + Math.floor(r() * 2);
+                  beam(small, x - l / 2, z, x + l / 2, z, y + 0.25, y + 1.35, -0.55, 0.55, 4, t, e);
+                } else if (c < 0.8) {
+                  const l = 1.5 + r() * 3;
+                  if (free(x, z, l / 2 + 0.3))
+                    beam(small, x - l / 2, z, x + l / 2, z, y + 0.3, y + 0.9, -0.3, 0.3, 9, t, e);
+                } else beam(small, x - 1.2, z, x + 1.2, z, y, y + 0.55, -0.8, 0.8, 8, t, e);
+              }
+            }
+            const data = new Float32Array(big.length + small.length);
+            data.set(big);
+            data.set(small, big.length);
+            const buf = gl.createBuffer(),
+              tbuf = gl.createBuffer();
+            ch.deco = {
+              buf,
+              tbuf,
+              big: big.length / 12,
+              all: data.length / 12,
+              tanks: tanks.length / 6,
+              vao: vao(() => {
+                gl.bindBuffer(gl.ARRAY_BUFFER, boxVB);
+                attr(0, 3, 6, 0);
+                attr(1, 3, 6, 3);
+                gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+                gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+                attr(2, 4, 12, 0, 1);
+                attr(3, 4, 12, 4, 1);
+                attr(4, 4, 12, 8, 1);
+              }),
+              tvao: vao(() => {
+                gl.bindBuffer(gl.ARRAY_BUFFER, tankVB);
+                attr(0, 3, 6, 0);
+                attr(1, 3, 6, 3);
+                gl.bindBuffer(gl.ARRAY_BUFFER, tbuf);
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tanks), gl.STATIC_DRAW);
+                attr(2, 4, 6, 0, 1);
+                attr(3, 2, 6, 4, 1);
+              }),
+            };
+          }
+          function drawDeco(VP, eye, at) {
+            const c = Q().city,
+              far = c >= 0 ? 420 : c >= -2 ? 230 : 110,
+              close = c >= 0 ? 150 : c >= -2 ? 80 : 30,
+              fx = at[0] - eye[0],
+              fz = at[2] - eye[2],
+              fl = Math.hypot(fx, fz) || 1,
+              seen = [];
+            let made = 0;
+            for (const ch of CH) {
+              if (!ch.d.length) continue;
+              const dx = Math.max(ch.x0 - eye[0], 0, eye[0] - ch.x1),
+                dz = Math.max(ch.z0 - eye[2], 0, eye[2] - ch.z1),
+                dy = Math.max(0, eye[1] - ch.y1),
+                D = Math.hypot(dx, dy, dz);
+              if (ch.deco && D > far * 2) {
+                gl.deleteBuffer(ch.deco.buf);
+                gl.deleteBuffer(ch.deco.tbuf);
+                gl.deleteVertexArray(ch.deco.vao);
+                gl.deleteVertexArray(ch.deco.tvao);
+                ch.deco = null;
+              }
+              if (D > far) continue;
+              if (!ch.deco) {
+                if (made++) continue;
+                dress(ch);
+              }
+              const px = (fx > 0 ? ch.x1 : ch.x0) - eye[0],
+                pz = (fz > 0 ? ch.z1 : ch.z0) - eye[2];
+              if ((px * fx + pz * fz) / fl < 0 && Math.abs(at[1] - eye[1]) < fl * 1.6) continue;
+              seen.push([ch.deco, D < close]);
+            }
+            for (const pr of [P.deco, P.tank]) {
+              gl.useProgram(pr);
+              gl.uniformMatrix4fv(pr.u("uVP"), false, VP);
+              gl.uniform3fv(pr.u("uCam"), eye);
+              gl.uniform1f(pr.u("uTime"), time);
+              gl.uniform3fv(pr.u("uFlash"), sim.fw.flash);
+              gl.uniform1f(pr.u("uSnow"), sim.weather.snow);
+              for (const [d, all] of seen) {
+                const n = pr === P.tank ? d.tanks : all ? d.all : d.big;
+                if (!n) continue;
+                gl.bindVertexArray(pr === P.tank ? d.tvao : d.vao);
+                gl.drawArraysInstanced(gl.TRIANGLES, 0, pr === P.tank ? tankN : 36, n);
+              }
+            }
+            gl.bindVertexArray(null);
+          }
+          // The sheet of the twelve lives: a stage of them played again at each frame.
+          let LIVES = null;
+          function lifeStep() {
+            const small = DEVICE === "phone" || Q().city < -2;
+            LIVES ??= livesOf(gl, M, small ? 384 : 576, small ? 216 : 324);
+            LIVES.step(time);
+          }
           // The street map, a texel a metre: row 0 the avenues along x, row 1 the streets along z, row 2 Broadway's middle.
           const mapTex = gl.createTexture();
           {
@@ -8424,7 +10775,13 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               rumble(70, 1.2, 1.6);
             }
           }
+          let watched = 40;
           function citizenStep(dt) {
+            // someone behind a window has seen you
+            if (!room && pl.p[1] < 60 && (watched -= dt) < 0) {
+              watched = 70 + Math.random() * 60;
+              judge(-5, `le voisin du ${2 + Math.floor(Math.random() * 9)}e a pris des notes`);
+            }
             citizen.quiet -= dt;
             if (citizen.gone > 0) {
               citizen.gone -= dt;
@@ -14359,6 +16716,10 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
             gl.activeTexture(gl.TEXTURE0);
             gl.uniform1i(p.u("uAds"), 2);
             gl.uniform1i(p.u("uNeon"), 3);
+            gl.activeTexture(gl.TEXTURE7);
+            gl.bindTexture(gl.TEXTURE_2D, LIVES?.sheet ?? null);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.uniform1i(p.u("uLife"), 7);
           }
           // The city seen in the street: the sky, the facades and the lights mirrored below the ground, at half the resolution.
           function drawMirror(VP, eye, at, R, U, F, n, fov, aspect, near) {
@@ -14445,6 +16806,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               uploadPaint();
               gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
               gl.bufferSubData(gl.ARRAY_BUFFER, 0, dyn, 0, n * 7);
+              lifeStep();
               const near = carSort(eye);
               gl.bindBuffer(gl.ARRAY_BUFFER, carBuf);
               gl.bufferSubData(gl.ARRAY_BUFFER, 0, carSorted, 0, carN * 4);
@@ -14524,6 +16886,7 @@ void main(){vec2 q=vUV-.5;float r2=dot(q,q);vec2 ca=q*r2*.006;
               gl.uniform1f(P.build.u("uSnow"), sim.weather.snow);
               drawIsland(VP, eye, { 0: 3200, [-2]: 2200 }[Q().city] ?? 1300);
               cityDraw(VP, eye, at);
+              drawDeco(VP, eye, at);
               if (tagCount) {
                 gl.enable(gl.BLEND);
                 gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
