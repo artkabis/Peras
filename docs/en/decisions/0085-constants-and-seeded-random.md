@@ -65,3 +65,12 @@ Each is written in TypeScript first, then ported under each option.
 - `next()` has 32 bits of chance, where `Math.random()` has 52 or 53. `below(n)` is `next()` times `n`, rounded down: some values come more often than others by at most `n` in 2³².
 - None of the generators is for secrets: a password or a token takes `crypto.getRandomValues`.
 - The quality tests are few; passing them shows no flaw they look for, not that there is none.
+
+### The measure built, and what departs from the protocol, said before any option is timed (2026-12-23)
+
+`bench/seeded/` holds the TypeScript, the ports under n0, n1 and n2, the three generators as a package would hold them and the programs R1 to R3; `scripts/bench-seeded.mjs` measures them.
+
+- **The generators carry no `@frame`.** The attribute is refused in a managed module (E0243), so a package that carries it is for owned modules alone. Without it the same text compiles in both modes, and a `@frame` function may still call it: the compiler proves the rule through the calls.
+- **A managed module does not import a package of Peras yet** ([modules](../guide/modules.md)): there, the generator is a file of the program. K1's managed runs are made so.
+- **K2 already tells against n2**, seen while checking the script: `i32.MIN` changes more tokens than `-2147483648` does. The criterion stays as registered.
+- **A first run was made at `d065c6d`** under a name that belonged to another benchmark (finding M083); it is not kept, and the measure is run again at the commit that names it.

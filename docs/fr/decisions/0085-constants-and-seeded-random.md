@@ -65,3 +65,12 @@ Chacun est d’abord écrit en TypeScript, puis porté sous chaque option.
 - `next()` porte 32 bits de hasard, là où `Math.random()` en a 52 ou 53. `below(n)` est `next()` fois `n`, arrondi vers le bas : certaines valeurs sortent plus souvent que d’autres, d’au plus `n` sur 2³².
 - Aucun de ces générateurs ne sert aux secrets : un mot de passe ou un jeton prend `crypto.getRandomValues`.
 - Les tests de qualité sont peu nombreux ; les passer ne montre aucun des défauts qu’ils cherchent, pas qu’il n’y en a pas.
+
+### La mesure construite, et ses écarts au protocole, dits avant de chronométrer une option (2026-12-23)
+
+`bench/seeded/` contient le TypeScript, les portages sous n0, n1 et n2, les trois générateurs comme un paquet les tiendrait et les programmes R1 à R3 ; `scripts/bench-seeded.mjs` les mesure.
+
+- **Les générateurs ne portent pas `@frame`.** L’attribut est refusé dans un module géré (E0243) : un paquet qui le porte ne sert qu’aux modules possédés. Sans lui, le même texte compile dans les deux modes, et une fonction `@frame` peut toujours l’appeler : le compilateur prouve la règle à travers les appels.
+- **Un module géré n’importe pas encore de paquet de Peras** ([modules](../guide/modules.md)) : le générateur y est un fichier du programme. Les passages gérés de K1 sont faits ainsi.
+- **K2 parle déjà contre n2**, vu en vérifiant le script : `i32.MIN` change plus de lexèmes que `-2147483648`. Le critère reste comme enregistré.
+- **Un premier passage a été fait à `d065c6d`** sous un nom qui appartenait à un autre benchmark (constat M083) ; il n’est pas gardé, et la mesure est refaite au commit qui la nomme.

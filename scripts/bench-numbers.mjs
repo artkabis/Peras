@@ -1,401 +1,387 @@
-// Decision 0085, constants and seeded random numbers: its registered measure.
-// bench/numbers/constants.ts and random.ts are the TypeScript the ports are
-// written from; n0, n1 and n2.peras the constants under each option; g1, g2
-// and g3.peras the generators, as a package would hold them, and
-// programs.peras the programs R1 to R3 that draw from one. In one process:
-//   1. Right: C1 to C4 and 10^6 draws of each generator for five seeds, and
-//      R1 to R3, equal to TypeScript's, owned with the debug and the TLSF
-//      allocators, and managed (the same text as a .apeiron); each constant's
-//      bits are the end-to-end test's (constants.test.ts).
-//   2. Ease: the tokens changed from the TypeScript for each of C1 to C4 (an
-//      edit distance), and the lines.
-//   3. Quality, on TypeScript's generators once 1 holds: 2^24 draws for each
-//      of five seeds, chi-square of each byte and of the lowest bit's pairs,
-//      and of the first draw's high byte over 65,536 successive seeds.
-//   4. Speed: R1 to R3, the generator imported (pkg) against the same one
-//      written in the program (own), own built twice (the A/A), then the
-//      three imported ones against each other; the order alternated,
-//      --rounds rounds (21) in --runs runs (3), each ratio by the median of
-//      its rounds and a bootstrap's 95 % interval (scripts/stats.mjs).
-//   5. Bytes: each owned module's .wasm.
+// Decision 0030's protocol: numbers written as JavaScript writes them. Each
+// option is a prototype the compiler builds when PERAS_PROTO_NUM names it:
+// a, today's literals; b, a literal takes the type it is used as; c, b and
+// integer variables converted to the float they are used as.
 //
-// Usage: node scripts/bench-numbers.mjs [--check] [--rounds N] [--runs N]
-//        --check: 10^3 draws, 2^16 for the quality, one round, nothing written.
-// Writes bench/numbers/results.json (every round's time) and RESULTS.md,
-// unless --check.
+// 1. Ease of writing: the five programs of bench/numbers/ease, written as a
+//    user would from JavaScript (P1 is the pond as first written): the
+//    errors each option meets, the lines its fixed version changes.
+// 2. What each option lets through: each program's result, built as an
+//    owned module on both allocators and as a managed module, against the
+//    same program written in JavaScript.
+// 3. The pond as written, built by b and c, against the pond fixed, built by
+//    a: bytes, and the time of a frame in one process, the order alternating
+//    round by round, with the CPU time over the wall time.
+//
+// Usage: node scripts/bench-numbers.mjs [--check]
+//        --check: every program builds and agrees with JavaScript as
+//        registered; nothing timed or written.
+// Writes bench/numbers/RESULTS.md, unless --check.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
-import { join } from "node:path";
-import { performance } from "node:perf_hooks";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
 import ts from "typescript";
-import { bootstrapMedian, median, ratios } from "./stats.mjs";
+import { protoCompiler } from "./proto-compiler.mjs";
 
-const argv = process.argv.slice(2);
-const known = ["--check", "--rounds", "--runs"];
-for (const [i, a] of argv.entries())
-  if (!known.includes(a) && !["--rounds", "--runs"].includes(argv[i - 1] ?? ""))
-    throw new Error(`bench-numbers: unknown argument ${a}`);
-const arg = (/** @type {string} */ name, /** @type {string} */ fallback) => {
-  const i = argv.indexOf(name);
-  return i >= 0 ? (argv[i + 1] ?? fallback) : fallback;
-};
-const check = argv.includes("--check");
-const ROUNDS = check ? 1 : Number(arg("--rounds", "21"));
-const RUNS = check ? 1 : Number(arg("--runs", "3"));
-const DRAWS = check ? 1000 : 1000000;
-const QUALITY = check ? 65536 : 16777216;
-const SEEDS = [0, 1, 42, -2147483648, -1];
+const check = process.argv.includes("--check");
 const root = join(import.meta.dirname, "..");
-const dir = join(root, "bench", "numbers");
+const bench = join(root, "bench", "numbers");
+const ease = join(bench, "ease");
 const work = join(root, "target", "bench-numbers");
-const perasc = join(root, "target", "release", "perasc");
+// perasc as it was with the options measured and not chosen (F328).
+const perasc = protoCompiler();
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
-const read = (/** @type {string} */ name) => readFileSync(join(dir, name), "utf8");
 
-/** @param {string} cmd @param {string[]} args */
-function sh(cmd, args) {
-  /** @type {Record<string, string | undefined>} */
-  const env = {};
-  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("PERAS_PROTO_")) env[k] = v;
-  const r = spawnSync(cmd, args, { encoding: "utf8", cwd: root, env });
-  if (r.error !== undefined) throw r.error;
-  if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")}: ${r.stderr}`);
-  return r.stdout;
-}
-/** @param {string} file @returns {Promise<unknown>} */
-const load = (file) => import(pathToFileURL(file).href);
+let builds = 0;
 /**
- * @typedef {{ smallest(xs: number[]): number, largest(xs: number[]): number,
- *   mean(xs: number[]): number, wave(t: number): number }} Constants
- * @typedef {"sum" | "shuffle" | "pi"} Program
- * @typedef {Record<Program, (seed: number, n: number) => number>
- *   & { draws(seed: number, n: number): number[] }} Programs
- * @typedef {{ bits(): number }} Generator
- * @typedef {Record<string, new (seed: number) => Generator>
- *   & Record<Program, (r: Generator, n: number) => number>} Random
+ * Builds a source with an option, owned on an allocator or managed.
+ * @param {string} source
+ * @param {string} option
+ * @param {"tlsf" | "debug" | "managed"} how
+ * @returns {{ ok: true, js: string, wasm: string | undefined } | { ok: false, errors: string[] }}
  */
-
-/** The TypeScript of a file, transpiled as written. @param {string} name */
-function transpiled(name) {
-  const path = join(work, name.replace(".ts", "-ts.mjs"));
-  writeFileSync(
-    path,
-    ts.transpileModule(read(name), {
-      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-    }).outputText,
-  );
-  return load(path);
-}
-const constants = /** @type {Constants} */ (await transpiled("constants.ts"));
-const random = /** @type {Random} */ (await transpiled("random.ts"));
-const CLASSES = /** @type {const} */ ({ g1: "Mulberry32", g2: "Sfc32", g3: "Xoshiro128" });
-/** @typedef {keyof typeof CLASSES} G */
-const GENERATORS = /** @type {G[]} */ (Object.keys(CLASSES));
-/** @param {G} g @param {number} seed */
-const reference = (g, seed) => new random[CLASSES[g]](seed);
-
-const PROGRAMS = /** @type {const} */ (["sum", "shuffle", "pi"]);
-const MODES = /** @type {[string, string[], string][]} */ ([
-  ["debug", [], ".peras"],
-  ["tlsf", ["--allocator", "tlsf"], ".peras"],
-  ["managed", [], ".apeiron"],
-]);
-/** @param {string} tag @param {Record<string, string>} files @param {string} main @param {string[]} flags @param {string} ext */
-function build(tag, files, main, flags, ext) {
-  const out = join(work, tag);
-  mkdirSync(out, { recursive: true });
-  for (const [name, text] of Object.entries(files))
-    writeFileSync(join(out, `${name}${ext}`), text.replaceAll('.peras"', `${ext}"`));
-  sh(perasc, ["build", join(out, `${main}${ext}`), "--out", out, "--color", "never", ...flags]);
-  return join(out, `${main}.js`);
-}
-const programs = read("programs.peras");
-/** The programs with their generator imported, or in the same file. @param {G} g @param {boolean} own */
-const sources = (g, own) => {
-  const text = read(`${g}.peras`);
-  /** @type {Record<string, string>} */
-  const files = own
-    ? { programs: programs.replace(/import [^\n]*\n/, text.replaceAll("export ", "")) }
-    : { programs, random: text };
-  return files;
-};
-
-// 1. Right.
-/** @type {Record<string, string>} */
-const right = {};
-const measures = [3, -1.5, Number.NaN, 8, 0.25, Number.NaN, -0];
-for (const [mode, flags, ext] of MODES) {
-  for (const n of ["n0", "n1", "n2"]) {
-    const file = build(`${n}-${mode}`, { [n]: read(`${n}.peras`) }, n, flags, ext);
-    const m = /** @type {Constants} */ (await load(file));
-    const pairs = [
-      [m.smallest([3, -1.5, 8]), constants.smallest([3, -1.5, 8])],
-      [m.smallest([]), constants.smallest([])],
-      [m.largest([-7, -3, -2147483648]), constants.largest([-7, -3, -2147483648])],
-      [m.mean(measures), constants.mean(measures)],
-      ...[0, 0.1, 0.25, 7.3].map((t) => [m.wave(t), constants.wave(t)]),
-    ];
-    for (const [a, b] of pairs)
-      if (!Object.is(a, b)) throw new Error(`${n}, ${mode}: ${String(a)} for ${String(b)}`);
-    right[`${n} ${mode}`] = `${String(pairs.length)} equal`;
+function build(source, option, how) {
+  builds += 1;
+  const dir = join(work, `${String(builds)}-${basename(source, ".peras")}-${option}-${how}`);
+  mkdirSync(dir, { recursive: true });
+  let file = source;
+  if (how === "managed") {
+    file = join(dir, `${basename(source, ".peras")}.apeiron`);
+    // A managed module moves nothing, so it takes no `sink`.
+    copyFileSync(source, file);
   }
-  for (const g of GENERATORS) {
-    const file = build(`${g}-${mode}`, sources(g, false), "programs", flags, ext);
-    const m = /** @type {Programs} */ (await load(file));
-    let equal = 0;
-    for (const seed of SEEDS) {
-      const r = reference(g, seed);
-      for (const x of m.draws(seed, DRAWS)) {
-        if (x !== r.bits()) throw new Error(`${g}, ${mode}, seed ${String(seed)}: a draw differs`);
-        equal++;
-      }
-      for (const p of PROGRAMS)
-        if (m[p](seed, 1000) !== random[p](reference(g, seed), 1000))
-          throw new Error(`${g}, ${mode}, seed ${String(seed)}: ${p} differs`);
-    }
-    right[`${g} ${mode}`] = `${String(equal)} draws equal`;
-  }
+  const args = ["build", file, "--out", dir, "--color", "never"];
+  if (how !== "managed") args.push("--allocator", how);
+  const r = spawnSync(perasc, args, {
+    encoding: "utf8",
+    env: { ...process.env, PERAS_PROTO_NUM: option },
+  });
+  if (r.status !== 0)
+    return {
+      ok: false,
+      errors: r.stderr
+        .split("\n")
+        .filter((l) => l.startsWith("error["))
+        .map((l) => l.slice(6, 11)),
+    };
+  const name = basename(file).replace(/\.(peras|apeiron)$/, "");
+  const wasm = join(dir, `${name}.wasm`);
+  return { ok: true, js: join(dir, `${name}.js`), wasm: existsSync(wasm) ? wasm : undefined };
 }
 
-// 2. Ease.
-/** @param {string} text */
-const tokens = (text) =>
-  text
-    .replace(/\/\/[^\n]*/g, "")
-    .match(/0x[0-9a-fA-F]+|[0-9]+(\.[0-9]+)?|[A-Za-z_$][A-Za-z0-9_$]*|[^\s\w]/g) ?? [];
-/** @param {string[]} a @param {string[]} b */
-function distance(a, b) {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++)
-      row.push(
-        Math.min(
-          (prev[j] ?? 0) + 1,
-          (row[j - 1] ?? 0) + 1,
-          (prev[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
-        ),
-      );
-    prev = row;
-  }
-  return prev[b.length] ?? 0;
+/** @typedef {Record<string, (...args: unknown[]) => unknown> & { __perasHeap?: { live(): number, array(k: string, n: number): { view(): Int32Array, release(): void } } }} Loaded */
+/** @param {string} js @returns {Promise<Loaded>} */
+async function load(js) {
+  /** @type {unknown} */
+  const loaded = await import(pathToFileURL(js).href);
+  return /** @type {Loaded} */ (loaded);
 }
-/** The text of C1 to C4. @param {string} text */
-const parts = (text) => text.split(/\/\/ C\d:[^\n]*\n/).slice(1);
-const written = parts(read("constants.ts"));
-/** @type {Record<string, { changed: number[], lines: number }>} */
-const ease = {};
-for (const n of ["n0", "n1", "n2"]) {
-  const ported = parts(read(`${n}.peras`));
-  ease[n] = {
-    changed: written.map((w, i) => distance(tokens(w), tokens(ported[i] ?? ""))),
-    lines: ported
-      .join("")
+
+/** The lines two sources differ by, comments aside: removed plus added. */
+function changed(/** @type {string} */ a, /** @type {string} */ b) {
+  const code = (/** @type {string} */ f) =>
+    readFileSync(f, "utf8")
       .split("\n")
-      .filter((l) => l.trim() !== "").length,
-  };
+      .filter((l) => !l.trimStart().startsWith("//"));
+  const x = code(a);
+  const y = code(b);
+  return x.filter((l) => !y.includes(l)).length + y.filter((l) => !x.includes(l)).length;
 }
 
-// 3. Quality. The p-value of a chi-square by Wilson and Hilferty's cube root,
-// both tails: too even is a flaw too.
-/** @param {number} x */
-const upper = (x) => {
-  // the normal's tail, by the continued fraction of erfc for large x
-  const z = Math.abs(x);
-  const t = 1 / (1 + 0.5 * (z / Math.SQRT2));
-  const y =
-    t *
-    Math.exp(
-      -(z * z) / 2 -
-        1.26551223 +
-        t *
-          (1.00002368 +
-            t *
-              (0.37409196 +
-                t *
-                  (0.09678418 +
-                    t *
-                      (-0.18628806 +
-                        t *
-                          (0.27886807 +
-                            t *
-                              (-1.13520398 +
-                                t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))),
-    );
-  return x > 0 ? y / 2 : 1 - y / 2;
-};
-/** @param {Float64Array} cells */
-const p = (cells) => {
-  let n = 0;
-  for (const c of cells) n += c;
-  const e = n / cells.length;
-  let x = 0;
-  for (const c of cells) x += (c - e) ** 2 / e;
-  const k = cells.length - 1;
-  const z = (Math.cbrt(x / k) - (1 - 2 / (9 * k))) / Math.sqrt(2 / (9 * k));
-  return 2 * Math.min(upper(z), 1 - upper(z));
-};
-/** @type {Record<string, Record<string, number[]>>} */
-const quality = {};
-for (const g of GENERATORS) {
-  /** @type {Record<string, number[]>} */
-  const q = { "byte 0": [], "byte 1": [], "byte 2": [], "byte 3": [], "lowest bit, pairs": [] };
-  for (const seed of SEEDS) {
-    const r = reference(g, seed);
-    const b = [0, 1, 2, 3].map(() => new Float64Array(256));
-    const [b0, b1, b2, b3] =
-      /** @type {[Float64Array, Float64Array, Float64Array, Float64Array]} */ (b);
-    const pairs = new Float64Array(4);
-    let last = 0;
-    for (let i = 0; i < QUALITY; i++) {
-      const x = r.bits();
-      b0[x & 255]++;
-      b1[(x >>> 8) & 255]++;
-      b2[(x >>> 16) & 255]++;
-      b3[x >>> 24]++;
-      if (i & 1) pairs[last * 2 + (x & 1)]++;
-      else last = x & 1;
-    }
-    b.forEach((c, i) => q[`byte ${String(i)}`]?.push(p(c)));
-    q["lowest bit, pairs"]?.push(p(pairs));
+// The pond's reference, TypeScript, for P1.
+const pondTs = join(work, "pond.js");
+writeFileSync(
+  pondTs,
+  ts.transpileModule(readFileSync(join(root, "bench", "lanterns", "pond.ts"), "utf8"), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText,
+);
+const pondRef = /** @type {{ render: (...a: unknown[]) => number }} */ (await load(pondTs));
+const [pw, ph, pn] = [256, 192, 120];
+/** @param {(...a: unknown[]) => unknown} render @param {Loaded | undefined} m */
+function pondHash(render, m) {
+  if (m?.__perasHeap !== undefined) {
+    const heap = m.__perasHeap;
+    const [a, b, c] = [
+      heap.array("i32", pw * ph),
+      heap.array("f64", pw * ph),
+      heap.array("f64", 3 * pw * ph),
+    ];
+    render(a, b, c, pw, ph, pn, 600);
+    const out = createHash("sha256").update(new Uint8Array(a.view().slice().buffer)).digest("hex");
+    for (const x of [a, b, c]) x.release();
+    return out.slice(0, 12);
   }
-  const first = new Float64Array(256);
-  for (let seed = 0; seed < 65536; seed++) first[reference(g, seed).bits() >>> 24]++;
-  q["first draw of 65,536 seeds"] = [p(first)];
-  quality[g] = q;
+  const px = new Int32Array(pw * ph);
+  render(px, new Float64Array(pw * ph), new Float64Array(3 * pw * ph), pw, ph, pn, 600);
+  return createHash("sha256").update(new Uint8Array(px.buffer)).digest("hex").slice(0, 12);
 }
 
-// 4. Speed and 5. bytes.
-/** @type {Record<string, Programs>} */
-const timed = {};
-/** @type {Record<string, number>} */
-const bytes = {};
-for (const g of GENERATORS)
-  for (const [name, own] of /** @type {[string, boolean][]} */ ([
-    ["own", true],
-    ["own′", true],
-    ["pkg", false],
-    ["pkg′", false],
-  ])) {
-    const tag = `time-${g}-${name.replace("′", "b")}`;
-    const file = build(tag, sources(g, own), "programs", ["--allocator", "tlsf"], ".peras");
-    timed[`${g} ${name}`] = /** @type {Programs} */ (await load(file));
-    bytes[`${g} ${name}`] = statSync(file.replace(".js", ".wasm")).size;
-  }
-const names = Object.keys(timed);
-/** @type {Record<string, Record<string, number[][]>>} */
-const times = {};
-const SIZES = { sum: DRAWS, shuffle: DRAWS / 10, pi: DRAWS };
-for (const f of PROGRAMS) {
-  /** @type {Record<string, number[][]>} */
-  const t = Object.fromEntries(names.map((n) => [n, []]));
-  for (let run = 0; run < RUNS; run++) {
-    for (const n of names) t[n]?.push([]);
-    for (let round = -2; round < ROUNDS; round++) {
-      // each version starts a round in its turn; the two first rounds warm up
-      const turn = ((round + 2 + run * 5) * 7) % names.length;
-      const order = names.map((_, i) => names[(i + turn) % names.length] ?? "");
-      if (round % 2 === 1) order.reverse();
-      for (const n of order) {
-        const start = performance.now();
-        timed[n]?.[f](42, SIZES[f]);
-        const ms = performance.now() - start;
-        if (round >= 0) t[n]?.[run]?.push(ms);
+// Each program: its source as written, its entry, and how to run it on a
+// module or on its JavaScript, giving a text to compare.
+/** @typedef {{ id: string, natural: string, fixed: (o: string) => string, run: (m: Loaded) => string, js: () => string }} Program */
+/** @type {Program[]} */
+const programs = [
+  {
+    id: "P1",
+    natural: join(root, "bench", "lanterns", "as-written", "pond.peras"),
+    fixed: () => join(root, "bench", "lanterns", "pond.peras"),
+    run: (m) => pondHash(/** @type {(...a: unknown[]) => unknown} */ (m.render), m),
+    js: () => pondHash(pondRef.render, undefined),
+  },
+  {
+    id: "P2",
+    natural: join(ease, "p2.peras"),
+    fixed: (o) => join(ease, "fixed", `p2-${o}.peras`),
+    run: (m) => String(m.spread?.([1.5, 2.5, 4, 8, 13])),
+    js: () => {
+      const xs = [1.5, 2.5, 4, 8, 13];
+      let sum = 0;
+      for (const x of xs) sum += x;
+      const mean = sum / xs.length;
+      let squares = 0;
+      for (const x of xs) squares += (x - mean) * (x - mean);
+      return String(Math.sqrt(squares / (xs.length - 1)) + mean);
+    },
+  },
+  {
+    id: "P3",
+    natural: join(ease, "p3.peras"),
+    fixed: (o) => join(ease, "fixed", `p3-${o}.peras`),
+    run: (m) => {
+      const pos = [0.1, 0.95, 0.5];
+      const speed = [0.3, 0.2, -1.4];
+      const e = m.step?.(pos, speed, 0.5);
+      return `${String(e)} ${pos.join(",")} ${speed.join(",")}`;
+    },
+    js: () => {
+      const pos = [0.1, 0.95, 0.5];
+      const speed = [0.3, 0.2, -1.4];
+      let energy = 0;
+      for (let i = 0; i < pos.length; i++) {
+        speed[i] = (speed[i] ?? 0) * 0.99;
+        pos[i] = (pos[i] ?? 0) + (speed[i] ?? 0) * 0.5;
+        if ((pos[i] ?? 0) < 0) {
+          pos[i] = -(pos[i] ?? 0);
+          speed[i] = -(speed[i] ?? 0);
+        } else if ((pos[i] ?? 0) > 1) {
+          pos[i] = 2 - (pos[i] ?? 0);
+          speed[i] = -(speed[i] ?? 0);
+        }
+        energy += ((speed[i] ?? 0) * (speed[i] ?? 0)) / 2;
       }
+      return `${String(energy)} ${pos.join(",")} ${speed.join(",")}`;
+    },
+  },
+  {
+    id: "P4",
+    natural: join(ease, "p4.peras"),
+    fixed: (o) => join(ease, "fixed", `p4-${o}.peras`),
+    run: (m) => String(m.taxed?.(3)),
+    js: () => {
+      // The literal of P4, as JavaScript reads it: beyond 2^53, it loses its
+      // last digit, which an `i64` keeps.
+      let total = Number("9007199254740993");
+      for (let i = 0; i < 3; i++) total += Math.round(1999 * 1.2);
+      return String(total);
+    },
+  },
+  {
+    id: "P5",
+    natural: join(ease, "p5.peras"),
+    fixed: (o) => join(ease, "fixed", `p5-${o}.peras`),
+    run: (m) => String(m.gradient?.(5)),
+    js: () => {
+      const mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ t) =>
+        a * (1 - t) + b * t;
+      const stops = [0, 0.5, 1];
+      let total = 0;
+      for (let i = 0; i < 5; i++) {
+        const t = i / (5 - 1);
+        const r = mix(stops[0] ?? 0, stops[1] ?? 0, t);
+        const g = mix(stops[1] ?? 0, stops[2] ?? 0, t);
+        const b = mix(stops[2] ?? 0, 0, t);
+        total += r * 255 + g * 255 + b * 255;
+      }
+      return String(total);
+    },
+  },
+  {
+    // Added after the protocol was registered: P5's total does not depend
+    // on `t`, so it cannot show an integer division.
+    id: "P5'",
+    natural: join(ease, "p5t.peras"),
+    fixed: (o) => join(ease, "fixed", `p5t-${o}.peras`),
+    run: (m) => String(m.steps?.(5)),
+    js: () => {
+      let total = 0;
+      for (let i = 0; i < 5; i++) total += i / (5 - 1);
+      return String(total);
+    },
+  },
+];
+
+const options = ["a", "b", "c"];
+const lines = [];
+lines.push(
+  `Machine: ${cpus()[0]?.model ?? "?"}, ${String(cpus().length)} cores; Node ${process.version}.`,
+  "",
+);
+
+// 1 and 2. Ease of writing, and what each option lets through.
+lines.push("### Ease of writing, and the results", "");
+lines.push(
+  "| Program | Option | Errors met as written | Lines changed to build | Owned, debug and TLSF | Managed | JavaScript as written | Agree with JavaScript |",
+);
+lines.push("| --- | --- | --- | ---: | --- | --- | --- | --- |");
+/** @type {Record<string, { errors: number, lines: number, built: number, silent: number }>} */
+const totals = Object.fromEntries(
+  options.map((o) => [o, { errors: 0, lines: 0, built: 0, silent: 0 }]),
+);
+let disagreements = 0;
+for (const p of programs) {
+  const reference = p.js();
+  for (const o of options) {
+    const first = build(p.natural, o, "tlsf");
+    const errors = first.ok ? [] : first.errors;
+    const file = first.ok ? p.natural : p.fixed(o);
+    if (!existsSync(file)) throw new Error(`${p.id} ${o}: no fixed version ${file}`);
+    /** @type {string[]} */
+    const results = [];
+    for (const how of /** @type {const} */ (["debug", "tlsf", "managed"])) {
+      const built = build(file, o, how);
+      if (!built.ok)
+        throw new Error(`${p.id} ${o} ${how}: does not build: ${built.errors.join(", ")}`);
+      const m = await load(built.js);
+      results.push(p.run(m));
+      if ((m.__perasHeap?.live() ?? 0) !== 0)
+        throw new Error(`${p.id} ${o} ${how}: blocks left alive`);
+    }
+    const [debug, tlsf, managed] = results;
+    if (debug !== tlsf || tlsf !== managed) disagreements += 1;
+    const agrees = tlsf === reference;
+    const t = totals[o];
+    if (t !== undefined) {
+      t.errors += errors.length;
+      t.lines += file === p.natural ? 0 : changed(p.natural, file);
+      t.built += first.ok ? 1 : 0;
+      t.silent += agrees ? 0 : 1;
+    }
+    /** @type {Record<string, number>} */
+    const codes = {};
+    for (const c of errors) codes[c] = (codes[c] ?? 0) + 1;
+    const errorText =
+      errors.length === 0
+        ? "builds"
+        : Object.entries(codes)
+            .map(([c, k]) => `${c} × ${String(k)}`)
+            .join(", ");
+    lines.push(
+      `| ${p.id} | ${o} | ${errorText} | ${String(file === p.natural ? 0 : changed(p.natural, file))} | \`${String(tlsf)}\`${debug === tlsf ? "" : `, debug \`${String(debug)}\``} | ${managed === tlsf ? "the same" : `\`${String(managed)}\``} | \`${reference}\` | ${agrees ? "yes" : "**no**"} |`,
+    );
+  }
+}
+lines.push("");
+lines.push(
+  "| Option | Programs that build as written | Errors met | Lines changed | Results that differ from JavaScript |",
+);
+lines.push("| --- | ---: | ---: | ---: | ---: |");
+for (const o of options) {
+  const t = totals[o];
+  if (t === undefined) continue;
+  lines.push(
+    `| ${o} | ${String(t.built)} of ${String(programs.length)} | ${String(t.errors)} | ${String(t.lines)} | ${String(t.silent)} |`,
+  );
+}
+lines.push("");
+if (disagreements > 0)
+  throw new Error(`${String(disagreements)} programs where the modes disagree`);
+console.log(lines.join("\n"));
+if (check) process.exit(0);
+
+// 3. The pond: bytes and time.
+const pondFixed = join(root, "bench", "lanterns", "pond.peras");
+const pondNatural = join(root, "bench", "lanterns", "as-written", "pond.peras");
+/** @type {{ label: string, built: { js: string, wasm: string | undefined } }[]} */
+const ponds = [];
+for (const [label, file, o] of [
+  ["a, the pond fixed", pondFixed, "a"],
+  ["b, the pond as written", pondNatural, "b"],
+  ["c, the pond as written", pondNatural, "c"],
+]) {
+  const built = build(file ?? "", o ?? "a", "tlsf");
+  if (!built.ok) throw new Error(`${String(label)}: does not build`);
+  ponds.push({ label: label ?? "", built });
+}
+const [w, h, n] = [1024, 768, 1000];
+const made = [];
+for (const pond of ponds) {
+  const m = await load(pond.built.js);
+  const heap = m.__perasHeap;
+  if (heap === undefined) throw new Error("no heap");
+  const bufs = [heap.array("i32", w * h), heap.array("f64", w * h), heap.array("f64", 3 * w * h)];
+  const render = /** @type {(...a: unknown[]) => number} */ (m.render);
+  const wasm = readFileSync(pond.built.wasm ?? "");
+  made.push({
+    label: pond.label,
+    draw: () => render(...bufs, w, h, n, 600),
+    hash: () =>
+      createHash("sha256")
+        .update(new Uint8Array(bufs[0]?.view().slice().buffer ?? new ArrayBuffer(0)))
+        .digest("hex"),
+    bytes: {
+      raw: wasm.length,
+      gzip: gzipSync(wasm).length,
+      sha: createHash("sha256").update(wasm).digest("hex").slice(0, 12),
+    },
+    times: /** @type {number[]} */ ([]),
+    cpu: 0,
+    wall: 0,
+  });
+}
+const ROUNDS = 15;
+for (let round = 0; round < ROUNDS + 2; round++) {
+  const order = round % 2 === 0 ? made : [...made].reverse();
+  for (const v of order) {
+    const c0 = process.cpuUsage();
+    const t0 = performance.now();
+    v.draw();
+    const ms = performance.now() - t0;
+    const c = process.cpuUsage(c0);
+    if (round >= 2) {
+      v.times.push(ms);
+      v.cpu += (c.user + c.system) / 1000;
+      v.wall += ms;
     }
   }
-  times[f] = t;
 }
-/** @param {string} f @param {string} a @param {string} b */
-const ratio = (f, a, b) => {
-  const flat = (/** @type {string} */ n) => (times[f]?.[n] ?? []).flat();
-  const all = bootstrapMedian(ratios(flat(a), flat(b)));
-  const runs = (times[f]?.[a] ?? []).map((r, i) => median(ratios(r, times[f]?.[b]?.[i] ?? [])));
-  return { ...all, runs };
-};
-/** @type {Record<string, Record<string, ReturnType<typeof ratio>>>} */
-const speed = {};
-for (const f of PROGRAMS) {
-  /** @type {Record<string, ReturnType<typeof ratio>>} */
-  const s = {};
-  for (const g of GENERATORS) {
-    s[`${g}: own′ / own (A/A)`] = ratio(f, `${g} own′`, `${g} own`);
-    s[`${g}: pkg / own`] = ratio(f, `${g} pkg`, `${g} own`);
-  }
-  s["g1: pkg′ / pkg (A/A)"] = ratio(f, "g1 pkg′", "g1 pkg");
-  s["g2 / g1"] = ratio(f, "g2 pkg", "g1 pkg");
-  s["g3 / g1"] = ratio(f, "g3 pkg", "g1 pkg");
-  s["g3 / g2"] = ratio(f, "g3 pkg", "g2 pkg");
-  speed[f] = s;
-}
-
-const x = (/** @type {number} */ v) => v.toFixed(3);
-const lines = [
-  "# Decision 0085: constants and seeded random numbers",
+const hashes = new Set(made.map((v) => v.hash()));
+if (hashes.size !== 1) throw new Error("the ponds give different pixels");
+/** @param {number[]} xs */
+const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? Number.NaN;
+const base = made[0];
+lines.push(
+  `### The pond, frame 600 at ${String(w)} × ${String(h)} with ${String(n)} lanterns, ${String(ROUNDS)} rounds after 2, the order alternating`,
   "",
-  `Generated by \`node scripts/bench-numbers.mjs\`${check ? " --check" : ""}; ${cpus()[0]?.model ?? "?"}, ${String(cpus().length)} cores, Node ${process.versions.node}; commit \`${sh("git", ["rev-parse", "--short", "HEAD"]).trim()}\`; ${String(RUNS)} runs of ${String(ROUNDS)} rounds.`,
-  "",
-  "## Right",
-  "",
-  "| Version | Against TypeScript |",
-  "| --- | --- |",
-  ...Object.entries(right).map(([k, v]) => `| ${k} | ${v} |`),
-  "",
-  "## Ease: tokens changed from the TypeScript",
-  "",
-  "| Option | C1, smallest | C2, largest | C3, mean | C4, wave | Total | Lines |",
-  "| --- | --: | --: | --: | --: | --: | --: |",
-  ...Object.entries(ease).map(
-    ([k, v]) =>
-      `| ${k} | ${v.changed.map(String).join(" | ")} | ${String(v.changed.reduce((a, b) => a + b, 0))} | ${String(v.lines)} |`,
-  ),
-  "",
-  `## Quality: the least p of a test over its seeds, ${String(QUALITY)} draws each`,
-  "",
-  `| Test | ${GENERATORS.join(" | ")} |`,
-  `| --- | ${GENERATORS.map(() => "--:").join(" | ")} |`,
-  ...Object.keys(quality.g1 ?? {}).map(
-    (k) =>
-      `| ${k} | ${GENERATORS.map((g) => Math.min(...(quality[g]?.[k] ?? [])).toPrecision(2)).join(" | ")} |`,
-  ),
-  "",
-  "## Speed: ratios of times, 95 % intervals",
-  "",
-  "| Ratio | R1, sum | R2, shuffle | R3, pi |",
-  "| --- | --: | --: | --: |",
-  ...Object.keys(speed.sum ?? {}).map(
-    (k) =>
-      `| ${k} | ${PROGRAMS.map((f) => {
-        const r = speed[f]?.[k];
-        return r === undefined ? "?" : `${x(r.median)} (${x(r.low)} to ${x(r.high)})`;
-      }).join(" | ")} |`,
-  ),
-  "",
-  "| Median time, imported | R1 | R2 | R3 |",
-  "| --- | --: | --: | --: |",
-  ...GENERATORS.map(
-    (g) =>
-      `| ${g} | ${PROGRAMS.map((f) => `${median((times[f]?.[`${g} pkg`] ?? []).flat()).toFixed(2)} ms`).join(" | ")} |`,
-  ),
-  "",
-  "## Bytes of the module",
-  "",
-  "| Generator | In the program | Imported |",
-  "| --- | --: | --: |",
-  ...GENERATORS.map(
-    (g) => `| ${g} | ${String(bytes[`${g} own`])} | ${String(bytes[`${g} pkg`])} |`,
-  ),
-  "",
-];
-console.log(lines.join("\n"));
-if (!check) {
-  writeFileSync(join(dir, "RESULTS.md"), lines.join("\n"));
-  writeFileSync(
-    join(dir, "results.json"),
-    `${JSON.stringify({ machine: cpus()[0]?.model, node: process.versions.node, right, ease, quality, speed, bytes, times })}\n`,
+);
+lines.push(
+  "| Build | Module, raw (gzip) | Same bytes as a | Median | / a, median (range) | CPU / wall |",
+);
+lines.push("| --- | ---: | --- | ---: | --- | ---: |");
+for (const v of made) {
+  const ratios = v.times.map((t, i) => t / (base?.times[i] ?? Number.NaN));
+  lines.push(
+    `| ${v.label} | ${String(v.bytes.raw)} (${String(v.bytes.gzip)}) | ${v.bytes.sha === base?.bytes.sha ? "yes" : "no"} | ${median(v.times).toFixed(1)} ms | ${median(ratios).toFixed(3)} (${Math.min(...ratios).toFixed(3)} to ${Math.max(...ratios).toFixed(3)}) | ${(v.cpu / v.wall).toFixed(2)} |`,
   );
-  sh("pnpm", ["exec", "prettier", "--write", join(dir, "RESULTS.md"), join(dir, "results.json")]);
 }
+lines.push("");
+console.log(lines.slice(-7).join("\n"));
+writeFileSync(
+  join(bench, "RESULTS.md"),
+  `# Numbers written as JavaScript writes them: the options measured\n\nGenerated by \`node scripts/bench-numbers.mjs\`, for [decision 0030](../../docs/en/decisions/0030-numeric-literals.md).\n\n${lines.join("\n")}`,
+);
