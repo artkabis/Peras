@@ -1059,6 +1059,8 @@ pub enum RuntimeFn {
     /// `(s, bits) -> bool`: whether `s` is an optional sign then decimal
     /// digits, nothing else, in the range of a signed integer of `bits` bits.
     IsInt,
+    /// `(bytes) -> bool`: whether they are UTF-8.
+    IsUtf8,
     /// `(s) -> i64`: the integer `s` writes, which [`Self::IsInt`] accepted.
     ParseInt,
     /// `(column, flags)`: keeps, in place and in order, the elements whose flag
@@ -1159,7 +1161,7 @@ pub enum RuntimeFn {
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 86] = [
+    pub const ALL: [Self; 87] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1180,6 +1182,7 @@ impl RuntimeFn {
         Self::FmtInt,
         Self::FmtBool,
         Self::IsInt,
+        Self::IsUtf8,
         Self::ParseInt,
         Self::ArrKeep,
         Self::SplitViews,
@@ -1274,6 +1277,7 @@ impl RuntimeFn {
             Self::FmtInt => "fmt_int",
             Self::FmtBool => "fmt_bool",
             Self::IsInt => "str_is_int",
+            Self::IsUtf8 => "str_check_utf8",
             Self::ParseInt => "str_parse_int",
             Self::ArrKeep => "arr_keep",
             Self::SplitViews => "str_split_views",
@@ -1399,6 +1403,7 @@ impl RuntimeFn {
             | Self::FmtUint
             | Self::StrCursor
             | Self::ParseFloat
+            | Self::IsUtf8
             | Self::Upper
             | Self::Lower
             | Self::ArrReverse
@@ -1466,6 +1471,7 @@ impl RuntimeFn {
             Self::StartsWith
             | Self::EndsWith
             | Self::IsInt
+            | Self::IsUtf8
             | Self::MapDeleteI
             | Self::MapDeleteS
             | Self::BufEqual

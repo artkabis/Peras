@@ -340,6 +340,7 @@ impl Module<'_> {
             "concat" => self.taken_elements(element, format!("{me}.concat({})", arg(0))),
             "join" => format!("{me}.join({})", arg(0)),
             "reverse" => format!("{me}.reverse()"),
+            "toText" => format!("{}({me})", self.helper("$text")),
             "sort" => {
                 let typed = match element {
                     Ty::Int(IntTy::I64) => "BigInt64Array",
@@ -382,7 +383,7 @@ impl Module<'_> {
             // UTF-16 units, as `length` counts in a managed module.
             "padStart" => format!("{me}.padStart({}, {})", arg(0), arg(1)),
             "trim" | "toUpperCase" | "toLowerCase" | "split" | "parseI32" | "parseI64"
-            | "parseF64" | "repeat" => {
+            | "parseF64" | "repeat" | "toUtf8" => {
                 let helper = self.helper(match name {
                     "trim" => "$trim",
                     "toUpperCase" => "$upper",
@@ -391,6 +392,7 @@ impl Module<'_> {
                     "parseI32" => "$parseI32",
                     "parseI64" => "$parseI64",
                     "parseF64" => "$parseF64",
+                    "toUtf8" => "$utf8",
                     _ => "$repeat",
                 });
                 let args: Vec<String> = std::iter::once(me.to_owned())

@@ -1,0 +1,8 @@
+// Decision 0086, K1: a text's bytes, and the text that bytes write.
+export fn bytes(text: String): Array<u8> {
+  return text.toUtf8();
+}
+
+export fn back(xs: Array<u8>): Option<String> {
+  return xs.toText();
+}

@@ -94,12 +94,13 @@ WebAssembly has no instruction for `round`, `exp`, `log`, the trigonometry, `pow
 
 ## `Array<T>`
 
-| Member    | Gives                                                 | Status                                        |
-| --------- | ----------------------------------------------------- | --------------------------------------------- |
-| `length`  | the number of elements, an `i32`                      | <span class="status compiled">compiled</span> |
-| `push(x)` | adds `x` at the end                                   | <span class="status compiled">compiled</span> |
-| `pop()`   | removes and gives the last element, `None` when empty | <span class="status compiled">compiled</span> |
-| `copy()`  | a new array with the same elements                    | <span class="status compiled">compiled</span> |
+| Member     | Gives                                                                         | Status                                        |
+| ---------- | ----------------------------------------------------------------------------- | --------------------------------------------- |
+| `length`   | the number of elements, an `i32`                                              | <span class="status compiled">compiled</span> |
+| `push(x)`  | adds `x` at the end                                                           | <span class="status compiled">compiled</span> |
+| `pop()`    | removes and gives the last element, `None` when empty                         | <span class="status compiled">compiled</span> |
+| `copy()`   | a new array with the same elements                                            | <span class="status compiled">compiled</span> |
+| `toText()` | of an `Array<u8>`: the string its bytes write, `None` when they are not UTF-8 | <span class="status compiled">compiled</span> |
 
 ### Order, parts and search
 
@@ -212,10 +213,11 @@ A comparison function, `sort((a, b) => …)`, is not offered: a key says the sam
 
 ## `String`
 
-| Member   | Gives                           | Status                                        |
-| -------- | ------------------------------- | --------------------------------------------- |
-| `length` | the length                      | <span class="status compiled">compiled</span> |
-| `copy()` | a new string with the same text | <span class="status compiled">compiled</span> |
+| Member     | Gives                                                              | Status                                        |
+| ---------- | ------------------------------------------------------------------ | --------------------------------------------- |
+| `length`   | the length                                                         | <span class="status compiled">compiled</span> |
+| `copy()`   | a new string with the same text                                    | <span class="status compiled">compiled</span> |
+| `toUtf8()` | its UTF-8 bytes, an `Array<u8>` of its own, the same in both modes | <span class="status compiled">compiled</span> |
 
 Indices and lengths count bytes of UTF-8, as `length` does. An index inside a character moves back to its start, so a slice is always valid text. Every method that gives a string gives a new one; the string it is called on does not change.
 

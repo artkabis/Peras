@@ -199,6 +199,17 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         &[],
         "const $repeat = (s, n) => (n > 0 ? s.repeat(n) : \"\");",
     ),
+    // Decision 0086: a text's bytes, and the text bytes write.
+    (
+        "$utf8",
+        &[],
+        "const $utf8 = (s) => Array.from(new TextEncoder().encode(s));",
+    ),
+    (
+        "$text",
+        &[],
+        "const $text = (xs) => { try { return new TextDecoder(\"utf-8\", { fatal: true, ignoreBOM: true }).decode(Uint8Array.from(xs)); } catch { return undefined; } };",
+    ),
     (
         "$parseF64",
         &[],

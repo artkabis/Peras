@@ -131,6 +131,8 @@ pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
             }),
             "pop" => simple(Ty::Option(element.clone())),
             "copy" => simple(me.clone()),
+            // The text these bytes write, `None` when they are not UTF-8.
+            "toText" if **element == Ty::Int(IntTy::U8) => simple(Ty::Option(Box::new(Ty::String))),
             // The strings of an array, joined.
             "join" if **element == Ty::String => Some(Method {
                 params: vec![Ty::String],
@@ -219,7 +221,7 @@ fn searchable(element: &Ty) -> bool {
 }
 
 /// The methods of strings beyond `copy`.
-const STRING_METHODS: [&str; 16] = [
+const STRING_METHODS: [&str; 17] = [
     "indexOf",
     "includes",
     "startsWith",
@@ -236,6 +238,7 @@ const STRING_METHODS: [&str; 16] = [
     "parseI32",
     "parseI64",
     "parseF64",
+    "toUtf8",
 ];
 
 /// A method of `String`.
@@ -243,6 +246,7 @@ fn string_method(name: &str) -> Option<Method> {
     let int = Ty::Int(IntTy::I32);
     let (params, ret) = match name {
         "copy" | "trim" | "toUpperCase" | "toLowerCase" => (Vec::new(), Ty::String),
+        "toUtf8" => (Vec::new(), Ty::Array(Box::new(Ty::Int(IntTy::U8)))),
         "indexOf" => (vec![Ty::String], int),
         "includes" | "startsWith" | "endsWith" => (vec![Ty::String], Ty::Bool),
         "slice" => (vec![int.clone(), int], Ty::String),
@@ -285,6 +289,9 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
             names.extend([
                 "length", "push", "pop", "copy", "slice", "concat", "reverse",
             ]);
+            if **element == Ty::Int(IntTy::U8) {
+                names.push("toText");
+            }
             if **element == Ty::String {
                 names.push("join");
             }

@@ -94,12 +94,13 @@ WebAssembly n’a pas d’instruction pour `round`, `exp`, `log`, la trigonomét
 
 ## `Array<T>`
 
-| Membre    | Donne                                              | État                                         |
-| --------- | -------------------------------------------------- | -------------------------------------------- |
-| `length`  | le nombre d’éléments, un `i32`                     | <span class="status compiled">compilé</span> |
-| `push(x)` | ajoute `x` à la fin                                | <span class="status compiled">compilé</span> |
-| `pop()`   | retire et donne le dernier élément, `None` si vide | <span class="status compiled">compilé</span> |
-| `copy()`  | un nouveau tableau avec les mêmes éléments         | <span class="status compiled">compilé</span> |
+| Membre     | Donne                                                                                         | État                                         |
+| ---------- | --------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `length`   | le nombre d’éléments, un `i32`                                                                | <span class="status compiled">compilé</span> |
+| `push(x)`  | ajoute `x` à la fin                                                                           | <span class="status compiled">compilé</span> |
+| `pop()`    | retire et donne le dernier élément, `None` si vide                                            | <span class="status compiled">compilé</span> |
+| `copy()`   | un nouveau tableau avec les mêmes éléments                                                    | <span class="status compiled">compilé</span> |
+| `toText()` | d’un `Array<u8>` : la chaîne que ses octets écrivent, `None` quand ils ne sont pas de l’UTF-8 | <span class="status compiled">compilé</span> |
 
 ### Ordre, morceaux et recherche
 
@@ -212,10 +213,11 @@ Une fonction de comparaison, `sort((a, b) => …)`, n’est pas proposée : une 
 
 ## `String`
 
-| Membre   | Donne                                  | État                                         |
-| -------- | -------------------------------------- | -------------------------------------------- |
-| `length` | la longueur                            | <span class="status compiled">compilé</span> |
-| `copy()` | une nouvelle chaîne avec le même texte | <span class="status compiled">compilé</span> |
+| Membre     | Donne                                                                    | État                                         |
+| ---------- | ------------------------------------------------------------------------ | -------------------------------------------- |
+| `length`   | la longueur                                                              | <span class="status compiled">compilé</span> |
+| `copy()`   | une nouvelle chaîne avec le même texte                                   | <span class="status compiled">compilé</span> |
+| `toUtf8()` | ses octets en UTF-8, un `Array<u8>` à lui, les mêmes dans les deux modes | <span class="status compiled">compilé</span> |
 
 Les indices et les longueurs comptent les octets UTF-8, comme `length`. Un indice tombé au milieu d’un caractère recule à son début : une tranche est toujours un texte valide. Chaque méthode qui donne une chaîne en donne une nouvelle ; la chaîne sur laquelle on l’appelle ne change pas.
 
