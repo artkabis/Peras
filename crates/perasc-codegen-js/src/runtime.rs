@@ -213,6 +213,13 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         &[],
         "const $fill = (n, v) => { if (n < 0 || n > 64) return new Array(n).fill(v); const out = []; for (let i = 0; i < n; i++) out.push(v); return out; };",
     ),
+    // Decision 0089: a queue, its array cut once half of it is behind the
+    // index, so that each element moves once on average.
+    (
+        "$Queue",
+        &[],
+        "class $Queue { at = 0; constructor(xs) { this.xs = xs; } push(x) { this.xs.push(x); } shift() { const { xs } = this; if (this.at === xs.length) return; const x = xs[this.at++]; if (this.at > 1023 && this.at * 2 > xs.length) { this.xs = xs.slice(this.at); this.at = 0; } return x; } get length() { return this.xs.length - this.at; } }",
+    ),
     // Decision 0088: an array made from its index.
     (
         "$make",

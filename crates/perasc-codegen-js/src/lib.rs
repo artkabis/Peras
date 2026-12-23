@@ -28,6 +28,7 @@ mod expr;
 mod foreign;
 mod indexed;
 mod methods;
+mod queues;
 mod runtime;
 mod share;
 mod shared;

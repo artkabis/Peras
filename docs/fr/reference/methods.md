@@ -94,15 +94,15 @@ WebAssembly n’a pas d’instruction pour `round`, `exp`, `log`, la trigonomét
 
 ## `Array<T>`
 
-| Membre       | Donne                                                                                                                                                           | État                                         |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `length`     | le nombre d’éléments, un `i32`                                                                                                                                  | <span class="status compiled">compilé</span> |
-| `push(x)`    | ajoute `x` à la fin                                                                                                                                             | <span class="status compiled">compilé</span> |
-| `pop()`      | retire et donne le dernier élément, `None` si vide                                                                                                              | <span class="status compiled">compilé</span> |
-| `shift()`    | retire le premier élément : `Option<T>`, `None` si le tableau est vide ; les autres avancent d’une place, donc une longue file coûte sa longueur à chaque appel | <span class="status compiled">compilé</span> |
-| `unshift(x)` | ajoute `x` au début ; les autres reculent d’une place                                                                                                           | <span class="status compiled">compilé</span> |
-| `copy()`     | un nouveau tableau avec les mêmes éléments                                                                                                                      | <span class="status compiled">compilé</span> |
-| `toText()`   | d’un `Array<u8>` : la chaîne que ses octets écrivent, `None` quand ils ne sont pas de l’UTF-8                                                                   | <span class="status compiled">compilé</span> |
+| Membre       | Donne                                                                                                                                                                                                                                            | État                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `length`     | le nombre d’éléments, un `i32`                                                                                                                                                                                                                   | <span class="status compiled">compilé</span> |
+| `push(x)`    | ajoute `x` à la fin                                                                                                                                                                                                                              | <span class="status compiled">compilé</span> |
+| `pop()`      | retire et donne le dernier élément, `None` si vide                                                                                                                                                                                               | <span class="status compiled">compilé</span> |
+| `shift()`    | retire le premier élément : `Option<T>`, `None` si le tableau est vide ; les autres se déplacent rarement, donc une longue file ne coûte pas plus qu’une courte ; dans un module géré, là où le tableau ne sert qu’à `push`, `shift` et `length` | <span class="status compiled">compilé</span> |
+| `unshift(x)` | ajoute `x` au début ; les autres reculent d’une place                                                                                                                                                                                            | <span class="status compiled">compilé</span> |
+| `copy()`     | un nouveau tableau avec les mêmes éléments                                                                                                                                                                                                       | <span class="status compiled">compilé</span> |
+| `toText()`   | d’un `Array<u8>` : la chaîne que ses octets écrivent, `None` quand ils ne sont pas de l’UTF-8                                                                                                                                                    | <span class="status compiled">compilé</span> |
 
 ### Ordre, morceaux et recherche
 

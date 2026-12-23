@@ -48,3 +48,12 @@ As decision 0088's, corrected by what it taught: ratios of times in one process,
 - **K6, no regression.** A module that calls neither `shift` nor `unshift` is identical to the byte, but for the runtime functions d2 changes, which grow it by at most 64 bytes and slow no program of `scripts/ab-data.mjs`, at most 1.02; the compiler takes at most 1.05 of its time; its budget is 4 KiB for d1, 6 KiB for d2, d1's included. Decision 0088's two parts weighed 8,128.
 
 **The choice.** d2 if it meets K1 to K6; else d1 if it does; else d3 is built and judged by the same criteria; else nothing lands, and the diagnostic of `shift` shows the index that advances.
+
+## What was built, and what changes before the measure (2026-12-23)
+
+**d1** is the compiler of `3208bf2`, 3,928 bytes. **d2** adds 2,208 to it, 6,136 in all, and 31 bytes to the module of a program that uses the heap. Four departures, registered before any measure but after looks:
+
+- In an owned module, `shift` leaves its place empty and the elements move down only when no room is left at the end and a quarter of their number is empty: as many as they are, the rule first written, let a long queue grow its array instead. `unshift` leaves all the room there is before the elements, and takes a place of it each time.
+- In a managed one, the queue is an object of the module, `$Queue`, with `push`, `shift` and `length`, so that the rest of the code is written as it was; a local read by `[i]` keeps the engine's array.
+- **D3 takes 10,000 turns, not a million**: at some 15 µs each, one round of TypeScript would last 15 seconds (M055).
+- **d3's floor is measured before d3 is built** (M041): a ring as a type of its own, written in Peras with its methods, `bench/queue/floor.peras`, on D2 and D5, the two programs where a look puts d2 past K3. If the floor misses K3 there too, d3 is not built.

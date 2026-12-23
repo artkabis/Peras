@@ -1282,7 +1282,7 @@ impl RuntimeFn {
             Self::ArrConcat => "arr_concat",
             Self::ArrReverse => "arr_reverse",
             Self::ArrShift => "arr_shift",
-            Self::ArrToFront => "arr_to_front",
+            Self::ArrToFront => "arr_front",
             Self::ArrSort => "arr_sort",
             Self::ArrIndexOfStr => "arr_index_of_str",
             Self::ArrSortIndex => "arr_sort_index",

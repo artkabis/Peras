@@ -64,15 +64,40 @@ function draws(seed: number): (below: number) => number {
   };
 }
 
+/** The program of long.peras, in JavaScript, by an index that advances. */
+function long(waiting: number, served: number): string {
+  const queue = Array.from({ length: waiting }, (_, i) => i);
+  let head = 0;
+  let sum = 0;
+  const take = (): void => {
+    sum = (sum * 3 + (queue[head++] ?? -1)) % 65521;
+  };
+  for (let i = 0; i < served; i++) {
+    queue.push(i * 2);
+    if (i % 3 === 0) queue.push(i);
+    take();
+  }
+  const rest = Math.min(7, queue.length - head);
+  while (head < queue.length) take();
+  return `${String(sum)} ${String(rest)} 5 true 0`;
+}
+
+/** Its other function. */
+function turned(waiting: number, served: number): string {
+  let sum = 0;
+  for (let i = 0; i < served; i++) sum = (sum * 3 + (i % 251)) % 65521;
+  return `${String(sum)} ${String(waiting)} ${String((waiting + served - 1) % 251)} ${String(served % 251)}`;
+}
+
 let loads = 0;
 
 /** Imports JavaScript from its text, a new instance each time. */
-async function importCode(code: string): Promise<Module> {
+async function importCode<T = Module>(code: string): Promise<T> {
   loads += 1;
   const text = `${code}\n// load ${String(loads)}`;
   return (await import(
     /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(text).toString("base64")}`
-  )) as Module;
+  )) as T;
 }
 
 /** 2,500 programs of up to 60 operations, 100,000 in all or more. */
@@ -107,6 +132,40 @@ describe("a queue", () => {
       const copy = join(dir, "ops.apeiron");
       await copyFile(file, copy);
       check(await importCode((await compileManaged(copy, { perasc })).js), "managed");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("holds a long line as a short one, from both ends", async () => {
+    interface Long {
+      long(waiting: number, served: number): string;
+      turned(waiting: number, served: number): string;
+    }
+    const source = fileURLToPath(new URL("fixtures/queue/long.peras", import.meta.url));
+    const dir = await mkdtemp(join(tmpdir(), "peras-queue-"));
+    try {
+      const copy = join(dir, "long.apeiron");
+      await copyFile(source, copy);
+      const codes = [
+        moduleCode(await compile(source, { perasc, allocator: "debug" })),
+        moduleCode(await compile(source, { perasc, allocator: "tlsf" })),
+        (await compileManaged(copy, { perasc })).js,
+      ];
+      for (const code of codes) {
+        const m = await importCode<Long>(code);
+        for (const [waiting, served] of [
+          [0, 10],
+          [100, 5000],
+          [90000, 150000],
+        ] as [number, number][])
+          expect(m.long(waiting, served)).toBe(long(waiting, served));
+        for (const [waiting, served] of [
+          [1, 1000],
+          [70000, 3000],
+        ] as [number, number][])
+          expect(m.turned(waiting, served)).toBe(turned(waiting, served));
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

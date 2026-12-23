@@ -853,7 +853,7 @@ impl Lowering<'_> {
                     // Added at the end, then brought to the front.
                     if method == "unshift" {
                         let first = runtime(crate::RuntimeFn::ArrToFront, buffer);
-                        state.pre.push(Stmt::Expr(first));
+                        state.pre.push(first);
                     }
                 }
                 Vec::new()
@@ -1124,7 +1124,7 @@ impl Lowering<'_> {
         }
         for buffer in buffers {
             then.push(if front {
-                Stmt::Expr(runtime(crate::RuntimeFn::ArrShift, buffer))
+                runtime(crate::RuntimeFn::ArrShift, buffer)
             } else {
                 Stmt::Buf(BufStmt::Truncate, vec![buffer, last.clone()])
             });
@@ -1508,9 +1508,9 @@ fn case_equal(x: Expr, y: Expr, lower: bool) -> Expr {
 }
 
 /// A runtime function that changes an array and gives nothing.
-fn runtime(f: crate::RuntimeFn, buffer: Expr) -> Expr {
-    Expr {
+fn runtime(f: crate::RuntimeFn, buffer: Expr) -> Stmt {
+    Stmt::Expr(Expr {
         kind: ExprKind::Buf(BufOp::Runtime(f), vec![buffer]),
         ty: Ty::Void,
-    }
+    })
 }

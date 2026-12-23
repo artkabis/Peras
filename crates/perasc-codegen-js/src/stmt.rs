@@ -25,7 +25,12 @@ impl Module<'_> {
         match &stmt.kind {
             StmtKind::Local(local) => {
                 self.view_local(local);
-                let value = local.init.map(|init| self.taken(init));
+                let mut value = local.init.map(|init| self.taken(init));
+                if let Some(array) = &mut value
+                    && self.is_queue(local)
+                {
+                    *array = format!("new {}({array})", self.helper("$Queue"));
+                }
                 let name = self.declare(local.name.span, self.ast.name(local.name.symbol));
                 let keyword = if local.mutable { "let" } else { "const" };
                 match value {

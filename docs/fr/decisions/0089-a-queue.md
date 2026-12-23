@@ -48,3 +48,12 @@ Ceux de la décision 0088, corrigés par ce qu’elle a appris : rapports de tem
 - **K6, aucune régression.** Un module qui n’appelle ni `shift` ni `unshift` est identique à l’octet près, sauf pour les fonctions du runtime que d2 change, qui l’agrandissent d’au plus 64 octets et ne ralentissent aucun programme de `scripts/ab-data.mjs`, au plus 1,02 ; le compilateur prend au plus 1,05 de son temps ; son budget est de 4 Kio pour d1, de 6 Kio pour d2, celle-ci comprise. Les deux parties de la décision 0088 pesaient 8 128.
 
 **Le choix.** d2 si elle tient K1 à K6 ; sinon d1 si elle les tient ; sinon d3 est construite et jugée par les mêmes critères ; sinon rien n’atterrit, et le diagnostic de `shift` montre l’indice qui avance.
+
+## Ce qui est construit, et ce qui change avant la mesure (2026-12-23)
+
+**d1** est le compilateur de `3208bf2`, 3 928 octets. **d2** lui en ajoute 2 208, 6 136 en tout, et 31 octets au module d’un programme qui utilise le tas. Quatre écarts, enregistrés avant toute mesure mais après des regards :
+
+- Dans un module possédé, `shift` laisse sa place vide et les éléments ne descendent que quand il ne reste plus de place à la fin et qu’un quart de leur nombre est vide : autant qu’eux, la règle d’abord écrite, laissait une longue file agrandir son tableau à la place. `unshift` laisse toute la place qu’il y a avant les éléments, et en prend une à chaque fois.
+- Dans un module géré, la file est un objet du module, `$Queue`, avec `push`, `shift` et `length`, si bien que le reste du code s’écrit comme avant ; un local lu par `[i]` garde le tableau du moteur.
+- **D3 fait 10 000 tours, pas un million** : à quelque 15 µs chacun, un tour de mesure de TypeScript durerait 15 secondes (M055).
+- **Le plancher de d3 est mesuré avant que d3 soit construite** (M041) : un anneau comme type à lui, écrit en Peras avec ses méthodes, `bench/queue/floor.peras`, sur D2 et D5, les deux programmes où un regard met d2 au-delà de K3. Si le plancher y manque K3 aussi, d3 n’est pas construite.
