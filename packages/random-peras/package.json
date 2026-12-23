@@ -1,0 +1,11 @@
+{
+  "name": "random-peras",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Random numbers with a seed for Peras: the same seed gives the same numbers in every engine (decision 0085).",
+  "license": "MIT OR Apache-2.0",
+  "peras": "./src/index.peras",
+  "files": [
+    "src"
+  ]
+}

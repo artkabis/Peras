@@ -77,13 +77,13 @@ const probes = [
   },
   {
     what: "`Infinity`",
-    source: "decision 0046, rank 9; decision 0085, prototyped",
+    source: "decision 0046, rank 9; decision 0085, landed (n1)",
     today: "builds",
     program: "export fn f(): f64 {\n  return Infinity;\n}\n",
   },
   {
     what: "`Math.random()`",
-    source: "roadmap, phase 3 (seeded random numbers)",
+    source: "decision 0085: `random-peras` takes a seed; no draw without one",
     today: "E0200",
     program: "export fn f(): f64 {\n  return Math.random();\n}\n",
   },

@@ -146,9 +146,9 @@ pub struct Analysis {
     /// `Math.f(x, …)` calls, each the method `f` of `x` (decision 0035,
     /// option a2).
     pub math_calls: HashSet<ExprId>,
-    /// The constants the program names, `Math.PI` or `i32.MAX`, by
+    /// The constants the program names, `Math.PI` or `Infinity`, by
     /// expression (decision 0085).
-    pub constants: HashMap<ExprId, constants::Constant>,
+    pub constants: HashMap<ExprId, f64>,
     /// `T.fromJson(text)` and `x.toJson()` calls, by call, with the type
     /// read or written (decision 0038, option j1).
     pub json_calls: HashMap<ExprId, JsonCall>,
@@ -920,7 +920,7 @@ struct Checker<'a> {
     /// See [`Analysis::mutations`].
     mutations: Vec<(usize, Span)>,
     /// See [`Analysis::constants`].
-    constants: HashMap<ExprId, constants::Constant>,
+    constants: HashMap<ExprId, f64>,
     /// See [`Analysis::math_calls`].
     math_calls: HashSet<ExprId>,
     /// See [`Analysis::json_calls`].

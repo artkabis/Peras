@@ -47,6 +47,8 @@ export function phases(page, done) {
           const cells = r.split("|").slice(2, -1).join(" ");
           const left = cells
             .replace(/~~.*?~~/g, "")
+            // a link inside a parenthesis would close it too early (F377)
+            .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
             .replace(/\([^)]*\)/g, "")
             .replace(/[\s,;.:]/g, "");
           return left.length > 0;

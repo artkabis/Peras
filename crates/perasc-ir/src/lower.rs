@@ -24,7 +24,6 @@ mod vectors;
 use std::collections::{BTreeSet, HashMap};
 
 use perasc_check::Analysis;
-use perasc_check::constants::Constant;
 use perasc_check::ty::{FloatTy, IntTy, Ty as CheckTy};
 use perasc_diag::{Diagnostic, Fix, Label, Message, Span, codes};
 use perasc_syntax::ast::{
@@ -1937,16 +1936,11 @@ impl Lowering<'_> {
         })
     }
 
-    /// `Math.PI`, `Infinity`, `i32.MAX` (decisions 0035 and 0085): the
-    /// number.
+    /// `Math.PI`, `Infinity` (decisions 0035 and 0085): the number.
     fn named_constant(&mut self, id: ExprId) -> Option<Expr> {
-        let value = match *self.analysis.constants.get(&id)? {
-            Constant::Float(value) => Const::Float(value),
-            Constant::Max(int) => ints::literal(int.max(), int),
-            Constant::Min(int) => int_const(int.min_magnitude(), true),
-        };
+        let value = *self.analysis.constants.get(&id)?;
         Some(Expr {
-            kind: ExprKind::Const(value),
+            kind: ExprKind::Const(Const::Float(value)),
             ty: self.type_of(id),
         })
     }

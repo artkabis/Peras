@@ -3,7 +3,6 @@
 
 use std::fmt::Write as _;
 
-use perasc_check::constants::Constant;
 use perasc_check::ty::{FloatTy, IntTy, Ty};
 use perasc_check::{MethodCall, NameKind};
 use perasc_syntax::ast::{BinaryOp, ExprId, ExprKind, Ident, LambdaBody, UnaryOp};
@@ -115,27 +114,14 @@ impl Module<'_> {
         self.expr_as_written(id)
     }
 
-    /// A constant the program names (decision 0085): JavaScript's own under
-    /// its name, an integer's limit as its literal.
-    fn named_constant(&self, id: ExprId, constant: Constant) -> String {
-        let limit = |sign: &str, value: u64, int: IntTy| {
-            let big = if is_big(int) { "n" } else { "" };
-            format!("({sign}{value}{big})")
-        };
-        match constant {
-            Constant::Max(int) => limit("", int.max(), int),
-            Constant::Min(int) if int.signed() => limit("-", int.min_magnitude(), int),
-            Constant::Min(int) => limit("", 0, int),
-            Constant::Float(value) => match &self.ast.expr(id).kind {
-                ExprKind::Field { base, name } => match self.ast.expr(*base).kind {
-                    ExprKind::Name(owner) => {
-                        format!("{}.{}", self.ast.name(owner), self.ast.name(name.symbol))
-                    }
-                    _ => float_literal(value),
-                },
-                _ => float_literal(value),
-            },
+    /// A constant the program names (decision 0085), under JavaScript's name.
+    fn named_constant(&self, id: ExprId, value: f64) -> String {
+        if let ExprKind::Field { base, name } = &self.ast.expr(id).kind
+            && let ExprKind::Name(owner) = self.ast.expr(*base).kind
+        {
+            return format!("{}.{}", self.ast.name(owner), self.ast.name(name.symbol));
         }
+        float_literal(value)
     }
 
     pub(crate) fn expr_as_written(&mut self, id: ExprId) -> String {

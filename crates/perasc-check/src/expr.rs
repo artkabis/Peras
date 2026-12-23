@@ -9,7 +9,7 @@
 use perasc_diag::Span;
 use perasc_syntax::ast::{BinaryOp, Convention, ExprId, ExprKind, Symbol, Type, UnaryOp};
 
-use crate::constants::{self, Constant};
+use crate::constants;
 use crate::errors::{self, Conversion};
 use crate::generics::GenericUse;
 use crate::scope::{self, Kind};
@@ -285,7 +285,7 @@ impl Checker<'_> {
                     }
                 } else if let Some(value) = constants::alone(self.name(*symbol)) {
                     // A float literal: the type its place asks for.
-                    self.constants.insert(id, Constant::Float(value));
+                    self.constants.insert(id, value);
                     return Ty::FloatLit;
                 }
                 self.read_name(*symbol, span)
@@ -1283,7 +1283,7 @@ impl Checker<'_> {
             if self.name(s) == "Math" && self.scopes.lookup(s).is_none())
     }
 
-    /// `Math.PI`, `Number.EPSILON`, `i32.MAX`: a constant named by its owner
+    /// `Math.PI`, `Number.EPSILON`: a constant named by its owner
     /// (decisions 0035 and 0085), the owner no binding of the program.
     fn named_constant(
         &mut self,
@@ -1299,10 +1299,7 @@ impl Checker<'_> {
         }
         let constant = constants::member(self.name(owner), self.name(name.symbol))?;
         self.constants.insert(id, constant);
-        Some(match constant {
-            Constant::Float(_) => Ty::Float(crate::ty::FloatTy::F64),
-            Constant::Max(int) | Constant::Min(int) => Ty::Int(int),
-        })
+        Some(Ty::Float(crate::ty::FloatTy::F64))
     }
 
     /// `Number.isNaN` and `Number.isFinite`, JavaScript's tests of a float,

@@ -47,8 +47,8 @@ The everyday tools, with the same rules: explicit types, no hidden allocation, e
 | text        | ~~`slice`, `split`, `indexOf`, `includes`, `startsWith`, `replace`, `trim`, case conversion, `join`, `toString` on integers and booleans, `parseI32`, `parseI64`, template strings, floats as text~~ (done) |
 | arrays      | ~~`map`, `filter`, `reduce`, `find`, `findIndex`, `some`, `every`~~ (done, with arrow functions), ~~`sort`, `slice`, `concat`, `join`, `reverse`, `includes`, `indexOf`~~ (done), iterators and ranges      |
 | collections | ~~`Map<K, V>`, `Set<T>`~~ (done, [decision 0005](../decisions/0005-maps-and-sets.md); keys of structures and floats later), `Deque<T>`                                                                      |
-| numbers     | ~~`min`, `max`, `clamp`, `pow`, `exp`, `log`, `atan2`, `hypot`~~ (done), constants, seeded random numbers                                                                                                   |
-| time        | ~~durations and instants~~ (done, [decision 0039](../decisions/0039-durations-and-instants.md); dates and time zones next)                                                                                  |
+| numbers     | ~~`min`, `max`, `clamp`, `pow`, `exp`, `log`, `atan2`, `hypot`~~ (done), ~~constants, seeded random numbers~~ (done, [decision 0085](../decisions/0085-constants-and-seeded-random.md))                     |
+| time        | ~~durations and instants~~ (done, [decision 0039](../decisions/0039-durations-and-instants.md)), dates and time zones                                                                                       |
 | data        | ~~JSON~~ (done in managed modules, [decision 0038](../decisions/0038-json.md), and in owned modules, [decision 0067](../decisions/0067-json-in-owned-modules.md)), text encoding, bytes                     |
 
 ```peras build

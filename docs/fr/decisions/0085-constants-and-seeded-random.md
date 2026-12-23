@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0085-constants-and-seeded-random.md)
 
-_Statut : protocole enregistré le 2026-12-23, avant toute mesure. Demandé par le propriétaire le même jour (« commence par les nombres »), premier point de l’inventaire de la phase 3 (idée I071). Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; si rien ne l’est, la décision le dit et rien n’atterrit._
+_Statut : protocole enregistré le 2026-12-23, avant toute mesure. **Atterrie le même jour selon sa règle : n1, les constantes de JavaScript, et r1 avec g2, le paquet `random-peras` sur sfc32** ; les bornes des entiers de n2 manquent K2 et quittent le compilateur ; r2 n’a pas été nécessaire. Demandé par le propriétaire le même jour (« commence par les nombres »), premier point de l’inventaire de la phase 3 (idée I071). Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; si rien ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -74,3 +74,35 @@ Chacun est d’abord écrit en TypeScript, puis porté sous chaque option.
 - **Un module géré n’importe pas encore de paquet de Peras** ([modules](../guide/modules.md)) : le générateur y est un fichier du programme. Les passages gérés de K1 sont faits ainsi.
 - **K2 parle déjà contre n2**, vu en vérifiant le script : `i32.MIN` change plus de lexèmes que `-2147483648`. Le critère reste comme enregistré.
 - **Un premier passage a été fait à `d065c6d`** sous un nom qui appartenait à un autre benchmark (constat M083) ; il n’est pas gardé, et la mesure est refaite au commit qui la nomme.
+
+### Les options, mesurées (2026-12-23)
+
+À `afb878b`, sur le Xeon de la session (4 cœurs), Node 24 ; trois passages de 21 tours dans `bench/seeded/results.json`, les tableaux dans [RESULTS.md](../../../bench/seeded/RESULTS.md).
+
+| Lexèmes changés | C1  | C2  | C3  | C4  | Total |
+| --------------- | --- | --- | --- | --- | ----- |
+| n0              | 9   | 7   | 14  | 9   | 39    |
+| n1              | 6   | 7   | 9   | 4   | 26    |
+| n2              | 6   | 9   | 9   | 4   | 28    |
+
+| Temps sur celui de g1, importé | R1, somme             | R2, mélange           | R3, pi                |
+| ------------------------------ | --------------------- | --------------------- | --------------------- |
+| g1 sur lui-même (A/A)          | 1,002 (0,995 à 1,007) | 1,000 (0,977 à 1,018) | 1,001 (0,999 à 1,003) |
+| g2, sfc32                      | 0,749 (0,747 à 0,753) | 1,010 (0,986 à 1,028) | 0,752 (0,750 à 0,754) |
+| g3, xoshiro128**               | 0,861 (0,855 à 0,865) | 1,138 (1,123 à 1,152) | 0,813 (0,812 à 0,817) |
+
+- **K1, juste : tenu.** C1 à C4 égalent TypeScript dans chaque mode ; 5 000 000 de tirages de chaque générateur égalent son TypeScript, en debug, en production et en géré ; les constantes une à une dans `constants.test.ts`, et par le générateur Rust, qui écrivait `inf` et `NaN` tels quels et ne compilait pas : corrigé.
+- **K2, plus près de TypeScript : tenu par n1** (26 lexèmes changés pour 39), **manqué par n2** : `i32.MIN` en change deux de plus que `-2147483648`.
+- **K3, pas de régression : tenu.** 479 modules comparés à `bd8f3dc`, aucun plus gros, plus petit ou changé ; le temps du compilateur 0,995 (0,883 à 1,145) ; sa taille 3 992 octets de plus, dans les 4 Kio de n1 (constat F375).
+- **K4, un message : tenu.** `Number.MAX_INT`, `i32.MAX`, `Math.TAU` et `f64.MAX` sont refusés, par E0200 sur le nom du propriétaire.
+- **K5, la qualité : tenu par les trois.** Le plus petit p de tous est 0,0017 (g2, son troisième octet, une graine sur cinq), parmi 78 tests.
+- **K6, pas de temps : tenu par les trois.** Importé sur écrit dans le programme, la plus haute borne haute est 1,012.
+- **K7, pas de poids : tenu.** Les deux modules ont le même nombre d’octets.
+
+**Le choix, selon la règle enregistrée.** Les constantes : n1. Le générateur : g2, le plus rapide sur R1 et R3, dans l’A/A de g1 sur R2, et avec le plus grand état. r2, un type du compilateur, n’est pas construit : r1 ne manque ni K6 ni K7.
+
+### Ce qu’elle laisse ouvert
+
+- **Les bornes des entiers n’ont pas de nom.** n2 a perdu sur les lexèmes seuls ; si `i32.MIN` se lit mieux que `-2147483648`, aucun critère ne l’a demandé. Son code est à `afb878b` ; il coûterait au compilateur environ 1 150 octets.
+- Un module géré ne peut pas importer le paquet, comme aucun paquet de Peras.
+- Un nombre non signé rendu par le générateur Rust est lu comme signé (constat F376), trouvé par les constantes de n2.

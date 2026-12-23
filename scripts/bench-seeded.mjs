@@ -19,6 +19,10 @@
 //      its rounds and a bootstrap's 95 % interval (scripts/stats.mjs).
 //   5. Bytes: each owned module's .wasm.
 //
+// The decision landed n1 and g2 at the commit after `afb878b`: the compiler no
+// longer knows `i32.MIN`, and n2's port, kept as written, no longer builds;
+// this script measures n0 and n1. To measure n2 again, run it at `afb878b`.
+//
 // Usage: node scripts/bench-seeded.mjs [--check] [--rounds N] [--runs N]
 //        --check: 10^3 draws, 2^16 for the quality, one round, nothing written.
 // Writes bench/seeded/results.json (every round's time) and RESULTS.md,
@@ -128,7 +132,7 @@ const sources = (g, own) => {
 const right = {};
 const measures = [3, -1.5, Number.NaN, 8, 0.25, Number.NaN, -0];
 for (const [mode, flags, ext] of MODES) {
-  for (const n of ["n0", "n1", "n2"]) {
+  for (const n of ["n0", "n1"]) {
     const file = build(`${n}-${mode}`, { [n]: read(`${n}.peras`) }, n, flags, ext);
     const m = /** @type {Constants} */ (await load(file));
     const pairs = [
@@ -188,7 +192,7 @@ const parts = (text) => text.split(/\/\/ C\d:[^\n]*\n/).slice(1);
 const written = parts(read("constants.ts"));
 /** @type {Record<string, { changed: number[], lines: number }>} */
 const ease = {};
-for (const n of ["n0", "n1", "n2"]) {
+for (const n of ["n0", "n1"]) {
   const ported = parts(read(`${n}.peras`));
   ease[n] = {
     changed: written.map((w, i) => distance(tokens(w), tokens(ported[i] ?? ""))),

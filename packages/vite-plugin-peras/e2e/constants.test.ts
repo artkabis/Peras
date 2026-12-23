@@ -5,9 +5,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { compile, compileManaged, moduleCode } from "../src/index.ts";
 
-// Decision 0085: each constant is JavaScript's, bit for bit, and each limit
-// its integer type's, in an owned module on both allocators and in a managed
-// one.
+// Decision 0085: each constant is JavaScript's, bit for bit, in an
+// owned module on both allocators and in a managed one.
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const perasc = process.env.PERASC ?? join(root, "target", "release", "perasc");
 const source = fileURLToPath(new URL("fixtures/constants/constants.peras", import.meta.url));
@@ -43,24 +42,7 @@ const named: [string, unknown][] = [
   ["Number_MIN_VALUE", Number.MIN_VALUE],
   ["Number_MAX_SAFE_INTEGER", Number.MAX_SAFE_INTEGER],
   ["Number_MIN_SAFE_INTEGER", Number.MIN_SAFE_INTEGER],
-  ["i8_MAX", 127],
-  ["i8_MIN", -128],
-  ["i16_MAX", 32767],
-  ["i16_MIN", -32768],
-  ["i32_MAX", 2147483647],
-  ["i32_MIN", -2147483648],
-  ["i64_MAX", 9223372036854775807n],
-  ["i64_MIN", -9223372036854775808n],
-  ["u8_MAX", 255],
-  ["u8_MIN", 0],
-  ["u16_MAX", 65535],
-  ["u16_MIN", 0],
-  ["u32_MAX", 4294967295],
-  ["u32_MIN", 0],
-  ["u64_MAX", 18446744073709551615n],
-  ["u64_MIN", 0n],
   ["tau", 2 * Math.PI],
-  ["top", 2147483647],
 ];
 
 function check(m: Module): void {
@@ -105,7 +87,7 @@ describe("constants named without being declared", () => {
   it("are refused when they do not exist", async () => {
     const dir = await mkdtemp(join(tmpdir(), "peras-constants-"));
     try {
-      for (const name of ["Number.MAX_INT", "i32.MAXIMUM", "Math.TAU", "f64.MAX"]) {
+      for (const name of ["Number.MAX_INT", "i32.MAX", "Math.TAU", "f64.MAX"]) {
         const file = join(dir, "wrong.peras");
         await writeFile(file, `export fn f(): f64 {\n  return ${name};\n}\n`);
         await expect(compile(file, { perasc }), name).rejects.toThrow("E0200");

@@ -3,7 +3,6 @@
 
 // A module constant computed from one (finding F374).
 const TAU: f64 = 2.0 * Math.PI;
-const TOP: i32 = i32.MAX;
 
 export fn infinite(): f64 {
   return Infinity;
@@ -65,76 +64,8 @@ export fn Number_MIN_SAFE_INTEGER(): f64 {
   return Number.MIN_SAFE_INTEGER;
 }
 
-export fn i8_MAX(): i8 {
-  return i8.MAX;
-}
-
-export fn i8_MIN(): i8 {
-  return i8.MIN;
-}
-
-export fn i16_MAX(): i16 {
-  return i16.MAX;
-}
-
-export fn i16_MIN(): i16 {
-  return i16.MIN;
-}
-
-export fn i32_MAX(): i32 {
-  return i32.MAX;
-}
-
-export fn i32_MIN(): i32 {
-  return i32.MIN;
-}
-
-export fn i64_MAX(): i64 {
-  return i64.MAX;
-}
-
-export fn i64_MIN(): i64 {
-  return i64.MIN;
-}
-
-export fn u8_MAX(): u8 {
-  return u8.MAX;
-}
-
-export fn u8_MIN(): u8 {
-  return u8.MIN;
-}
-
-export fn u16_MAX(): u16 {
-  return u16.MAX;
-}
-
-export fn u16_MIN(): u16 {
-  return u16.MIN;
-}
-
-export fn u32_MAX(): u32 {
-  return u32.MAX;
-}
-
-export fn u32_MIN(): u32 {
-  return u32.MIN;
-}
-
-export fn u64_MAX(): u64 {
-  return u64.MAX;
-}
-
-export fn u64_MIN(): u64 {
-  return u64.MIN;
-}
-
 export fn tau(): f64 {
   return TAU;
-}
-
-export fn top(): i32 {
-  return TOP;
 }
 
 // `Infinity` is a literal: an `f32` where one is asked for.

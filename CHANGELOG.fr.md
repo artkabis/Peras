@@ -6,6 +6,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 ## Non publié
 
+### Langage et compilateur
+
+- **Les constantes de JavaScript** ([décision 0085](docs/fr/decisions/0085-constants-and-seeded-random.md), n1) : `Infinity` et `NaN`, un `f32` là où il en faut un ; `Math.SQRT2` et les autres de `Math` ; `Number.EPSILON`, `MAX_SAFE_INTEGER` et les autres de `Number` ; les tests `Number.isNaN(x)` et `Number.isFinite(x)`, ou `x.isNaN()` et `x.isFinite()`. Chacune peut être la valeur d’une `const` de module, `const TAU = 2.0 * Math.PI;`, ce qui était refusé (F374). Un module qui n’en nomme aucune est inchangé.
+- **`random-peras`**, un paquet de l’espace de travail, non publié : des nombres aléatoires avec une graine, les mêmes dans tous les moteurs, par sfc32 ([README](packages/random-peras/README.fr.md)).
+- Construit par le générateur Rust, un flottant infini ou NaN compile.
+
 ## 0.6.0 — 23 décembre 2026
 
 La phase 6 de la feuille de route, le graphisme et la performance, est faite : six phases sur sept. La version est celle du dépôt ; elle ne publie rien sur npm.

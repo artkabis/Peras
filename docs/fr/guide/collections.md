@@ -248,7 +248,7 @@ export fn index(text: String): Map<String, Array<i32>> {
 
 export fn cheapest(stocks: Map<String, Stock>): String {
   let best = "";
-  let low = 1000000.0;
+  let low = Infinity;
   for (const entry of stocks) {
     if (entry.1.price < low) {
       low = entry.1.price;
