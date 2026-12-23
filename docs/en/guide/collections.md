@@ -92,6 +92,28 @@ export fn squares(n: i32): Array<i32> {
 
 Each place holds a copy of the value: `new Array(3).fill(row)` gives three rows, where JavaScript gives one row three times. A length below zero stops the program. `new Array(n)` alone and `{ length: n }` anywhere else mean nothing, and are refused.
 
+### A queue
+
+`xs.shift()` takes the first element out, `None` when there is none, and `xs.unshift(x)` puts one there: an array is a queue, as in JavaScript ([decision 0089](../decisions/0089-a-queue.md)). <span class="status compiled">compiled</span>
+
+```peras build
+export fn reached(next: Array<Array<i32>>): i32 {
+  let seen = new Array(next.length).fill(false);
+  let queue = [0];
+  let count = 0;
+  while (queue.length > 0) {
+    const at = queue.shift().unwrapOr(0);
+    if (seen[at]) continue;
+    seen[at] = true;
+    count += 1;
+    for (const n of next[at]) queue.push(n);
+  }
+  return count;
+}
+```
+
+JavaScript moves every element at each `shift` of a long array, which V8 makes hundreds of times slower past a few tens of thousands of elements. Peras leaves the place empty and moves them seldom: a queue of 100,000 costs no more than one of 100. In a managed module this holds for a local variable used only by `push`, `shift` and `length`; any other array has the engine's own `shift`.
+
 ### One owner per array
 
 An array has one owner. `let ys = xs;`, a `return`, or an argument to a `sink` parameter **moves** it: `xs` can no longer be used ([E0204](../errors/E0204.md)) until it is given a new value. To keep both, move a copy, `xs.copy()`. The compiler releases each array when its owner's scope ends; you never write `free`. The rules are on the [memory](memory.md) page.

@@ -92,6 +92,28 @@ export fn squares(n: i32): Array<i32> {
 
 Chaque place contient une copie de la valeur : `new Array(3).fill(row)` donne trois lignes, là où JavaScript donne trois fois la même. Une longueur sous zéro arrête le programme. `new Array(n)` seul et `{ length: n }` ailleurs ne veulent rien dire, et sont refusés.
 
+### Une file
+
+`xs.shift()` retire le premier élément, `None` s’il n’y en a pas, et `xs.unshift(x)` en met un à cette place : un tableau est une file, comme en JavaScript ([décision 0089](../decisions/0089-a-queue.md)). <span class="status compiled">compilé</span>
+
+```peras build
+export fn reached(next: Array<Array<i32>>): i32 {
+  let seen = new Array(next.length).fill(false);
+  let queue = [0];
+  let count = 0;
+  while (queue.length > 0) {
+    const at = queue.shift().unwrapOr(0);
+    if (seen[at]) continue;
+    seen[at] = true;
+    count += 1;
+    for (const n of next[at]) queue.push(n);
+  }
+  return count;
+}
+```
+
+JavaScript déplace chaque élément à chaque `shift` d’un long tableau, ce que V8 fait des centaines de fois plus lentement au-delà de quelques dizaines de milliers d’éléments. Peras laisse la place vide et les déplace rarement : une file de 100 000 ne coûte pas plus qu’une file de 100. Dans un module géré, cela vaut pour une variable locale qui ne sert qu’à `push`, `shift` et `length` ; tout autre tableau a le `shift` du moteur.
+
 ### Un propriétaire par tableau
 
 Un tableau a un seul propriétaire. `let ys = xs;`, un `return` ou un argument passé à un paramètre `sink` le **déplace** : `xs` ne peut plus servir ([E0204](../errors/E0204.md)) tant qu’il ne reçoit pas une nouvelle valeur. Pour garder les deux, déplace une copie, `xs.copy()`. Le compilateur libère chaque tableau quand la portée de son propriétaire se termine ; tu n’écris jamais `free`. Les règles sont sur la page [mémoire](memory.md).

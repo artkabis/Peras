@@ -138,6 +138,13 @@ const probes = [
     program: "export fn f(xs: Array<i32>): Array<i32> {\n  return xs.map((x, i) => x * i);\n}\n",
   },
   {
+    what: "`shift` and `unshift` on an array",
+    source: "decision 0089, landed (d2)",
+    today: "builds",
+    program:
+      "export fn f(): i32 {\n  let a = [1, 2];\n  a.unshift(3);\n  return a.shift().unwrapOr(0) + a.length;\n}\n",
+  },
+  {
     what: "`fill` on an array already made",
     source: "decision 0046, rank 9",
     today: "E0215",

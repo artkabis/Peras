@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0089-a-queue.md)
 
-_Statut : mesurée le 2026-12-23, en attente du propriétaire : `shift` et `unshift` dont les éléments se déplacent rarement (d2) manquent une borne de K3 sur deux programmes. Protocole enregistré le même jour, avant tout prototype et toute mesure. Quatrième point de l’inventaire de la phase 3 (idée I071), dans l’ordre pris par le propriétaire. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; si rien ne l’est, la décision le dit et rien n’atterrit._
+_Statut : atterrie le 2026-12-23, sur la parole du propriétaire : `shift` et `unshift` dont les éléments se déplacent rarement (d2), manquant une borne de K3 sur deux programmes (F388) et ajoutant 31 octets à un module qui utilise le tas (F389). Protocole enregistré le même jour, avant tout prototype et toute mesure. Quatrième point de l’inventaire de la phase 3 (idée I071), dans l’ordre pris par le propriétaire. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; si rien ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -80,3 +80,5 @@ Ceux de la décision 0088, corrigés par ce qu’elle a appris : rapports de tem
 - **K6, aucune régression : tenu par d2 tel qu’enregistré.** 404 des 503 modules comparés grossissent, de 31 octets chacun, 64 au plus étant enregistrés : ce qu’il faut à `buf_release` et `buf_reserve` pour trouver le bloc d’un tableau dont les premières places sont vides. C’est plus large que la règle du projet, selon laquelle un programme qui ne choisit pas une nouveauté reste identique. Le tableau de bord de `ab-data.mjs` n’est pas plus lent, 1,011 (0,997 à 1,045) avant sur après ; le compilateur prend 1,005 de son temps et pèse 6 136 octets de plus.
 
 **Selon la règle enregistrée, rien n’atterrit** : d2 manque K3, d1 aussi, et d3 par son plancher. Le prototype reste sur sa branche, et le propriétaire doit dire si d2 atterrit, son manque et ses 31 octets en constats ouverts.
+
+**La parole du propriétaire, le même jour** : à la question de garder d2 avec les deux écarts notés, « Yes ». d2 atterrit, un écart à la règle enregistrée et, pour les 31 octets, à celle du projet ; ce sont les constats F388 et F389. Le `Deque<T>` de la feuille de route a sa réponse dans le tableau.

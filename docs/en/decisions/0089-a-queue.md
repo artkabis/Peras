@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0089-a-queue.md)
 
-_Status: measured on 2026-12-23, waiting for the owner: `shift` and `unshift` whose elements seldom move (d2) miss one bound of K3 on two programs. Protocol registered the same day, before any prototype or measure. The fourth point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; if nothing is, the decision says so and nothing lands._
+_Status: landed on 2026-12-23, by the owner's word: `shift` and `unshift` whose elements seldom move (d2), missing one bound of K3 on two programs (F388) and adding 31 bytes to a module that uses the heap (F389). Protocol registered the same day, before any prototype or measure. The fourth point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; if nothing is, the decision says so and nothing lands._
 
 ## Context
 
@@ -80,3 +80,5 @@ At `8ada78d`, 8 runs of 21 rounds, every version loaded again at each ([tables](
 - **K6, no regression: met by d2 as registered.** 404 of the 503 modules compared are larger, by 31 bytes each, at most 64 registered: what `buf_release` and `buf_reserve` need to find the block of an array whose first places are empty. This is wider than the project's rule, by which a program that does not choose a feature stays identical. The dashboard of `ab-data.mjs` is not slower, 1.011 (0.997 to 1.045) before over after; the compiler takes 1.005 of its time and is 6,136 bytes larger.
 
 **By the rule registered, nothing lands**: d2 misses K3, d1 too, and d3 by its floor. The prototype stays on its branch, and the owner is asked whether d2 lands, its miss and its 31 bytes as open findings.
+
+**The owner's word, the same day**: asked whether d2 is kept with the two gaps noted, "Yes". d2 lands, a departure from the rule registered and, for the 31 bytes, from the project's; they are findings F388 and F389. The roadmap's `Deque<T>` is answered by the array.
