@@ -61,3 +61,11 @@ Each written in TypeScript for speed first (`charCodeAt` where the text is ASCII
 - `toUtf8()` in a managed module makes a JavaScript array of numbers, eight bytes each at worst: it is for texts, not for files.
 - A byte is not a character: `b[i] == 65` finds an `A` anywhere, since no byte of a longer character is under 128, but the letter `é` is two bytes.
 - Other encodings, Latin-1 or UTF-16, are not read.
+
+### The measure built, and the first run (2026-12-23)
+
+`bench/utf8/` holds the TypeScript, the ports under b0 and b1 and the two conversions alone; `scripts/bench-utf8.mjs` measures them. T3 and T4 cannot be written under b0: no text has its bytes there. T2's source is three files of the repository, repeated.
+
+At `8fce1d8`, [the first run](../../../bench/utf8/first/RESULTS.md): b1 meets K1, K2, K3, K5 and **misses K4**. Owned, it takes 0.043, 0.105 and 0.057 of b0's time on T1, T2 and T5, and 0.153 to 0.974 of TypeScript's. Managed, it takes 1.385, 1.274 and 1.372 of b0's: slower than what it replaces.
+
+**Registered now, before it is measured: b1 again, its managed copy written otherwise.** The cause was looked for apart, on a text of a megabyte: `Array.from` over the encoder's bytes takes 38 ms, a loop that fills an array of the right length 6 ms, and reading the array 5 to 6 ms in both. The method, its meaning and every criterion are unchanged; the owned module is the same to the byte. If K4 is missed again, nothing lands.

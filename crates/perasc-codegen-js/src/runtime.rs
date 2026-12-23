@@ -199,16 +199,17 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         &[],
         "const $repeat = (s, n) => (n > 0 ? s.repeat(n) : \"\");",
     ),
-    // Decision 0086: a text's bytes, and the text bytes write.
+    // Decision 0086: a text's bytes, and the text bytes write. Copied by a
+    // loop: `Array.from` takes seven times as long on a megabyte.
     (
         "$utf8",
         &[],
-        "const $utf8 = (s) => Array.from(new TextEncoder().encode(s));",
+        "const $utf8 = (s) => { const b = new TextEncoder().encode(s), out = new Array(b.length); for (let i = 0; i < b.length; i++) out[i] = b[i]; return out; };",
     ),
     (
         "$text",
         &[],
-        "const $text = (xs) => { try { return new TextDecoder(\"utf-8\", { fatal: true, ignoreBOM: true }).decode(Uint8Array.from(xs)); } catch { return undefined; } };",
+        "const $text = (xs) => { try { return new TextDecoder(\"utf-8\", { fatal: true, ignoreBOM: true }).decode(new Uint8Array(xs)); } catch { return undefined; } };",
     ),
     (
         "$parseF64",

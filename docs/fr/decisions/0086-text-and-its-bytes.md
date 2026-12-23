@@ -61,3 +61,11 @@ Chacun d’abord écrit en TypeScript pour la vitesse (`charCodeAt` là où le t
 - `toUtf8()` dans un module géré fait un tableau JavaScript de nombres, huit octets chacun au pire : c’est pour des textes, pas pour des fichiers.
 - Un octet n’est pas un caractère : `b[i] == 65` trouve un `A` où qu’il soit, puisqu’aucun octet d’un caractère plus long n’est sous 128, mais la lettre `é` fait deux octets.
 - Les autres encodages, Latin-1 ou UTF-16, ne sont pas lus.
+
+### La mesure construite, et le premier passage (2026-12-23)
+
+`bench/utf8/` contient le TypeScript, les portages sous b0 et b1 et les deux conversions seules ; `scripts/bench-utf8.mjs` les mesure. T3 et T4 ne s’écrivent pas sous b0 : aucun texte n’y a ses octets. La source de T2 est faite de trois fichiers du dépôt, répétés.
+
+À `8fce1d8`, [le premier passage](../../../bench/utf8/first/RESULTS.md) : b1 tient K1, K2, K3, K5 et **manque K4**. En possédé, elle prend 0,043, 0,105 et 0,057 du temps de b0 sur T1, T2 et T5, et 0,153 à 0,974 de celui de TypeScript. En géré, elle prend 1,385, 1,274 et 1,372 de celui de b0 : plus lente que ce qu’elle remplace.
+
+**Enregistré maintenant, avant d’être mesuré : b1 de nouveau, sa copie gérée écrite autrement.** La cause a été cherchée à part, sur un texte d’un mégaoctet : `Array.from` sur les octets de l’encodeur prend 38 ms, une boucle qui remplit un tableau de la bonne longueur 6 ms, et lire le tableau 5 à 6 ms dans les deux cas. La méthode, son sens et chaque critère sont inchangés ; le module possédé est le même à l’octet près. Si K4 est encore manqué, rien n’atterrit.
