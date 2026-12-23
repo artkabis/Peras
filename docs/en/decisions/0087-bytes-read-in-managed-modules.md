@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0087-bytes-read-in-managed-modules.md)
 
-_Status: protocol registered on 2026-12-23, before any prototype or measure of it. Asked by the owner the same day, the use of `encodeURIComponent` included (idea I075)._
+_Status: landed on 2026-12-23: bytes only read are not copied (v1), `toText` by `set` (w1), and `encodeURIComponent(text)` (e2). Protocol registered the same day, before any prototype or measure of it. Asked by the owner the same day, the use of `encodeURIComponent` included (idea I075)._
 
 ## Context
 
@@ -59,3 +59,29 @@ Ratios of times in one process, 3 runs of 21 rounds, order alternated, 95 % inte
 At `3044e5e`, [the first run](../../../bench/bytes/first/RESULTS.md) meets every criterion but one part of K4: in an owned module T4e takes 1.014 (1.002 to 1.026) of T4's time, where at most 1.00 was registered. e2 is the one chosen by K5, 11 tokens changed against 12 for e1 and 155 for the loop.
 
 The cause, looked for apart: the runtime's function branches on each byte, kept or written as `%` and two digits, and a processor cannot guess which. **Registered now, before it is measured: the same function with no branch on the text**, nothing else changed; its meaning, its tests and every criterion stay. If K4 is missed again, `encodeURIComponent` does not land.
+
+## The verdict (2026-12-23)
+
+At `6fca809`, three runs of 21 rounds ([tables](../../../bench/bytes/RESULTS.md)); managed modules, ratios of times:
+
+|                        | T1                     | T2                     | T3                     | T4                     | T5                     | T6                      |
+| ---------------------- | ---------------------- | ---------------------- | ---------------------- | ---------------------- | ---------------------- | ----------------------- |
+| TypeScript over itself | 1.007 (0.998 to 1.014) | 1.155 (1.152 to 1.162) | 1.012 (1.005 to 1.026) | 1.002 (0.994 to 1.008) | 0.996 (0.989 to 1.007) | 1.117 (0.861 to 1.315)  |
+| v0 over TypeScript     | 2.291                  | 1.884                  | 0.755                  | 3.627                  | 1.581                  | 13.768                  |
+| v1 over TypeScript     | 0.712 (0.703 to 0.718) | 1.036 (1.031 to 1.040) | 0.671 (0.663 to 0.688) | 3.563 (3.529 to 3.649) | 0.540 (0.531 to 0.551) | 9.881 (5.975 to 12.708) |
+| v1 over v0             | 0.310 (0.307 to 0.315) | 0.549 (0.545 to 0.555) | 0.880 (0.870 to 0.890) | 0.975 (0.959 to 0.993) | 0.345 (0.337 to 0.351) | 0.923 (0.872 to 1.041)  |
+| w1 added to v1         | 0.995 (0.983 to 1.007) | 0.997 (0.994 to 1.000) | 0.870 (0.854 to 0.880) | 0.885 (0.869 to 0.895) | 0.990 (0.974 to 1.004) | 0.832 (0.673 to 0.983)  |
+| v1 and w1 over v0      | 0.310 (0.305 to 0.317) | 0.549 (0.542 to 0.555) | 0.766 (0.760 to 0.774) | 0.863 (0.846 to 0.875) | 0.338 (0.334 to 0.345) | 0.822 (0.757 to 0.900)  |
+
+T4e, percent-encoding by `encodeURIComponent`: managed, 1.142 (1.127 to 1.154) of TypeScript's time and 0.313 of the loop's; owned, 0.842 (0.835 to 0.848) of the loop's and 0.821 of TypeScript's.
+
+- **K1, right: met.** The programs equal TypeScript's in the four modes, 100,000 texts are encoded as the engine encodes them, and ten uses left out of v1's list give what an owned module gives (`bytes.test.ts`). With the rule broken on purpose, its test fails.
+- **K2, v1 reaches TypeScript: met.** T1 and T5 take less time than TypeScript, T2 1.036 of it.
+- **K3, slows nothing: met by what lands, v1 and w1 together**, 0.757 to 0.900 on T6. v1 alone read 0.923 (0.872 to 1.041) there, and 0.928 (0.745 to 1.067) in the first run, over the bound of 1.05: said wrongly above, "every criterion but one part of K4". T6 is a noisy program, 0.820 to 1.305 for a module against itself, and w1 changes nothing it runs: the two rows measure the same code. w1: under 1.00 on T3 and T4.
+- **K4, percent-encoding: met**, the owned part by the function with no branch.
+- **K5, ease: met.** 11 tokens changed under e2, 12 under e1, 155 by the loop.
+- **K6, no regression: met.** None of the 489 modules compared changed; the compiler takes 0.992 (0.901 to 1.100) of its time, the noise of that measure, 1.010 (0.952 to 1.033) in the first run, and is 7,232 bytes larger, 3,720 for v1 and w1, 3,512 for `encodeURIComponent`, each within its 4 KiB (F380).
+
+**By the rule registered, v1, w1 and e2 land.** e2 is written over e1, so `text.encodeURIComponent()` works too, as `x.floor()` beside `Math.floor(x)`.
+
+**What it does not show.** T6: a managed module that takes the bytes of 100,000 short texts one by one still takes about ten times TypeScript's time, before this decision and after it; the cause is not found, and it is finding F381. One processor and one engine were measured: no public claim (G10).

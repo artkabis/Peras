@@ -182,7 +182,7 @@ export fn upper(text: String): Option<String> {
 }
 ```
 
-Take the bytes once, before the loop: each call copies the text.
+Take the bytes once, before the loop: each call reads the whole text again. For a part of an address, `encodeURIComponent(text)` is JavaScript's, in both modes ([decision 0087](../decisions/0087-bytes-read-in-managed-modules.md)).
 
 ### Template literals
 

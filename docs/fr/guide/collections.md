@@ -182,7 +182,7 @@ export fn upper(text: String): Option<String> {
 }
 ```
 
-Prenez les octets une fois, avant la boucle : chaque appel copie le texte.
+Prenez les octets une fois, avant la boucle : chaque appel relit tout le texte. Pour une partie d’adresse, `encodeURIComponent(text)` est celle de JavaScript, dans les deux modes ([décision 0087](../decisions/0087-bytes-read-in-managed-modules.md)).
 
 ### Les chaînes gabarits
 
