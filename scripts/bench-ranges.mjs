@@ -11,7 +11,7 @@
 //   3. Bytes: the owned module of each program alone, today's and the new.
 //   4. Speed, production builds: TypeScript, today's and the new, each twice
 //      (the A/A), the order alternated, --rounds rounds (21) in --runs runs
-//      (3), a bootstrap's 95 % interval (scripts/stats.mjs).
+//      (8), every version loaded again at each, in another order (M061), a bootstrap's 95 % interval (scripts/stats.mjs).
 //
 // Usage: node scripts/bench-ranges.mjs [--check] [--rounds N] [--runs N] [--perasc path]
 //        --check: 10^4 elements, one round, nothing written.
@@ -37,7 +37,7 @@ const arg = (/** @type {string} */ name, /** @type {string} */ fallback) => {
 };
 const check = argv.includes("--check");
 const ROUNDS = check ? 1 : Number(arg("--rounds", "21"));
-const RUNS = check ? 1 : Number(arg("--runs", "3"));
+const RUNS = check ? 1 : Number(arg("--runs", "8"));
 const SIZE = check ? 10000 : 1000000;
 const root = join(import.meta.dirname, "..");
 const perasc = arg("--perasc", join(root, "target", "release", "perasc"));
@@ -64,10 +64,10 @@ const PARTS = /** @type {const} */ ({
 const PROGRAMS = Object.values(PARTS).flat();
 /** @typedef {typeof PROGRAMS[number]} Program */
 /** @typedef {Record<Program, (n: number) => number> & { setup(n: number): number, __perasHeap?: { live(): number } }} Module */
-/** @param {string} file @returns {Promise<Module>} */
-const load = async (file) => {
+/** @param {string} file @param {string} [query] @returns {Promise<Module>} */
+const load = async (file, query = "") => {
   /** @type {unknown} */
-  const loaded = await import(pathToFileURL(file).href);
+  const loaded = await import(pathToFileURL(file).href + query);
   const m = /** @type {Module} */ (loaded);
   m.setup(SIZE);
   return m;
@@ -161,11 +161,11 @@ for (const p of PROGRAMS) {
 }
 
 // 4. Speed.
-/** @type {Record<string, Module>} */
-const timed = {
-  TypeScript: reference,
-  "TypeScript′": await load(join(work, "ts-again.mjs")),
-};
+/** The file of each version timed. @type {[string, string][]} */
+const versions = [
+  ["TypeScript", join(work, "ts.mjs")],
+  ["TypeScript′", join(work, "ts-again.mjs")],
+];
 for (const [name, text, ext] of /** @type {[string, string, string][]} */ ([
   ["owned today", today, ".peras"],
   ["owned today′", today, ".peras"],
@@ -177,15 +177,24 @@ for (const [name, text, ext] of /** @type {[string, string, string][]} */ ([
   const file = build(`time-${name.replace("′", "-b").replace(" ", "-")}`, text, ext, "tlsf");
   if (ext === ".apeiron" && readFileSync(file, "utf8").includes("$ov("))
     throw new Error("a debug build is timed (M084)");
-  timed[name] = await load(file);
+  versions.push([name, file]);
 }
-const names = Object.keys(timed);
+const names = versions.map(([n]) => n);
 /** @type {Record<string, Record<string, number[][]>>} */
-const times = {};
-for (const p of PROGRAMS) {
-  /** @type {Record<string, number[][]>} */
-  const t = Object.fromEntries(names.map((n) => [n, []]));
-  for (let run = 0; run < RUNS; run++) {
+const times = Object.fromEntries(
+  PROGRAMS.map((p) => [p, Object.fromEntries(names.map((n) => [n, []]))]),
+);
+for (let run = 0; run < RUNS; run++) {
+  // Every version loaded again, each run from another one: two instances of
+  // one module do not time alike, by their place in the loading (M061).
+  /** @type {Record<string, Module>} */
+  const timed = {};
+  for (let i = 0; i < versions.length; i++) {
+    const [name, file] = versions[(i + run * 3) % versions.length] ?? ["", ""];
+    timed[name] = await load(file, `?run=${String(run)}`);
+  }
+  for (const p of PROGRAMS) {
+    const t = times[p] ?? {};
     for (const n of names) t[n]?.push([]);
     for (let round = -2; round < ROUNDS; round++) {
       const turn = ((round + 2 + run * 5) * 3) % names.length;
@@ -199,7 +208,6 @@ for (const p of PROGRAMS) {
       }
     }
   }
-  times[p] = t;
 }
 /** @param {string} p @param {string} a @param {string} b */
 const ratio = (p, a, b) => {

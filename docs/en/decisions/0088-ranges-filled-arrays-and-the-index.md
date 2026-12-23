@@ -79,3 +79,5 @@ At `f560359`, [the first run](../../../bench/ranges/first/RESULTS.md), 21 rounds
 - **Two undetermined**, their A/A wider than the margin: P3's strings in an owned module, 1.003 (0.986 to 1.052), and P4 in a managed one, 0.999 (0.943 to 1.012).
 
 **Registered now, before the second run**, 63 rounds in 3 runs for the two undetermined: the loop of i1 reads the length at each turn where its arrow calls nothing, and counts by `(i + 1) | 0`, which a look showed to be the whole of the gap; and a filled array of at most 16 places, its number and its value written in the program, is written out, `[0, 0, 0, 0]`. One gain is no option registered, only code shared: the loop of `map` and the one that fills an array are one. Every criterion stays.
+
+**The second run**, at `fcd1566` ([its tables](../../../bench/ranges/second/RESULTS.md)), meets every bound in managed modules and leaves two undetermined in owned ones: today's module against itself reads 1.204 on `findIndex` and 1.043 on the strings, the one loaded first the faster (M061). **Registered now**: 8 runs of 21 rounds, every version loaded again at each run, starting from another; the criteria as they are.
