@@ -74,15 +74,15 @@ At `8fce1d8`, [the first run](../../../bench/utf8/first/RESULTS.md): b1 meets K1
 
 At `1dcafa4`, three runs of 21 rounds ([tables](../../../bench/utf8/RESULTS.md)); ratios of times with their 95 % intervals:
 
-|                            | T1, rows               | T2, tokens             | T3, base64             | T4, percent            | T5, keys               |
-| -------------------------- | ---------------------- | ---------------------- | ---------------------- | ---------------------- | ---------------------- |
-| Tokens changed, b0         | 50                     | 58                     | cannot be written      | cannot be written      | 63                     |
-| Tokens changed, b1         | 30                     | 50                     | 193                    | 155                    | 43                     |
-| b1 over itself (A/A)       | 0.998 (0.978 to 1.025) | 0.993 (0.956 to 1.059) | 1.005 (0.999 to 1.015) | 1.012 (1.002 to 1.020) | 0.998 (0.987 to 1.009) |
-| b1 over TypeScript         | 0.444 (0.432 to 0.454) | 0.598 (0.589 to 0.609) | 0.146 (0.144 to 0.148) | 0.947 (0.943 to 0.953) | 0.394 (0.392 to 0.398) |
-| b1 over b0                 | 0.042 (0.041 to 0.044) | 0.100 (0.098 to 0.101) | –                      | –                      | 0.056 (0.055 to 0.056) |
-| b1 over b0, managed        | 0.333 (0.325 to 0.340) | 0.363 (0.356 to 0.375) | –                      | –                      | 0.323 (0.320 to 0.342) |
-| b1 managed over TypeScript | 3.720                  | 2.020                  | 1.044                  | 4.722                  | 2.304                  |
+|                                                           | T1, rows               | T2, tokens             | T3, base64             | T4, percent            | T5, keys               |
+| --------------------------------------------------------- | ---------------------- | ---------------------- | ---------------------- | ---------------------- | ---------------------- |
+| Tokens changed, b0                                        | 50                     | 58                     | cannot be written      | cannot be written      | 63                     |
+| Tokens changed, b1                                        | 30                     | 50                     | 193                    | 155                    | 43                     |
+| b1 over itself (A/A)                                      | 0.998 (0.978 to 1.025) | 0.993 (0.956 to 1.059) | 1.005 (0.999 to 1.015) | 1.012 (1.002 to 1.020) | 0.998 (0.987 to 1.009) |
+| b1 over TypeScript                                        | 0.444 (0.432 to 0.454) | 0.598 (0.589 to 0.609) | 0.146 (0.144 to 0.148) | 0.947 (0.943 to 0.953) | 0.394 (0.392 to 0.398) |
+| b1 over b0                                                | 0.042 (0.041 to 0.044) | 0.100 (0.098 to 0.101) | –                      | –                      | 0.056 (0.055 to 0.056) |
+| b1 over b0, managed (debug build, corrected below)        | 0.333 (0.325 to 0.340) | 0.363 (0.356 to 0.375) | –                      | –                      | 0.323 (0.320 to 0.342) |
+| b1 managed over TypeScript (debug build, corrected below) | 3.720                  | 2.020                  | 1.044                  | 4.722                  | 2.304                  |
 
 - **K1, right: met.** 100,000 byte strings taken there and back equal the engine's decoder in debug, in production and managed, the 47,235 that are not UTF-8 refused by both; the five programs equal TypeScript's.
 - **K2, ease: met.** The five programs are written, two for the first time, with fewer tokens changed than b0 wherever b0 writes one.
@@ -93,8 +93,10 @@ At `1dcafa4`, three runs of 21 rounds ([tables](../../../bench/utf8/RESULTS.md))
 
 **By the rule registered, b1 lands**: `text.toUtf8()` and `bytes.toText()`. b3 is not built, since b1 fails neither K3 nor K5.
 
-**What it does not show.** A managed module is still 2 to 4.7 times slower than TypeScript's `charCodeAt` on four programs of five: it copies the text into an array where TypeScript reads it in place. One processor and one engine were measured, so no public claim is made (G10).
+**What it does not show.** A managed module is still 2.2 to 4.4 times slower than TypeScript's `charCodeAt` on four programs of five: it copies the text into an array where TypeScript reads it in place. One processor and one engine were measured, so no public claim is made (G10).
 
 ### Correction: the managed figures were a debug build's (2026-12-23)
 
-The managed modules of both runs above were built with no option, in debug, every integer operation checked (M084). The owned figures stand. **Registered before the measure**: the same script, its managed modules built for production, and a defect of the code generator that computed `toText()` twice repaired (F379); K4 is judged again by the same criterion, and if it is missed, b1 leaves managed modules. The new run replaces the table's managed rows.
+The managed modules of both runs above were built with no option, in debug, every integer operation checked (M084). The owned figures stand. **Registered before the measure**: the same script, its managed modules built for production, and a defect of the code generator that computed `toText()` twice repaired (F379); K4 is judged again by the same criterion, and if it is missed, b1 leaves managed modules. The new run's managed figures replace those of the table.
+
+**Measured at `b2e9b87`** ([tables](../../../bench/utf8/RESULTS.md)): b1 managed over b0 managed 0.289 (0.281 to 0.300) on T1, 0.382 (0.369 to 0.396) on T2, 0.278 (0.267 to 0.281) on T5. **K4 is met in production, and b1 stays.** Over TypeScript, managed: 3.481, 2.222, 0.937, 4.417 and 2.417 on T1 to T5. TypeScript over itself reads 1.173 on T5 in this run, so that column says less than the others; its verdicts are far outside it. What would bring managed modules to TypeScript's speed is idea I075.

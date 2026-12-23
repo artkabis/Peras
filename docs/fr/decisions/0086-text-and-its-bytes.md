@@ -74,15 +74,15 @@ Chacun d’abord écrit en TypeScript pour la vitesse (`charCodeAt` là où le t
 
 À `1dcafa4`, trois passages de 21 tours ([tableaux](../../../bench/utf8/RESULTS.md)) ; rapports de temps avec leurs intervalles à 95 % :
 
-|                        | T1, lignes            | T2, jetons            | T3, base64            | T4, pourcent          | T5, clés              |
-| ---------------------- | --------------------- | --------------------- | --------------------- | --------------------- | --------------------- |
-| Jetons changés, b0     | 50                    | 58                    | ne s’écrit pas        | ne s’écrit pas        | 63                    |
-| Jetons changés, b1     | 30                    | 50                    | 193                   | 155                   | 43                    |
-| b1 sur elle-même (A/A) | 0,998 (0,978 à 1,025) | 0,993 (0,956 à 1,059) | 1,005 (0,999 à 1,015) | 1,012 (1,002 à 1,020) | 0,998 (0,987 à 1,009) |
-| b1 sur TypeScript      | 0,444 (0,432 à 0,454) | 0,598 (0,589 à 0,609) | 0,146 (0,144 à 0,148) | 0,947 (0,943 à 0,953) | 0,394 (0,392 à 0,398) |
-| b1 sur b0              | 0,042 (0,041 à 0,044) | 0,100 (0,098 à 0,101) | –                     | –                     | 0,056 (0,055 à 0,056) |
-| b1 sur b0, géré        | 0,333 (0,325 à 0,340) | 0,363 (0,356 à 0,375) | –                     | –                     | 0,323 (0,320 à 0,342) |
-| b1 géré sur TypeScript | 3,720                 | 2,020                 | 1,044                 | 4,722                 | 2,304                 |
+|                                                     | T1, lignes            | T2, jetons            | T3, base64            | T4, pourcent          | T5, clés              |
+| --------------------------------------------------- | --------------------- | --------------------- | --------------------- | --------------------- | --------------------- |
+| Jetons changés, b0                                  | 50                    | 58                    | ne s’écrit pas        | ne s’écrit pas        | 63                    |
+| Jetons changés, b1                                  | 30                    | 50                    | 193                   | 155                   | 43                    |
+| b1 sur elle-même (A/A)                              | 0,998 (0,978 à 1,025) | 0,993 (0,956 à 1,059) | 1,005 (0,999 à 1,015) | 1,012 (1,002 à 1,020) | 0,998 (0,987 à 1,009) |
+| b1 sur TypeScript                                   | 0,444 (0,432 à 0,454) | 0,598 (0,589 à 0,609) | 0,146 (0,144 à 0,148) | 0,947 (0,943 à 0,953) | 0,394 (0,392 à 0,398) |
+| b1 sur b0                                           | 0,042 (0,041 à 0,044) | 0,100 (0,098 à 0,101) | –                     | –                     | 0,056 (0,055 à 0,056) |
+| b1 sur b0, géré (débogage, corrigé plus bas)        | 0,333 (0,325 à 0,340) | 0,363 (0,356 à 0,375) | –                     | –                     | 0,323 (0,320 à 0,342) |
+| b1 géré sur TypeScript (débogage, corrigé plus bas) | 3,720                 | 2,020                 | 1,044                 | 4,722                 | 2,304                 |
 
 - **K1, juste : tenu.** 100 000 suites d’octets, aller et retour, égalent le décodeur du moteur en debug, en production et en géré, les 47 235 qui ne sont pas de l’UTF-8 refusées des deux côtés ; les cinq programmes égalent ceux de TypeScript.
 - **K2, facilité : tenu.** Les cinq programmes s’écrivent, deux pour la première fois, avec moins de jetons changés que b0 partout où b0 en écrit un.
@@ -93,8 +93,10 @@ Chacun d’abord écrit en TypeScript pour la vitesse (`charCodeAt` là où le t
 
 **Selon la règle enregistrée, b1 atterrit** : `text.toUtf8()` et `bytes.toText()`. b3 n’est pas construite, b1 ne manquant ni K3 ni K5.
 
-**Ce que cela ne montre pas.** Un module géré reste 2 à 4,7 fois plus lent que le `charCodeAt` de TypeScript sur quatre programmes sur cinq : il copie le texte dans un tableau là où TypeScript le lit sur place. Un seul processeur et un seul moteur ont été mesurés, donc aucune affirmation publique n’en est tirée (G10).
+**Ce que cela ne montre pas.** Un module géré reste 2,2 à 4,4 fois plus lent que le `charCodeAt` de TypeScript sur quatre programmes sur cinq : il copie le texte dans un tableau là où TypeScript le lit sur place. Un seul processeur et un seul moteur ont été mesurés, donc aucune affirmation publique n’en est tirée (G10).
 
 ### Correction : les chiffres gérés étaient ceux du débogage (2026-12-23)
 
-Les modules gérés des deux passages ci-dessus étaient construits sans option, en débogage, chaque opération entière vérifiée (M084). Les chiffres possédés tiennent. **Enregistré avant la mesure** : le même script, ses modules gérés construits pour la production, et un défaut du générateur de code qui calculait `toText()` deux fois réparé (F379) ; K4 est jugé de nouveau par le même critère, et s’il est manqué, b1 quitte les modules gérés. Le nouveau passage remplace les lignes gérées du tableau.
+Les modules gérés des deux passages ci-dessus étaient construits sans option, en débogage, chaque opération entière vérifiée (M084). Les chiffres possédés tiennent. **Enregistré avant la mesure** : le même script, ses modules gérés construits pour la production, et un défaut du générateur de code qui calculait `toText()` deux fois réparé (F379) ; K4 est jugé de nouveau par le même critère, et s’il est manqué, b1 quitte les modules gérés. Les chiffres gérés du nouveau passage remplacent ceux du tableau.
+
+**Mesuré à `b2e9b87`** ([tableaux](../../../bench/utf8/RESULTS.md)) : b1 géré sur b0 géré, 0,289 (0,281 à 0,300) sur T1, 0,382 (0,369 à 0,396) sur T2, 0,278 (0,267 à 0,281) sur T5. **K4 est tenu en production, et b1 reste.** Sur TypeScript, en géré : 3,481, 2,222, 0,937, 4,417 et 2,417 de T1 à T5. TypeScript sur lui-même donne 1,173 sur T5 dans ce passage : cette colonne en dit donc moins que les autres, mais ses verdicts en sont loin. Ce qui amènerait les modules gérés à la vitesse de TypeScript est l’idée I075.
