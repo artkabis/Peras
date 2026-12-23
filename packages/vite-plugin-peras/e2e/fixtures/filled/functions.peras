@@ -3,7 +3,7 @@ fn half(x: i32): i32 {
 }
 export fn a(xs: Array<i32>): i32 {
   const fs = xs.map((p) => (x: i32): i32 => x * 10 + p);
-  const gs = Array.from(3, (i) => (x: i32): i32 => x - i);
+  const gs = Array.from({ length: 3 }, (_, i) => (x: i32): i32 => x - i);
   const hs = xs.map((p, i) => (x: i32): i32 => x + p * i);
   const word = "ab".copy();
   const ws = xs.map((p) => (x: i32): i32 => x + word.length + p);

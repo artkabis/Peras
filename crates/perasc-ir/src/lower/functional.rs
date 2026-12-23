@@ -10,7 +10,7 @@
 //! choice, in temporaries.
 
 use perasc_check::ty::Ty as CheckTy;
-use perasc_syntax::ast::{ExprId, ExprKind as AstExpr, Ident};
+use perasc_syntax::ast::{ExprId, ExprKind as AstExpr, Ident, LambdaBody};
 
 use super::heap::Mode;
 use super::{Binding, FnState, Lowering};
@@ -20,7 +20,7 @@ use crate::{BinOp, BufOp, BufStmt, Const, Elem, Expr, ExprKind, LocalId, Stmt, T
 enum Goal {
     /// `map`: the function's value, pushed into new buffers.
     Map(Vec<(LocalId, Elem)>),
-    /// `Array.fill`: a copy of these values, pushed into new buffers.
+    /// `new Array(n).fill(…)`: a copy of these values, pushed into new buffers.
     Fill(Vec<(LocalId, Elem)>, Vec<Expr>),
     /// `filter`: the elements kept, pushed into new buffers.
     Filter(Vec<(LocalId, Elem)>),
@@ -134,8 +134,8 @@ impl Lowering<'_> {
 
     /// The loop of `map` and the others, `n` turns: the function's parameters
     /// bound, its body run, its value given to `goal`. With no `element`, the
-    /// type of the array's and its place among the parameters, the first
-    /// parameter is the index.
+    /// type of the array's and its place among the parameters, there is only
+    /// the index, the second.
     fn each(
         &mut self,
         state: &mut FnState,
@@ -166,11 +166,7 @@ impl Lowering<'_> {
                 let mut out = Vec::new();
                 state.open();
                 if let Some(ret) = &applied {
-                    let given = if element.is_some() {
-                        applied_args(state, goal, array, &i_expr)
-                    } else {
-                        vec![i_expr.clone()]
-                    };
+                    let given = applied_args(state, goal, array, &i_expr);
                     this.applied.insert(body, (given, ret.clone()));
                 }
                 if let (Goal::Reduce(acc), Some((name, _))) = (goal, params.first()) {
@@ -179,7 +175,7 @@ impl Lowering<'_> {
                 if let Some((element, at)) = element {
                     let names = params.get(at..).unwrap_or_default();
                     this.bind_element(state, names, element, array, i, &mut out);
-                } else if let Some((name, _)) = params.first() {
+                } else if let Some((name, _)) = params.get(1) {
                     bind_locals(state, name, &[i]);
                 }
                 this.turn(state, goal, body, array.1, &i_expr, &mut out);
@@ -194,47 +190,44 @@ impl Lowering<'_> {
         self.applied.remove(&body);
     }
 
-    /// `Array.fill(n, value)` or `Array.from(n, (i) => …)` (decision 0088):
+    /// `new Array(n).fill(value)`, `Array.from({ length: n }, …)` (decision 0088):
     /// new buffers with room for `n`, filled by the loop of `map`; `None` for
     /// another call.
     pub(super) fn array_made(
         &mut self,
         state: &mut FnState,
         call: ExprId,
-        base: ExprId,
-        method: &str,
-        args: &[ExprId],
         mode: Mode,
     ) -> Option<Vec<Expr>> {
-        let (AstExpr::Name(symbol), &[n, given]) = (&self.ast.expr(base).kind, args) else {
-            return None;
-        };
-        if self.ast.name(*symbol) != "Array" || self.analysis.names.contains_key(&base) {
-            return None;
-        }
+        let (n, value, from) = self.ast.array_made(call)?;
         let count = self.expr(state, n);
         let n = state.temp(Ty::I32);
         state.pre.push(Stmt::Set(n, count));
         let n = super::local_expr(state, n);
         // `fill`: the value once, before the loop; each place holds a copy.
         let mut values = Vec::new();
-        let mut function = (Vec::new(), given, None);
-        if method == "fill" {
-            values = self.value_as(state, given, Mode::Borrow);
+        if !from {
+            values = self.value_as(state, value, Mode::Borrow);
             for value in &mut values {
                 *value = state.spill(value.clone());
             }
-        } else {
-            function = self.function_argument(given)?;
         }
         let buffers = self.new_columns(state, self.check_type(call).as_ref(), &n)?;
-        let goal = if method == "fill" {
-            Goal::Fill(buffers, values)
-        } else {
-            Goal::Map(buffers)
-        };
-        let (params, body, applied) = function;
-        self.each(state, n, &goal, (&params, body, applied), None, (&[], &[]));
+        let (mut params, mut body, mut goal) = (&[][..], value, Goal::Fill(buffers, values));
+        if let (
+            AstExpr::Lambda {
+                params: written,
+                body: LambdaBody::Expr(value),
+                ..
+            },
+            Goal::Fill(buffers, _),
+        ) = (&self.ast.expr(value).kind, &mut goal)
+            && from
+        {
+            (params, body) = (written, *value);
+            goal = Goal::Map(std::mem::take(buffers));
+        }
+        self.each(state, n, &goal, (params, body, None), None, (&[], &[]));
         Some(Self::fresh(state, goal.built(), mode))
     }
 
@@ -271,7 +264,7 @@ impl Lowering<'_> {
         Some(match &self.ast.expr(lambda).kind {
             AstExpr::Lambda {
                 params,
-                body: perasc_syntax::ast::LambdaBody::Expr(body),
+                body: LambdaBody::Expr(body),
                 ..
             } => (params.clone(), *body, None),
             _ => match self.check_type(lambda) {

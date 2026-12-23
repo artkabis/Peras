@@ -149,8 +149,7 @@ impl<'a> Emitter<'a> {
             .locals
             .get(index)
             .map_or("x", |l| l.name.as_str());
-        // The end of a range, `$to73`, is a name no program can write.
-        format!("v{index}_{}", name.replace('$', ""))
+        format!("v{index}_{name}")
     }
 
     fn stmts(&mut self, out: &mut String, stmts: &[Stmt], level: usize) {

@@ -18,7 +18,7 @@ export fn lazy(xs: Array<i32>, ys: Array<i32>): String {
   return `${a} ${b} ${calls} ${n}`;
 }
 export fn held(n: i32): i32 {
-  let ps = Array.from(n, (k) => P(k, [k]));
+  let ps = Array.from({ length: n }, (_, k) => P(k, [k]));
   let kept = ps.filter((p, i) => i > 0);
   kept[0].w.push(9);
   let one = ps.find((p, i) => i == 1);

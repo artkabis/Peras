@@ -217,7 +217,7 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
     (
         "$make",
         &[],
-        "const $make = (n, f) => { const out = new Array(n); for (let i = 0; i < n; i++) out[i] = f(i); return out; };",
+        "const $make = (n, f) => { const out = new Array(n); for (let i = 0; i < n; i++) out[i] = f(0, i); return out; };",
     ),
     // Decision 0087: the bytes of a text, only read.
     (

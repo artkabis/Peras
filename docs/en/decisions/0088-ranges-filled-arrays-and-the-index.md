@@ -68,3 +68,14 @@ Ratios of times in one process, 3 runs of 21 rounds, order alternated, 95 % inte
 Both writings of a filled array give the same module, byte for byte, and so do both ranges: one is timed for the two. A look, seven rounds, not a measure, changed two things in the prototypes, both in managed modules: an arrow that takes the index is written as the loop itself, since the engine's `findIndex` called it at each element in three times the time; and an array of at most 64 places is filled by a loop, faster there than the engine's `fill`.
 
 It also showed a bound that cannot be judged. On P3's strings the work is making the strings, the same in f0 and f2: "at most 1.00" leaves no margin to a module against itself (M054). **Registered now, the look known: on P3's strings alone, at most 1.05**, as for the loops of P1 and P5. Every other bound stays.
+
+## The first run, and what is built again (2026-12-23)
+
+At `f560359`, [the first run](../../../bench/ranges/first/RESULTS.md), 21 rounds in 3 runs:
+
+- **The range does not land.** K2: on P5, r1 changes 72 tokens of the TypeScript and r2 67, where the counted loop changes 22, being TypeScript's own but for its conversions. It is no faster either, 0.998 and 1.000 of the loop's time. It wrote fewer tokens, 153 and 151 against 176, which K2 does not count: a reader of TypeScript learns it, a writer saves three tokens a loop. It weighed about 3,800 bytes. Out of the compiler; `range(…)` is E0200, its fix the counted loop.
+- **f2 is the writing of a filled array**: 83 tokens changed, f1 110, today 186. f1 leaves; `Array.fill` is E0200, its fix f2.
+- **i1 misses K4 on `findIndex`** alone, 1.228 (1.138 to 1.301) of the counted loop's time in a managed module, where at most 1.05 was registered. The loop written for it read the length once, before; an engine that sees `i < xs.length` drops the check of `xs[i]`.
+- **Two undetermined**, their A/A wider than the margin: P3's strings in an owned module, 1.003 (0.986 to 1.052), and P4 in a managed one, 0.999 (0.943 to 1.012).
+
+**Registered now, before the second run**, 63 rounds in 3 runs for the two undetermined: the loop of i1 reads the length at each turn where its arrow calls nothing, and counts by `(i + 1) | 0`, which a look showed to be the whole of the gap; and a filled array of at most 16 places, its number and its value written in the program, is written out, `[0, 0, 0, 0]`. One gain is no option registered, only code shared: the loop of `map` and the one that fills an array are one. Every criterion stays.

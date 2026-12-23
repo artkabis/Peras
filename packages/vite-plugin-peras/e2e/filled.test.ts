@@ -5,11 +5,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { compile, compileManaged, moduleCode } from "../src/index.ts";
 
-// Decision 0088: arrays filled at once, ranges and the index of an arrow give
+// Decision 0088: arrays filled at once and the index of an arrow give
 // what the same JavaScript gives, on both allocators and managed.
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const perasc = process.env.PERASC ?? join(root, "target", "release", "perasc");
-const fixtures = fileURLToPath(new URL("fixtures/ranges", import.meta.url));
+const fixtures = fileURLToPath(new URL("fixtures/filled", import.meta.url));
 
 type Fn = (...args: (number | number[])[]) => number | string | number[];
 type Module = Record<string, Fn> & { __perasHeap?: { live(): number } };
@@ -33,7 +33,7 @@ async function each(name: string, check: (m: Module, mode: string) => void): Pro
     check(m, allocator);
     expect(m.__perasHeap?.live(), allocator).toBe(0);
   }
-  const dir = await mkdtemp(join(tmpdir(), "peras-ranges-"));
+  const dir = await mkdtemp(join(tmpdir(), "peras-filled-"));
   try {
     const managed = join(dir, `${name}.apeiron`);
     await copyFile(file, managed);
@@ -59,7 +59,7 @@ function places(n: number): number {
   return sum + parts + 3 * n + n * (n - 1);
 }
 
-describe("arrays filled at once, ranges and the index", () => {
+describe("arrays filled at once and the index", () => {
   it("fill each place with its own value", async () => {
     await each("filled", (m, mode) => {
       for (const n of [0, 1, 2, 5, 70]) {
@@ -81,32 +81,6 @@ describe("arrays filled at once, ranges and the index", () => {
       const m = await importCode(moduleCode(await compile(file, { perasc, ...options })));
       expect(() => m.a?.(-1)).toThrow();
     }
-  });
-
-  it("count a range as the loop does, its end computed once", async () => {
-    await each("ranges", (m, mode) => {
-      for (const n of [-2, 0, 1, 9]) {
-        let sum = 0;
-        for (let i = 0; i < n; i++) sum += (i * i) % 7;
-        expect(m.a?.(n), mode).toBe(sum);
-      }
-      for (const [from, to] of [
-        [0, 0],
-        [2, 12],
-        [5, 1],
-      ] as [number, number][]) {
-        let sum = 0;
-        for (let i = from; i < to; i++)
-          if (i !== 3) for (let j = i; j < to + 1 && j <= 9; j++) sum = ((sum * 3) % 1009) + j;
-        expect(m.b?.(from, to), mode).toBe(sum);
-      }
-      for (const xs of [[], [4], [1, 2, 3]]) {
-        const twice = [...xs, ...xs];
-        expect(m.c?.(xs), mode).toBe(twice.reduce((sum, x, i) => sum + x * i, 3));
-      }
-      // Each arrow keeps the `i` of its own turn.
-      expect(m.d?.(), mode).toBe(1012);
-    });
   });
 
   it("run an arrow only where JavaScript would, and give copies", async () => {

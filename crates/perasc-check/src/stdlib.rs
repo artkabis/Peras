@@ -127,39 +127,26 @@ impl Checker<'_> {
         Some(ty)
     }
 
-    /// `Array.fill(n, value)`, a copy of the value in each place, and
-    /// `Array.from(n, (i) => …)`, a value made from the index (decision
-    /// 0088), `Array` no binding of the program.
-    pub(crate) fn array_made(
-        &mut self,
-        at: &crate::methods::CallSite<'_>,
-        base: ExprId,
-        name: &perasc_syntax::ast::Ident,
-    ) -> Option<Ty> {
-        let ExprKind::Name(symbol) = self.ast.expr(base).kind else {
-            return None;
-        };
-        let method = self.name(name.symbol).to_owned();
-        if self.name(symbol) != "Array"
-            || self.scopes.lookup(symbol).is_some()
-            || !matches!(method.as_str(), "fill" | "from")
-        {
-            return None;
-        }
-        self.arity(at.span, &method, 2, at.args.len(), None);
-        let &[n, value] = at.args else {
-            return Some(Ty::Error);
-        };
+    /// `new Array(n).fill(value)`, a copy of the value in each place, and
+    /// `Array.from({ length: n }, (_, i) => …)`, a value made from the index,
+    /// the arrow's first parameter nothing (decision 0088).
+    pub(crate) fn array_made(&mut self, at: &crate::methods::CallSite<'_>) -> Option<Ty> {
+        let (n, value, from) = self.ast.array_made(at.call)?;
         self.expect(n, &Ty::Int(IntTy::I32));
         let wanted = match at.expected {
-            Some(Ty::Array(element)) => Some((**element).clone()),
+            Some(Ty::Array(element)) => Some(&**element),
             _ => None,
         };
-        let element = if method == "from" {
-            self.arrow(value, &[Ty::Int(IntTy::I32)], wanted.as_ref())
+        let element = if from {
+            let given = [Ty::Void, Ty::Int(IntTy::I32)];
+            let taken = match &self.ast.expr(value).kind {
+                ExprKind::Lambda { params, .. } => params.len().min(2),
+                _ => 2,
+            };
+            self.arrow(value, &given[..taken], wanted)
         } else if let Some(wanted) = wanted {
-            self.expect(value, &wanted);
-            wanted
+            self.expect(value, wanted);
+            wanted.clone()
         } else {
             self.infer(value, None).defaulted()
         };
@@ -208,6 +195,10 @@ impl Checker<'_> {
         self.arrows.push((id, self.scopes.bindings.len(), value));
         self.scopes.push();
         for ((name, annotation), ty) in written.iter().zip(params) {
+            // What `Array.from` gives first, nothing: no name to read.
+            if *ty == Ty::Void {
+                continue;
+            }
             let mut ty = ty.clone();
             if let Some(annotation) = annotation {
                 let given = self.value_type(annotation);

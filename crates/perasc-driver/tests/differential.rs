@@ -98,7 +98,7 @@ const BYTES: [&str; 5] = [
     "for (const b of encodeURIComponent(`${k} é${i}/🌊~'(${s})`).toUtf8()) { acc = acc * 3 % 100003 + b.toI32(); } acc += k.encodeURIComponent().length;",
     // Decision 0088: the index given to an arrow, over numbers and strings.
     "const ws2 = `${k},${s},a${i}`.split(\",\").filter((w, j) => j % 2 == i % 2 || w.length > 3).map((w, j) => w.length * 3 + j); acc += ws2.reduce((a, x) => (a * 7 + x) % 10007, 1) + ws2.findIndex((x, j) => x == j * 4) * 5; if (ws2.some((x, j) => j > 1 && x > 9)) { acc += 2; }",
-    "let rows2 = Array.fill(i % 4 + 1, `${k}-`); const from2 = Array.from(i % 5, (j) => `${j}${s}`); for (const j of range(rows2.length)) { rows2[j] += k; acc += rows2[j].length * (j + 1); } for (const j of i % 3..from2.length) { acc += from2[j].length * 7; } const five = Array.fill(5, acc % 9); acc += five.reduce((a, x) => a * 2 + x, 0) % 1000;",
+    "let rows2 = new Array(i % 4 + 1).fill(`${k}-`); const from2 = Array.from({ length: i % 5 }, (_, j) => `${j}${s}`); for (let j = 0; j < rows2.length; j++) { rows2[j] += k; acc += rows2[j].length * (j + 1); } for (let j = i % 3; j < from2.length; j++) { acc += from2[j].length * 7; } const five = new Array(5).fill(acc % 9); acc += five.reduce((a, x) => a * 2 + x, 0) % 1000;",
 ];
 
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {

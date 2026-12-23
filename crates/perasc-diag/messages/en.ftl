@@ -341,6 +341,8 @@ check-undefined = `{ $name }` is not defined
 check-undefined-label = not found in this scope
 check-undefined-why = A name must be declared before it is used, in this scope or an enclosing one: with `let`, `const`, `fn` or `struct`, or as a parameter.
 check-undefined-fix = declare it, or check its spelling
+check-undefined-range = write the counted loop, `for (let i = 0; i < n; i++)`
+check-undefined-array = write `new Array(n).fill(value)`, or `Array.from({"{"} length: n {"}"}, (_, i) => value)`
 
 # E0201
 check-shadowing = `{ $name }` hides another declaration

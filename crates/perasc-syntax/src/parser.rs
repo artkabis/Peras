@@ -116,8 +116,6 @@ struct Parser<'src> {
     loop_depth: usize,
     /// Whether `encodeURIComponent(x)` is JavaScript's (decision 0087).
     encodes: bool,
-    /// Whether `range(a, b)` is the language's (decision 0088).
-    ranges: bool,
 }
 
 const EOF: Token = Token {
@@ -137,19 +135,18 @@ impl<'src> Parser<'src> {
             recovering: false,
             unterminated: Vec::new(),
             loop_depth: 0,
-            encodes: Self::free(source, tokens, "encodeURIComponent"),
-            ranges: Self::free(source, tokens, "range"),
+            encodes: Self::encodes(source, tokens),
         }
     }
 
-    /// Whether `name(x)` is the language's: every use of the name is a call or
-    /// a method, so none gives it to something of the program.
-    fn free(source: &str, tokens: &[Token], name: &str) -> bool {
+    /// Whether `encodeURIComponent(x)` is JavaScript's: every use of the name
+    /// is a call or a method, so none gives it to something of the program.
+    fn encodes(source: &str, tokens: &[Token]) -> bool {
         let near = |i: usize| tokens.get(i).map_or(TokenKind::Eof, |t| t.kind);
         !tokens.iter().enumerate().any(|(i, t)| {
             let before = near(i.wrapping_sub(1));
             t.kind == TokenKind::Ident
-                && t.text(source) == name
+                && t.text(source) == "encodeURIComponent"
                 && before != TokenKind::Dot
                 && (before == TokenKind::Fn || near(i + 1) != TokenKind::LParen)
         })
@@ -1197,15 +1194,6 @@ impl<'src> Parser<'src> {
                         iterable,
                         body,
                     },
-                    // A range, its end computed before the loop.
-                    StmtKind::Block(mut block) => {
-                        for stmt in &mut block.stmts {
-                            if let StmtKind::For { parallel, .. } = &mut stmt.kind {
-                                *parallel = true;
-                            }
-                        }
-                        StmtKind::Block(block)
-                    }
                     other => other,
                 }
             }

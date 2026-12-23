@@ -68,3 +68,14 @@ Rapports de temps dans un même processus, 3 passages de 21 tours, ordre altern�
 Les deux écritures d’un tableau rempli donnent le même module, à l’octet près, et les deux intervalles aussi : une seule est chronométrée pour les deux. Un regard, sept tours, pas une mesure, a changé deux choses dans les prototypes, toutes deux dans les modules gérés : une flèche qui prend l’indice est écrite comme la boucle elle-même, puisque le `findIndex` du moteur l’appelait à chaque élément en trois fois le temps ; et un tableau d’au plus 64 places est rempli par une boucle, plus rapide là que le `fill` du moteur.
 
 Il a aussi montré une borne impossible à juger. Sur les chaînes de P3, le travail est de créer les chaînes, le même dans f0 et f2 : « au plus 1,00 » ne laisse aucune marge à un module contre lui-même (M054). **Enregistré maintenant, le regard connu : sur les seules chaînes de P3, au plus 1,05**, comme pour les boucles de P1 et P5. Toutes les autres bornes restent.
+
+## Le premier passage, et ce qui est reconstruit (2026-12-23)
+
+À `f560359`, [le premier passage](../../../bench/ranges/first/RESULTS.md), 21 tours en 3 passages :
+
+- **L’intervalle n’atterrit pas.** K2 : sur P5, r1 change 72 jetons du TypeScript et r2 67, là où la boucle comptée en change 22, étant celle de TypeScript à ses conversions près. Il n’est pas plus rapide non plus, 0,998 et 1,000 du temps de la boucle. Il s’écrivait avec moins de jetons, 153 et 151 contre 176, ce que K2 ne compte pas : un lecteur de TypeScript l’apprend, celui qui l’écrit gagne trois jetons par boucle. Il pesait environ 3 800 octets. Hors du compilateur ; `range(…)` est E0200, son correctif la boucle comptée.
+- **f2 est l’écriture d’un tableau rempli** : 83 jetons changés, f1 110, aujourd’hui 186. f1 s’en va ; `Array.fill` est E0200, son correctif f2.
+- **i1 manque K4 sur `findIndex`** seul, 1,228 (1,138 à 1,301) du temps de la boucle comptée dans un module géré, là où 1,05 au plus était enregistré. La boucle écrite pour elle lisait la longueur une fois, avant ; un moteur qui voit `i < xs.length` retire la vérification de `xs[i]`.
+- **Deux indéterminés**, leur A/A plus large que la marge : les chaînes de P3 dans un module possédé, 1,003 (0,986 à 1,052), et P4 dans un module géré, 0,999 (0,943 à 1,012).
+
+**Enregistré maintenant, avant le second passage**, 63 tours en 3 passages pour les deux indéterminés : la boucle de i1 lit la longueur à chaque tour quand sa flèche n’appelle rien, et compte par `(i + 1) | 0`, ce qu’un regard a montré être tout l’écart ; et un tableau rempli d’au plus 16 places, leur nombre et leur valeur écrits dans le programme, est écrit en toutes lettres, `[0, 0, 0, 0]`. Un gain n’est pas une option enregistrée, seulement du code partagé : la boucle de `map` et celle qui remplit un tableau n’en font qu’une. Chaque critère reste.

@@ -105,6 +105,36 @@ impl Ast {
         self.interner.lookup(name)
     }
 
+    /// The length and the value of an array made at once (decision 0088):
+    /// `new Array(n).fill(value)`, or `Array.from({ length: n }, value)`,
+    /// `true`.
+    #[must_use]
+    pub fn array_made(&self, call: ExprId) -> Option<(ExprId, ExprId, bool)> {
+        let ExprKind::Call { callee, args, .. } = &self.expr(call).kind else {
+            return None;
+        };
+        let ExprKind::Field { base, name } = &self.expr(*callee).kind else {
+            return None;
+        };
+        let (call, value, of, from) = match (self.name(name.symbol), &args[..]) {
+            ("fill", &[value]) => (*base, value, "new Array", false),
+            ("from", &[length, value])
+                if matches!(self.expr(*base).kind, ExprKind::Name(s)
+                    if self.name(s) == "Array") =>
+            {
+                (length, value, "{ length }", true)
+            }
+            _ => return None,
+        };
+        let ExprKind::Call { callee, args, .. } = &self.expr(call).kind else {
+            return None;
+        };
+        match (&self.expr(*callee).kind, &args[..]) {
+            (&ExprKind::Name(s), &[n]) if self.name(s) == of => Some((n, value, from)),
+            _ => None,
+        }
+    }
+
     /// Every function of the module, the methods of each `impl` in place of
     /// it: the order every pass numbers them in.
     #[must_use]
@@ -553,16 +583,6 @@ pub struct Local {
     pub ty: Option<Type>,
     /// Its initial value, if written.
     pub init: Option<ExprId>,
-}
-
-impl Local {
-    /// Whether it is the `i` of `for (const i of range(a, b))`, a constant of
-    /// the turn that only the loop counts (decision 0088): no keyword of its
-    /// own, its name in its place.
-    #[must_use]
-    pub fn counted(&self) -> bool {
-        self.keyword == self.name.span
-    }
 }
 
 /// Assignment operators.

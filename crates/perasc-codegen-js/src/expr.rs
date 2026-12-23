@@ -45,7 +45,7 @@ fn float_literal(value: f64) -> String {
 /// change: a literal or a temporary, whole. A helper's call, `$text(xs)`, or
 /// a method of a literal, `"b".startsWith(s)`, starts as one does and reads
 /// what follows (finding F379).
-fn settled(js: &str) -> bool {
+pub(crate) fn settled(js: &str) -> bool {
     let bytes = js.as_bytes();
     match bytes {
         [b'$', b't', digits @ ..] => !digits.is_empty() && digits.iter().all(u8::is_ascii_digit),
@@ -701,6 +701,9 @@ impl Module<'_> {
         if let Some(js) = self.group_new(id, base, name) {
             return js;
         }
+        if let Some(js) = self.array_made(id) {
+            return js;
+        }
         if let Some(js) = self.library_call(id, base, args) {
             return js;
         }
@@ -712,22 +715,6 @@ impl Module<'_> {
             && let Some((&first, rest)) = args.split_first()
         {
             return self.builtin(id, first, text, rest);
-        }
-        // `Array.fill(n, value)`, `Array.from(n, (i) => …)` (decision 0088).
-        if let (ExprKind::Name(symbol), Ty::Array(element), None) =
-            (&self.ast.expr(base).kind, self.ty(id), self.bound(base))
-            && self.ast.name(*symbol) == "Array"
-        {
-            let values = self.exprs(args);
-            let given = if text == "from" {
-                values[1].clone()
-            } else if !crate::methods::shallow(&element) {
-                let value = self.spill(values[1].clone());
-                format!("() => {}", self.copy_of(&element, &value, 0))
-            } else {
-                return format!("{}({}, {})", self.helper("$fill"), values[0], values[1]);
-            };
-            return format!("{}({}, {given})", self.helper("$make"), values[0]);
         }
         // `Rc.new(value)` (decision 0033).
         if text == "new" && matches!(self.ty(id), Ty::Rc(_)) && self.bound(base).is_none() {
