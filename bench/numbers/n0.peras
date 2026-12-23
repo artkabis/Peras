@@ -1,0 +1,38 @@
+// Decision 0085, C1 to C4, today: no constant but Math.PI and Math.E.
+
+// C1: the smallest of an array.
+export fn smallest(xs: Array<f64>): f64 {
+  let low = 1.0 / 0.0;
+  for (const x of xs) {
+    if (x < low) low = x;
+  }
+  return low;
+}
+
+// C2: the largest integer of an array, which may be all negative.
+export fn largest(xs: Array<i32>): i32 {
+  let top = -2147483648;
+  for (const x of xs) {
+    if (x > top) top = x;
+  }
+  return top;
+}
+
+// C3: the mean of the measures, those that are no number left out.
+export fn mean(xs: Array<f64>): f64 {
+  let sum = 0.0;
+  let n = 0.0;
+  for (const x of xs) {
+    if (x != x) continue;
+    sum += x;
+    n += 1.0;
+  }
+  return sum / n;
+}
+
+// C4: a wave.
+const TAU: f64 = 6.283185307179586;
+
+export fn wave(t: f64): f64 {
+  return Math.sin(TAU * t);
+}

@@ -1,0 +1,40 @@
+// Decision 0085, g2: sfc32, 128 bits of state, one word of them a counter.
+
+export struct Random {
+  a: u32;
+  b: u32;
+  c: u32;
+  counter: u32;
+}
+
+impl Random {
+  // Its first numbers are drawn and thrown away, so that two seeds that
+  // follow each other give nothing alike.
+  fn new(seed: i32): Random {
+    let made = Random(0, seed.toU32(), 0, 1);
+    for (let i = 0; i < 15; i++) {
+      const _drawn = made.bits();
+    }
+    return made;
+  }
+
+  // 32 random bits.
+  fn bits(inout self): u32 {
+    const t = self.a.wrappingAdd(self.b).wrappingAdd(self.counter);
+    self.counter = self.counter.wrappingAdd(1);
+    self.a = self.b ^ (self.b >>> 9);
+    self.b = self.c.wrappingAdd(self.c << 3);
+    self.c = ((self.c << 21) | (self.c >>> 11)).wrappingAdd(t);
+    return t;
+  }
+
+  // A number from 0, which it may give, to 1, which it never gives.
+  fn next(inout self): f64 {
+    return self.bits().toF64() / 4294967296.0;
+  }
+
+  // An integer from 0, which it may give, to `n`, which it never gives.
+  fn below(inout self, n: i32): i32 {
+    return (self.next() * n.toF64()).toI32();
+  }
+}

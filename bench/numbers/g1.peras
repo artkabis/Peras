@@ -1,0 +1,29 @@
+// Decision 0085, g1: mulberry32, 32 bits of state.
+
+export struct Random {
+  a: u32;
+}
+
+impl Random {
+  fn new(seed: i32): Random {
+    return Random(seed.toU32());
+  }
+
+  // 32 random bits.
+  fn bits(inout self): u32 {
+    self.a = self.a.wrappingAdd(0x6d2b79f5);
+    let t = (self.a ^ (self.a >>> 15)).wrappingMul(self.a | 1);
+    t = t.wrappingAdd((t ^ (t >>> 7)).wrappingMul(t | 61)) ^ t;
+    return t ^ (t >>> 14);
+  }
+
+  // A number from 0, which it may give, to 1, which it never gives.
+  fn next(inout self): f64 {
+    return self.bits().toF64() / 4294967296.0;
+  }
+
+  // An integer from 0, which it may give, to `n`, which it never gives.
+  fn below(inout self, n: i32): i32 {
+    return (self.next() * n.toF64()).toI32();
+  }
+}

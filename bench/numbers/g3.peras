@@ -1,0 +1,47 @@
+// Decision 0085, g3: xoshiro128**, 128 bits of state, filled from the seed
+// by splitmix32.
+
+export struct Random {
+  a: u32;
+  b: u32;
+  c: u32;
+  d: u32;
+}
+
+fn word(seed: u32, k: u32): u32 {
+  let z = seed.wrappingAdd(k.wrappingMul(0x9e3779b9));
+  z = (z ^ (z >>> 16)).wrappingMul(0x21f0aaad);
+  z = (z ^ (z >>> 15)).wrappingMul(0x735a2d97);
+  return z ^ (z >>> 15);
+}
+
+impl Random {
+  fn new(seed: i32): Random {
+    const s = seed.toU32();
+    return Random(word(s, 1), word(s, 2), word(s, 3), word(s, 4));
+  }
+
+  // 32 random bits.
+  fn bits(inout self): u32 {
+    const x = self.b.wrappingMul(5);
+    const out = ((x << 7) | (x >>> 25)).wrappingMul(9);
+    const t = self.b << 9;
+    self.c = self.c ^ self.a;
+    self.d = self.d ^ self.b;
+    self.b = self.b ^ self.c;
+    self.a = self.a ^ self.d;
+    self.c = self.c ^ t;
+    self.d = (self.d << 11) | (self.d >>> 21);
+    return out;
+  }
+
+  // A number from 0, which it may give, to 1, which it never gives.
+  fn next(inout self): f64 {
+    return self.bits().toF64() / 4294967296.0;
+  }
+
+  // An integer from 0, which it may give, to `n`, which it never gives.
+  fn below(inout self, n: i32): i32 {
+    return (self.next() * n.toF64()).toI32();
+  }
+}
