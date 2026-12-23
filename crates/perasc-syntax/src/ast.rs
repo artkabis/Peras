@@ -555,6 +555,16 @@ pub struct Local {
     pub init: Option<ExprId>,
 }
 
+impl Local {
+    /// Whether it is the `i` of `for (const i of range(a, b))`, a constant of
+    /// the turn that only the loop counts (decision 0088): no keyword of its
+    /// own, its name in its place.
+    #[must_use]
+    pub fn counted(&self) -> bool {
+        self.keyword == self.name.span
+    }
+}
+
 /// Assignment operators.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AssignOp {

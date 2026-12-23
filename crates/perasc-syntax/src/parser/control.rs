@@ -9,7 +9,7 @@
 use perasc_diag::Span;
 
 use super::{NameOf, Parser, errors};
-use crate::ast::{ExprId, Stmt, StmtKind};
+use crate::ast::{BinaryOp, Block, ExprId, ExprKind, Ident, Local, StepOp, Stmt, StmtKind};
 use crate::token::TokenKind;
 
 impl Parser<'_> {
@@ -193,11 +193,22 @@ impl Parser<'_> {
             self.soft_error(errors::for_in(word.span));
         }
         let iterable = self.expr();
+        let bounds = self.bounds(iterable);
         if self.recovering || !self.expect_close(open, TokenKind::RParen, ")") {
             self.recover_statement();
             return StmtKind::Error;
         }
         let body = Box::new(self.loop_body("for"));
+        if let Some((from, to)) = bounds {
+            let local = Local {
+                mutable: false,
+                keyword: name.span,
+                name,
+                ty,
+                init: Some(from),
+            };
+            return self.counted(local, to, body);
+        }
         StmtKind::ForOf {
             parallel: false,
             mutable,
@@ -207,6 +218,82 @@ impl Parser<'_> {
             iterable,
             body,
         }
+    }
+
+    /// The two ends of a range after `of`, `range(a, b)`, `range(b)` or
+    /// `a..b`, `first` already read (decision 0088).
+    fn bounds(&mut self, first: ExprId) -> Option<(ExprId, ExprId)> {
+        if self.at(TokenKind::Dot) {
+            self.bump();
+            self.expect(TokenKind::Dot, ".")?;
+            return Some((first, self.expr()));
+        }
+        let ExprKind::Call { callee, args, .. } = &self.ast.expr(first).kind else {
+            return None;
+        };
+        let ExprKind::Name(symbol) = self.ast.expr(*callee).kind else {
+            return None;
+        };
+        if !self.ranges || self.ast.name(symbol) != "range" {
+            return None;
+        }
+        match args[..] {
+            [from, to] => Some((from, to)),
+            [to] => {
+                let start = self.ast.expr(to).span.start;
+                let zero = self.alloc(ExprKind::Int(0), Span::new(start, start));
+                Some((zero, to))
+            }
+            _ => None,
+        }
+    }
+
+    /// A range is the counted loop, `i` a constant of the turn: the end is
+    /// computed once, before it, unless it is a literal.
+    fn counted(&mut self, local: Local, to: ExprId, body: Box<Stmt>) -> StmtKind {
+        let span = self.ast.expr(to).span;
+        let at = Span::new(span.start, span.start);
+        let mut stmts = Vec::new();
+        let mut end = to;
+        if !matches!(self.ast.expr(to).kind, ExprKind::Int(_)) {
+            let symbol = self.ast.interner.intern(&format!("$to{}", span.start));
+            stmts.push(Stmt {
+                kind: StmtKind::Local(Local {
+                    mutable: false,
+                    keyword: at,
+                    name: Ident { symbol, span },
+                    ty: None,
+                    init: Some(to),
+                }),
+                span,
+            });
+            end = self.alloc(ExprKind::Name(symbol), span);
+        }
+        let name = local.name;
+        let lhs = self.alloc(ExprKind::Name(name.symbol), name.span);
+        let op = BinaryOp::Lt;
+        let cond = self.alloc(ExprKind::Binary { op, lhs, rhs: end }, span);
+        let target = self.alloc(ExprKind::Name(name.symbol), name.span);
+        let boxed = |kind| {
+            let span = name.span;
+            Some(Box::new(Stmt { kind, span }))
+        };
+        let turn = StmtKind::For {
+            parallel: false,
+            init: boxed(StmtKind::Local(local)),
+            cond: Some(cond),
+            update: boxed(StmtKind::Step {
+                target,
+                op: StepOp::Increment,
+            }),
+            body,
+        };
+        if stmts.is_empty() {
+            return turn;
+        }
+        let span = self.since(name.span.start);
+        stmts.push(Stmt { kind: turn, span });
+        StmtKind::Block(Block { stmts, span })
     }
 
     /// `break;` or `continue;`, only inside a loop.

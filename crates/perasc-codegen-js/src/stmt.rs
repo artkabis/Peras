@@ -185,8 +185,18 @@ impl Module<'_> {
         // The loop has a scope of its own, for its counter.
         self.line("{");
         self.current.depth += 1;
+        // A range's constant is new at each turn: what an arrow captures.
+        let mut first = String::new();
         if let Some(init) = init {
             self.stmt(init);
+            if matches!(&init.kind, StmtKind::Local(local) if local.counted())
+                && let Some(line) = self.current.lines.pop()
+            {
+                first = line
+                    .trim()
+                    .trim_end_matches(';')
+                    .replacen("const", "let", 1);
+            }
         }
         let (step, step_lines) = match update {
             Some(update) => self.apart(|m| match &update.kind {
@@ -208,9 +218,9 @@ impl Module<'_> {
             None => (String::new(), Vec::new()),
         };
         if lines.is_empty() {
-            self.line(format!("for (; {test}; {step}) {{"));
+            self.line(format!("for ({first}; {test}; {step}) {{"));
         } else {
-            self.line(format!("for (; ; {step}) {{"));
+            self.line(format!("for ({first}; ; {step}) {{"));
             self.current.lines.extend(lines);
             self.inner(&format!("if (!{test}) break;"));
         }

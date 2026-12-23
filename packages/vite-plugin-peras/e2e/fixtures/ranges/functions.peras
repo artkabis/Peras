@@ -1,0 +1,16 @@
+fn half(x: i32): i32 {
+  return x / 2;
+}
+export fn a(xs: Array<i32>): i32 {
+  const fs = xs.map((p) => (x: i32): i32 => x * 10 + p);
+  const gs = Array.from(3, (i) => (x: i32): i32 => x - i);
+  const hs = xs.map((p, i) => (x: i32): i32 => x + p * i);
+  const word = "ab".copy();
+  const ws = xs.map((p) => (x: i32): i32 => x + word.length + p);
+  let s = xs.map(half).reduce((acc, v) => acc + v, 0);
+  for (const f of fs) s = s * 7 + f(1);
+  for (const g of gs) s = s * 7 + g(5);
+  for (const h of hs) s = s * 7 + h(5);
+  for (const w of ws) s = s * 7 + w(1);
+  return s % 100003;
+}

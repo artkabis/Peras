@@ -552,6 +552,9 @@ impl Lowering<'_> {
                 if let Some(values) = self.map_new(state, id, base, method, mode) {
                     return values;
                 }
+                if let Some(values) = self.array_made(state, id, base, method, args, mode) {
+                    return values;
+                }
                 if let Some(values) = self.enum_value(state, id, base, method, args) {
                     return Self::fresh(state, values, mode);
                 }

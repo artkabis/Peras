@@ -206,6 +206,19 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         &[],
         "const $utf8 = (s) => { const b = new TextEncoder().encode(s), out = new Array(b.length); for (let i = 0; i < b.length; i++) out[i] = b[i]; return out; };",
     ),
+    // Decision 0088: a small array by a loop, a third faster than `fill`,
+    // which is for the others; a length below zero is its error.
+    (
+        "$fill",
+        &[],
+        "const $fill = (n, v) => { if (n < 0 || n > 64) return new Array(n).fill(v); const out = []; for (let i = 0; i < n; i++) out.push(v); return out; };",
+    ),
+    // Decision 0088: an array made from its index.
+    (
+        "$make",
+        &[],
+        "const $make = (n, f) => { const out = new Array(n); for (let i = 0; i < n; i++) out[i] = f(i); return out; };",
+    ),
     // Decision 0087: the bytes of a text, only read.
     (
         "$bytes",

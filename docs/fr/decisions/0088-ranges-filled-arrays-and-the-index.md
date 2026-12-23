@@ -62,3 +62,9 @@ Rapports de temps dans un même processus, 3 passages de 21 tours, ordre altern�
 - **K6, aucune régression.** Aucun module comparé ne change ; le compilateur prend au plus 1,05 de son temps ; son budget est de 4 Kio pour chaque partie. Les dernières parties construites pesaient 3 224 (0086), 3 720 et 3 512 (0087).
 
 **Le choix.** Une partie atterrit avec l’option que K2 désigne, sur K1 à K6 ; avec l’autre si celle-là seule manque l’un d’eux ; sinon pas du tout. Ce qui n’atterrit pas quitte le compilateur, et son diagnostic dit quoi écrire à la place.
+
+## Les prototypes, et une borne corrigée avant la mesure (2026-12-23)
+
+Les deux écritures d’un tableau rempli donnent le même module, à l’octet près, et les deux intervalles aussi : une seule est chronométrée pour les deux. Un regard, sept tours, pas une mesure, a changé deux choses dans les prototypes, toutes deux dans les modules gérés : une flèche qui prend l’indice est écrite comme la boucle elle-même, puisque le `findIndex` du moteur l’appelait à chaque élément en trois fois le temps ; et un tableau d’au plus 64 places est rempli par une boucle, plus rapide là que le `fill` du moteur.
+
+Il a aussi montré une borne impossible à juger. Sur les chaînes de P3, le travail est de créer les chaînes, le même dans f0 et f2 : « au plus 1,00 » ne laisse aucune marge à un module contre lui-même (M054). **Enregistré maintenant, le regard connu : sur les seules chaînes de P3, au plus 1,05**, comme pour les boucles de P1 et P5. Toutes les autres bornes restent.

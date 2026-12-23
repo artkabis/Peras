@@ -62,3 +62,9 @@ Ratios of times in one process, 3 runs of 21 rounds, order alternated, 95 % inte
 - **K6, no regression.** No module compared changes; the compiler takes at most 1.05 of its time; its budget is 4 KiB for each part. The parts built last weighed 3,224 (0086), 3,720 and 3,512 (0087).
 
 **The choice.** A part lands with the option K2 names, on K1 to K6; with the other if that one alone fails one of them; else not at all. What does not land leaves the compiler, and its diagnostic says what to write instead.
+
+## The prototypes, and one bound corrected before the measure (2026-12-23)
+
+Both writings of a filled array give the same module, byte for byte, and so do both ranges: one is timed for the two. A look, seven rounds, not a measure, changed two things in the prototypes, both in managed modules: an arrow that takes the index is written as the loop itself, since the engine's `findIndex` called it at each element in three times the time; and an array of at most 64 places is filled by a loop, faster there than the engine's `fill`.
+
+It also showed a bound that cannot be judged. On P3's strings the work is making the strings, the same in f0 and f2: "at most 1.00" leaves no margin to a module against itself (M054). **Registered now, the look known: on P3's strings alone, at most 1.05**, as for the loops of P1 and P5. Every other bound stays.

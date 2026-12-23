@@ -1330,7 +1330,7 @@ impl Lowering<'_> {
         step: Vec<Stmt>,
         turn: &mut Vec<Stmt>,
     ) -> Vec<Stmt> {
-        self.loop_lowered(state, cond, before, step, turn, |this, state| {
+        self.loop_lowered(state, cond, before, step, turn, &mut |this, state| {
             this.body(state, body)
         })
     }
@@ -1344,7 +1344,7 @@ impl Lowering<'_> {
         before: Vec<Stmt>,
         step: Vec<Stmt>,
         turn: &mut Vec<Stmt>,
-        lower: impl FnOnce(&mut Self, &mut FnState) -> Vec<Stmt>,
+        lower: &mut dyn FnMut(&mut Self, &mut FnState) -> Vec<Stmt>,
     ) -> Vec<Stmt> {
         let head = state.live.clone();
         state.loops.push(LoopFrame {

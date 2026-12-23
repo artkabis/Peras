@@ -26,6 +26,7 @@ mod browser;
 mod dts;
 mod expr;
 mod foreign;
+mod indexed;
 mod methods;
 mod runtime;
 mod share;

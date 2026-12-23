@@ -127,6 +127,45 @@ impl Checker<'_> {
         Some(ty)
     }
 
+    /// `Array.fill(n, value)`, a copy of the value in each place, and
+    /// `Array.from(n, (i) => …)`, a value made from the index (decision
+    /// 0088), `Array` no binding of the program.
+    pub(crate) fn array_made(
+        &mut self,
+        at: &crate::methods::CallSite<'_>,
+        base: ExprId,
+        name: &perasc_syntax::ast::Ident,
+    ) -> Option<Ty> {
+        let ExprKind::Name(symbol) = self.ast.expr(base).kind else {
+            return None;
+        };
+        let method = self.name(name.symbol).to_owned();
+        if self.name(symbol) != "Array"
+            || self.scopes.lookup(symbol).is_some()
+            || !matches!(method.as_str(), "fill" | "from")
+        {
+            return None;
+        }
+        self.arity(at.span, &method, 2, at.args.len(), None);
+        let &[n, value] = at.args else {
+            return Some(Ty::Error);
+        };
+        self.expect(n, &Ty::Int(IntTy::I32));
+        let wanted = match at.expected {
+            Some(Ty::Array(element)) => Some((**element).clone()),
+            _ => None,
+        };
+        let element = if method == "from" {
+            self.arrow(value, &[Ty::Int(IntTy::I32)], wanted.as_ref())
+        } else if let Some(wanted) = wanted {
+            self.expect(value, &wanted);
+            wanted
+        } else {
+            self.infer(value, None).defaulted()
+        };
+        Some(Ty::Array(Box::new(element)))
+    }
+
     /// Checks an arrow function given parameters of these types, and a value
     /// of type `ret` when one is required; returns the type of its value.
     pub(crate) fn arrow(&mut self, id: ExprId, params: &[Ty], ret: Option<&Ty>) -> Ty {

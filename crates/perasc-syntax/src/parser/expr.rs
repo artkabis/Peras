@@ -26,7 +26,7 @@ impl Parser<'_> {
         self.expr_bp(0)
     }
 
-    fn alloc(&mut self, kind: ExprKind, span: Span) -> ExprId {
+    pub(super) fn alloc(&mut self, kind: ExprKind, span: Span) -> ExprId {
         self.ast.alloc(kind, span)
     }
 
@@ -194,6 +194,13 @@ impl Parser<'_> {
             }
             // `x => body`
             TokenKind::Ident if self.nth(1).kind == TokenKind::FatArrow => self.lambda(token),
+            TokenKind::Ident
+                if self.at_word("new")
+                    && self.text(self.nth(1)) == "Array"
+                    && self.nth(2).kind == TokenKind::LParen =>
+            {
+                self.new_array()
+            }
             TokenKind::Ident => {
                 self.bump();
                 let symbol = self.ast.interner.intern(self.text(token));
@@ -507,7 +514,11 @@ impl Parser<'_> {
     /// program has its own.
     fn call(&mut self, mut callee: ExprId, types: Vec<Type>) -> ExprId {
         let open = self.bump();
-        let mut args = self.arguments(open);
+        let mut args = if self.at(TokenKind::LBrace) && self.names(callee, "Array", "from") {
+            self.made_from(open)
+        } else {
+            self.arguments(open)
+        };
         let named = self.ast.expr(callee);
         let start = named.span.start;
         if let (&ExprKind::Name(symbol), &[base]) = (&named.kind, &args[..])
@@ -520,6 +531,73 @@ impl Parser<'_> {
             args.clear();
         }
         let span = self.since(start);
+        self.alloc(
+            ExprKind::Call {
+                callee,
+                types,
+                args,
+            },
+            span,
+        )
+    }
+
+    /// Whether an expression is written `owner.member`.
+    fn names(&self, id: ExprId, owner: &str, member: &str) -> bool {
+        matches!(&self.ast.expr(id).kind, ExprKind::Field { base, name }
+            if self.ast.name(name.symbol) == member
+                && matches!(self.ast.expr(*base).kind, ExprKind::Name(s)
+                    if self.ast.name(s) == owner))
+    }
+
+    /// The arguments of `Array.from({ length: n }, (_, i) => …)`, read as
+    /// those of `Array.from(n, (i) => …)` (decision 0088, f2).
+    fn made_from(&mut self, open: Token) -> Vec<ExprId> {
+        self.bump();
+        if !self.at_word("length") {
+            let found = self.peek();
+            self.unexpected(found, errors::expected_token("length"));
+            return Vec::new();
+        }
+        self.bump();
+        self.expect(TokenKind::Colon, ":");
+        let n = self.expr();
+        self.expect(TokenKind::RBrace, "}");
+        self.expect(TokenKind::Comma, ",");
+        let mut args = self.arguments(open);
+        args.insert(0, n);
+        if let Some(f) = args.get_mut(1) {
+            let arrow = self.ast.expr(*f);
+            let span = arrow.span;
+            let mut kind = arrow.kind.clone();
+            if let ExprKind::Lambda { params, .. } = &mut kind
+                && params.len() == 2
+            {
+                params.remove(0);
+                *f = self.alloc(kind, span);
+            }
+        }
+        args
+    }
+
+    /// `new Array(n).fill(value)`, JavaScript's writing of
+    /// `Array.fill(n, value)` (decision 0088, f2).
+    fn new_array(&mut self) -> ExprId {
+        let start = self.bump().span.start;
+        let array = self.bump();
+        let symbol = self.ast.interner.intern("Array");
+        let base = self.alloc(ExprKind::Name(symbol), array.span);
+        let open = self.bump();
+        let mut args = self.arguments(open);
+        self.expect(TokenKind::Dot, ".fill");
+        let Some(name) = self.ident(NameOf::Field) else {
+            return base;
+        };
+        let callee = self.alloc(ExprKind::Field { base, name }, name.span);
+        if let Some(open) = self.expect(TokenKind::LParen, "(") {
+            args.extend(self.arguments(open));
+        }
+        let span = self.since(start);
+        let types = Vec::new();
         self.alloc(
             ExprKind::Call {
                 callee,
@@ -556,6 +634,8 @@ impl Parser<'_> {
                     let span = self.since(start);
                     self.alloc(ExprKind::Index { base: expr, index }, span)
                 }
+                // `a..b` after `of` (decision 0088).
+                TokenKind::Dot if self.nth(1).kind == TokenKind::Dot => return expr,
                 TokenKind::Dot if self.nth(1).kind == TokenKind::Int => {
                     // `pair.0`: a field of a tuple.
                     self.bump();

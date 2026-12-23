@@ -713,6 +713,22 @@ impl Module<'_> {
         {
             return self.builtin(id, first, text, rest);
         }
+        // `Array.fill(n, value)`, `Array.from(n, (i) => …)` (decision 0088).
+        if let (ExprKind::Name(symbol), Ty::Array(element), None) =
+            (&self.ast.expr(base).kind, self.ty(id), self.bound(base))
+            && self.ast.name(*symbol) == "Array"
+        {
+            let values = self.exprs(args);
+            let given = if text == "from" {
+                values[1].clone()
+            } else if !crate::methods::shallow(&element) {
+                let value = self.spill(values[1].clone());
+                format!("() => {}", self.copy_of(&element, &value, 0))
+            } else {
+                return format!("{}({}, {})", self.helper("$fill"), values[0], values[1]);
+            };
+            return format!("{}({}, {given})", self.helper("$make"), values[0]);
+        }
         // `Rc.new(value)` (decision 0033).
         if text == "new" && matches!(self.ty(id), Ty::Rc(_)) && self.bound(base).is_none() {
             return self.shared_new(args.first().copied());

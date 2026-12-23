@@ -20,6 +20,8 @@ use crate::{BinOp, BufOp, BufStmt, Const, Elem, Expr, ExprKind, LocalId, Stmt, T
 enum Goal {
     /// `map`: the function's value, pushed into new buffers.
     Map(Vec<(LocalId, Elem)>),
+    /// `Array.fill`: a copy of these values, pushed into new buffers.
+    Fill(Vec<(LocalId, Elem)>, Vec<Expr>),
     /// `filter`: the elements kept, pushed into new buffers.
     Filter(Vec<(LocalId, Elem)>),
     /// `filter` on a temporary array: whether each element is kept, pushed
@@ -37,6 +39,24 @@ enum Goal {
     /// counted, with no array.
     Count(LocalId),
 }
+
+impl Goal {
+    /// The new buffers it fills.
+    fn built(&self) -> Vec<Expr> {
+        let (Self::Map(made) | Self::Filter(made) | Self::Fill(made, _)) = self else {
+            return Vec::new();
+        };
+        made.iter()
+            .map(|&(local, _)| Expr {
+                kind: ExprKind::Local(local),
+                ty: Ty::Owned,
+            })
+            .collect()
+    }
+}
+
+/// A parameter of an arrow function, its type if written.
+type Param = (Ident, Option<perasc_syntax::ast::Type>);
 
 impl Lowering<'_> {
     /// `xs.method((x) => …)`, as scalars; `None` when `method` takes no
@@ -87,46 +107,9 @@ impl Lowering<'_> {
             }
             _ => self.goal(state, method, args, body, columns, &n_expr)?,
         };
-        let i = state.temp(Ty::I32);
-        state.pre.push(Stmt::Set(i, int(0)));
-        let i_expr = super::local_expr(state, i);
-        let outer_pre = std::mem::take(&mut state.pre);
-        let outer_drops = std::mem::take(&mut state.drops);
-        let cond = super::binary(BinOp::Lt, i_expr.clone(), n_expr);
-        let step = vec![Stmt::Set(
-            i,
-            super::binary(BinOp::Add, i_expr.clone(), int(1)),
-        )];
-        let mut turn = Vec::new();
-        let element_param = usize::from(method == "reduce");
-        let lowered = self.loop_lowered(
-            state,
-            Some(cond),
-            Vec::new(),
-            step,
-            &mut turn,
-            |this, state| {
-                let mut out = Vec::new();
-                state.open();
-                if let Some(ret) = &applied {
-                    let given = applied_args(state, &goal, (columns, buffers), &i_expr);
-                    this.applied.insert(body, (given, ret.clone()));
-                }
-                if let (Goal::Reduce(acc), Some((name, _))) = (&goal, params.first()) {
-                    bind_locals(state, name, acc);
-                }
-                let names = params.get(element_param..).unwrap_or_default();
-                this.bind_element(state, names, &element, (columns, buffers), i, &mut out);
-                this.turn(state, &goal, body, buffers, &i_expr, &mut out);
-                state.end_statement(&mut out);
-                state.close(&mut out);
-                out
-            },
-        );
-        state.pre = outer_pre;
-        state.drops = outer_drops;
-        state.pre.extend(lowered);
-        self.applied.remove(&body);
+        let element = Some((&element, usize::from(method == "reduce")));
+        let function = (&params[..], body, applied);
+        self.each(state, n_expr, &goal, function, element, (columns, buffers));
         if let (Goal::Map(keys), "sortBy" | "sortByDescending") = (&goal, method) {
             Self::sort_by_keys(state, keys, buffers, method == "sortByDescending");
             return Some(Vec::new());
@@ -136,13 +119,7 @@ impl Lowering<'_> {
                 let taken = temporaries.unwrap_or_default();
                 return Some(Self::kept(state, flags, buffers, taken, mode));
             }
-            Goal::Map(result) | Goal::Filter(result) => result
-                .into_iter()
-                .map(|(local, _)| Expr {
-                    kind: ExprKind::Local(local),
-                    ty: Ty::Owned,
-                })
-                .collect(),
+            Goal::Map(_) | Goal::Filter(_) | Goal::Fill(..) => goal.built(),
             Goal::Reduce(acc) => acc.iter().map(|&a| super::local_expr(state, a)).collect(),
             Goal::Any(answer, _) | Goal::Count(answer) => {
                 vec![super::local_expr(state, answer)]
@@ -153,6 +130,128 @@ impl Lowering<'_> {
             Goal::FindIndex(index) => Self::found(state, index, columns, buffers),
         };
         Some(Self::fresh(state, values, mode))
+    }
+
+    /// The loop of `map` and the others, `n` turns: the function's parameters
+    /// bound, its body run, its value given to `goal`. With no `element`, the
+    /// type of the array's and its place among the parameters, the first
+    /// parameter is the index.
+    fn each(
+        &mut self,
+        state: &mut FnState,
+        n: Expr,
+        goal: &Goal,
+        (params, body, applied): (&[Param], ExprId, Option<CheckTy>),
+        element: Option<(&CheckTy, usize)>,
+        array: (&[Elem], &[Expr]),
+    ) {
+        let i = state.temp(Ty::I32);
+        state.pre.push(Stmt::Set(i, int(0)));
+        let i_expr = super::local_expr(state, i);
+        let outer_pre = std::mem::take(&mut state.pre);
+        let outer_drops = std::mem::take(&mut state.drops);
+        let cond = super::binary(BinOp::Lt, i_expr.clone(), n);
+        let step = vec![Stmt::Set(
+            i,
+            super::binary(BinOp::Add, i_expr.clone(), int(1)),
+        )];
+        let mut turn = Vec::new();
+        let lowered = self.loop_lowered(
+            state,
+            Some(cond),
+            Vec::new(),
+            step,
+            &mut turn,
+            &mut |this, state| {
+                let mut out = Vec::new();
+                state.open();
+                if let Some(ret) = &applied {
+                    let given = if element.is_some() {
+                        applied_args(state, goal, array, &i_expr)
+                    } else {
+                        vec![i_expr.clone()]
+                    };
+                    this.applied.insert(body, (given, ret.clone()));
+                }
+                if let (Goal::Reduce(acc), Some((name, _))) = (goal, params.first()) {
+                    bind_locals(state, name, acc);
+                }
+                if let Some((element, at)) = element {
+                    let names = params.get(at..).unwrap_or_default();
+                    this.bind_element(state, names, element, array, i, &mut out);
+                } else if let Some((name, _)) = params.first() {
+                    bind_locals(state, name, &[i]);
+                }
+                this.turn(state, goal, body, array.1, &i_expr, &mut out);
+                state.end_statement(&mut out);
+                state.close(&mut out);
+                out
+            },
+        );
+        state.pre = outer_pre;
+        state.drops = outer_drops;
+        state.pre.extend(lowered);
+        self.applied.remove(&body);
+    }
+
+    /// `Array.fill(n, value)` or `Array.from(n, (i) => …)` (decision 0088):
+    /// new buffers with room for `n`, filled by the loop of `map`; `None` for
+    /// another call.
+    pub(super) fn array_made(
+        &mut self,
+        state: &mut FnState,
+        call: ExprId,
+        base: ExprId,
+        method: &str,
+        args: &[ExprId],
+        mode: Mode,
+    ) -> Option<Vec<Expr>> {
+        let (AstExpr::Name(symbol), &[n, given]) = (&self.ast.expr(base).kind, args) else {
+            return None;
+        };
+        if self.ast.name(*symbol) != "Array" || self.analysis.names.contains_key(&base) {
+            return None;
+        }
+        let count = self.expr(state, n);
+        let n = state.temp(Ty::I32);
+        state.pre.push(Stmt::Set(n, count));
+        let n = super::local_expr(state, n);
+        // `fill`: the value once, before the loop; each place holds a copy.
+        let mut values = Vec::new();
+        let mut function = (Vec::new(), given, None);
+        if method == "fill" {
+            values = self.value_as(state, given, Mode::Borrow);
+            for value in &mut values {
+                *value = state.spill(value.clone());
+            }
+        } else {
+            function = self.function_argument(given)?;
+        }
+        let buffers = self.new_columns(state, self.check_type(call).as_ref(), &n)?;
+        let goal = if method == "fill" {
+            Goal::Fill(buffers, values)
+        } else {
+            Goal::Map(buffers)
+        };
+        let (params, body, applied) = function;
+        self.each(state, n, &goal, (&params, body, applied), None, (&[], &[]));
+        Some(Self::fresh(state, goal.built(), mode))
+    }
+
+    /// New buffers with room for `n` elements, one for each column of `ty`.
+    fn new_columns(
+        &self,
+        state: &mut FnState,
+        ty: Option<&CheckTy>,
+        n: &Expr,
+    ) -> Option<Vec<(LocalId, Elem)>> {
+        let columns = self.columns(ty)?;
+        Some(
+            columns
+                .into_iter()
+                .map(|elem| (state.owned_temp(new_buffer(n.clone(), elem)), elem))
+                .collect(),
+        )
     }
 
     /// The function given to `map` and the others: an arrow function's
@@ -273,17 +372,14 @@ impl Lowering<'_> {
             // `sortBy`: the keys, computed as `map` computes its values.
             "map" | "sortBy" | "sortByDescending" => {
                 let value_ty = match self.check_type(body) {
-                    // A function given by its value: its result (decision 0025).
-                    Some(CheckTy::Callback(_, ret)) => *ret,
+                    // A function given by its value: its result (decision
+                    // 0025). An arrow whose value is a function gives that
+                    // function (finding F382).
+                    Some(CheckTy::Callback(_, ret)) if args.first() == Some(&body) => *ret,
                     other => other.unwrap_or(CheckTy::Void),
                 };
-                let result = self.columns(Some(&CheckTy::Array(Box::new(value_ty))))?;
-                Goal::Map(
-                    result
-                        .into_iter()
-                        .map(|elem| (state.owned_temp(new_buffer(n_expr.clone(), elem)), elem))
-                        .collect(),
-                )
+                let result = CheckTy::Array(Box::new(value_ty));
+                Goal::Map(self.new_columns(state, Some(&result), &n_expr)?)
             }
             "filter" => Goal::Filter(
                 columns
@@ -338,8 +434,11 @@ impl Lowering<'_> {
     ) {
         let this = self;
         match &goal {
-            Goal::Map(result) => {
-                let values = this.value(state, body);
+            Goal::Map(result) | Goal::Fill(result, _) => {
+                let values = match goal {
+                    Goal::Fill(_, values) => values.clone(),
+                    _ => this.value(state, body),
+                };
                 state.flush(out);
                 for ((local, elem), value) in result.iter().zip(values) {
                     // A string lent by the element, as a key of `sortBy`: a copy.

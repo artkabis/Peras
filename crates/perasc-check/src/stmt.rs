@@ -325,8 +325,15 @@ impl Checker<'_> {
                 if let Some(cond) = cond {
                     self.condition(*cond);
                 }
-                if let Some(update) = update {
-                    self.stmt(update);
+                // A range counts its own constant (decision 0088).
+                let counted = matches!(init.as_deref().map(|s| &s.kind),
+                    Some(StmtKind::Local(local)) if local.counted());
+                match update.as_deref().map(|s| (s, &s.kind)) {
+                    Some((_, StmtKind::Step { target, .. })) if counted => {
+                        self.infer(*target, None);
+                    }
+                    Some((update, _)) => self.stmt(update),
+                    None => {}
                 }
                 self.scoped(body);
                 self.pop_scope();

@@ -1394,6 +1394,7 @@ impl Checker<'_> {
         self.math_call(site, base, name)
             .or_else(|| self.rc_new(site, base, name))
             .or_else(|| self.collection_new(site, base, name))
+            .or_else(|| self.array_made(site, base, name))
             .or_else(|| self.group_new(base, name, site.args, span))
             .or_else(|| self.json_static(site, base, name))
             .or_else(|| self.time_static(site, base, name))

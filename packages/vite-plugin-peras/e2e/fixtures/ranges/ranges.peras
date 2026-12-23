@@ -1,0 +1,29 @@
+export fn a(n: i32): i32 {
+  let s = 0;
+  for (const i of range(n)) s += i * i % 7;
+  return s;
+}
+export fn b(n: i32, m: i32): i32 {
+  let s = 0;
+  for (const i of n..m) {
+    if (i == 3) continue;
+    for (const j of i..m + 1) {
+      if (j > 9) break;
+      s = s * 3 % 1009 + j;
+    }
+  }
+  return s;
+}
+export fn c(xs: Array<i32>): i32 {
+  let ys = xs.copy();
+  for (const i of range(ys.length)) ys.push(ys[i]);
+  let s = 0;
+  for (const i of range(1, ys.length)) s += ys[i] * i;
+  for (const k of 0..3) s += k;
+  return s;
+}
+export fn d(): i32 {
+  let fs: Array<(i32) => i32> = [];
+  for (const i of range(3)) fs.push((x: i32): i32 => x + i);
+  return (fs[0])(10) * 100 + (fs[2])(10);
+}
