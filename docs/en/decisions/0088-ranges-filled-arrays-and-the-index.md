@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0088-ranges-filled-arrays-and-the-index.md)
 
-_Status: protocol registered on 2026-12-23, before any prototype or measure. The third point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; a part that is none does not land, and the decision says so._
+_Status: measured on 2026-12-23, waiting for the owner: the range does not land; the index of an arrow and the filled arrays each miss one bound of K3. Protocol registered the same day, before any prototype or measure. The third point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; a part that is none does not land, and the decision says so._
 
 ## Context
 
@@ -83,3 +83,27 @@ At `f560359`, [the first run](../../../bench/ranges/first/RESULTS.md), 21 rounds
 **The second run**, at `fcd1566` ([its tables](../../../bench/ranges/second/RESULTS.md)), meets every bound in managed modules and leaves two undetermined in owned ones: today's module against itself reads 1.204 on `findIndex` and 1.043 on the strings, the one loaded first the faster (M061). **Registered now**: 8 runs of 21 rounds, every version loaded again at each run, starting from another; the criteria as they are.
 
 **The third run**, at `93443a6` ([its tables](../../../bench/ranges/third/RESULTS.md)), leaves one bound missed: `findIndex` in an owned module, 1.112 (1.079 to 1.162) of the counted loop's time, at most 1.05 registered; a module against itself, 1.033 (1.014 to 1.050). The strings read 1.043 (1.031 to 1.068) where the module against itself reads 1.044 (1.026 to 1.065): no difference shown, the bound undetermined. A look, 20 instances of each loop alone, found the length read once, before the loop, to cost 8 to 11 % over the length read at each turn. **Registered now**: in an owned module too, the loop of an arrow that takes the index reads the length at each turn; 12 runs of 21 rounds; nothing else changes.
+
+## The fourth run: what the rule says (2026-12-23)
+
+At `3a3f950`, 12 runs of 21 rounds, every version loaded again at each ([tables](../../../bench/ranges/RESULTS.md)); i1 and f2 over today's writing, and over TypeScript:
+
+|          | owned / today          | owned / TypeScript | managed / today        | managed / TypeScript |
+| -------- | ---------------------- | ------------------ | ---------------------- | -------------------- |
+| weighted | 0.712 (0.706 to 0.717) | 0.145              | 0.854 (0.835 to 0.866) | 0.539                |
+| fixed    | 1.090 (1.057 to 1.108) | 0.287              | 0.957 (0.926 to 0.984) | 0.264                |
+| third    | 1.026 (1.016 to 1.034) | 0.205              | 0.909 (0.889 to 0.924) | 0.654                |
+| zeros    | 0.684 (0.682 to 0.689) | 0.864              | 0.261 (0.252 to 0.267) | 0.987                |
+| flags    | 0.796 (0.792 to 0.798) | 0.723              | 0.286 (0.273 to 0.303) | 0.993                |
+| squares  | 0.798 (0.795 to 0.802) | 0.070              | 0.514 (0.505 to 0.520) | 0.194                |
+| names    | 1.039 (1.031 to 1.059) | 1.215              | 0.841 (0.829 to 0.849) | 0.603                |
+| small    | 0.554 (0.551 to 0.556) | 0.740              | 0.736 (0.728 to 0.741) | 0.522                |
+
+- **K1, right: met** in debug, in production and managed, by the programs, `filled.test.ts`, `arrow-index.test.ts` and 2,000 seeds of the differential test. By the Rust backend it cannot be asked: that backend compiles no array.
+- **K2, ease: met.** The index changes 29 tokens where today changes 138; f2 83 where today changes 186.
+- **K3, fast in an owned module: missed on one program of each part.** `findIndex`, 1.090 (1.057 to 1.108), at most 1.05 registered; the strings, 1.039 (1.031 to 1.059), at most 1.05. A module against itself reads 0.993 and 1.021 there. The six others are met, from 0.554 to 1.026.
+- **K4, fast in a managed module: met on the eight**, 0.261 to 0.957 of today's time and 0.194 to 0.993 of TypeScript's.
+- **K5, bytes: met**, at most 1.002 of today's module.
+- **K6, no regression: met.** None of the 497 modules compared changed; the compiler takes 1.009 (0.969 to 1.133) of its time, 0.994 (0.964 to 1.036) before the last change, and is 8,128 bytes larger, the two parts together under their 8 KiB (F383).
+
+**By the rule registered, neither part lands**: each misses K3 on one program, the index by 5.8 points at the upper end of its interval, the filled arrays by 0.9. The measure is not run again until it passes. The prototypes stay on their branch, and the owner is asked whether both land with the two misses as an open finding, as j1w did (decision 0067), or leave.

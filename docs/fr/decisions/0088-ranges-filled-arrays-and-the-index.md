@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0088-ranges-filled-arrays-and-the-index.md)
 
-_Statut : protocole enregistré le 2026-12-23, avant tout prototype et toute mesure. Troisième point de l’inventaire de la phase 3 (idée I071), dans l’ordre pris par le propriétaire. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; une partie qui n’en est pas une n’atterrit pas, et la décision le dit._
+_Statut : mesurée le 2026-12-23, en attente du propriétaire : l’intervalle n’atterrit pas ; l’indice d’une flèche et les tableaux remplis manquent chacun une borne de K3. Protocole enregistré le même jour, avant tout prototype et toute mesure. Troisième point de l’inventaire de la phase 3 (idée I071), dans l’ordre pris par le propriétaire. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; une partie qui n’en est pas une n’atterrit pas, et la décision le dit._
 
 ## Contexte
 
@@ -83,3 +83,27 @@ Il a aussi montré une borne impossible à juger. Sur les chaînes de P3, le tra
 **Le second passage**, à `fcd1566` ([ses tableaux](../../../bench/ranges/second/RESULTS.md)), tient toutes les bornes dans les modules gérés et en laisse deux indéterminées dans les possédés : le module d’aujourd’hui contre lui-même donne 1,204 sur `findIndex` et 1,043 sur les chaînes, celui chargé le premier étant le plus rapide (M061). **Enregistré maintenant** : 8 passages de 21 tours, chaque version rechargée à chaque passage, en partant d’une autre ; les critères tels quels.
 
 **Le troisième passage**, à `93443a6` ([ses tableaux](../../../bench/ranges/third/RESULTS.md)), laisse une borne manquée : `findIndex` dans un module possédé, 1,112 (1,079 à 1,162) du temps de la boucle comptée, 1,05 au plus étant enregistré ; un module contre lui-même, 1,033 (1,014 à 1,050). Les chaînes donnent 1,043 (1,031 à 1,068) là où le module contre lui-même donne 1,044 (1,026 à 1,065) : aucune différence montrée, la borne indéterminée. Un regard, 20 instances de chaque boucle seule, a trouvé que la longueur lue une fois, avant la boucle, coûte 8 à 11 % de plus que la longueur lue à chaque tour. **Enregistré maintenant** : dans un module possédé aussi, la boucle d’une flèche qui prend l’indice lit la longueur à chaque tour ; 12 passages de 21 tours ; rien d’autre ne change.
+
+## Le quatrième passage : ce que dit la règle (2026-12-23)
+
+À `3a3f950`, 12 passages de 21 tours, chaque version rechargée à chacun ([tableaux](../../../bench/ranges/RESULTS.md)) ; i1 et f2 sur l’écriture d’aujourd’hui, et sur TypeScript :
+
+|          | possédé / aujourd’hui | possédé / TypeScript | géré / aujourd’hui    | géré / TypeScript |
+| -------- | --------------------- | -------------------- | --------------------- | ----------------- |
+| weighted | 0,712 (0,706 à 0,717) | 0,145                | 0,854 (0,835 à 0,866) | 0,539             |
+| fixed    | 1,090 (1,057 à 1,108) | 0,287                | 0,957 (0,926 à 0,984) | 0,264             |
+| third    | 1,026 (1,016 à 1,034) | 0,205                | 0,909 (0,889 à 0,924) | 0,654             |
+| zeros    | 0,684 (0,682 à 0,689) | 0,864                | 0,261 (0,252 à 0,267) | 0,987             |
+| flags    | 0,796 (0,792 à 0,798) | 0,723                | 0,286 (0,273 à 0,303) | 0,993             |
+| squares  | 0,798 (0,795 à 0,802) | 0,070                | 0,514 (0,505 à 0,520) | 0,194             |
+| names    | 1,039 (1,031 à 1,059) | 1,215                | 0,841 (0,829 à 0,849) | 0,603             |
+| small    | 0,554 (0,551 à 0,556) | 0,740                | 0,736 (0,728 à 0,741) | 0,522             |
+
+- **K1, juste : tenu** en débogage, en production et en géré, par les programmes, `filled.test.ts`, `arrow-index.test.ts` et 2 000 graines du test différentiel. Par le générateur Rust, la question ne se pose pas : il ne compile aucun tableau.
+- **K2, facilité : tenu.** L’indice change 29 jetons là où aujourd’hui en change 138 ; f2 83 là où aujourd’hui en change 186.
+- **K3, rapide dans un module possédé : manqué sur un programme de chaque partie.** `findIndex`, 1,090 (1,057 à 1,108), 1,05 au plus étant enregistré ; les chaînes, 1,039 (1,031 à 1,059), 1,05 au plus. Un module contre lui-même y donne 0,993 et 1,021. Les six autres sont tenus, de 0,554 à 1,026.
+- **K4, rapide dans un module géré : tenu sur les huit**, 0,261 à 0,957 du temps d’aujourd’hui et 0,194 à 0,993 de celui de TypeScript.
+- **K5, octets : tenu**, au plus 1,002 du module d’aujourd’hui.
+- **K6, aucune régression : tenu.** Aucun des 497 modules comparés n’a changé ; le compilateur prend 1,009 (0,969 à 1,133) de son temps, 0,994 (0,964 à 1,036) avant le dernier changement, et pèse 8 128 octets de plus, les deux parties ensemble sous leurs 8 Kio (F383).
+
+**Selon la règle enregistrée, aucune des deux parties n’atterrit** : chacune manque K3 sur un programme, l’indice de 5,8 points à la borne haute de son intervalle, les tableaux remplis de 0,9. La mesure n’est pas refaite jusqu’à ce qu’elle passe. Les prototypes restent sur leur branche, et le propriétaire doit dire si les deux atterrissent avec ces deux manques en constat ouvert, comme j1w (décision 0067), ou s’en vont.
