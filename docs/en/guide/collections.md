@@ -156,6 +156,34 @@ export fn repeat(s: String, n: i32): String {
 
 **`length` counts bytes**, as in Rust and in the memory the string occupies: `"é".length` is 2, an emoji 4. JavaScript's `length` counts UTF-16 units instead; methods over characters come with the [standard library](../reference/roadmap.md#phase-3-a-standard-library).
 
+### A text and its bytes
+
+`text.toUtf8()` gives the bytes of a string in UTF-8, an `Array<u8>` of its own, and `bytes.toText()` the string that bytes write, or `None` when they are not UTF-8. A character is tested by its number, as `charCodeAt` does in JavaScript: `48` to `57` for a digit. The bytes are the same in both modes ([decision 0086](../decisions/0086-text-and-its-bytes.md)). <span class="status compiled">compiled</span>
+
+```peras build
+export fn digits(text: String): i32 {
+  let count = 0;
+  for (const b of text.toUtf8()) {
+    if (b >= 48 && b <= 57) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export fn upper(text: String): Option<String> {
+  let bytes = text.toUtf8();
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] >= 97 && bytes[i] <= 122) {
+      bytes[i] -= 32;
+    }
+  }
+  return bytes.toText();
+}
+```
+
+Take the bytes once, before the loop: each call reads the whole text again. For a part of an address, `encodeURIComponent(text)` is JavaScript's, in both modes ([decision 0087](../decisions/0087-bytes-read-in-managed-modules.md)).
+
 ### Template literals
 
 Between backticks, `${…}` writes a value into the text: a string as it is, a number or a boolean as `toString()` writes it, so as JavaScript does. Any expression fits there, another template included; `` \` `` and `\${` write the characters themselves, and a template can span several lines. <span class="status compiled">compiled</span>
@@ -248,7 +276,7 @@ export fn index(text: String): Map<String, Array<i32>> {
 
 export fn cheapest(stocks: Map<String, Stock>): String {
   let best = "";
-  let low = 1000000.0;
+  let low = Infinity;
   for (const entry of stocks) {
     if (entry.1.price < low) {
       low = entry.1.price;

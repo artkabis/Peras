@@ -89,20 +89,27 @@ const PADS: [&str; 3] = [
     "const pz = `(${(i - 4).toString().padStart(i % 5, \"0\")}|${acc.toString().padStart(acc % 13, \"é\")}|${(i * 7).toI64().toString().padStart(9, \"\")})`; acc += pz.length + pz.indexOf(\"0\") * 3 + pz.indexOf(\"-\") * 5;",
 ];
 
+/// Decision 0086: a text's bytes, and the text bytes write, whole, broken in
+/// the middle of a character or given a byte no character has.
+const BYTES: [&str; 3] = [
+    "const raw = `${k}é${i}🌊`.toUtf8(); for (const b of raw) { acc += b.toI32() % 7; } acc += raw.length + raw.toText().unwrapOr(\"\").length;",
+    "let cut: Array<u8> = []; for (const b of `${s}é${i % 5}`.toUtf8()) { if (cut.length != i % 4) { cut.push(b); } else { cut.push((acc % 256).toU8()); } } acc += cut.toText().unwrapOr(\"none\").length * 3; if (cut.toText().isNone()) { acc += 1; }",
+    // Decision 0087: percent-encoding, its bytes summed.
+    "for (const b of encodeURIComponent(`${k} é${i}/🌊~'(${s})`).toUtf8()) { acc = acc * 3 % 100003 + b.toI32(); } acc += k.encodeURIComponent().length;",
+];
+
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0069: the three statements of `LENT`.
     let base = if depth == 0 { 66 } else { 67 };
     // Decision 0074: the three statements of `PADS`.
     // Decision 0045: the two statements that narrow an option through
     // `&&`, `||`, `!` and `else`.
-    let choices = base + 3 + PADS.len() + 2;
+    let choices = base + 3 + PADS.len() + BYTES.len() + 2;
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
         c if c >= base && c < base + 3 => LENT[c - base].to_owned(),
-        c if (base + 3..base + 3 + PADS.len()).contains(&c) => {
-            PADS[c - base - 3].to_owned()
-        }
+        c if (base + 3..choices - 2).contains(&c) => [&PADS[..], &BYTES].concat()[c - base - 3].to_owned(),
         c if c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
         c if c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),

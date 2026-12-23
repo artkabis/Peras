@@ -40,6 +40,9 @@ const FLOAT_METHODS: [&str; 10] = [
     "log",
 ];
 /// The methods of floats with a second operand of the same type.
+/// The tests of a float (decision 0085).
+pub const FLOAT_TESTS: [&str; 2] = ["isNaN", "isFinite"];
+
 const FLOAT_BINARY: [&str; 3] = ["pow", "atan2", "hypot"];
 const WRAPPING: [&str; 3] = ["wrappingAdd", "wrappingSub", "wrappingMul"];
 const CHECKED: [&str; 3] = ["checkedAdd", "checkedSub", "checkedMul"];
@@ -61,6 +64,14 @@ pub fn is_conversion(name: &str) -> bool {
     CONVERSIONS.iter().any(|(n, _)| *n == name)
 }
 
+/// `x.isNaN()` or `x.isFinite()` of a float (decision 0085).
+fn float_test(me: &Ty, name: &str) -> Option<Method> {
+    (me.is_float() && FLOAT_TESTS.contains(&name)).then(|| Method {
+        params: Vec::new(),
+        ret: Ty::Bool,
+    })
+}
+
 /// A method of a built-in type.
 #[must_use]
 pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
@@ -71,7 +82,7 @@ pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
             ret,
         })
     };
-    if let Some(m) = vector_method(&me, name) {
+    if let Some(m) = vector_method(&me, name).or_else(|| float_test(&me, name)) {
         return Some(m);
     }
     match &me {
@@ -120,6 +131,8 @@ pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
             }),
             "pop" => simple(Ty::Option(element.clone())),
             "copy" => simple(me.clone()),
+            // The text these bytes write, `None` when they are not UTF-8.
+            "toText" if **element == Ty::Int(IntTy::U8) => simple(Ty::Option(Box::new(Ty::String))),
             // The strings of an array, joined.
             "join" if **element == Ty::String => Some(Method {
                 params: vec![Ty::String],
@@ -208,7 +221,7 @@ fn searchable(element: &Ty) -> bool {
 }
 
 /// The methods of strings beyond `copy`.
-const STRING_METHODS: [&str; 16] = [
+const STRING_METHODS: [&str; 18] = [
     "indexOf",
     "includes",
     "startsWith",
@@ -217,6 +230,7 @@ const STRING_METHODS: [&str; 16] = [
     "trim",
     "toUpperCase",
     "toLowerCase",
+    "encodeURIComponent",
     "repeat",
     "padStart",
     "replace",
@@ -225,13 +239,17 @@ const STRING_METHODS: [&str; 16] = [
     "parseI32",
     "parseI64",
     "parseF64",
+    "toUtf8",
 ];
 
 /// A method of `String`.
 fn string_method(name: &str) -> Option<Method> {
     let int = Ty::Int(IntTy::I32);
     let (params, ret) = match name {
-        "copy" | "trim" | "toUpperCase" | "toLowerCase" => (Vec::new(), Ty::String),
+        "copy" | "trim" | "toUpperCase" | "toLowerCase" | "encodeURIComponent" => {
+            (Vec::new(), Ty::String)
+        }
+        "toUtf8" => (Vec::new(), Ty::Array(Box::new(Ty::Int(IntTy::U8)))),
         "indexOf" => (vec![Ty::String], int),
         "includes" | "startsWith" | "endsWith" => (vec![Ty::String], Ty::Bool),
         "slice" => (vec![int.clone(), int], Ty::String),
@@ -260,6 +278,7 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
             if me.is_float() {
                 names.extend(FLOAT_METHODS);
                 names.extend(FLOAT_BINARY);
+                names.extend(FLOAT_TESTS);
             } else {
                 names.extend(WRAPPING);
                 names.extend(CHECKED);
@@ -273,6 +292,9 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
             names.extend([
                 "length", "push", "pop", "copy", "slice", "concat", "reverse",
             ]);
+            if **element == Ty::Int(IntTy::U8) {
+                names.push("toText");
+            }
             if **element == Ty::String {
                 names.push("join");
             }

@@ -1,0 +1,97 @@
+// Decision 0086, T1 to T5 under b1: the text's bytes as an array.
+
+// T1: the bytes of each row summed, the rows folded into one hash.
+export fn rows(text: String): i32 {
+  const bytes = text.toUtf8();
+  let h = 0;
+  let row = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i].toI32();
+    if (c == 10) {
+      h = h.wrappingMul(31).wrappingAdd(row);
+      row = 0;
+    } else {
+      row += c;
+    }
+  }
+  return h;
+}
+
+// T2: the tokens of a source, their count folded with a hash of their text.
+export fn tokens(text: String): i32 {
+  const bytes = text.toUtf8();
+  let count = 0;
+  let h = 0;
+  let inside = false;
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i].toI32();
+    const word = (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c == 95;
+    if (word) {
+      if (!inside) count += 1;
+      h = h.wrappingMul(31).wrappingAdd(c);
+    } else if (c > 32 && c < 127) {
+      count += 1;
+      h = h.wrappingMul(37).wrappingAdd(c);
+    }
+    inside = word;
+  }
+  return count.wrappingMul(1000003).wrappingAdd(h);
+}
+
+// T3: base64 of the text's UTF-8.
+export fn base64(text: String): String {
+  const digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".toUtf8();
+  const bytes = text.toUtf8();
+  let out: Array<u8> = [];
+  for (let i = 0; i < bytes.length; i += 3) {
+    const left = bytes.length - i;
+    const a = bytes[i].toI32();
+    let b = 0;
+    let c = 0;
+    if (left > 1) b = bytes[i + 1].toI32();
+    if (left > 2) c = bytes[i + 2].toI32();
+    out.push(digits[a >> 2]);
+    out.push(digits[((a & 3) << 4) | (b >> 4)]);
+    if (left > 1) out.push(digits[((b & 15) << 2) | (c >> 6)]);
+    else out.push(61);
+    if (left > 2) out.push(digits[c & 63]);
+    else out.push(61);
+  }
+  return out.toText().unwrapOr("");
+}
+
+// T4: each address percent-encoded.
+export fn percent(text: String): String {
+  const hex = "0123456789ABCDEF".toUtf8();
+  const kept = "\n-_.!~*'()".toUtf8();
+  let out: Array<u8> = [];
+  for (const b of text.toUtf8()) {
+    const c = b.toI32();
+    const word = (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57);
+    if (word || kept.includes(b)) {
+      out.push(b);
+    } else {
+      out.push(37);
+      out.push(hex[c >> 4]);
+      out.push(hex[c & 15]);
+    }
+  }
+  return out.toText().unwrapOr("");
+}
+
+// T5: FNV-1a of each key, folded.
+export fn keys(text: String): i32 {
+  const bytes = text.toUtf8();
+  let all = 0;
+  let h = -2128831035;
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i].toI32();
+    if (c == 10) {
+      all = all.wrappingMul(31).wrappingAdd(h);
+      h = -2128831035;
+    } else {
+      h = (h ^ c).wrappingMul(16777619);
+    }
+  }
+  return all;
+}

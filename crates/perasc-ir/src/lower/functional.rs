@@ -496,6 +496,7 @@ impl Lowering<'_> {
             "trim" => F::Trim,
             "toUpperCase" => F::Upper,
             "toLowerCase" => F::Lower,
+            "encodeURIComponent" => F::EncodeUri,
             "repeat" => F::Repeat,
             "padStart" => F::PadStart,
             "replace" => F::Replace,

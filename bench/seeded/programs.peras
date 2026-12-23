@@ -1,0 +1,58 @@
+// Decision 0085, R1 to R3, on the generator of `./random.peras`: the script
+// copies g1, g2 or g3 there, or writes its text in this file in place of the
+// import, as a program that carries its own generator would.
+import { Random } from "./random.peras";
+
+// The first draws of a seed, their 32 bits as numbers, against TypeScript's.
+export fn draws(seed: i32, n: i32): Array<f64> {
+  let r = Random.new(seed);
+  let out: Array<f64> = [];
+  for (let i = 0; i < n; i++) {
+    out.push(r.bits().toF64());
+  }
+  return out;
+}
+
+// R1: draws summed.
+export fn sum(seed: i32, n: i32): f64 {
+  let r = Random.new(seed);
+  let s = 0.0;
+  for (let i = 0; i < n; i++) {
+    s += r.next();
+  }
+  return s;
+}
+
+// R2: a shuffle; what it gives is a digest of the order.
+export fn shuffle(seed: i32, n: i32): i32 {
+  let r = Random.new(seed);
+  let xs: Array<i32> = [];
+  for (let i = 0; i < n; i++) {
+    xs.push(i);
+  }
+  for (let i = n - 1; i > 0; i--) {
+    const j = r.below(i + 1);
+    const x = xs[i];
+    xs[i] = xs[j];
+    xs[j] = x;
+  }
+  let digest = 0;
+  for (const x of xs) {
+    digest = digest.wrappingMul(31).wrappingAdd(x);
+  }
+  return digest;
+}
+
+// R3: pi, by the points that fall in the circle.
+export fn pi(seed: i32, n: i32): f64 {
+  let r = Random.new(seed);
+  let inside = 0;
+  for (let i = 0; i < n; i++) {
+    const x = r.next();
+    const y = r.next();
+    if (x * x + y * y < 1.0) {
+      inside += 1;
+    }
+  }
+  return 4.0 * inside.toF64() / n.toF64();
+}

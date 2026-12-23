@@ -24,6 +24,7 @@ impl Module<'_> {
         }
         match &stmt.kind {
             StmtKind::Local(local) => {
+                self.view_local(local);
                 let value = local.init.map(|init| self.taken(init));
                 let name = self.declare(local.name.span, self.ast.name(local.name.symbol));
                 let keyword = if local.mutable { "let" } else { "const" };
@@ -89,6 +90,7 @@ impl Module<'_> {
                 body,
                 ..
             } => {
+                self.view(*iterable);
                 let items = self.expr(*iterable);
                 let name = self.declare(name.span, self.ast.name(name.symbol));
                 let keyword = if *mutable { "let" } else { "const" };

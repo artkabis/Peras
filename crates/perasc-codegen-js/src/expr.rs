@@ -42,14 +42,26 @@ fn float_literal(value: f64) -> String {
 }
 
 /// Whether a JavaScript expression reads nothing that statements could
-/// change: a literal or a temporary.
+/// change: a literal or a temporary, whole. A helper's call, `$text(xs)`, or
+/// a method of a literal, `"b".startsWith(s)`, starts as one does and reads
+/// what follows (finding F379).
 fn settled(js: &str) -> bool {
-    js.starts_with("$t")
-        || js.starts_with('"')
-        || js == "undefined"
-        || js == "true"
-        || js == "false"
-        || js.chars().next().is_some_and(|c| c.is_ascii_digit())
+    let bytes = js.as_bytes();
+    match bytes {
+        [b'$', b't', digits @ ..] => !digits.is_empty() && digits.iter().all(u8::is_ascii_digit),
+        [b'"', text @ .., b'"'] => {
+            let mut escaped = false;
+            text.iter().all(|&c| {
+                let closes = c == b'"' && !escaped;
+                escaped = c == b'\\' && !escaped;
+                !closes
+            })
+        }
+        [b'0'..=b'9', rest @ ..] => rest
+            .iter()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_')),
+        _ => matches!(js, "undefined" | "true" | "false"),
+    }
 }
 
 /// Whether a JavaScript expression can be read twice for the same value and
@@ -114,7 +126,20 @@ impl Module<'_> {
         self.expr_as_written(id)
     }
 
+    /// A constant the program names (decision 0085), under JavaScript's name.
+    fn named_constant(&self, id: ExprId, value: f64) -> String {
+        if let ExprKind::Field { base, name } = &self.ast.expr(id).kind
+            && let ExprKind::Name(owner) = self.ast.expr(*base).kind
+        {
+            return format!("{}.{}", self.ast.name(owner), self.ast.name(name.symbol));
+        }
+        float_literal(value)
+    }
+
     pub(crate) fn expr_as_written(&mut self, id: ExprId) -> String {
+        if let Some(constant) = self.analysis.constants.get(&id) {
+            return self.named_constant(id, *constant);
+        }
         let expr = self.ast.expr(id);
         let span = expr.span;
         match &expr.kind {
@@ -515,13 +540,6 @@ impl Module<'_> {
         // `Shape.Empty`: a variant without data.
         if let Some((_, NameKind::Enum(_))) = self.bound(base) {
             return format!("{{ kind: {}, values: [] }}", string_literal(text));
-        }
-        // `Math.PI`, `Math.E` (decision 0035, a2).
-        if matches!(self.ast.expr(base).kind, ExprKind::Name(s) if self.ast.name(s) == "Math")
-            && self.bound(base).is_none()
-            && matches!(text, "PI" | "E")
-        {
-            return format!("Math.{text}");
         }
         let ty = self.ty(base);
         // On the way to a write, the shared value is made its holder's own

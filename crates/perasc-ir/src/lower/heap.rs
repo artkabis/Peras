@@ -854,7 +854,9 @@ impl Lowering<'_> {
                 Vec::new()
             }
             "pop" => Self::pop_values(state, &first, buffers, &columns, mode),
-            "copy" => {
+            "toText" => Self::text_of(state, &first, mode),
+            // The bytes of a text are the text's own, copied.
+            "copy" | "toUtf8" => {
                 // Each column copied by the runtime, with the buffers it owns.
                 let copies = buffers
                     .into_iter()
@@ -1116,6 +1118,37 @@ impl Lowering<'_> {
             otherwise: Vec::new(),
         });
         Self::fresh(state, out, mode)
+    }
+
+    /// `bytes.toText()`: whether they are UTF-8, and a string that holds
+    /// them, empty when they are not.
+    fn text_of(state: &mut FnState, bytes: &Expr, mode: Mode) -> Vec<Expr> {
+        let some = state.temp(Ty::Bool);
+        state.pre.push(Stmt::Set(
+            some,
+            Expr {
+                kind: ExprKind::Buf(
+                    BufOp::Runtime(crate::RuntimeFn::IsUtf8),
+                    vec![bytes.clone()],
+                ),
+                ty: Ty::Bool,
+            },
+        ));
+        let value = state.owned_temp(new_buffer(int(0), Elem::U8));
+        let copy = Expr {
+            kind: ExprKind::Buf(BufOp::Clone, vec![bytes.clone()]),
+            ty: Ty::Owned,
+        };
+        state.pre.push(Stmt::If {
+            cond: super::local_expr(state, some),
+            then: vec![release_stmt(value), Stmt::Set(value, copy)],
+            otherwise: Vec::new(),
+        });
+        let text = Expr {
+            kind: ExprKind::Local(value),
+            ty: Ty::Owned,
+        };
+        Self::fresh(state, vec![super::local_expr(state, some), text], mode)
     }
 
     /// A method of a string: an integer read from it, or a function of the

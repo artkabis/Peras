@@ -156,6 +156,34 @@ export fn repeat(s: String, n: i32): String {
 
 **`length` compte des octets**, comme en Rust et comme la mémoire qu’occupe la chaîne : `"é".length` vaut 2, un emoji 4. La `length` de JavaScript compte plutôt des unités UTF-16 ; les méthodes sur les caractères arrivent avec la [bibliothèque standard](../reference/roadmap.md#phase-3--une-bibliothèque-standard).
 
+### Un texte et ses octets
+
+`text.toUtf8()` donne les octets d’une chaîne en UTF-8, un `Array<u8>` à lui, et `bytes.toText()` la chaîne que des octets écrivent, ou `None` quand ils ne sont pas de l’UTF-8. Un caractère se teste par son nombre, comme le fait `charCodeAt` en JavaScript : `48` à `57` pour un chiffre. Les octets sont les mêmes dans les deux modes ([décision 0086](../decisions/0086-text-and-its-bytes.md)). <span class="status compiled">compilé</span>
+
+```peras build
+export fn digits(text: String): i32 {
+  let count = 0;
+  for (const b of text.toUtf8()) {
+    if (b >= 48 && b <= 57) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export fn upper(text: String): Option<String> {
+  let bytes = text.toUtf8();
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] >= 97 && bytes[i] <= 122) {
+      bytes[i] -= 32;
+    }
+  }
+  return bytes.toText();
+}
+```
+
+Prenez les octets une fois, avant la boucle : chaque appel relit tout le texte. Pour une partie d’adresse, `encodeURIComponent(text)` est celle de JavaScript, dans les deux modes ([décision 0087](../decisions/0087-bytes-read-in-managed-modules.md)).
+
 ### Les chaînes gabarits
 
 Entre accents graves, `${…}` écrit une valeur dans le texte : une chaîne telle quelle, un nombre ou un booléen comme l’écrit `toString()`, donc comme le fait JavaScript. Toute expression y tient, un autre gabarit compris ; `` \` `` et `\${` écrivent les caractères eux-mêmes, et un gabarit peut s’étendre sur plusieurs lignes. <span class="status compiled">compilé</span>
@@ -248,7 +276,7 @@ export fn index(text: String): Map<String, Array<i32>> {
 
 export fn cheapest(stocks: Map<String, Stock>): String {
   let best = "";
-  let low = 1000000.0;
+  let low = Infinity;
   for (const entry of stocks) {
     if (entry.1.price < low) {
       low = entry.1.price;

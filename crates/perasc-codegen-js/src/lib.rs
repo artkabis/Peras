@@ -32,6 +32,7 @@ mod share;
 mod shared;
 mod stmt;
 mod vectors;
+mod views;
 
 pub use dts::declarations;
 
@@ -208,6 +209,8 @@ struct Module<'a> {
     changed: std::cell::OnceCell<std::collections::HashSet<usize>>,
     /// The locals split into lanes (decision 0078), by binding.
     vector_locals: std::collections::HashSet<usize>,
+    /// The calls of `toUtf8` whose bytes are only read (decision 0087).
+    views: std::collections::HashSet<perasc_syntax::ast::ExprId>,
 }
 
 /// What generating one function needs.
@@ -291,11 +294,14 @@ const RESERVED: &[&str] = &[
     "structuredClone",
     "super",
     "switch",
+    "TextDecoder",
+    "TextEncoder",
     "this",
     "throw",
     "true",
     "try",
     "typeof",
+    "Uint8Array",
     "undefined",
     "var",
     "void",
@@ -334,6 +340,7 @@ impl<'a> Module<'a> {
             current: Function::default(),
             changed: std::cell::OnceCell::new(),
             vector_locals: std::collections::HashSet::new(),
+            views: std::collections::HashSet::new(),
         }
     }
 

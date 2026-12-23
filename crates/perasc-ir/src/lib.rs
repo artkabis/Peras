@@ -923,6 +923,8 @@ pub enum RuntimeFn {
     Upper,
     /// `(s) -> owned`: ASCII letters in lower case.
     Lower,
+    /// `(s) -> owned`: `encodeURIComponent` of it (decision 0087).
+    EncodeUri,
     /// `(s, n) -> owned`: `s` repeated `n` times.
     Repeat,
     /// `(s, from, to) -> owned`: the first `from` replaced by `to`.
@@ -1059,6 +1061,8 @@ pub enum RuntimeFn {
     /// `(s, bits) -> bool`: whether `s` is an optional sign then decimal
     /// digits, nothing else, in the range of a signed integer of `bits` bits.
     IsInt,
+    /// `(bytes) -> bool`: whether they are UTF-8.
+    IsUtf8,
     /// `(s) -> i64`: the integer `s` writes, which [`Self::IsInt`] accepted.
     ParseInt,
     /// `(column, flags)`: keeps, in place and in order, the elements whose flag
@@ -1159,7 +1163,7 @@ pub enum RuntimeFn {
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 86] = [
+    pub const ALL: [Self; 88] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1167,6 +1171,7 @@ impl RuntimeFn {
         Self::Trim,
         Self::Upper,
         Self::Lower,
+        Self::EncodeUri,
         Self::Repeat,
         Self::Replace,
         Self::ReplaceAll,
@@ -1180,6 +1185,7 @@ impl RuntimeFn {
         Self::FmtInt,
         Self::FmtBool,
         Self::IsInt,
+        Self::IsUtf8,
         Self::ParseInt,
         Self::ArrKeep,
         Self::SplitViews,
@@ -1259,6 +1265,7 @@ impl RuntimeFn {
             Self::Trim => "str_trim",
             Self::Upper => "str_upper",
             Self::Lower => "str_lower",
+            Self::EncodeUri => "str_encode_uri",
             Self::Repeat => "str_repeat",
             Self::Replace => "str_replace",
             Self::ReplaceAll => "str_replace_all",
@@ -1274,6 +1281,7 @@ impl RuntimeFn {
             Self::FmtInt => "fmt_int",
             Self::FmtBool => "fmt_bool",
             Self::IsInt => "str_is_int",
+            Self::IsUtf8 => "str_check_utf8",
             Self::ParseInt => "str_parse_int",
             Self::ArrKeep => "arr_keep",
             Self::SplitViews => "str_split_views",
@@ -1399,8 +1407,10 @@ impl RuntimeFn {
             | Self::FmtUint
             | Self::StrCursor
             | Self::ParseFloat
+            | Self::IsUtf8
             | Self::Upper
             | Self::Lower
+            | Self::EncodeUri
             | Self::ArrReverse
             | Self::FmtInt
             | Self::FmtBool
@@ -1466,6 +1476,7 @@ impl RuntimeFn {
             Self::StartsWith
             | Self::EndsWith
             | Self::IsInt
+            | Self::IsUtf8
             | Self::MapDeleteI
             | Self::MapDeleteS
             | Self::BufEqual

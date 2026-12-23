@@ -1190,15 +1190,13 @@ impl Machine<'_> {
             F::IndexOf => Value::I32(crate::text::index_of(&s, &text(self, 1)?, int(2)?)),
             F::StartsWith => Value::Bool(s.starts_with(&text(self, 1)?)),
             F::EndsWith => Value::Bool(s.ends_with(&text(self, 1)?)),
-            F::Slice => {
-                let part = crate::text::slice(&s, int(1)?, int(2)?);
-                self.string(&part)
-            }
+            F::Slice => self.string(&crate::text::slice(&s, int(1)?, int(2)?)),
             F::Trim => {
                 let part = crate::text::trim(&s);
                 self.string(&part)
             }
             F::Upper => self.string(&s.to_ascii_uppercase()),
+            F::EncodeUri => self.string(&crate::text::encode_uri(&s)),
             F::Lower => self.string(&s.to_ascii_lowercase()),
             F::Repeat => {
                 let n = usize::try_from(int(1)?.max(0)).unwrap_or(0);
@@ -1221,6 +1219,7 @@ impl Machine<'_> {
                 self.next_part(&s, &separator, operands.get(2).copied(), int(3)?)?
             }
             F::ParseFloat => Value::F64(crate::text::parse_decimal(&s).unwrap_or(f64::NAN)),
+            F::IsUtf8 => Value::Bool(std::str::from_utf8(&s).is_ok()),
             F::IsInt => Value::Bool(crate::text::parse_int(&s, int(1)?).is_some()),
             F::ParseInt => Value::I64(crate::text::parse_int(&s, 64).unwrap_or(0)),
             F::ArrSlice
