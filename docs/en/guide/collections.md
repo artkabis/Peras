@@ -68,6 +68,30 @@ export fn shift(points: inout Array<Point>, dx: f64): void {
 }
 ```
 
+### Filled at once, and the index
+
+As in JavaScript, `new Array(n).fill(value)` makes an array of `n` elements, and `Array.from({ length: n }, (_, i) => …)` one whose elements are made from their index; and the arrow given to `map`, `filter`, `find`, `findIndex`, `some` and `every` may take the index after the element ([decision 0088](../decisions/0088-ranges-filled-arrays-and-the-index.md)). <span class="status compiled">compiled</span>
+
+```peras build
+export fn weighted(prices: Array<f64>): Array<f64> {
+  return prices.map((price, rank) => price * (rank + 1).toF64());
+}
+
+export fn sieve(n: i32): Array<bool> {
+  let prime = new Array(n).fill(true);
+  for (let i = 2; i < n; i++) {
+    if (prime[i]) for (let k = i * 2; k < n; k += i) prime[k] = false;
+  }
+  return prime;
+}
+
+export fn squares(n: i32): Array<i32> {
+  return Array.from({ length: n }, (_, i) => i * i);
+}
+```
+
+Each place holds a copy of the value: `new Array(3).fill(row)` gives three rows, where JavaScript gives one row three times. A length below zero stops the program. `new Array(n)` alone and `{ length: n }` anywhere else mean nothing, and are refused.
+
 ### One owner per array
 
 An array has one owner. `let ys = xs;`, a `return`, or an argument to a `sink` parameter **moves** it: `xs` can no longer be used ([E0204](../errors/E0204.md)) until it is given a new value. To keep both, move a copy, `xs.copy()`. The compiler releases each array when its owner's scope ends; you never write `free`. The rules are on the [memory](memory.md) page.

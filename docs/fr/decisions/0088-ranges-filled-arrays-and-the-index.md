@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0088-ranges-filled-arrays-and-the-index.md)
 
-_Statut : mesurée le 2026-12-23, en attente du propriétaire : l’intervalle n’atterrit pas ; l’indice d’une flèche et les tableaux remplis manquent chacun une borne de K3. Protocole enregistré le même jour, avant tout prototype et toute mesure. Troisième point de l’inventaire de la phase 3 (idée I071), dans l’ordre pris par le propriétaire. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; une partie qui n’en est pas une n’atterrit pas, et la décision le dit._
+_Statut : atterrie le 2026-12-23, sur la parole du propriétaire (« Oui, garde les deux et note les écarts ») : l’indice d’une flèche (i1) et l’écriture par JavaScript d’un tableau rempli (f2), chacun manquant une borne de K3 dans les modules possédés, un constat ouvert (F386). L’intervalle n’atterrit pas. Protocole enregistré le même jour, avant tout prototype et toute mesure. Troisième point de l’inventaire de la phase 3 (idée I071), dans l’ordre pris par le propriétaire. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; une partie qui n’en est pas une n’atterrit pas, et la décision le dit._
 
 ## Contexte
 
@@ -107,3 +107,5 @@ Il a aussi montré une borne impossible à juger. Sur les chaînes de P3, le tra
 - **K6, aucune régression : tenu.** Aucun des 497 modules comparés n’a changé ; le compilateur prend 1,009 (0,969 à 1,133) de son temps, 0,994 (0,964 à 1,036) avant le dernier changement, et pèse 8 128 octets de plus, les deux parties ensemble sous leurs 8 Kio (F383).
 
 **Selon la règle enregistrée, aucune des deux parties n’atterrit** : chacune manque K3 sur un programme, l’indice de 5,8 points à la borne haute de son intervalle, les tableaux remplis de 0,9. La mesure n’est pas refaite jusqu’à ce qu’elle passe. Les prototypes restent sur leur branche, et le propriétaire doit dire si les deux atterrissent avec ces deux manques en constat ouvert, comme j1w (décision 0067), ou s’en vont.
+
+**La parole du propriétaire, le même jour** : « Oui, garde les deux et note les écarts ». i1 et f2 atterrissent, un écart à la règle enregistrée ; les deux manques sont le constat F386.

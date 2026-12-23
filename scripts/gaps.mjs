@@ -125,7 +125,20 @@ const probes = [
       "export fn f(m: Map<String, i32>): i32 {\n  let t = 0;\n  for (const v of m.values()) {\n    t += v;\n  }\n  return t;\n}\n",
   },
   {
-    what: "`Array.fill`",
+    what: "`new Array(n).fill(v)` and `Array.from({ length: n }, f)`",
+    source: "decision 0088, landed (f2)",
+    today: "builds",
+    program:
+      "export fn f(n: i32): i32 {\n  const a = new Array(n).fill(0);\n  return a.length + Array.from({ length: n }, (_, i) => i).length;\n}\n",
+  },
+  {
+    what: "the index given to an arrow, `xs.map((x, i) => …)`",
+    source: "decision 0088, landed (i1)",
+    today: "builds",
+    program: "export fn f(xs: Array<i32>): Array<i32> {\n  return xs.map((x, i) => x * i);\n}\n",
+  },
+  {
+    what: "`fill` on an array already made",
     source: "decision 0046, rank 9",
     today: "E0215",
     program:

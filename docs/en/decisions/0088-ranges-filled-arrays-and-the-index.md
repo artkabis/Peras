@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0088-ranges-filled-arrays-and-the-index.md)
 
-_Status: measured on 2026-12-23, waiting for the owner: the range does not land; the index of an arrow and the filled arrays each miss one bound of K3. Protocol registered the same day, before any prototype or measure. The third point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; a part that is none does not land, and the decision says so._
+_Status: landed on 2026-12-23, by the owner's word ("Oui, garde les deux et note les écarts"): the index of an arrow (i1) and JavaScript's writing of a filled array (f2), each missing one bound of K3 in owned modules, an open finding (F386). The range does not land. Protocol registered the same day, before any prototype or measure. The third point of phase 3's inventory (idea I071), in the order the owner took. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; a part that is none does not land, and the decision says so._
 
 ## Context
 
@@ -107,3 +107,5 @@ At `3a3f950`, 12 runs of 21 rounds, every version loaded again at each ([tables]
 - **K6, no regression: met.** None of the 497 modules compared changed; the compiler takes 1.009 (0.969 to 1.133) of its time, 0.994 (0.964 to 1.036) before the last change, and is 8,128 bytes larger, the two parts together under their 8 KiB (F383).
 
 **By the rule registered, neither part lands**: each misses K3 on one program, the index by 5.8 points at the upper end of its interval, the filled arrays by 0.9. The measure is not run again until it passes. The prototypes stay on their branch, and the owner is asked whether both land with the two misses as an open finding, as j1w did (decision 0067), or leave.
+
+**The owner's word, the same day**: "Oui, garde les deux et note les écarts". i1 and f2 land, a departure from the rule registered; the two misses are finding F386.

@@ -130,7 +130,7 @@ Each of these methods takes an arrow function, written in place, `(x) => …`, a
 
 | Method                | Gives                                                                                                                                                      | Status                                        |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `map(f)`              | a new array of `f(x)` for each element                                                                                                                     | <span class="status compiled">compiled</span> |
+| `map(f)`              | a new array of `f(x)` for each element; the arrow of `map`, `filter`, `find`, `findIndex`, `some` and `every` may take the index too, `(x, i) => …`        | <span class="status compiled">compiled</span> |
 | `filter(f)`           | a new array of copies of the elements for which `f(x)` is `true`; on a temporary array, as `text.split(" ")`, the same array, kept in place without copies | <span class="status compiled">compiled</span> |
 | `reduce(f, start)`    | `f(acc, x)` folded over the elements, from `start`, of any type: numbers, strings, arrays, structures                                                      | <span class="status compiled">compiled</span> |
 | `find(f)`             | a copy of the first element for which `f(x)` is `true`, or `None`                                                                                          | <span class="status compiled">compiled</span> |

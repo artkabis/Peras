@@ -68,6 +68,30 @@ export fn shift(points: inout Array<Point>, dx: f64): void {
 }
 ```
 
+### Remplis d’un coup, et l’indice
+
+Comme en JavaScript, `new Array(n).fill(value)` crée un tableau de `n` éléments, et `Array.from({ length: n }, (_, i) => …)` un tableau dont les éléments sont tirés de leur indice ; et la flèche donnée à `map`, `filter`, `find`, `findIndex`, `some` et `every` peut prendre l’indice après l’élément ([décision 0088](../decisions/0088-ranges-filled-arrays-and-the-index.md)). <span class="status compiled">compilé</span>
+
+```peras build
+export fn weighted(prices: Array<f64>): Array<f64> {
+  return prices.map((price, rank) => price * (rank + 1).toF64());
+}
+
+export fn sieve(n: i32): Array<bool> {
+  let prime = new Array(n).fill(true);
+  for (let i = 2; i < n; i++) {
+    if (prime[i]) for (let k = i * 2; k < n; k += i) prime[k] = false;
+  }
+  return prime;
+}
+
+export fn squares(n: i32): Array<i32> {
+  return Array.from({ length: n }, (_, i) => i * i);
+}
+```
+
+Chaque place contient une copie de la valeur : `new Array(3).fill(row)` donne trois lignes, là où JavaScript donne trois fois la même. Une longueur sous zéro arrête le programme. `new Array(n)` seul et `{ length: n }` ailleurs ne veulent rien dire, et sont refusés.
+
 ### Un propriétaire par tableau
 
 Un tableau a un seul propriétaire. `let ys = xs;`, un `return` ou un argument passé à un paramètre `sink` le **déplace** : `xs` ne peut plus servir ([E0204](../errors/E0204.md)) tant qu’il ne reçoit pas une nouvelle valeur. Pour garder les deux, déplace une copie, `xs.copy()`. Le compilateur libère chaque tableau quand la portée de son propriétaire se termine ; tu n’écris jamais `free`. Les règles sont sur la page [mémoire](memory.md).
