@@ -109,7 +109,14 @@ impl Lowering<'_> {
         };
         let element = Some((&element, usize::from(method == "reduce")));
         let function = (&params[..], body, applied);
-        self.each(state, n_expr, &goal, function, element, (columns, buffers));
+        // An arrow that takes the index: the length read at each turn, as the
+        // counted loop reads it, which an engine runs faster (decision 0088).
+        let count = if params.len() == element.map_or(0, |(_, at)| at) + 2 {
+            length(&first)
+        } else {
+            n_expr
+        };
+        self.each(state, count, &goal, function, element, (columns, buffers));
         if let (Goal::Map(keys), "sortBy" | "sortByDescending") = (&goal, method) {
             Self::sort_by_keys(state, keys, buffers, method == "sortByDescending");
             return Some(Vec::new());
