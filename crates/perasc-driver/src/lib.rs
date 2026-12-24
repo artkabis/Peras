@@ -218,8 +218,14 @@ fn managed_exports(
     if !parsed.diagnostics.is_empty() {
         return None;
     }
+    // Its types are known by its path, one type through every file that gives
+    // it (finding F390).
+    let path = key.display().to_string();
     READING.with(|r| r.borrow_mut().push(key));
-    let context = imports_context(file, &parsed.ast);
+    let context = perasc_check::Context {
+        path,
+        ..imports_context(file, &parsed.ast)
+    };
     READING.with(|r| r.borrow_mut().pop());
     let analysis = perasc_check::analyze_with(&parsed.ast, &text, &context);
     analysis

@@ -387,6 +387,9 @@ pub struct ExportedMethod {
     pub params: Vec<(Ty, Convention)>,
     /// Its result.
     pub ret: Ty,
+    /// The import that brought it, for a type of another file, as this module
+    /// writes it: `"./shapes.apeiron"` (finding F390).
+    pub from: Option<String>,
 }
 
 /// An exported function of an imported module.
@@ -537,6 +540,16 @@ fn exported_types(checker: &Checker<'_>, ast: &Ast) -> ExportedTypes {
     }
 }
 
+/// The import `of` of the file imported as `from`, as a file beside the
+/// importer writes it: `"./b.apeiron"` of `"./lib/a.apeiron"` is
+/// `"./lib/b.apeiron"`.
+fn beside(from: &str, of: &str) -> String {
+    match (from.rsplit_once('/'), of.strip_prefix("./")) {
+        (Some((folder, _)), Some(file)) => format!("{folder}/{file}"),
+        _ => of.to_owned(),
+    }
+}
+
 /// Whether the generic structure or enumeration `name` of the module has no
 /// constraint on its type parameters.
 fn unconstrained(checker: &Checker<'_>, name: &str) -> bool {
@@ -620,6 +633,7 @@ fn exported_methods(checker: &Checker<'_>) -> Vec<ExportedMethod> {
                     .zip(f.conventions.iter().copied())
                     .collect(),
                 ret: f.ret.clone(),
+                from: checker.imported_methods.get(id).map(|m| m.0.clone()),
             })
         })
         .collect();
@@ -2007,7 +2021,9 @@ impl<'a> Checker<'a> {
             return;
         }
         // A managed module exports the methods of the types it declares
-        // `export`, and only those (decision 0080).
+        // `export`, and only those (decision 0080); those of a type it took
+        // from another come from there (finding F390).
+        let managed = self.imports_managed(index);
         let declared = |m: &ImportedModule| {
             if enumeration {
                 m.types.enums.get(at).is_some_and(|e| e.2)
@@ -2015,9 +2031,7 @@ impl<'a> Checker<'a> {
                 m.types.structs.get(at).is_some_and(|s| s.2)
             }
         };
-        if self.imports_managed(index) && !self.imports.get(index).is_some_and(declared) {
-            return;
-        }
+        let own = !managed || self.imports.get(index).is_some_and(declared);
         let Some(module) = self.imports.get(index) else {
             return;
         };
@@ -2026,7 +2040,7 @@ impl<'a> Checker<'a> {
             .types
             .methods
             .iter()
-            .filter(|m| m.enumeration == enumeration && m.at == at)
+            .filter(|m| m.enumeration == enumeration && m.at == at && (own || m.from.is_some()))
             .cloned()
             .collect();
         let Some(key) = self.type_key(owner) else {
@@ -2072,11 +2086,13 @@ impl<'a> Checker<'a> {
                 has_self: m.has_self,
             });
             self.methods.insert((key, m.name.clone()), id);
-            if self.imports_managed(index) {
+            let mut home = from.clone();
+            if managed {
                 self.javascript_fns.push(id);
+                home = m.from.map_or(home, |of| beside(&from, &of));
             }
             self.imported_methods
-                .insert(id, (from.clone(), type_name.clone(), m.name));
+                .insert(id, (home, type_name.clone(), m.name));
         }
     }
 

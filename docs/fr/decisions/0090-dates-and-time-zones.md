@@ -90,4 +90,4 @@ Le propriétaire a accepté d1 avec ses écarts (« Oui, atterris les dates et n
 
 Ses deux moitiés contiennent les mêmes dates, et un test échoue quand elles diffèrent ; `packages/vite-plugin-peras/e2e/dates.test.ts` interroge les deux, sur les deux allocateurs. Le compilateur ne change pas avec cet atterrissage.
 
-**Ce qui manque pour une page** : un module géré ne peut pas importer un paquet Peras installé, ce que la [décision 0073](0073-packages.md) prévoyait en cinquième étape et que personne n’a construit ; d’ici là, son dossier est copié à côté de la page. F390 est ouvert aussi. Les dates de la phase 3 sont faites ; sa dernière ligne est celle des itérateurs d’un tableau.
+**Ce qui manque pour une page** : un module géré ne peut pas importer un paquet Peras installé, ce que la [décision 0073](0073-packages.md) prévoyait en cinquième étape et que personne n’a construit ; d’ici là, son dossier est copié à côté de la page. F390, alors ouvert, est corrigé depuis. Les dates de la phase 3 sont faites ; sa dernière ligne est celle des itérateurs d’un tableau.

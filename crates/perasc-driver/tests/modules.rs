@@ -887,6 +887,68 @@ fn a_package_not_installed_or_a_file_not_listed_is_refused() {
     );
 }
 
+/// Finding F390: a type received through a file that only imported it keeps
+/// its methods, imported from the file that declares it, and is one type with
+/// the same imported by its name, in either order and through two files.
+#[test]
+fn a_type_received_through_another_file_keeps_its_methods() {
+    let shape = "export struct Shape { n: i32; }\nimpl Shape { fn twice(self): i32 { return self.n * 2; } }\n";
+    let mid = "import { Shape } from \"./shape.apeiron\";\nexport fn mid(n: i32): Option<Shape> { return Some(Shape(n)); }\n";
+    let far = "import { mid } from \"./mid.apeiron\";\nimport { Shape } from \"./shape.apeiron\";\n\
+               export fn far(n: i32): Option<Shape> { return mid(n + 1); }\n";
+    let english = Localizer::new(Language::English);
+    let both = "import { Shape } from \"./lib/shape.apeiron\";\n";
+    for (tag, first, second, name, imports) in [
+        (
+            "mid",
+            "",
+            "",
+            "mid",
+            "mid.js\";\nimport { Shape$twice } from \"./lib/shape.js\";",
+        ),
+        (
+            "far",
+            "",
+            "",
+            "far",
+            "far.js\";\nimport { Shape$twice } from \"./lib/shape.js\";",
+        ),
+        (
+            "before",
+            both,
+            "",
+            "mid",
+            "import { Shape$twice } from \"./lib/shape.js\";\nimport { mid }",
+        ),
+        (
+            "after",
+            "",
+            both,
+            "mid",
+            "mid.js\";\nimport { Shape$twice } from \"./lib/shape.js\";",
+        ),
+    ] {
+        let main = format!(
+            "{first}import {{ {name} }} from \"./lib/{name}.apeiron\";\n{second}\
+             export fn main(): i32 {{ const s = {name}(3); if (s.isNone()) {{ return 0; }} return s.twice(); }}\n"
+        );
+        let root = write(
+            &format!("managed-through-{tag}"),
+            &[
+                ("main.apeiron", &main),
+                ("lib/shape.apeiron", shape),
+                ("lib/mid.apeiron", mid),
+                ("lib/far.apeiron", far),
+            ],
+        );
+        let js = perasc_driver::build_managed(&root, &main, true, false, &english)
+            .unwrap_or_else(|e| unreachable!("{tag}: {e:?}"))
+            .js;
+        assert!(js.contains(imports), "{tag}: {js}");
+        assert_eq!(js.matches("import {").count(), 2, "{tag}: {js}");
+    }
+}
+
 /// Decision 0080's m1, prototyped: a managed module imports another's
 /// function, structure, enumeration and a structure's method; it names
 /// `./geo.js`, and the module imported exports the method it reaches.
