@@ -34,7 +34,9 @@ import {
 } from "./space.ts";
 import type { Wish } from "./tide.ts";
 import Tide from "./tide.ts?worker&inline";
-import { FACES, PHOTOS, things, today } from "./today.ts";
+import type { Delivery, Plan, Works } from "./yard.ts";
+import Yard from "./yard.ts?worker&inline";
+import { PARTS, PHOTOS, things, today } from "./today.ts";
 import { wheel } from "./wheel.ts";
 
 const $ = (id: string): HTMLElement => {
@@ -190,11 +192,7 @@ function slide(stop: number): void {
       if (id in DRAWN) portrait(id);
       else ask({ kind: "form", id, count: TOTAL });
     }
-    for (const name of FACES[id] ?? [])
-      if (!built.has(name)) {
-        built.add(name);
-        ask({ kind: "faces", name });
-      }
+    for (const part of PARTS[id] ?? []) raise(part);
   }
   if (wanted.has("trounoir") && !built.has("tear")) {
     built.add("tear");
@@ -213,6 +211,32 @@ function slide(stop: number): void {
         starred = false;
       });
   }
+}
+/** The people of the collider, asked for once: with none it is empty, and
+ * still there. */
+let crowd: Promise<Uint8Array<ArrayBuffer>> | null = null;
+const people = async (): Promise<Uint8Array<ArrayBuffer>> => {
+  const answer = await fetch(new URL("./people.json", document.baseURI));
+  if (!answer.ok) throw new Error(String(answer.status));
+  const packed = Uint8Array.from(atob((await answer.json()) as string), (c) => c.charCodeAt(0));
+  const plain = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(plain).arrayBuffer());
+};
+/** Has a part of the collider built, in a worker of its own. */
+function raise(part: Plan): void {
+  if (built.has(part)) return;
+  built.add(part);
+  const yard = new Yard();
+  yard.addEventListener("message", (e: MessageEvent<Delivery>) => {
+    const told = e.data;
+    if (told.kind === "solid") solid.machine.built(told);
+    else if (told.kind === "grain") solid.machine.grain(told.data, told.side);
+    else dispatchEvent(new ErrorEvent("error", { message: told.why }));
+  });
+  crowd ??= people().catch(() => new Uint8Array(32));
+  void crowd.then((all) => {
+    yard.postMessage({ plan: part, people: all } satisfies Works);
+  });
 }
 /** Shapes whose points are born in a photograph, and how much of it is read:
  * the map of the first light, the jets of a quasar, the Milky Way. */
@@ -306,9 +330,6 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
       break;
     case "form":
       if (news.small || asked.has(news.id)) sky.form(news.id, news.data, news.small);
-      break;
-    case "faces":
-      solid.faces(news.name, news.data);
       break;
     case "bend":
       solid.bent(news.data, news.wide);
@@ -570,7 +591,7 @@ function paint(m: Moment, place: number, dt: number): Picture {
     blur: mix(0.0032 * (1 - solidity) * mix(focused(from), focused(to), same ? 0 : done), 0, open),
     aside,
     gas,
-    floor: 0.9 * solidity,
+    floor: mix(0.9, 3, now.film) * solidity,
     time: clockTime,
     part: level.part,
     finger: touch.finger,
@@ -593,6 +614,7 @@ function paint(m: Moment, place: number, dt: number): Picture {
           }
         : now.draw,
     loose: mix(loosely(from), loosely(to), same ? 0 : done),
+    film: now.film * (1 - open),
   };
 }
 function vibrated(): Float32Array {

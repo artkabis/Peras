@@ -789,7 +789,7 @@ precision highp float;
 in vec2 uv;
 uniform sampler2D sharp, halo, haze;
 uniform vec3 veil;
-uniform float exposure, time, moved;
+uniform float exposure, time, moved, film;
 uniform mat3 back;
 uniform vec2 focal, aside;
 out vec4 colour;
@@ -829,8 +829,16 @@ void main() {
   if (dot(veil, veil) > 0.0) c += veil * (1.0 - 0.55 * dot(d, d)) * fogged();
   // Bright light goes white through its own colour, and never clips.
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(c / (1.0 + l), c / (1.0 + c), 0.6);
-  c = pow(max(c, 0.0), vec3(1.0 / 2.2));
+  vec3 calm = mix(c / (1.0 + l), c / (1.0 + c), 0.6);
+  if (film > 0.0) {
+    // What a camera sees is kept as on film: deep shadows, lamps that burn
+    // (Hill's fit of the Academy's curve, 2015).
+    vec3 f = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * c;
+    f = (f * (f + 0.0245786) - 0.000090537) / (f * (0.983729 * f + 0.4329510) + 0.238081);
+    f = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * f;
+    calm = mix(calm, clamp(f, 0.0, 1.0), film);
+  }
+  c = pow(max(calm, 0.0), vec3(1.0 / 2.2));
   // A grain under one step of the screen, so that no band shows.
   c += (fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   colour = vec4(c, 1.0);
@@ -942,6 +950,8 @@ export interface Picture {
   solid: { draw: (view: View) => void; fine: boolean } | null;
   /** How much what is drawn whole is a gas under a finger, 0 to 1. */
   loose: number;
+  /** How much the tones are those of a film, 0 to 1. */
+  film: number;
 }
 /** What the solids need to draw where the points do. */
 export interface View {
@@ -1751,6 +1761,7 @@ export function scene(canvas: HTMLCanvasElement, total: number, loopPoints: numb
       gl.uniformMatrix3fv(finish("back"), false, picture.back);
       gl.uniform1f(finish("moved"), picture.time);
       gl.uniform1f(finish("exposure"), picture.exposure);
+      gl.uniform1f(finish("film"), picture.film);
       gl.uniform1f(finish("time"), ((performance.now() - start) / 1000) % 61);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },

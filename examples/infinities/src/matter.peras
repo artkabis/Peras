@@ -535,12 +535,42 @@ export fn egg(out: inout Array<u16>, count: i32): void {
 
 // DNA in its usual form, B: two strands 1 nm from the axis, a turn of 10.5
 // pairs every 3.4 nm, the grooves between them unequal. The box is 9 nm.
+const RUNGS = 27;
+const NM = 1.0 / 9.0;
+// The molecule at the first strand's end of rung `n`, drawn once: 0 adenine,
+// 1 guanine, and those they pair with, 2 thymine, 3 cytosine.
+fn letter(n: i32): i32 {
+  let own = Dice(n.toU32().wrappingMul(2654435).wrappingAdd(11));
+  const _mixed = own.next();
+  return (own.next() * 4.0).toI32();
+}
+fn paired(one: i32): i32 {
+  return (one + 2) % 4;
+}
+// Where the letters are: four numbers each, two to a rung, the letter then
+// the middle of its plate.
+export fn rungs(out: inout Array<f32>): void {
+  for (let n = 0; n < RUNGS; n++) {
+    const angle = TAU * n.toF64() / 10.5;
+    const other = angle + 140.0 * Math.PI / 180.0;
+    const mx = 0.40 * (angle.cos() + other.cos());
+    const mz = 0.40 * (angle.sin() + other.sin());
+    for (let strand = 0; strand < 2; strand++) {
+      const at = if_(strand == 0, angle, other);
+      const o = 8 * n + 4 * strand;
+      out[o] = letter(n).toF32();
+      if (strand == 1) out[o] = paired(letter(n)).toF32();
+      out[o + 1] = ((0.80 * at.cos() + mx) / 2.0 * NM).toF32();
+      out[o + 2] = ((n.toF64() - 13.0) * 0.34 * NM).toF32();
+      out[o + 3] = ((0.80 * at.sin() + mz) / 2.0 * NM).toF32();
+    }
+  }
+}
+
 export fn dna(out: inout Array<u16>, count: i32): void {
   let dice = Dice(1953);
-  const nm = 1.0 / 9.0;
-  const pairs = 27;
   for (let i = 0; i < count; i++) {
-    const n = (dice.next() * pairs.toF64()).floor();
+    const n = (dice.next() * RUNGS.toF64()).floor();
     const high = (n - 13.0) * 0.34;
     const angle = TAU * n / 10.5;
     const strand = (dice.next() * 2.0).floor();
@@ -573,11 +603,8 @@ export fn dna(out: inout Array<u16>, count: i32): void {
     } else {
       // The base: a plate that reaches for its pair. Four letters, drawn
       // once for each step.
-      let own = Dice(n.toI32().toU32().wrappingMul(2654435).wrappingAdd(11));
-      const _mixed = own.next();
-      const letter = (own.next() * 4.0).floor();
-      const paired = if_(letter < 2.0, letter, letter - 2.0);
-      const mine = if_(strand == 0.0, letter, if_(letter < 2.0, letter + 2.0, paired));
+      let mine = letter(n.toI32());
+      if (strand > 0.0) mine = paired(mine);
       const to = 0.70 * dice.next();
       const ax = 0.80 * at.cos();
       const az = 0.80 * at.sin();
@@ -591,9 +618,9 @@ export fn dna(out: inout Array<u16>, count: i32): void {
       x = ax + dx * to / 0.72 - dz / long * side;
       z = az + dz * to / 0.72 + dx / long * side;
       y = high + 0.035 * dice.normal();
-      value = 0.48 + 0.15 * mine;
+      value = 0.48 + 0.15 * mine.toF64();
     }
-    put(&out, i, x * nm, y * nm, z * nm, value);
+    put(&out, i, x * NM, y * NM, z * NM, value);
   }
 }
 

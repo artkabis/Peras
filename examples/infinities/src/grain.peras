@@ -1,0 +1,152 @@
+// What makes a matter: its pores, its stains, its scratches. Four squares that
+// join at their edges, concrete, a ground one walks on, metal and paint: the
+// lean of the surface, how much light it gives back, how rough it is.
+
+const TAU = 2.0 * Math.PI;
+
+fn spot(x: i32, y: i32, seed: i32): f64 {
+  let h = (x * 374761 + y * 668265 + seed * 9176).toU32();
+  h = (h ^ (h >> 13)).wrappingMul(1274126177);
+  h = h ^ (h >> 16);
+  return (h & 65535).toF64() / 65535.0;
+}
+fn turn(x: i32, n: i32): i32 {
+  const r = x % n;
+  if (r < 0) return r + n;
+  return r;
+}
+// Noise in `n` cells by `m`, from 0 to 1, the same at both edges.
+fn noise(u: f64, v: f64, n: i32, m: i32, seed: i32): f64 {
+  const x = u * n.toF64();
+  const y = v * m.toF64();
+  const i = x.floor();
+  const j = y.floor();
+  const fx = x - i;
+  const fy = y - j;
+  const sx = fx * fx * (3.0 - 2.0 * fx);
+  const sy = fy * fy * (3.0 - 2.0 * fy);
+  const a = turn(i.toI32(), n);
+  const b = turn(j.toI32(), m);
+  const c = turn(a + 1, n);
+  const d = turn(b + 1, m);
+  const low = spot(a, b, seed) * (1.0 - sx) + spot(c, b, seed) * sx;
+  const high = spot(a, d, seed) * (1.0 - sx) + spot(c, d, seed) * sx;
+  return low * (1.0 - sy) + high * sy;
+}
+fn cloud(u: f64, v: f64, n: i32, m: i32, layers: i32, seed: i32): f64 {
+  let all = 0.0;
+  let much = 0.5;
+  let p = n;
+  let q = m;
+  for (let k = 0; k < layers; k++) {
+    all += much * noise(u, v, p, q, seed + 31 * k);
+    much *= 0.5;
+    p *= 2;
+    q *= 2;
+  }
+  return all / (1.0 - 2.0 * much);
+}
+// How deep one is in the nearest of round holes, 0 to 1: `part` of the cells
+// have one.
+fn holes(u: f64, v: f64, n: i32, part: f64, seed: i32): f64 {
+  const x = u * n.toF64();
+  const y = v * n.toF64();
+  const i = x.floor().toI32();
+  const j = y.floor().toI32();
+  let deep = 0.0;
+  for (let b = -1; b <= 1; b++) {
+    for (let a = -1; a <= 1; a++) {
+      const cx = turn(i + a, n);
+      const cy = turn(j + b, n);
+      if (spot(cx, cy, seed) > part) continue;
+      const r = 0.08 + 0.26 * spot(cx, cy, seed + 1) * spot(cx, cy, seed + 2);
+      const dx = (i + a).toF64() + 0.2 + 0.6 * spot(cx, cy, seed + 3) - x;
+      const dy = (j + b).toF64() + 0.2 + 0.6 * spot(cx, cy, seed + 4) - y;
+      const d = (dx * dx + dy * dy).sqrt() / r;
+      deep = deep.max((1.0 - d * d).max(0.0));
+    }
+  }
+  return deep;
+}
+fn step(from: f64, to: f64, x: f64): f64 {
+  const t = ((x - from) / (to - from)).max(0.0).min(1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+// Scratches: lines that lean a little, thin, few.
+fn scratch(u: f64, v: f64, n: i32, seed: i32): f64 {
+  const x = u * n.toF64();
+  const lean = 0.35 * (TAU * (v + spot(1, 2, seed))).sin() + 0.6 * noise(u, v, 2, 3, seed);
+  const s = x + lean;
+  const i = s.floor();
+  const own = spot(turn(i.toI32(), n), 7, seed);
+  const along = noise(own, v, 3, 5, seed + 9);
+  const off = (s - i - 0.15 - 0.7 * own).abs();
+  return (1.0 - off / 0.02).max(0.0) * step(0.55, 0.75, along) * step(0.4, 0.9, own);
+}
+
+// `out` takes four bytes a point, `side` by `side`, four times: the lean along
+// both sides, the light given back, the roughness, each 128 for as told.
+export fn grain(out: inout Array<u8>, side: i32): void {
+  let height: Array<f64> = new Array(side * side).fill(0.0);
+  for (let kind = 0; kind < 4; kind++) {
+    const base = 4 * side * side * kind;
+    for (let j = 0; j < side; j++) {
+      const v = j.toF64() / side.toF64();
+      for (let i = 0; i < side; i++) {
+        const u = i.toF64() / side.toF64();
+        let h = 0.0;
+        let light = 1.0;
+        let rough = 1.0;
+        if (kind == 0) {
+          const stain = cloud(u, v, 3, 3, 5, 11);
+          const fine = cloud(u, v, 48, 48, 3, 23);
+          const pore = holes(u, v, 40, 0.03 + 0.22 * step(0.5, 0.75, cloud(u, v, 4, 4, 3, 47)), 41);
+          const small = holes(u, v, 90, 0.05 + 0.30 * step(0.4, 0.7, cloud(u, v, 5, 5, 3, 49)), 43);
+          h = 0.9 * fine + 1.6 * cloud(u, v, 9, 9, 3, 5) - 0.8 * pore - 0.35 * small;
+          light = (0.74 + 0.52 * stain) * (0.90 + 0.20 * fine) * (1.0 - 0.42 * pore) * (
+            1.0 - 0.18 * small
+          );
+          rough = 0.96 + 0.08 * fine;
+        } else if (kind == 1) {
+          const stain = cloud(u, v, 4, 4, 5, 71);
+          const fine = cloud(u, v, 64, 64, 3, 73);
+          const wear = cloud(u, v, 11, 2, 4, 79);
+          const spill = step(0.56, 0.74, cloud(u, v, 5, 4, 5, 83));
+          h = 0.35 * fine + 0.8 * cloud(u, v, 7, 7, 3, 85) - 0.8 * holes(u, v, 60, 0.12, 87);
+          light = (0.80 + 0.40 * stain) * (0.93 + 0.14 * fine) * (1.0 - 0.20 * spill) * (
+            0.90 + 0.2 * wear
+          );
+          rough = (0.62 + 0.76 * wear) * (1.0 - 0.32 * spill) * (0.95 + 0.1 * fine);
+        } else if (kind == 2) {
+          const brushed = noise(u, v, 256, 3, 101) * 0.6 + noise(u, v, 128, 5, 103) * 0.4;
+          const smudge = cloud(u, v, 5, 5, 4, 107);
+          const cut = scratch(u, v, 9, 109) + scratch(v, u, 7, 113);
+          h = 0.10 * brushed - 0.35 * cut + 0.5 * cloud(u, v, 5, 5, 2, 119);
+          light = 0.93 + 0.10 * brushed + 0.05 * smudge - 0.06 * cut;
+          rough = 0.80 + 0.28 * smudge + 0.12 * brushed;
+        } else {
+          const peel = cloud(u, v, 56, 56, 2, 131);
+          const smudge = cloud(u, v, 4, 4, 5, 137);
+          const speck = holes(u, v, 30, 0.10, 139);
+          const cut = scratch(u, v, 6, 149) + scratch(v, u, 5, 151);
+          h = 0.30 * peel - 0.5 * speck - 0.35 * cut + 0.7 * cloud(u, v, 4, 4, 2, 153);
+          light = (0.95 + 0.10 * smudge) * (1.0 - 0.35 * speck) + 0.16 * cut;
+          rough = 0.72 + 0.52 * smudge + 0.6 * speck + 0.4 * cut;
+        }
+        height[j * side + i] = h;
+        const at = base + 4 * (j * side + i);
+        out[at + 2] = (light * 128.0).max(0.0).min(255.0).toU8();
+        out[at + 3] = (rough * 128.0).max(0.0).min(255.0).toU8();
+      }
+    }
+    for (let j = 0; j < side; j++) {
+      for (let i = 0; i < side; i++) {
+        const a = height[j * side + turn(i + 1, side)] - height[j * side + turn(i - 1, side)];
+        const b = height[turn(j + 1, side) * side + i] - height[turn(j - 1, side) * side + i];
+        const at = base + 4 * (j * side + i);
+        out[at] = (128.0 - 150.0 * a).max(0.0).min(255.0).toU8();
+        out[at + 1] = (128.0 - 150.0 * b).max(0.0).min(255.0).toU8();
+      }
+    }
+  }
+}

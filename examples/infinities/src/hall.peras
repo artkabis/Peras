@@ -1,0 +1,1119 @@
+import { choose, cross, dice, mesh, Mesh, Paint, plus, unit, Way } from "./mesh.peras";
+import { People, visitor } from "./visitor.peras";
+
+// The detector ATLAS in its cavern, as it was one day of 2005, its eight coils
+// 25 m long in place and its heart about to go in between them. The beam is
+// the x axis, y is up, z toward the middle of the ring; lengths in metres.
+
+const TAU = 2.0 * Math.PI;
+// The cavern: its ground, where its vault begins, its top, half its sides.
+const GROUND = -14.0;
+const SPRING = 11.0;
+const TOP = 20.0;
+const HALF = 26.5;
+const SIDE = 15.0;
+
+// What a face is made of, for what the page draws on it.
+const WALL = 9.0;
+const FLOOR = 10.0;
+const PAINT = 2.0;
+const METAL = 3.0;
+const CABLE = 4.0;
+const LAMP = 5.0;
+const SMALL = 6.0;
+const GRATE = 8.0;
+const COIL = 11.0;
+const TUBES = 12.0;
+const TILES = 13.0;
+
+fn paint(kind: f64, rough: f64, r: f64, g: f64, b: f64): Paint {
+  return Paint(kind, rough, r, g, b, 0.0);
+}
+fn metal(rough: f64, r: f64, g: f64, b: f64): Paint {
+  return Paint(METAL, rough, r, g, b, 1.0);
+}
+fn steel(): Paint {
+  return metal(0.32, 0.60, 0.59, 0.57);
+}
+fn zinc(): Paint {
+  return metal(0.48, 0.55, 0.56, 0.57);
+}
+fn alloy(): Paint {
+  return metal(0.60, 0.66, 0.66, 0.67);
+}
+fn frame(): Paint {
+  return paint(PAINT, 0.44, 0.115, 0.165, 0.20);
+}
+fn yellow(): Paint {
+  return paint(PAINT, 0.38, 0.70, 0.41, 0.025);
+}
+fn white(): Paint {
+  return paint(PAINT, 0.40, 0.68, 0.68, 0.66);
+}
+fn dark(): Paint {
+  return paint(PAINT, 0.45, 0.022, 0.023, 0.026);
+}
+// A place by its distance from the beam and its angle about it: 0 is z, a
+// quarter turn is up.
+fn round(x: f64, r: f64, a: f64): Way {
+  return Way(x, r * a.sin(), r * a.cos());
+}
+
+export fn hall(people: People): Mesh {
+  let m = mesh(6.6);
+  // What is near first, the walls last: what is hidden is then not drawn.
+  bridge(&m);
+  // The reader, at the end of the bridge; others, for the size of it all.
+  visitor(&m, people, 0, -13.135, -4.65, 0.12, 0.0);
+  for (let k = 0; k < 8; k++) coil(&m, TAU * (k.toF64() + 0.5) / 8.0, k);
+  struts(&m);
+  heart(&m);
+  feet(&m);
+  chambers(&m);
+  visitor(&m, people, 0, -8.0, -9.5, 12.715, -TAU / 4.0);
+  visitor(&m, people, 1, -6.9, -9.5, 12.95, -TAU / 4.0 - 0.7);
+  visitor(&m, people, 0, -3.5, 0.9, -12.715, TAU / 4.0);
+  visitor(&m, people, 1, -16.4, GROUND, -7.4, 0.5);
+  for (let side = 0; side < 2; side++) galleries(&m, choose(side == 0, -1.0, 1.0));
+  things(&m);
+  crane(&m);
+  cavern(&m);
+  return m;
+}
+
+// The walls, the vault, the ground; what light the whole.
+fn cavern(m: inout Mesh): void {
+  const dense = m.dense;
+  m.dense = 5.0;
+  const high = (SPRING - GROUND) / 2.0;
+  const mid = (SPRING + GROUND) / 2.0;
+  for (let e = 0; e < 2; e++) {
+    const s = choose(e == 0, -1.0, 1.0);
+    m.paint = paint(WALL, 0.88, 0.40, 0.39, 0.37);
+    m.mark(1 + e);
+    m.plate(Way(0.0, mid, SIDE * s), Way(-HALF * s, 0.0, 0.0), Way(0.0, high, 0.0), 6, 3);
+    // The ends, a round hole in each for the beam.
+    ending(&m, HALF * s, s);
+    // Pillars, and the ledge the crane rolls on.
+    m.paint = paint(WALL, 0.88, 0.37, 0.362, 0.345);
+    for (let k = 0; k < 6; k++) m.box(
+      -22.0 + 8.8 * k.toF64(),
+      mid,
+      (SIDE - 0.30) * s,
+      0.55,
+      high,
+      0.30,
+      0.02,
+      1 + 2 + choose(s > 0.0, 32.0, 16.0).toI32(),
+    );
+    m.box(
+      0.0,
+      SPRING + 0.2,
+      (SIDE - 0.55) * s,
+      HALF,
+      0.45,
+      0.55,
+      0.03,
+      4 + 8 + choose(s > 0.0, 32.0, 16.0).toI32(),
+    );
+    m.paint = steel();
+    m.box(0.0, SPRING + 0.73, (SIDE - 0.60) * s, HALF, 0.08, 0.05, 0.0, 4 + 16 + 32);
+  }
+  // The vault, an arch low over its width.
+  m.paint = paint(WALL, 0.90, 0.42, 0.41, 0.39);
+  const steps = 24;
+  m.mark(3);
+  m.sheet(steps, 6, 36.0, 2.0 * HALF, 2);
+  for (let j = 0; j <= 6; j++) {
+    const x = -HALF + 2.0 * HALF * j.toF64() / 6.0;
+    for (let i = 0; i <= steps; i++) {
+      const a = TAU / 2.0 * i.toF64() / steps.toF64();
+      const y = SPRING + (TOP - SPRING) * a.sin();
+      m.corner(x, y, SIDE * a.cos(), unit(0.0, -a.sin() / (TOP - SPRING), -a.cos() / SIDE));
+    }
+  }
+  m.dense = 6.0;
+  m.paint = paint(FLOOR, 0.34, 0.215, 0.225, 0.225);
+  m.mark(0);
+  m.plate(Way(0.0, GROUND, 0.0), Way(0.0, 0.0, SIDE), Way(HALF, 0.0, 0.0), 6, 10);
+  m.dense = dense;
+  // Lamps under the vault, six rows of three.
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 3; j++) {
+      const x = -22.0 + 8.8 * i.toF64();
+      const z = 8.6 * (j - 1).toF64();
+      const y = 16.2 - 1.5 * (j - 1).abs().toF64();
+      m.paint = white();
+      m.pipe(Way(x, y, z), Way(x, y + 0.42, z), 0.42, 0.16, 20, 1);
+      m.paint = dark();
+      m.rod(Way(x, y + 0.42, z), Way(x, y + 0.70, z), 0.15, 12);
+      m.paint = zinc();
+      m.pipe(Way(x, y + 0.70, z), Way(x, 19.6, z), 0.012, 0.012, 6, 1);
+      m.paint = Paint(LAMP, 1.0, 0.94, 0.97, 1.0, 0.0);
+      m.disc(Way(x, y + 0.02, z), Way(0.0, -1.0, 0.0), 0.0, 0.38, 20);
+      m.lamp(Way(x, y - 0.02, z), Way(0.34, 0.0, 0.0), Way(0.0, 0.0, 0.34), 104.0, 107.0, 110.0);
+    }
+  }
+  // Strong ones on what is being built: a warm one, high behind the reader; a
+  // cold one across; two from beyond, which draw its edges.
+  spotlight(&m, Way(-25.4, 9.6, 11.6), Way(-7.0, 0.0, 0.0), 640.0, 560.0, 455.0);
+  spotlight(&m, Way(-25.4, 3.0, -11.6), Way(-9.0, -1.0, 0.0), 128.0, 146.0, 176.0);
+  spotlight(&m, Way(9.0, 9.9, -12.6), Way(-9.0, 2.0, 0.0), 330.0, 350.0, 380.0);
+  spotlight(&m, Way(9.0, 9.9, 12.6), Way(-9.0, 2.0, 0.0), 300.0, 262.0, 215.0);
+}
+fn spotlight(m: inout Mesh, c: Way, at: Way, r: f64, g: f64, b: f64): void {
+  const to = unit(at.x - c.x, at.y - c.y, at.z - c.z);
+  const u = unit(-to.z, 0.0, to.x);
+  const v = cross(to, u);
+  m.paint = dark();
+  m.brick(plus(c, to, -0.16), scaled(u, 0.40), scaled(v, 0.30), scaled(to, 0.14), 0.02, 63);
+  const most = r.max(b);
+  m.paint = Paint(LAMP, 1.0, r / most, g / most, b / most, 0.0);
+  m.plate(plus(c, to, 0.004), scaled(u, 0.36), scaled(v, 0.26), 1, 1);
+  m.lamp(plus(c, to, 0.02), scaled(u, 0.36), scaled(v, 0.26), r, g, b);
+}
+fn scaled(a: Way, s: f64): Way {
+  return Way(a.x * s, a.y * s, a.z * s);
+}
+
+// The wall at an end of the cavern, seen from inside, about its round hole.
+fn ending(m: inout Mesh, x: f64, s: f64): void {
+  m.paint = paint(WALL, 0.88, 0.40, 0.39, 0.37);
+  const hole = 1.95;
+  const steps = 48;
+  const rings = 5;
+  m.sheet(steps, rings, 2.0 * (SIDE + SPRING - GROUND), 14.0, 5);
+  for (let j = 0; j <= rings; j++) {
+    const t = j.toF64() / rings.toF64();
+    for (let i = 0; i <= steps; i++) {
+      const a = TAU * i.toF64() / steps.toF64();
+      // From the hole to the edge of the wall, along each way.
+      const c = a.cos();
+      const n = a.sin();
+      let far = SIDE / c.abs().max(1e-6);
+      if (n < 0.0) far = far.min(GROUND / n.min(-1e-6));
+      if (n > 0.0) {
+        // Up to the vault, which turns as an arch.
+        const p = SPRING * n / ((TOP - SPRING) * (TOP - SPRING));
+        const q = c * c / (SIDE * SIDE) + n * n / ((TOP - SPRING) * (TOP - SPRING));
+        const w = SPRING * SPRING / ((TOP - SPRING) * (TOP - SPRING)) - 1.0;
+        const arch = (p + (p * p - q * w).max(0.0).sqrt()) / q;
+        if (far * n > SPRING) far = arch;
+      }
+      const r = hole + (far - hole) * t;
+      m.corner(x, r * n, r * c, Way(-s, 0.0, 0.0));
+    }
+  }
+  // The ring that keeps the far hole; the reader comes by the other.
+  if (s < 0.0) return;
+  m.paint = frame();
+  m.turned(x - 0.25 * s, 2.25, x, 2.25, 0.0, TAU, 48, 1, choose(s > 0.0, 1.0, -1.0) * s, 0.0, 0.0);
+  m.disc(Way(x - 0.25 * s, 0.0, 0.0), Way(-s, 0.0, 0.0), 1.95, 2.25, 48);
+}
+
+// One coil of the great magnet: a loop 25.3 m by 5.4, its tube a metre wide,
+// at angle `a` about the beam, with the ribs that keep it open.
+fn coil(m: inout Mesh, a: f64, which: i32): void {
+  const up = Way(0.0, a.sin(), a.cos());
+  const across = Way(0.0, a.cos(), -a.sin());
+  const low = 5.25;
+  const high = 9.45;
+  const end = 12.1;
+  const bend = 1.45;
+  let xs: Array<f64> = [];
+  let rs: Array<f64> = [];
+  let nx: Array<f64> = [];
+  let nr: Array<f64> = [];
+  for (let c = 0; c < 4; c++) {
+    const cx = choose(c == 0 || c == 3, end - bend, bend - end);
+    const cr = choose(c < 2, high - bend, low + bend);
+    for (let k = 0; k <= 10; k++) {
+      const t = TAU / 4.0 * (c.toF64() + k.toF64() / 10.0);
+      xs.push(cx + bend * t.cos());
+      rs.push(cr + bend * t.sin());
+      nx.push(t.cos());
+      nr.push(t.sin());
+    }
+    // The straight parts, in pieces.
+    if (c == 0 || c == 2) {
+      for (let k = 1; k < 8; k++) {
+        const t = k.toF64() / 8.0;
+        xs.push((end - bend) * (1.0 - 2.0 * t) * choose(c == 0, 1.0, -1.0));
+        rs.push(choose(c == 0, high, low));
+        nx.push(0.0);
+        nr.push(choose(c == 0, 1.0, -1.0));
+      }
+    }
+  }
+  xs.push(xs[0]);
+  rs.push(rs[0]);
+  nx.push(nx[0]);
+  nr.push(nr[0]);
+  let long = 0.0;
+  for (let i = 0; i + 1 < xs.length; i++) {
+    long += (
+      (xs[i + 1] - xs[i]) * (xs[i + 1] - xs[i]) + (rs[i + 1] - rs[i]) * (rs[i + 1] - rs[i])
+    ).sqrt();
+  }
+  const steps = 28;
+  const dense = m.dense;
+  m.dense = 8.0;
+  m.paint = Paint(COIL, 0.62, 0.66, 0.66, 0.67, 1.0);
+  m.sheet(steps, xs.length - 1, TAU * 0.53, long, 9);
+  let far = 0.0;
+  for (let i = 0; i < xs.length; i++) {
+    if (i > 0) far += (
+      (xs[i] - xs[i - 1]) * (xs[i] - xs[i - 1]) + (rs[i] - rs[i - 1]) * (rs[i] - rs[i - 1])
+    ).sqrt();
+    for (let j = 0; j <= steps; j++) {
+      const t = TAU * j.toF64() / steps.toF64();
+      // Wider across than along its plane, as the vessels are.
+      const c = t.cos() * 0.50;
+      const s = t.sin() * 0.56;
+      const to = unit(
+        nx[i] * t.cos(),
+        up.y * nr[i] * t.cos() + across.y * t.sin(),
+        up.z * nr[i] * t.cos() + across.z * t.sin(),
+      );
+      m.corner(
+        xs[i] + nx[i] * c,
+        up.y * (rs[i] + nr[i] * c) + across.y * s,
+        up.z * (rs[i] + nr[i] * c) + across.z * s,
+        to,
+      );
+      // How far along the loop, for its bands: not in steps, as its rows.
+      m.corners[m.corners.length - 5] = far.toF32();
+    }
+  }
+  m.dense = dense;
+  // The ribs across, and the collars where the tubes are joined.
+  for (let k = 0; k < 7; k++) {
+    const x = -9.3 + 3.1 * k.toF64();
+    m.paint = alloy();
+    m.pipe(round(x, low + 0.35, a), round(x, high - 0.35, a), 0.30, 0.30, 20, 2);
+    for (let e = 0; e < 2; e++) {
+      const r = choose(e == 0, low + 0.62, high - 0.62);
+      collar(&m, round(x, r - 0.05, a), round(x, r + 0.05, a), 0.36, 20);
+    }
+  }
+  m.paint = steel();
+  for (let k = 0; k < 6; k++) {
+    for (let e = 0; e < 2; e++) {
+      const x = -7.75 + 3.1 * k.toF64();
+      hoop(&m, x, choose(e == 0, low, high), a, 0.535, 0.595);
+    }
+  }
+  // A turret at one end, where the current and the cold come in.
+  if (which % 2 == 0) {
+    m.paint = steel();
+    m.pipe(round(10.4, high + 0.2, a), round(10.4, high + 1.15, a), 0.24, 0.24, 20, 1);
+    collar(&m, round(10.4, high + 1.05, a), round(10.4, high + 1.15, a), 0.31, 20);
+  }
+}
+// A band about a bar, closed at both its ends.
+fn collar(m: inout Mesh, a: Way, b: Way, r: f64, across: i32): void {
+  const d = unit(b.x - a.x, b.y - a.y, b.z - a.z);
+  m.pipe(a, b, r, r, across, 1);
+  m.disc(a, Way(-d.x, -d.y, -d.z), 0.0, r, across);
+  m.disc(b, d, 0.0, r, across);
+}
+// A band about the tube of a coil, whose sides are not alike.
+fn hoop(m: inout Mesh, x: f64, r: f64, a: f64, wide: f64, tall: f64): void {
+  const up = Way(0.0, a.sin(), a.cos());
+  const across = Way(0.0, a.cos(), -a.sin());
+  for (let part = 0; part < 3; part++) {
+    const steps = 24;
+    m.sheet(steps, 1, TAU * tall, 0.09, 5);
+    for (let j = 0; j < 2; j++) {
+      for (let i = 0; i <= steps; i++) {
+        const t = TAU * i.toF64() / steps.toF64();
+        const inner = part > 0 && j == 0;
+        const c = t.cos() * choose(inner, 0.49, wide);
+        const s = t.sin() * choose(inner, 0.55, tall);
+        let to = Way(0.0, up.y * t.cos() + across.y * t.sin(), up.z * t.cos() + across.z * t.sin());
+        let at = x + 0.045 * (2 * j - 1).toF64();
+        if (part > 0) {
+          at = x + choose(part == 1, -0.045, 0.045);
+          to = Way(choose(part == 1, -1.0, 1.0), 0.0, 0.0);
+        }
+        m.corner(at, up.y * (r + c) + across.y * s, up.z * (r + c) + across.z * s, to);
+      }
+    }
+  }
+}
+
+// What holds the coils apart, eight rings of beams, inner and outer.
+fn struts(m: inout Mesh): void {
+  for (let k = 0; k < 8; k++) {
+    const a = TAU * (k.toF64() + 0.5) / 8.0;
+    const b = a + TAU / 8.0;
+    for (let n = 0; n < 8; n++) {
+      const x = -10.85 + 3.1 * n.toF64();
+      for (let layer = 0; layer < 2; layer++) {
+        const r = choose(layer == 0, 9.45, 5.35);
+        const from = round(x, r, a);
+        const to = round(x, r, b);
+        const c = Way(x, (from.y + to.y) / 2.0, (from.z + to.z) / 2.0);
+        const d = unit(0.0, to.y - from.y, to.z - from.z);
+        const half = r * (TAU / 16.0).sin() - 0.52;
+        const out = unit(0.0, c.y, c.z);
+        const thick = choose(layer == 0, 0.20, 0.27);
+        m.paint = choose_paint(layer == 0, alloy(), zinc());
+        m.brick(
+          c,
+          scaled(d, half),
+          Way(thick, 0.0, 0.0),
+          scaled(out, thick * 0.8),
+          0.025,
+          4 + 8 + 16 + 32,
+        );
+        // Its ends, plates that bolts hold on the coils.
+        m.paint = steel();
+        for (let e = 0; e < 2; e++) {
+          const s = choose(e == 0, -1.0, 1.0);
+          m.brick(
+            plus(c, d, (half - 0.04) * s),
+            scaled(d, 0.04),
+            Way(thick + 0.13, 0.0, 0.0),
+            scaled(out, thick * 0.8 + 0.13),
+            0.01,
+            63,
+          );
+        }
+      }
+    }
+  }
+}
+fn choose_paint(test: bool, yes: Paint, no: Paint): Paint {
+  if (test) return yes;
+  return no;
+}
+
+// Its feet: nine pairs of legs from the low coils to the ground, on two rails.
+fn feet(m: inout Mesh): void {
+  for (let e = 0; e < 2; e++) {
+    const s = choose(e == 0, -1.0, 1.0);
+    for (let n = 0; n < 8; n++) {
+      const x = -10.85 + 3.1 * n.toF64();
+      const a = Way(x, -8.9, 4.0 * s);
+      const b = Way(x, GROUND + 0.75, 6.3 * s);
+      const d = unit(0.0, b.y - a.y, b.z - a.z);
+      const w = Way(0.0, -d.z, d.y);
+      const c = Way(x, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0);
+      const half = ((b.y - a.y) * (b.y - a.y) + (b.z - a.z) * (b.z - a.z)).sqrt() / 2.0;
+      m.paint = frame();
+      m.brick(c, scaled(d, half), Way(0.36, 0.0, 0.0), scaled(w, 0.10), 0.012, 63);
+      for (let f = 0; f < 2; f++) {
+        const t = choose(f == 0, -1.0, 1.0);
+        m.brick(
+          plus(c, w, 0.30 * t),
+          scaled(d, half),
+          Way(0.42, 0.0, 0.0),
+          scaled(w, 0.035),
+          0.008,
+          63,
+        );
+      }
+      m.box(x, GROUND + 0.62, 6.3 * s, 0.62, 0.10, 0.62, 0.012, 63);
+    }
+    m.paint = frame();
+    m.box(0.0, GROUND + 0.27, 6.3 * s, 14.5, 0.25, 0.45, 0.02, 63);
+    m.paint = steel();
+    m.box(0.0, GROUND + 0.55, 6.3 * s, 15.5, 0.035, 0.12, 0.006, 63);
+  }
+}
+
+// The heart: the iron and plastic that stop what flies out, sixty-four wedges
+// about the vessel of cold argon, and in its bore what follows each track.
+fn heart(m: inout Mesh): void {
+  const x0 = -5.9;
+  const x1 = 5.9;
+  // The far side of the drum, plain; the near one, wedge by wedge.
+  m.paint = paint(PAINT, 0.42, 0.22, 0.23, 0.24);
+  for (let k = 0; k < 64; k++) {
+    const a = TAU * (k.toF64() + 0.5) / 64.0;
+    const out = Way(0.0, a.sin(), a.cos());
+    const side = Way(0.0, a.cos(), -a.sin());
+    const wide = 3.95 * (TAU / 128.0).tan() - 0.006;
+    // Its back, a girder: what one sees from beside.
+    m.paint = paint(PAINT, 0.42, 0.20, 0.22, 0.24);
+    m.brick(
+      scaled_at(out, 4.05, 0.0),
+      Way(x1, 0.0, 0.0),
+      scaled(side, wide),
+      scaled(out, 0.14),
+      0.012,
+      4 + 8 + 16,
+    );
+    m.brick(
+      scaled_at(out, 4.215, 0.0),
+      Way(x1 - 0.4, 0.0, 0.0),
+      scaled(side, wide * 0.55),
+      scaled(out, 0.03),
+      0.004,
+      63 - 32,
+    );
+    wedge(&m, x0, a, k);
+  }
+  // The vessel of the cold argon: its flange, its face, its bulge.
+  m.paint = alloy();
+  m.lathe(
+    [x0 - 0.02, x0 - 0.16, x0 - 0.22, x0 - 0.24, x0 - 0.24, x0 - 0.23, x0 - 0.15, x0 - 0.15],
+    [2.34, 2.34, 2.32, 2.27, 1.98, 1.93, 1.92, 1.80],
+    72,
+    0.0,
+    0.0,
+  );
+  for (let i = 0; i < 72; i++) {
+    const a = TAU * (i.toF64() + 0.5) / 72.0;
+    m.paint = steel();
+    const c = round(x0 - 0.24, 2.20, a);
+    m.rod(c, Way(c.x - 0.035, c.y, c.z), 0.028, 6);
+  }
+  // Where its cables come out: twenty-eight necks, a crown.
+  for (let i = 0; i < 28; i++) {
+    const a = TAU * (i.toF64() + 0.5) / 28.0;
+    m.paint = steel();
+    const c = round(x0 - 0.15, 2.05, a);
+    m.pipe(c, Way(x0 - 0.62, c.y, c.z), 0.115, 0.115, 16, 1);
+    collar(&m, Way(x0 - 0.54, c.y, c.z), Way(x0 - 0.62, c.y, c.z), 0.15, 16);
+    m.paint = paint(PAINT, 0.4, 0.48, 0.30, 0.03);
+    m.rod(Way(x0 - 0.62, c.y, c.z), Way(x0 - 0.74, c.y, c.z), 0.10, 14);
+    for (let w = 0; w < 5; w++) {
+      const n = dice(61 * i + w);
+      const b = a + 0.05 * (w - 2).toF64();
+      const q = a + 0.075 * (w - 2).toF64() + 0.05 * (n - 0.5);
+      const p0 = round(x0 - 0.73, 2.05 + 0.03 * (w - 2).toF64(), a + 0.012 * (w - 2).toF64());
+      const p1 = round(x0 - 0.90 - 0.10 * n, 2.20, b);
+      const p2 = round(x0 - 0.72 - 0.14 * n, 2.62, b);
+      const p3 = round(x0 - 0.40 - 0.05 * n, 3.10, q);
+      const p4 = round(x0 - 0.30, 3.80, q);
+      const p5 = round(x0 - 0.26, 4.32, q);
+      cable(&m, 5 * i + w);
+      m.hose(
+        [
+          p0.x,
+          p0.y,
+          p0.z,
+          p1.x,
+          p1.y,
+          p1.z,
+          p2.x,
+          p2.y,
+          p2.z,
+          p3.x,
+          p3.y,
+          p3.z,
+          p4.x,
+          p4.y,
+          p4.z,
+          p5.x,
+          p5.y,
+          p5.z,
+        ],
+        0.020 + 0.012 * n,
+        6,
+      );
+    }
+  }
+  // The bore: steps that go in, ring after ring, to the pipe of the beam.
+  const steps = [1.80, 1.62, 1.44, 1.22, 1.08, 0.62, 0.34];
+  const deeps = [0.15, 0.10, 0.22, 0.16, 0.34, 0.26, 0.42];
+  for (let i = 0; i < 6; i++) {
+    const x = x0 - deeps[i + 1];
+    const wall = x0 - deeps[i];
+    m.paint = metal(0.36, 0.80, 0.52, 0.34);
+    if (i % 3 == 0) m.paint = alloy();
+    if (i % 3 == 2) m.paint = paint(PAINT, 0.5, 0.30, 0.17, 0.035);
+    m.disc(Way(x, 0.0, 0.0), Way(-1.0, 0.0, 0.0), steps[i + 1], steps[i], 60);
+    m.turned(
+      wall.min(x),
+      steps[i],
+      wall.max(x),
+      steps[i],
+      0.0,
+      TAU,
+      60,
+      1,
+      choose(x < wall, 1.0, -1.0),
+      0.0,
+      0.0,
+    );
+  }
+  // Boards about it, each with its ribbons.
+  for (let ring = 0; ring < 3; ring++) {
+    const many = [48, 40, 24][ring];
+    const r = [1.53, 1.33, 0.85][ring];
+    const wide = [0.055, 0.050, 0.060][ring];
+    for (let i = 0; i < many; i++) {
+      const a = TAU * i.toF64() / many.toF64();
+      const c = round(x0 - [0.24, 0.27, 0.40][ring], r, a);
+      const out = Way(0.0, a.sin(), a.cos());
+      const side = Way(0.0, a.cos(), -a.sin());
+      const n = dice(ring * 97 + i);
+      m.paint = choose_paint(
+        n > 0.3,
+        paint(PAINT, 0.46, 0.015, 0.10, 0.035),
+        paint(PAINT, 0.5, 0.30, 0.20, 0.05),
+      );
+      m.brick(c, scaled(side, wide), Way(0.018, 0.0, 0.0), scaled(out, 0.075), 0.003, 63);
+      cable(&m, 7 * i + ring + 3);
+      const p = round(c.x - 0.02, r + 0.06, a);
+      const q = round(c.x - 0.10, r + 0.16, a + 0.02);
+      const s = round(c.x - 0.03, r + 0.30, a + 0.03 * n);
+      m.hose([p.x, p.y, p.z, q.x, q.y, q.z, s.x, s.y, s.z], 0.011, 5);
+    }
+  }
+  m.paint = steel();
+  m.turned(-HALF, 0.032, x0 - 0.3, 0.032, 0.0, TAU, 18, 12, 1.0, 0.0, 0.0);
+  m.turned(6.0, 0.032, HALF, 0.032, 0.0, TAU, 18, 10, 1.0, 0.0, 0.0);
+  for (let i = 0; i < 5; i++) {
+    const x = -24.0 + 4.0 * i.toF64();
+    m.turned(x - 0.02, 0.075, x + 0.02, 0.075, 0.0, TAU, 20, 1, 1.0, 0.0, 0.0);
+    m.disc(Way(x - 0.02, 0.0, 0.0), Way(-1.0, 0.0, 0.0), 0.03, 0.075, 20);
+    m.disc(Way(x + 0.02, 0.0, 0.0), Way(1.0, 0.0, 0.0), 0.03, 0.075, 20);
+  }
+  // What carries it all: two saddles and two beams between the coils.
+  m.paint = frame();
+  for (let e = 0; e < 2; e++) {
+    const s = choose(e == 0, -1.0, 1.0);
+    m.box(0.0, -4.55, 1.72 * s, 12.6, 0.22, 0.14, 0.012, 63);
+    m.box(0.0, -4.31, 1.72 * s, 12.6, 0.03, 0.26, 0.006, 63);
+    m.box(0.0, -4.79, 1.72 * s, 12.6, 0.03, 0.26, 0.006, 63);
+    for (let k = 0; k < 4; k++) {
+      const x = -5.1 + 3.4 * k.toF64();
+      m.box(x, -4.05, 1.85 * s, 0.30, 0.24, 0.36, 0.015, 63);
+    }
+  }
+}
+fn scaled_at(a: Way, r: f64, x: f64): Way {
+  return Way(x, a.y * r, a.z * r);
+}
+// The near end of one wedge: its two cheeks, the leaves of iron and plastic
+// between, the drawer where the light is read.
+fn wedge(m: inout Mesh, x0: f64, a: f64, which: i32): void {
+  const out = Way(0.0, a.sin(), a.cos());
+  const side = Way(0.0, a.cos(), -a.sin());
+  const steps = [2.36, 2.72, 3.12, 3.55, 3.90];
+  for (let i = 0; i < 4; i++) {
+    const r0 = steps[i];
+    const r1 = steps[i + 1];
+    const w0 = r0 * (TAU / 128.0).tan() - 0.007;
+    const w1 = r1 * (TAU / 128.0).tan() - 0.007;
+    const x = x0 - 0.02 - 0.02 * (i % 2).toF64();
+    m.paint = choose_paint(
+      i == 3,
+      paint(PAINT, 0.4, 0.24, 0.25, 0.26),
+      Paint(TILES, 0.45, 0.30, 0.30, 0.31, 0.0),
+    );
+    m.sheet(1, 1, 2.0 * w1, r1 - r0, 3);
+    for (let k = 0; k < 4; k++) {
+      const s = choose(k % 2 == 0, -1.0, 1.0);
+      const r = choose(k < 2, r0, r1);
+      const w = choose(k < 2, w0, w1) * s;
+      m.corner(x, out.y * r + side.y * w, out.z * r + side.z * w, Way(-1.0, 0.0, 0.0));
+    }
+  }
+  const n = dice(which + 400);
+  m.paint = alloy();
+  m.brick(
+    scaled_at(out, 3.72, x0 - 0.06),
+    Way(0.04, 0.0, 0.0),
+    scaled(side, 0.115),
+    scaled(out, 0.12),
+    0.01,
+    63 - 1,
+  );
+  m.paint = Paint(SMALL, 0.5, choose(n > 0.9, 1.0, 0.1), choose(n > 0.9, 0.3, 1.0), 0.15, 0.0);
+  m.box(x0 - 0.102, out.y * 3.80, out.z * 3.80, 0.002, 0.012, 0.012, 0.0, 2);
+}
+// The colour of a cable, by a number.
+fn cable(m: inout Mesh, n: i32): void {
+  const k = dice(3 * n + 1);
+  m.paint = paint(CABLE, 0.5, 0.020, 0.020, 0.022);
+  if (k > 0.40) m.paint = paint(CABLE, 0.5, 0.20, 0.20, 0.205);
+  if (k > 0.58) m.paint = paint(CABLE, 0.48, 0.55, 0.15, 0.015);
+  if (k > 0.74) m.paint = paint(CABLE, 0.5, 0.015, 0.06, 0.24);
+  if (k > 0.88) m.paint = paint(CABLE, 0.5, 0.36, 0.020, 0.018);
+  if (k > 0.94) m.paint = paint(CABLE, 0.5, 0.05, 0.24, 0.06);
+}
+
+// The chambers that see muons go, outside and between the coils: each a sheet
+// of tubes on both sides of a frame. Those of the top are still to come.
+fn chambers(m: inout Mesh): void {
+  for (let k = 0; k < 8; k++) {
+    const a = TAU * k.toF64() / 8.0;
+    // 0 is toward z: the sides and what is under them.
+    const up = a.sin();
+    if (up > 0.5) continue;
+    const out = Way(0.0, a.sin(), a.cos());
+    const side = Way(0.0, a.cos(), -a.sin());
+    for (let layer = 0; layer < 2; layer++) {
+      if (layer == 0 && up < -0.9) continue;
+      const r = choose(layer == 0, 7.45, 11.05);
+      const wide = choose(layer == 0, 1.75, 2.85);
+      for (let n = 0; n < 6; n++) {
+        // One or two are still away: one sees through.
+        if (layer == 1 && dice(13 * k + n) < 0.12) continue;
+        const x = -10.4 + 4.16 * n.toF64();
+        for (let e = 0; e < 2; e++) {
+          const t = choose(e == 0, -1.0, 1.0);
+          const c = scaled_at(out, r + 0.17 * t, x);
+          m.paint = Paint(TUBES, 0.34, 0.78, 0.78, 0.79, 1.0);
+          m.brick(c, Way(1.98, 0.0, 0.0), scaled(side, wide), scaled(out, 0.065), 0.0, 16 + 32);
+          m.paint = zinc();
+          m.brick(
+            c,
+            Way(1.99, 0.0, 0.0),
+            scaled(side, wide + 0.01),
+            scaled(out, 0.06),
+            0.0,
+            1 + 2 + 4 + 8,
+          );
+        }
+        m.paint = zinc();
+        for (let b = 0; b < 3; b++) m.brick(
+          scaled_at(out, r, x + 1.8 * (b - 1).toF64()),
+          Way(0.05, 0.0, 0.0),
+          scaled(side, wide),
+          scaled(out, 0.11),
+          0.0,
+          1 + 2 + 4 + 8,
+        );
+        // Its boxes and cables, at one end.
+        m.paint = dark();
+        for (let b = 0; b < 4; b++) m.brick(
+          plus(scaled_at(out, r + 0.02, x + 0.9 * (b.toF64() - 1.5)), side, wide + 0.10),
+          Way(0.16, 0.0, 0.0),
+          scaled(side, 0.08),
+          scaled(out, 0.16),
+          0.008,
+          63,
+        );
+      }
+    }
+  }
+}
+
+// The platforms along a wall: four floors of steel, their rails, stairs,
+// lamps, cupboards of electronics, pipes and cables.
+fn galleries(m: inout Mesh, s: f64): void {
+  const inner = 12.25;
+  const outer = 14.62;
+  const mid = (inner + outer) / 2.0;
+  const half = (outer - inner) / 2.0;
+  for (let k = 0; k < 11; k++) {
+    // Uprights, in H.
+    const x = -25.2 + 5.04 * k.toF64();
+    m.paint = frame();
+    upright(&m, x, GROUND, 9.4, (inner + 0.16) * s);
+    if (k % 2 == 0) upright(&m, x, GROUND, 9.4, (outer - 0.10) * s);
+  }
+  for (let j = 0; j < 4; j++) {
+    const y = -9.5 + 5.2 * j.toF64();
+    m.paint = Paint(GRATE, 0.5, 0.40, 0.40, 0.39, 1.0);
+    m.plate(Way(0.0, y, mid * s), Way(0.0, 0.0, half), Way(HALF - 0.3, 0.0, 0.0), 1, 10);
+    m.plate(Way(0.0, y - 0.03, mid * s), Way(0.0, 0.0, half), Way(0.3 - HALF, 0.0, 0.0), 1, 10);
+    m.paint = frame();
+    // The beam at its edge, those under it.
+    girder(&m, y - 0.16, (inner + 0.02) * s, s);
+    for (let k = 0; k < 21; k++) m.box(
+      -25.2 + 2.52 * k.toF64(),
+      y - 0.13,
+      mid * s,
+      0.045,
+      0.09,
+      half - 0.06,
+      0.0,
+      1 + 2 + 8,
+    );
+    // Its rail: two bars, a board at the foot, posts.
+    m.paint = yellow();
+    const z = (inner + 0.03) * s;
+    m.turned(0.3 - HALF, 0.021, HALF - 0.3, 0.021, 0.0, TAU, 10, 10, 1.0, y + 1.10, z);
+    m.turned(0.3 - HALF, 0.016, HALF - 0.3, 0.016, 0.0, TAU, 8, 10, 1.0, y + 0.60, z);
+    m.box(0.0, y + 0.075, z, HALF - 0.3, 0.075, 0.003, 0.0, 16 + 32 + 4);
+    for (let p = 0; p < 42; p++) {
+      const x = -26.1 + 1.273 * p.toF64();
+      m.pipe(Way(x, y, z), Way(x, y + 1.10, z), 0.019, 0.019, 8, 1);
+    }
+    // Lamps under it, long and thin.
+    for (let p = 0; p < 10; p++) {
+      const x = -22.7 + 5.04 * p.toF64();
+      const h = y + 4.62;
+      const lz = (mid - 0.35) * s;
+      m.paint = white();
+      m.box(x, h + 0.045, lz, 0.72, 0.03, 0.07, 0.006, 63);
+      m.paint = Paint(LAMP, 1.0, 1.0, 0.94, 0.84, 0.0);
+      m.box(x, h, lz, 0.68, 0.018, 0.045, 0.0, 8 + 16 + 32);
+      m.lamp(Way(x, h - 0.03, lz), Way(0.68, 0.0, 0.0), Way(0.0, 0.0, 0.05), 46.0, 42.5, 37.0);
+    }
+    // Cupboards against the wall, some of their lights lit.
+    for (let c = 0; c < 26; c++) {
+      const n = dice(131 * j + c + choose(s > 0.0, 50.0, 0.0).toI32());
+      if (n < 0.45) continue;
+      const x = -24.6 + 1.92 * c.toF64();
+      const tall = 0.75 + 0.35 * dice(c + 17 * j);
+      m.paint = choose_paint(
+        n > 0.8,
+        paint(PAINT, 0.4, 0.035, 0.038, 0.045),
+        paint(PAINT, 0.42, 0.42, 0.43, 0.42),
+      );
+      m.box(
+        x,
+        y + tall + 0.05,
+        (outer - 0.36) * s,
+        0.40,
+        tall,
+        0.34,
+        0.012,
+        63 - 8 - choose(s > 0.0, 16.0, 32.0).toI32(),
+      );
+      const front = (outer - 0.705) * s;
+      m.paint = paint(PAINT, 0.35, 0.10, 0.105, 0.115);
+      m.box(x, y + tall + 0.05, front, 0.34, tall - 0.07, 0.006, 0.003, 63);
+      for (let l = 0; l < 9; l++) {
+        const q = dice(977 * c + 31 * l + j);
+        if (q < 0.35) continue;
+        m.paint = Paint(
+          SMALL,
+          0.5,
+          choose(q > 0.9, 1.0, 0.1),
+          choose(q > 0.9, 0.35, 0.9),
+          choose(q > 0.62, 0.1, 1.0),
+          0.0,
+        );
+        m.box(
+          x - 0.24 + 0.24 * (l % 3).toF64(),
+          y + tall * (0.6 + 0.35 * (l / 3).toF64()),
+          front - 0.008 * s,
+          0.014,
+          0.010,
+          0.002,
+          0.0,
+          choose(s > 0.0, 32.0, 16.0).toI32(),
+        );
+      }
+    }
+    // Pipes on the wall, and cables on their ladder.
+    const pipes = [0.16, 3.6, 0.11, 3.95, 0.075, 3.25];
+    for (let p = 0; p < 3; p++) {
+      m.paint = choose_paint(
+        p == 0,
+        metal(0.34, 0.60, 0.60, 0.60),
+        choose_paint(
+          p == 1,
+          paint(PAINT, 0.4, 0.05, 0.22, 0.11),
+          paint(PAINT, 0.4, 0.40, 0.02, 0.016),
+        ),
+      );
+      const r = pipes[2 * p];
+      m.turned(
+        -HALF,
+        r,
+        HALF,
+        r,
+        0.0,
+        TAU,
+        18,
+        10,
+        1.0,
+        y + pipes[2 * p + 1],
+        (outer + 0.12 - r) * s,
+      );
+    }
+    m.paint = zinc();
+    for (let e = 0; e < 2; e++) m.box(
+      0.0,
+      y + 4.30,
+      (mid - 0.55 + 0.42 * e.toF64()) * s,
+      HALF - 0.4,
+      0.04,
+      0.002,
+      0.0,
+      16 + 32 + 8,
+    );
+    for (let w = 0; w < 7; w++) {
+      let at: Array<f64> = [];
+      const o = 0.40 * (w.toF64() + 0.5) / 7.0;
+      for (let k = 0; k <= 20; k++) {
+        const x = -26.0 + 2.6 * k.toF64();
+        at.push(x);
+        at.push(y + 4.29 + 0.012 * (x * 1.7 + w.toF64()).sin());
+        at.push((mid - 0.54 + o + 0.02 * (x * 0.9 + 2.0 * w.toF64()).sin()) * s);
+      }
+      cable(&m, 19 * j + w + choose(s > 0.0, 90.0, 0.0).toI32());
+      m.hose(at, 0.020 + 0.010 * dice(w + j), 5);
+    }
+  }
+  // The stairs from floor to floor, near the far end.
+  for (let j = 0; j < 4; j++) {
+    const y = -14.0 + choose(j == 0, 0.0, 4.5 + 5.2 * (j - 1).toF64());
+    const high = choose(j == 0, 4.5, 5.2);
+    const x0 = choose(j % 2 == 0, 15.0, 21.0);
+    const x1 = choose(j % 2 == 0, 21.0, 15.0);
+    const z = (inner - 0.55) * s;
+    m.paint = zinc();
+    for (let k = 0; k < 20; k++) {
+      const t = (k.toF64() + 0.5) / 20.0;
+      m.box(x0 + (x1 - x0) * t, y + high * t, z, 0.13, 0.015, 0.40, 0.0, 63);
+    }
+    for (let e = 0; e < 2; e++) {
+      const oz = z + 0.42 * choose(e == 0, -1.0, 1.0);
+      m.paint = frame();
+      const d = unit(x1 - x0, high, 0.0);
+      const c = Way((x0 + x1) / 2.0, y + high / 2.0, oz);
+      const half_ = ((x1 - x0) * (x1 - x0) + high * high).sqrt() / 2.0;
+      m.brick(
+        c,
+        scaled(d, half_),
+        Way(-d.y * 0.11, d.x * 0.11, 0.0),
+        Way(0.0, 0.0, 0.012),
+        0.0,
+        63,
+      );
+      m.paint = yellow();
+      m.pipe(Way(x0, y + 1.0, oz), Way(x1, y + high + 1.0, oz), 0.020, 0.020, 8, 2);
+      for (let p = 0; p < 6; p++) {
+        const t = p.toF64() / 5.0;
+        const x = x0 + (x1 - x0) * t;
+        m.pipe(Way(x, y + high * t, oz), Way(x, y + high * t + 1.0, oz), 0.016, 0.016, 8, 1);
+      }
+    }
+  }
+}
+// A post in H, from y0 to y1.
+fn upright(m: inout Mesh, x: f64, y0: f64, y1: f64, z: f64): void {
+  const y = (y0 + y1) / 2.0;
+  const h = (y1 - y0) / 2.0;
+  m.box(x, y, z, 0.007, h, 0.11, 0.0, 1 + 2);
+  for (let e = 0; e < 2; e++) m.box(
+    x,
+    y,
+    z + 0.115 * choose(e == 0, -1.0, 1.0),
+    0.12,
+    h,
+    0.009,
+    0.0,
+    1 + 2 + 16 + 32,
+  );
+}
+// A beam in C along the whole cavern.
+fn girder(m: inout Mesh, y: f64, z: f64, s: f64): void {
+  const long = HALF - 0.3;
+  m.box(0.0, y, z, long, 0.13, 0.005, 0.0, 16 + 32);
+  for (let e = 0; e < 2; e++) m.box(
+    0.0,
+    y + 0.13 * choose(e == 0, -1.0, 1.0),
+    z + 0.045 * s,
+    long,
+    0.007,
+    0.05,
+    0.0,
+    4 + 8 + 16 + 32,
+  );
+}
+
+// The bridge on which one stands, before the two lowest coils.
+fn bridge(m: inout Mesh): void {
+  const y = -4.65;
+  m.paint = Paint(GRATE, 0.5, 0.40, 0.40, 0.39, 1.0);
+  const dense = m.dense;
+  m.dense = 14.0;
+  m.plate(Way(-19.55, y, 0.0), Way(0.0, 0.0, 1.05), Way(6.85, 0.0, 0.0), 1, 4);
+  m.plate(Way(-19.55, y - 0.03, 0.0), Way(0.0, 0.0, 1.05), Way(-6.85, 0.0, 0.0), 1, 4);
+  for (let e = 0; e < 2; e++) {
+    const s = choose(e == 0, -1.0, 1.0);
+    m.paint = frame();
+    m.box(-19.55, y - 0.15, 1.06 * s, 6.85, 0.15, 0.006, 0.0, 63);
+    for (let f = 0; f < 2; f++) m.box(
+      -19.55,
+      y - 0.15 + 0.15 * choose(f == 0, -1.0, 1.0),
+      1.10 * s,
+      6.85,
+      0.008,
+      0.055,
+      0.0,
+      63,
+    );
+    m.paint = yellow();
+    m.turned(-26.4, 0.021, -12.7, 0.021, 0.0, TAU, 12, 6, 1.0, y + 1.08, 1.07 * s);
+    m.turned(-26.4, 0.016, -12.7, 0.016, 0.0, TAU, 10, 6, 1.0, y + 0.58, 1.07 * s);
+    m.box(-19.55, y + 0.075, 1.07 * s, 6.85, 0.075, 0.003, 0.0, 16 + 32 + 4);
+    for (let p = 0; p < 11; p++) {
+      const x = -26.35 + 1.36 * p.toF64();
+      m.pipe(Way(x, y - 0.1, 1.07 * s), Way(x, y + 1.08, 1.07 * s), 0.019, 0.019, 10, 1);
+      m.rod(Way(x, y - 0.02, 1.07 * s), Way(x, y + 0.01, 1.07 * s), 0.034, 10);
+    }
+    m.paint = frame();
+    for (let p = 0; p < 2; p++) upright(&m, -23.4 + 8.2 * p.toF64(), GROUND, y - 0.3, 0.92 * s);
+  }
+  // Its end, before the machine: a rail across.
+  m.paint = yellow();
+  for (let f = 0; f < 2; f++) m.pipe(
+    Way(-12.7, y + choose(f == 0, 1.08, 0.58), -1.07),
+    Way(-12.7, y + choose(f == 0, 1.08, 0.58), 1.07),
+    choose(f == 0, 0.021, 0.016),
+    choose(f == 0, 0.021, 0.016),
+    12,
+    1,
+  );
+  m.box(-12.7, y + 0.075, 0.0, 0.003, 0.075, 1.07, 0.0, 1 + 2 + 4);
+  m.paint = frame();
+  for (let p = 0; p < 10; p++) m.box(
+    -25.8 + 1.37 * p.toF64(),
+    y - 0.12,
+    0.0,
+    0.035,
+    0.08,
+    1.05,
+    0.0,
+    1 + 2 + 8,
+  );
+  m.dense = dense;
+}
+
+// The crane, two yellow beams under the vault, and its hook.
+fn crane(m: inout Mesh): void {
+  const y = 12.75;
+  for (let e = 0; e < 2; e++) {
+    const x = 5.4 + 2.6 * e.toF64();
+    m.paint = paint(PAINT, 0.36, 0.66, 0.36, 0.02);
+    m.box(x, y, 0.0, 0.32, 0.62, 13.9, 0.02, 63);
+    m.box(x, y + 0.64, 0.0, 0.42, 0.025, 13.9, 0.006, 63);
+    m.box(x, y - 0.64, 0.0, 0.42, 0.025, 13.9, 0.006, 63);
+    const s = choose(e == 0, -1.0, 1.0);
+    m.paint = yellow();
+    m.pipe(
+      Way(x + 0.75 * s, y + 1.65, -13.8),
+      Way(x + 0.75 * s, y + 1.65, 13.8),
+      0.022,
+      0.022,
+      8,
+      4,
+    );
+    for (let p = 0; p < 15; p++) m.pipe(
+      Way(x + 0.75 * s, y + 0.6, -13.8 + 1.971 * p.toF64()),
+      Way(x + 0.75 * s, y + 1.65, -13.8 + 1.971 * p.toF64()),
+      0.018,
+      0.018,
+      6,
+      1,
+    );
+    m.paint = Paint(GRATE, 0.5, 0.40, 0.40, 0.39, 1.0);
+    m.plate(Way(x + 0.55 * s, y + 0.55, 0.0), Way(0.25, 0.0, 0.0), Way(0.0, 0.0, -13.8), 1, 4);
+    m.plate(Way(x + 0.55 * s, y + 0.53, 0.0), Way(0.25, 0.0, 0.0), Way(0.0, 0.0, 13.8), 1, 4);
+  }
+  for (let e = 0; e < 2; e++) {
+    const z = 14.05 * choose(e == 0, -1.0, 1.0);
+    m.paint = paint(PAINT, 0.36, 0.66, 0.36, 0.02);
+    m.box(6.7, y - 0.55, z, 2.5, 0.34, 0.25, 0.02, 63);
+  }
+  // The trolley, its drums, its cables and the block.
+  const z = -3.4;
+  m.paint = paint(PAINT, 0.40, 0.20, 0.21, 0.22);
+  m.box(6.7, y + 0.95, z, 1.65, 0.22, 1.1, 0.02, 63);
+  m.rod(Way(5.6, y + 1.45, z - 0.35), Way(7.8, y + 1.45, z - 0.35), 0.38, 24);
+  m.box(8.1, y + 1.40, z + 0.4, 0.35, 0.32, 0.35, 0.03, 63);
+  m.paint = steel();
+  for (let c = 0; c < 4; c++) {
+    const x = 6.55 + 0.3 * (c % 2).toF64();
+    const oz = z - 0.10 + 0.2 * (c / 2).toF64();
+    m.pipe(Way(x, 10.1, oz), Way(x, y + 0.8, oz), 0.014, 0.014, 6, 1);
+  }
+  m.paint = paint(PAINT, 0.36, 0.66, 0.36, 0.02);
+  m.box(6.7, 9.85, z, 0.26, 0.36, 0.17, 0.03, 63);
+  m.paint = dark();
+  let hook: Array<f64> = [];
+  for (let k = 0; k <= 14; k++) {
+    const t = TAU * (0.25 - 0.72 * k.toF64() / 14.0);
+    hook.push(6.7 + 0.20 * t.cos());
+    hook.push(9.05 + 0.20 * t.sin());
+    hook.push(z);
+  }
+  m.hose(hook, 0.055, 12);
+  m.pipe(Way(6.7, 9.25, z), Way(6.7, 9.5, z), 0.06, 0.06, 12, 1);
+}
+
+// What a day of work leaves on the ground: crates, bottles, a scaffold.
+fn things(m: inout Mesh): void {
+  for (let k = 0; k < 16; k++) {
+    const x = -23.5 + 3.1 * k.toF64() + 1.4 * dice(k + 60);
+    const z = choose(k % 2 == 0, -1.0, 1.0) * (8.6 + 1.9 * dice(k + 80));
+    const h = 0.35 + 0.45 * dice(k + 90);
+    const w = 0.5 + 0.5 * dice(k + 100);
+    const a = 0.5 * (dice(k + 110) - 0.5);
+    m.paint = paint(PAINT, 0.8, 0.36, 0.23, 0.115);
+    if (k % 3 == 1) m.paint = paint(PAINT, 0.4, 0.05, 0.10, 0.20);
+    if (k % 5 == 3) m.paint = paint(PAINT, 0.4, 0.45, 0.46, 0.45);
+    m.brick(
+      Way(x, GROUND + 0.14 + h, z),
+      Way(w * a.cos(), 0.0, w * a.sin()),
+      Way(0.0, h, 0.0),
+      Way(-0.45 * a.sin(), 0.0, 0.45 * a.cos()),
+      0.012,
+      63,
+    );
+    m.paint = paint(PAINT, 0.8, 0.32, 0.21, 0.11);
+    for (let b = 0; b < 3; b++) m.brick(
+      Way(x - 0.4 * (b - 1).toF64() * a.sin(), GROUND + 0.07, z + 0.4 * (b - 1).toF64() * a.cos()),
+      Way(w * 1.1 * a.cos(), 0.0, w * 1.1 * a.sin()),
+      Way(0.0, 0.065, 0.0),
+      Way(-0.05 * a.sin(), 0.0, 0.05 * a.cos()),
+      0.0,
+      63,
+    );
+  }
+  for (let k = 0; k < 7; k++) {
+    const x = -20.0 + 0.27 * k.toF64();
+    m.paint = choose_paint(
+      k % 3 == 0,
+      paint(PAINT, 0.35, 0.40, 0.02, 0.02),
+      paint(PAINT, 0.35, 0.10, 0.12, 0.13),
+    );
+    m.pipe(Way(x, GROUND, 11.6), Way(x, GROUND + 1.35, 11.6), 0.115, 0.115, 18, 1);
+    m.pipe(Way(x, GROUND + 1.35, 11.6), Way(x, GROUND + 1.50, 11.6), 0.115, 0.045, 18, 1);
+    m.paint = metal(0.35, 0.8, 0.6, 0.3);
+    m.rod(Way(x, GROUND + 1.50, 11.6), Way(x, GROUND + 1.60, 11.6), 0.03, 10);
+  }
+  // The scaffolds beside the heart, tubes and planks.
+  for (let e = 0; e < 2; e++) {
+    const s = choose(e == 0, -1.0, 1.0);
+    m.paint = zinc();
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 2; j++) {
+        const x = -10.6 + 2.0 * i.toF64();
+        const z = (3.2 + 1.3 * j.toF64()) * s;
+        m.pipe(Way(x, -4.6, z), Way(x, 2.6, z), 0.024, 0.024, 8, 3);
+      }
+    }
+    for (let l = 0; l < 4; l++) {
+      const y = -3.6 + 1.95 * l.toF64();
+      m.paint = zinc();
+      for (let j = 0; j < 2; j++) {
+        const z = (3.2 + 1.3 * j.toF64()) * s;
+        m.pipe(Way(-10.8, y, z), Way(-6.4, y, z), 0.024, 0.024, 8, 2);
+        if (l < 3) m.pipe(Way(-10.8, y + 1.0, z), Way(-6.4, y + 1.0, z), 0.024, 0.024, 8, 2);
+      }
+      for (let i = 0; i < 3; i++) m.pipe(
+        Way(-10.6 + 2.0 * i.toF64(), y - 0.04, 3.05 * s),
+        Way(-10.6 + 2.0 * i.toF64(), y - 0.04, 4.65 * s),
+        0.024,
+        0.024,
+        8,
+        1,
+      );
+      m.paint = paint(PAINT, 0.8, 0.42, 0.29, 0.16);
+      for (let p = 0; p < 4; p++) m.box(
+        -8.6 + 0.1 * dice(p + l),
+        y + 0.045,
+        (3.40 + 0.30 * p.toF64()) * s,
+        2.25,
+        0.02,
+        0.135,
+        0.0,
+        63,
+      );
+    }
+  }
+}

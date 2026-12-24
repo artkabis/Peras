@@ -1,0 +1,607 @@
+// What the collider's solids are written with: sheets of faces, each with its
+// own place on the picture of its light. Lengths in metres.
+
+const TAU = 2.0 * Math.PI;
+// Numbers of a corner: the place, the way it looks, its kind and how rough it
+// is, its texel, how far along its sheet, its colour, how much of it is metal.
+export const CORNER = 16;
+// And of a sheet.
+export const SHEET = 9;
+const LAYERS = 5;
+
+export struct Way {
+  x: f64;
+  y: f64;
+  z: f64;
+}
+export fn unit(x: f64, y: f64, z: f64): Way {
+  const long = (x * x + y * y + z * z).sqrt().max(1e-9);
+  return Way(x / long, y / long, z / long);
+}
+export fn cross(a: Way, b: Way): Way {
+  return Way(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+}
+export fn dot(a: Way, b: Way): f64 {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+// a + b·s
+export fn plus(a: Way, b: Way, s: f64): Way {
+  return Way(a.x + b.x * s, a.y + b.y * s, a.z + b.z * s);
+}
+export fn choose(test: bool, yes: f64, no: f64): f64 {
+  if (test) return yes;
+  return no;
+}
+// Between 0 and 1, always the same for the same number.
+export fn dice(n: i32): f64 {
+  const x = (n.toF64() * 12.9898 + 4.1414).sin() * 43758.5453;
+  return x - x.floor();
+}
+
+export struct Paint {
+  kind: f64;
+  rough: f64;
+  r: f64;
+  g: f64;
+  b: f64;
+  metal: f64;
+}
+
+export struct Mesh {
+  corners: Array<f32>;
+  faces: Array<i32>;
+  // Nine numbers a sheet: its first corner, faces across and along, texels
+  // across and along, whether it lies on its side in the picture (2 where
+  // each corner is its own texel), its layer, its first face and its last.
+  sheets: Array<i32>;
+  // Twelve numbers a lamp: its middle, half of each side, its light.
+  lamps: Array<f32>;
+  // The four sheets that what shines shows, by the number the page knows them
+  // by: it asks where their light is.
+  marks: Array<i32>;
+  paint: Paint;
+  // What comes next is of this layer, drawn apart from the others.
+  layer: i32;
+  // Texels a metre.
+  dense: f64;
+  across: i32;
+  along: i32;
+  wide: f64;
+  long: f64;
+  next: i32;
+}
+
+export fn mesh(dense: f64): Mesh {
+  return Mesh(
+    [],
+    [],
+    [],
+    [],
+    [0, 0, 0, 0],
+    Paint(0.0, 1.0, 0.5, 0.5, 0.5, 0.0),
+    0,
+    dense,
+    0,
+    0,
+    0.0,
+    0.0,
+    0,
+  );
+}
+
+impl Mesh {
+  // The next sheet is the one that shows in what shines under that number.
+  fn mark(inout self, which: i32): void {
+    self.marks[which] = self.sheets.length / SHEET;
+  }
+
+  // Begins a sheet of `across` by `along` faces, `wide` by `long` metres: its
+  // corners follow, row after row.
+  fn sheet(inout self, across: i32, along: i32, wide: f64, long: f64, least: i32): void {
+    const first = self.corners.length / CORNER;
+    const tu = ((wide * self.dense).round().toI32() + 1).max(least).min(1024);
+    const tv = ((long * self.dense).round().toI32() + 1).max(2).min(1024);
+    self.sheets.push(first);
+    self.sheets.push(across);
+    self.sheets.push(along);
+    self.sheets.push(tu);
+    self.sheets.push(tv);
+    self.sheets.push(0);
+    self.sheets.push(self.layer);
+    self.sheets.push(self.faces.length / 3);
+    self.sheets.push(self.faces.length / 3 + 2 * across * along);
+    for (let j = 0; j < along; j++) {
+      for (let i = 0; i < across; i++) {
+        const a = first + j * (across + 1) + i;
+        const b = a + across + 1;
+        self.faces.push(a);
+        self.faces.push(a + 1);
+        self.faces.push(b);
+        self.faces.push(b);
+        self.faces.push(a + 1);
+        self.faces.push(b + 1);
+      }
+    }
+    self.across = across;
+    self.along = along;
+    self.wide = wide;
+    self.long = long;
+    self.next = 0;
+  }
+
+  fn corner(inout self, x: f64, y: f64, z: f64, to: Way): void {
+    const i = self.next % (self.across + 1);
+    const j = self.next / (self.across + 1);
+    self.next += 1;
+    const p = self.paint;
+    self.corners.push(x.toF32());
+    self.corners.push(y.toF32());
+    self.corners.push(z.toF32());
+    self.corners.push(to.x.toF32());
+    self.corners.push(to.y.toF32());
+    self.corners.push(to.z.toF32());
+    self.corners.push(p.kind.toF32());
+    self.corners.push(p.rough.toF32());
+    self.corners.push((i.toF64() / self.across.toF64()).toF32());
+    self.corners.push((j.toF64() / self.along.toF64()).toF32());
+    self.corners.push((self.wide * i.toF64() / self.across.toF64()).toF32());
+    self.corners.push((self.long * j.toF64() / self.along.toF64()).toF32());
+    self.corners.push(p.r.toF32());
+    self.corners.push(p.g.toF32());
+    self.corners.push(p.b.toF32());
+    self.corners.push(p.metal.toF32());
+  }
+
+  // A corner of no sheet, each its own texel, and how far along it is.
+  fn free(inout self, x: f64, y: f64, z: f64, to: Way, u: f64, v: f64): void {
+    const p = self.paint;
+    const all = [
+      x,
+      y,
+      z,
+      to.x,
+      to.y,
+      to.z,
+      p.kind,
+      p.rough,
+      0.0,
+      0.0,
+      u,
+      v,
+      p.r,
+      p.g,
+      p.b,
+      p.metal,
+    ];
+    for (let i = 0; i < CORNER; i++) self.corners.push(all[i].toF32());
+  }
+  // The faces of `count` such corners, from the `first`.
+  fn loose(inout self, first: i32, count: i32, index: Array<i32>): void {
+    const tu = 512;
+    self.sheets.push(first);
+    self.sheets.push(count);
+    self.sheets.push(0);
+    self.sheets.push(tu);
+    self.sheets.push((count + tu - 1) / tu);
+    self.sheets.push(2);
+    self.sheets.push(self.layer);
+    self.sheets.push(self.faces.length / 3);
+    self.sheets.push((self.faces.length + index.length) / 3);
+    for (let i = 0; i < index.length; i++) self.faces.push(first + index[i]);
+  }
+
+  // A flat sheet: its middle, half of each side, the way it looks.
+  fn plate(inout self, c: Way, u: Way, v: Way, across: i32, along: i32): void {
+    const w = cross(u, v);
+    const to = unit(w.x, w.y, w.z);
+    self.sheet(across, along, 2.0 * dot(u, u).sqrt(), 2.0 * dot(v, v).sqrt(), 2);
+    for (let j = 0; j <= along; j++) {
+      const q = 2.0 * j.toF64() / along.toF64() - 1.0;
+      for (let i = 0; i <= across; i++) {
+        const p = 2.0 * i.toF64() / across.toF64() - 1.0;
+        self.corner(
+          c.x + u.x * p + v.x * q,
+          c.y + u.y * p + v.y * q,
+          c.z + u.z * p + v.z * q,
+          to.copy(),
+        );
+      }
+    }
+  }
+
+  // A surface turned about an axis along x, from radius r0 at x0 to r1 at x1,
+  // over the angles a0 to a1 (0 is z, a quarter turn is up). It looks away
+  // from the axis, or toward it with `face` at -1.
+  fn turned(
+    inout self,
+    x0: f64,
+    r0: f64,
+    x1: f64,
+    r1: f64,
+    a0: f64,
+    a1: f64,
+    across: i32,
+    along: i32,
+    face: f64,
+    oy: f64,
+    oz: f64,
+  ): void {
+    const dx = x1 - x0;
+    const dr = r1 - r0;
+    const long = (dx * dx + dr * dr).sqrt();
+    self.sheet(across, along, (a1 - a0) * r0.max(r1), long, 5);
+    for (let j = 0; j <= along; j++) {
+      const q = j.toF64() / along.toF64();
+      const r = r0 + dr * q;
+      for (let i = 0; i <= across; i++) {
+        const a = a0 + (a1 - a0) * i.toF64() / across.toF64();
+        const to = Way(-dr / long * face, dx / long * a.sin() * face, dx / long * a.cos() * face);
+        self.corner(x0 + dx * q, oy + r * a.sin(), oz + r * a.cos(), to);
+      }
+    }
+  }
+
+  // A smooth surface turned about an axis along x, by its outline.
+  fn lathe(inout self, xs: Array<f64>, rs: Array<f64>, across: i32, oy: f64, oz: f64): void {
+    const along = xs.length - 1;
+    let long = 0.0;
+    let wide = 0.0;
+    for (let j = 0; j < along; j++) {
+      long += (
+        (xs[j + 1] - xs[j]) * (xs[j + 1] - xs[j]) + (rs[j + 1] - rs[j]) * (rs[j + 1] - rs[j])
+      ).sqrt();
+      wide = wide.max(rs[j]);
+    }
+    self.sheet(across, along, wide * TAU, long, 5);
+    for (let j = 0; j <= along; j++) {
+      const before = (j - 1).max(0);
+      const after = (j + 1).min(along);
+      const n = unit(xs[after] - xs[before], rs[after] - rs[before], 0.0);
+      for (let i = 0; i <= across; i++) {
+        const a = TAU * i.toF64() / across.toF64();
+        self.corner(
+          xs[j],
+          oy + rs[j] * a.sin(),
+          oz + rs[j] * a.cos(),
+          Way(-n.y, n.x * a.sin(), n.x * a.cos()),
+        );
+      }
+    }
+  }
+
+  // A round bar from `a` to `b`, open at its ends.
+  fn pipe(inout self, a: Way, b: Way, r0: f64, r1: f64, across: i32, along: i32): void {
+    const d = unit(b.x - a.x, b.y - a.y, b.z - a.z);
+    const u = aside(d);
+    const v = cross(d, u);
+    const long = dot(plus(b, a, -1.0), plus(b, a, -1.0)).sqrt();
+    const lean = (r0 - r1) / long;
+    self.sheet(across, along, TAU * r0.max(r1), long, 5);
+    for (let j = 0; j <= along; j++) {
+      const q = j.toF64() / along.toF64();
+      const r = r0 + (r1 - r0) * q;
+      for (let i = 0; i <= across; i++) {
+        const t = TAU * i.toF64() / across.toF64();
+        const w = Way(
+          u.x * t.cos() + v.x * t.sin(),
+          u.y * t.cos() + v.y * t.sin(),
+          u.z * t.cos() + v.z * t.sin(),
+        );
+        self.corner(
+          a.x + (b.x - a.x) * q + w.x * r,
+          a.y + (b.y - a.y) * q + w.y * r,
+          a.z + (b.z - a.z) * q + w.z * r,
+          unit(w.x + d.x * lean, w.y + d.y * lean, w.z + d.z * lean),
+        );
+      }
+    }
+  }
+
+  // A ring from radius r0 to r1 about `c`, which looks along `d`; a disc
+  // where r0 is 0.
+  fn disc(inout self, c: Way, d: Way, r0: f64, r1: f64, across: i32): void {
+    const u = aside(d);
+    const v = cross(d, u);
+    self.sheet(across, 1, TAU * r1, r1 - r0, 5);
+    for (let j = 0; j <= 1; j++) {
+      const r = choose(j == 0, r0, r1);
+      for (let i = 0; i <= across; i++) {
+        const t = TAU * i.toF64() / across.toF64();
+        const p = r * t.cos();
+        const q = r * t.sin();
+        self.corner(
+          c.x + u.x * p + v.x * q,
+          c.y + u.y * p + v.y * q,
+          c.z + u.z * p + v.z * q,
+          d.copy(),
+        );
+      }
+    }
+  }
+
+  // A round bar closed at both ends.
+  fn rod(inout self, a: Way, b: Way, r: f64, across: i32): void {
+    const d = unit(b.x - a.x, b.y - a.y, b.z - a.z);
+    self.pipe(a, b, r, r, across, 1);
+    self.disc(a, Way(-d.x, -d.y, -d.z), 0.0, r, across);
+    self.disc(b, d, 0.0, r, across);
+  }
+
+  // A tube through places, three numbers each, its frame carried from one to
+  // the next.
+  fn hose(inout self, at: Array<f64>, r: f64, across: i32): void {
+    const many = at.length / 3;
+    let long = 0.0;
+    for (let j = 0; j + 1 < many; j++) long += dist(at, j);
+    self.sheet(across, many - 1, TAU * r, long, 5);
+    let u = Way(0.0, 0.0, 0.0);
+    for (let j = 0; j < many; j++) {
+      const p = (j - 1).max(0);
+      const q = (j + 1).min(many - 1);
+      const d = unit(
+        at[3 * q] - at[3 * p],
+        at[3 * q + 1] - at[3 * p + 1],
+        at[3 * q + 2] - at[3 * p + 2],
+      );
+      if (j == 0) u = aside(d);
+      const k = dot(u, d);
+      u = unit(u.x - d.x * k, u.y - d.y * k, u.z - d.z * k);
+      const v = cross(d, u);
+      for (let i = 0; i <= across; i++) {
+        const t = TAU * i.toF64() / across.toF64();
+        const w = Way(
+          u.x * t.cos() + v.x * t.sin(),
+          u.y * t.cos() + v.y * t.sin(),
+          u.z * t.cos() + v.z * t.sin(),
+        );
+        self.corner(
+          at[3 * j] + w.x * r,
+          at[3 * j + 1] + w.y * r,
+          at[3 * j + 2] + w.z * r,
+          w.copy(),
+        );
+      }
+    }
+  }
+
+  // A box: its middle, half of each side, and how much its edges are cut
+  // back, so that light catches them. `faces` tells which are there: 1 for
+  // the end of u, 2 its other end, 4 and 8 for v, 16 and 32 for w.
+  fn brick(inout self, c: Way, u: Way, v: Way, w: Way, edge: f64, faces: i32): void {
+    const lu = dot(u, u).sqrt();
+    const lv = dot(v, v).sqrt();
+    const lw = dot(w, w).sqrt();
+    const a = unit(u.x, u.y, u.z);
+    const b = unit(v.x, v.y, v.z);
+    const d = unit(w.x, w.y, w.z);
+    if ((faces & 1) != 0) self.side(plus(c, a, lu), a, b, d, lv, lw, edge);
+    if ((faces & 2) != 0) self.side(plus(c, a, -lu), away(a), b, d, lv, lw, edge);
+    if ((faces & 4) != 0) self.side(plus(c, b, lv), b, a, d, lu, lw, edge);
+    if ((faces & 8) != 0) self.side(plus(c, b, -lv), away(b), a, d, lu, lw, edge);
+    if ((faces & 16) != 0) self.side(plus(c, d, lw), d, a, b, lu, lv, edge);
+    if ((faces & 32) != 0) self.side(plus(c, d, -lw), away(d), a, b, lu, lv, edge);
+  }
+  fn side(inout self, c: Way, to: Way, p: Way, q: Way, lp: f64, lq: f64, edge: f64): void {
+    if (edge <= 0.0) {
+      self.sheet(1, 1, 2.0 * lp, 2.0 * lq, 2);
+      for (let k = 0; k < 4; k++) {
+        const s = choose(k % 2 == 0, -lp, lp);
+        const t = choose(k < 2, -lq, lq);
+        self.corner(
+          c.x + p.x * s + q.x * t,
+          c.y + p.y * s + q.y * t,
+          c.z + p.z * s + q.z * t,
+          to.copy(),
+        );
+      }
+      return;
+    }
+    // Its flat, then half of each edge beside it, where it already turns.
+    self.sheet(3, 3, 2.0 * lp, 2.0 * lq, 4);
+    for (let j = 0; j < 4; j++) {
+      const t = choose(j < 2, -1.0, 1.0);
+      const fall = j == 0 || j == 3;
+      for (let i = 0; i < 4; i++) {
+        const s = choose(i < 2, -1.0, 1.0);
+        const lean = i == 0 || i == 3;
+        // A quarter of a round, cut at its middle: 0.293 of it is left.
+        const x = s * (lp - choose(lean, 0.293, 1.0) * edge);
+        const y = t * (lq - choose(fall, 0.293, 1.0) * edge);
+        const down = choose(lean || fall, 0.293, 0.0) * edge;
+        const m = choose(lean, s, 0.0);
+        const n = choose(fall, t, 0.0);
+        self.corner(
+          c.x + p.x * x + q.x * y - to.x * down,
+          c.y + p.y * x + q.y * y - to.y * down,
+          c.z + p.z * x + q.z * y - to.z * down,
+          unit(to.x + p.x * m + q.x * n, to.y + p.y * m + q.y * n, to.z + p.z * m + q.z * n),
+        );
+      }
+    }
+  }
+  // The same, its sides along the axes.
+  fn box(
+    inout self,
+    x: f64,
+    y: f64,
+    z: f64,
+    hx: f64,
+    hy: f64,
+    hz: f64,
+    edge: f64,
+    faces: i32,
+  ): void {
+    self.brick(Way(x, y, z), Way(hx, 0.0, 0.0), Way(0.0, hy, 0.0), Way(0.0, 0.0, hz), edge, faces);
+  }
+
+  // A sign, half its width along u, to the reader's right, half its height
+  // along v: a part of the picture of signs, from (s0, t0) to (s1, t1).
+  fn sign(inout self, c: Way, u: Way, v: Way, s0: f64, t0: f64, s1: f64, t1: f64): void {
+    self.plate(c, Way(-u.x, -u.y, -u.z), v, 1, 1);
+    const first = self.corners.length - 4 * CORNER;
+    for (let k = 0; k < 4; k++) {
+      self.corners[first + k * CORNER + 10] = choose(k % 2 == 0, s1, s0).toF32();
+      self.corners[first + k * CORNER + 11] = choose(k < 2, t1, t0).toF32();
+    }
+  }
+
+  // Lamp `l`: a sheet that shines along u × v.
+  fn lamp(inout self, c: Way, u: Way, v: Way, r: f64, g: f64, b: f64): void {
+    const all = [c.x, c.y, c.z, u.x, u.y, u.z, v.x, v.y, v.z, r, g, b];
+    for (let i = 0; i < 12; i++) self.lamps.push(all[i].toF32());
+  }
+
+  // Gives each sheet its place on a picture `side` texels wide, the longest
+  // first, shelf after shelf; turns each face the way its corners look. Gives how many rows the picture takes.
+  fn settled(inout self, side: i32): i32 {
+    const many = self.sheets.length / SHEET;
+    let order: Array<i32> = [];
+    let tall: Array<i32> = [];
+    let broad: Array<i32> = [];
+    for (let s = 0; s < many; s++) {
+      const p = SHEET * s;
+      if (self.sheets[p + 5] == 0 && self.sheets[p + 4] > self.sheets[p + 3]) self.sheets[
+        p + 5
+      ] = 1;
+      order.push(s);
+      tall.push(self.sheets[p + 3].min(self.sheets[p + 4]));
+      broad.push(self.sheets[p + 3].max(self.sheets[p + 4]));
+    }
+    order.sortByDescending((s) => tall[s] * 4096 + broad[s]);
+    let x = 0;
+    let y = 0;
+    let shelf = 0;
+    let places: Array<i32> = new Array(2 * many).fill(0);
+    for (let k = 0; k < many; k++) {
+      const s = order[k];
+      if (x + broad[s] > side) {
+        x = 0;
+        y += shelf;
+        shelf = 0;
+      }
+      if (shelf == 0) shelf = tall[s];
+      places[2 * s] = x;
+      places[2 * s + 1] = y;
+      x += broad[s];
+    }
+    for (let s = 0; s < many; s++) {
+      const p = SHEET * s;
+      const first = self.sheets[p];
+      if (self.sheets[p + 5] == 2) {
+        const tu = self.sheets[p + 3];
+        for (let i = 0; i < self.sheets[p + 1]; i++) {
+          const c = CORNER * (first + i);
+          self.corners[c + 8] = (places[2 * s] + i % tu).toF32();
+          self.corners[c + 9] = (places[2 * s + 1] + i / tu).toF32();
+        }
+        continue;
+      }
+      const count = (self.sheets[p + 1] + 1) * (self.sheets[p + 2] + 1);
+      const tu = (self.sheets[p + 3] - 1).toF32();
+      const tv = (self.sheets[p + 4] - 1).toF32();
+      for (let i = first; i < first + count; i++) {
+        const c = CORNER * i;
+        let u = self.corners[c + 8] * tu;
+        let v = self.corners[c + 9] * tv;
+        if (self.sheets[p + 5] == 1) {
+          const t = u;
+          u = v;
+          v = t;
+        }
+        self.corners[c + 8] = places[2 * s].toF32() + u;
+        self.corners[c + 9] = places[2 * s + 1].toF32() + v;
+      }
+    }
+    for (let f = 0; f < self.faces.length; f += 3) {
+      const a = self.way(self.faces[f]);
+      const b = self.way(self.faces[f + 1]);
+      const c = self.way(self.faces[f + 2]);
+      const n = cross(plus(b, a, -1.0), plus(c, a, -1.0));
+      const k = CORNER * self.faces[f] + 3;
+      const l = CORNER * self.faces[f + 2] + 3;
+      const same = n.x * (self.corners[k] + self.corners[l])
+        .toF64() +
+        n.y * (self.corners[k + 1] + self.corners[l + 1])
+        .toF64() +
+        n.z * (self.corners[k + 2] + self.corners[l + 2])
+        .toF64();
+      if (same < 0.0) {
+        const t = self.faces[f + 1];
+        self.faces[f + 1] = self.faces[f + 2];
+        self.faces[f + 2] = t;
+      }
+    }
+    return y + shelf;
+  }
+  // The faces, three corners each, of one layer; gives how many.
+  fn poured(self, layer: i32, out: inout Array<i32>, from: i32): i32 {
+    let n = from;
+    for (let s = 0; s < self.sheets.length; s += SHEET) {
+      if (self.sheets[s + 6] != layer) continue;
+      for (let i = 3 * self.sheets[s + 7]; i < 3 * self.sheets[s + 8]; i++) {
+        out[n] = self.faces[i];
+        n++;
+      }
+    }
+    return (n - from) / 3;
+  }
+  fn way(self, i: i32): Way {
+    const c = CORNER * i;
+    return Way(self.corners[c].toF64(), self.corners[c + 1].toF64(), self.corners[c + 2].toF64());
+  }
+}
+
+// Writes a mesh whole for the page: sixteen numbers a corner, three corners a
+// face, layer after layer, nine numbers a sheet, twelve a lamp. `told` gets
+// how many corners, the rows of the picture of light, how many sheets and
+// lamps, the faces of each of five layers, then for each of the four sheets that
+// show in what shines where it is in that picture: its first texel, how many across and along, whether it
+// lies on its side.
+export fn written(
+  m: inout Mesh,
+  corners: inout Array<f32>,
+  faces: inout Array<i32>,
+  lamps: inout Array<f32>,
+  sheets: inout Array<i32>,
+  told: inout Array<i32>,
+  side: i32,
+): void {
+  told[1] = m.settled(side);
+  told[0] = m.corners.length / CORNER;
+  told[2] = m.sheets.length / SHEET;
+  told[3] = m.lamps.length / 12;
+  let n = 0;
+  for (let layer = 0; layer < LAYERS; layer++) {
+    const many = m.poured(layer, &faces, n);
+    told[4 + layer] = many;
+    n += 3 * many;
+  }
+  for (let i = 0; i < m.marks.length; i++) {
+    const s = SHEET * m.marks[i];
+    const c = CORNER * m.sheets[s];
+    const at = 9 + 5 * i;
+    told[at] = m.corners[c + 8].round().toI32();
+    told[at + 1] = m.corners[c + 9].round().toI32();
+    told[at + 2] = m.sheets[s + 3];
+    told[at + 3] = m.sheets[s + 4];
+    told[at + 4] = m.sheets[s + 5];
+  }
+  for (let i = 0; i < m.corners.length; i++) corners[i] = m.corners[i];
+  for (let i = 0; i < m.lamps.length; i++) lamps[i] = m.lamps[i];
+  for (let i = 0; i < m.sheets.length; i++) sheets[i] = m.sheets[i];
+}
+
+fn dist(at: Array<f64>, j: i32): f64 {
+  const x = at[3 * j + 3] - at[3 * j];
+  const y = at[3 * j + 4] - at[3 * j + 1];
+  const z = at[3 * j + 5] - at[3 * j + 2];
+  return (x * x + y * y + z * z).sqrt();
+}
+fn away(a: Way): Way {
+  return Way(-a.x, -a.y, -a.z);
+}
+// Any way across `d`.
+fn aside(d: Way): Way {
+  if (d.y.abs() < 0.9) return unit(-d.z, 0.0, d.x);
+  return unit(0.0, d.z, -d.y);
+}

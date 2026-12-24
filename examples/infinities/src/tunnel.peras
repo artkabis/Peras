@@ -1,0 +1,833 @@
+import { choose, dice, mesh, Mesh, Paint, plus, Way } from "./mesh.peras";
+import { People, visitor } from "./visitor.peras";
+
+// The tunnel of the collider, one length of its lattice: three bending
+// magnets and the one that gathers the beams, 53.45 m, then the same again.
+// The beam is the x axis, y is up, z toward the middle of the ring.
+
+const TAU = 2.0 * Math.PI;
+const LONG = 53.45;
+// The wall: a round of 1.95 m about this axis, cut by the ground.
+const HIGH = 0.35;
+const DEEP = 0.72;
+const ROUND = 1.95;
+const GROUND = -0.94;
+
+// What a face is made of, for what the page draws on it.
+const CONCRETE = 0.0;
+const FLOOR = 1.0;
+const PAINT = 2.0;
+const METAL = 3.0;
+const CABLE = 4.0;
+const LAMP = 5.0;
+const SMALL = 6.0;
+const BLUE = 7.0;
+const GRATE = 8.0;
+const SIGN = 17.0;
+const QUILT = 18.0;
+const DAY = 19.0;
+
+// Layers: what is seen from afar, what only from near, the first magnet
+// closed, and the same one open, with who looks at it.
+const NEAR = 1;
+const CLOSED = 2;
+const OPEN = 3;
+const BEYOND = 4;
+
+fn paint(kind: f64, rough: f64, r: f64, g: f64, b: f64): Paint {
+  return Paint(kind, rough, r, g, b, 0.0);
+}
+fn metal(rough: f64, r: f64, g: f64, b: f64): Paint {
+  return Paint(METAL, rough, r, g, b, 1.0);
+}
+fn blue(): Paint {
+  return paint(BLUE, 0.35, 0.010, 0.052, 0.215);
+}
+fn steel(): Paint {
+  return metal(0.27, 0.60, 0.59, 0.57);
+}
+fn zinc(): Paint {
+  return metal(0.46, 0.55, 0.56, 0.57);
+}
+fn white(): Paint {
+  return paint(PAINT, 0.38, 0.70, 0.70, 0.68);
+}
+fn dark(): Paint {
+  return paint(PAINT, 0.45, 0.022, 0.023, 0.026);
+}
+
+export fn tunnel(people: People): Mesh {
+  let m = mesh(9.0);
+  // What is near first, the wall last: what is hidden is then not drawn.
+  for (let j = 0; j < 3; j++) {
+    const x1 = -0.68 - 15.66 * j.toF64();
+    dipole(&m, x1, j, j == 0);
+    joint(&m, x1 - 14.3, x1 - choose(j == 2, 15.48, 15.66));
+  }
+  gatherer(&m);
+  joint(&m, -52.95, -54.13);
+  cold(&m);
+  trays(&m);
+  overhead(&m);
+  aisle(&m);
+  shell(&m);
+  m.layer = OPEN;
+  opened(&m, -0.68);
+  visitor(&m, people, 1, 5.3, GROUND, 1.62, -0.5);
+  // The ground there has its own light: their shadows fall on it.
+  ground(&m, -18.0, 0.0, GROUND + 0.0015);
+  ground(&m, 0.0, 9.0, GROUND + 0.0015);
+  // At the end of the tunnel, the light of the hall, beyond its far wall.
+  m.layer = BEYOND;
+  m.paint = paint(DAY, 1.0, 0.36, 0.37, 0.39);
+  m.disc(Way(53.2, 0.0, 0.0), Way(-1.0, 0.0, 0.0), 0.0, 7.0, 24);
+  return m;
+}
+
+// The wall and the ground.
+fn shell(m: inout Mesh): void {
+  const dense = m.dense;
+  m.paint = paint(CONCRETE, 0.86, 0.40, 0.388, 0.365);
+  m.dense = 11.0;
+  m.mark(0);
+  m.turned(-LONG, ROUND, 0.0, ROUND, -0.722, TAU / 2.0 + 0.722, 56, 21, -1.0, HIGH, DEEP);
+  m.dense = dense;
+  m.mark(1);
+  ground(&m, -LONG, 0.0, GROUND);
+}
+// The ground from x0 to x1.
+fn ground(m: inout Mesh, x0: f64, x1: f64, y: f64): void {
+  const dense = m.dense;
+  const steps = ((x1 - x0) / 2.55).round().toI32();
+  m.paint = paint(FLOOR, 0.50, 0.30, 0.296, 0.284);
+  m.dense = 14.0;
+  const half = (ROUND * ROUND - (HIGH - GROUND) * (HIGH - GROUND)).sqrt();
+  const first = m.corners.length;
+  m.plate(
+    Way((x0 + x1) / 2.0, y, DEEP),
+    Way(0.0, 0.0, half),
+    Way((x1 - x0) / 2.0, 0.0, 0.0),
+    6,
+    steps,
+  );
+  // What is painted on it follows the whole.
+  const off = choose(x0 < 0.0, x0 + LONG, x0).toF32();
+  for (let i = first + 11; i < m.corners.length; i += 16) m.corners[i] += off;
+  m.dense = dense;
+}
+
+// A band around a vessel: its side and its two faces.
+fn band(m: inout Mesh, x0: f64, x1: f64, low: f64, r: f64, across: i32, oy: f64, oz: f64): void {
+  m.turned(x0, r, x1, r, 0.0, TAU, across, 1, 1.0, oy, oz);
+  m.turned(x0, low, x0, r, 0.0, TAU, across, 1, 1.0, oy, oz);
+  m.turned(x1, low, x1, r, 0.0, TAU, across, 1, -1.0, oy, oz);
+}
+// Heads of bolts around a flange, on the face that looks along `to`.
+fn bolts(m: inout Mesh, x: f64, r: f64, many: i32, size: f64, to: f64, oy: f64, oz: f64): void {
+  const layer = m.layer;
+  if (layer == 0) m.layer = NEAR;
+  m.paint = steel();
+  for (let i = 0; i < many; i++) {
+    const a = TAU * (i.toF64() + 0.5) / many.toF64();
+    const c = Way(x, oy + r * a.sin(), oz + r * a.cos());
+    m.pipe(c, Way(x + 0.022 * to, c.y, c.z), size, size * 0.96, 6, 1);
+    m.disc(Way(x + 0.022 * to, c.y, c.z), Way(to, 0.0, 0.0), 0.0, size * 0.96, 6);
+  }
+  m.layer = layer;
+}
+
+// One bending magnet in its vessel, 14.3 m long, on its three feet.
+fn dipole(m: inout Mesh, x1: f64, which: i32, first: bool): void {
+  const x0 = x1 - 14.3;
+  const dense = m.dense;
+  if (first) m.layer = CLOSED;
+  m.paint = blue();
+  m.dense = 16.0;
+  m.turned(x0, 0.457, x1, 0.457, 0.0, TAU, 64, 6, 1.0, 0.0, 0.0);
+  m.dense = dense;
+  for (let k = 0; k < 3; k++) {
+    const f = x1 - 14.3 * (0.13 + 0.37 * k.toF64());
+    m.paint = blue();
+    // The open one keeps its feet, and only two of its bands.
+    if (k != 1 || !first) m.layer = 0;
+    band(&m, f - 0.09, f + 0.09, 0.45, 0.472, 48, 0.0, 0.0);
+    m.layer = 0;
+    foot(&m, f);
+  }
+  // Its ends: a flange each, and their bolts.
+  for (let e = 0; e < 2; e++) {
+    const x = choose(e == 0, x0, x1);
+    const s = choose(e == 0, 1.0, -1.0);
+    m.paint = blue();
+    band(&m, x.min(x + 0.045 * s), x.max(x + 0.045 * s), 0.45, 0.505, 48, 0.0, 0.0);
+    bolts(&m, x + 0.045 * s, 0.482, 24, 0.011, s, 0.0, 0.0);
+  }
+  // Marks that surveyors aim at, on top; a port on the side, and its lid.
+  for (let k = 0; k < 2; k++) {
+    const x = x1 - 1.1 - 12.1 * k.toF64();
+    m.paint = steel();
+    m.rod(Way(x, 0.45, 0.16), Way(x, 0.50, 0.17), 0.045, 14);
+    m.paint = white();
+    m.rod(Way(x, 0.49, 0.17), Way(x, 0.53, 0.175), 0.026, 12);
+  }
+  if (first) m.layer = CLOSED;
+  const port = x1 - 4.4 - 5.0 * dice(which + 5);
+  m.paint = steel();
+  m.pipe(Way(port, 0.02, 0.44), Way(port, 0.022, 0.53), 0.085, 0.085, 24, 1);
+  m.pipe(Way(port, 0.022, 0.515), Way(port, 0.022, 0.545), 0.115, 0.115, 24, 1);
+  m.disc(Way(port, 0.022, 0.545), Way(0.0, 0.0, 1.0), 0.0, 0.115, 24);
+  m.disc(Way(port, 0.022, 0.515), Way(0.0, 0.0, -1.0), 0.0, 0.115, 24);
+  for (let i = 0; i < 8; i++) {
+    const a = TAU * i.toF64() / 8.0;
+    const c = Way(port + 0.098 * a.cos(), 0.022 + 0.098 * a.sin(), 0.545);
+    m.rod(c, plus(c, Way(0.0, 0.0, 1.0), 0.014), 0.008, 6);
+  }
+  m.layer = 0;
+  crates(&m, x1, which);
+}
+
+// What holds a magnet: a plate, two jacks, the cradle under the vessel.
+fn foot(m: inout Mesh, x: f64): void {
+  m.paint = zinc();
+  m.box(x, GROUND + 0.015, 0.0, 0.17, 0.015, 0.42, 0.004, 63 - 8);
+  for (let k = 0; k < 2; k++) {
+    const z = choose(k == 0, -0.27, 0.27);
+    m.paint = steel();
+    m.pipe(Way(x, GROUND + 0.03, z), Way(x, -0.62, z), 0.036, 0.036, 16, 1);
+    m.paint = paint(PAINT, 0.42, 0.60, 0.36, 0.03);
+    m.pipe(Way(x, GROUND + 0.03, z), Way(x, -0.80, z), 0.060, 0.056, 18, 1);
+    m.disc(Way(x, -0.80, z), Way(0.0, 1.0, 0.0), 0.0, 0.056, 18);
+    m.paint = steel();
+    m.rod(Way(x, -0.735, z), Way(x, -0.70, z), 0.058, 6);
+    m.rod(Way(x, -0.665, z), Way(x, -0.63, z), 0.058, 6);
+  }
+  m.paint = blue();
+  m.box(x, -0.585, 0.0, 0.10, 0.045, 0.37, 0.008, 63);
+  for (let k = 0; k < 2; k++) {
+    // The cheeks that keep the vessel from rolling.
+    const s = choose(k == 0, -1.0, 1.0);
+    m.brick(
+      Way(x, -0.475, 0.255 * s),
+      Way(0.085, 0.0, 0.0),
+      Way(0.0, 0.085, 0.045 * s),
+      Way(0.0, -0.012 * s, 0.024),
+      0.005,
+      63,
+    );
+  }
+}
+
+// The electronics that watch a magnet, under it, and their cables.
+fn crates(m: inout Mesh, x1: f64, which: i32): void {
+  for (let k = 0; k < 2; k++) {
+    const x = x1 - 4.35 - 5.3 * k.toF64() - 0.5 * dice(7 * which + k);
+    const hx = 0.27 + 0.06 * k.toF64();
+    m.paint = choose_paint(k == 0, paint(PAINT, 0.42, 0.20, 0.21, 0.22), dark());
+    m.box(x, GROUND + 0.20, 0.02, hx, 0.14, 0.20, 0.008, 63);
+    for (let i = 0; i < 2; i++) m.box(
+      x + choose(i == 0, -0.8, 0.8) * hx,
+      GROUND + 0.03,
+      0.02,
+      0.025,
+      0.03,
+      0.18,
+      0.0,
+      3 + 48,
+    );
+    // Its front: drawers, their handles, lights that say all is well.
+    m.layer = NEAR;
+    m.paint = paint(PAINT, 0.36, 0.36, 0.37, 0.375);
+    for (let d = 0; d < 3; d++) {
+      m.box(
+        x + hx * (0.62 * d.toF64() - 0.62),
+        GROUND + 0.20,
+        0.224,
+        hx * 0.295,
+        0.12,
+        0.005,
+        0.0015,
+        16 + 15,
+      );
+    }
+    m.paint = steel();
+    for (let d = 0; d < 3; d++) {
+      const c = x + hx * (0.62 * d.toF64() - 0.62) + hx * 0.2;
+      m.hose(
+        [
+          c,
+          GROUND + 0.13,
+          0.228,
+          c,
+          GROUND + 0.135,
+          0.252,
+          c,
+          GROUND + 0.20,
+          0.256,
+          c,
+          GROUND + 0.265,
+          0.252,
+          c,
+          GROUND + 0.27,
+          0.228,
+        ],
+        0.005,
+        6,
+      );
+    }
+    for (let d = 0; d < 6; d++) {
+      const n = dice(31 * which + 9 * k + d);
+      m.paint = Paint(
+        SMALL,
+        0.5,
+        choose(n > 0.86, 1.0, 0.10),
+        choose(n > 0.86, 0.36, 1.0),
+        0.12,
+        0.0,
+      );
+      const c = x + hx * (0.31 * d.toF64() - 0.80);
+      m.box(c, GROUND + 0.292, 0.2305, 0.0045, 0.0045, 0.002, 0.0, 16);
+    }
+    // Cables, up behind the vessel.
+    for (let c = 0; c < 4; c++) {
+      const a = x + hx * (0.45 * c.toF64() - 0.68);
+      const n = dice(17 * which + 5 * k + c);
+      cable(&m, c + k);
+      m.hose(
+        [
+          a,
+          GROUND + 0.30,
+          -0.12,
+          a + 0.02,
+          GROUND + 0.40,
+          -0.17,
+          a + 0.05 * n,
+          GROUND + 0.44,
+          -0.33,
+          a + 0.10 * n,
+          GROUND + 0.60,
+          -0.47,
+          a + 0.16 * n,
+          GROUND + 0.90,
+          -0.53,
+          a + 0.12,
+          0.35,
+          -0.56,
+          a + 0.12,
+          0.72,
+          -0.62,
+          a + 0.12,
+          1.06,
+          -0.86,
+          a + 0.12,
+          1.25,
+          -0.82,
+        ],
+        0.009 + 0.004 * n,
+        6,
+      );
+    }
+    m.layer = 0;
+  }
+}
+
+// One magnet stands open, from the outside in: its vessel, a quilt of silver
+// against the heat, a screen, the iron and what clasps the coils, and in them
+// the two pipes, one for each beam.
+fn opened(m: inout Mesh, x1: f64): void {
+  const x0 = x1 - 14.3;
+  const c0 = x0 + 3.9;
+  const c1 = x0 + 11.1;
+  const dense = m.dense;
+  m.dense = 16.0;
+  m.paint = blue();
+  m.turned(x0, 0.457, c0, 0.457, 0.0, TAU, 64, 2, 1.0, 0.0, 0.0);
+  m.turned(c1, 0.457, x1, 0.457, 0.0, TAU, 64, 2, 1.0, 0.0, 0.0);
+  // What is left of it: its back and its floor.
+  const a0 = 2.05;
+  const a1 = TAU - 0.55;
+  m.turned(c0, 0.457, c1, 0.457, a0, a1, 40, 3, 1.0, 0.0, 0.0);
+  m.paint = paint(PAINT, 0.85, 0.42, 0.40, 0.37);
+  m.turned(c0, 0.445, c1, 0.445, a0, a1, 40, 3, -1.0, 0.0, 0.0);
+  m.paint = steel();
+  for (let e = 0; e < 2; e++) {
+    // The thickness of the steel where it was cut.
+    const a = choose(e == 0, a0, a1);
+    const s = choose(e == 0, -1.0, 1.0);
+    m.sheet(1, 1, 0.012, c1 - c0, 2);
+    for (let k = 0; k < 4; k++) {
+      const r = choose(k % 2 == 0, 0.445, 0.457);
+      m.corner(
+        choose(k < 2, c0, c1),
+        r * a.sin(),
+        r * a.cos(),
+        Way(0.0, a.cos() * s, -a.sin() * s),
+      );
+    }
+    const x = choose(e == 0, c0, c1);
+    m.disc(Way(x, 0.0, 0.0), Way(-s, 0.0, 0.0), 0.442, 0.457, 64);
+  }
+  // The quilt, whole at both ends, then cut back step by step.
+  for (let e = 0; e < 2; e++) {
+    const s = choose(e == 0, 1.0, -1.0);
+    const x = choose(e == 0, c0, c1);
+    const ends = [x - 0.3 * s, x + 0.95 * s, x + 1.75 * s, x + 2.35 * s];
+    m.paint = Paint(QUILT, 0.24, 0.88, 0.88, 0.89, 1.0);
+    along(&m, ends[0], ends[1], 0.425, s);
+    m.paint = metal(0.36, 0.80, 0.80, 0.81);
+    along(&m, ends[1] - 0.05 * s, ends[2], 0.372, s);
+    m.paint = Paint(QUILT, 0.24, 0.90, 0.80, 0.55, 1.0);
+    along(&m, ends[2] - 0.05 * s, ends[2] + 0.12 * s, 0.318, s);
+    m.paint = metal(0.30, 0.56, 0.555, 0.545);
+    along(&m, ends[2], ends[3], 0.285, s);
+    section(&m, ends[3], s);
+  }
+  m.dense = dense;
+  // Between the two halves of the iron: the coils in their collars, then the
+  // bare pipes, open in the middle on what goes through them.
+  const in0 = c0 + 2.35;
+  const in1 = c1 - 2.35;
+  const mid = (in0 + in1) / 2.0;
+  for (let k = 0; k < 2; k++) {
+    const z = choose(k == 0, -0.097, 0.097);
+    for (let e = 0; e < 2; e++) {
+      const s = choose(e == 0, 1.0, -1.0);
+      const x = choose(e == 0, in0, in1);
+      m.paint = metal(0.30, 0.86, 0.48, 0.32);
+      tube(&m, x, x + 0.62 * s, 0.060, s, z);
+      m.disc(Way(x + 0.62 * s, 0.0, z), Way(s, 0.0, 0.0), 0.030, 0.060, 32);
+      m.paint = steel();
+      for (let r = 0; r < 3; r++) {
+        const c = x + (0.10 + 0.17 * r.toF64()) * s;
+        band(&m, c - 0.022, c + 0.022, 0.060, 0.086, 32, 0.0, z);
+      }
+      m.paint = metal(0.22, 0.66, 0.64, 0.61);
+      tube(&m, x + 0.62 * s, mid - 0.20 * s, 0.028, s, z);
+      m.paint = metal(0.30, 0.90, 0.55, 0.38);
+      m.turned(
+        (x + 0.62 * s).min(mid - 0.20 * s),
+        0.0255,
+        (x + 0.62 * s).max(mid - 0.20 * s),
+        0.0255,
+        0.0,
+        TAU,
+        24,
+        1,
+        -1.0,
+        0.0,
+        z,
+      );
+      m.disc(Way(mid - 0.20 * s, 0.0, z), Way(s, 0.0, 0.0), 0.0255, 0.028, 24);
+    }
+  }
+  // Posts that carry the cold weight, and let no heat through.
+  m.paint = paint(PAINT, 0.5, 0.32, 0.36, 0.10);
+  for (let k = 0; k < 2; k++) {
+    const x = choose(k == 0, c0 + 1.55, c1 - 1.55);
+    m.pipe(Way(x, -0.45, 0.0), Way(x, -0.29, 0.0), 0.10, 0.10, 24, 1);
+  }
+}
+// A round of radius r from x0 on, whichever way it goes, and its end.
+fn along(m: inout Mesh, x0: f64, x1: f64, r: f64, s: f64): void {
+  m.turned(x0.min(x1), r, x0.max(x1), r, 0.0, TAU, 56, 2, 1.0, 0.0, 0.0);
+  m.disc(Way(x1, 0.0, 0.0), Way(s, 0.0, 0.0), r - 0.012, r, 56);
+}
+fn tube(m: inout Mesh, x0: f64, x1: f64, r: f64, _s: f64, z: f64): void {
+  m.turned(x0.min(x1), r, x0.max(x1), r, 0.0, TAU, 32, 1, 1.0, 0.0, z);
+}
+// The iron, cut across: plates, the collars that clasp both coils, the coils,
+// the holes the helium goes through.
+fn section(m: inout Mesh, x: f64, s: f64): void {
+  const to = Way(s, 0.0, 0.0);
+  m.paint = metal(0.5, 0.30, 0.30, 0.31);
+  m.disc(Way(x, 0.0, 0.0), to, 0.0, 0.285, 56);
+  m.paint = metal(0.34, 0.62, 0.61, 0.60);
+  for (let k = 0; k < 2; k++) {
+    const z = choose(k == 0, -0.097, 0.097);
+    m.disc(Way(x + 0.002 * s, 0.0, z), to, 0.0, 0.100, 40);
+  }
+  m.paint = metal(0.34, 0.62, 0.61, 0.60);
+  m.plate(Way(x + 0.002 * s, 0.0, 0.0), Way(0.0, 0.0, -0.097 * s), Way(0.0, 0.092, 0.0), 1, 1);
+  for (let k = 0; k < 2; k++) {
+    const z = choose(k == 0, -0.097, 0.097);
+    m.paint = metal(0.32, 0.86, 0.46, 0.30);
+    m.disc(Way(x + 0.004 * s, 0.0, z), to, 0.0, 0.060, 40);
+  }
+  m.paint = dark();
+  for (let k = 0; k < 4; k++) {
+    const a = TAU * (k.toF64() + 0.5) / 4.0;
+    m.disc(Way(x + 0.002 * s, 0.205 * a.sin(), 0.205 * a.cos()), to, 0.0, 0.022, 18);
+  }
+}
+fn choose_paint(test: bool, yes: Paint, no: Paint): Paint {
+  if (test) return yes;
+  return no;
+}
+// The colour of a cable, by a number.
+fn cable(m: inout Mesh, n: i32): void {
+  const k = dice(3 * n + 1);
+  m.paint = paint(CABLE, 0.5, 0.020, 0.020, 0.022);
+  if (k > 0.52) m.paint = paint(CABLE, 0.5, 0.17, 0.17, 0.175);
+  if (k > 0.70) m.paint = paint(CABLE, 0.48, 0.55, 0.15, 0.015);
+  if (k > 0.82) m.paint = paint(CABLE, 0.5, 0.015, 0.05, 0.17);
+  if (k > 0.90) m.paint = paint(CABLE, 0.5, 0.36, 0.020, 0.018);
+  if (k > 0.96) m.paint = paint(CABLE, 0.5, 0.05, 0.22, 0.06);
+}
+
+// Between two magnets: bellows that give as they cool, and their sleeve.
+fn joint(m: inout Mesh, x1: f64, x0: f64): void {
+  const long = x1 - x0;
+  let xs: Array<f64> = [];
+  let rs: Array<f64> = [];
+  const put = 0.30;
+  for (let side = 0; side < 2; side++) {
+    xs = [];
+    rs = [];
+    const from = choose(side == 0, x0, x1 - put);
+    for (let k = 0; k <= 36; k++) {
+      const t = k.toF64() / 36.0;
+      xs.push(from + put * t);
+      rs.push(0.470 + 0.014 * (TAU * 6.0 * t).cos());
+    }
+    m.paint = metal(0.24, 0.62, 0.61, 0.59);
+    m.lathe(xs, rs, 48, 0.0, 0.0);
+  }
+  m.paint = metal(0.33, 0.58, 0.575, 0.565);
+  band(&m, x0 + put - 0.01, x1 - put + 0.01, 0.45, 0.492, 48, 0.0, 0.0);
+  for (let e = 0; e < 2; e++) {
+    const x = choose(e == 0, x0 + put + 0.03, x1 - put - 0.03);
+    m.paint = steel();
+    band(&m, x - 0.02, x + 0.02, 0.48, 0.525, 48, 0.0, 0.0);
+  }
+  // The strap that closes it.
+  m.paint = steel();
+  m.box((x0 + x1) / 2.0, 0.505, 0.0, long / 2.0 - put - 0.06, 0.012, 0.03, 0.003, 63);
+}
+
+// The magnet that gathers the beams, shorter and white, and the box through
+// which the cold comes in.
+fn gatherer(m: inout Mesh): void {
+  const x1 = -47.48;
+  const x0 = -52.95;
+  const dense = m.dense;
+  m.paint = white();
+  m.dense = 15.0;
+  m.turned(x0, 0.457, x1, 0.457, 0.0, TAU, 64, 3, 1.0, 0.0, 0.0);
+  m.dense = dense;
+  for (let k = 0; k < 2; k++) {
+    const f = x1 - 1.1 - 3.3 * k.toF64();
+    m.paint = white();
+    band(&m, f - 0.08, f + 0.08, 0.45, 0.470, 48, 0.0, 0.0);
+    foot(&m, f);
+  }
+  for (let e = 0; e < 2; e++) {
+    const x = choose(e == 0, x0, x1);
+    const s = choose(e == 0, 1.0, -1.0);
+    m.paint = white();
+    band(&m, x.min(x + 0.045 * s), x.max(x + 0.045 * s), 0.45, 0.505, 48, 0.0, 0.0);
+    bolts(&m, x + 0.045 * s, 0.482, 24, 0.011, s, 0.0, 0.0);
+  }
+  // The cold goes over from its pipe: up, across, and down.
+  const x = -50.0;
+  m.paint = steel();
+  let at: Array<f64> = [];
+  for (let k = 0; k <= 12; k++) {
+    const t = TAU / 2.0 * k.toF64() / 12.0;
+    at.push(x);
+    at.push(0.80 + 0.30 * t.sin());
+    at.push(-0.43 - 0.36 * t.cos());
+  }
+  m.hose(at, 0.155, 28);
+  m.pipe(Way(x, 0.60, -0.79), Way(x, 0.80, -0.79), 0.155, 0.155, 28, 1);
+  m.pipe(Way(x, 0.40, -0.07), Way(x, 0.80, -0.07), 0.155, 0.155, 28, 1);
+  for (let k = 0; k < 2; k++) {
+    const z = choose(k == 0, -0.79, -0.07);
+    m.rod(Way(x, 0.76, z), Way(x, 0.80, z), 0.195, 28);
+    m.rod(Way(x, 0.805, z), Way(x, 0.845, z), 0.195, 28);
+  }
+}
+
+// The pipe that brings the cold, 13 km of helium at 4.5 K, along the wall.
+fn cold(m: inout Mesh): void {
+  const y = 0.40;
+  const z = -0.83;
+  const dense = m.dense;
+  m.paint = metal(0.36, 0.56, 0.565, 0.57);
+  m.dense = 12.0;
+  m.mark(2);
+  m.turned(-LONG, 0.325, 0.0, 0.325, 0.0, TAU, 52, 21, 1.0, y, z);
+  m.dense = dense;
+  for (let k = 0; k < 16; k++) {
+    const x = -1.67 - LONG / 16.0 * k.toF64();
+    m.paint = steel();
+    band(&m, x - 0.016, x + 0.016, 0.32, 0.343, 48, y, z);
+    if (k % 4 == 1) {
+      let xs: Array<f64> = [];
+      let rs: Array<f64> = [];
+      for (let i = 0; i <= 30; i++) {
+        const t = i.toF64() / 30.0;
+        xs.push(x + 0.12 + 0.26 * t);
+        rs.push(0.338 + 0.012 * (TAU * 5.0 * t).cos());
+      }
+      m.lathe(xs, rs, 48, y, z);
+    }
+    // What carries it, from the ground.
+    if (k % 2 == 0) {
+      m.paint = paint(PAINT, 0.45, 0.10, 0.17, 0.24);
+      m.box(x - 0.5, (GROUND + 0.06) / 2.0, z, 0.04, (0.06 - GROUND) / 2.0, 0.05, 0.004, 3 + 48);
+      m.box(x - 0.5, 0.055, z, 0.05, 0.02, 0.20, 0.004, 63);
+    }
+  }
+  // Smaller ones above: water, air, and their collars.
+  const pipes = [0.055, 0.98, -1.07, 0.042, 1.115, -1.02, 0.030, 0.88, -1.10];
+  for (let p = 0; p < 3; p++) {
+    const r = pipes[3 * p];
+    const oy = pipes[3 * p + 1];
+    const oz = pipes[3 * p + 2];
+    m.paint = zinc();
+    if (p == 1) m.paint = paint(PAINT, 0.40, 0.05, 0.22, 0.11);
+    if (p == 2) m.paint = metal(0.30, 0.86, 0.50, 0.34);
+    m.turned(-LONG, r, 0.0, r, 0.0, TAU, 14, 21, 1.0, oy, oz);
+    for (let k = 0; k < 20; k++) {
+      const x = -1.2 - LONG / 20.0 * k.toF64();
+      m.paint = steel();
+      band(&m, x - 0.014, x + 0.014, r, r + 0.007, 14, oy, oz);
+    }
+  }
+}
+
+// Ladders of cables along both walls, and the arms that hold them.
+fn trays(m: inout Mesh): void {
+  for (let t = 0; t < 5; t++) {
+    const outer = t < 3;
+    const y = choose(outer, 1.27 + 0.19 * t.toF64(), 1.36 + 0.24 * (t - 3).toF64());
+    const z = choose(outer, -0.62 + 0.10 * t.toF64(), 2.20 - 0.10 * (t - 3).toF64());
+    const half = choose(outer, 0.20 - 0.02 * t.toF64(), 0.15);
+    m.paint = zinc();
+    // Two rails, seen from both sides, and rungs: the cables show between.
+    for (let e = 0; e < 2; e++) {
+      const s = choose(e == 0, -1.0, 1.0);
+      const c = Way(-LONG / 2.0, y + 0.025, z + half * s);
+      m.plate(c, Way(0.0, 0.035, 0.0), Way(LONG / 2.0 * s, 0.0, 0.0), 1, 21);
+      m.plate(
+        Way(c.x, c.y, c.z - 0.003 * s),
+        Way(0.0, 0.035, 0.0),
+        Way(-LONG / 2.0 * s, 0.0, 0.0),
+        1,
+        21,
+      );
+    }
+    const rungs = 178;
+    for (let k = 0; k < rungs; k++) {
+      const x = -LONG * (k.toF64() + 0.5) / rungs.toF64();
+      m.box(x, y - 0.004, z, 0.013, 0.006, half, 0.0, 8 + 1 + 2);
+    }
+    for (let k = 0; k < 21; k++) {
+      const x = -0.9 - LONG / 21.0 * k.toF64();
+      const wall = wallAt(y - 0.03, outer);
+      m.box(
+        x,
+        y - 0.022,
+        (z + wall) / 2.0 + choose(outer, 0.09, -0.07),
+        0.021,
+        0.020,
+        (z - wall).abs() / 2.0 + 0.10,
+        0.003,
+        63,
+      );
+    }
+    const many = choose(outer, 13.0, 9.0).toI32();
+    for (let c = 0; c < many; c++) {
+      const n = 40 * t + c;
+      const thick = 0.008 + 0.013 * dice(n) * dice(n + 7);
+      const own = 2.0 * (c.toF64() + 0.5) / many.toF64() - 1.0;
+      const drift = 0.35 * (dice(n + 3) - 0.5);
+      let at: Array<f64> = [];
+      for (let k = 0; k <= 42; k++) {
+        const x = -LONG * k.toF64() / 42.0;
+        const w = TAU * k.toF64() / 42.0;
+        const off = own +
+          drift * ((w + 6.0 * dice(n + 1)).sin() + 0.6 * (3.0 * w + 6.0 * dice(n + 2)).sin());
+        at.push(x);
+        at.push(
+          y + 0.006 + thick * (1.0 + 1.3 * dice(n + 5)) + 0.004 * (w * 5.0 + n.toF64()).sin(),
+        );
+        at.push(z + half * 0.86 * off.max(-1.0).min(1.0));
+      }
+      cable(&m, n);
+      m.hose(at, thick, 6);
+    }
+  }
+}
+// Where the wall is at that height, on the magnets' side or on the other.
+fn wallAt(y: f64, outer: bool): f64 {
+  const half = (ROUND * ROUND - (y - HIGH) * (y - HIGH)).sqrt();
+  return DEEP + choose(outer, -half, half);
+}
+
+// The lamps, the rail of the crane, a pipe that sniffs for smoke.
+fn overhead(m: inout Mesh): void {
+  const step = LONG / 7.0;
+  for (let k = 0; k < 7; k++) {
+    const x = -step * (k.toF64() + 0.5);
+    const y = 2.175;
+    const z = 0.52;
+    m.paint = white();
+    m.box(x, y, z, 0.70, 0.028, 0.055, 0.006, 63);
+    // Its wings throw the light down.
+    for (let e = 0; e < 2; e++) {
+      const s = choose(e == 0, -1.0, 1.0);
+      m.brick(
+        Way(x, y - 0.018, z + 0.088 * s),
+        Way(0.70, 0.0, 0.0),
+        Way(0.0, 0.002, 0.0005 * s),
+        Way(0.0, -0.016 * s, 0.038),
+        0.0,
+        63,
+      );
+    }
+    for (let e = 0; e < 2; e++) {
+      const s = choose(e == 0, -1.0, 1.0);
+      m.paint = Paint(LAMP, 1.0, 1.0, 0.93, 0.82, 0.0);
+      m.pipe(
+        Way(x - 0.63, y - 0.052, z + 0.035 * s),
+        Way(x + 0.63, y - 0.052, z + 0.035 * s),
+        0.0135,
+        0.0135,
+        10,
+        1,
+      );
+      m.paint = white();
+      for (let n = 0; n < 2; n++) {
+        const c = x + choose(n == 0, -0.655, 0.655);
+        m.box(c, y - 0.045, z + 0.035 * s, 0.022, 0.024, 0.017, 0.003, 63);
+      }
+    }
+    m.lamp(Way(x, y - 0.07, z), Way(0.63, 0.0, 0.0), Way(0.0, 0.0, 0.06), 78.0, 71.0, 60.0);
+    // What goes up past its wings, and lights the vault.
+    m.lamp(Way(x, y + 0.035, z), Way(0.63, 0.0, 0.0), Way(0.0, 0.0, -0.05), 34.0, 31.0, 26.2);
+    m.paint = zinc();
+    for (let n = 0; n < 2; n++) {
+      const c = x + choose(n == 0, -0.5, 0.5);
+      m.pipe(Way(c, y + 0.02, z), Way(c, 2.31, z), 0.006, 0.006, 6, 1);
+    }
+  }
+  // The conduit that feeds them.
+  m.paint = zinc();
+  m.turned(-LONG, 0.0125, 0.0, 0.0125, 0.0, TAU, 8, 21, 1.0, 2.262, 0.60);
+  // The rail: a beam in I, hung from the vault.
+  m.paint = paint(PAINT, 0.42, 0.62, 0.33, 0.02);
+  const rz = 1.18;
+  const mid = -LONG / 2.0;
+  const all = LONG / 2.0;
+  m.plate(Way(mid, 1.900, rz), Way(0.0, 0.0, 0.055), Way(-all, 0.0, 0.0), 1, 21);
+  for (let e = 0; e < 2; e++) {
+    const s = choose(e == 0, -1.0, 1.0);
+    m.plate(Way(mid, 1.906, rz + 0.055 * s), Way(0.0, 0.006 * s, 0.0), Way(-all, 0.0, 0.0), 1, 21);
+    m.plate(Way(mid, 1.912, rz + 0.030 * s), Way(0.0, 0.0, 0.025), Way(all, 0.0, 0.0), 1, 21);
+    m.plate(Way(mid, 1.985, rz + 0.005 * s), Way(0.0, 0.073 * s, 0.0), Way(-all, 0.0, 0.0), 1, 21);
+    m.plate(Way(mid, 2.058, rz + 0.030 * s), Way(0.0, 0.0, 0.025), Way(-all, 0.0, 0.0), 1, 21);
+    m.plate(Way(mid, 2.064, rz + 0.055 * s), Way(0.0, 0.006 * s, 0.0), Way(-all, 0.0, 0.0), 1, 21);
+  }
+  m.paint = zinc();
+  for (let k = 0; k < 14; k++) {
+    const x = -1.4 - LONG / 14.0 * k.toF64();
+    m.box(x, 2.11, rz, 0.05, 0.04, 0.075, 0.003, 63);
+    m.pipe(Way(x, 2.14, rz), Way(x, 2.27, rz), 0.012, 0.012, 8, 1);
+  }
+  m.paint = paint(PAINT, 0.40, 0.46, 0.022, 0.016);
+  m.turned(-LONG, 0.0135, 0.0, 0.0135, 0.0, TAU, 8, 21, 1.0, 2.16, 1.36);
+}
+
+// What the people of the tunnel use, on the wall along which they walk.
+fn aisle(m: inout Mesh): void {
+  // Two conduits, and boxes to plug in.
+  for (let k = 0; k < 2; k++) {
+    const y = 0.42 + 0.06 * k.toF64();
+    m.paint = zinc();
+    m.turned(-LONG, 0.014, 0.0, 0.014, 0.0, TAU, 8, 21, 1.0, y, wallAt(y, false) - 0.025);
+  }
+  for (let k = 0; k < 3; k++) {
+    const x = -8.0 - LONG / 3.0 * k.toF64();
+    const z = wallAt(0.62, false);
+    m.paint = paint(PAINT, 0.42, 0.30, 0.31, 0.32);
+    m.box(x, 0.66, z - 0.075, 0.20, 0.16, 0.065, 0.006, 63);
+    for (let i = 0; i < 3; i++) {
+      const c = x - 0.12 + 0.12 * i.toF64();
+      m.paint = choose_paint(
+        i == 0,
+        paint(PAINT, 0.35, 0.42, 0.015, 0.012),
+        paint(PAINT, 0.35, 0.012, 0.06, 0.30),
+      );
+      m.rod(Way(c, 0.60, z - 0.135), Way(c, 0.575, z - 0.185), 0.036, 16);
+    }
+    // The red one: what to press, and what puts a fire out beneath.
+    m.paint = paint(PAINT, 0.34, 0.52, 0.018, 0.014);
+    m.box(x - 0.62, 0.66, z - 0.055, 0.11, 0.14, 0.045, 0.008, 63);
+    m.paint = white();
+    m.box(x - 0.62, 0.66, z - 0.103, 0.06, 0.06, 0.004, 0.001, 63 - 32);
+    const w = wallAt(-0.45, false);
+    m.paint = paint(PAINT, 0.24, 0.50, 0.014, 0.012);
+    const c = Way(x - 0.62, 0.0, w - 0.13);
+    m.pipe(Way(c.x, -0.62, c.z), Way(c.x, -0.20, c.z), 0.075, 0.075, 22, 1);
+    let xs: Array<f64> = [];
+    for (let i = 0; i <= 6; i++) xs.push(i.toF64() / 6.0 * TAU / 4.0);
+    for (let i = 0; i < 6; i++) m.pipe(
+      Way(c.x, -0.20 + 0.06 * xs[i].sin(), c.z),
+      Way(c.x, -0.20 + 0.06 * xs[i + 1].sin(), c.z),
+      0.075 * xs[i].cos().max(0.24),
+      0.075 * xs[i + 1].cos().max(0.24),
+      22,
+      1,
+    );
+    m.paint = dark();
+    m.rod(Way(c.x, -0.145, c.z), Way(c.x, -0.095, c.z), 0.021, 12);
+    m.box(c.x + 0.03, -0.085, c.z, 0.055, 0.010, 0.012, 0.003, 63);
+    m.hose(
+      [
+        c.x - 0.02,
+        -0.11,
+        c.z,
+        c.x - 0.09,
+        -0.11,
+        c.z - 0.01,
+        c.x - 0.115,
+        -0.20,
+        c.z - 0.02,
+        c.x - 0.10,
+        -0.40,
+        c.z - 0.02,
+        c.x - 0.09,
+        -0.52,
+        c.z - 0.02,
+      ],
+      0.011,
+      8,
+    );
+  }
+  // Which way to go, how far; what is cold here; which part of the ring.
+  for (let k = 0; k < 2; k++) {
+    const x = -13.5 - 26.7 * k.toF64();
+    const y = 1.18;
+    const z = wallAt(y, false) - 0.03;
+    m.paint = paint(SIGN, 0.4, 0.70, 0.70, 0.68);
+    m.sign(Way(x, y, z), Way(0.30, 0.0, 0.0), Way(0.0, 0.147, -0.03), 0.5, 0.25, 1.0, 0.5);
+    m.sign(
+      Way(x - 1.0, y - 0.02, z),
+      Way(0.13, 0.0, 0.0),
+      Way(0.0, 0.255, -0.05),
+      0.5,
+      0.5,
+      0.75,
+      1.0,
+    );
+  }
+  // The gutter along the aisle, under its grate.
+  m.paint = Paint(GRATE, 0.5, 0.42, 0.42, 0.41, 1.0);
+  m.plate(
+    Way(-LONG / 2.0, GROUND + 0.004, 1.98),
+    Way(0.0, 0.0, 0.10),
+    Way(LONG / 2.0, 0.0, 0.0),
+    1,
+    21,
+  );
+}

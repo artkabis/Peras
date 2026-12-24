@@ -17,6 +17,4 @@ export declare const __perasHeap: {
   checkLeaks(): void;
   array<K extends keyof PerasKinds>(kind: K, init: number | readonly (K extends "i64" | "u64" ? bigint : K extends "bool" ? boolean : number)[]): PerasArray<K>;
 };
-export declare function bend(x: number): number;
-export declare function tunnel(): number[];
-export declare function detector(): number[];
+export declare function write(which: number, bodies: readonly number[] | Float32Array | PerasArray<"f32">, bodyFaces: readonly number[] | Int32Array | PerasArray<"i32">, starts: readonly number[] | Int32Array | PerasArray<"i32">, corners: number[] | Float32Array | PerasArray<"f32">, faces: number[] | Int32Array | PerasArray<"i32">, lamps: number[] | Float32Array | PerasArray<"f32">, sheets: number[] | Int32Array | PerasArray<"i32">, told: number[] | Int32Array | PerasArray<"i32">, side: number): void;

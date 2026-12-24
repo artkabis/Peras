@@ -1,0 +1,28 @@
+import { hall } from "./hall.peras";
+import { Mesh, written } from "./mesh.peras";
+import { tunnel } from "./tunnel.peras";
+import { People } from "./visitor.peras";
+
+// The collider, part by part: its tunnel, or the cavern of its detector.
+fn part(which: i32, people: People): Mesh {
+  if (which == 0) return tunnel(people);
+  return hall(people);
+}
+
+// Writes a part whole, as mesh.peras tells, with the people visitor.peras
+// puts there.
+export fn write(
+  which: i32,
+  bodies: Array<f32>,
+  bodyFaces: Array<i32>,
+  starts: Array<i32>,
+  corners: inout Array<f32>,
+  faces: inout Array<i32>,
+  lamps: inout Array<f32>,
+  sheets: inout Array<i32>,
+  told: inout Array<i32>,
+  side: i32,
+): void {
+  let m = part(which, People(bodies.copy(), bodyFaces.copy(), starts.copy()));
+  written(&m, &corners, &faces, &lamps, &sheets, &told, side);
+}

@@ -43,7 +43,9 @@ export function pictures(gl: WebGL2RenderingContext, most: number): Pictures {
       colorSpaceConversion: "none",
       premultiplyAlpha: "none",
     }).catch(() => createImageBitmap(blob));
-    if (image.width > most) {
+    // What is kept there point by point is never made smaller.
+    const exact = name.startsWith("light-");
+    if (image.width > most && !exact) {
       const smaller = await createImageBitmap(image, {
         resizeWidth: most,
         resizeHeight: Math.round((image.height * most) / image.width),
@@ -61,15 +63,17 @@ export function pictures(gl: WebGL2RenderingContext, most: number): Pictures {
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     // What is measured is read as it is, what is seen as light.
-    const kind = name.endsWith("-shape") ? gl.RGBA8 : gl.SRGB8_ALPHA8;
+    const kind = exact || name.endsWith("-shape") ? gl.RGBA8 : gl.SRGB8_ALPHA8;
     gl.texImage2D(gl.TEXTURE_2D, 0, kind, gl.RGBA, gl.UNSIGNED_BYTE, image);
     image.close();
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (!exact) gl.generateMipmap(gl.TEXTURE_2D);
+    const less = exact ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, less);
     const round = /^(earth|planck|planet|sky)/.test(name);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, round ? gl.REPEAT : gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    if (finer !== null) gl.texParameteri(gl.TEXTURE_2D, finer.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    if (finer !== null && !exact)
+      gl.texParameteri(gl.TEXTURE_2D, finer.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     mine.texture = texture;
   };
   return {

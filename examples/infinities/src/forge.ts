@@ -1,6 +1,5 @@
 import { COUNT, N, universe, type Fields } from "./cosmos.ts";
 import * as bend from "./bend.peras";
-import * as machine from "./machine.peras";
 import * as matter from "./matter.peras";
 import { race } from "./race.ts";
 import * as star from "./tear.peras";
@@ -21,7 +20,6 @@ export type Order =
       wide: number;
       high: number;
     }
-  | { kind: "faces"; name: "tunnel" | "detector" }
   | { kind: "bend" }
   | { kind: "tear" }
   | { kind: "race"; rounds: number };
@@ -29,7 +27,6 @@ export type News =
   | { kind: "state"; index: number; a: number; data: Uint16Array; ms: number }
   | { kind: "ready"; cluster: [number, number, number]; ms: number }
   | { kind: "form"; id: string; small: boolean; data: Uint16Array }
-  | { kind: "faces"; name: string; data: Float32Array }
   /** The ways of light around a black hole, `wide` columns of them. */
   | { kind: "bend"; data: Float32Array; wide: number }
   | ({ kind: "tear" } & Passage)
@@ -203,11 +200,6 @@ addEventListener("message", (e: MessageEvent<Order>) => {
         drawn[id]?.(out, count, pixels, wide, high);
         pixels.release();
         deal(id, out, count);
-        break;
-      }
-      case "faces": {
-        const data = Float32Array.from(machine[order.name]());
-        say({ kind: "faces", name: order.name, data }, [data.buffer]);
         break;
       }
       case "bend": {

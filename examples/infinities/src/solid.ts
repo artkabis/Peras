@@ -1,3 +1,4 @@
+import { machines, type Machines } from "./machine.ts";
 import type { Pictures } from "./pictures.ts";
 import { glow } from "./light.ts";
 import { NEAR, programs, type Program, type View } from "./scene.ts";
@@ -565,7 +566,8 @@ void main() {
   }
   vec3 all = ground * mix(through, sqrt(through), low) * mix(1.0, 1.75, low) * cover + sky;
   float solid = max(cover, 1.0 - through.g);
-  vec2 g = gathered((up + rd * min(far, 4.0) - a) * 9.0, seen);
+  // From afar it gathers; near the ground its sky only fades, as the country.
+  vec2 g = low > 0.5 ? vec2(seen, 0.0) : gathered((up + rd * min(far, 4.0) - a) * 9.0, seen);
   colour = vec4(all * g.x + vec3(0.5, 0.75, 1.0) * g.y * cover * 0.10, solid * g.x);
   gl_FragDepth = cover > 0.5 && g.x > 0.5 ? deep(t * big * rd.z) : 1.0;
 }`;
@@ -634,11 +636,15 @@ void main() {
   float day = max(dot(n, sun), 0.0) / max(sun.y, 0.2);
   // The picture has the light of its own hour: only a part is added.
   vec3 lit = c * (0.55 + 0.75 * day) * 2.5;
+  // Water: the dark of its depth, the sky it mirrors, the Sun broken by its
+  // waves, more of them where the wind passes.
   vec3 up = mix(n, vec3(0.0, 1.0, 0.0), water);
   float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(up, toEye), 0.0), 5.0);
   vec3 h = normalize(sun + toEye);
-  lit = mix(lit, lit * 0.8 + vec3(0.30, 0.46, 0.72) * fresnel * 1.6, water);
-  lit += water * pow(max(dot(up, h), 0.0), 260.0) * 3.0;
+  float wind = clouded(vec3(p / vec2(2600.0, 900.0), time * 0.01));
+  vec3 lake = vec3(0.012, 0.046, 0.078) * (0.7 + 0.6 * wind) + vec3(0.30, 0.46, 0.72) * fresnel * (1.1 + 0.8 * wind);
+  lake += vec3(1.0, 0.86, 0.66) * pow(max(h.y, 0.0), mix(900.0, 160.0, wind)) * 2.2;
+  lit = mix(lit, lake, water);
   // The air between, by how much of it the look goes through: a little from
   // straight above, much toward the horizon.
   vec3 at = vec3(p.x, place.y * tall, p.y);
@@ -657,165 +663,6 @@ void main() {
   float edge = smoothstep(0.5, 0.20, length(b));
   float cover = edge * seen;
   colour = vec4(lit, 1.0) * cover;
-}`;
-/** The machine: what each face is made of, under lamps. */
-const MACHINE = `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 place;
-layout(location = 1) in vec3 way;
-layout(location = 2) in vec2 made;
-uniform vec2 focal, aside;
-uniform mat3 turn;
-uniform vec3 shift;
-uniform float scale;
-out vec3 where;
-out vec3 normal;
-out vec2 kind;
-void main() {
-  where = place;
-  normal = way;
-  kind = made;
-  vec3 q = turn * (place * scale + shift);
-  gl_Position = vec4(q.xy * focal + aside * q.z, q.z - ${String(2 * NEAR)}, q.z);
-}`;
-const MACHINERY = `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 where;
-in vec3 normal;
-in vec2 kind;
-out vec4 colour;
-uniform float seen, time, flash, scale, tunnel;
-uniform vec3 eye;
-${NOISE}
-// One lamp, a small ball of light: Lambert and the gloss of GGX.
-vec3 lamp(vec3 at, vec3 light, vec3 p, vec3 n, vec3 v, vec3 base, vec3 gloss, float rough) {
-  vec3 to = at - p;
-  float d2 = dot(to, to);
-  vec3 l = to / sqrt(d2);
-  float nl = max(dot(n, l), 0.0);
-  if (nl <= 0.0) return vec3(0.0);
-  vec3 h = normalize(l + v);
-  float nh = max(dot(n, h), 0.0), nv = max(dot(n, v), 0.05), vh = max(dot(v, h), 0.0);
-  float a2 = rough * rough * rough * rough;
-  float d = nh * nh * (a2 - 1.0) + 1.0;
-  float g = 1.0 / mix(4.0 * nl * nv, 2.0, rough);
-  vec3 f = gloss + (1.0 - gloss) * pow(1.0 - vh, 5.0);
-  return (base * 0.318 + f * min(a2 / (3.1416 * d * d) * g, 24.0)) * light * nl / d2;
-}
-void main() {
-  vec3 p = where;
-  vec3 v = normalize(eye - p);
-  vec3 n = normalize(normal);
-  // A face has one side: from behind, one sees through.
-  if (dot(n, v) < 0.0) discard;
-  int as = int(kind.x + 0.5);
-  float own = kind.y;
-  float worn = clouded(p * 1.7);
-  float fine = noise(p * 22.0);
-  vec3 base = vec3(0.4);
-  vec3 gloss = vec3(0.04);
-  float rough = 0.6;
-  vec3 shine = vec3(0.0);
-  if (as == 0) {
-    base = vec3(0.34, 0.33, 0.315) * (0.72 + 0.5 * worn) * (0.92 + 0.16 * fine);
-    // The joints of the cast rings.
-    float joint = abs(fract(p.x / 2.61 + 0.5) - 0.5) * 2.61;
-    if (tunnel > 0.5) base *= 0.62 + 0.38 * smoothstep(0.012, 0.03, joint);
-    rough = 0.85;
-  } else if (as == 1) {
-    base = vec3(0.012, 0.075, 0.42) * (0.9 + 0.2 * worn);
-    rough = 0.34;
-    gloss = vec3(0.05);
-  } else if (as == 2) {
-    base = vec3(0.10);
-    gloss = vec3(0.62, 0.61, 0.59);
-    rough = 0.30 + 0.18 * worn;
-  } else if (as == 3) {
-    // Aluminium, banded in orange.
-    float band = smoothstep(0.0, 0.03, abs(fract(own / 2.4) - 0.5) - 0.34);
-    base = mix(vec3(0.42, 0.42, 0.43), vec3(0.86, 0.20, 0.02), band);
-    gloss = mix(vec3(0.42), vec3(0.05), band);
-    rough = 0.42 + 0.15 * worn;
-  } else if (as == 4) {
-    base = vec3(0.30, 0.12, 0.05);
-    gloss = vec3(0.90, 0.56, 0.36);
-    rough = 0.34;
-    float leaf = 0.7 + 0.3 * smoothstep(0.2, 0.5, abs(fract(length(p.yz) * 26.0) - 0.5) * 2.0);
-    base *= leaf;
-    gloss *= leaf;
-  } else if (as == 5) {
-    base = vec3(0.035, 0.035, 0.04);
-    if (own > 0.5 && own < 1.5) base = vec3(0.30, 0.04, 0.03);
-    if (own > 1.5 && own < 2.5) base = vec3(0.04, 0.14, 0.06);
-    rough = 0.55;
-  } else if (as == 6) shine = vec3(1.0, 0.95, 0.86) * 7.0;
-  else if (as == 7) {
-    float part = floor(own / 10.0 + 0.01);
-    float who = own - part * 10.0;
-    base = part < 1.5 ? vec3(0.05, 0.06, 0.10) : part < 2.5 ? (who < 0.5 ? vec3(0.62, 0.16, 0.05) : who < 1.5 ? vec3(0.06, 0.16, 0.36) : who < 2.5 ? vec3(0.5, 0.45, 0.1) : vec3(0.10, 0.30, 0.20)) : (who < 0.5 ? vec3(0.80, 0.80, 0.78) : who < 1.5 ? vec3(0.75, 0.55, 0.06) : vec3(0.08, 0.20, 0.55));
-    rough = part > 2.5 ? 0.35 : 0.85;
-  } else if (as == 8) {
-    // Iron and plastic that shines, tile by tile.
-    float r = length(p.yz);
-    float a = atan(p.y, p.z) / 6.2831853 * 64.0;
-    float seam = smoothstep(0.46, 0.49, abs(fract(a) - 0.5));
-    float row = smoothstep(0.30, 0.42, abs(fract(r * 5.0) - 0.5));
-    base = mix(vec3(0.20, 0.045, 0.035), vec3(0.30, 0.29, 0.28), row) * (1.0 - 0.75 * seam);
-    gloss = vec3(0.10);
-    rough = 0.5;
-  } else if (as == 9) {
-    float cell = smoothstep(0.42, 0.48, max(abs(fract(p.x * 7.0) - 0.5), abs(fract(atan(p.y, p.z) * 7.0) - 0.5)));
-    base = mix(vec3(0.05, 0.06, 0.16), vec3(0.35, 0.28, 0.10), cell);
-    gloss = vec3(0.32, 0.36, 0.55);
-    rough = 0.22;
-  } else if (as == 10) {
-    base = vec3(0.68, 0.68, 0.66) * (0.85 + 0.2 * worn);
-    rough = 0.42;
-  } else if (as == 12) {
-    base = vec3(0.78, 0.47, 0.03);
-    rough = 0.45;
-  } else if (as == 13) {
-    base = vec3(0.12, 0.17, 0.22) * (0.8 + 0.4 * worn);
-    gloss = vec3(0.09);
-    rough = 0.5;
-  } else if (as == 14) base = vec3(0.52, 0.31, 0.21);
-  vec3 c = shine;
-  if (tunnel > 0.5) {
-    // Lamps every 7.83 m, on the curve of the ring.
-    float k = floor((-26.5 - p.x) / 7.83);
-    for (float i = -1.0; i <= 1.0; i += 1.0) {
-      float x = -26.5 - (k + i + 0.5) * 7.83;
-      float past = -26.5 - x;
-      if (past < 0.0) continue;
-      c += lamp(vec3(x, 1.86, 0.52 + past * past / 8486.0), vec3(1.0, 0.93, 0.80) * 9.0, p, n, v, base, gloss, rough);
-    }
-    // The light that has already met a wall.
-    c += base * mix(vec3(0.16, 0.15, 0.14), vec3(0.30, 0.29, 0.27), 0.5 + 0.5 * n.y);
-    // Dark under and behind the magnets.
-    float under = smoothstep(0.0, 0.55, length(vec2(p.y + 0.35, p.z - (p.x < -26.5 ? pow(-26.5 - p.x, 2.0) / 8486.0 : 0.0))) - 0.30);
-    c *= as == 0 ? 0.45 + 0.55 * under : 1.0;
-    // The far end is lost in its own light.
-    float far = length(eye - p);
-    c = mix(c, vec3(0.30, 0.27, 0.22), 1.0 - exp(-far * far / 14000.0));
-  } else {
-    c += lamp(vec3(-19.0, 14.0, 9.0), vec3(1.0, 0.92, 0.80) * 640.0, p, n, v, base, gloss, rough);
-    c += lamp(vec3(-21.0, 6.0, -13.0), vec3(0.72, 0.84, 1.0) * 460.0, p, n, v, base, gloss, rough);
-    c += lamp(vec3(8.0, 16.0, -6.0), vec3(1.0, 0.92, 0.80) * 420.0, p, n, v, base, gloss, rough);
-    c += lamp(vec3(-30.0, -3.0, 2.0), vec3(1.0, 0.95, 0.90) * 260.0, p, n, v, base, gloss, rough);
-    // What the collision lights.
-    c += lamp(vec3(0.0), vec3(0.62, 0.84, 1.0) * 90.0 * flash, p, n, v, base, gloss, rough);
-    vec3 r = reflect(-v, n);
-    c += gloss * (0.10 + 0.55 * smoothstep(0.1, 0.9, r.y) + 0.25 * smoothstep(0.5, 0.9, -r.x)) * (1.0 - 0.6 * rough);
-    c += base * mix(vec3(0.02, 0.022, 0.03), vec3(0.09, 0.09, 0.095), 0.5 + 0.5 * n.y);
-    float deep = length(p.yz);
-    c *= mix(0.55, 1.0, smoothstep(0.0, 5.0, deep));
-    float far = length(eye - p);
-    c = mix(c, vec3(0.018, 0.024, 0.036), 1.0 - exp(-far * far / 6000.0));
-  }
-  vec2 g = gathered(p * (tunnel > 0.5 ? 1.1 : 0.33), seen);
-  if (g.x < 0.02) discard;
-  colour = vec4(c * g.x + vec3(0.7, 0.85, 1.0) * g.y * 0.10, g.x);
 }`;
 /** The Milky Way's own light between its stars: a picture of its disc, in
  * several sheets, thick in the middle, thin at the edge. */
@@ -889,22 +736,13 @@ export interface Country {
   sun: Vec3;
   eye: Vec3;
 }
-export interface Machine {
-  seen: number;
-  turn: Mat3;
-  shift: Vec3;
-  scale: number;
-  eye: Vec3;
-  flash: number;
-  under: boolean;
-}
 export interface Solids {
   sky(view: View, seen: number, turn: Mat3, back: Mat3, time: number): void;
   sun(view: View, seen: number, centre: Vec3, r: number, back: Mat3, time: number): void;
   ball(view: View, seen: number, ball: Ball, sun: Vec3): void;
   globe(view: View, globe: Globe, time: number): void;
   country(view: View, country: Country, time: number): void;
-  machine(view: View, name: string, machine: Machine, time: number): void;
+  machine: Machines;
   plate(view: View, seen: number, way: Mat3, at: Vec3): void;
   /** The ways of light around a hole, from bend.peras: `wide` columns. */
   bent(data: Float32Array, wide: number): void;
@@ -922,9 +760,6 @@ export interface Solids {
   jets(view: View, seen: number, way: Mat3, at: Vec3): void;
   /** The ball of the first light. */
   first(view: View, seen: number, centre: Vec3, r: number, back: Mat3): void;
-  /** The faces of a machine, once they are built. */
-  faces(name: string, data: Float32Array): void;
-  has(name: string): boolean;
   /** The stars, six bytes each: where, how bright, how warm. */
   stars(data: Uint8Array): void;
   /** Where the galaxies are, five numbers each. */
@@ -985,15 +820,6 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
 
   let sky: { array: WebGLVertexArrayObject; count: number } | null = null;
   let grid: { array: WebGLVertexArrayObject; count: number } | null = null;
-  const machines = new Map<string, { array: WebGLVertexArrayObject; count: number }>();
-  /** Two triangles for each four corners. */
-  const quads = (many: number): Uint32Array => {
-    const out = new Uint32Array(6 * many);
-    for (let i = 0; i < many; i++)
-      out.set([4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 2, 4 * i + 1, 4 * i + 3], 6 * i);
-    return out;
-  };
-
   let people: { array: WebGLVertexArrayObject; count: number } | null = null;
   return {
     settle(data) {
@@ -1166,50 +992,19 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
       gl.uniform2f(p("has"), pictures.here("geneva"), 1);
       photos(p, { heights: "geneva-shape", near: "geneva", wide_: "geneva-wide" });
       gl.bindVertexArray(grid.array);
-      gl.drawElements(gl.TRIANGLES, grid.count, gl.UNSIGNED_INT, 0);
-    },
-    faces(name, data) {
-      const many = data.length / 32;
-      const array = gl.createVertexArray();
-      gl.bindVertexArray(array);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      for (const [place, size, from] of [
-        [0, 3, 0],
-        [1, 3, 12],
-        [2, 2, 24],
-      ] as const) {
-        gl.enableVertexAttribArray(place);
-        gl.vertexAttribPointer(place, size, gl.FLOAT, false, 32, from);
+      const { count } = grid;
+      const whole = (): void => {
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+      };
+      if (c.seen < 1) {
+        // Half gone, it must not show a mountain through another.
+        gl.colorMask(false, false, false, false);
+        whole();
+        gl.colorMask(true, true, true, true);
       }
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, quads(many), gl.STATIC_DRAW);
-      gl.bindVertexArray(null);
-      machines.set(name, { array, count: 6 * many });
+      whole();
     },
-    has: (name) => machines.has(name),
-    machine(view, name, m, time) {
-      const held = machines.get(name);
-      if (held === undefined) return;
-      gl.enable(gl.DEPTH_TEST);
-      gl.depthMask(true);
-      over();
-      // Under the ground, and seen through it.
-      if (m.under) gl.clear(gl.DEPTH_BUFFER_BIT);
-      const p = program("machine", MACHINE, MACHINERY);
-      seenBy(p, view);
-      gl.uniformMatrix3fv(p("turn"), false, m.turn);
-      threes(p, { shift: m.shift, eye: m.eye });
-      numbers(p, {
-        scale: m.scale,
-        seen: m.seen,
-        time,
-        flash: m.flash,
-        tunnel: name === "tunnel" ? 1 : 0,
-      });
-      gl.bindVertexArray(held.array);
-      gl.drawElements(gl.TRIANGLES, held.count, gl.UNSIGNED_INT, 0);
-    },
+    machine: machines(gl, make, pictures, NOISE, 2 * NEAR),
     bent(data, wide) {
       ways = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0);

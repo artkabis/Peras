@@ -21,6 +21,7 @@ import {
   type Mat3,
   type Vec3,
 } from "./space.ts";
+import type { Plan } from "./yard.ts";
 
 // The things of today, from the Milky Way to the Higgs field: how each is
 // lit and turned, what of it is solid, and the one camera that falls from the
@@ -168,7 +169,7 @@ export const things: Record<string, Kind> = {
     gas: 0.25,
   },
   tunnel: {
-    palette: rgb([0.42, 0.78, 1], [0.4, 0.7, 1], [0.9, 0.84, 0.74], [1, 0.7, 0.5], [1, 0.62, 0.4]),
+    palette: rgb([0.42, 0.78, 1], [0.4, 0.7, 1], [0.34, 0.32, 0.28], [1, 0.7, 0.5], [1, 0.62, 0.4]),
     sign: [0.36, 0.52, 1],
     lit: 0.05,
     size: 1,
@@ -327,13 +328,19 @@ export const PHOTOS: Record<string, string[]> = {
     "geneva-wide",
     "geneva-shape",
   ],
-  cern: ["earth-day", "earth-shape", "europe", "alps", "geneva", "geneva-wide", "geneva-shape"],
+  cern: [
+    ...["earth-day", "earth-shape", "europe", "alps", "geneva", "geneva-wide", "geneva-shape"],
+    ...["light-tunnel", "people"],
+  ],
+  tunnel: ["light-tunnel", "light-hall", "light-spark", "people"],
+  detecteur: ["light-tunnel", "light-hall", "light-spark", "people"],
 };
 /** And the machines. */
-export const FACES: Record<string, ("tunnel" | "detector")[]> = {
-  cern: ["tunnel"],
-  tunnel: ["tunnel", "detector"],
-  detecteur: ["tunnel", "detector"],
+export const PARTS: Record<string, Plan[]> = {
+  terre: ["grain", "tunnel"],
+  cern: ["grain", "tunnel", "hall"],
+  tunnel: ["grain", "tunnel", "hall"],
+  detecteur: ["grain", "tunnel", "hall"],
 };
 
 // --- The Solar System -------------------------------------------------------
@@ -384,6 +391,8 @@ export interface Now {
   /** How much of the picture is solid, 0 to 1. */
   solid: number;
   draw: Picture["solid"];
+  /** How much it is seen as a camera would, 0 to 1. */
+  film: number;
   names: Name[];
 }
 
@@ -402,6 +411,15 @@ export function today(
     return [v[3 * i] ?? 0, v[3 * i + 1] ?? 0, v[3 * i + 2] ?? 0] as Vec3;
   });
   sky.release();
+  // The four letters of the rungs of the DNA, on one in two of them.
+  const told8 = matter.__perasHeap.array("f32", 216);
+  matter.rungs(told8);
+  const letters = Array.from(told8.view())
+    .flatMap((v, i, all) =>
+      i % 4 === 0 ? [["AGTC"[v] ?? "", [all[i + 1], all[i + 2], all[i + 3]] as Vec3] as const] : [],
+    )
+    .filter((_, i) => Math.floor(i / 2) % 2 === 1 && i > 8 && i < 44);
+  told8.release();
   const earthAt = planets[2] ?? [0, 0, 0];
 
   // Where the Sun is in the sky of Geneva: the season of the day, an hour of
@@ -661,8 +679,10 @@ export function today(
     const firstly = smooth(0.02, 0.34, xl) * (1 - smooth(0.68, 0.96, xl)) * shut;
     const starry = smooth(0.312, 0.332, place) * (1 - smooth(0.396, 0.408, place)) * shut;
     const system = smooth(0.318, 0.333, place) * (1 - smooth(0.358, 0.372, place)) * shut;
-    const earthly = smooth(0.32, 0.334, place) * (1 - smooth(0.4285, 0.4345, place)) * shut;
-    const country = smooth(0.396, 0.409, place) * (1 - smooth(0.4305, 0.4372, place)) * shut;
+    // The globe has the sky of the country: both go together.
+    const entered = 1 - smooth(0.4305, 0.4372, place);
+    const earthly = smooth(0.32, 0.334, place) * entered * shut;
+    const country = smooth(0.396, 0.409, place) * entered * shut;
     const tunnelled = smooth(0.428, 0.4365, place) * (1 - smooth(0.4625, 0.4685, place)) * shut;
     const hall = smooth(0.4585, 0.4675, place) * (1 - smooth(0.4895, 0.4945, place)) * shut;
     const any = Math.max(
@@ -771,9 +791,16 @@ export function today(
       const n = calmly(0.4685, 0.482);
       const at = (x: number, y: number, z: number): Vec3 =>
         seenAt(plus(plus(plus(HALL, BEAM, x), [0, 1, 0], y), INWARD, z));
-      names.push({ text: "Vous", at: at(-13.6, -2.4, 0.12), seen: n });
+      names.push({ text: "Vous", at: at(-13.1, -2.5, 0.12), seen: n });
       names.push({ text: "Collision", at: at(0, 0.9, 0), seen: n });
-      names.push({ text: "Aimant toroïdal", at: at(-10.9, 7.6, 7.6), seen: n });
+      names.push({ text: "Aimant toroïdal", at: at(-11.4, 3.6, 8.7), seen: n });
+    }
+
+    const written = held(inside(place, "adn")) * shut;
+    if (written > 0) {
+      const { from, way } = thing("adn");
+      for (const [text, p] of letters)
+        names.push({ text, at: plus(applied(way, p), from), seen: written });
     }
 
     const draw = (v: View): void => {
@@ -843,16 +870,19 @@ export function today(
           };
           solid.ball(v, moonly, moon, plus(centre, daylight, 1000));
         }
+        // Under the country it sinks: a lake or a valley is lower than the
+        // detector's ground, and the globe would hide it.
+        const round = big - (700 * smooth(0.396, 0.403, place)) / wide;
         solid.globe(
           v,
           {
             seen: earthly,
-            at: plus(globe, upward, big),
+            at: plus(globe, upward, round),
             up: upward,
             east: applied(camera, [1, 0, 0]),
             north: applied(camera, [0, 0, 1]),
             sun: daylight,
-            big,
+            big: round,
             cloudy: 1 - smooth(0.392, 0.402, place),
             low: smooth(0.39, 0.405, place),
           },
@@ -880,16 +910,20 @@ export function today(
         shift: applied(back(local), seenAt(HALL)),
         scale: 1 / wide,
         eye: applied(back(MACHINE), plus(eyeOnGround, HALL, -1)),
-        flash: 1.6 * Math.exp(-6 * beat(time)),
+        flash: 90 * Math.exp(-7 * beat(time)),
       };
-      if (hall > 0.003)
-        solid.machine(v, "detector", { ...machine, seen: hall, under: false }, time);
+      if (hall > 0.003) solid.machine.draw(v, "hall", { ...machine, seen: hall, under: false });
       if (tunnelled > 0.003)
-        solid.machine(v, "tunnel", { ...machine, seen: tunnelled, under: country > 0.003 }, time);
+        solid.machine.draw(v, "tunnel", {
+          ...machine,
+          seen: tunnelled,
+          under: country > 0.003,
+        });
     };
     return {
       thing,
       solid: any,
+      film: Math.max(tunnelled, hall),
       names,
       draw:
         Math.max(any, disc, jetted) > 0.003

@@ -1,0 +1,63 @@
+import { Mesh, Paint, unit, Way } from "./mesh.peras";
+
+// The people of the collider: two bodies, dressed and posed once, that the
+// page brings (public/people.json): one with both hands on a rail, one who
+// reads a tablet. Here each is put in its place.
+
+const CLOTH = 14.0;
+// Numbers of a corner of a body: its place, the way it looks, where it is on
+// the picture of the people, how rough it is.
+const OWN = 9;
+
+export struct People {
+  // The corners of the bodies, one after the other, and their faces.
+  corners: Array<f32>;
+  faces: Array<i32>;
+  // Three numbers a body and one more: its first corner, its first face.
+  starts: Array<i32>;
+}
+
+// Puts body `who` with its feet at (x, y, z), turned by `turn` from the beam's
+// way: ahead is x, z to its left.
+export fn visitor(
+  m: inout Mesh,
+  people: People,
+  who: i32,
+  x: f64,
+  y: f64,
+  z: f64,
+  turn: f64,
+): void {
+  const from = people.starts[2 * who];
+  const to = people.starts[2 * who + 2];
+  const cs = turn.cos();
+  const sn = turn.sin();
+  const first = m.corners.length / 16;
+  for (let i = OWN * from; i < OWN * to; i += OWN) {
+    // Bodies look along z, their left along x.
+    const p = three(people, i);
+    const n = three(people, i + 3);
+    const skin = three(people, i + 6);
+    m.paint = Paint(CLOTH, skin.z, 0.16, 0.15, 0.16, 0.0);
+    m.free(
+      x + p.z * cs - p.x * sn,
+      y + p.y,
+      z + p.z * sn + p.x * cs,
+      unit(n.z * cs - n.x * sn, n.y, n.z * sn + n.x * cs),
+      skin.x,
+      skin.y,
+    );
+  }
+  let index: Array<i32> = [];
+  for (let f = 3 * people.starts[2 * who + 1]; f < 3 * people.starts[2 * who + 3]; f++) index.push(
+    people.faces[f],
+  );
+  m.loose(first, to - from, index);
+}
+fn three(people: People, at: i32): Way {
+  return Way(
+    people.corners[at].toF64(),
+    people.corners[at + 1].toF64(),
+    people.corners[at + 2].toF64(),
+  );
+}
