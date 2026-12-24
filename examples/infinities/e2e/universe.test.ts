@@ -10,14 +10,25 @@ const app = fileURLToPath(new URL("..", import.meta.url));
 // These machines draw with no graphics card, where a cloud of 262,144 points
 // takes seconds. Both run in the page before its own program.
 
-/** Where words are read, or a solid, and not a cloud: its first points alone,
- * which are the whole of it, thinner. */
-function thinned(): void {
+/** Where words are read, or a solid, and not a cloud: one of its points in so
+ * many, which is the whole of it, thinner. The page tells its shaders so by a
+ * number of its own, `each`. */
+function thinned(many: number): void {
   const all = WebGL2RenderingContext.prototype;
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own context below
-  const draw = all.drawArrays;
+  /* eslint-disable @typescript-eslint/unbound-method -- each called on its own context below */
+  const [draw, find, tell] = [all.drawArrays, all.getUniformLocation, all.uniform1ui];
+  /* eslint-enable @typescript-eslint/unbound-method */
+  const each = new Set<WebGLUniformLocation>();
+  all.getUniformLocation = function (program, name) {
+    const place = find.call(this, program, name);
+    if (name === "each" && place !== null) each.add(place);
+    return place;
+  };
+  all.uniform1ui = function (place, value) {
+    tell.call(this, place, place !== null && each.has(place) ? value * many : value);
+  };
   all.drawArrays = function (mode, first, count) {
-    draw.call(this, mode, first, mode === this.POINTS ? Math.min(count, 4096) : count);
+    draw.call(this, mode, first, mode === this.POINTS ? Math.ceil(count / many) : count);
   };
 }
 /** Gives the page `draws(n)`: n frames more, then none until it is asked
@@ -49,12 +60,35 @@ function counted(): void {
     });
   Object.assign(window, { draws });
 }
+/** Notes in `shapes` each whole shape the page's worker has given it: before,
+ * eight thousand points stand for it. */
+function shaped(): void {
+  const shapes = new Set<string>();
+  Object.assign(window, { shapes });
+  const True = window.Worker;
+  window.Worker = class extends True {
+    constructor(...given: ConstructorParameters<typeof Worker>) {
+      super(...given);
+      this.addEventListener("message", (e: MessageEvent<{ id?: string; small?: boolean }>) => {
+        if (e.data.small === false && e.data.id !== undefined) shapes.add(e.data.id);
+      });
+    }
+  };
+}
 
 describe("the two infinities", { timeout: 120_000 }, () => {
   let server: ViteDevServer;
   let browser: Browser;
   let page: Page;
   const errors: string[] = [];
+  /** Hears what goes wrong in a page: an order the graphics card refuses is
+   * only a warning, and the picture goes on without it. */
+  const heard = (from: Page): void => {
+    from.on("pageerror", (e) => errors.push(e.message));
+    from.on("console", (m) => {
+      if (m.text().includes("INVALID_")) errors.push(m.text());
+    });
+  };
 
   beforeAll(async () => {
     server = await createServer({
@@ -70,9 +104,9 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       ...(executablePath !== undefined && { executablePath }),
     });
     page = await browser.newPage({ viewport: { width: 480, height: 640 } });
-    page.on("pageerror", (e) => errors.push(e.message));
+    heard(page);
     await page.route(/fonts\.g/, (route) => route.abort());
-    await page.addInitScript(thinned);
+    await page.addInitScript(thinned, 64);
   });
   afterAll(async () => {
     await browser.close();
@@ -246,26 +280,125 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     const each = (data: Uint16Array): string[] =>
       Array.from({ length: count }, (_, i) => data.subarray(4 * i, 4 * i + 4).join()).sort();
     expect(each(after)).toEqual(each(before));
-    // The step the page deals the points with is the module's own.
-    const step = matter.stride(count);
-    expect(step).toBe((Math.floor(count * 0.6180339887498949) | 1) >>> 0);
-    // Two points of like rank are near: nothing crosses the whole shape.
-    const place = (rank: number): number[] => [...after.subarray(4 * rank, 4 * rank + 3)];
-    const byRank = new Array<number>(count);
-    for (let i = 0; i < count; i++) byRank[Math.imul(i, step) & (count - 1)] = i;
+    // Points of neighbouring numbers are near: nothing crosses the whole shape.
+    const place = (i: number): number[] => [...after.subarray(4 * i, 4 * i + 3)];
     let far = 0;
-    for (let r = 1; r < count; r++) {
-      const [a, b] = [place(byRank[r - 1] ?? 0), place(byRank[r] ?? 0)];
+    for (let i = 1; i < count; i++) {
+      const [a, b] = [place(i - 1), place(i)];
       far += Math.hypot(...a.map((v, k) => v - (b[k] ?? 0)));
     }
     expect(far / count / 65536).toBeLessThan(0.03);
-    // And the first eighth of the points is the whole galaxy, thinner.
-    const middle = (data: Uint16Array): number => {
+    // And one point in eight is the whole galaxy, thinner.
+    const middle = (each: number): number => {
       let sum = 0;
-      for (let i = 0; i < data.length; i += 4) sum += Math.abs((data[i] ?? 0) - 32768);
-      return sum / (data.length / 4);
+      for (let i = 0; i < count; i += each) sum += Math.abs((after[4 * i] ?? 0) - 32768);
+      return (sum * each) / count;
     };
-    expect(middle(after.subarray(0, count / 2)) / middle(after)).toBeCloseTo(1, 1);
+    expect(middle(8) / middle(1)).toBeCloseTo(1, 1);
+  });
+
+  it("lets a finger go through a fluid: rings of sound, then whirls that fade", async () => {
+    const { flow, TOLD } = (await server.ssrLoadModule(
+      "/src/flow.ts",
+    )) as typeof import("../src/flow.ts");
+    const n = 64;
+    const out = new Float32Array(TOLD * n * n);
+    // What each cell tells: 0 and 1 its speed, 2 its pressure, 3 its whirl.
+    const at = (x: number, y: number, k: number): number =>
+      out[4 * ((y & 63) * n + (x & 63)) + k] ?? 0;
+    const all = (of: (x: number, y: number) => number): number => {
+      let sum = 0;
+      for (let i = 0; i < n * n; i++) sum += of(i % n, i >> 6);
+      return sum;
+    };
+    const still = { x: 32, y: 32, vx: 0, vy: 0, radius: 4, hold: 1, swell: 0 };
+    // Where a finger grows, matter is pushed away: a ring leaves it at the
+    // speed of sound, 1.4 times the sheet's side in a second.
+    const bell = flow(n);
+    bell.step({ ...still, hold: 0, swell: 400 });
+    for (let i = 1; i < 14; i++) bell.step(null);
+    bell.tell(out);
+    const [mass, reach] = [
+      all((x, y) => at(x, y, 2) ** 2),
+      all((x, y) => at(x, y, 2) ** 2 * Math.hypot(x - 31.5, y - 31.5)),
+    ];
+    expect(reach / mass / ((1.4 * n * 14) / 60)).toBeGreaterThan(0.8);
+    expect(reach / mass / ((1.4 * n * 14) / 60)).toBeLessThan(1.2);
+    // A finger drawn through it leaves whirls, one each way on each side of its
+    // way; once the sound is gone they push nothing apart or together.
+    const wake = flow(n);
+    for (let i = 0; i < 20; i++) wake.step({ ...still, x: 16 + i * 1.6, vx: 96 });
+    const moving = (): number => {
+      wake.tell(out);
+      return all((x, y) => at(x, y, 0) ** 2 + at(x, y, 1) ** 2);
+    };
+    let before = moving();
+    expect(at(40, 38, 3) * at(40, 26, 3)).toBeLessThan(0);
+    for (let second = 0; second < 3; second++) {
+      for (let i = 0; i < 60; i++) wake.step(null);
+      const now = moving();
+      expect(now).toBeLessThan(before / 3);
+      before = now;
+    }
+    const [apart, round] = [
+      all(
+        (x, y) =>
+          ((at(x + 1, y, 0) - at(x - 1, y, 0) + at(x, y + 1, 1) - at(x, y - 1, 1)) / 2) ** 2,
+      ),
+      all(
+        (x, y) =>
+          ((at(x + 1, y, 1) - at(x - 1, y, 1) - at(x, y + 1, 0) + at(x, y - 1, 0)) / 2) ** 2,
+      ),
+    ];
+    expect(apart / round).toBeLessThan(0.02);
+    // However hard it is struck, every number stays one.
+    for (let i = 0; i < 40; i++) wake.step({ ...still, vx: 1e5 * (-1) ** i, vy: 1e5, swell: 1e5 });
+    wake.tell(out);
+    expect(out.every(Number.isFinite)).toBe(true);
+  });
+
+  it("draws less where pictures are late, sharpness last, and more again after", async () => {
+    const { care, levels } = (await server.ssrLoadModule(
+      "/src/care.ts",
+    )) as typeof import("../src/care.ts");
+    const drawn = levels(1_048_576, 2);
+    const never = (): boolean => false;
+    /** Plays `seconds` of pictures, each as long as its step takes. */
+    const play = (
+      c: ReturnType<typeof care>,
+      seconds: number,
+      takes: (step: number) => number,
+    ): void => {
+      for (let t = 0; t < seconds;) {
+        const dt = Math.max(1 / 60, takes(c.level));
+        c.shown(dt, never);
+        t += dt;
+      }
+    };
+    // A card that carries a quarter of the points and no more: it keeps the
+    // whole fineness of the screen.
+    const slow = care(drawn.length);
+    play(slow, 30, (i) => ((drawn[i]?.part ?? 1) > 0.25 ? 0.05 : 0.016));
+    expect(drawn[slow.level]).toEqual({ grains: 1, part: 0.25, fine: 2 });
+    // Tried above again, but less and less often: hardly a picture is late.
+    let late = 0;
+    play(slow, 120, (i) => {
+      const long = (drawn[i]?.part ?? 1) > 0.25 ? 0.05 : 0.016;
+      late += long > 0.03 ? long : 0;
+      return long;
+    });
+    expect(late).toBeLessThan(6);
+    // A page slow for a moment, as it computes, comes back to all it can draw.
+    const busy = care(drawn.length);
+    play(busy, 5, () => 0.08);
+    expect(busy.level).toBeGreaterThan(3);
+    play(busy, 25, () => 0.012);
+    expect(busy.level).toBe(0);
+    // A screen that shows thirty pictures a second is not a slow card: to draw
+    // less there changes nothing, and all is drawn again.
+    const thirty = care(drawn.length);
+    play(thirty, 20, () => 1 / 30);
+    expect(thirty.level).toBe(0);
   });
 
   it("puts the planets where they are", async () => {
@@ -417,8 +550,9 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(cut).toEqual([]);
   });
 
-  /** A page of its own at a stop, still, the picture without its words; and
-   * the mean light of a window of it, from 0 to 1, before the screen's curve. */
+  /** A page of its own at a stop, still or not, one point in `thin` drawn, the
+   * picture without its words; and the mean light of a window of it, from 0 to
+   * 1, before the screen's curve. */
   interface Alone {
     own: Page;
     draws: (frames: number) => Promise<void>;
@@ -427,17 +561,27 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   const alone = async (
     stop: string,
     [width, height]: [number, number],
-    thin: boolean,
+    thin = 1,
+    reducedMotion: "reduce" | "no-preference" = "reduce",
+    first?: () => void,
   ): Promise<Alone> => {
-    const own = await browser.newPage({ reducedMotion: "reduce", viewport: { width, height } });
+    const own = await browser.newPage({ reducedMotion, viewport: { width, height } });
+    heard(own);
     await own.route(/fonts\.g/, (route) => route.abort());
     await own.addInitScript(counted);
-    if (thin) await own.addInitScript(thinned);
+    await own.addInitScript(shaped);
+    if (thin > 1) await own.addInitScript(thinned, thin);
+    if (first !== undefined) await own.addInitScript(first);
     await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#${stop}`);
     await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
     await own.addStyleTag({ content: "main, #names { display: none !important }" });
-    // The time the worker makes the whole shape in.
-    await own.waitForTimeout(1500);
+    // The universe is all there; a thing comes whole a moment later.
+    if (stop !== "toile")
+      await own.waitForFunction(
+        (id) => (window as unknown as { shapes: Set<string> }).shapes.has(id),
+        stop,
+        { polling: 100, timeout: 60_000 },
+      );
     return {
       own,
       draws: (frames) =>
@@ -467,7 +611,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
 
   it("gives a phone held upright the light of a wide screen", async () => {
     // The points of a phone on both, all of them.
-    const { own, draws, light } = await alone("higgs", [300, 540], false);
+    const { own, draws, light } = await alone("higgs", [300, 540]);
     await draws(5);
     const upright = await light(150, 216, 50);
     await own.setViewportSize({ width: 540, height: 300 });
@@ -478,9 +622,74 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(upright / wide).toBeLessThan(1.1);
   });
 
+  it("keeps the light of matter as one comes close to it", async () => {
+    // Brought five times closer, the same cloud fills twenty-five times more of
+    // the picture: it used to fall apart in dots, a seventh of its light left.
+    const { own, draws, light } = await alone("adn", [300, 300]);
+    await draws(4);
+    const far = await light(150, 120, 30);
+    await own.evaluate(() => {
+      const sky = document.getElementById("sky");
+      sky?.dispatchEvent(new WheelEvent("wheel", { deltaY: -2000, cancelable: true }));
+    });
+    await draws(4);
+    const near = await light(150, 120, 30);
+    await own.close();
+    expect(near / far).toBeGreaterThan(0.45);
+    expect(near / far).toBeLessThan(1.4);
+  });
+
+  it("parts matter around a finger, and lets it come back", async () => {
+    const { own, draws, light } = await alone("toile", [320, 320], 8, "no-preference");
+    // The journey must wait.
+    await own.evaluate(() => {
+      document.getElementById("play")?.click();
+    });
+    await draws(12);
+    const [under, beside] = [() => light(160, 128, 14), () => light(236, 128, 8)];
+    const before = [await under(), await beside()] as const;
+    const finger = (type: string): Promise<void> =>
+      own.evaluate((name) => {
+        const sky = document.getElementById("sky");
+        if (sky === null) return;
+        // No true finger is there to be held.
+        sky.setPointerCapture = () => undefined;
+        const at = { pointerId: 9, pointerType: "touch", clientX: 160, clientY: 128 };
+        sky.dispatchEvent(new PointerEvent(name, at));
+      }, type);
+    await finger("pointerdown");
+    await draws(20);
+    const during = [await under(), await beside()] as const;
+    await finger("pointerup");
+    await draws(60);
+    const after = [await under(), await beside()] as const;
+    await own.close();
+    expect(during[0]).toBeLessThan(0.4 * before[0]);
+    expect(during[1]).toBeGreaterThan(1.15 * before[1]);
+    expect(after[0] / before[0]).toBeGreaterThan(0.75);
+    expect(errors).toEqual([]);
+  });
+
+  it("draws matter even where a graphics card cannot move it", async () => {
+    const { own, draws, light } = await alone("higgs", [300, 300], 1, "reduce", () => {
+      // Such a card says yes, and writes nothing.
+      WebGL2RenderingContext.prototype.getBufferSubData = () => undefined;
+    });
+    await draws(4);
+    const blind = await light(150, 120, 50);
+    await own.close();
+    const whole = await alone("higgs", [300, 300]);
+    await whole.draws(4);
+    const seen = await whole.light(150, 120, 50);
+    await whole.own.close();
+    expect(blind / seen).toBeGreaterThan(0.8);
+    expect(blind / seen).toBeLessThan(1.25);
+    expect(errors).toEqual([]);
+  });
+
   it("shows a black hole as its law has it: dark, and brighter where its disc comes", async () => {
     // The hole's radius is 10 points here, that of its shadow 2.6 times more.
-    const { own, draws, light } = await alone("trounoir", [320, 240], true);
+    const { own, draws, light } = await alone("trounoir", [320, 240], 64);
     await draws(4);
     const shadow = await light(152, 84, 4);
     const [comes, goes] = [await light(210, 104, 5), await light(110, 79, 5)];

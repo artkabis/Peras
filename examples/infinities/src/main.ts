@@ -1,7 +1,9 @@
+import { care, levels } from "./care.ts";
 import * as clock from "./clock.peras";
 import { COUNT } from "./cosmos.ts";
 import type { News, Order } from "./forge.ts";
 import Forge from "./forge.ts?worker&inline";
+import { hand } from "./hand.ts";
 import { matching, momentAt, placeOf, stops, told, type Moment } from "./journey.apeiron";
 import { glow } from "./light.ts";
 import { names } from "./names.ts";
@@ -18,7 +20,20 @@ import {
   type Thing,
 } from "./scene.ts";
 import { solids } from "./solid.ts";
-import { back, curve, mix, scaled, smooth, times, turned, type Vec3 } from "./space.ts";
+import {
+  back,
+  curve,
+  mix,
+  scaled,
+  smooth,
+  spun,
+  times,
+  turned,
+  type Mat3,
+  type Vec3,
+} from "./space.ts";
+import type { Wish } from "./tide.ts";
+import Tide from "./tide.ts?worker&inline";
 import { FACES, PHOTOS, things, today } from "./today.ts";
 import { wheel } from "./wheel.ts";
 
@@ -39,12 +54,12 @@ const SIDE = 150;
 /** A phone carries the 262,144 masses of the universe; a computer, four
  * points for each. */
 const TOTAL = matchMedia("(pointer: coarse)").matches || innerWidth < 700 ? COUNT : 4 * COUNT;
-/** As `stride` of matter.peras deals them. */
-const STRIDE = (Math.floor(TOTAL * 0.6180339887498949) | 1) >>> 0;
 const LOOP = 420;
+/** The side of the sheet of fluid, in cells: a finger covers five of them. */
+const CELLS = TOTAL > COUNT ? 256 : 128;
 
 const journey = stops();
-const sky = scene(canvas, TOTAL, STRIDE, LOOP);
+const sky = scene(canvas, TOTAL, LOOP);
 const photos = pictures(sky.gl, TOTAL > COUNT ? 4096 : 2048);
 const solid = solids(sky.gl, photos);
 const loops = clock.__perasHeap.array("f32", 3 * 90 * LOOP);
@@ -113,8 +128,14 @@ let [clockTime, spin] = [2.9, 0];
 let cone = 0;
 let kept = false;
 let far = 1;
-/** The part of the points drawn: less where the graphics card is slow. */
-let part = 1;
+/** What the graphics card is seen to carry. */
+const drawn = levels(TOTAL, devicePixelRatio);
+const carried = care(drawn.length);
+let level = drawn[0] ?? { grains: 1, part: 1, fine: 1 };
+/** Grains a point is drawn as: more as one comes close, or matter would be
+ * seen to be made of so few. */
+const FEW = TOTAL > COUNT ? 1 : 2;
+const grainsAt = (near: number): number => FEW + (8 - FEW) * smooth(1.1, 3.4, near);
 
 const around = (u: number): number => ((u % 1) + 1) % 1;
 /** The shorter way from one place of the ring to another. */
@@ -309,6 +330,52 @@ ask({ kind: "bend" });
 ask({ kind: "start", seed: 20261224 });
 for (const id of Object.keys(things)) ask({ kind: "form", id, count: SMALL });
 
+// --- The hand on matter -----------------------------------------------------
+
+const touch = hand(
+  canvas,
+  (x, y) => {
+    spin = x;
+    yaw += x;
+    pitch = Math.max(-1.4, Math.min(1.4, pitch + y));
+    leanX += x;
+    leanY = Math.max(-1.2, Math.min(1.2, leanY + y));
+  },
+  (by) => {
+    zoom = Math.max(0.6, Math.min(5, zoom * by));
+  },
+);
+const tide = new Tide();
+/** The fluid answers a picture or two later: one wish at a time. */
+let [answered, owed] = [true, 0];
+let used: Float32Array | null = null;
+tide.addEventListener("message", (e: MessageEvent<Float32Array>) => {
+  sky.tide(e.data, CELLS);
+  [used, answered] = [e.data, true];
+});
+/** Seconds since matter was last touched. */
+let stillFor = Infinity;
+/** How much what is drawn whole is a gas under a finger, not something firm. */
+const LOOSE: Record<string, number> = {
+  lumiere: 1,
+  quasar: 1,
+  trounoir: 1,
+  amas: 1,
+  galaxie: 1,
+};
+/** Lets the fluid flow `dt` seconds. */
+function flowed(dt: number, forget: boolean): void {
+  owed = Math.min(owed + 60 * dt, 4);
+  if (!answered || owed < 1) return;
+  const steps = Math.floor(owed);
+  const wish: Wish = { cells: CELLS, finger: touch.sheet(CELLS), forget, steps, used };
+  [owed, answered] = [owed - steps, false];
+  tide.postMessage(wish, used === null ? [] : [used.buffer]);
+  used = null;
+}
+/** The view of the last picture: matter is late when a hand turns it. */
+let facing: Mat3 | null = null;
+
 // --- The picture ------------------------------------------------------------
 
 const last_ = journey.length - 1;
@@ -343,14 +410,20 @@ const UNIVERSE = new Set(["inflation", "plasma", "sombres", "toile", "amas"].map
 const universal = (stop: number): boolean => UNIVERSE.has(stop);
 const [CLUSTER, OURS] = [named("amas"), named("galaxie")];
 
-function paint(m: Moment, place: number): Picture {
+/** The scene moves aside for the words: right on a wide screen, up on a phone. */
+const asideNow = (): [number, number] =>
+  innerHeight > innerWidth ? [0, mix(0.2, 0.5, room)] : [0.3 * room, 0.2];
+
+function paint(m: Moment, place: number, dt: number): Picture {
   const open = smooth(0, 1, cone);
   const portrait = innerHeight > innerWidth;
-  // The scene moves aside for the words: right on a wide screen, up on a
-  // phone.
-  const aside: [number, number] = portrait ? [0, mix(0.2, 0.5, room)] : [0.3 * room, 0.2];
+  const aside = asideNow();
   const sway = clockTime * 0.035;
   const view = turned(-pitch, -(yaw + sway), 0);
+  const most = (v: number): number => Math.max(-6, Math.min(6, v));
+  const swing: Vec3 =
+    facing === null || dt <= 0 ? [0, 0, 0] : (spun(facing, view).map((v) => most(v / dt)) as Vec3);
+  facing = view;
   // The universe, held at its first and its last moment for the changes.
   const within = momentAt(Math.max(0.0201, Math.min(0.2799, place)));
   const then = was(place);
@@ -464,6 +537,8 @@ function paint(m: Moment, place: number): Picture {
     1.1 * smooth(0.45, 0.95, leaving) * (1 - smooth(0.304, 0.32, place)) * (1 - open) ** 2;
   const veil = veilOf(then) * (1 - open) ** 1.5;
   label.show(now.names, aside, canvas.width, canvas.height, (1 - open) ** 4 * naming);
+  const gas = mix(mix(softly(from), softly(to), same ? 0 : done), 0.75, open);
+  const loosely = (stop: number): number => LOOSE[journey[stop]?.id ?? ""] ?? 0;
   return {
     shape: shapeOf(from),
     next: same ? null : shapeOf(to),
@@ -484,10 +559,18 @@ function paint(m: Moment, place: number): Picture {
     exposure: mix(place < 0.32 ? lightOf(then) : 1, 1, open),
     blur: mix(0.0032 * (1 - solidity) * mix(focused(from), focused(to), same ? 0 : done), 0, open),
     aside,
-    gas: mix(mix(softly(from), softly(to), same ? 0 : done), 0.75, open),
+    gas,
     floor: 0.9 * solidity,
     time: clockTime,
-    part,
+    part: level.part,
+    finger: touch.finger,
+    dt: calm ? 0 : dt,
+    swing,
+    calm: 0.35 * gas * (1 - solidity),
+    near: zoom,
+    grains: Math.min(level.grains, grainsAt(zoom)),
+    touched: 1 - smooth(1.8, 3.4, stillFor),
+    shiver: 0.03 + 0.07 * touch.speed,
     solid:
       peopled + behind > 0.003
         ? {
@@ -499,6 +582,7 @@ function paint(m: Moment, place: number): Picture {
             fine: false,
           }
         : now.draw,
+    loose: mix(loosely(from), loosely(to), same ? 0 : done),
   };
 }
 function vibrated(): Float32Array {
@@ -669,43 +753,6 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
 });
 
-// Turned by one finger or the mouse, brought closer by two or the wheel.
-const fingers = new Map<number, [number, number]>();
-canvas.addEventListener("pointerdown", (e) => {
-  canvas.setPointerCapture(e.pointerId);
-  fingers.set(e.pointerId, [e.clientX, e.clientY]);
-});
-for (const name of ["pointerup", "pointercancel"] as const)
-  canvas.addEventListener(name, (e) => fingers.delete(e.pointerId));
-const closer = (by: number): void => {
-  zoom = Math.max(0.6, Math.min(5, zoom * by));
-};
-canvas.addEventListener("pointermove", (e) => {
-  const last = fingers.get(e.pointerId);
-  if (last === undefined) return;
-  const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
-  if (other === undefined) {
-    spin = (e.clientX - last[0]) * 0.005;
-    const nod = (e.clientY - last[1]) * 0.005;
-    yaw += spin;
-    pitch = Math.max(-1.4, Math.min(1.4, pitch + nod));
-    leanX += spin;
-    leanY = Math.max(-1.2, Math.min(1.2, leanY + nod));
-  } else {
-    const apart = (p: [number, number]): number => Math.hypot(p[0] - other[0], p[1] - other[1]);
-    closer(apart([e.clientX, e.clientY]) / Math.max(1, apart(last)));
-  }
-  fingers.set(e.pointerId, [e.clientX, e.clientY]);
-});
-canvas.addEventListener(
-  "wheel",
-  (e) => {
-    e.preventDefault();
-    closer(Math.exp(-e.deltaY * 0.0012));
-  },
-  { passive: false },
-);
-
 // --- Peras beside JavaScript ------------------------------------------------
 
 const ROUNDS = 15;
@@ -770,25 +817,27 @@ function pace(place: number): number {
   return sum / Math.max(weight, 1e-6);
 }
 let last = performance.now();
-let quality = Math.min(devicePixelRatio, 2);
-let slow = 1 / 60;
+/** Whether two steps of what is drawn are now the same: only grains no one
+ * is close enough to see tell them apart. */
+function alike(a: number, b: number): boolean {
+  const [p, q, most] = [drawn[a], drawn[b], grainsAt(zoom)];
+  if (p?.part !== q?.part || p?.fine !== q?.fine) return false;
+  return Math.min(p?.grains ?? 1, most) === Math.min(q?.grains ?? 1, most);
+}
 function frame(now: number): void {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const gone = (now - last) / 1000;
+  const dt = Math.min(0.1, gone);
   last = now;
-  // Where the graphics card is slow, fewer points first, then a coarser
-  // picture: the same light, never a jump.
-  slow = mix(slow, dt, 0.04);
-  if (ready && !box.open && slow > 1 / 34) {
-    if (part * TOTAL > COUNT * 1.05) part = Math.max(COUNT / TOTAL, part * 0.75);
-    else if (quality > 0.75) quality = Math.max(0.75, quality * 0.88);
-    slow = 1 / 60;
-  }
+  if (ready && !box.open) carried.shown(gone, alike);
+  level = drawn[carried.level] ?? level;
   photos.step(dt);
-  const w = Math.round(innerWidth * quality);
-  const h = Math.round(innerHeight * quality);
+  const w = Math.round(innerWidth * level.fine);
+  const h = Math.round(innerHeight * level.fine);
   if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
   if (!calm) clockTime += dt;
-  if (fingers.size === 0) {
+  // A finger that stops before it leaves does not throw the view.
+  if (touch.held) spin *= Math.exp(-dt * 12);
+  else {
     yaw += spin;
     leanX += spin;
     spin *= Math.exp(-dt * 4);
@@ -813,9 +862,14 @@ function frame(now: number): void {
   const titled = $("title").classList.contains("on");
   naming = mix(titled ? 0 : 1, naming, Math.exp(-dt * (titled ? 8 : 3)));
   far = mix(2.6, 1, smooth(0, 1, cone));
+  touch.step(dt, now / 1000, asideNow());
+  stillFor = touch.finger.there > 0 && !calm ? 0 : stillFor + dt;
+  // Six seconds after the last touch nothing is left of its wake, and the
+  // fluid is no longer computed.
+  if (stillFor < 6) flowed(dt, stillFor > 0 && Math.abs(left) > 0.004);
   const m = momentAt(eye);
   say(m);
-  sky.draw(paint(m, unrolled(eye)));
+  sky.draw(paint(m, unrolled(eye), dt));
   ring.draw(eye, light, tie, cone);
   requestAnimationFrame(frame);
 }

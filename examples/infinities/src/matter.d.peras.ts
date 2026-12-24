@@ -37,4 +37,3 @@ export declare function tracks(out: number[] | Uint16Array | PerasArray<"u16">, 
 export declare function detector(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function collision(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function arrange(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
-export declare function stride(count: number): number;

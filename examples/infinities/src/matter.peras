@@ -1249,10 +1249,10 @@ fn apart(v: u32): u32 {
   return x;
 }
 
-// Gives each point the number of a neighbour's: along one line that fills the
-// box (Morton), then dealt with a golden step so that any first part of the
-// cloud is still the whole, thinner. The same point of two clouds is then at
-// like places in both, and one flows into the other. `count` is a power of 2.
+// Puts the points along one line that fills the box (Morton): those of
+// neighbouring numbers are neighbours. The same point of two clouds is then at
+// like places in both, and one flows into the other; and one point of so many
+// is still the whole cloud, thinner.
 export fn arrange(out: inout Array<u16>, count: i32): void {
   let keys: Array<u32> = new Array(count).fill(0);
   let order: Array<u32> = new Array(count).fill(0);
@@ -1279,18 +1279,11 @@ export fn arrange(out: inout Array<u16>, count: i32): void {
     for (let i = 0; i < count; i++) order[i] = next[i];
   }
   const old = out.copy();
-  const step = stride(count);
   for (let i = 0; i < count; i++) {
-    const rank = i.toU32().wrappingMul(step) & (count - 1).toU32();
-    const from = 4 * order[rank.toI32()].toI32();
+    const from = 4 * order[i].toI32();
     out[4 * i] = old[from];
     out[4 * i + 1] = old[from + 1];
     out[4 * i + 2] = old[from + 2];
     out[4 * i + 3] = old[from + 3];
   }
-}
-
-// The golden step for `count` points: odd, so that it meets each once.
-export fn stride(count: i32): u32 {
-  return (count.toF64() * 0.6180339887498949).floor().toU32() | 1;
 }

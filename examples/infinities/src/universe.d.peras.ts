@@ -20,6 +20,7 @@ export declare const __perasHeap: {
 export declare function transfer(k: number): number;
 export declare function height(): number;
 export declare function turns(cosine: number[] | Float32Array | PerasArray<"f32">, sine: number[] | Float32Array | PerasArray<"f32">, n: number): void;
+export declare function columns(re: number[] | Float32Array | PerasArray<"f32">, im: number[] | Float32Array | PerasArray<"f32">, cosine: readonly number[] | Float32Array | PerasArray<"f32">, sine: readonly number[] | Float32Array | PerasArray<"f32">, n: number, way: number): void;
 export declare function fourier(re: number[] | Float32Array | PerasArray<"f32">, im: number[] | Float32Array | PerasArray<"f32">, br: number[] | Float32Array | PerasArray<"f32">, bi: number[] | Float32Array | PerasArray<"f32">, cosine: readonly number[] | Float32Array | PerasArray<"f32">, sine: readonly number[] | Float32Array | PerasArray<"f32">, n: number, way: number): void;
 export declare function draws(re: number[] | Float32Array | PerasArray<"f32">, im: number[] | Float32Array | PerasArray<"f32">, count: number, seed: number): void;
 export declare function colour(re: number[] | Float32Array | PerasArray<"f32">, im: number[] | Float32Array | PerasArray<"f32">, n: number, cell: number): void;
