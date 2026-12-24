@@ -17,6 +17,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - Fixed: in an owned module, an arrow given to `map` whose value is a function stopped the compiler (F382).
 - Fixed: in a managed module, `xs.toText()`, `x.toJson()` or a method of a literal could be read after a later part of the same expression had changed it, a wrong result with no error (F379).
 - Built by the Rust backend, an infinite or NaN float compiles.
+- **`dates-peras`**, a package of the workspace, not published ([decision 0090](docs/en/decisions/0090-dates-and-time-zones.md), [README](packages/dates-peras/README.md)): `PlainDate` and `PlainDateTime`, named as `Temporal`'s, `None` for a date that does not exist, months added within the month, `instantToIso` and `parseInstant`; in a managed module, the time zones by the engine's rules.
+- **A managed module imports a package of Peras by its name** ([decision 0091](docs/en/decisions/0091-packages-in-managed-modules.md)): `"apeiron"` beside `"peras"` in its `package.json` names the half written for managed modules. A type received through a second managed file keeps its methods (F390).
+- **An owned module ships only what an export reaches** (F391): the functions never called, of the file or of a package, are left out with the texts and the runtime they use.
+- **The bytes of a short ASCII text in a managed module** are read without an encoder, in 0.28 of the time before (F381).
 
 ## 0.6.0 — 2026-12-23
 

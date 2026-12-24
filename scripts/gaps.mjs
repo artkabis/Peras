@@ -89,7 +89,8 @@ const probes = [
   },
   {
     what: "`Date.now()`",
-    source: "roadmap, phase 3 (dates); `Instant` today, decision 0039",
+    source:
+      "decision 0090: `now()` of `dates-peras` in a managed module; an owned one is given the instant",
     today: "E0200",
     program: "export fn f(): f64 {\n  return Date.now();\n}\n",
   },

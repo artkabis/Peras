@@ -1098,3 +1098,27 @@ fn bytes_only_read_are_not_copied() {
         gives(&source, &format!("{expected:?}"));
     }
 }
+
+/// A short ASCII text is read by the helper itself, any other by the encoder
+/// (finding F381): the same bytes on both sides of the bound, and when the
+/// last character alone is not ASCII, only read or held in an array.
+#[test]
+fn the_bytes_of_short_texts_are_the_encoders() {
+    let out = run(
+        "fn sum(xs: Array<u8>): i32 { return xs.reduce((a, x) => a * 3 % 9973 + x.toI32(), 0); }\n\
+         export fn main(): Array<i32> {\n  \
+         let all: Array<i32> = [];\n  \
+         for (const n of [0, 1, 31, 32, 33]) for (const end of [\"\", \"~\", \"é\", \"🌊\"]) {\n    \
+         const text = \"ab\".repeat(20).slice(0, n) + end;\n    \
+         let read = 0;\n    \
+         for (const b of text.toUtf8()) read = read * 3 % 9973 + b.toI32();\n    \
+         let held = text.toUtf8();\n    held.push(0);\n    held.pop();\n    \
+         all.push(held.length);\n    all.push(sum(held) - read);\n  \
+         }\n  return all;\n}\n",
+    );
+    if let Some(out) = out {
+        let bytes = [0, 1, 31, 32, 33].map(|n| [n, n + 1, n + 2, n + 4]);
+        let wanted: Vec<String> = bytes.iter().flatten().map(|n| format!("{n},0")).collect();
+        assert_eq!(out, format!("[{}]", wanted.join(",")));
+    }
+}

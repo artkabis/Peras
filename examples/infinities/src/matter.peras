@@ -1,0 +1,350 @@
+// Things between the clusters and the strings, each a cloud of points drawn
+// by its own law: a galaxy like ours, a human egg, a turn of DNA, an atom, a
+// proton, the Higgs field. Four numbers of 16 bits a point: its place in a
+// box from 0 to 65535, and what gives its colour. Any first part of a cloud
+// is the whole cloud, fainter: each point draws the piece it belongs to.
+
+const TAU = 2.0 * Math.PI;
+
+struct Dice {
+  state: u32;
+}
+
+impl Dice {
+  // From 0 to 1, neither of them.
+  fn next(inout self): f64 {
+    self.state = self.state.wrappingMul(1664525).wrappingAdd(1013904223);
+    let u = self.state ^ (self.state >>> 16);
+    u = u.wrappingMul(2146121005);
+    u = u ^ (u >>> 15);
+    return (u.toF64() + 0.5) / 4294967296.0;
+  }
+
+  // Of mean 0 and spread 1.
+  fn normal(inout self): f64 {
+    const radius = (-2.0 * Math.log(self.next())).sqrt();
+    return radius * (TAU * self.next()).cos();
+  }
+
+  // The sum of `n` waits of mean 1: r² e^-r for 3, and so on.
+  fn waits(inout self, n: i32): f64 {
+    let product = 1.0;
+    for (let i = 0; i < n; i++) product *= self.next();
+    return -Math.log(product);
+  }
+}
+
+// A point of the unit sphere.
+struct Way {
+  x: f64;
+  y: f64;
+  z: f64;
+}
+
+fn way(dice: inout Dice): Way {
+  const z = 2.0 * dice.next() - 1.0;
+  const around = TAU * dice.next();
+  const flat = (1.0 - z * z).sqrt();
+  return Way(flat * around.cos(), flat * around.sin(), z);
+}
+
+fn put(out: inout Array<u16>, i: i32, x: f64, y: f64, z: f64, value: f64): void {
+  out[4 * i] = ((x.max(-0.499).min(0.499) + 0.5) * 65536.0).toU16();
+  out[4 * i + 1] = ((y.max(-0.499).min(0.499) + 0.5) * 65536.0).toU16();
+  out[4 * i + 2] = ((z.max(-0.499).min(0.499) + 0.5) * 65536.0).toU16();
+  out[4 * i + 3] = (value.max(0.0).min(1.0) * 65535.0).toU16();
+}
+
+// A barred spiral like the Milky Way, 38 kpc wide. Its arms are no thing that
+// turns with the stars but where their orbits crowd: ellipses, each a little
+// turned from the one inside it (Lindblad, Kalnajs). The disc thins outward
+// by e every 2.6 kpc; the bar is 10 kpc long.
+export fn galaxy(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(20260704);
+  const kpc = 1.0 / 38.0;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    if (kind < 0.20) {
+      // The bar and the bulge, old and yellow.
+      const long = if_(dice.next() < 0.6, 2.1, 0.9);
+      const x = dice.normal() * long;
+      const z = dice.normal() * 0.75;
+      const y = dice.normal() * 0.5;
+      const c = (0.45).cos();
+      const s = (0.45).sin();
+      put(
+        &out,
+        i,
+        (x * c - z * s) * kpc,
+        y * kpc,
+        (x * s + z * c) * kpc,
+        0.82 + 0.15 * dice.next(),
+      );
+    } else if (kind < 0.215) {
+      // Globular clusters, 150 in the halo.
+      const which = (dice.next() * 150.0).floor();
+      let own = Dice(which.toI32().toU32().wrappingMul(7919).wrappingAdd(17));
+      const _mixed = own.next();
+      const to = way(&own);
+      const far = 2.0 + 13.0 * own.next() * own.next();
+      const near = way(&dice);
+      const r = 0.03 * dice.waits(2);
+      put(
+        &out,
+        i,
+        (to.x * far + near.x * r) * kpc,
+        (to.y * far + near.y * r) * kpc,
+        (to.z * far + near.z * r) * kpc,
+        0.95,
+      );
+    } else {
+      let a = 2.6 * dice.waits(2);
+      if (a > 17.0) a = 17.0 * dice.next();
+      if (a < 2.6) a += 2.4;
+      const young = kind > 0.62;
+      const round = TAU * dice.next();
+      // Flatter where the arms are strong, round at the edge.
+      const flat = 0.24 * (-((a - 7.0) / 6.0) * ((a - 7.0) / 6.0)).exp();
+      let px = a * round.cos();
+      let pz = a * (1.0 - flat) * round.sin();
+      const turned = Math.log(a / 3.0) / (13.0 * Math.PI / 180.0).tan() + 0.45;
+      const c = turned.cos();
+      const s = turned.sin();
+      let gx = px * c - pz * s;
+      let gz = px * s + pz * c;
+      let value = 0.30 + 0.35 * (1.0 - a / 17.0) + 0.1 * dice.next();
+      let high = 0.28;
+      if (young) {
+        // Young stars where the orbits crowd most, in knots.
+        const side = TAU / 2.0 * (dice.next() * 2.0).floor();
+        const arm = side + 0.22 * dice.normal() * (1.0 + 2.0 / a);
+        px = a * arm.cos();
+        pz = a * arm.sin();
+        gx = px * c - pz * s + 0.12 * dice.normal();
+        gz = px * s + pz * c + 0.12 * dice.normal();
+        const knot = (Math.log(a) * 41.0 + side).sin() * (Math.log(a) * 23.0 + 1.0).sin();
+        value = 0.05 + 0.16 * dice.next();
+        if (knot > 0.55 && dice.next() < 0.5) value = 0.0;
+        high = 0.09;
+      }
+      put(&out, i, gx * kpc, dice.normal() * high * kpc, gz * kpc, value);
+    }
+  }
+}
+
+fn if_(test: bool, yes: f64, no: f64): f64 {
+  if (test) return yes;
+  return no;
+}
+
+// A human egg, 0.12 mm: its nucleus, its grains, the clear shell around it,
+// and the small cells that fed it.
+export fn egg(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(46);
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    let r = 0.0;
+    let value = 0.0;
+    let ox = 0.0;
+    let oy = 0.0;
+    let oz = 0.0;
+    if (kind < 0.30) {
+      r = 0.262 * dice.next().pow(1.0 / 3.0);
+      value = 0.30 +
+        0.25 * ((w.x * r * 90.0).sin() * (w.y * r * 77.0).sin() * (w.z * r * 83.0).sin()).abs();
+    } else if (kind < 0.42) {
+      r = 0.262 + 0.0025 * dice.normal();
+      value = 0.45;
+    } else if (kind < 0.55) {
+      // The nucleus, off the middle, and its nucleolus.
+      ox = 0.055;
+      oy = 0.03;
+      r = 0.078 * (0.55 + 0.45 * dice.next()).pow(1.0 / 3.0);
+      value = 0.72;
+      if (dice.next() < 0.3) {
+        r = 0.022 * dice.next().pow(1.0 / 3.0);
+        value = 0.98;
+      }
+    } else if (kind < 0.72) {
+      r = 0.285 + 0.036 * dice.next();
+      value = 0.14 + 0.05 * dice.next();
+    } else {
+      // The crown: some two hundred cells, each with its nucleus.
+      const which = (dice.next() * 190.0).floor();
+      let own = Dice(which.toI32().toU32().wrappingMul(104729).wrappingAdd(3));
+      const _mixed = own.next();
+      const to = way(&own);
+      const far = 0.348 + 0.085 * own.next() * own.next();
+      ox = to.x * far;
+      oy = to.y * far;
+      oz = to.z * far;
+      const heart = dice.next() < 0.35;
+      r = if_(heart, 0.0095 * dice.next().pow(1.0 / 3.0), 0.0245 + 0.0007 * dice.normal());
+      value = if_(heart, 0.70, 0.22);
+    }
+    put(&out, i, ox + w.x * r, oy + w.y * r, oz + w.z * r, value);
+  }
+}
+
+// DNA in its usual form, B: two strands 1 nm from the axis, a turn of 10.5
+// pairs every 3.4 nm, the grooves between them unequal. The box is 9 nm.
+export fn dna(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1953);
+  const nm = 1.0 / 9.0;
+  const pairs = 27;
+  for (let i = 0; i < count; i++) {
+    const n = (dice.next() * pairs.toF64()).floor();
+    const high = (n - 13.0) * 0.34;
+    const angle = TAU * n / 10.5;
+    const strand = (dice.next() * 2.0).floor();
+    // The second strand 140° behind the first: the small groove.
+    const at = angle + strand * 140.0 * Math.PI / 180.0;
+    const kind = dice.next();
+    const w = way(&dice);
+    let r = 0.0;
+    let x = 0.0;
+    let y = high;
+    let z = 0.0;
+    let value = 0.0;
+    if (kind < 0.34) {
+      // The phosphate, on the outside, and its oxygens.
+      r = 0.95;
+      x = r * at.cos();
+      z = r * at.sin();
+      const ball = 0.16 + 0.012 * dice.normal();
+      x += w.x * ball;
+      y += w.y * ball;
+      z += w.z * ball;
+      value = 0.05;
+    } else if (kind < 0.56) {
+      // The sugar, between two phosphates.
+      const half = TAU / 21.0;
+      x = 0.80 * (at + half).cos() + w.x * 0.14;
+      y = high + 0.17 + w.y * 0.14;
+      z = 0.80 * (at + half).sin() + w.z * 0.14;
+      value = 0.26;
+    } else {
+      // The base: a plate that reaches for its pair. Four letters, drawn
+      // once for each step.
+      let own = Dice(n.toI32().toU32().wrappingMul(2654435).wrappingAdd(11));
+      const _mixed = own.next();
+      const letter = (own.next() * 4.0).floor();
+      const paired = if_(letter < 2.0, letter, letter - 2.0);
+      const mine = if_(strand == 0.0, letter, if_(letter < 2.0, letter + 2.0, paired));
+      const to = 0.70 * dice.next();
+      const ax = 0.80 * at.cos();
+      const az = 0.80 * at.sin();
+      const other = angle + (1.0 - strand) * 140.0 * Math.PI / 180.0;
+      const mx = 0.40 * (at.cos() + other.cos());
+      const mz = 0.40 * (at.sin() + other.sin());
+      const side = 0.17 * dice.normal().max(-1.4).min(1.4);
+      const dx = mx - ax;
+      const dz = mz - az;
+      const long = (dx * dx + dz * dz).sqrt();
+      x = ax + dx * to / 0.72 - dz / long * side;
+      z = az + dz * to / 0.72 + dx / long * side;
+      y = high + 0.035 * dice.normal();
+      value = 0.48 + 0.15 * mine;
+    }
+    put(&out, i, x * nm, y * nm, z * nm, value);
+  }
+}
+
+// An atom of hydrogen, its electron in the state 3d: where it would be found,
+// drawn exactly from the square of its wave (n = 3, l = 2, m = 0). The colour
+// is the sign of the wave. The box is 60 Bohr radii.
+export fn atom(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1926);
+  for (let i = 0; i < count; i++) {
+    if (dice.next() < 0.012) {
+      // The nucleus, drawn ten thousand times too large.
+      const w = way(&dice);
+      const r = 0.0035 * dice.next().pow(1.0 / 3.0);
+      put(&out, i, w.x * r, w.y * r, w.z * r, 1.0);
+      continue;
+    }
+    // r² R² is r⁶ e^(-2r/3): seven waits.
+    const r = 1.5 * dice.waits(7) / 60.0;
+    // The angle by rejection, (3 cos² - 1)².
+    let c = 2.0 * dice.next() - 1.0;
+    while (dice.next() * 4.0 > (3.0 * c * c - 1.0) * (3.0 * c * c - 1.0)) c = 2.0 * dice.next() -
+      1.0;
+    const around = TAU * dice.next();
+    const flat = (1.0 - c * c).sqrt() * r;
+    put(
+      &out,
+      i,
+      flat * around.cos(),
+      c * r,
+      flat * around.sin(),
+      if_(3.0 * c * c > 1.0, 0.12, 0.62),
+    );
+  }
+}
+
+// A proton, 4 fm of box: three quarks, the gluons in tubes that meet between
+// them, as computed on a lattice, and pairs that come and go in a cloud whose
+// charge falls by e every 0.234 fm, as electrons measured it.
+export fn proton(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1968);
+  const fm = 1.0 / 4.0;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    const quark = (dice.next() * 3.0).floor();
+    const angle = TAU * quark / 3.0 + 0.3;
+    const qx = 0.62 * angle.cos();
+    const qy = 0.62 * angle.sin();
+    const qz = 0.16 * (angle * 2.0).sin();
+    if (kind < 0.16) {
+      const r = 0.075 * dice.waits(2) * 0.6;
+      put(
+        &out,
+        i,
+        (qx + w.x * r) * fm,
+        (qy + w.y * r) * fm,
+        (qz + w.z * r) * fm,
+        0.30 + 0.25 * quark,
+      );
+    } else if (kind < 0.46) {
+      const t = dice.next();
+      const wide = 0.095 * (1.0 + 0.35 * (t * 40.0).sin());
+      const twist = t * 34.0 + TAU * (dice.next() * 2.0).floor() / 2.0;
+      const sx = -angle.sin();
+      const sy = angle.cos();
+      const u = wide * twist.cos() + 0.012 * dice.normal();
+      const v = wide * twist.sin() + 0.012 * dice.normal();
+      put(&out, i, (qx * t + sx * u) * fm, (qy * t + sy * u) * fm, (qz * t + v) * fm, 0.93);
+    } else {
+      const r = 0.234 * dice.waits(3);
+      put(&out, i, w.x * r * fm, w.y * r * fm, w.z * r * fm, 0.03 * dice.next());
+    }
+  }
+}
+
+// The energy of the Higgs field over its two directions, (f² - 1)²: high at
+// the middle, lowest on a ring, where the universe has settled.
+export fn higgs(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(2012);
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const around = TAU * dice.next();
+    let f = 1.52 * dice.next().sqrt();
+    if (kind < 0.30) f = 1.0 + 0.035 * dice.normal();
+    if (kind > 0.80) {
+      // Lines, to read the shape by.
+      f = 0.19 * (1.0 + (dice.next() * 8.0).floor());
+    }
+    const energy = (f * f - 1.0) * (f * f - 1.0);
+    const y = 0.17 * energy - 0.14;
+    put(
+      &out,
+      i,
+      0.29 * f * around.cos(),
+      y + 0.0015 * dice.normal(),
+      0.29 * f * around.sin(),
+      if_(kind < 0.30, 0.98, 0.08 + 0.45 * energy.min(1.4)),
+    );
+  }
+}

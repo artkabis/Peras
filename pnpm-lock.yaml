@@ -231,6 +231,15 @@ importers:
         specifier: workspace:*
         version: link:../../packages/vite-plugin-peras
 
+  examples/infinities:
+    devDependencies:
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@26.6.6)
+      vite-plugin-peras:
+        specifier: workspace:*
+        version: link:../../packages/vite-plugin-peras
+
   examples/observatory:
     devDependencies:
       vite:
@@ -250,6 +259,12 @@ importers:
         version: link:../../packages/vite-plugin-peras
 
   packages/create-peras: {}
+
+  packages/dates-peras: {}
+
+  packages/framebuffer-peras: {}
+
+  packages/random-peras: {}
 
   packages/vite-plugin-peras:
     devDependencies:

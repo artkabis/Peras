@@ -26,4 +26,4 @@ Aucun n’alloue : une fonction `@frame` peut tirer à chaque image. Le généra
 
 **Jamais pour un secret.** Un mot de passe, un jeton ou un tirage pour de l’argent prend `crypto.getRandomValues` dans la page.
 
-Son générateur est sfc32, de Chris Doty-Humphrey : des trois mesurés, le plus rapide sur deux programmes de trois, et l’un de ceux qui ont 128 bits d’état. Il n’est pas publié sur npm. Un module géré (`.apeiron`) n’importe pas encore de paquet de Peras : copiez-y `src/index.peras` en fichier `.apeiron`, il compile tel quel.
+Son générateur est sfc32, de Chris Doty-Humphrey : des trois mesurés, le plus rapide sur deux programmes de trois, et l’un de ceux qui ont 128 bits d’état. Il n’est pas publié sur npm. Un module géré (`.apeiron`) ne voit pas les méthodes d’un paquet possédé : copiez-y `src/index.peras` en fichier `.apeiron`, il compile tel quel.

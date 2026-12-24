@@ -17,6 +17,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 - Corrigé : dans un module possédé, une flèche donnée à `map` dont la valeur est une fonction arrêtait le compilateur (F382).
 - Corrigé : dans un module géré, `xs.toText()`, `x.toJson()` ou une méthode d’un littéral pouvaient être lus après qu’une partie suivante de la même expression les avait changés, un résultat faux sans erreur (F379).
 - Construit par le générateur Rust, un flottant infini ou NaN compile.
+- **`dates-peras`**, un paquet de l’espace de travail, non publié ([décision 0090](docs/fr/decisions/0090-dates-and-time-zones.md), [README](packages/dates-peras/README.fr.md)) : `PlainDate` et `PlainDateTime`, nommés comme ceux de `Temporal`, `None` pour une date qui n’existe pas, les mois ajoutés sans déborder, `instantToIso` et `parseInstant` ; dans un module géré, les fuseaux horaires selon les règles du moteur.
+- **Un module géré importe un paquet de Peras par son nom** ([décision 0091](docs/fr/decisions/0091-packages-in-managed-modules.md)) : `"apeiron"` à côté de `"peras"` dans son `package.json` nomme la moitié écrite pour les modules gérés. Un type reçu à travers un second fichier géré garde ses méthodes (F390).
+- **Un module possédé ne livre que ce qu’un export atteint** (F391) : les fonctions jamais appelées, du fichier ou d’un paquet, sont laissées de côté avec les textes et le runtime qu’elles utilisent.
+- **Les octets d’un texte ASCII court dans un module géré** sont lus sans encodeur, en 0,28 du temps d’avant (F381).
 
 ## 0.6.0 — 23 décembre 2026
 

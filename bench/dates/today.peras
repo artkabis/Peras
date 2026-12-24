@@ -1,0 +1,157 @@
+// Decision 0090, d0: D1 to D4 without the package, the calendar's arithmetic
+// written by hand on integers, each program with what it needs and no more.
+
+// The days since 1970, of a date after 1 March of the year 0.
+fn dayNumber(year: i32, month: i32, day: i32): i32 {
+  const early = (14 - month) / 12;
+  const y = year - early;
+  return 365 * y +
+    y / 4 -
+    y / 100 +
+    y / 400 +
+    (153 * (month - 3 + 12 * early) + 2) / 5 +
+    day -
+    719469;
+}
+
+// The month from 0, March, of a day since 1970, and what its year needs.
+struct Split {
+  years: i32;
+  inYear: i32;
+  month: i32;
+}
+
+fn split(days: i32): Split {
+  const z = days + 719468;
+  const d = z % 146097;
+  const y = (d - d / 1460 + d / 36524 - d / 146096) / 365;
+  const inYear = d - (365 * y + y / 4 - y / 100);
+  return Split(z / 146097 * 400 + y, inYear, (5 * inYear + 2) / 153);
+}
+
+fn monthDays(year: i32, month: i32): i32 {
+  if (month != 2) {
+    return 30 + ((month + (month >> 3)) & 1);
+  }
+  if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) {
+    return 29;
+  }
+  return 28;
+}
+
+fn number(bytes: Array<u8>, from: i32, to: i32): i32 {
+  let n = 0;
+  for (let i = from; i < to; i++) {
+    const b = bytes[i].toI32() - 48;
+    if (b < 0 || b > 9) {
+      return -1;
+    }
+    n = n * 10 + b;
+  }
+  return n;
+}
+
+// The day `2026-12-23` writes, or -1.
+fn readDay(bytes: Array<u8>): i32 {
+  if (bytes.length < 10 || bytes[4] != 45 || bytes[7] != 45) {
+    return -1;
+  }
+  const year = number(bytes, 0, 4);
+  const month = number(bytes, 5, 7);
+  const day = number(bytes, 8, 10);
+  if (year < 0 || month < 1 || month > 12 || day < 1 || day > monthDays(year, month)) {
+    return -1;
+  }
+  return dayNumber(year, month, day);
+}
+
+// D1.
+export fn invoices(text: String, today: String): f64 {
+  const now = readDay(today.toUtf8());
+  let months = new Array(12).fill(0.0);
+  let late = 0;
+  for (const line of text.split("\n")) {
+    const parts = line.split(",");
+    const issued = readDay(parts[0].toUtf8());
+    if (issued < 0) {
+      continue;
+    }
+    if (issued + 30 < now) {
+      late += 1;
+    }
+    months[(split(issued + 30).month + 2) % 12] += parts[1].parseF64().unwrapOr(0.0);
+  }
+  let sum = late.toF64();
+  for (let m = 0; m < 12; m++) {
+    sum += months[m] * (m + 1).toF64();
+  }
+  return sum;
+}
+
+// D2.
+export fn calendar(years: i32): i32 {
+  let sum = 0;
+  for (let year = 1800; year < 1800 + years; year++) {
+    for (let month = 1; month <= 12; month++) {
+      const first = (dayNumber(year, month, 1) + 719470) % 7;
+      sum = sum * 3 + (first + monthDays(year, month) + 6) / 7;
+      sum %= 1000003;
+    }
+  }
+  return sum;
+}
+
+fn pad(n: i32): String {
+  if (n < 10) {
+    return `0${n}`;
+  }
+  return `${n}`;
+}
+
+fn write(ms: f64): String {
+  const days = (ms / 86400000.0).floor();
+  const time = (ms - days * 86400000.0).toI32();
+  const s = split(days.toI32());
+  const late = s.month / 10;
+  const year = `${s.years + late}`;
+  const date = `${year}-${pad(s.month + 3 - 12 * late)}-${pad(s.inYear - (153 * s.month + 2) / 5 + 1)}`;
+  const second = time / 1000;
+  const rest = `${time % 1000}`.padStart(3, "0");
+  return `${date}T${pad(second / 3600)}:${pad(second / 60 % 60)}:${pad(second % 60)}.${rest}Z`;
+}
+
+fn readStamp(text: String): f64 {
+  const bytes = text.toUtf8();
+  const day = readDay(bytes);
+  if (day < 0 || bytes.length != 24 || bytes[10] != 84 || bytes[23] != 90) {
+    return 0.0;
+  }
+  const minutes = number(bytes, 11, 13) * 60 + number(bytes, 14, 16);
+  const seconds = minutes * 60 + number(bytes, 17, 19);
+  return day.toF64() * 86400000.0 + (seconds * 1000 + number(bytes, 20, 23)).toF64();
+}
+
+// D3.
+export fn journal(lines: i32): f64 {
+  let sum = 0.0;
+  for (let i = 0; i < lines; i++) {
+    const text = write(1766500000000.0 + i.toF64() * 7654321.0);
+    sum += readStamp(text) % 1000.0;
+  }
+  return sum;
+}
+
+// D4.
+export fn subscriptions(count: i32): i32 {
+  let sum = 0;
+  for (let i = 0; i < count; i++) {
+    const s = split(19000 + i % 3000);
+    // Months since March of the year 0.
+    const months = s.years * 12 + s.month + 1 + i % 24;
+    const day = s.inYear - (153 * s.month + 2) / 5 + 1;
+    const year = (months + 2) / 12;
+    const month = (months + 2) % 12 + 1;
+    sum += dayNumber(year, month, day.min(monthDays(year, month)));
+  }
+  return sum;
+}

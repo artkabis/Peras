@@ -26,4 +26,4 @@ None of them allocates: a `@frame` function may draw at every frame. The generat
 
 **Never for a secret.** A password, a token or a draw for money takes `crypto.getRandomValues` in the page.
 
-Its generator is sfc32, by Chris Doty-Humphrey: of the three measured, the fastest on two programs of three and among those with 128 bits of state. It is not published on npm. A managed module (`.apeiron`) does not import a package of Peras yet: there, copy `src/index.peras` as a `.apeiron` file, it compiles as it is.
+Its generator is sfc32, by Chris Doty-Humphrey: of the three measured, the fastest on two programs of three and among those with 128 bits of state. It is not published on npm. A managed module (`.apeiron`) does not see the methods of an owned package: there, copy `src/index.peras` as a `.apeiron` file, it compiles as it is.

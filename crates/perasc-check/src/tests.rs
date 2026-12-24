@@ -441,3 +441,28 @@ fn portable_types_sort_as_their_debug_text() {
     by_text.sort_by_key(|t| format!("{t:?}"));
     assert_eq!(by_order, by_text);
 }
+
+/// Decision 0091: `perasc build` writes a package's file under
+/// `peras_modules/`, never out of the output folder, one package's import of
+/// another inside its own.
+#[test]
+fn a_package_is_placed_in_the_output_folder() {
+    for (from, wanted) in [
+        ("./lib/a.apeiron", "./lib/a.apeiron"),
+        ("./node_modules/a/b.peras", "./peras_modules/a/b.peras"),
+        (
+            "./../../node_modules/.pnpm/a@1.0.0/node_modules/a/src/b.apeiron",
+            "./peras_modules/a/src/b.apeiron",
+        ),
+        (
+            "./../../packages/a/b.peras",
+            "./peras_modules/packages/a/b.peras",
+        ),
+        (
+            "./../node_modules/a/src/./../../c/d.apeiron",
+            "./peras_modules/a/src/peras_modules/c/d.apeiron",
+        ),
+    ] {
+        assert_eq!(crate::placed(from), wanted, "{from}");
+    }
+}

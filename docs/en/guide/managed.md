@@ -312,6 +312,8 @@ export fn plan(): String {
 
 `Duration.ms(x)`, `Duration.seconds(x)`, `Duration.minutes(x)` and `Duration.hours(x)` make a duration, `d.toMs()`, `d.toSeconds()`, `d.toMinutes()` and `d.toHours()` read one; two durations add, a duration times or over a number is one, two durations divided give a number. `Instant.now()` reads the page's clock; two instants subtract into a duration, an instant moves by one. A number where a duration is meant is an error whose fix says the unit, `setTimeout(Duration.ms(300), …)`; two instants added are refused. A time costs a number: compiled, `Duration.ms(x)` is `x`. An owned module has durations but no clock.
 
+A date of the calendar, `2026-12-24`, and the time a zone's clocks show are the package [`dates-peras`](../../../packages/dates-peras/README.md): the time of an `Instant` starts with the page, and knows no calendar.
+
 ## JSON
 
 A structure or an enumeration of the module reads itself from a JSON text, and any value of one writes itself as one ([decision 0038](../decisions/0038-json.md)):
