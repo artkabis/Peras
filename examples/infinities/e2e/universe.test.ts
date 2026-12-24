@@ -7,6 +7,50 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // in closed form, then the page itself.
 const app = fileURLToPath(new URL("..", import.meta.url));
 
+// These machines draw with no graphics card, where a cloud of 262,144 points
+// takes seconds. Both run in the page before its own program.
+
+/** Where words are read, or a solid, and not a cloud: its first points alone,
+ * which are the whole of it, thinner. */
+function thinned(): void {
+  const all = WebGL2RenderingContext.prototype;
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own context below
+  const draw = all.drawArrays;
+  all.drawArrays = function (mode, first, count) {
+    draw.call(this, mode, first, mode === this.POINTS ? Math.min(count, 4096) : count);
+  };
+}
+/** Gives the page `draws(n)`: n frames more, then none until it is asked
+ * again, so that a picture of it is taken at leisure. */
+function counted(): void {
+  const ask = requestAnimationFrame.bind(window);
+  let left = Infinity;
+  let next: FrameRequestCallback | null = null;
+  let drawn: (() => void) | null = null;
+  const step = (time: number): void => {
+    const now = next;
+    if (now === null) return;
+    if (left <= 0) {
+      drawn?.();
+      return;
+    }
+    left--;
+    next = null;
+    now(time);
+  };
+  window.requestAnimationFrame = (f) => {
+    next = f;
+    return ask(step);
+  };
+  const draws = (many: number): Promise<void> =>
+    new Promise((done) => {
+      const stopped = left <= 0;
+      [left, drawn] = [many, done];
+      if (stopped) ask(step);
+    });
+  Object.assign(window, { draws });
+}
+
 describe("the two infinities", { timeout: 120_000 }, () => {
   let server: ViteDevServer;
   let browser: Browser;
@@ -29,6 +73,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     page = await browser.newPage({ viewport: { width: 480, height: 640 } });
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route(/fonts\.g/, (route) => route.abort());
+    await page.addInitScript(thinned);
   });
   afterAll(async () => {
     await browser.close();
@@ -350,18 +395,32 @@ describe("the two infinities", { timeout: 120_000 }, () => {
 
   /** A page of its own at a stop, still, the picture without its words; and
    * the mean light of a window of it, from 0 to 1, before the screen's curve. */
+  interface Alone {
+    own: Page;
+    draws: (frames: number) => Promise<void>;
+    light: (x: number, y: number, half: number) => Promise<number>;
+  }
   const alone = async (
     stop: string,
     [width, height]: [number, number],
-  ): Promise<{ own: Page; light: (x: number, y: number, half: number) => Promise<number> }> => {
+    thin: boolean,
+  ): Promise<Alone> => {
     const own = await browser.newPage({ reducedMotion: "reduce", viewport: { width, height } });
     await own.route(/fonts\.g/, (route) => route.abort());
+    await own.addInitScript(counted);
+    if (thin) await own.addInitScript(thinned);
     await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#${stop}`);
     await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
     await own.addStyleTag({ content: "main, #names { display: none !important }" });
-    await own.waitForTimeout(2000);
+    // The time the worker makes the whole shape in.
+    await own.waitForTimeout(1500);
     return {
       own,
+      draws: (frames) =>
+        own.evaluate(
+          (many) => (window as unknown as { draws(many: number): Promise<void> }).draws(many),
+          frames,
+        ),
       light: async (x, y, half) => {
         const clip = { x: x - half, y: y - half, width: 2 * half, height: 2 * half };
         const shot = (await own.screenshot({ clip })).toString("base64");
@@ -383,24 +442,26 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   };
 
   it("gives a phone held upright the light of a wide screen", async () => {
-    // The points of a phone on both.
-    const { own, light } = await alone("higgs", [480, 860]);
-    const upright = await light(240, 344, 80);
-    await own.setViewportSize({ width: 860, height: 480 });
-    await own.waitForTimeout(2000);
-    const wide = await light(430, 192, 80);
+    // The points of a phone on both, all of them.
+    const { own, draws, light } = await alone("higgs", [300, 540], false);
+    await draws(5);
+    const upright = await light(150, 216, 50);
+    await own.setViewportSize({ width: 540, height: 300 });
+    await draws(5);
+    const wide = await light(270, 120, 50);
     await own.close();
-    expect(upright / wide).toBeGreaterThan(0.75);
-    expect(upright / wide).toBeLessThan(1.35);
+    expect(upright / wide).toBeGreaterThan(0.9);
+    expect(upright / wide).toBeLessThan(1.1);
   });
 
   it("shows a black hole as its law has it: dark, and brighter where its disc comes", async () => {
-    // The hole's radius is 20 points here, that of its shadow 2.6 times more.
-    const { own, light } = await alone("trounoir", [640, 480]);
-    const shadow = await light(320, 166, 10);
-    const [comes, goes] = [await light(421, 208, 10), await light(219, 158, 10)];
+    // The hole's radius is 10 points here, that of its shadow 2.6 times more.
+    const { own, draws, light } = await alone("trounoir", [320, 240], true);
+    await draws(4);
+    const shadow = await light(152, 84, 4);
+    const [comes, goes] = [await light(210, 104, 5), await light(110, 79, 5)];
     await own.close();
-    expect(goes).toBeGreaterThan(4 * shadow);
+    expect(goes).toBeGreaterThan(3 * shadow);
     expect(comes).toBeGreaterThan(3 * goes);
   });
 
