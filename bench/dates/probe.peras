@@ -1,6 +1,6 @@
 // What scripts/bench-dates.mjs asks of each version of the package to check
 // that it is right (decision 0090, K1); never timed.
-import { PlainDate, PlainDateTime, instantToIso, parseInstant } from "./days/index.peras";
+import { PlainDate, PlainDateTime, instantToIso, parseInstant } from "dates-peras";
 
 // A number no date gives, for `None`.
 const NOTHING: i32 = -2000000000;

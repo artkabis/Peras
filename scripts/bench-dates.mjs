@@ -1,10 +1,11 @@
 /// <reference lib="esnext.temporal" />
-// Decision 0090, dates and time zones: its registered measure. bench/dates
-// holds d1 (days/), a date held as its days, d2 (fields/), as its year, month
-// and day, d0 (today.peras), the calendar's arithmetic by hand, the zones
-// (zones.apeiron, zone.js), and the programs: programs.peras and
-// programs-fields.peras, programs.ts with `Date`, temporal.ts beside. The
-// managed half of a version is the same text, written as `.apeiron`.
+// Decision 0090, dates and time zones: its registered measure. d1 is the
+// package dates-peras, a date held as its days, its managed half with the
+// zones (z1). bench/dates holds d2 (fields/), a date held as its year, month
+// and day, d0 (today.peras), the calendar's arithmetic by hand, and the
+// programs: programs.peras and programs-fields.peras, meetings.apeiron,
+// programs.ts with `Date`, temporal.ts beside. The managed half of d2 is the
+// same text, written as `.apeiron`.
 //   1. Right (K1): every day of the years 1 to 9999 as `Date`, months added
 //      and zones as `Temporal`, wrong texts refused; the programs all equal.
 //   2. Ease (K2): the lines of each program, and the traps of `Date`.
@@ -65,6 +66,13 @@ rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 const read = (/** @type {string} */ name) => readFileSync(join(dir, name), "utf8");
 
+// d1 is the package; its managed half, the same dates, then the zones.
+const pack = join(root, "packages", "dates-peras", "src");
+const DATES = readFileSync(join(pack, "index.peras"), "utf8");
+const managed = readFileSync(join(pack, "index.apeiron"), "utf8");
+if (!managed.startsWith(DATES)) throw new Error("the package's two halves hold other dates");
+const ZONED = managed.slice(DATES.length);
+
 /** @param {string} cmd @param {string[]} args */
 function sh(cmd, args) {
   const r = spawnSync(cmd, args, { encoding: "utf8", cwd: root });
@@ -81,10 +89,16 @@ function build(tag, text, ext, allocator, version = "days") {
   const out = join(work, tag);
   mkdirSync(join(out, version), { recursive: true });
   const file = join(out, `m${ext}`);
-  const zones = ext === ".peras" ? "" : read("zones.apeiron");
-  writeFileSync(join(out, version, `index${ext}`), read(`${version}/index.peras`) + zones);
-  if (zones !== "") cpSync(join(dir, "zone.js"), join(out, version, "zone.js"));
-  writeFileSync(file, text.replaceAll('index.peras"', `index${ext}"`));
+  const zones = ext === ".peras" ? "" : ZONED;
+  const source = version === "days" ? DATES : read(`${version}/index.peras`);
+  writeFileSync(join(out, version, `index${ext}`), source + zones);
+  if (zones !== "") cpSync(join(pack, "zone.js"), join(out, version, "zone.js"));
+  writeFileSync(
+    file,
+    text
+      .replace('"dates-peras"', '"./days/index.peras"')
+      .replaceAll('index.peras"', `index${ext}"`),
+  );
   sh(perasc, ["build", file, "--out", out, "--color", "never", "--allocator", allocator]);
   if (ext === ".apeiron" && allocator === "tlsf")
     for (const f of [join(out, "m.js"), join(out, version, "index.js")])

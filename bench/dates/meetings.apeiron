@@ -1,6 +1,6 @@
 // Decision 0090, D5 with the package: instants shown in three zones, then
 // turned back into instants.
-import { PlainDateTime, fromZone, inZone } from "./days/index.apeiron";
+import { PlainDateTime, fromZone, inZone } from "dates-peras";
 
 export fn meetings(count: i32): f64 {
   let sum = 0.0;

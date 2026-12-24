@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0090-dates-and-time-zones.md)
 
-_Statut : protocole enregistré le 2026-12-23, avant tout prototype et toute mesure ; mesuré le même jour, en attente de la parole du propriétaire. Cinquième et dernier point de l’inventaire de la phase 3 (idée I071), dans l’ordre retenu par le propriétaire ; il répond à ce que la [décision 0039](0039-durations-and-instants.md) avait laissé pour plus tard. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; si rien ne l’est, la décision le dit et rien n’atterrit._
+_Statut : atterrie le 2026-12-24, sur la parole du propriétaire : le paquet `dates-peras` (d1) et les fuseaux du moteur (z1), qui manquent cinq bornes de K3 à trois endroits (F392). Protocole enregistré le 2026-12-23, avant tout prototype et toute mesure ; mesuré le même jour. Cinquième et dernier point de l’inventaire de la phase 3 (idée I071), dans l’ordre retenu par le propriétaire ; il répond à ce que la [décision 0039](0039-durations-and-instants.md) avait laissé pour plus tard. Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; si rien ne l’est, la décision le dit et rien n’atterrit._
 
 ## Contexte
 
@@ -83,3 +83,11 @@ Rapports de temps dans un même processus, 8 passages de 21 tours, chaque versio
 `Temporal`, à côté : 2,3 à 11 fois le temps de `Date` sur D1 à D4 ; sur D5, 0,282 dans Chromium, plus rapide que z1, et 19 dans Node, derrière son option.
 
 **La règle seule ne fait rien atterrir** : d1 manque K3. d3 n’est pas construite non plus, puisque ni K2 ni K5 n’a manqué, et que son code serait le même. Des deux, d1 avec z1 est la meilleure : les temps de d2, multipliés sur D1 à D4 dans les deux modes dans Node, font 2,42 fois ceux de d1, elle est plus grosse, et elle laisse un piège. Accepter les écarts de d1 est la parole du propriétaire.
+
+## La parole du propriétaire, et l’atterrissage (2026-12-24)
+
+Le propriétaire a accepté d1 avec ses écarts (« Oui, atterris les dates et note les écarts ») : **d1 et z1 atterrissent**, en paquet [`dates-peras`](../../../packages/dates-peras/README.fr.md), non publié ; les écarts sont le constat F392, ouvert. d2 reste dans `bench/dates` telle qu’elle a été mesurée, hors du paquet ; d3 n’a jamais été construite. Le paquet est le code mesuré, déplacé : les octets des cinq programmes sont les mêmes.
+
+Ses deux moitiés contiennent les mêmes dates, et un test échoue quand elles diffèrent ; `packages/vite-plugin-peras/e2e/dates.test.ts` interroge les deux, sur les deux allocateurs. Le compilateur ne change pas avec cet atterrissage.
+
+**Ce qui manque pour une page** : un module géré ne peut pas importer un paquet Peras installé, ce que la [décision 0073](0073-packages.md) prévoyait en cinquième étape et que personne n’a construit ; d’ici là, son dossier est copié à côté de la page. F390 est ouvert aussi. Les dates de la phase 3 sont faites ; sa dernière ligne est celle des itérateurs d’un tableau.

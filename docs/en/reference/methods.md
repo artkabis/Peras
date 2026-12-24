@@ -72,7 +72,7 @@ export fn price(amount: f64, count: i32): String {
 | `hypot(b)`                | `sqrt(a * a + b * b)`                                                                                                                                  | <span class="status compiled">compiled</span> |
 | `isNaN()`, `isFinite()`   | whether it is NaN; whether it is neither NaN nor infinite; also written `Number.isNaN(x)` and `Number.isFinite(x)`                                     | <span class="status compiled">compiled</span> |
 
-Constants need no declaration, and may be the value of a module `const` ([decision 0085](../decisions/0085-constants-and-seeded-random.md)): `Infinity` and `NaN`, an `f32` where one is asked for; `Math.PI`, `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT2`, `SQRT1_2`; `Number.EPSILON`, `MAX_VALUE`, `MIN_VALUE`, `MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`. The limits of an integer type have no name: `-2147483648` is the smallest `i32`. Random numbers with a seed are a package, [`random-peras`](../../../packages/random-peras/README.md).
+Constants need no declaration, and may be the value of a module `const` ([decision 0085](../decisions/0085-constants-and-seeded-random.md)): `Infinity` and `NaN`, an `f32` where one is asked for; `Math.PI`, `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT2`, `SQRT1_2`; `Number.EPSILON`, `MAX_VALUE`, `MIN_VALUE`, `MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`. The limits of an integer type have no name: `-2147483648` is the smallest `i32`. Random numbers with a seed are a package, [`random-peras`](../../../packages/random-peras/README.md). Dates of the calendar and time zones are another, [`dates-peras`](../../../packages/dates-peras/README.md).
 
 ```peras build
 const TAU: f64 = 2.0 * Math.PI;

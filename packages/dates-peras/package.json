@@ -1,0 +1,12 @@
+{
+  "name": "dates-peras",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Dates of the calendar and time zones for Peras: a date that does not exist is None (decision 0090).",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "peras": "./src/index.peras",
+  "files": [
+    "src"
+  ]
+}

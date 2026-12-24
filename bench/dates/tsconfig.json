@@ -7,8 +7,6 @@
     "moduleResolution": "Bundler",
     "lib": ["ESNext.Temporal", "ES2024", "DOM", "DOM.Iterable"],
     "types": [],
-    "allowJs": true,
-    "checkJs": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -18,5 +16,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["*.ts", "*.js"]
+  "include": ["*.ts"]
 }

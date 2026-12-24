@@ -312,6 +312,8 @@ export fn plan(): String {
 
 `Duration.ms(x)`, `Duration.seconds(x)`, `Duration.minutes(x)` et `Duration.hours(x)` font une durée, `d.toMs()`, `d.toSeconds()`, `d.toMinutes()` et `d.toHours()` la lisent ; deux durées s’additionnent, une durée fois ou divisée par un nombre en est une, deux durées divisées donnent un nombre. `Instant.now()` lit l’horloge de la page ; deux instants se soustraient en une durée, un instant avance d’une durée. Un nombre là où une durée est attendue est une erreur dont le correctif dit l’unité, `setTimeout(Duration.ms(300), …)` ; deux instants additionnés sont refusés. Un temps coûte un nombre : compilé, `Duration.ms(x)` est `x`. Un module owned a des durées mais pas d’horloge.
 
+Une date du calendrier, `2026-12-24`, et l’heure que montrent les horloges d’un fuseau sont le paquet [`dates-peras`](../../../packages/dates-peras/README.fr.md) : le temps d’un `Instant` part avec la page, et ne connaît aucun calendrier.
+
 ## JSON
 
 Une structure ou une énumération du module se lit depuis un texte JSON, et toute valeur de l’une d’elles s’écrit en JSON ([décision 0038](../decisions/0038-json.md)) :

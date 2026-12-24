@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0090-dates-and-time-zones.md)
 
-_Status: protocol registered on 2026-12-23, before any prototype or measure; measured the same day, waiting for the owner's word. The fifth and last point of phase 3's inventory (idea I071), in the order the owner took; it answers what [decision 0039](0039-durations-and-instants.md) left for later. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; if nothing is, the decision says so and nothing lands._
+_Status: landed on 2026-12-24, by the owner's word: the package `dates-peras` (d1) and the engine's zones (z1), missing five bounds of K3 in three places (F392). Protocol registered on 2026-12-23, before any prototype or measure; measured the same day. The fifth and last point of phase 3's inventory (idea I071), in the order the owner took; it answers what [decision 0039](0039-durations-and-instants.md) left for later. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; if nothing is, the decision says so and nothing lands._
 
 ## Context
 
@@ -83,3 +83,11 @@ Ratios of times within one process, 8 runs of 21 rounds, every version loaded ag
 `Temporal`, beside: 2.3 to 11 times `Date`'s time on D1 to D4; on D5, 0.282 in Chromium, faster than z1, and 19 in Node, behind its flag.
 
 **The rule alone lands nothing**: d1 misses K3. d3 is not built either, since neither K2 nor K5 failed, and its code would be the same. Of the two, d1 with z1 is the better: d2's times, multiplied over D1 to D4 in both modes in Node, are 2.42 of d1's, it is larger, and it leaves a trap. Whether d1's gaps are accepted is the owner's word.
+
+## The owner's word, and the landing (2026-12-24)
+
+The owner accepted d1 with its gaps ("Oui, atterris les dates et note les écarts"): **d1 and z1 land**, as the package [`dates-peras`](../../../packages/dates-peras/README.md), not published; the gaps are finding F392, open. d2 stays in `bench/dates` as it was measured, out of the package; d3 was never built. The package is the code measured, moved: the bytes of the five programs are the same.
+
+Its two halves hold the same dates, and a test fails when they differ; `packages/vite-plugin-peras/e2e/dates.test.ts` asks both, on both allocators. The compiler does not change with this landing.
+
+**What is missing for a page**: a managed module cannot import an installed package of Peras, which [decision 0073](0073-packages.md) planned as its fifth step and no one built; until then its folder is copied beside the page. F390 is open too. The dates of phase 3 are done; its last line is the iterators of an array.

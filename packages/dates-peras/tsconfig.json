@@ -1,0 +1,6 @@
+{
+  // The one JavaScript file of the package, checked by its comments' types.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "allowJs": true, "checkJs": true },
+  "include": ["src/*.js"]
+}
