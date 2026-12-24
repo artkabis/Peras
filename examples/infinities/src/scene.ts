@@ -73,6 +73,11 @@ void show(vec3 q, float grow, float over) {
 const MATTER = `${HEAD}
 uniform usampler2DArray states, forms;
 uniform highp sampler2D strings;
+// The star that a black hole tears: where each slice of it is, a row for each
+// moment (tear.peras), how the hole's frame is seen, and the moment.
+uniform highp sampler2DArray fall;
+uniform mat3 starred;
+uniform float fallen;
 // How many points in all, a power of 2, and which are drawn: one of so many.
 // Points of neighbouring numbers are neighbours in every shape.
 uniform uint total, each;
@@ -224,6 +229,80 @@ Look loops(uint id) {
   look.tint = mix(warm, vec3(1.0), 0.12) * fresh * 0.03 / (0.5 + max(look.at.z, 0.0));
   return look;
 }
+// Where a hole at c, its radius rs, shows what is behind it, at q: pushed out
+// of the shadow, or, for light that comes by its other side, in the ring around
+// it (the lens equation). And how much larger, so brighter, it looks.
+vec3 lensed(vec3 q, vec3 c, float rs, bool other, out float much) {
+  much = 1.0;
+  if (q.z <= c.z) return q;
+  vec2 off = q.xy * c.z / q.z - c.xy;
+  float b = max(length(off), 1e-6);
+  float bent = 8.0 * rs * (q.z - c.z) * c.z / q.z;
+  float to = 0.5 * (other ? b - sqrt(b * b + bent) : b + sqrt(b * b + bent));
+  float ring = 0.0625 * bent * bent, far = to * to * to * to;
+  much = min(far / max(abs(far - ring), 1e-12), 5.0) * smoothstep(2.45, 2.75, abs(to) / rs);
+  q.xy = (c.xy + off / b * to) * q.z / c.z;
+  return q;
+}
+// A point of the star, o its place in the ball it was: the ball is drawn out
+// into the thread, each point with its slice.
+Look torn(int w, uint id, vec3 o, float one, float other) {
+  Look look;
+  look.over = 7.0;
+  look.thick = 1.7;
+  look.tint = vec3(0.0);
+  look.at = from[w];
+  look.grow = (0.8 + 0.7 * one * one) * close;
+  if (fallen < 0.0) return look;
+  vec2 size = vec2(textureSize(fall, 0).xy);
+  vec2 at = (vec2(0.5 - 0.5 * o.x, fallen) * (size - 1.0) + 0.5) / size;
+  vec4 a = textureLod(fall, vec3(at, 0.0), 0.0);
+  vec4 b = textureLod(fall, vec3(at, 1.0), 0.0);
+  vec4 c = textureLod(fall, vec3(at, 2.0), 0.0);
+  vec3 p = a.xyz + b.xyz * o.y + c.xyz * o.z;
+  float r = length(p);
+  // Some of the gas has left the thread, and floats around it.
+  if (other < 0.4) {
+    vec3 h = vec3(hash(id, 1u), hash(id, 2u), hash(id, 3u)) + vec3(hash(id, 31u), hash(id, 32u), hash(id, 33u)) - 1.0;
+    p += h * b.w * 0.11 * r * (0.4 + other);
+  }
+  vec3 q = starred * p + from[w];
+  vec3 toEye = -normalize(q);
+  // Whole, only its face is seen, where great cells of hot gas rise.
+  vec3 middle = textureLod(fall, vec3(0.5, at.y, 0.0), 0.0).xyz;
+  float front = dot(normalize(starred * (p - middle)), toEye);
+  vec3 g = o / max(length(o), 1e-4);
+  float cells = 0.5 + 0.5 * sin(g.x * 9.0 + 2.0 * sin(g.y * 5.0 + time * 0.5)) * sin(g.y * 8.0 - time * 0.4 + 2.0 * sin(g.z * 6.0));
+  float face = 11.0 * smoothstep(0.70, 0.90, length(o)) * smoothstep(-0.02, 0.25, front) * (0.35 + 0.65 * front) * (0.8 + 0.7 * cells);
+  vec3 giant = mix(vec3(1.0, 0.30, 0.07), vec3(1.0, 0.66, 0.30), (0.4 + 0.6 * cells) * max(front, 0.0));
+  // Torn, it glows as it is pressed and rubbed: near the hole white, far a
+  // dull red; in knots along its way.
+  float knots = 0.5 + 0.5 * sin(o.x * 23.0 + o.y * 2.0) * sin(o.x * 61.0 + 1.7);
+  float thread = (0.6 + 3.0 * few(one)) * (0.4 + 1.2 * knots) * (1.6 + 0.16 * r);
+  float heat = pow(8.5 / max(r, 1.0), 1.5);
+  vec3 gas_ = mix(vec3(0.60, 0.11, 0.035), vec3(1.0, 0.46, 0.15), smoothstep(0.10, 0.50, heat));
+  gas_ = mix(gas_, vec3(1.0, 0.76, 0.44), smoothstep(0.45, 1.0, heat));
+  gas_ = mix(gas_, vec3(0.86, 0.92, 1.0), smoothstep(1.02, 1.5, heat));
+  // What comes toward the eye is brighter (Doppler).
+  vec3 then = textureLod(fall, vec3(at.x, at.y + 2.0 / size.y, 0.0), 0.0).xyz;
+  vec3 going = starred * (then - a.xyz);
+  float fast = dot(going, toEye) / max(length(going), 1e-6) * sqrt(1.0 / max(r, 2.0));
+  float bright = mix(face, thread * pow(1.0 / (1.0 - 0.8 * fast), 3.0), b.w) * a.w;
+  // The disc hides what is behind it: where the way to the eye goes through.
+  mat3 out_ = transpose(way[w]) / 120.0;
+  float rs = beat[w];
+  vec3 eye = -(out_ * from[w]) / (rs * rs), here = out_ * (q - from[w]) / (rs * rs);
+  float cut = eye.y / (eye.y - here.y);
+  if (cut > 0.0 && cut < 1.0) {
+    float d = length(mix(eye, here, cut).xz);
+    bright *= 1.0 - 0.72 * smoothstep(2.95, 3.35, d) * smoothstep(15.0, 9.0, d);
+  }
+  float much;
+  look.at = lensed(q, from[w], rs, one > 0.86, much);
+  look.thick = 1.7 * mix(24.0, 34.0, b.w);
+  look.tint = mix(giant, gas_, b.w) * shine[w] * bright * much;
+  return look;
+}
 // A thing of today, which moves as such a thing does.
 Look thing(int w, uint id) {
   bool thin = little[w] >= 0;
@@ -245,6 +324,8 @@ Look thing(int w, uint id) {
   look.over = over[w];
   float bright = 0.55 + 2.6 * few(one);
   float even = bright;
+  // The black hole's: a star in a corner of its box.
+  if ((play[w] == 10 || play[w] == 14) && min(raw.x, min(raw.y, raw.z)) > 0.75) return torn(w, id, (p - 0.375) / 0.12, one, other);
   vec3 rest = p;
   // On its way from one shape to another the matter keeps an even light.
   float still = morph <= 0.0 ? 0.0 : w == 0 ? smoothstep(0.0, 0.30, morph) : 1.0 - smoothstep(0.70, 1.0, morph);
@@ -371,13 +452,13 @@ Look thing(int w, uint id) {
   look.tint = c * shine[w] * bright;
   look.thick = 1.7 * pow(close, 1.2);
   look.at = way[w] * p + from[w];
-  if (as == 10 && look.at.z > from[w].z) {
-    // The hole bends the light of what is behind it: its image is pushed out
-    // from the shadow (the lens equation; beat is the hole's radius).
-    vec2 off = look.at.xy * from[w].z / look.at.z - from[w].xy;
-    float b = max(length(off), 1e-6);
-    float bent = 8.0 * beat[w] * (look.at.z - from[w].z) * from[w].z / look.at.z;
-    look.at.xy = (from[w].xy + off / b * 0.5 * (b + sqrt(b * b + bent))) * look.at.z / from[w].z;
+  if (as == 10) {
+    // The disc's dust goes past the eye: what is nearest is let go.
+    look.tint *= smoothstep(0.08, 0.50, look.at.z);
+    look.grow *= 0.75;
+    // The hole bends the light of what is behind it; beat is its radius.
+    float much;
+    look.at = lensed(look.at, from[w], beat[w], false, much);
   }
   return look;
 }
@@ -784,6 +865,8 @@ export interface Thing {
   beat: number;
   /** Above 1, seen through what is before it. */
   over: number;
+  /** The star the hole tears: how its table is seen, and how far down it. */
+  star?: { way: Mat3; at: number };
 }
 export interface Knot {
   way: Mat3;
@@ -879,6 +962,8 @@ export interface Scene {
   /** A shape of today, whole, or small for the cone. */
   form(id: string, data: Uint16Array, small: boolean): void;
   forget(id: string): void;
+  /** The passage of a star by the hole, as forge.ts tells it. */
+  fall(data: Uint16Array, wide: number, high: number): void;
   /** The sheet of fluid, `cells` by `cells`, as flow.ts tells it. */
   tide(data: Float32Array, cells: number): void;
   draw(picture: Picture): void;
@@ -1070,6 +1155,7 @@ export function scene(canvas: HTMLCanvasElement, total: number, loopPoints: numb
     return { texture, kind, form };
   });
   const [tide, wake] = [water[0]?.texture ?? null, water[1]?.texture ?? null];
+  let fall: WebGLTexture | null = null;
 
   // The first layer holds the small shapes, the others one whole shape each.
   const small = new Map<string, number>();
@@ -1257,6 +1343,27 @@ export function scene(canvas: HTMLCanvasElement, total: number, loopPoints: numb
       const i = slots.findIndex((s) => s?.id === id);
       if (i > 0) slots[i] = null;
     },
+    fall(data, wide_, high) {
+      fall ??= gl.createTexture();
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, fall);
+      gl.texImage3D(
+        gl.TEXTURE_2D_ARRAY,
+        0,
+        gl.RGBA16F,
+        wide_,
+        high,
+        3,
+        0,
+        gl.RGBA,
+        gl.HALF_FLOAT,
+        data,
+      );
+      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, p, gl.LINEAR);
+      for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, p, gl.CLAMP_TO_EDGE);
+    },
     tide(data, cells) {
       gl.activeTexture(gl.TEXTURE0);
       for (const [i, { texture, kind, form }] of water.entries()) {
@@ -1314,6 +1421,8 @@ export function scene(canvas: HTMLCanvasElement, total: number, loopPoints: numb
         "web" in s ? 0 : "knot" in s ? 2 : 1,
       );
       const images = (): void => {
+        gl.activeTexture(gl.TEXTURE4);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, fall);
         gl.activeTexture(gl.TEXTURE3);
         gl.bindTexture(gl.TEXTURE_2D, tide);
         gl.activeTexture(gl.TEXTURE2);
@@ -1352,6 +1461,10 @@ export function scene(canvas: HTMLCanvasElement, total: number, loopPoints: numb
         gl.uniform1i(p("states"), 0);
         gl.uniform1i(p("forms"), 1);
         gl.uniform1i(p("strings"), 2);
+        gl.uniform1i(p("fall"), 4);
+        const star = fall === null ? undefined : things.find((t) => t?.star !== undefined)?.star;
+        one("fallen", star?.at ?? -1);
+        if (star !== undefined) gl.uniformMatrix3fv(p("starred"), false, star.way);
         gl.uniform1i(p("side"), wide);
         gl.uniform1ui(p("total"), all);
         one("time", picture.time);

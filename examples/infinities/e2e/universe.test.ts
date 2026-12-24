@@ -69,9 +69,13 @@ function shaped(): void {
   window.Worker = class extends True {
     constructor(...given: ConstructorParameters<typeof Worker>) {
       super(...given);
-      this.addEventListener("message", (e: MessageEvent<{ id?: string; small?: boolean }>) => {
-        if (e.data.small === false && e.data.id !== undefined) shapes.add(e.data.id);
-      });
+      this.addEventListener(
+        "message",
+        (e: MessageEvent<{ kind?: string; id?: string; small?: boolean }>) => {
+          if (e.data.small === false && e.data.id !== undefined) shapes.add(e.data.id);
+          if (e.data.kind === "tear") shapes.add("tear");
+        },
+      );
     }
   };
 }
@@ -266,6 +270,65 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       const whole = i < wide / 2 ? last : last ** 2 * (1 - last / passing(i, wide));
       expect(Math.abs(whole - 1)).toBeLessThan(0.001);
     }
+  });
+
+  it("tears a star as the law of the hole has it, and feeds the disc with it", async () => {
+    const { around, span, tear } = (await server.ssrLoadModule(
+      "/src/tear.peras",
+    )) as typeof import("../src/tear.peras");
+    // From one nearest place to the next a way turns by more than a circle:
+    // the integral of Schwarzschild's law, here by the rule of trapezoids.
+    const whole = (near: number, away: number): number => {
+      const [low, high] = [1 / away, 1 / near];
+      let sum = 0;
+      for (let i = 0; i < 2000; i++) {
+        const u = (low + high) / 2 + ((high - low) / 2) * Math.sin((Math.PI * (i + 0.5)) / 1000);
+        sum += Math.PI / 1000 / Math.sqrt(1 - low - high - u);
+      }
+      return sum;
+    };
+    for (const [near, away] of [
+      [7.5, 26.5],
+      [30, 45],
+      [800, 1700],
+    ] as const)
+      expect(Math.abs(around(near, away) / whole(near, away) - 1)).toBeLessThan(1e-4);
+    // Einstein's formula far from it: 6π GM / (c² p), GM being a half here.
+    const p = (2 * 800 * 1700) / 2500;
+    expect(((around(800, 1700) - 2 * Math.PI) * p) / (3 * Math.PI)).toBeCloseTo(1, 1);
+
+    const [wide, high] = [64, 512];
+    const [out, feast] = [new Float32Array(12 * wide * high), new Float32Array(high)];
+    tear(out, feast, wide, high);
+    expect(out.every(Number.isFinite)).toBe(true);
+    const at = (layer: number, second: number, slice: number, k: number): number =>
+      out[
+        4 * (wide * high * layer + Math.round((second / span()) * (high - 1)) * wide + slice) + k
+      ] ?? 0;
+    const far = (second: number, slice: number): number =>
+      Math.hypot(at(0, second, slice, 0), at(0, second, slice, 1), at(0, second, slice, 2));
+    const apart = (second: number, a: number, b: number): number =>
+      Math.hypot(...[0, 1, 2].map((k) => at(0, second, a, k) - at(0, second, b, k)));
+    // Whole while it comes, its two ends as far apart as it is wide; then four
+    // times, ten times farther.
+    const size = apart(1, 0, wide - 1);
+    expect(apart(3, 0, wide - 1) / size).toBeCloseTo(1, 2);
+    expect(apart(5.4, 0, wide - 1) / size).toBeGreaterThan(4);
+    expect(apart(9, 0, wide - 1) / size).toBeGreaterThan(10);
+    // What was nearest to the hole is held by it the most: it comes back first.
+    expect(far(11, wide - 1)).toBeLessThan(0.5 * far(11, 0));
+    // In the end all of it turns with the disc, almost flat where it came by a
+    // tilted way, and shines no more by itself.
+    const last = span() - 0.1;
+    for (const slice of [0, 20, 40, wide - 1]) {
+      expect(far(last, slice)).toBeLessThan(13);
+      expect(Math.abs(at(0, last, slice, 1))).toBeLessThan(0.2 * far(last, slice));
+      expect(at(0, last, slice, 3)).toBeCloseTo(0, 3);
+    }
+    const most = feast.indexOf(Math.max(...feast)) / (high - 1);
+    expect(Math.max(...feast)).toBeCloseTo(1, 5);
+    expect(most * span()).toBeGreaterThan(14);
+    expect(feast[0]).toBe(0);
   });
 
   it("gives each point a neighbour's place in the next shape, and loses none", async () => {
@@ -576,12 +639,12 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
     await own.addStyleTag({ content: "main, #names { display: none !important }" });
     // The universe is all there; a thing comes whole a moment later.
-    if (stop !== "toile")
-      await own.waitForFunction(
-        (id) => (window as unknown as { shapes: Set<string> }).shapes.has(id),
-        stop,
-        { polling: 100, timeout: 60_000 },
-      );
+    const whole = stop === "toile" ? [] : stop === "trounoir" ? [stop, "tear"] : [stop];
+    await own.waitForFunction(
+      (ids) => ids.every((id) => (window as unknown as { shapes: Set<string> }).shapes.has(id)),
+      whole,
+      { polling: 100, timeout: 60_000 },
+    );
     return {
       own,
       draws: (frames) =>
@@ -696,6 +759,35 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await own.close();
     expect(goes).toBeGreaterThan(3 * shadow);
     expect(comes).toBeGreaterThan(3 * goes);
+  });
+
+  it("shows the thread of the star the black hole tears", async () => {
+    // Where nothing may move it is seen halfway, the thread come back over the
+    // right of the hole. The same page, its star kept from it, is dark there.
+    const seen: number[] = [];
+    for (const kept of [false, true]) {
+      const { own, draws, light } = await alone(
+        "trounoir",
+        [320, 320],
+        1,
+        "reduce",
+        kept
+          ? () => {
+              // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own worker below
+              const send = Worker.prototype.postMessage as (what: unknown) => void;
+              Worker.prototype.postMessage = function (what: { kind?: string }) {
+                if (what.kind !== "tear") send.call(this, what);
+                else (window as unknown as { shapes: Set<string> }).shapes.add("tear");
+              };
+            }
+          : undefined,
+      );
+      await draws(4);
+      seen.push(await light(292, 84, 8));
+      await own.close();
+    }
+    expect(seen[0]).toBeGreaterThan(5 * (seen[1] ?? 1));
+    expect(errors).toEqual([]);
   });
 
   it("shows the photographs of the Earth, and lets go of them far away", async () => {

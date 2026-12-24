@@ -3,6 +3,7 @@ import * as bend from "./bend.peras";
 import * as machine from "./machine.peras";
 import * as matter from "./matter.peras";
 import { race } from "./race.ts";
+import * as star from "./tear.peras";
 import { __perasHeap as heap } from "./matter.peras";
 
 // The worker: every heavy computation, away from the frames. It follows the
@@ -22,6 +23,7 @@ export type Order =
     }
   | { kind: "faces"; name: "tunnel" | "detector" }
   | { kind: "bend" }
+  | { kind: "tear" }
   | { kind: "race"; rounds: number };
 export type News =
   | { kind: "state"; index: number; a: number; data: Uint16Array; ms: number }
@@ -30,10 +32,24 @@ export type News =
   | { kind: "faces"; name: string; data: Float32Array }
   /** The ways of light around a black hole, `wide` columns of them. */
   | { kind: "bend"; data: Float32Array; wide: number }
+  | ({ kind: "tear" } & Passage)
   | { kind: "round"; done: number }
   | { kind: "race"; peras: number; plain: number }
   | { kind: "failed"; why: string };
 
+/** A star torn by the black hole, told moment by moment. */
+export interface Passage {
+  /** Where each slice of it is, half precision, as tear.peras tells it. */
+  data: Uint16Array;
+  wide: number;
+  high: number;
+  /** Seconds it lasts. */
+  span: number;
+  /** How much the disc shines of it, at each moment. */
+  feast: Float32Array;
+  /** Where its middle is, then what comes back first, three numbers each. */
+  ways: Float32Array;
+}
 type Maker = typeof matter.galaxy;
 /** Those that a photograph draws; without it, by laws alone. */
 const drawn: Record<string, typeof matter.portrait> = {
@@ -133,6 +149,40 @@ function form(id: string, count: number): void {
   say({ kind: "form", id, small, data }, [data.buffer]);
 }
 
+/** Half precision, all that a phone filters. */
+function halved(from: Float32Array): Uint16Array {
+  const bits = new Uint32Array(from.buffer, from.byteOffset, from.length);
+  const out = new Uint16Array(from.length);
+  for (let i = 0; i < from.length; i++) {
+    const v = (bits[i] ?? 0) + 4096;
+    const [sign, power] = [(v >>> 16) & 0x8000, (v >>> 23) & 255];
+    out[i] = power < 113 ? sign : sign | (Math.min(power - 112, 30) << 10) | ((v >>> 13) & 1023);
+  }
+  return out;
+}
+function passage(): Passage {
+  const [wide, high] = [128, 768];
+  const own = star.__perasHeap;
+  const [table, feast] = [own.array("f32", 12 * wide * high), own.array("f32", high)];
+  star.tear(table, feast, wide, high);
+  const all = table.view().slice();
+  const ways = new Float32Array(6 * high);
+  for (let j = 0; j < high; j++)
+    for (const [k, slice] of [wide / 2, Math.round(0.86 * wide)].entries())
+      for (let x = 0; x < 3; x++) ways[6 * j + 3 * k + x] = all[4 * (j * wide + slice) + x] ?? 0;
+  const told = {
+    data: halved(all),
+    wide,
+    high,
+    span: star.span(),
+    feast: feast.view().slice(),
+    ways,
+  };
+  table.release();
+  feast.release();
+  return told;
+}
+
 addEventListener("message", (e: MessageEvent<Order>) => {
   const order = e.data;
   const fail = (error: unknown): void => {
@@ -167,6 +217,11 @@ addEventListener("message", (e: MessageEvent<Order>) => {
         const data = table.view().slice();
         table.release();
         say({ kind: "bend", data, wide }, [data.buffer]);
+        break;
+      }
+      case "tear": {
+        const told = passage();
+        say({ kind: "tear", ...told }, [told.data.buffer, told.feast.buffer, told.ways.buffer]);
         break;
       }
       default:

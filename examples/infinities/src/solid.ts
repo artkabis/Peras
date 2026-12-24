@@ -215,6 +215,8 @@ uniform float rs;
 uniform mat3 back;
 uniform sampler2D ways;
 uniform vec3 heat[24];
+// How much the disc shines of a star it has just taken.
+uniform float fed;
 // The colour of what glows at a heat, from 1,000 to 40,000 kelvins.
 vec3 hot(float kelvin) {
   float x = clamp(log(kelvin / 1000.0) / 3.6889, 0.0, 0.9999) * 23.0;
@@ -257,9 +259,9 @@ vec4 disc(vec3 c, float r, float turn) {
   float power = warm * shift;
   power *= power;
   float cover = smoothstep(2.95, 3.35, r) * smoothstep(15.0, 8.5, r);
-  vec3 light = hot(5400.0 * warm * shift) * power * power * (0.10 + 3.4 * n * n * n) * 4.2;
+  vec3 light = hot(5400.0 * warm * shift * (1.0 + 0.22 * fed)) * power * power * (0.10 + 3.4 * n * n * n) * 4.2 * (1.0 + 1.5 * fed);
   // Held where white is white: more would only fog the shadow beside it.
-  return vec4(min(light * (0.42 + 0.55 * n), 4.0), 0.80 + 0.20 * n) * cover;
+  return vec4(min(light * (0.42 + 0.55 * n), 4.0 + 3.0 * fed), 0.80 + 0.20 * n) * cover;
 }
 // The table: a column for each distance a ray would pass at, those that fall
 // in then those that pass by; the angle turned goes down it, and the whole
@@ -907,7 +909,16 @@ export interface Solids {
   /** The ways of light around a hole, from bend.peras: `wide` columns. */
   bent(data: Float32Array, wide: number): void;
   /** A black hole of radius `rs`, its axis along the y of its frame. */
-  hole(view: View, seen: number, centre: Vec3, rs: number, back: Mat3, time: number): void;
+  /** `fed` is how much its disc shines of a star it has taken. */
+  hole(
+    view: View,
+    seen: number,
+    centre: Vec3,
+    rs: number,
+    back: Mat3,
+    time: number,
+    fed: number,
+  ): void;
   jets(view: View, seen: number, way: Mat3, at: Vec3): void;
   /** The ball of the first light. */
   first(view: View, seen: number, centre: Vec3, r: number, back: Mat3): void;
@@ -1210,7 +1221,7 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
       for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
         gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
     },
-    hole(view, seen, centre, rs, back, time) {
+    hole(view, seen, centre, rs, back, time, fed) {
       if (ways === null) return;
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
@@ -1218,7 +1229,7 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
       const p = program("hole", WINDOW, HOLE);
       seenBy(p, view);
       threes(p, { centre });
-      numbers(p, { reach: 26 * rs, rs, seen, time });
+      numbers(p, { reach: 26 * rs, rs, seen, time, fed });
       gl.uniformMatrix3fv(p("back"), false, back);
       gl.uniform3fv(p("heat"), HEAT);
       gl.activeTexture(gl.TEXTURE0);

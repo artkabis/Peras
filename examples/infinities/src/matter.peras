@@ -347,13 +347,24 @@ export fn jets(out: inout Array<u16>, count: i32, picture: Array<u8>, wide: i32,
 
 // Around the black hole, in a box of 120 of its radii (Schwarzschild's), y
 // its axis: the outer disc, which its inner one is fed by, matter that falls
-// from it, and the feet of the jets.
+// from it, and the feet of the jets. And the star that comes too near: a ball
+// in a corner of the box, which the rest leaves empty. Where it is, and what
+// becomes of it, is a table of tear.peras.
 export fn vortex(out: inout Array<u16>, count: i32): void {
   let dice = Dice(1916);
   const one = 1.0 / 120.0;
   for (let i = 0; i < count; i++) {
-    const kind = dice.next();
+    const any = dice.next();
     const w = way(&dice);
+    if (any < 0.44) {
+      // A third of it at its face, which is what is seen until it is torn.
+      let deep = dice.next().pow(1.0 / 3.0);
+      if (dice.next() < 0.34) deep = 0.90 + 0.10 * dice.next();
+      const r = 0.12 * deep;
+      put(&out, i, 0.375 + r * w.x, 0.375 + r * w.y, 0.375 + r * w.z, 1.0);
+      continue;
+    }
+    const kind = (any - 0.44) / 0.56;
     if (kind < 0.74) {
       // More of it near the hole, in two arms and in rings.
       let r = 9.0 + 49.0 * dice.next().pow(1.7);

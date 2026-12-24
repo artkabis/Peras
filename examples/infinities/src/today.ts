@@ -1,5 +1,6 @@
 import * as matter from "./matter.peras";
 import { eyeAt } from "./path.apeiron";
+import type { Passage } from "./forge.ts";
 import type { Name } from "./names.ts";
 import type { Picture, Thing, View } from "./scene.ts";
 import { EARTH, HOME, type Ball, type Solids } from "./solid.ts";
@@ -375,6 +376,8 @@ export interface Hand {
   shut: number;
   /** Whether the screen is higher than wide. */
   tall: boolean;
+  /** Whether nothing may move: what passes is then seen halfway. */
+  still: boolean;
 }
 export interface Now {
   thing(id: string): Thing;
@@ -387,7 +390,10 @@ export interface Now {
 /** Whose place on the ring is asked by name, from and to. */
 export type Places = Record<string, readonly [number, number]>;
 
-export function today(solid: Solids, places: Places): (place: number, hand: Hand) => Now {
+export function today(
+  solid: Solids,
+  places: Places,
+): { now: (place: number, hand: Hand) => Now; passes: (star: Passage) => void } {
   const days = (Date.now() - Date.UTC(2000, 0, 1, 12)) / DAY;
   const sky = matter.__perasHeap.array("f32", 24);
   matter.planets(sky, days);
@@ -454,8 +460,20 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
   const faced = Math.atan2(-earthAt[2], -earthAt[0]) - Math.atan2(lit[2], lit[0]);
 
   const stretch = curve([-0.36, Math.log(0.32)], [0.24, 0], [0.7, 0.1], [1.36, Math.log(7)]);
-  /** The hole is come to, then left backward: nothing goes through it. */
-  const depthOfHole = curve([-0.36, Math.log(0.1)], [0.22, 0], [0.72, 0.1], [1.36, Math.log(0.1)]);
+  /** The hole is come to, from far enough to see a star go round it, then
+   * left backward: nothing goes through it. */
+  const depthOfHole = curve(
+    [-0.36, Math.log(0.1)],
+    [0.1, Math.log(0.71)],
+    [0.5, Math.log(0.75)],
+    [0.8, 0],
+    [1.36, Math.log(0.1)],
+  );
+  let passage: Passage | null = null;
+  /** When the star of now set out, whether the reader is there, and the time
+   * of what turns around the hole. */
+  let [began, leant, there] = [0, 0, false];
+  let [spun, last] = [0, 0];
   /** The place of the ring, from 0 to 1 in a stop, less or more around it. */
   const inside = (place: number, id: string): number => {
     const [from, to] = places[id] ?? [0, 1];
@@ -464,7 +482,7 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
     return (near - from) / (to - from);
   };
 
-  return (place, hand) => {
+  const now = (place: number, hand: Hand): Now => {
     const { time, zoom, lean, view, shut, tall } = hand;
     const e = eyeAt(place);
     const wide = e.wide / zoom;
@@ -529,7 +547,25 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
     );
     const reachOfJets = Math.exp(stretch(xq)) * 0.8 * zoom;
     const rs = 0.033 * Math.exp(depthOfHole(xh)) * zoom;
-
+    // A star sets out when the reader comes, then another as soon as nothing
+    // is left of it. It always comes from the same side of the picture.
+    const span = passage?.span ?? 1;
+    const near = xh > -0.04 && xh < 1.2;
+    if (near && (!there || time - began >= span)) [began, leant] = [time, lean[0]];
+    there = near;
+    const gone = hand.still ? 13.2 : time - began;
+    const row = Math.max(0, Math.min(1, gone / span)) * ((passage?.high ?? 1) - 1);
+    const told = (list: Float32Array | undefined, each: number, k: number): number => {
+      const [i, g] = [Math.floor(row), row % 1];
+      const [a, b] = [list?.[each * i + k] ?? 0, list?.[each * (i + 1) + k]];
+      return a + ((b ?? a) - a) * g;
+    };
+    const fed = passage === null ? 0 : told(passage.feast, 1, 0);
+    // What turns there turns faster than it did, and faster still when fed.
+    spun += Math.max(0, time - last) * (3 + 2 * fed);
+    last = time;
+    const from = turned(0, (hand.still ? time : began) * 0.012 + leant, 0);
+    const starway = scaled(times(axis, from), rs);
     const thing = (id: string): Thing => {
       const t = things[id];
       if (t === undefined) throw new Error(id);
@@ -538,7 +574,13 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
         case "quasar":
           return { ...base, way: scaled(axis, reachOfJets), from: [0, 0, AWAY] };
         case "trounoir":
-          return { ...base, way: scaled(axis, 120 * rs), from: [0, 0, AWAY], beat: rs };
+          return {
+            ...base,
+            way: scaled(axis, 120 * rs),
+            from: [0, 0, AWAY],
+            beat: rs,
+            star: { way: starway, at: gone / span },
+          };
         case "soleil":
           return { ...base, way: scaled(orbitView, sizeOfAll), from: inOrbit([0, 0, 0]) };
         case "terre": {
@@ -661,9 +703,28 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
       // The side of the disc that comes toward the eye.
       const eye = applied(back(axis), [0, 0, -1]);
       const side = unit([-eye[2], 0, eye[0]]);
-      names.push({ text: "Ombre", at: at([0, 0, 0]), seen: n });
-      names.push({ text: "Vient vers nous", at: at(scaled3(side, 10.5)), seen: n });
-      names.push({ text: "S’éloigne", at: at(scaled3(side, -10.5)), seen: n });
+      // The star first; what is always there is named once it is gone.
+      const quiet = passage === null ? n : n * smooth(15, 16.5, gone);
+      names.push({ text: "Ombre", at: at([0, 0, 0]), seen: quiet });
+      names.push({ text: "Vient vers nous", at: at(scaled3(side, 10.5)), seen: quiet });
+      names.push({ text: "S’éloigne", at: at(scaled3(side, -10.5)), seen: quiet });
+      const starAt = (k: number, below: number): Vec3 =>
+        plus(applied(starway, [0, 1, 2].map((x) => told(passage?.ways, 6, 3 * k + x)) as Vec3), [
+          0,
+          -below * rs,
+          AWAY,
+        ]);
+      const starred = passage === null ? 0 : smooth(-0.1, 0.1, xh) * (1 - smooth(0.8, 0.95, xh));
+      names.push({
+        text: "Étoile géante",
+        at: starAt(0, 2.6),
+        seen: starred * smooth(0.6, 1.6, gone) * (1 - smooth(3.6, 4.4, gone)),
+      });
+      names.push({
+        text: "Étoile déchirée",
+        at: starAt(0, 2.6),
+        seen: starred * smooth(6, 7, gone) * (1 - smooth(9.4, 10.4, gone)),
+      });
     }
     const calmly = (from: number, to: number): number =>
       smooth(from, from + 0.006, place) * (1 - smooth(to - 0.006, to, place));
@@ -728,7 +789,7 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
         solid.first(v, firstly, l.from, 0.419 * size, back(scaled(l.way, 1 / size)));
       }
       if (jetted > 0.003) solid.jets(v, jetted, scaled(axis, reachOfJets), [0, 0, AWAY]);
-      if (holed > 0.003) solid.hole(v, holed, [0, 0, AWAY], rs, back(axis), time);
+      if (holed > 0.003) solid.hole(v, holed, [0, 0, AWAY], rs, back(axis), spun, fed);
       if (disc > 0.003) {
         const g = thing("galaxie");
         solid.plate(v, disc, g.way, g.from);
@@ -835,6 +896,12 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
           ? { draw, fine: Math.max(country, tunnelled, hall) > 0.003 }
           : null,
     };
+  };
+  return {
+    now,
+    passes: (star) => {
+      passage = star;
+    },
   };
 }
 

@@ -196,6 +196,10 @@ function slide(stop: number): void {
         ask({ kind: "faces", name });
       }
   }
+  if (wanted.has("trounoir") && !built.has("tear")) {
+    built.add("tear");
+    ask({ kind: "tear" });
+  }
   const pictured = [...wanted].flatMap((id) => PHOTOS[id] ?? []);
   photos.want(pictured);
   if (!starred && pictured.includes("sky")) {
@@ -309,6 +313,10 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
     case "bend":
       solid.bent(news.data, news.wide);
       break;
+    case "tear":
+      sky.fall(news.data, news.wide, news.high);
+      passes(news);
+      break;
     case "round":
       $("verdict").textContent = `Tour ${String(news.done)} sur ${String(ROUNDS)}…`;
       break;
@@ -322,7 +330,7 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
 
 // --- The things of today ----------------------------------------------------
 
-const seenNow = today(
+const { now: seenNow, passes } = today(
   solid,
   Object.fromEntries(journey.map((s) => [s.id, [s.from, s.to] as const])),
 );
@@ -460,6 +468,7 @@ function paint(m: Moment, place: number, dt: number): Picture {
     view,
     shut: (1 - open) ** 2,
     tall: portrait,
+    still: calm,
   });
   const shapeOf = (stop: number): Shape => {
     if (universal(stop)) return { web: true };
@@ -512,7 +521,8 @@ function paint(m: Moment, place: number, dt: number): Picture {
           Math.min(0.9, Math.abs(h) * 3) *
           open *
           (1 + 1.6 * Math.exp(-((place - middle) ** 2) * 900)),
-        play: 0,
+        // Seen from so far, no star passes there.
+        play: id === "trounoir" ? 14 : 0,
         beat: 0,
         over: 1,
       });
@@ -792,7 +802,7 @@ const SECONDS: Record<string, number> = {
   lumiere: 11,
   toile: 13,
   quasar: 13,
-  trounoir: 17,
+  trounoir: 27,
   amas: 15,
   galaxie: 11,
   soleil: 13,
