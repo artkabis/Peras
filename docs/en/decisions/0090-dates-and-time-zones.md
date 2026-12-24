@@ -90,4 +90,4 @@ The owner accepted d1 with its gaps ("Oui, atterris les dates et note les écart
 
 Its two halves hold the same dates, and a test fails when they differ; `packages/vite-plugin-peras/e2e/dates.test.ts` asks both, on both allocators. The compiler does not change with this landing.
 
-**What is missing for a page**: a managed module cannot import an installed package of Peras, which [decision 0073](0073-packages.md) planned as its fifth step and no one built; until then its folder is copied beside the page. F390, open then, is fixed since. The dates of phase 3 are done; its last line is the iterators of an array.
+**What is missing for a page**: a managed module cannot import an installed package of Peras, which [decision 0073](0073-packages.md) planned as its fifth step and no one built; until then its folder is copied beside the page; it is done since, [decision 0091](0091-packages-in-managed-modules.md). F390, open then, is fixed since. The dates of phase 3 are done; its last line is the iterators of an array.

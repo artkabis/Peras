@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0091-packages-in-managed-modules.md)
 
-_Status: protocol registered on 2026-12-24, after a skeleton that gave its budget of bytes and before any measure. The fifth step of [decision 0073](0073-packages.md), and the second of the two pieces the owner asked for after the dates (idea I076). Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression._
+_Status: landed on 2026-12-24, by its rule: a1, every criterion met. Protocol registered on 2026-12-24, after a skeleton that gave its budget of bytes and before any measure. The fifth step of [decision 0073](0073-packages.md), and the second of the two pieces the owner asked for after the dates (idea I076). Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression._
 
 ## Context
 
@@ -34,3 +34,15 @@ A package that serves both modes has two halves, since a structure's methods cro
 - **K5, nothing written in a package.** The plugin leaves no declaration file in `node_modules`.
 
 **The choice.** a1 if it meets K1 to K5, a2's form kept for the other files of a package; else a2 if it does; else c0 stays and the diagnostic says to copy.
+
+## The measure, and the landing (2026-12-24)
+
+[`bench/managed-packages/RESULTS.md`](../../../bench/managed-packages/RESULTS.md), 21 rounds, one processor; `packages/vite-plugin-peras/e2e/managed-packages.test.ts` holds K1 and K5.
+
+- **K1, right: met.** G1 and G3 give the dates expected by `perasc build` on both allocators, by Vite's dev server, in Chromium too, by `vite build` and under Vitest; G2 draws its dice. A package not installed answers `pnpm add nowhere`; a file not exposed, `"../x.apeiron"` and `"./../x.apeiron"` are E0244.
+- **K2, easy: met.** No character changes between the two modes with a1; 14 with a2; with c0 the whole name, and a folder to copy again at each version, where a1 has `pnpm add` and `pnpm update`.
+- **K3, small and fast: met.** 2,880 bytes both; `vite build` 1.011 (0.975 to 1.027) of c0's time, c0 against itself 1.042 (0.976 to 1.073).
+- **K4, no regression: met.** 513 modules identical; the compiler's time 0.989 (0.907 to 1.048), its size 9,160 bytes more, within the 10 KiB (F387).
+- **K5: met**, no file written in the package.
+
+**a1 lands, by the rule**, a2's form kept for a package's other files, listed under `"apeiron"`. `dates-peras` names its managed half; `random-peras` has none yet, and a managed module that wants its methods writes a small `.peras` file of functions around it. The editor's queries (`perasc serve`) read packages the same way.

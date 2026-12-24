@@ -99,7 +99,9 @@ import { Rect } from "geometry/shapes.peras";
 
 - **One build, one module** still: a package's files are compiled into the module of the file that imports them, as the project's own.
 - **Refused**, with what to do ([E0244](../errors/E0244.md)): a package not installed (`pnpm add` and its name), a file the package does not list. A package whose files changed under the same version is refused by pnpm itself, from the integrity its lockfile holds.
-- **Not yet**: a package that exports a generic function (generic functions do not cross files yet), and a managed module (`.apeiron`) importing a package of Peras, whose bare imports Vite resolves as JavaScript.
+- **Not yet**: a package that exports a generic function (generic functions do not cross files yet).
+
+A managed module imports a package the same way ([decision 0091](../decisions/0091-packages-in-managed-modules.md)). A structure's methods cross only between files of one mode, so a package for both has two halves, and its `package.json` names them: `"peras": "./src/index.peras"` and `"apeiron": "./src/index.apeiron"`. The import does not change, `from "geometry"`: each module takes the half of its mode, and a managed one takes the owned half, its functions alone, when there is no other.
 
 ## Not yet
 

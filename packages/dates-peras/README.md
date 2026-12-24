@@ -34,7 +34,7 @@ Its managed half, `src/index.apeiron`, holds the same dates and the zones, whose
 - `inZone(ms, zone)`, the date and time a zone's clocks show, `None` for a zone the engine does not know.
 - `fromZone(at, zone)`, the instant back. When the clocks change, a time shown twice is the first one, and a time skipped is moved by the change, as `Temporal` does.
 
-A managed module (`.apeiron`) does not import a package of Peras yet: there, copy the folder `src` beside the page, as `dates`, and import `"./dates/index.apeiron"`. An owned module reads neither the clock nor a zone: the page gives it the instant, or the date.
+The import is the same, `from "dates-peras"`: each mode takes its half ([decision 0091](../../docs/en/decisions/0091-packages-in-managed-modules.md)). An owned module reads neither the clock nor a zone: the page gives it the instant, or the date.
 
 ## What to know
 

@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0091-packages-in-managed-modules.md)
 
-_Statut : protocole enregistré le 2026-12-24, après un squelette qui a donné son budget d’octets et avant toute mesure. Cinquième étape de la [décision 0073](0073-packages.md), et seconde des deux pièces demandées par le propriétaire après les dates (idée I076). Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression._
+_Statut : atterrie le 2026-12-24, par sa règle : a1, chaque critère tenu. Protocole enregistré le 2026-12-24, après un squelette qui a donné son budget d’octets et avant toute mesure. Cinquième étape de la [décision 0073](0073-packages.md), et seconde des deux pièces demandées par le propriétaire après les dates (idée I076). Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression._
 
 ## Contexte
 
@@ -34,3 +34,15 @@ Un paquet qui sert aux deux modes a deux moitiés, puisque les méthodes d’une
 - **K5, rien d’écrit dans un paquet.** Le plugin ne laisse aucun fichier de déclarations dans `node_modules`.
 
 **Le choix.** a1 si elle tient K1 à K5, la forme de a2 gardée pour les autres fichiers d’un paquet ; sinon a2 si elle les tient ; sinon c0 reste et le diagnostic dit de copier.
+
+## La mesure, et l’atterrissage (2026-12-24)
+
+[`bench/managed-packages/RESULTS.md`](../../../bench/managed-packages/RESULTS.md), 21 tours, un processeur ; `packages/vite-plugin-peras/e2e/managed-packages.test.ts` tient K1 et K5.
+
+- **K1, juste : tenu.** G1 et G3 donnent les dates attendues par `perasc build` sur les deux allocateurs, par le serveur de développement de Vite, dans Chromium aussi, par `vite build` et sous Vitest ; G2 tire ses dés. Un paquet pas installé répond `pnpm add nowhere` ; un fichier pas exposé, `"../x.apeiron"` et `"./../x.apeiron"` donnent E0244.
+- **K2, facile : tenu.** Aucun caractère ne change entre les deux modes avec a1 ; 14 avec a2 ; avec c0 le nom entier, et un dossier à recopier à chaque version, là où a1 a `pnpm add` et `pnpm update`.
+- **K3, petit et rapide : tenu.** 2 880 octets des deux côtés ; `vite build` à 1,011 (0,975 à 1,027) du temps de c0, c0 face à lui-même 1,042 (0,976 à 1,073).
+- **K4, aucune régression : tenu.** 513 modules identiques ; le temps du compilateur 0,989 (0,907 à 1,048), sa taille 9 160 octets de plus, dans les 10 Kio (F387).
+- **K5 : tenu**, aucun fichier écrit dans le paquet.
+
+**a1 atterrit, par la règle**, la forme de a2 gardée pour les autres fichiers d’un paquet, listés sous `"apeiron"`. `dates-peras` nomme sa moitié gérée ; `random-peras` n’en a pas encore, et un module géré qui veut ses méthodes écrit un petit fichier `.peras` de fonctions autour. Les requêtes de l’éditeur (`perasc serve`) lisent les paquets de la même façon.

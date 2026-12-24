@@ -34,7 +34,7 @@ Sa moitié gérée, `src/index.apeiron`, contient les mêmes dates et les fuseau
 - `inZone(ms, zone)`, la date et l’heure que montrent les horloges d’un fuseau, `None` pour un fuseau que le moteur ne connaît pas.
 - `fromZone(at, zone)`, l’instant en retour. Au changement d’heure, une heure montrée deux fois est la première, et une heure sautée est décalée du changement, comme le fait `Temporal`.
 
-Un module géré (`.apeiron`) n’importe pas encore de paquet de Peras : copiez-y le dossier `src` à côté de la page, sous le nom `dates`, et importez `"./dates/index.apeiron"`. Un module possédé ne lit ni l’horloge ni un fuseau : la page lui donne l’instant, ou la date.
+L’import est le même, `from "dates-peras"` : chaque mode prend sa moitié ([décision 0091](../../docs/fr/decisions/0091-packages-in-managed-modules.md)). Un module possédé ne lit ni l’horloge ni un fuseau : la page lui donne l’instant, ou la date.
 
 ## À savoir
 
