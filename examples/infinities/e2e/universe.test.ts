@@ -25,22 +25,21 @@ function thinned(): void {
 function counted(): void {
   const ask = requestAnimationFrame.bind(window);
   let left = Infinity;
-  let next: FrameRequestCallback | null = null;
+  let next: FrameRequestCallback[] = [];
   let drawn: (() => void) | null = null;
   const step = (time: number): void => {
-    const now = next;
-    if (now === null) return;
     if (left <= 0) {
       drawn?.();
       return;
     }
     left--;
-    next = null;
-    now(time);
+    const now = next;
+    next = [];
+    for (const f of now) f(time);
   };
   window.requestAnimationFrame = (f) => {
-    next = f;
-    return ask(step);
+    next.push(f);
+    return next.length === 1 ? ask(step) : 0;
   };
   const draws = (many: number): Promise<void> =>
     new Promise((done) => {
@@ -208,6 +207,31 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(still / count).toBeGreaterThan(0.85);
     expect(warm / still).toBeCloseTo(0.5, 1);
     expect(mean(drawn(blind(matter.jets)), (_x, y) => Math.sign(y))).toBeCloseTo(0, 1);
+  });
+
+  it("bends light around a black hole as it is known to", async () => {
+    const { bend, passing, turnedBy } = (await server.ssrLoadModule(
+      "/src/bend.peras",
+    )) as typeof import("../src/bend.peras");
+    const bent = (b: number): number => 2 * turnedBy(b) - Math.PI;
+    // Far from it, twice its radius over the distance: Einstein's angle.
+    expect((bent(1e4) * 1e4) / 2).toBeCloseTo(1, 3);
+    // At the edge of the shadow light goes round the hole before it leaves, by
+    // the formula of Darwin (1959).
+    const round = Math.log(216 * (7 - 4 * Math.sqrt(3))) - Math.PI;
+    for (const near of [1e-3, 1e-4, 1e-5])
+      expect(bent((Math.sqrt(27) / 2) * (1 + near))).toBeCloseTo(round - Math.log(near), 2);
+    // Down its column of the table, what falls comes to the hole, and what
+    // passes to its nearest point, where 1/b² is u² - u³.
+    const [wide, high] = [512, 128];
+    const out = new Float32Array(2 * wide * (high + 1));
+    bend(out, wide, high);
+    for (let i = 0; i < wide; i++) {
+      const at = 2 * ((high - 1) * wide + i);
+      const last = (out[at] ?? 0) + (out[at + 1] ?? 0);
+      const whole = i < wide / 2 ? last : last ** 2 * (1 - last / passing(i, wide));
+      expect(Math.abs(whole - 1)).toBeLessThan(0.001);
+    }
   });
 
   it("gives each point a neighbour's place in the next shape, and loses none", async () => {

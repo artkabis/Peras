@@ -159,7 +159,7 @@ export fn stops(): Array<Stop> {
       0.202,
       0.24,
       "2,5 milliards de soleils, dont rien ne ressort, pas même la lumière : c’est l’ombre noire. Autour tourne un seul disque plat. S’il semble se dresser au‑dessus de l’ombre, c’est que la gravité courbe la lumière venue de derrière.",
-      "Rien n’est dessiné à la main : chaque rayon est suivi dans l’espace courbé décrit par Schwarzschild en 1916. Le côté qui vient vers nous brille plus. Une telle ombre a été photographiée en 2019, dans la galaxie M87. Les couleurs, ultraviolettes en vrai, sont ramenées au visible.",
+      "Rien n’est dessiné à la main : Peras calcule les chemins de la lumière dans l’espace courbé décrit par Schwarzschild en 1916, et chaque point de l’image y lit le sien. Le côté qui vient vers nous brille plus. Une telle ombre a été photographiée en 2019, dans la galaxie M87. Les couleurs, ultraviolettes en vrai, sont ramenées au visible.",
       2.2e14,
       "2,5 milliards de soleils",
       "Sa masse",

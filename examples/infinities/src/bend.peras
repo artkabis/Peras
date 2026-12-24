@@ -1,0 +1,133 @@
+// The ways of light around a black hole that does not turn, followed once for
+// all: a picture then asks where its light has been, and follows none of it.
+//
+// Lengths are in radii of the hole. Light that would pass at `b` if the hole
+// were not there turns around it by an angle a, and u, one over its distance,
+// goes as u'' = 3/2 u² - u (Schwarzschild, 1916). Here w is u times b, which
+// is a sine where the hole is far, whatever b is.
+
+// What would pass nearer than this falls in: √27 / 2, the edge of the shadow.
+const EDGE = 2.598076211353316;
+// How near to the edge the table goes: a hundred-thousandth, by e^-NEAR.
+const NEAR = 11.512925464970229;
+
+struct Way {
+  w: f64;
+  // How fast w grows with the angle.
+  d: f64;
+}
+
+// Runge and Kutta's step of `h`; `pull` is 3/2 over b.
+fn step(from: Way, pull: f64, h: f64): Way {
+  const half = 0.5 * h;
+  const a1 = from.d;
+  const b1 = from.w * (pull * from.w - 1.0);
+  const w2 = from.w + half * a1;
+  const a2 = from.d + half * b1;
+  const b2 = w2 * (pull * w2 - 1.0);
+  const w3 = from.w + half * a2;
+  const a3 = from.d + half * b2;
+  const b3 = w3 * (pull * w3 - 1.0);
+  const w4 = from.w + h * a3;
+  const a4 = from.d + h * b3;
+  const b4 = w4 * (pull * w4 - 1.0);
+  const sixth = h / 6.0;
+  return Way(
+    from.w + sixth * (a1 + 2.0 * (a2 + a3) + a4),
+    from.d + sixth * (b1 + 2.0 * (b2 + b3) + b4),
+  );
+}
+
+// The angle light turns by from far away until it is nearest to the hole, or
+// until it falls in.
+export fn turnedBy(b: f64): f64 {
+  const falls = b < EDGE;
+  const pull = 1.5 / b;
+  const h = 0.02;
+  let at = Way(0.0, 1.0);
+  let angle = 0.0;
+  while (true) {
+    const then = step(at, pull, h);
+    // Falling, it is in when u is 1; passing, it is nearest when w stops.
+    if (falls && then.w >= b) break;
+    if (!falls && then.d <= 0.0) break;
+    at = then;
+    angle += h;
+  }
+  // The end is inside this step: Newton's way to it.
+  let more = 0.0;
+  for (let i = 0; i < 8; i++) {
+    const then = step(at, pull, more);
+    if (falls) more -= (then.w - b) / then.d;
+    else more -= then.d / (then.w * (pull * then.w - 1.0));
+  }
+  return angle + more;
+}
+
+// What light of column `i` of `wide` would pass at: half the columns fall in,
+// half pass by, closer and closer together as they come near the edge.
+export fn passing(i: i32, wide: i32): f64 {
+  const half = wide / 2;
+  const s = (i % half).toF64() / (half - 1).toF64();
+  const q = (-NEAR * s * s).exp();
+  if (i < half) return (EDGE * (1.0 - q)).max(1e-4);
+  return EDGE / (1.0 - q).max(1e-7);
+}
+
+// Half precision, all that a phone filters, keeps eleven bits of a number: it
+// is written as two, which filter as one.
+fn put(out: inout Array<f32>, i: i32, v: f64): void {
+  const most = (v * 64.0).round() / 64.0;
+  out[2 * i] = most.toF32();
+  out[2 * i + 1] = (v - most).toF32();
+}
+
+// The table: a column for each `passing`, and down it, in `high` rows, where
+// light is at each part of its way in, u where it falls and w where it passes
+// by, for it leaves as it came; then a row of the whole angles. Two numbers a
+// place, two columns at a time.
+export fn bend(out: inout Array<f32>, wide: i32, high: i32): void {
+  const zero = f64x2.splat(0.0);
+  const one = f64x2.splat(1.0);
+  const two = f64x2.splat(2.0);
+  const parts = 2;
+  const steps = ((high - 1) * parts).toF64();
+  for (let i = 0; i + 1 < wide; i += 2) {
+    const b0 = passing(i, wide);
+    const b1 = passing(i + 1, wide);
+    const end0 = turnedBy(b0);
+    const end1 = turnedBy(b1);
+    const b = f64x2(b0, b1);
+    // Where it falls the table holds u, or b would be needed twice.
+    let scale = one;
+    if (i < wide / 2) scale = one / b;
+    const pull = f64x2.splat(1.5) / b;
+    const h = f64x2(end0 / steps, end1 / steps);
+    const half = h * f64x2.splat(0.5);
+    const sixth = h / f64x2.splat(6.0);
+    let w = zero;
+    let d = one;
+    for (let j = 0; j < high; j++) {
+      const v = w * scale;
+      put(&out, j * wide + i, v.lane(0));
+      put(&out, j * wide + i + 1, v.lane(1));
+      for (let n = 0; n < parts; n++) {
+        const a1 = d;
+        const c1 = w * (pull * w - one);
+        const w2 = w + half * a1;
+        const a2 = d + half * c1;
+        const c2 = w2 * (pull * w2 - one);
+        const w3 = w + half * a2;
+        const a3 = d + half * c2;
+        const c3 = w3 * (pull * w3 - one);
+        const w4 = w + h * a3;
+        const a4 = d + h * c3;
+        const c4 = w4 * (pull * w4 - one);
+        w = w + sixth * (a1 + two * (a2 + a3) + a4);
+        d = d + sixth * (c1 + two * (c2 + c3) + c4);
+      }
+    }
+    put(&out, high * wide + i, end0);
+    put(&out, high * wide + i + 1, end1);
+  }
+}
