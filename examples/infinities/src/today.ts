@@ -40,10 +40,64 @@ export interface Kind {
   beat?: number;
   /** The gas between its points. */
   gas: number;
+  /** All of it in focus: a thing to read, not only to see. */
+  sharp?: boolean;
 }
 const rgb = (...c: Vec3[]): Float32Array => Float32Array.from(c.flat());
 
 export const things: Record<string, Kind> = {
+  lumiere: {
+    palette: rgb(
+      [0.08, 0.26, 0.95],
+      [0.34, 0.66, 1],
+      [1, 0.95, 0.82],
+      [1, 0.6, 0.18],
+      [1, 0.2, 0.05],
+    ),
+    sign: [1, 0.72, 0.36],
+    lit: 0.04,
+    size: 0.62,
+    tilt: -0.15,
+    roll: 0.3,
+    spin: 1.2,
+    play: 13,
+    gas: 0.12,
+    sharp: true,
+  },
+  quasar: {
+    palette: rgb(
+      [0.42, 0.05, 0.14],
+      [0.95, 0.3, 0.52],
+      [1, 0.72, 0.95],
+      [0.6, 0.78, 1],
+      [1, 0.82, 0.55],
+    ),
+    sign: [1, 0.46, 0.72],
+    lit: 0.02,
+    size: 0.8,
+    tilt: 0,
+    roll: 0,
+    spin: 0,
+    play: 12,
+    gas: 0.4,
+  },
+  trounoir: {
+    palette: rgb(
+      [0.26, 0.05, 0.02],
+      [0.85, 0.3, 0.08],
+      [1, 0.66, 0.32],
+      [0.42, 0.6, 1],
+      [0.7, 0.85, 1],
+    ),
+    sign: [1, 0.6, 0.24],
+    lit: 0.022,
+    size: 1,
+    tilt: 0,
+    roll: 0,
+    spin: 0,
+    play: 10,
+    gas: 0.05,
+  },
   galaxie: {
     palette: rgb(
       [1, 0.32, 0.4],
@@ -227,12 +281,32 @@ export const things: Record<string, Kind> = {
     play: 0,
     gas: 1,
   },
+  trame: {
+    palette: rgb(
+      [0.36, 0.46, 1],
+      [0.42, 0.52, 1],
+      [0.6, 0.45, 1],
+      [0.42, 0.52, 1],
+      [0.85, 0.85, 1],
+    ),
+    sign: [0.62, 0.58, 1],
+    lit: 0.1,
+    size: 1.15,
+    tilt: -0.42,
+    roll: 0.2,
+    spin: 1,
+    play: 11,
+    gas: 0.8,
+    sharp: true,
+  },
 };
 
 const PLANETS = ["mercury", "venus", "", "mars", "jupiter", "saturn", "uranus", "neptune"];
 /** The photographs each stop needs beside it. */
 export const PHOTOS: Record<string, string[]> = {
-  toile: ["galaxies"],
+  lumiere: ["planck-shape"],
+  quasar: ["hercules"],
+  trounoir: ["galaxies"],
   amas: ["galaxies"],
   galaxie: ["milkyway", "sky"],
   soleil: [
@@ -260,18 +334,6 @@ export const FACES: Record<string, ("tunnel" | "detector")[]> = {
   tunnel: ["tunnel", "detector"],
   detecteur: ["tunnel", "detector"],
 };
-
-/** Where the ring's places of these stops are. */
-const PLACE = {
-  galaxie: [0.28, 0.32],
-  soleil: [0.32, 0.36],
-  vous: [0.488, 0.53],
-  adn: [0.53, 0.595],
-  atome: [0.595, 0.665],
-  proton: [0.665, 0.745],
-  collision: [0.745, 0.835],
-  higgs: [0.835, 0.95],
-} as const;
 
 // --- The Solar System -------------------------------------------------------
 
@@ -311,6 +373,8 @@ export interface Hand {
   view: Mat3;
   /** What the open cone leaves of the solids. */
   shut: number;
+  /** Whether the screen is higher than wide. */
+  tall: boolean;
 }
 export interface Now {
   thing(id: string): Thing;
@@ -320,15 +384,18 @@ export interface Now {
   names: Name[];
 }
 
-export function today(solid: Solids): (place: number, hand: Hand) => Now {
+/** Whose place on the ring is asked by name, from and to. */
+export type Places = Record<string, readonly [number, number]>;
+
+export function today(solid: Solids, places: Places): (place: number, hand: Hand) => Now {
   const days = (Date.now() - Date.UTC(2000, 0, 1, 12)) / DAY;
-  const held = matter.__perasHeap.array("f32", 24);
-  matter.planets(held, days);
+  const sky = matter.__perasHeap.array("f32", 24);
+  matter.planets(sky, days);
   const planets = Array.from({ length: 8 }, (_, i) => {
-    const v = held.view();
+    const v = sky.view();
     return [v[3 * i] ?? 0, v[3 * i + 1] ?? 0, v[3 * i + 2] ?? 0] as Vec3;
   });
-  held.release();
+  sky.release();
   const earthAt = planets[2] ?? [0, 0, 0];
 
   // Where the Sun is in the sky of Geneva: the season of the day, an hour of
@@ -387,15 +454,18 @@ export function today(solid: Solids): (place: number, hand: Hand) => Now {
   const faced = Math.atan2(-earthAt[2], -earthAt[0]) - Math.atan2(lit[2], lit[0]);
 
   const stretch = curve([-0.36, Math.log(0.32)], [0.24, 0], [0.7, 0.1], [1.36, Math.log(7)]);
+  /** The hole is come to, then left backward: nothing goes through it. */
+  const depthOfHole = curve([-0.36, Math.log(0.1)], [0.22, 0], [0.72, 0.1], [1.36, Math.log(0.1)]);
   /** The place of the ring, from 0 to 1 in a stop, less or more around it. */
-  const inside = (place: number, [from, to]: readonly [number, number]): number => {
+  const inside = (place: number, id: string): number => {
+    const [from, to] = places[id] ?? [0, 1];
     const middle = (from + to) / 2;
     const near = place - Math.round(place - middle);
     return (near - from) / (to - from);
   };
 
   return (place, hand) => {
-    const { time, zoom, lean, view, shut } = hand;
+    const { time, zoom, lean, view, shut, tall } = hand;
     const e = eyeAt(place);
     const wide = e.wide / zoom;
     const anchor: Vec3 = [e.x, e.y, e.z];
@@ -431,7 +501,7 @@ export function today(solid: Solids): (place: number, hand: Hand) => Now {
     const eyeOnGround = plus(anchor, applied(back(camera), [0, 0, -AWAY * wide]));
 
     // --- The Solar System, drawn to its own measure.
-    const xs = inside(place, PLACE.soleil);
+    const xs = inside(place, "soleil");
     const orbitView = turned(-(0.42 + lean[1] * 0.8), faced - lean[0], 0);
     const sizeOfAll = Math.exp(stretch(xs)) * zoom;
     const toEarth = smooth(0.42, 0.86, xs);
@@ -448,11 +518,27 @@ export function today(solid: Solids): (place: number, hand: Hand) => Now {
     const fromSun = unit(plus(sunBall, globe, -1));
     const daylight = unit(mixed(fromSun, applied(camera, sun), smooth(0.342, 0.368, place)));
 
+    // --- The quasar and its hole, one axis for both: along the jets as they
+    // were seen, then upright, the disc almost edge on.
+    const xq = inside(place, "quasar");
+    const xh = inside(place, "trounoir");
+    const axis = between(
+      times(turned(0, 0, 1.13), turned(-(0.12 + lean[1] * 0.8), -(time * 0.03 + lean[0]), 0)),
+      times(turned(0, 0, -0.24), turned(-(0.15 + lean[1] * 0.8), -(time * 0.012 + lean[0]), 0)),
+      smooth(-0.35, 0.2, xh),
+    );
+    const reachOfJets = Math.exp(stretch(xq)) * 0.8 * zoom;
+    const rs = 0.033 * Math.exp(depthOfHole(xh)) * zoom;
+
     const thing = (id: string): Thing => {
       const t = things[id];
       if (t === undefined) throw new Error(id);
       const base = { id, palette: t.palette, lit: t.lit, play: t.play, beat: t.beat ?? 0, over: 1 };
       switch (id) {
+        case "quasar":
+          return { ...base, way: scaled(axis, reachOfJets), from: [0, 0, AWAY] };
+        case "trounoir":
+          return { ...base, way: scaled(axis, 120 * rs), from: [0, 0, AWAY], beat: rs };
         case "soleil":
           return { ...base, way: scaled(orbitView, sizeOfAll), from: inOrbit([0, 0, 0]) };
         case "terre": {
@@ -498,7 +584,7 @@ export function today(solid: Solids): (place: number, hand: Hand) => Now {
             over: 1.3,
           };
         default: {
-          const x = inside(place, PLACE[id as keyof typeof PLACE]);
+          const x = inside(place, id);
           const own = turned(t.tilt, time * 0.05 * t.spin, t.roll);
           const size = Math.exp(stretch(x)) * t.size * zoom;
           let from: Vec3 = [0, 0, AWAY];
@@ -511,7 +597,12 @@ export function today(solid: Solids): (place: number, hand: Hand) => Now {
             ...base,
             way: scaled(times(view, own), size),
             from,
-            beat: id === "collision" ? (time / 5.2) % 1 : base.beat,
+            beat:
+              id === "collision"
+                ? (time / 5.2) % 1
+                : id === "trame"
+                  ? Math.max(0, Math.min(1, (x + 0.1) / 0.95))
+                  : base.beat,
           };
         }
       }
@@ -519,18 +610,61 @@ export function today(solid: Solids): (place: number, hand: Hand) => Now {
 
     // --- What is solid, how much of each has gathered.
     const disc =
-      smooth(-0.05, 0.28, inside(place, PLACE.galaxie)) *
-      (1 - smooth(0.72, 1.05, inside(place, PLACE.galaxie))) *
+      smooth(-0.05, 0.28, inside(place, "galaxie")) *
+      (1 - smooth(0.72, 1.05, inside(place, "galaxie"))) *
       shut;
+    const jetted = smooth(-0.15, 0.25, xq) * (1 - smooth(0.78, 1.12, xq)) * shut;
+    const holed = smooth(-0.32, 0.02, xh) * (1 - smooth(0.85, 1.25, xh)) * shut;
+    const xl = inside(place, "lumiere");
+    const firstly = smooth(0.02, 0.34, xl) * (1 - smooth(0.68, 0.96, xl)) * shut;
     const starry = smooth(0.312, 0.332, place) * (1 - smooth(0.396, 0.408, place)) * shut;
     const system = smooth(0.318, 0.333, place) * (1 - smooth(0.358, 0.372, place)) * shut;
     const earthly = smooth(0.32, 0.334, place) * (1 - smooth(0.4285, 0.4345, place)) * shut;
     const country = smooth(0.396, 0.409, place) * (1 - smooth(0.4305, 0.4372, place)) * shut;
     const tunnelled = smooth(0.428, 0.4365, place) * (1 - smooth(0.4625, 0.4685, place)) * shut;
     const hall = smooth(0.4585, 0.4675, place) * (1 - smooth(0.4895, 0.4945, place)) * shut;
-    const any = Math.max(starry * 0.5, system, earthly, tunnelled, hall);
+    const any = Math.max(
+      starry * 0.5,
+      system,
+      earthly,
+      tunnelled,
+      hall,
+      holed * 0.9,
+      jetted * 0.3,
+      firstly * 0.6,
+    );
 
     const names: Name[] = [];
+    const held = (x: number): number => smooth(0.22, 0.36, x) * (1 - smooth(0.62, 0.74, x));
+    if (firstly > 0) {
+      // Beside the ball, under it on a phone.
+      const { from, way } = thing("lumiere");
+      const r = 0.419 * Math.hypot(way[0] ?? 0, way[1] ?? 0, way[2] ?? 0);
+      const limb = (r * AWAY) / Math.sqrt(Math.max(AWAY * AWAY - r * r, 0.01));
+      names.push({
+        text: "Carte du satellite Planck",
+        at: plus(from, tall ? [-0.17, -limb - 0.035, 0] : [limb * 0.8, -limb * 0.62, 0]),
+        seen: held(xl),
+      });
+    }
+    if (jetted > 0) {
+      const n = held(xq);
+      const at = (y: number, z: number): Vec3 =>
+        plus(scaled3(applied(axis, [0, y, 0]), reachOfJets), [0, z, AWAY]);
+      names.push({ text: "Trou noir", at: at(0, -0.035), seen: n });
+      names.push({ text: "Jet", at: at(0.19, 0), seen: n });
+      names.push({ text: "Nuage de 500 000 années‑lumière", at: at(-0.37, 0), seen: n });
+    }
+    if (holed > 0) {
+      const n = held(xh);
+      const at = (p: Vec3): Vec3 => plus(scaled3(applied(axis, p), rs), [0, 0, AWAY]);
+      // The side of the disc that comes toward the eye.
+      const eye = applied(back(axis), [0, 0, -1]);
+      const side = unit([-eye[2], 0, eye[0]]);
+      names.push({ text: "Ombre", at: at([0, 0, 0]), seen: n });
+      names.push({ text: "Vient vers nous", at: at(scaled3(side, 10.5)), seen: n });
+      names.push({ text: "S’éloigne", at: at(scaled3(side, -10.5)), seen: n });
+    }
     const calmly = (from: number, to: number): number =>
       smooth(from, from + 0.006, place) * (1 - smooth(to - 0.006, to, place));
     if (system > 0) {
@@ -544,11 +678,18 @@ export function today(solid: Solids): (place: number, hand: Hand) => Now {
         });
     }
     if (disc > 0)
-      names.push({
-        text: "Nous sommes ici",
-        at: plus(thing("galaxie").from, applied(thing("galaxie").way, SUN_IN_GALAXY)),
-        seen: calmly(0.292, 0.316),
-      });
+      names.push(
+        {
+          text: "Trou noir central",
+          at: thing("galaxie").from,
+          seen: calmly(0.292, 0.31),
+        },
+        {
+          text: "Nous sommes ici",
+          at: plus(thing("galaxie").from, applied(thing("galaxie").way, SUN_IN_GALAXY)),
+          seen: calmly(0.292, 0.316),
+        },
+      );
     if (earthly > 0) {
       names.push({ text: "Genève", at: seenAt([0, 0, 0]), seen: calmly(0.385, 0.4) });
       const n = calmly(0.4125, 0.4275);
@@ -581,6 +722,13 @@ export function today(solid: Solids): (place: number, hand: Hand) => Now {
         smooth(0.345, 0.372, place),
       );
       if (starry > 0.003) solid.sky(v, starry, fromSky, back(fromSky), time);
+      if (firstly > 0.003) {
+        const l = thing("lumiere");
+        const size = Math.hypot(l.way[0] ?? 0, l.way[1] ?? 0, l.way[2] ?? 0);
+        solid.first(v, firstly, l.from, 0.419 * size, back(scaled(l.way, 1 / size)));
+      }
+      if (jetted > 0.003) solid.jets(v, jetted, scaled(axis, reachOfJets), [0, 0, AWAY]);
+      if (holed > 0.003) solid.hole(v, holed, [0, 0, AWAY], rs, back(axis), time);
       if (disc > 0.003) {
         const g = thing("galaxie");
         solid.plate(v, disc, g.way, g.from);
@@ -683,7 +831,7 @@ export function today(solid: Solids): (place: number, hand: Hand) => Now {
       solid: any,
       names,
       draw:
-        Math.max(any, disc) > 0.003
+        Math.max(any, disc, jetted) > 0.003
           ? { draw, fine: Math.max(country, tunnelled, hall) > 0.003 }
           : null,
     };

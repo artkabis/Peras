@@ -132,24 +132,53 @@ export fn galaxy(out: inout Array<u16>, count: i32): void {
   }
 }
 
-// The same galaxy as NASA draws it from what the Spitzer telescope counted
-// (R. Hurt): `picture`, `side` pixels square, four bytes each. A point is
-// born where it is bright, and takes the colour it finds: the old gold of the
-// bar, the blue of the arms, the red of the clouds where stars are born.
-export fn portrait(out: inout Array<u16>, count: i32, picture: Array<u8>, side: i32): void {
-  let dice = Dice(20080603);
-  const kpc = 1.0 / 38.0;
-  const all = side * side;
-  let until: Array<f64> = new Array(all).fill(0.0);
+// The light of a picture's pixel, from 0 to 1, over a dark of `dark`.
+fn lightOf(picture: Array<u8>, i: i32, dark: f64): f64 {
+  const r = picture[4 * i].toF64();
+  const g = picture[4 * i + 1].toF64();
+  const b = picture[4 * i + 2].toF64();
+  return ((0.30 * r + 0.59 * g + 0.11 * b) / 255.0 - dark).max(0.0);
+}
+
+// For each pixel, the light of all those until it, to the power `sharp`.
+fn until(picture: Array<u8>, dark: f64, sharp: f64): Array<f64> {
+  const all = picture.length / 4;
+  let sums: Array<f64> = new Array(all).fill(0.0);
   let sum = 0.0;
   for (let i = 0; i < all; i++) {
-    const r = picture[4 * i].toF64();
-    const g = picture[4 * i + 1].toF64();
-    const b = picture[4 * i + 2].toF64();
-    const light = ((0.30 * r + 0.59 * g + 0.11 * b) / 255.0 - 0.07).max(0.0);
-    sum += light * light.sqrt();
-    until[i] = sum;
+    sum += lightOf(picture, i, dark).pow(sharp);
+    sums[i] = sum;
   }
+  return sums;
+}
+
+// The pixel a point is born in: the brighter, the likelier.
+fn born(sums: Array<f64>, dice: inout Dice): i32 {
+  const wanted = dice.next() * sums[sums.length - 1];
+  let low = 0;
+  let high = sums.length - 1;
+  while (low < high) {
+    const middle = (low + high) / 2;
+    if (sums[middle] < wanted) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+// The same galaxy as NASA draws it from what the Spitzer telescope counted
+// (R. Hurt): `picture`, `wide` pixels by `high`, four bytes each. A point is
+// born where it is bright, and takes the colour it finds: the old gold of the
+// bar, the blue of the arms, the red of the clouds where stars are born.
+export fn portrait(
+  out: inout Array<u16>,
+  count: i32,
+  picture: Array<u8>,
+  wide: i32,
+  high: i32,
+): void {
+  let dice = Dice(20080603);
+  const kpc = 1.0 / 38.0;
+  const sums = until(picture, 0.07, 1.5);
   for (let i = 0; i < count; i++) {
     if (dice.next() < 0.012) {
       // Globular clusters, 150 in the halo.
@@ -170,19 +199,12 @@ export fn portrait(out: inout Array<u16>, count: i32, picture: Array<u8>, side: 
       );
       continue;
     }
-    const wanted = dice.next() * sum;
-    let low = 0;
-    let high = all - 1;
-    while (low < high) {
-      const middle = (low + high) / 2;
-      if (until[middle] < wanted) low = middle + 1;
-      else high = middle;
-    }
-    const r = picture[4 * low].toF64();
-    const g = picture[4 * low + 1].toF64();
-    const b = picture[4 * low + 2].toF64();
-    const x = ((low % side).toF64() + dice.next()) / side.toF64() - 0.5;
-    const z = 0.5 - ((low / side).toF64() + dice.next()) / side.toF64();
+    const at = born(sums, &dice);
+    const r = picture[4 * at].toF64();
+    const g = picture[4 * at + 1].toF64();
+    const b = picture[4 * at + 2].toF64();
+    const x = ((at % wide).toF64() + dice.next()) / wide.toF64() - 0.5;
+    const z = 0.5 - ((at / wide).toF64() + dice.next()) / high.toF64();
     const far = (x * x + z * z).sqrt() / kpc;
     let value = 0.42 + 0.10 * dice.next();
     let tall = 0.16;
@@ -193,6 +215,222 @@ export fn portrait(out: inout Array<u16>, count: i32, picture: Array<u8>, side: 
     else if (b > 1.10 * r) value = 0.20 + 0.10 * dice.next();
     if (far > 9.0) tall += 0.02 * (far - 9.0);
     put(&out, i, x, dice.normal() * tall * kpc, z, value);
+  }
+}
+
+// The cosmic microwave background, the first light, as the sky it comes from:
+// a ball around us. `picture` is the map of the Planck satellite, longitudes
+// across and latitudes down, dark where it is colder; without one (`wide` 0),
+// waves drawn at random. A warm place has a little more light, and stands out.
+export fn firstLight(
+  out: inout Array<u16>,
+  count: i32,
+  picture: Array<u8>,
+  wide: i32,
+  high: i32,
+): void {
+  let dice = Dice(380);
+  // Sixty waves, each its way, its length and its phase.
+  let waves: Array<f64> = [];
+  for (let k = 0; k < 60; k++) {
+    const to = way(&dice);
+    const n = 6.0 + 34.0 * dice.next();
+    waves.push(to.x * n);
+    waves.push(to.y * n);
+    waves.push(to.z * n);
+    waves.push(TAU * dice.next());
+  }
+  for (let i = 0; i < count; i++) {
+    let w = way(&dice);
+    let warm = 0.5;
+    for (let tries = 0; tries < 4; tries++) {
+      if (wide > 0) {
+        const x = ((w.z.atan2(w.x) / TAU + 0.5) * wide.toF64()).toI32().min(wide - 1).max(0);
+        const lat = w.y.atan2((1.0 - w.y * w.y).max(0.0).sqrt());
+        const y = ((0.5 - lat / (0.5 * TAU)) * high.toF64()).toI32().min(high - 1).max(0);
+        warm = picture[4 * (y * wide + x)].toF64() / 255.0;
+      } else {
+        let sum = 0.0;
+        for (let k = 0; k < 60; k++) sum += (
+          waves[4 * k] * w.x + waves[4 * k + 1] * w.y + waves[4 * k + 2] * w.z + waves[4 * k + 3]
+        ).cos();
+        warm = (0.5 + sum / 18.0).max(0.0).min(1.0);
+      }
+      if (dice.next() < 0.45 + 0.55 * warm) break;
+      w = way(&dice);
+    }
+    // One in ten is light already on its way.
+    const gone = dice.next() < 0.10;
+    const r = if_(
+      gone,
+      0.43 + 0.065 * dice.next(),
+      0.420 + 0.010 * (warm - 0.5) + 0.0012 * dice.normal(),
+    );
+    put(&out, i, w.x * r, w.y * r, w.z * r, warm);
+  }
+}
+
+// A quasar and the two jets of its black hole, along y, 1.6 million light
+// years from end to end: Hercules A as Hubble and the Very Large Array saw it
+// (`picture`, its jets up and down), each point given a depth around their
+// axis; without a picture (`wide` 0), two jets and two clouds by their laws.
+export fn jets(out: inout Array<u16>, count: i32, picture: Array<u8>, wide: i32, high: i32): void {
+  let dice = Dice(1963);
+  let sums: Array<f64> = [];
+  if (wide > 0) sums = until(picture, 0.02, 1.1);
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    if (kind < 0.07) {
+      // What shines more than a thousand galaxies, in the size of a sun's
+      // family.
+      const r = 0.0035 * dice.waits(2);
+      put(&out, i, w.x * r, w.y * r, w.z * r, 0.78);
+    } else if (kind < 0.16) {
+      // The jets where they start, thin, in knots.
+      const side = if_(kind < 0.115, 1.0, -1.0);
+      const y = 0.005 + 0.17 * dice.next();
+      const knot = 0.6 + 0.4 * (y * 260.0).sin();
+      const wide_ = (0.0011 + 0.011 * y) * knot;
+      const turn = y * 190.0 + TAU * (dice.next() * 2.0).floor() / 2.0;
+      put(
+        &out,
+        i,
+        wide_ * (turn.cos() + 0.4 * dice.normal()),
+        side * y,
+        wide_ * (turn.sin() + 0.4 * dice.normal()),
+        0.56,
+      );
+    } else if (kind < 0.27) {
+      // The gas that comes to it: three streams of the cosmic web, that turn
+      // as they fall.
+      const which = (dice.next() * 3.0).floor();
+      const far = 0.03 + 0.46 * dice.next().sqrt();
+      const turn = which * 2.2 + 1.9 * Math.log(far / 0.5);
+      const loose = 0.05 * far + 0.012;
+      put(
+        &out,
+        i,
+        far * turn.cos() + loose * dice.normal(),
+        0.25 * far * (which - 1.0) + loose * dice.normal(),
+        far * turn.sin() + loose * dice.normal(),
+        0.70,
+      );
+    } else if (wide > 0) {
+      const at = born(sums, &dice);
+      const r = picture[4 * at].toF64();
+      const g = picture[4 * at + 1].toF64();
+      const x = (
+        ((at % wide).toF64() + dice.next()) / wide.toF64() - 0.5
+      ) * wide.toF64() / high.toF64();
+      const y = 0.5 - ((at / wide).toF64() + dice.next()) / high.toF64();
+      // As far before or behind as aside, or as the cloud there is wide.
+      const round = 0.55 * dice.normal();
+      const deep = 0.10 * ((y.abs() - 0.1) / 0.25).max(0.0).min(1.0) * dice.normal() * 0.6;
+      const light = lightOf(picture, at, 0.0);
+      const gold = g > 0.80 * r;
+      put(
+        &out,
+        i,
+        x * round.cos() + 0.3 * deep,
+        y,
+        x * round.sin() + deep,
+        if_(gold, 0.94 + 0.05 * dice.next(), 0.04 + 0.5 * light),
+      );
+    } else {
+      const side = if_(dice.next() < 0.5, 1.0, -1.0);
+      const r = 0.13 * dice.next().pow(0.4);
+      put(&out, i, w.x * r, side * (0.33 + w.y * r * 1.25), w.z * r, 0.10 + 0.25 * dice.next());
+    }
+  }
+}
+
+// Around the black hole, in a box of 120 of its radii (Schwarzschild's), y
+// its axis: the outer disc, which its inner one is fed by, matter that falls
+// from it, and the feet of the jets.
+export fn vortex(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1916);
+  const one = 1.0 / 120.0;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    if (kind < 0.74) {
+      // More of it near the hole, in two arms and in rings.
+      let r = 9.0 + 49.0 * dice.next().pow(1.7);
+      r += 0.5 * (r * 1.3).sin();
+      const arm = TAU * (dice.next() * 2.0).floor() / 2.0 + 2.6 * Math.log(r);
+      const around = if_(dice.next() < 0.45, arm + 0.55 * dice.normal(), TAU * dice.next());
+      const tall = 0.012 * r * dice.normal() * (1.0 + 0.02 * r);
+      put(
+        &out,
+        i,
+        r * around.cos() * one,
+        tall * one,
+        r * around.sin() * one,
+        0.50 - 0.46 * ((r - 9.0) / 49.0).pow(0.6),
+      );
+    } else if (kind < 0.82) {
+      // Threads of gas torn from above and below.
+      const which = (dice.next() * 7.0).floor();
+      const t = dice.next();
+      const r = 8.0 + 46.0 * t;
+      const around = which * 0.9 + 3.6 * Math.log(r);
+      const high = if_(which < 4.0, 1.0, -1.0) * r * 0.30 * t;
+      put(
+        &out,
+        i,
+        (r * around.cos() + 0.3 * w.x) * one,
+        (high + 0.3 * w.y) * one,
+        (r * around.sin() + 0.3 * w.z) * one,
+        0.30,
+      );
+    } else {
+      const side = if_(kind < 0.91, 1.0, -1.0);
+      const y = 5.0 + 53.0 * dice.next().pow(1.2);
+      const wide = 0.5 + 0.055 * y;
+      const turn = y * 0.55 + TAU * (dice.next() * 3.0).floor() / 3.0;
+      const r = wide * (0.75 + 0.18 * dice.normal());
+      put(
+        &out,
+        i,
+        (r * turn.cos() + 0.15 * w.x) * one,
+        side * y * one,
+        (r * turn.sin() + 0.15 * w.z) * one,
+        0.80 + 0.18 * dice.next(),
+      );
+    }
+  }
+}
+
+// The weave of space, drawn as a net of lines: nine by nine along each axis.
+// What makes it boil as one goes down to the smallest is in the scene.
+export fn weave(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1955);
+  for (let i = 0; i < count; i++) {
+    const axis = (dice.next() * 3.0).floor();
+    const a = (dice.next() * 9.0).floor();
+    const b = (dice.next() * 9.0).floor();
+    const long = dice.next() - 0.5;
+    const u = (a / 8.0 - 0.5) * 0.998;
+    const v = (b / 8.0 - 0.5) * 0.998;
+    // A line that only the finer net has is told by its colour.
+    const fine = (a.toI32() % 2 != 0) || (b.toI32() % 2 != 0);
+    const value = if_(fine, 0.70, 0.20);
+    const f = 0.0006;
+    let x = long;
+    let y = u;
+    let z = v;
+    if (axis == 1.0) {
+      x = v;
+      y = long;
+      z = u;
+    }
+    if (axis == 2.0) {
+      x = u;
+      y = v;
+      z = long;
+    }
+    put(&out, i, x + f * dice.normal(), y + f * dice.normal(), z + f * dice.normal(), value);
   }
 }
 

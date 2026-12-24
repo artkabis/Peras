@@ -141,6 +141,9 @@ Look universe(uint id, uint rank, bool coned) {
     float dc = l0 == 0 ? 1.0 : exp2((c.w * 65536.0 - 16384.0) / 4096.0);
     dense = exp2(mix(log2(dense), log2(mix(dc, exp2((d.w * 65536.0 - 16384.0) / 4096.0), g)), f));
   }
+  // What counts as dense is so for its time: the web is read from its
+  // beginnings, when its threads were ten times the emptiness and no more.
+  dense = pow(dense, mix(2.1, 1.0, smoothstep(2.0, 15.0, l)));
   // The mesh the points start on is no thing of the sky: each is drawn a
   // little beside its place while they are still in rows.
   float rows = coned ? 1.0 - smoothstep(1.0, 10.0, l) : lattice;
@@ -298,6 +301,47 @@ Look thing(int w, uint id) {
   } else if (as == 8) {
     // A wave: a point is where the electron might be found, a moment.
     bright *= 0.4 + 1.2 * pow(0.5 + 0.5 * sin(time * (0.8 + 1.4 * other) + 6.2831853 * one), 2.0);
+  } else if (as == 10) {
+    // Around a black hole, lengths in its radii: the nearer the faster, and
+    // what comes toward the eye is brighter (Doppler).
+    vec3 q = p * 120.0;
+    float r = length(q.xz);
+    if (raw.w < 0.6) {
+      float t = time * 3.0 * sqrt(0.5 / (r * r * r));
+      q.xz = mat2(cos(t), -sin(t), sin(t), cos(t)) * q.xz;
+      float fast = sqrt(0.5 / max(r - 1.0, 1.0));
+      bright *= pow(1.0 / (1.0 + fast * normalize(way[w] * vec3(q.z, 0.0, -q.x)).z), 3.0);
+    } else bright *= 0.25 + 1.7 * pow(0.5 + 0.5 * cos(abs(q.y) * 0.55 - time * 2.4), 6.0);
+    p = q / 120.0;
+  } else if (as == 11) {
+    // Down and down: the net grows until it is itself again, twice as fine;
+    // and the nearer the bottom, the more it boils.
+    float turn = fract(beat[w] * 9.0 + time * 0.05);
+    p *= exp2(turn);
+    bright *= smoothstep(0.55, 0.25, length(p)) * exp2(turn) * (raw.w > 0.5 ? turn : 1.0);
+    float boil = beat[w] * beat[w] * 0.022;
+    p += boil * (sin(p.yzx * 33.0 + time * vec3(1.7, 2.1, 1.3)) + sin(p.zxy * 57.0 - time * vec3(2.3, 1.9, 2.7)));
+    p += boil * 0.8 * sin(p.yzx * 141.0 + time * 3.1);
+  } else if (as == 12) {
+    float r = length(p);
+    if (raw.w > 0.52 && raw.w < 0.60) bright *= 0.35 + 2.4 * pow(0.5 + 0.5 * cos(r * 150.0 - time * 3.0), 8.0);
+    else if (raw.w > 0.66 && raw.w < 0.74) {
+      // The gas that comes, in pulses, the nearer the faster.
+      float t = time * 0.02 / (r + 0.06);
+      p.xz = mat2(cos(t), -sin(t), sin(t), cos(t)) * p.xz;
+      bright *= 0.45 + 1.5 * pow(0.5 + 0.5 * cos(r * 70.0 + time * 1.3), 4.0);
+    } else if (raw.w > 0.76 && raw.w < 0.80) bright *= 4.0 + 0.7 * sin(time * 1.3) + 0.5 * sin(time * 3.1 + 1.0);
+    else p += 0.0016 * sin(time * vec3(0.31, 0.23, 0.27) + p.yzx * 60.0);
+  } else if (as == 13) {
+    // The half of the sky that faces the eye; and light that has left goes on
+    // leaving.
+    float r = length(p);
+    bright *= 0.05 + 1.5 * smoothstep(0.05, 0.65, -normalize(way[w] * p).z);
+    if (r > 0.4285) {
+      float gone = fract((r - 0.43) / 0.065 + time * 0.05);
+      p *= (0.425 + 0.34 * gone) / r;
+      bright *= 0.8 * (1.0 - gone);
+    }
   }
   if (as == 5 || as == 6 || as == 4) {
     bright = mix(bright, even, still);
@@ -305,6 +349,14 @@ Look thing(int w, uint id) {
   }
   look.tint = c * shine[w] * bright * (mist > 0.0 ? 1.7 : 1.0);
   look.at = way[w] * p + from[w];
+  if (as == 10 && look.at.z > from[w].z) {
+    // The hole bends the light of what is behind it: its image is pushed out
+    // from the shadow (the lens equation; beat is the hole's radius).
+    vec2 off = look.at.xy * from[w].z / look.at.z - from[w].xy;
+    float b = max(length(off), 1e-6);
+    float bent = 8.0 * beat[w] * (look.at.z - from[w].z) * from[w].z / look.at.z;
+    look.at.xy = (from[w].xy + off / b * 0.5 * (b + sqrt(b * b + bent))) * look.at.z / from[w].z;
+  }
   return look;
 }
 Look look(int kind, int w, uint id, uint rank) {
@@ -343,22 +395,26 @@ void main() {
     a.over = mix(a.over, 1.0, e);
   }
   tint = a.tint * weigh;
-  show(a.at, size * a.grow * focal.y / max(a.at.z, 0.02), a.over);
+  show(a.at, size * a.grow / max(a.at.z, 0.02), a.over);
 }`;
 const LOOPS = `${HEAD}
 layout(location = 0) in vec3 at;
 uniform mat3 knot;
 uniform vec3 knotAt;
-uniform float points, fresh, grown;
+uniform float points, fresh, grown, time;
 void main() {
   uint which = uint(gl_VertexID) / uint(points);
+  float along = 6.2831853 * float(uint(gl_VertexID) % uint(points)) / points;
   vec3 middle = vec3(hash(which, 11u), hash(which, 12u), hash(which, 13u)) - 0.5;
   float own = 0.025 + 0.05 * hash(which, 14u);
   vec3 q = knot * ((middle * 1.3 + at * own) * grown) + knotAt;
   vec3 warm = mix(vec3(1.0, 0.45, 0.22), vec3(0.45, 0.75, 1.0), hash(which, 15u));
-  tint = mix(warm, vec3(1.0), 0.22) * fresh * 0.10 / (0.5 + max(q.z, 0.0));
+  // What runs along a string, one way round it and the other.
+  float wave = pow(0.5 + 0.5 * cos(2.0 * along - time * 1.3 + 90.0 * own), 4.0)
+    + pow(0.5 + 0.5 * cos(3.0 * along + time * 1.0 + 40.0 * own), 4.0);
+  tint = mix(warm, vec3(1.0), 0.06 + 0.16 * wave) * fresh * (0.05 + 0.13 * wave) / (0.5 + max(q.z, 0.0));
   show(q, 1.5, 1.0);
-  gl_PointSize = clamp(5.0 / max(q.z, 0.05), 2.6, 14.0) * max(1.0, soft / 24.0);
+  gl_PointSize = clamp(3.6 / max(q.z, 0.05), 2.2, 13.0) * max(1.0, soft / 24.0);
   edge = 9.0;
 }`;
 /** A circle around the cone, at `h` from the reader. */
@@ -370,7 +426,7 @@ void main() {
   float t = float(gl_VertexID) / 720.0 * 6.2831853;
   vec3 q = cone * (vec3(h, vec2(cos(t), sin(t)) * abs(h) * wide) - held) + coneAt;
   tint = colour;
-  show(q, size * focal.y / max(q.z, 0.02), 1.0);
+  show(q, size / max(q.z, 0.02), 1.0);
 }`;
 const DOT = `#version 300 es
 precision mediump float;
@@ -427,13 +483,44 @@ precision highp float;
 in vec2 uv;
 uniform sampler2D sharp, halo, haze;
 uniform vec3 veil;
-uniform float exposure, time;
+uniform float exposure, time, moved;
+uniform mat3 back;
+uniform vec2 focal, aside;
 out vec4 colour;
+float corner(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float noise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec2 o = vec2(0.0, 1.0);
+  return mix(
+    mix(mix(corner(i), corner(i + o.yxx), f.x), mix(corner(i + o.xyx), corner(i + o.yyx), f.x), f.y),
+    mix(mix(corner(i + o.xxy), corner(i + o.yxy), f.x), mix(corner(i + o.xyy), corner(i + o.yyy), f.x), f.y),
+    f.z);
+}
+// The fog of the first light, before it lifts: thick and thin, in the frame
+// of the sky and not of the screen, and never still.
+float fogged() {
+  vec3 way = back * normalize(vec3((uv * 2.0 - 1.0 - aside) / focal, 1.0));
+  float slow = moved * 0.06;
+  float f = 0.0, much = 0.5;
+  vec3 p = way * 2.6 + vec3(0.0, slow, 7.0);
+  for (int i = 0; i < 4; i++) {
+    f += much * noise(p);
+    p = p.yzx * 2.1 + vec3(slow, 3.1, f);
+    much *= 0.5;
+  }
+  return 0.25 + 5.0 * f * f * f;
+}
 void main() {
   // Half precision overflows where a thousand points meet: held below.
   vec3 c = min(texture(sharp, uv).rgb, 200.0) + min(texture(halo, uv).rgb, 200.0) * 0.5 + min(texture(haze, uv).rgb, 200.0);
   vec2 d = uv - 0.5;
-  c = c * exposure + veil * (1.0 - 0.55 * dot(d, d));
+  c *= exposure;
+  if (dot(veil, veil) > 0.0) c += veil * (1.0 - 0.55 * dot(d, d)) * fogged();
   // Bright light goes white through its own colour, and never clips.
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(c / (1.0 + l), c / (1.0 + c), 0.6);
@@ -505,7 +592,9 @@ export interface Picture {
   /** How far off is what is sharp, the size of a point there. */
   focus: number;
   size: number;
+  /** The fog of light over it all, and the turn from the eye to its frame. */
   veil: Vec3;
+  back: Mat3;
   exposure: number;
   /** Where the middle of the scene is, in halves of the screen. */
   aside: [number, number];
@@ -545,6 +634,19 @@ export interface Program {
   (name: string): WebGLUniformLocation | null;
   use(): void;
 }
+/** What GLSL leaves undefined, and a phone's graphics card may give as no
+ * number at all: a power of less than nothing, where a cosine falls a hair
+ * under -1, and a step whose edges go down. Every shader asks these instead. */
+const SURE = `
+float powered(float x, float y) { return pow(max(x, 0.0), y); }
+vec3 powered(vec3 x, vec3 y) { return pow(max(x, 0.0), y); }
+float stepped(float from, float to, float x) {
+  float t = clamp((x - from) / (to - from), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+#define pow powered
+#define smoothstep stepped
+`;
 export function programs(
   gl: WebGL2RenderingContext,
 ): (vertex: string, fragment: string) => Program {
@@ -556,7 +658,7 @@ export function programs(
     ] as const) {
       const shader = gl.createShader(kind);
       if (shader === null) throw new Error("shader");
-      gl.shaderSource(shader, text);
+      gl.shaderSource(shader, text.replace(/^#version .*\n(precision .*\n)*/, `$&${SURE}`));
       gl.compileShader(shader);
       if (gl.getShaderParameter(shader, gl.COMPILE_STATUS) !== true && !gl.isContextLost())
         throw new Error(gl.getShaderInfoLog(shader) ?? "shader");
@@ -835,7 +937,9 @@ export function scene(
           gl.uniform1f(p(name), v);
         };
         one("focus", picture.focus);
-        one("size", (picture.size * narrow) / 1.5 / (mist > 0 ? 4 : 1));
+        // The size of a point is the same part of the narrow side, whichever
+        // it is: a phone held upright has the light of a wide screen.
+        one("size", (picture.size * narrow) / (mist > 0 ? 4 : 1));
         one("soft", mist > 0 ? narrow / 20 : narrow / 30);
         one("blur", mist > 0 ? 0 : picture.blur * narrow);
         one("mist", mist);
@@ -961,7 +1065,7 @@ export function scene(
         gl.uniform1i(matter("kindB"), kinds[1] ?? 0);
         one("morph", picture.next === null ? 0 : picture.morph);
         one("open", cone === null ? 0 : open);
-        one("size", ((picture.size * narrow) / 1.5 / (mist > 0 ? 4 : 1)) * finerBy);
+        one("size", ((picture.size * narrow) / (mist > 0 ? 4 : 1)) * finerBy);
         one("weigh", (COUNT / many / finerBy ** 2) * dim);
         const { web, knot } = picture;
         one("layer", web.layer);
@@ -1023,6 +1127,7 @@ export function scene(
         one("points", loopPoints);
         one("fresh", picture.knot.lit);
         one("grown", picture.knot.grown);
+        one("time", picture.time);
         gl.drawArrays(gl.POINTS, 0, picture.strings.length / 3);
       }
       gl.disable(gl.DEPTH_TEST);
@@ -1068,6 +1173,10 @@ export function scene(
       gl.uniform1i(finish("halo"), 1);
       gl.uniform1i(finish("haze"), 2);
       gl.uniform3fv(finish("veil"), picture.veil);
+      gl.uniform2fv(finish("focal"), focal);
+      gl.uniform2fv(finish("aside"), aside);
+      gl.uniformMatrix3fv(finish("back"), false, picture.back);
+      gl.uniform1f(finish("moved"), picture.time);
       gl.uniform1f(finish("exposure"), picture.exposure);
       gl.uniform1f(finish("time"), ((performance.now() - start) / 1000) % 61);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

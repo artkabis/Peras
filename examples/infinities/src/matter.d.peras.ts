@@ -18,7 +18,11 @@ export declare const __perasHeap: {
   array<K extends keyof PerasKinds>(kind: K, init: number | readonly (K extends "i64" | "u64" ? bigint : K extends "bool" ? boolean : number)[]): PerasArray<K>;
 };
 export declare function galaxy(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
-export declare function portrait(out: number[] | Uint16Array | PerasArray<"u16">, count: number, picture: readonly number[] | Uint8Array | PerasArray<"u8">, side: number): void;
+export declare function portrait(out: number[] | Uint16Array | PerasArray<"u16">, count: number, picture: readonly number[] | Uint8Array | PerasArray<"u8">, wide: number, high: number): void;
+export declare function firstLight(out: number[] | Uint16Array | PerasArray<"u16">, count: number, picture: readonly number[] | Uint8Array | PerasArray<"u8">, wide: number, high: number): void;
+export declare function jets(out: number[] | Uint16Array | PerasArray<"u16">, count: number, picture: readonly number[] | Uint8Array | PerasArray<"u8">, wide: number, high: number): void;
+export declare function vortex(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
+export declare function weave(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function egg(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function dna(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function atom(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;

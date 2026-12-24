@@ -1,4 +1,5 @@
 import type { Pictures } from "./pictures.ts";
+import { glow } from "./light.ts";
 import { NEAR, programs, type Program, type View } from "./scene.ts";
 import type { Mat3, Vec3 } from "./space.ts";
 
@@ -168,6 +169,184 @@ void main() {
   }
   colour = vec4(c * seen, cover * seen);
   gl_FragDepth = cover > 0.5 ? deep(centre.z) : 1.0;
+}`;
+/** The first light, the map of the Planck satellite on the ball of the sky:
+ * from blue, a hundred-thousandth colder, to orange, as much warmer. */
+const FIRST = `${DRAWN}
+uniform vec3 centre;
+uniform float r;
+uniform mat3 back;
+uniform sampler2D map;
+vec3 warmth(float t) {
+  vec3 c = mix(vec3(0.010, 0.050, 0.42), vec3(0.07, 0.30, 0.85), smoothstep(0.0, 0.30, t));
+  c = mix(c, vec3(0.80, 0.78, 0.62), smoothstep(0.26, 0.52, t));
+  c = mix(c, vec3(1.0, 0.38, 0.05), smoothstep(0.50, 0.76, t));
+  return mix(c, vec3(0.62, 0.05, 0.01), smoothstep(0.76, 1.0, t));
+}
+void main() {
+  vec3 rd = normalize(ray);
+  float b = dot(centre, rd);
+  vec3 off = rd * b - centre;
+  float miss = length(off);
+  float cover = clamp((r - miss) / fwidth(miss) + 0.5, 0.0, 1.0);
+  if (cover <= 0.0) discard;
+  float h = sqrt(max(r * r - miss * miss, 0.0));
+  vec3 n = (off - rd * h) / r;
+  vec3 m = back * n;
+  vec2 uv = vec2(atan(m.z, m.x) / 6.2831853 + 0.5, 0.5 - asin(clamp(m.y, -1.0, 1.0)) / 3.14159265);
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  dx.x -= round(dx.x);
+  dy.x -= round(dy.x);
+  float t = textureGrad(map, uv, dx, dy).r;
+  float edge = 1.0 - max(dot(n, -rd), 0.0);
+  vec3 c = warmth(t) * (0.85 - 0.45 * edge) + vec3(1.0, 0.70, 0.36) * 0.55 * pow(edge, 4.0);
+  vec2 g = gathered(m * 5.0, seen);
+  colour = vec4(c * 1.25 * g.x, g.x) * cover;
+  gl_FragDepth = g.x * cover > 0.5 ? deep((b - h) * rd.z) : 1.0;
+}`;
+/** A black hole that does not turn, by the way light goes around it: from the
+ * eye, each ray is followed back through the curved space of Schwarzschild,
+ * where it bends as if pulled by 3/2 h²/r⁴. It ends in the hole, or in the
+ * sky, and on its way crosses the disc, once, twice, three times. Lengths are
+ * in radii of the hole. */
+const HOLE = `${DRAWN}
+uniform vec3 centre;
+uniform float rs;
+uniform mat3 back;
+uniform vec3 heat[24];
+// The colour of what glows at a heat, from 1,000 to 40,000 kelvins.
+vec3 hot(float kelvin) {
+  float x = clamp(log(kelvin / 1000.0) / 3.6889, 0.0, 0.9999) * 23.0;
+  int i = int(x);
+  return mix(heat[i], heat[i + 1], x - float(i));
+}
+// Stars drawn at random: this sky is not ours.
+vec3 sky(vec3 d) {
+  vec3 c = vec3(0.0);
+  for (int k = 0; k < 2; k++) {
+    float n = k == 0 ? 26.0 : 61.0;
+    vec3 p = d * n + float(k) * 17.0;
+    vec3 cell = floor(p);
+    vec3 at = vec3(lattice3(cell), lattice3(cell + 31.0), lattice3(cell + 57.0)) * 0.7 + 0.15;
+    float light = lattice3(cell + 83.0);
+    float near = length(p - cell - at);
+    float shown = pow(light, 14.0) * (k == 0 ? 3.4 : 1.2);
+    c += shown * exp(-near * near * 260.0) * mix(vec3(1.0, 0.74, 0.5), vec3(0.7, 0.84, 1.0), lattice3(cell + 11.0));
+  }
+  float veil = clouded(d * 2.6 + 3.0);
+  return c + vec3(0.026, 0.018, 0.016) * veil * veil * smoothstep(0.75, 0.0, abs(d.y + 0.25 * d.x));
+}
+// The disc where a ray crosses it: its light, and how much it hides. 'turn'
+// is the ray's own turning around the axis.
+vec4 disc(vec3 c, float r, float turn) {
+  float fast = sqrt(0.5 / (r * r * r));
+  // What moves toward the eye is bluer and brighter; what is deep, redder.
+  float shift = sqrt(max(1.0 - 1.5 / r, 0.0)) / (1.0 - fast * turn);
+  float warm = pow(3.0 / r, 0.75) * pow(max(1.0 - sqrt(3.0 / r), 0.0), 0.25) / 0.488;
+  float around = atan(c.z, c.x);
+  // Its streaks are drawn out by the turning; begun again before they are
+  // too thin, one set over another.
+  float n = 0.0;
+  for (int k = 0; k < 2; k++) {
+    float age = fract(time * 0.045 + 0.5 * float(k));
+    float a = around + fast * (age - 0.5) * 95.0;
+    vec3 q = vec3(cos(a) * 2.2, sin(a) * 2.2, r * 1.9 + 40.0 * float(k));
+    n += (1.0 - abs(2.0 * age - 1.0)) * (0.62 * noise(q) + 0.38 * noise(q * vec3(2.3, 2.3, 2.9)));
+  }
+  float power = warm * shift;
+  power *= power;
+  float cover = smoothstep(2.95, 3.35, r) * smoothstep(15.0, 8.5, r);
+  vec3 light = hot(5400.0 * warm * shift) * power * power * (0.10 + 3.4 * n * n * n) * 4.2;
+  // Held where white is white: more would only fog the shadow beside it.
+  return vec4(min(light * (0.42 + 0.55 * n), 4.0), 0.80 + 0.20 * n) * cover;
+}
+// What a ray meets, and how much of it is no empty sky; 'own' is how much of
+// that sky the hole brings with it.
+vec4 followed(vec3 rd, float own) {
+  vec3 x = back * (-centre) / rs;
+  vec3 v = back * rd;
+  float near = -dot(x, v);
+  vec3 aim = x + v * near;
+  float miss = length(aim);
+  vec3 spin = cross(x, v);
+  float h2 = dot(spin, spin);
+  vec4 sum = vec4(0.0);
+  bool caught = false;
+  // The empty way to the hole is gone at once.
+  if (miss > 17.0) v = normalize(v - 2.0 / miss * aim / miss);
+  else {
+    float skip = max(near - 26.0, 0.0);
+    x += v * skip;
+    for (int i = 0; i < 84; i++) {
+      float r = length(x);
+      float go = r * mix(0.060, 0.15, smoothstep(2.0, 11.0, r));
+      vec3 half_ = v - 0.75 * go * h2 * x / (r * r * r * r * r);
+      vec3 y = x + half_ * go;
+      float s = length(y);
+      if (x.y * y.y < 0.0 && sum.a < 0.98) {
+        vec3 c = mix(x, y, x.y / (x.y - y.y));
+        float at = length(c);
+        if (at > 2.95 && at < 15.0) sum += (1.0 - sum.a) * disc(c, at, -spin.y);
+      }
+      v = half_ - 0.75 * go * h2 * y / (s * s * s * s * s);
+      x = y;
+      if (s < 1.03) {
+        caught = true;
+        break;
+      }
+      if (s > 27.0 && dot(x, v) > 0.0) break;
+    }
+  }
+  vec3 behind = caught ? vec3(0.0) : sky(normalize(v)) * own;
+  return vec4(sum.rgb + (1.0 - sum.a) * behind, caught ? 1.0 : sum.a);
+}
+void main() {
+  vec3 rd = normalize(ray);
+  float miss = length(rd * dot(centre, rd) - centre) / rs;
+  // Small, it is alone in what is around it; near, it has a sky of its own.
+  float own = smoothstep(0.006, 0.02, rs) * smoothstep(26.0, 14.0, miss * smoothstep(0.045, 0.02, rs));
+  vec4 c;
+  // At the edge of the shadow light has gone round the hole, and what it
+  // shows is thinner than a pixel: four rays for one.
+  if (abs(miss - 2.8) < 0.45) {
+    vec3 dx = dFdx(ray) * 0.125, dy = dFdy(ray) * 0.125;
+    c = 0.25 * (followed(normalize(ray + dx + 3.0 * dy), own) + followed(normalize(ray - 3.0 * dx + dy), own)
+      + followed(normalize(ray + 3.0 * dx - dy), own) + followed(normalize(ray - dx - 3.0 * dy), own));
+  } else c = followed(rd, own);
+  colour = vec4(c.rgb, max(c.a, 0.85 * own)) * seen;
+  gl_FragDepth = c.a * seen > 0.5 ? deep(centre.z) : 1.0;
+}`;
+/** A quasar's jets, a picture of true ones: sheets around their axis, each
+ * seen as much as it faces the eye. */
+const SHEAF = `#version 300 es
+precision highp float;
+uniform vec2 focal, aside;
+uniform mat3 way;
+uniform vec3 at;
+uniform float level;
+out vec2 uv;
+out float deep;
+out float facing;
+void main() {
+  vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) - 0.5;
+  uv = vec2(c.x + 0.5, 0.5 - c.y);
+  vec3 side = vec3(cos(level), 0.0, sin(level));
+  vec3 q = way * (side * c.x * 0.625 + vec3(0.0, c.y, 0.0)) + at;
+  deep = q.z;
+  facing = abs(normalize(way * vec3(-sin(level), 0.0, cos(level))).z);
+  gl_Position = vec4(q.xy * focal + aside * q.z, q.z - ${String(2 * NEAR)}, q.z);
+}`;
+const SHEAVES = `#version 300 es
+precision highp float;
+in vec2 uv;
+in float deep;
+in float facing;
+out vec4 colour;
+uniform sampler2D disc;
+uniform float seen, share;
+void main() {
+  vec3 c = texture(disc, uv).rgb;
+  colour = vec4(pow(c, vec3(1.15)) * facing * facing * facing * seen * share * smoothstep(${String(NEAR)}, 0.12, deep), 0.0);
 }`;
 /** A planet or the Moon, lit by the Sun where it is; and rings. */
 const BALL = `${DRAWN}
@@ -711,6 +890,11 @@ export interface Solids {
   country(view: View, country: Country, time: number): void;
   machine(view: View, name: string, machine: Machine, time: number): void;
   plate(view: View, seen: number, way: Mat3, at: Vec3): void;
+  /** A black hole of radius `rs`, its axis along the y of its frame. */
+  hole(view: View, seen: number, centre: Vec3, rs: number, back: Mat3, time: number): void;
+  jets(view: View, seen: number, way: Mat3, at: Vec3): void;
+  /** The ball of the first light. */
+  first(view: View, seen: number, centre: Vec3, r: number, back: Mat3): void;
   /** The faces of a machine, once they are built. */
   faces(name: string, data: Float32Array): void;
   has(name: string): boolean;
@@ -725,6 +909,10 @@ export interface Solids {
  * of 2π. */
 export const HOME: [number, number] = [(6.066 * Math.PI) / 180, (46.2725 * Math.PI) / 180];
 export const EARTH = 6.371e6;
+/** What an eye sees of a body from 1,000 to 40,000 kelvins, step by step. */
+const HEAT = Float32Array.from(
+  Array.from({ length: 24 }, (_, i) => glow(1000 * 40 ** (i / 23))).flat(),
+);
 
 export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
   const make = programs(gl);
@@ -993,6 +1181,49 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
       });
       gl.bindVertexArray(held.array);
       gl.drawElements(gl.TRIANGLES, held.count, gl.UNSIGNED_INT, 0);
+    },
+    hole(view, seen, centre, rs, back, time) {
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      over();
+      const p = program("hole", WINDOW, HOLE);
+      seenBy(p, view);
+      threes(p, { centre });
+      numbers(p, { reach: 26 * rs, rs, seen, time });
+      gl.uniformMatrix3fv(p("back"), false, back);
+      gl.uniform3fv(p("heat"), HEAT);
+      square();
+    },
+    first(view, seen, centre, r, back) {
+      const photo = pictures.here("planck-shape");
+      if (photo === 0) return;
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      over();
+      const p = program("first", WINDOW, FIRST);
+      seenBy(p, view);
+      threes(p, { centre });
+      numbers(p, { reach: r * 1.03, r, seen: seen * photo, time: 0 });
+      gl.uniformMatrix3fv(p("back"), false, back);
+      photos(p, { map: "planck-shape" });
+      square();
+    },
+    jets(view, seen, way, at) {
+      const photo = pictures.here("hercules");
+      if (photo * seen <= 0.002) return;
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      const p = program("jets", SHEAF, SHEAVES);
+      seenBy(p, view);
+      gl.uniformMatrix3fv(p("way"), false, way);
+      threes(p, { at });
+      photos(p, { disc: "hercules" });
+      const sheets = 7;
+      for (let i = 0; i < sheets; i++) {
+        numbers(p, { level: (i / sheets) * Math.PI, seen: seen * photo, share: 2.4 / sheets });
+        square();
+      }
     },
     plate(view, seen, way, at) {
       const photo = pictures.here("milkyway");

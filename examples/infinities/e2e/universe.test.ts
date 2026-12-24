@@ -136,6 +136,33 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       return 0;
     });
     expect(where).toBeCloseTo(1, 1);
+    // Around the black hole nothing turns nearer than the last ring that can,
+    // three of its radii, and the disc is thin.
+    let [nearest, tall, inDisc] = [Infinity, 0, 0];
+    mean(drawn(matter.vortex), (x, y, z, v) => {
+      if (v > 0.52 || Math.abs(v - 0.3) < 0.001) return 0;
+      nearest = Math.min(nearest, Math.hypot(x, z) * 120);
+      tall += Math.abs(y) / Math.hypot(x, z);
+      return inDisc++;
+    });
+    expect(nearest).toBeGreaterThan(3);
+    expect(tall / inDisc).toBeLessThan(0.03);
+    // The first light is a ball around us, as much of it colder as warmer; two
+    // like jets leave a quasar. Both by their laws, with no picture.
+    const blind =
+      (make: typeof matter.jets): typeof matter.atom =>
+      (out, n) => {
+        make(out, n, [], 0, 0);
+      };
+    let [warm, still] = [0, 0];
+    mean(drawn(blind(matter.firstLight)), (x, y, z, v) => {
+      if (Math.abs(Math.hypot(x, y, z) - 0.42) > 0.01) return 0;
+      warm += v;
+      return still++;
+    });
+    expect(still / count).toBeGreaterThan(0.85);
+    expect(warm / still).toBeCloseTo(0.5, 1);
+    expect(mean(drawn(blind(matter.jets)), (_x, y) => Math.sign(y))).toBeCloseTo(0, 1);
   });
 
   it("gives each point a neighbour's place in the next shape, and loses none", async () => {
@@ -210,7 +237,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     // Never a jump: at each ten-thousandth of the ring, the width changes by
     // less than a quarter of a power of ten, and the point looked at moves by
     // less than a seventh of the picture.
-    for (let place = 0.285; place < 0.94; place += step)
+    for (let place = 0.07; place < 0.949; place += step)
       expect(Math.abs(Math.log10(wideAt(place + step) / wideAt(place)))).toBeLessThan(0.25);
     for (let place = 0.34; place < 0.5; place += step) {
       const [a, b] = [eyeAt(place), eyeAt(place + step)];
@@ -241,16 +268,140 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(j.sizeText(2.4e4)).toBe("24 km");
     expect(j.sizeText(6.3)).toBe("6,3 mètres");
     expect(j.sizeText(9e12)).toBe("8,3 heures de lumière");
+    // As French counts: from two.
+    expect(j.sizeText(1.5 * 9.4607e21)).toBe("1,5 million d’années‑lumière");
+    expect(j.ageText(1.96e9 * 31557600)).toBe("2 milliards d’années");
     // Every photograph shown is credited where it is explained.
-    for (const s of stops)
-      expect(s.credit.includes("NASA")).toBe(
-        ["amas", "galaxie", "soleil", "terre", "cern"].includes(s.id),
-      );
+    const pictured = ["lumiere", "quasar", "amas", "galaxie", "soleil", "terre", "cern"];
+    for (const s of stops) expect(s.credit.includes("NASA")).toBe(pictured.includes(s.id));
     // Quarks were set free within the first tenth of a millisecond.
     expect(j.matching(4e-15)).toBeLessThan(1e-3);
     expect(j.matching(4e-15)).toBeGreaterThan(1e-6);
     const at = j.placeOf(380_000 * 31557600);
     expect(stops[j.momentAt(at).stop]?.id).toBe("lumiere");
+    // Up its left side time never goes back, though it waits where a quasar is
+    // gone into.
+    let before = 0;
+    for (let place = 0; place < 0.5; place += 0.001) {
+      const { seconds } = j.momentAt(place);
+      expect(seconds).toBeGreaterThanOrEqual(before);
+      before = seconds;
+    }
+  });
+
+  it("closes the ring: the smallest and the first are one place", async () => {
+    const j = (await server.ssrLoadModule(
+      "/src/journey.apeiron",
+    )) as typeof import("../src/journey.apeiron");
+    const { wideAt } = (await server.ssrLoadModule(
+      "/src/path.apeiron",
+    )) as typeof import("../src/path.apeiron");
+    // To see what is smaller takes the energy of a younger universe: down the
+    // last stop, the size and that age go back together.
+    let [size, age] = [Infinity, Infinity];
+    for (let place = 0.9; place < 0.95; place += 0.0005) {
+      const [wide, tied] = [wideAt(place), j.matching(wideAt(place))];
+      expect(wide).toBeLessThanOrEqual(size);
+      expect(tied).toBeLessThanOrEqual(age);
+      [size, age] = [wide, tied];
+    }
+    // And they come to the figures the first stop begins with.
+    const told = (place: number): (string | undefined)[] => {
+      const t = j.told(j.momentAt(place), 150, wideAt(Math.min(place, 0.9499)));
+      return [t.first, t.second];
+    };
+    expect(told(0.9499)).toEqual(["10⁻⁴³ seconde", "10⁻³⁵ mètre"]);
+    expect(told(0.9501)).toEqual(told(0.9499));
+  });
+
+  it("writes every figure whole on a small phone", async () => {
+    const j = (await server.ssrLoadModule(
+      "/src/journey.apeiron",
+    )) as typeof import("../src/journey.apeiron");
+    const { wideAt } = (await server.ssrLoadModule(
+      "/src/path.apeiron",
+    )) as typeof import("../src/path.apeiron");
+    const figures = Array.from({ length: 1000 }, (_, i) => {
+      const [m, place] = [j.momentAt(i / 1000), i / 1000 >= 0.95 ? i / 1000 - 1 : i / 1000];
+      const t = j.told(m, 150, (j.stops()[m.stop]?.size ?? 0) > 0 ? wideAt(place) : 0.7);
+      return [t.first, t.second, t.firstName, t.secondName];
+    });
+    const small = await browser.newPage({ viewport: { width: 360, height: 740 } });
+    await small.route(/fonts\.g|main\.ts/, (route) => route.abort());
+    await small.goto(server.resolvedUrls?.local[0] ?? "");
+    const cut = await small.evaluate((all) => {
+      const box = (id: string, text = ""): DOMRect => {
+        const e = document.getElementById(id);
+        const words = document.createRange();
+        if (e === null) throw new Error(id);
+        e.textContent = text;
+        words.selectNodeContents(e);
+        return words.getBoundingClientRect();
+      };
+      return all.filter(([first, second, firstName, secondName]) => {
+        const [a, b] = [box("first", first), box("second", second)];
+        const [c, d] = [box("first-name", firstName), box("second-name", secondName)];
+        return a.left < 0 || a.right > b.left || c.right > d.left || b.right > innerWidth;
+      });
+    }, figures);
+    await small.close();
+    expect(cut).toEqual([]);
+  });
+
+  /** A page of its own at a stop, still, the picture without its words; and
+   * the mean light of a window of it, from 0 to 1, before the screen's curve. */
+  const alone = async (
+    stop: string,
+    [width, height]: [number, number],
+  ): Promise<{ own: Page; light: (x: number, y: number, half: number) => Promise<number> }> => {
+    const own = await browser.newPage({ reducedMotion: "reduce", viewport: { width, height } });
+    await own.route(/fonts\.g/, (route) => route.abort());
+    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#${stop}`);
+    await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
+    await own.addStyleTag({ content: "main, #names { display: none !important }" });
+    await own.waitForTimeout(2000);
+    return {
+      own,
+      light: async (x, y, half) => {
+        const clip = { x: x - half, y: y - half, width: 2 * half, height: 2 * half };
+        const shot = (await own.screenshot({ clip })).toString("base64");
+        return own.evaluate(
+          async ([data, side]) => {
+            const image = await createImageBitmap(await (await fetch(data)).blob());
+            const pen = new OffscreenCanvas(side, side).getContext("2d");
+            if (pen === null) throw new Error("2d");
+            pen.drawImage(image, 0, 0);
+            const { data: all } = pen.getImageData(0, 0, side, side);
+            let sum = 0;
+            for (let i = 0; i < all.length; i += 4) sum += ((all[i + 1] ?? 0) / 255) ** 2.2;
+            return sum / (all.length / 4);
+          },
+          [`data:image/png;base64,${shot}`, 2 * half] as const,
+        );
+      },
+    };
+  };
+
+  it("gives a phone held upright the light of a wide screen", async () => {
+    // The points of a phone on both.
+    const { own, light } = await alone("higgs", [480, 860]);
+    const upright = await light(240, 344, 80);
+    await own.setViewportSize({ width: 860, height: 480 });
+    await own.waitForTimeout(2000);
+    const wide = await light(430, 192, 80);
+    await own.close();
+    expect(upright / wide).toBeGreaterThan(0.75);
+    expect(upright / wide).toBeLessThan(1.35);
+  });
+
+  it("shows a black hole as its law has it: dark, and brighter where its disc comes", async () => {
+    // The hole's radius is 20 points here, that of its shadow 2.6 times more.
+    const { own, light } = await alone("trounoir", [640, 480]);
+    const shadow = await light(320, 166, 10);
+    const [comes, goes] = [await light(421, 208, 10), await light(219, 158, 10)];
+    await own.close();
+    expect(goes).toBeGreaterThan(4 * shadow);
+    expect(comes).toBeGreaterThan(3 * goes);
   });
 
   it("shows the photographs of the Earth, and lets go of them far away", async () => {
@@ -285,15 +436,18 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       }, at);
     for (const [at, name, standing] of [
       ["0.01", "Cordes", "hypothèse"],
-      ["0.12", "Première lumière", "observé"],
-      ["0.21", "Toile cosmique", "observé"],
+      ["0.085", "Fond diffus", "observé"],
+      ["0.145", "Toile cosmique", "observé"],
+      ["0.183", "Quasar", "observé"],
+      ["0.221", "Trou noir", "observé"],
       ["0.302", "Voie lactée", "observé"],
       ["0.38", "Terre", "observé"],
       ["0.42", "CERN", "observé"],
       ["0.448", "Tunnel", "observé"],
       ["0.474", "Détecteur", "observé"],
       ["0.56", "ADN", "observé"],
-      ["0.89", "Higgs", "observé"],
+      ["0.915", "Inconnu", "hypothèse"],
+      ["0.84", "Higgs", "observé"],
     ] as const) {
       await go(at);
       await page.locator("#name", { hasText: name }).waitFor();
@@ -311,7 +465,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await page.mouse.move(x + 150, y, { steps: 5 });
     await page.mouse.up();
     await page.locator("#sheet").waitFor({ state: "hidden" });
-    expect(Number(await page.inputValue("#time"))).toBeLessThan(0.888);
+    expect(Number(await page.inputValue("#time"))).toBeLessThan(0.838);
     await page.click("#measure");
     await page.click("#run");
     await page.locator("#verdict", { hasText: "Sur cet appareil" }).waitFor({ timeout: 60_000 });

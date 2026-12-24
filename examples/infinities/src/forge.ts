@@ -11,7 +11,14 @@ import { __perasHeap as heap } from "./matter.peras";
 export type Order =
   | { kind: "start"; seed: number }
   | { kind: "form"; id: string; count: number }
-  | { kind: "portrait"; id: string; count: number; picture: Uint8Array; side: number }
+  | {
+      kind: "portrait";
+      id: string;
+      count: number;
+      picture: Uint8Array;
+      wide: number;
+      high: number;
+    }
   | { kind: "faces"; name: "tunnel" | "detector" }
   | { kind: "race"; rounds: number };
 export type News =
@@ -24,7 +31,21 @@ export type News =
   | { kind: "failed"; why: string };
 
 type Maker = typeof matter.galaxy;
+/** Those that a photograph draws; without it, by laws alone. */
+const drawn: Record<string, typeof matter.portrait> = {
+  galaxie: matter.portrait,
+  lumiere: matter.firstLight,
+  quasar: matter.jets,
+};
 const makers: Record<string, Maker> = {
+  lumiere: (out, count) => {
+    matter.firstLight(out, count, [], 0, 0);
+  },
+  quasar: (out, count) => {
+    matter.jets(out, count, [], 0, 0);
+  },
+  trounoir: matter.vortex,
+  trame: matter.weave,
   galaxie: matter.galaxy,
   soleil: matter.system,
   terre: matter.shield,
@@ -122,10 +143,10 @@ addEventListener("message", (e: MessageEvent<Order>) => {
         form(order.id, order.count);
         break;
       case "portrait": {
-        const { id, count, picture, side } = order;
+        const { id, count, picture, wide, high } = order;
         const [out, pixels] = [heap.array("u16", 4 * count), heap.array("u8", picture.length)];
         pixels.view().set(picture);
-        matter.portrait(out, count, pixels, side);
+        drawn[id]?.(out, count, pixels, wide, high);
         pixels.release();
         deal(id, out, count);
         break;
