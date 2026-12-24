@@ -330,7 +330,7 @@ export const PHOTOS: Record<string, string[]> = {
   ],
   cern: [
     ...["earth-day", "earth-shape", "europe", "alps", "geneva", "geneva-wide", "geneva-shape"],
-    ...["light-tunnel", "people"],
+    ...["cern-wide", "cern-near", "cern-foot", "light-tunnel", "people"],
   ],
   tunnel: ["light-tunnel", "light-hall", "light-spark", "people"],
   detecteur: ["light-tunnel", "light-hall", "light-spark", "people"],
@@ -338,7 +338,7 @@ export const PHOTOS: Record<string, string[]> = {
 /** And the machines. */
 export const PARTS: Record<string, Plan[]> = {
   terre: ["grain", "tunnel"],
-  cern: ["grain", "tunnel", "hall"],
+  cern: ["land", "grain", "tunnel", "hall"],
   tunnel: ["grain", "tunnel", "hall"],
   detecteur: ["grain", "tunnel", "hall"],
 };
@@ -511,7 +511,9 @@ export function today(
     const aside = 0.42 - lean[0];
     const above = aboveGlobe(over, aside);
     const globeView = facing(scaled3(above, -1), POLE);
-    const groundView = turned(-(0.43 + lean[1] * 0.8), -(2.24 + lean[0]), 0);
+    // Then it falls, ever steeper, on the roofs over the detector.
+    const falls = 0.43 + 0.5 * smooth(0.4265, 0.4335, place);
+    const groundView = turned(-(falls + lean[1] * 0.8), -(2.24 + lean[0]), 0);
     const pastMouth = Math.max(0, -26.5 - e.along);
     const beamWay = Math.atan2(BEAM[0], BEAM[2]) + pastMouth / 4243;
     const tunnelView = turned(
@@ -680,10 +682,10 @@ export function today(
     const starry = smooth(0.312, 0.332, place) * (1 - smooth(0.396, 0.408, place)) * shut;
     const system = smooth(0.318, 0.333, place) * (1 - smooth(0.358, 0.372, place)) * shut;
     // The globe has the sky of the country: both go together.
-    const entered = 1 - smooth(0.4305, 0.4372, place);
+    const entered = 1 - smooth(0.4325, 0.4352, place);
     const earthly = smooth(0.32, 0.334, place) * entered * shut;
     const country = smooth(0.396, 0.409, place) * entered * shut;
-    const tunnelled = smooth(0.428, 0.4365, place) * (1 - smooth(0.4625, 0.4685, place)) * shut;
+    const tunnelled = smooth(0.4305, 0.4365, place) * (1 - smooth(0.4625, 0.4685, place)) * shut;
     const hall = smooth(0.4585, 0.4675, place) * (1 - smooth(0.4895, 0.4945, place)) * shut;
     const any = Math.max(
       starry * 0.5,
@@ -887,6 +889,18 @@ export function today(
             low: smooth(0.39, 0.405, place),
           },
           time,
+        );
+      }
+      const buried = smooth(0.4335, 0.4352, place) * (1 - smooth(0.4375, 0.4395, place)) * shut;
+      if (buried > 0.003) {
+        // Along the tunnel and across it.
+        const along = back(MACHINE);
+        solid.rock(
+          v,
+          buried,
+          times(along, back(camera)),
+          applied(along, eyeOnGround),
+          applied(along, HALL),
         );
       }
       if (country > 0.003)

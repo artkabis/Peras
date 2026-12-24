@@ -635,6 +635,71 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     }
   });
 
+  it("draws the land over the collider with few faces, each where the ground is", async () => {
+    const { landed } = (await server.ssrLoadModule(
+      "/src/yard.ts",
+    )) as typeof import("../src/yard.ts");
+    const { LAND } = (await server.ssrLoadModule(
+      "/src/land.ts",
+    )) as typeof import("../src/land.ts");
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}cern-shape.webp`);
+    const read = await page.evaluate(async () => {
+      const image = await createImageBitmap(await (await fetch(location.href)).blob());
+      const paper = new OffscreenCanvas(image.width, image.height);
+      const pen = paper.getContext("2d");
+      pen?.drawImage(image, 0, 0);
+      const all = pen?.getImageData(0, 0, image.width, image.height).data ?? [];
+      let text = "";
+      for (let i = 0; i < all.length; i += 4) text += String.fromCharCode(all[i] ?? 0);
+      return btoa(text);
+    });
+    const heights = Buffer.from(read, "base64");
+    expect(heights.length).toBe(1024 * 1280);
+    const picture = new Uint8Array(4 * heights.length);
+    for (const [i, v] of heights.entries()) picture[4 * i] = v;
+    const { corners, faces } = landed(picture);
+    // One in fifteen of the two million of the whole.
+    expect(faces.length / 3).toBeLessThan((2 * 1024 * 1024) / 15);
+    // No crack: a side is that of two faces, or lies at the edge.
+    const [half, sides] = [LAND.half, new Map<number, number>()];
+    const many = corners.length / 4;
+    const place = (i: number): [number, number, number] => [
+      ((corners[4 * i] ?? 0) - LAND.middle[0] + half) / 2,
+      (LAND.middle[1] + half - (corners[4 * i + 1] ?? 0)) / 2,
+      (corners[4 * i + 2] ?? 0) + (corners[4 * i + 3] ?? 0),
+    ];
+    const off: number[] = [];
+    for (let f = 0; f < faces.length; f += 3) {
+      const own = [0, 1, 2].map((k) => faces[f + k] ?? 0);
+      for (const [k, a] of own.entries()) {
+        const b = own[(k + 1) % 3] ?? 0;
+        const side = many * Math.min(a, b) + Math.max(a, b);
+        sides.set(side, (sides.get(side) ?? 0) + 1);
+      }
+      // The height in the middle of the face, against that of the ground there.
+      if (f % 21 > 0) continue;
+      const [a, b, c] = own.map(place) as [Vec3, Vec3, Vec3];
+      const [x, y, h] = [0, 1, 2].map((k) => ((a[k] ?? 0) + (b[k] ?? 0) + (c[k] ?? 0)) / 3) as Vec3;
+      const at = (n: number): number => Math.min(1023, Math.round(n));
+      const stands = (heights[1024 * at(y) + at(x)] ?? 0) / 4;
+      const [i, j] = [Math.min(254, Math.floor(x / 4)), Math.min(254, Math.floor(y / 4))];
+      const ground = 405 + (heights[1024 * (1024 + j) + i] ?? 0) / 4;
+      const far = Math.hypot(x - 512 + 26.5, y - 512 + 26.5);
+      off.push(Math.abs(h - ground - stands) / (0.5 + 0.0075 * far));
+    }
+    for (const [side, times] of sides) {
+      if (times === 2) continue;
+      const [a, b] = [place(Math.floor(side / many)), place(side % many)];
+      expect([0, 1].some((k) => a[k] === b[k] && (a[k] === 0 || a[k] === 1024))).toBe(true);
+    }
+    off.sort((a, b) => a - b);
+    // In tolerances: what is cut is never judged but at the middle of a side.
+    const nth = (part: number): number => off[Math.floor(part * off.length)] ?? 9;
+    expect(nth(0.5)).toBeLessThan(0.5);
+    expect(nth(0.9)).toBeLessThan(1.4);
+    expect(nth(0.99)).toBeLessThan(4);
+  });
+
   it("puts the planets where they are", async () => {
     const matter = (await server.ssrLoadModule(
       "/src/matter.peras",
@@ -987,20 +1052,36 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(errors).toEqual([]);
   });
 
+  it("draws no star that is behind the eye", async () => {
+    // They were all drawn in the corner of the picture, a white glow there.
+    const { own, draws, light } = await alone("soleil", [320, 240], 1, "reduce", () => {
+      // One point in sixty-four of matter, but every star.
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own context below
+      const draw = WebGL2RenderingContext.prototype.drawArrays;
+      WebGL2RenderingContext.prototype.drawArrays = function (mode, first, count) {
+        draw.call(this, mode, first, mode === this.POINTS && count > 20_000 ? count >> 6 : count);
+      };
+    });
+    await draws(6);
+    const corner = await light(316, 4, 4);
+    await own.close();
+    expect(corner).toBeLessThan(0.05);
+  });
+
   it("shows the lake of Geneva and its plain, both lower than the globe's level there", async () => {
     // The globe goes through the ground of the detector, 83 metres over the
     // lake: it lay on the lake, brown, and on every plain as low (M091).
-    const { own, draws, colour } = await alone("cern", [480, 300], 64);
+    const { own, draws, colour } = await alone("cern", [240, 150], 64);
     // Once its pictures have come, the plain of the Rhône has its fields, one
     // unlike the other, and the end of the lake is blue.
     const fields = async (): Promise<number> => {
       await draws(1);
-      const plain = await Promise.all([330, 345, 360, 375].map((x) => colour(x, 92, 3)));
+      const plain = await Promise.all([165, 172, 180, 188].map((x) => colour(x, 46, 2)));
       const greens = plain.map(([r, g]) => g / r);
       return Math.max(...greens) - Math.min(...greens);
     };
     await expect.poll(fields, { timeout: 60_000 }).toBeGreaterThan(0.18);
-    const [r, , b] = await colour(200, 78, 3);
+    const [r, , b] = await colour(100, 39, 2);
     expect(b / r).toBeGreaterThan(1.5);
     await own.close();
     expect(errors).toEqual([]);

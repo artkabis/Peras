@@ -1,0 +1,179 @@
+// The ground over the collider as planes and lasers measured it: a height
+// every two metres, roofs and trees too, drawn with as few faces as its shape
+// asks. The square is cut in two triangles, each of these in two, and so on
+// (Evans, Kirkpatrick and Townsend, 2001): one stays whole where the ground
+// in it is where its corners say, to a tolerance that grows with the distance
+// to the place the eye comes down to.
+
+const SIDE = 1024;
+const ROW = SIDE + 1;
+// Metres a step, and what a unit of the picture is worth.
+const STEP = 2.0;
+const UNIT = 0.25;
+const SEA = 405.0;
+// Numbers a corner: east and north of the ring's middle, how high the ground
+// is over the sea, how high over the ground a roof or a tree.
+const CORNER = 4;
+
+struct Land {
+  // The height of each place, then how far the ground is there from where a
+  // triangle left whole would have it, in tolerances: its own, and that of
+  // every smaller one inside.
+  high: Array<f32>;
+  off: Array<f32>;
+  // The corner each place has become, or -1.
+  names: Array<i32>;
+  corners: i32;
+  faces: i32;
+}
+
+fn choose(when: bool, a: i32, b: i32): i32 {
+  if (when) return a;
+  return b;
+}
+
+// Where a triangle whose longest side has its middle there would be wrong.
+fn wrong(land: inout Land, x: i32, y: i32, dx: i32, dy: i32, inner: f32, to: f32): void {
+  const m = y * ROW + x;
+  const a = land.high[(y - dy) * ROW + x - dx];
+  const b = land.high[(y + dy) * ROW + x + dx];
+  land.off[m] = (((a + b) * 0.5 - land.high[m]).abs() * to).max(inner);
+}
+fn inside(land: Land, x: i32, y: i32): f32 {
+  if (x < 0 || y < 0 || x > SIDE || y > SIDE) return 0.0;
+  return land.off[y * ROW + x];
+}
+// One over the tolerance, in metres, `px` and `py` steps from the corner.
+fn care(x: i32, y: i32, px: i32, py: i32): f32 {
+  const dx = (x - px).toF32();
+  const dy = (y - py).toF32();
+  return 1.0 / (0.5 + 0.0075 * (dx * dx + dy * dy).sqrt());
+}
+fn measured(land: inout Land, px: i32, py: i32): void {
+  let s = 1;
+  while (s < SIDE) {
+    const half = s / 2;
+    // Middles of a side, then of a diagonal: each after what it is made of.
+    for (let y = 0; y <= SIDE; y += s) {
+      const level = y / s % 2 == 0;
+      for (let x = choose(level, s, 0); x <= SIDE; x += 2 * s) {
+        let inner = 0.0.toF32();
+        if (half > 0) inner = inside(land, x - half, y - half)
+          .max(inside(land, x + half, y - half))
+          .max(inside(land, x - half, y + half))
+          .max(inside(land, x + half, y + half));
+        wrong(&land, x, y, choose(level, s, 0), choose(level, 0, s), inner, care(x, y, px, py));
+      }
+    }
+    for (let y = s; y < SIDE; y += 2 * s) {
+      for (let x = s; x < SIDE; x += 2 * s) {
+        const inner = land.off[y * ROW + x - s]
+          .max(land.off[y * ROW + x + s])
+          .max(land.off[(y - s) * ROW + x])
+          .max(land.off[(y + s) * ROW + x]);
+        // The diagonal goes through the middle of the square twice as wide.
+        const across = (x - s) / (2 * s) % 2 == (y - s) / (2 * s) % 2;
+        wrong(&land, x, y, s, choose(across, s, -s), inner, care(x, y, px, py));
+      }
+    }
+    s *= 2;
+  }
+}
+
+fn named(land: inout Land, corners: inout Array<f32>, x: i32, y: i32): i32 {
+  const at = y * ROW + x;
+  if (land.names[at] >= 0) return land.names[at];
+  const name = land.corners;
+  land.names[at] = name;
+  land.corners = name + 1;
+  corners[CORNER * name] = x.toF32();
+  corners[CORNER * name + 1] = y.toF32();
+  return name;
+}
+// A triangle, its longest side from a to b, or the two halves of it.
+fn cut(
+  land: inout Land,
+  corners: inout Array<f32>,
+  faces: inout Array<i32>,
+  ax: i32,
+  ay: i32,
+  bx: i32,
+  by: i32,
+  cx: i32,
+  cy: i32,
+): void {
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2;
+  if ((ax - cx).abs() + (ay - cy).abs() > 1 && land.off[my * ROW + mx] > 1.0) {
+    cut(&land, &corners, &faces, cx, cy, ax, ay, mx, my);
+    cut(&land, &corners, &faces, bx, by, cx, cy, mx, my);
+    return;
+  }
+  const at = 3 * land.faces;
+  faces[at] = named(&land, &corners, ax, ay);
+  faces[at + 1] = named(&land, &corners, bx, by);
+  faces[at + 2] = named(&land, &corners, cx, cy);
+  land.faces += 1;
+}
+
+// Writes the ground: `picture` holds what stands on it, a unit a quarter of a
+// metre, 1024 places a row from the north-west, then 256 rows more, whose first
+// 256 places are the ground itself, eight metres a step, over 405 metres. Its
+// middle is `east` and `north` of the ring's, and the eye comes down to
+// `toEast` and `toNorth` of it. `told` gets how many corners and faces.
+export fn ground(
+  picture: Array<u8>,
+  east: f64,
+  north: f64,
+  toEast: f64,
+  toNorth: f64,
+  corners: inout Array<f32>,
+  faces: inout Array<i32>,
+  told: inout Array<i32>,
+): void {
+  let land = Land(
+    new Array(ROW * ROW).fill(0.0),
+    new Array(ROW * ROW).fill(0.0),
+    new Array(ROW * ROW).fill(-1),
+    0,
+    0,
+  );
+  for (let y = 0; y <= SIDE; y++) {
+    for (let x = 0; x <= SIDE; x++) land.high[y * ROW + x] = (
+      under(picture, x, y) + over(picture, x, y)
+    ).toF32();
+  }
+  const half = SIDE / 2;
+  measured(
+    &land,
+    half + ((toEast - east) / STEP).toI32(),
+    half - ((toNorth - north) / STEP).toI32(),
+  );
+  cut(&land, &corners, &faces, 0, 0, SIDE, SIDE, SIDE, 0);
+  cut(&land, &corners, &faces, SIDE, SIDE, 0, 0, 0, SIDE);
+  for (let i = 0; i < land.corners; i++) {
+    const x = corners[CORNER * i].toI32();
+    const y = corners[CORNER * i + 1].toI32();
+    corners[CORNER * i] = (east + STEP * (x - half).toF64()).toF32();
+    corners[CORNER * i + 1] = (north - STEP * (y - half).toF64()).toF32();
+    corners[CORNER * i + 2] = under(picture, x, y).toF32();
+    corners[CORNER * i + 3] = over(picture, x, y).toF32();
+  }
+  told[0] = land.corners;
+  told[1] = land.faces;
+}
+
+fn over(picture: Array<u8>, x: i32, y: i32): f64 {
+  return UNIT * picture[y.min(SIDE - 1) * SIDE + x.min(SIDE - 1)].toF64();
+}
+// The ground, between four of its heights.
+fn under(picture: Array<u8>, x: i32, y: i32): f64 {
+  const i = (x / 4).min(254);
+  const j = (y / 4).min(254);
+  const u = ((x - 4 * i).toF64() / 4.0).min(1.0);
+  const v = ((y - 4 * j).toF64() / 4.0).min(1.0);
+  const at = (SIDE + j) * SIDE + i;
+  const top = picture[at].toF64() * (1.0 - u) + picture[at + 1].toF64() * u;
+  const low = picture[at + SIDE].toF64() * (1.0 - u) + picture[at + SIDE + 1].toF64() * u;
+  return SEA + UNIT * (top * (1.0 - v) + low * v);
+}

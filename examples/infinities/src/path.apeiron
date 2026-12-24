@@ -191,7 +191,7 @@ export fn eyeAt(place: number): Eye {
     y,
     z,
     smooth(0.382, 0.413, place),
-    smooth(0.427, 0.442, place),
+    smooth(0.4325, 0.4425, place),
     smooth(0.4635, 0.476, place),
     along,
   );

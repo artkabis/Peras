@@ -1,20 +1,24 @@
 import * as collider from "./collider.peras";
 import * as grain from "./grain.peras";
+import * as ground from "./ground.peras";
+import { LAND } from "./land.ts";
 import type { Built } from "./machine.ts";
 
 // The yard where the collider is built, a worker for each part of it: it ends
 // with its work, and gives its memory back.
 
-export type Plan = "tunnel" | "hall" | "grain";
-/** What a yard is asked: a part, and for a solid the people in it, as
- * public/people.json holds them. */
+export type Plan = "tunnel" | "hall" | "grain" | "land";
+/** What a yard is asked: a part, and what it is made from. For a solid, the
+ * people in it, as public/people.json holds them; for the land over it, the
+ * picture of its heights, four numbers a point. */
 export interface Works {
   plan: Plan;
-  people: Uint8Array<ArrayBuffer>;
+  given: Uint8Array<ArrayBuffer>;
 }
 export type Delivery =
   | ({ kind: "solid" } & Built)
   | { kind: "grain"; data: Uint8Array<ArrayBuffer>; side: number }
+  | { kind: "land"; corners: Float32Array<ArrayBuffer>; faces: Uint32Array<ArrayBuffer> }
   | { kind: "failed"; why: string };
 
 /** How wide the picture of each one's light is, and room for its corners. */
@@ -245,13 +249,38 @@ function packed(corners: Float32Array, side: number, rows: number): Uint8Array<A
   return bytes;
 }
 
+/** The faces of the land over the collider, from the picture of its heights: four numbers a corner, east,
+ * north, how high the ground, how high what stands on it. */
+export function landed(picture: Uint8Array): {
+  corners: Float32Array<ArrayBuffer>;
+  faces: Uint32Array<ArrayBuffer>;
+} {
+  const heap = ground.__perasHeap;
+  const heights = heap.array("u8", picture.length / 4);
+  const seen = heights.view();
+  for (let i = 0; i < seen.length; i++) seen[i] = picture[4 * i] ?? 0;
+  const [corners, faces, told] = [
+    heap.array("f32", 4 * 200_000),
+    heap.array("i32", 3 * 400_000),
+    heap.array("i32", 2),
+  ];
+  ground.ground(heights, ...LAND.middle, ...LAND.foot, corners, faces, told);
+  const [many = 0, all = 0] = told.view();
+  const made = {
+    corners: corners.view().slice(0, 4 * many),
+    faces: new Uint32Array(faces.view().slice(0, 3 * all).buffer),
+  };
+  for (const list of [heights, corners, faces, told]) list.release();
+  return made;
+}
+
 const say = (told: Delivery, given: Transferable[] = []): void => {
   postMessage(told, { transfer: given });
 };
 /** Only where it is a worker: a test asks `raised` itself. */
 if ("importScripts" in globalThis)
   addEventListener("message", (e: MessageEvent<Works>) => {
-    const { plan, people } = e.data;
+    const { plan, given } = e.data;
     try {
       if (plan === "grain") {
         const side = 512;
@@ -259,8 +288,11 @@ if ("importScripts" in globalThis)
         grain.grain(out, side);
         const data = out.view().slice();
         say({ kind: "grain", data, side }, [data.buffer]);
+      } else if (plan === "land") {
+        const { corners, faces } = landed(given);
+        say({ kind: "land", corners, faces }, [corners.buffer, faces.buffer]);
       } else {
-        const { corners, faces, rows, layers, marks } = raised(plan, people);
+        const { corners, faces, rows, layers, marks } = raised(plan, given);
         const { side } = PLANS[plan];
         const points = packed(corners, side, rows);
         const index = new Uint32Array(faces.buffer);

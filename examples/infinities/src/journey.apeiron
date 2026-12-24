@@ -229,11 +229,11 @@ export fn stops(): Array<Stop> {
       0.405,
       0.437,
       "Entre le lac et le Jura, cent mètres sous terre, passe le grand collisionneur de hadrons. Deux faisceaux de protons y tournent en sens contraire, 11 245 fois par seconde.",
-      "Un hadron est une particule faite de quarks : le proton en est un. Le paysage est réel, vu par satellite, son relief grossi une fois et demie. L’anneau est à sa vraie place ; sa lumière est ajoutée : du dehors, on ne voit rien.",
+      "Un hadron est une particule faite de quarks : le proton en est un. Le paysage est réel, vu par satellite, puis d’avion au-dessus d’ATLAS, avec ses toits et ses arbres ; son relief est grossi une fois et demie. L’anneau est à sa vraie place ; sa lumière est ajoutée : du dehors, on ne voit rien.",
       2.3e4,
       "26 659 mètres",
       "Longueur de l’anneau",
-      "Images : NASA EOSDIS GIBS, HLS (Landsat et Sentinel‑2), été 2026. Relief : ASTER GDEM, NASA et METI.",
+      "Images : NASA EOSDIS GIBS, HLS (Landsat et Sentinel‑2), été 2026 ; IGN, BD ORTHO 2024 ; swisstopo, SWISSIMAGE 2023. Relief : ASTER GDEM, NASA et METI ; IGN, RGE ALTI et MNS.",
     ),
     Stop(
       "tunnel",

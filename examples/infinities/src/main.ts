@@ -222,6 +222,23 @@ const people = async (): Promise<Uint8Array<ArrayBuffer>> => {
   const plain = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));
   return new Uint8Array(await new Response(plain).arrayBuffer());
 };
+/** What of a photograph a computation reads, four numbers a point. */
+async function pixels(name: string, wide: number, high: number): Promise<Uint8Array<ArrayBuffer>> {
+  const answer = await fetch(new URL(`./${name}.webp`, document.baseURI));
+  if (!answer.ok) throw new Error(String(answer.status));
+  const image = await createImageBitmap(await answer.blob(), {
+    resizeWidth: wide,
+    resizeHeight: high,
+    resizeQuality: "high",
+  });
+  const paper = document.createElement("canvas");
+  [paper.width, paper.height] = [wide, high];
+  const pen = paper.getContext("2d", { willReadFrequently: true });
+  if (pen === null) throw new Error("2d");
+  pen.drawImage(image, 0, 0);
+  image.close();
+  return new Uint8Array(pen.getImageData(0, 0, wide, high).data.buffer);
+}
 /** Has a part of the collider built, in a worker of its own. */
 function raise(part: Plan): void {
   if (built.has(part)) return;
@@ -231,12 +248,21 @@ function raise(part: Plan): void {
     const told = e.data;
     if (told.kind === "solid") solid.machine.built(told);
     else if (told.kind === "grain") solid.machine.grain(told.data, told.side);
+    else if (told.kind === "land") solid.land(told.corners, told.faces);
     else dispatchEvent(new ErrorEvent("error", { message: told.why }));
   });
+  const send = (given: Uint8Array<ArrayBuffer>): void => {
+    yard.postMessage({ plan: part, given } satisfies Works);
+  };
+  if (part === "land") {
+    // With no heights the country stays as the satellite has it, flat there.
+    pixels("cern-shape", 1024, 1280).then(send, () => {
+      yard.terminate();
+    });
+    return;
+  }
   crowd ??= people().catch(() => new Uint8Array(32));
-  void crowd.then((all) => {
-    yard.postMessage({ plan: part, people: all } satisfies Works);
-  });
+  void crowd.then(send);
 }
 /** Shapes whose points are born in a photograph, and how much of it is read:
  * the map of the first light, the jets of a quasar, the Milky Way. */
@@ -248,25 +274,13 @@ const DRAWN: Record<string, readonly [string, number, number]> = {
 /** Without its photograph, such a shape is drawn from laws alone. */
 function portrait(id: string): void {
   const [name, wide, high] = DRAWN[id] ?? ["", 1, 1];
-  const read = async (): Promise<void> => {
-    const answer = await fetch(new URL(`./${name}.webp`, document.baseURI));
-    if (!answer.ok) throw new Error(String(answer.status));
-    const image = await createImageBitmap(await answer.blob(), {
-      resizeWidth: wide,
-      resizeHeight: high,
-      resizeQuality: "high",
+  pixels(name, wide, high)
+    .then((picture) => {
+      ask({ kind: "portrait", id, count: TOTAL, picture, wide, high });
+    })
+    .catch(() => {
+      ask({ kind: "form", id, count: TOTAL });
     });
-    const paper = document.createElement("canvas");
-    [paper.width, paper.height] = [wide, high];
-    const pen = paper.getContext("2d", { willReadFrequently: true });
-    if (pen === null) throw new Error("2d");
-    pen.drawImage(image, 0, 0);
-    const picture = new Uint8Array(pen.getImageData(0, 0, wide, high).data.buffer);
-    ask({ kind: "portrait", id, count: TOTAL, picture, wide, high });
-  };
-  read().catch(() => {
-    ask({ kind: "form", id, count: TOTAL });
-  });
 }
 function progress(part: number, words: string): void {
   $("done").style.strokeDasharray = `${String(part)} 100`;
