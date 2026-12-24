@@ -279,6 +279,32 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       "/src/bend.peras",
     )) as typeof import("../src/bend.peras");
     const bent = (b: number): number => 2 * turnedBy(b) - Math.PI;
+    // The same turn by another way, at sixty distances: the cubic by its roots,
+    // then Simpson's rule, after a change that leaves nothing infinite.
+    const other = (b: number): number => {
+      let [low, high] = [0, 2 / 3];
+      for (let i = 0; i < 100; i++) {
+        const middle = (low + high) / 2;
+        if (middle ** 2 - middle ** 3 < 1 / b ** 2) low = middle;
+        else high = middle;
+      }
+      const near = (low + high) / 2;
+      const apart = Math.sqrt((1 - near) ** 2 + 4 * near * (1 - near));
+      const [first, last] = [(1 - near - apart) / 2, (1 - near + apart) / 2];
+      const value = (t: number): number => {
+        const u = near * (1 - t * t);
+        return (2 * Math.sqrt(near)) / Math.sqrt((u - first) * (last - u));
+      };
+      const parts = 4000;
+      let sum = value(0) + value(1);
+      for (let i = 1; i < parts; i++) sum += value(i / parts) * (i % 2 === 1 ? 4 : 2);
+      return sum / parts / 3;
+    };
+    for (let i = 0; i < 60; i++) {
+      const b = (Math.sqrt(27) / 2) * (1 + 10 ** (-4 + (i / 59) * 7.5));
+      // The whole turn is twice this; the gap, in degrees.
+      expect(Math.abs(turnedBy(b) - other(b)) * (360 / Math.PI)).toBeLessThan(0.001);
+    }
     // Far from it, twice its radius over the distance: Einstein's angle.
     expect((bent(1e4) * 1e4) / 2).toBeCloseTo(1, 3);
     // At the edge of the shadow light goes round the hole before it leaves, by
@@ -319,7 +345,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       [30, 45],
       [800, 1700],
     ] as const)
-      expect(Math.abs(around(near, away) / whole(near, away) - 1)).toBeLessThan(1e-4);
+      expect(Math.abs(around(near, away) / whole(near, away) - 1)).toBeLessThan(1e-5);
     // Einstein's formula far from it: 6π GM / (c² p), GM being a half here.
     const p = (2 * 800 * 1700) / 2500;
     expect(((around(800, 1700) - 2 * Math.PI) * p) / (3 * Math.PI)).toBeCloseTo(1, 1);
