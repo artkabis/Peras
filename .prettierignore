@@ -83,3 +83,5 @@ bench/module-arrays/results.json
 bench/proximity/results.json
 # Written by scripts/bench-webgpu.mjs (decision 0084).
 bench/webgpu/results.json
+# Written by vite-plugin-peras at each build.
+examples/infinities/src/*.d.peras.ts

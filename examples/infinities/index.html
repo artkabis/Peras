@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Les deux infinis</title>
+    <meta
+      name="claude:search"
+      content="A 3D journey through the universe along one timeline, from vibrating strings and quantum ripples to the first light, the cosmic web and a cluster of galaxies. The gravity of 262,144 masses is computed in the browser in Peras. Drag to turn, pinch or scroll to come closer, move the cursor through time. In French."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=Marcellus&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #f1ece4;
+        --quiet: #b3aca2;
+        --light: rgb(200 220 255);
+        --glass: rgb(8 8 10 / 0.62);
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        color: var(--ink);
+        font:
+          16px/1.5 Commissioner,
+          system-ui,
+          sans-serif;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      main {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        padding: max(18px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+          max(16px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+        pointer-events: none;
+        text-shadow: 0 1px 14px rgb(0 0 0 / 0.85);
+      }
+      main::before {
+        content: "";
+        position: absolute;
+        inset: auto 0 0;
+        height: 78%;
+        z-index: -1;
+        background:
+          linear-gradient(to top, rgb(0 0 0 / 0.78), transparent 42%),
+          radial-gradient(ellipse 760px 90% at 0 100%, rgb(0 0 0 / 0.72), transparent 78%);
+      }
+      button,
+      input,
+      summary,
+      dialog {
+        pointer-events: auto;
+      }
+      header {
+        display: flex;
+        gap: 16px;
+        align-items: start;
+        justify-content: space-between;
+      }
+      header::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto;
+        height: 120px;
+        z-index: -1;
+        background: linear-gradient(rgb(0 0 0 / 0.6), transparent);
+      }
+      #measure {
+        flex: none;
+        white-space: nowrap;
+      }
+      header p {
+        margin: 0;
+        font:
+          20px/1.3 Marcellus,
+          serif;
+      }
+      #computed {
+        display: block;
+        font:
+          14px/1.4 Commissioner,
+          sans-serif;
+        color: var(--quiet);
+      }
+      button {
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1px solid rgb(255 255 255 / 0.26);
+        border-radius: 22px;
+        background: var(--glass);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--light);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid var(--light);
+        outline-offset: 3px;
+      }
+      article {
+        align-self: end;
+        max-width: 560px;
+        padding-bottom: 18px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font:
+          400 clamp(30px, 4.4vw, 50px) / 1.06 Marcellus,
+          serif;
+        text-wrap: balance;
+      }
+      article p {
+        margin: 0;
+        text-wrap: pretty;
+      }
+      #standing {
+        display: inline-block;
+        margin-bottom: 10px;
+        padding: 2px 12px;
+        border-radius: 12px;
+        background: var(--light);
+        color: #0a0a0c;
+        font-weight: 600;
+        font-size: 14px;
+        text-shadow: none;
+      }
+      #standing[data-kind="modèle"] {
+        background: var(--glass);
+        color: var(--light);
+        box-shadow: inset 0 0 0 1.5px var(--light);
+      }
+      #standing[data-kind="hypothèse"] {
+        background: var(--glass);
+        color: var(--ink);
+        box-shadow: none;
+        outline: 1.5px dashed var(--quiet);
+        outline-offset: -1px;
+      }
+      details {
+        margin-top: 6px;
+        color: var(--quiet);
+      }
+      summary {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: var(--light);
+        cursor: pointer;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      details[open] summary {
+        color: var(--ink);
+      }
+      dl {
+        display: grid;
+        grid-template-columns: repeat(3, auto);
+        gap: 4px 36px;
+        justify-content: start;
+        margin: 0 0 12px;
+      }
+      dl div {
+        display: flex;
+        flex-direction: column-reverse;
+      }
+      dt {
+        font-size: 14px;
+        color: var(--quiet);
+      }
+      dd {
+        margin: 0;
+        font:
+          21px/1.2 Marcellus,
+          serif;
+        font-variant-numeric: tabular-nums;
+      }
+      #age {
+        color: var(--light);
+      }
+      nav {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        gap: 10px;
+        align-items: center;
+      }
+      nav button {
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+      }
+      nav svg {
+        width: 20px;
+        height: 20px;
+        fill: currentColor;
+      }
+      #play[data-on="true"] .go,
+      #play[data-on="false"] .stop {
+        display: none;
+      }
+      .line {
+        position: relative;
+        height: 48px;
+      }
+      #time {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 48px;
+        margin: 0;
+        appearance: none;
+        background: none;
+        cursor: pointer;
+      }
+      #time::-webkit-slider-runnable-track {
+        height: 48px;
+      }
+      #time::-webkit-slider-thumb {
+        appearance: none;
+        width: 26px;
+        height: 48px;
+        border: 0;
+        background: radial-gradient(circle, var(--light) 11px, transparent 12px);
+        filter: drop-shadow(0 0 9px var(--light));
+      }
+      #time::-moz-range-thumb {
+        width: 26px;
+        height: 26px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--light);
+        box-shadow: 0 0 14px var(--light);
+      }
+      #ticks {
+        position: absolute;
+        inset: 22px 0 auto;
+        height: 4px;
+        margin: 0 13px;
+      }
+      #ticks button {
+        position: absolute;
+        top: 0;
+        width: auto;
+        height: 4px;
+        min-height: 0;
+        border: 0;
+        border-radius: 0;
+        border-right: 4px solid transparent;
+        background: rgb(255 255 255 / 0.34) padding-box;
+        pointer-events: none;
+      }
+      #ticks button[aria-current] {
+        background-color: var(--light);
+      }
+      dialog {
+        width: min(520px, calc(100vw - 32px));
+        padding: 24px;
+        border: 1px solid rgb(255 255 255 / 0.2);
+        border-radius: 18px;
+        background: #0c0c0f;
+        color: var(--ink);
+        text-shadow: none;
+      }
+      dialog::backdrop {
+        background: rgb(0 0 0 / 0.6);
+      }
+      dialog h2 {
+        margin: 0 0 8px;
+        font:
+          400 28px/1.15 Marcellus,
+          serif;
+      }
+      dialog p {
+        margin: 0 0 16px;
+      }
+      .run {
+        display: grid;
+        grid-template-columns: 90px minmax(0, 1fr) 78px;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .run span:nth-child(2) {
+        height: 20px;
+        background: rgb(255 255 255 / 0.08);
+      }
+      .run i {
+        display: block;
+        width: 0;
+        height: 100%;
+        background: var(--quiet);
+        transition: width 0.6s;
+      }
+      #peras-bar {
+        background: var(--light);
+      }
+      .run span:last-child {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      dialog footer {
+        display: flex;
+        gap: 10px;
+      }
+      @media (max-width: 640px) {
+        main {
+          padding-inline: 16px;
+        }
+        header p {
+          font-size: 18px;
+        }
+        article {
+          padding-bottom: 10px;
+        }
+        article > p {
+          font-size: 15.5px;
+        }
+        dl {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 6px 14px;
+          margin-bottom: 6px;
+        }
+        dl div:last-child {
+          grid-column: 1 / -1;
+        }
+        dd {
+          font-size: 18px;
+        }
+        #previous {
+          display: none;
+        }
+        nav {
+          grid-template-columns: auto minmax(0, 1fr) auto;
+        }
+      }
+      @media (max-height: 520px) {
+        article > p:not(:first-child) {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="sky" aria-label="L’univers en trois dimensions, au moment choisi"></canvas>
+    <main>
+      <header>
+        <p>Les deux infinis<span id="computed">Calcul de l’univers…</span></p>
+        <button id="measure" type="button" disabled>Mesurer Peras</button>
+      </header>
+      <article>
+        <span id="standing"></span>
+        <h1 id="name"></h1>
+        <p id="text"></p>
+        <details>
+          <summary>Qu’en sait-on vraiment ?</summary>
+          <p id="why"></p>
+        </details>
+      </article>
+      <section aria-label="Le temps">
+        <dl>
+          <div>
+            <dt>Âge de l’univers</dt>
+            <dd id="age"></dd>
+          </div>
+          <div>
+            <dt>Température</dt>
+            <dd id="heat"></dd>
+          </div>
+          <div>
+            <dt>Largeur de ce qui est montré</dt>
+            <dd id="width"></dd>
+          </div>
+        </dl>
+        <nav>
+          <button id="play" type="button">
+            <svg class="go" viewBox="0 0 20 20"><path d="M5 2.5v15l12-7.5z" /></svg>
+            <svg class="stop" viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z" /></svg>
+          </button>
+          <button id="previous" type="button" aria-label="Chapitre précédent">
+            <svg viewBox="0 0 20 20"><path d="M3 3h3v14H3zM17 3v14L7 10z" /></svg>
+          </button>
+          <div class="line">
+            <div id="ticks"></div>
+            <input
+              id="time"
+              type="range"
+              min="0"
+              max="1"
+              step="0.0005"
+              value="0"
+              aria-label="Le moment, de l’origine à aujourd’hui"
+            />
+          </div>
+          <button id="next" type="button" aria-label="Chapitre suivant">
+            <svg viewBox="0 0 20 20"><path d="M14 3h3v14h-3zM3 3v14l10-7z" /></svg>
+          </button>
+        </nav>
+      </section>
+      <dialog id="race">
+        <h2>Une étape de gravité, deux langages</h2>
+        <p>
+          Le même calcul sur les 262 144 masses de cet univers : répartir la matière sur une grille,
+          en tirer la gravité par deux transformées de Fourier, déplacer chaque masse. Quinze tours
+          en alternance, le temps médian, et les deux résultats comparés.
+        </p>
+        <div class="run">
+          <span>Peras</span><span><i id="peras-bar"></i></span><span id="peras-ms">–</span>
+        </div>
+        <div class="run">
+          <span>JavaScript</span><span><i id="plain-bar"></i></span><span id="plain-ms">–</span>
+        </div>
+        <p id="verdict" role="status">
+          JavaScript est écrit pour la vitesse, sur des tableaux typés. Il n’a pas accès aux
+          instructions vectorielles que Peras utilise.
+        </p>
+        <footer>
+          <button id="run" type="button">Lancer la mesure</button>
+          <button id="close" type="button">Fermer</button>
+        </footer>
+      </dialog>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
