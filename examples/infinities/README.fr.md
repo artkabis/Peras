@@ -33,7 +33,7 @@ Les couleurs du gaz chaud sont la loi de Planck vue par un œil. Les mêmes fris
 
 ## À quel point c’est juste
 
-Ce qui a une réponse connue lui est comparé, par les tests de l’exemple, à chaque commit. Les écarts, le 24 décembre 2026 :
+Onze choses qui ont une réponse connue lui sont comparées par les tests de bout en bout de l’exemple, que GitHub lance à chaque demande de fusion et à chaque changement de `main`. Les écarts, le 24 décembre 2026 :
 
 | Quoi                                                                            | Comparé à                                                           | Écart                                                               |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -49,7 +49,7 @@ Ce qui a une réponse connue lui est comparé, par les tests de l’exemple, à 
 | Les toits et les arbres du CERN, à moins de 100 m de l’endroit où l’œil descend | Les hauteurs mesurées par laser                                     | 0,4 m pour la moitié des faces, 1,5 m pour neuf sur dix             |
 | La lumière gardée en images, dans le tunnel et la caverne                       | Des rayons suivis de nouveau, à 775 endroits                        | 5 % pour la moitié, 15 % pour neuf sur dix                          |
 
-Un test refuse un écart bien plus grand que ceux‑là : les premiers laissaient passer 15 % pour la gravité, ce qui cachait que le 1 % annoncé ici était 1,5 (constat M093). L’aspect de la page se juge à l’œil, et ce qu’elle coûte est mesuré par la [décision 0092](../../docs/fr/decisions/0092-what-a-scene-costs.md).
+Chaque test a une borne au-dessus de son écart et échoue au-delà ; la première borne de la gravité était à 15 %, ce qui cachait que le 1 % annoncé ici était 1,5 (constat M093). L’aspect de la page se juge à l’œil, et ce qu’elle coûte est mesuré par la [décision 0092](../../docs/fr/decisions/0092-what-a-scene-costs.md).
 
 ## Comment c’est fait
 

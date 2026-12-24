@@ -33,7 +33,7 @@ The colours of the hot gas are Planck's law seen by an eye. The same ripples are
 
 ## How right it is
 
-What has a known answer is compared with it, by the example's tests, at every commit. The gaps, on 24 December 2026:
+Eleven things that have a known answer are compared with it by the example's end-to-end tests, which GitHub runs on every pull request and every change of `main`. The gaps, on 24 December 2026:
 
 | What                                                                      | Compared with                                         | Gap                                                         |
 | ------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
@@ -49,7 +49,7 @@ What has a known answer is compared with it, by the example's tests, at every co
 | The roofs and the trees of CERN, within 100 m of where the eye comes down | The heights lasers measured                           | 0.4 m for half of the faces, 1.5 m for nine in ten          |
 | The light kept in pictures, in the tunnel and the cavern                  | Rays followed again, at 775 places                    | 5 % for half of them, 15 % for nine in ten                  |
 
-A test refuses a gap much larger than these: the first ones let through 15 % for gravity, which hid that the 1 % told here was 1.5 (finding M093). How the page looks is judged by eye, and what it costs is measured by [decision 0092](../../docs/en/decisions/0092-what-a-scene-costs.md).
+Each test has a bound above its gap and fails beyond it; the first bound for gravity was 15 %, which hid that the 1 % told here was 1.5 (finding M093). How the page looks is judged by eye, and what it costs is measured by [decision 0092](../../docs/en/decisions/0092-what-a-scene-costs.md).
 
 ## How it is made
 
