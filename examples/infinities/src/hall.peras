@@ -25,6 +25,7 @@ const GRATE = 8.0;
 const COIL = 11.0;
 const TUBES = 12.0;
 const TILES = 13.0;
+const GLASS = 20.0;
 
 fn paint(kind: f64, rough: f64, r: f64, g: f64, b: f64): Paint {
   return Paint(kind, rough, r, g, b, 0.0);
@@ -63,6 +64,7 @@ export fn hall(people: People): Mesh {
   let m = mesh(6.6);
   // What is near first, the walls last: what is hidden is then not drawn.
   bridge(&m);
+  prism(&m);
   // The reader, at the end of the bridge; others, for the size of it all.
   visitor(&m, people, 0, -13.135, -4.65, 0.12, 0.0);
   for (let k = 0; k < 8; k++) coil(&m, TAU * (k.toF64() + 0.5) / 8.0, k);
@@ -971,6 +973,53 @@ fn bridge(m: inout Mesh): void {
     1 + 2 + 8,
   );
   m.dense = dense;
+}
+
+// A prism of heavy glass somebody left on the rail, on a small plate clamped
+// to it. A lamp is right above: its white light goes in by a side, leaves by
+// the base, turned by some 65 degrees, each colour by its own, and lies on the
+// beam beyond (`split`, in machine.ts).
+fn prism(m: inout Mesh): void {
+  const x = -12.66;
+  const z = -0.93;
+  const y = -3.545;
+  // Half a side of its triangle, how high that is, half its length.
+  const half = 0.035;
+  const high = half * 3.0.sqrt();
+  const long = 0.08;
+  // Along the bar, and the way its light goes.
+  const bar = Way(0.39, 0.0, 0.92);
+  const to = Way(0.92, 0.0, -0.39);
+  const dense = m.dense;
+  m.dense = 40.0;
+  m.paint = paint(GLASS, 0.06, 0.90, 0.95, 0.93);
+  m.plate(Way(x, y, z), scaled(to, half), scaled(bar, long), 1, 1);
+  for (let e = 0; e < 2; e++) {
+    const s = choose(e == 0, 1.0, -1.0);
+    const c = Way(x + to.x * half / 2.0 * s, y + high / 2.0, z + to.z * half / 2.0 * s);
+    const up = Way(-to.x * half / 2.0 * s, high / 2.0, -to.z * half / 2.0 * s);
+    if (e == 0) m.plate(c, up, scaled(bar, long), 1, 1);
+    else m.plate(c, scaled(bar, long), up, 1, 1);
+    // Its ends, triangles.
+    const ex = x + bar.x * long * s;
+    const ez = z + bar.z * long * s;
+    m.sheet(1, 1, 2.0 * half, high, 2);
+    m.corner(ex - to.x * half * s, y, ez - to.z * half * s, scaled(bar, s));
+    m.corner(ex + to.x * half * s, y, ez + to.z * half * s, scaled(bar, s));
+    m.corner(ex, y + high, ez, scaled(bar, s));
+    m.corner(ex, y + high, ez, scaled(bar, s));
+  }
+  m.dense = dense;
+  m.paint = steel();
+  m.brick(
+    Way(x - to.x * 0.024, y - 0.003, z - to.z * 0.024),
+    scaled(bar, 0.05),
+    scaled(to, 0.012),
+    Way(0.0, 0.002, 0.0),
+    0.0,
+    63,
+  );
+  m.pipe(Way(-12.7, y - 0.025, z - 0.02), Way(-12.7, y - 0.025, z + 0.02), 0.026, 0.026, 14, 1);
 }
 
 // The crane, two yellow beams under the vault, and its hook.

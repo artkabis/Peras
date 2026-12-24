@@ -891,10 +891,15 @@ export function today(
           time,
         );
       }
-      const buried = smooth(0.4335, 0.4352, place) * (1 - smooth(0.4375, 0.4395, place)) * shut;
+      // Along the tunnel and across it. The rock is seen from the ground to the
+      // tunnel, then beside the cavern, whose near wall is left out.
+      const along = back(MACHINE);
+      const before = -26.5 - applied(along, plus(eyeOnGround, HALL, -1))[0];
+      const buried = Math.max(
+        smooth(0.4335, 0.4352, place) * (1 - smooth(0.4375, 0.4395, place)) * shut,
+        hall * smooth(0, 1.5, before),
+      );
       if (buried > 0.003) {
-        // Along the tunnel and across it.
-        const along = back(MACHINE);
         solid.rock(
           v,
           buried,

@@ -1050,6 +1050,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     const shot = await page.screenshot({ clip: { x: 200, y: 220, width: 60, height: 60 } });
     expect(shot.length).toBeGreaterThan(1500);
     expect(errors).toEqual([]);
+    // Left there it would go on drawing the Earth beside the tests that follow.
+    await page.goto("about:blank");
   });
 
   it("draws no star that is behind the eye", async () => {

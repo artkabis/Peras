@@ -184,7 +184,7 @@ export function places(solid: Solid, side: number): { spots: number[][]; back: F
 
 /** Kinds of face that stop no light: the lamps, their own; a sign, stuck on
  * what does; the day at the end of the tunnel. */
-const CLEAR = new Set([5, 17, 19]);
+const CLEAR = new Set([5, 17, 19, 20]);
 /** The length of the tunnel that repeats. */
 const LONG = 53.45;
 /** What rays go through: three lengths of the tunnel, so that light comes from

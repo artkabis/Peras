@@ -158,6 +158,7 @@ vec3 lampward(vec3 p) {
   float past = max(${float(MOUTH)} - p.x, 0.0);
   return normalize(vec3((fract(past / STEP) - 0.5) * STEP * 0.6, 2.1 - p.y, 0.52 - p.z + past * past / 8486.0));
 }
+vec3 split(vec3 p) { return vec3(0.0); }
 vec3 aired(vec3 c, vec3 base, vec3 p, float far) {
   c = mix(c, vec3(0.13, 0.12, 0.105), 1.0 - exp(-far * 0.0046));
   // The hall lights the last metres.
@@ -209,6 +210,19 @@ vec3 mirrored(vec3 p, vec3 r, float rough, float open) {
   return seen;
 }
 vec3 lampward(vec3 p) { return normalize(vec3(-0.45, 1.0, 0.0)); }
+// The light of the lamp over the prism on the rail (hall.peras), once through
+// it: each colour turned from straight down by an angle of its own, red the
+// least, violet the most, where they meet the beam beyond.
+vec3 split(vec3 p) {
+  vec3 d = p - vec3(-12.66, -3.53, -0.93);
+  float ahead = d.x * 0.92 - d.z * 0.39, across = d.x * 0.39 + d.z * 0.92;
+  if (abs(d.y + 0.75) > 0.03 || ahead < 0.6 || ahead > 3.0) return vec3(0.0);
+  float hue = (atan(ahead, -d.y) - 1.065) / 0.185;
+  float lit = smoothstep(-0.08, 0.06, hue) * smoothstep(1.08, 0.94, hue) * smoothstep(0.105, 0.065, abs(across));
+  vec3 c = clamp(1.42 - abs(3.7 * hue - vec3(0.42, 1.55, 3.0)), 0.0, 1.0);
+  c.r += 0.42 * smoothstep(0.78, 1.0, hue);
+  return pow(c, vec3(1.35)) * lit * 3.2;
+}
 vec3 aired(vec3 c, vec3 base, vec3 p, float far) {
   return mix(c, vec3(0.10, 0.11, 0.125), 1.0 - exp(-far * 0.0040)) * 3.3;
 }`;
@@ -265,7 +279,7 @@ ${
   vec3 base = paint.rgb;
   // Until its picture has come, a light with no shadow.
   vec4 kept = kind.x > 13.5 && kind.x < 16.5 ? given : vec4(texture(lights, light).rgb, texture(sparks, light).r);
-  vec3 e = mix(vec3(0.30 + 0.18 * n.y), opened(kept.rgb), here);
+  vec3 e = mix(vec3(0.30 + 0.18 * n.y), opened(kept.rgb), here) + split(where);
   float spark = ${float(KEPT.darkSpark)} * (exp2(kept.a * ${float(KEPT.stopsSpark)}) - 1.0) * here * flash;
   vec4 g = vec4(0.5);
   float relief = 0.0;
@@ -378,6 +392,17 @@ ${
   if (as == 5) c = base * 30.0;
   else if (as == 6) c = base * 5.0;
   else if (as == 19) c = base;
+  else if (as == 20) {
+    // Glass. Through its sides one sees what is beyond upside down, for its
+    // base mirrors all of it; through its ends, straight; toward the edges,
+    // more of what is before it. No lamp dazzles there: it is a small thing.
+    float edge = 0.08 + 0.92 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+    bool end = abs(dot(n, vec3(0.39, 0.0, 0.92))) > 0.7;
+    vec3 beyond = end ? -v : vec3(-v.x, abs(v.y) + 0.10, -v.z);
+    c = mirrored(where, beyond, 0.12, 0.0) * base * (end ? 0.9 : 1.5) + vec3(0.010, 0.014, 0.013);
+    c = mix(c, min(mirrored(where, reflect(-v, n), 0.05, 1.0), vec3(0.45)), edge);
+    c = aired(c, vec3(0.0), where, length(eye - where));
+  }
   else {
     base *= g.b * 2.0;
     rough = clamp(rough * g.a * 2.0, 0.08, 1.0);

@@ -215,7 +215,7 @@ export fn stops(): Array<Stop> {
       0.36,
       0.405,
       "Un océan mince comme une peau, un peu d’air, et un champ magnétique qui détourne le vent du Soleil. Il allume les aurores là où il touche le sol. Sous Genève, des aimants détournent des protons de la même façon.",
-      "Le sol, les villes et les nuages du 22 septembre 2026 sont vus par satellite. Les lignes du champ, invisibles en vrai, sont celles d’un aimant que le vent solaire étire. L’heure est choisie et la Lune rapprochée.",
+      "Le sol, les villes et les nuages du 22 septembre 2026 sont vus par satellite. Les lignes du champ, invisibles en vrai, sont celles d’un aimant que le vent solaire étire. L’heure est choisie, et la Lune rapprochée : sa face cachée n’a rien d’obscur, le Soleil l’éclaire autant que l’autre.",
       2.6e7,
       "30 km par seconde",
       "Vitesse autour du Soleil",
