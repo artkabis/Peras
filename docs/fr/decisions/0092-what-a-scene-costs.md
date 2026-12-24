@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0092-what-a-scene-costs.md](../../en/decisions/0092-what-a-scene-costs.md)._
 
-_Statut : protocole enregistré le 24 décembre 2026, avant toute mesure ; ses définitions essayées sur une première version, `--check`, où toutes les versions d’un travail donnent le même résultat (constat M003). Demandé par le propriétaire le même jour (idée I089). Une étude, pas un changement du compilateur : rien n’y atterrit, et les verdicts disent ce qui est montré, ce qui ne l’est pas, et ce qui reste indéterminé._
+_Statut : protocole enregistré le 24 décembre 2026, avant toute mesure ; ses définitions essayées sur une première version, `--check`, où toutes les versions d’un travail donnent le même résultat (constat M003). Demandé par le propriétaire le même jour (idée I089). Une étude, pas un changement du compilateur : rien n’y atterrit, et les verdicts disent ce qui est montré, ce qui ne l’est pas, et ce qui reste indéterminé. Mesuré sur une première machine le même jour : moins de mémoire et moins de processeur, montrés pour les trois travaux ; une seconde machine est attendue avant de rien dire dans la page._
 
 ## Contexte
 
@@ -54,3 +54,38 @@ Ce qui est trouvé est écrit, quoi que ce soit, ici et dans la page.
 - **Mesurer la mémoire dans la page**, sur l’appareil du lecteur : `performance.measureUserAgentSpecificMemory()` demande une page isolée de toute autre origine, ce que GitHub Pages ne sert pas, et n’existe que dans Chromium ; la mémoire de WebAssembly peut se lire, les déchets de JavaScript non.
 - **Les octets qu’une version demande en tout** : seules les traces du moteur les disent, dans leurs mots, et elles ne comptent rien de ce que fait un module possédé. Le nombre de passages dit ce qu’un lecteur ressent.
 - **La carte graphique** : Peras n’y dessine rien lui-même et n’y gagne rien ; rien n’est mesuré, et la page n’en dit rien.
+
+## Compte rendu
+
+### La première machine, le 24 décembre 2026
+
+Lancé au commit `ff51bf7`, soixante-trois tours par version : le tableau est dans [`bench/scene/RESULTS.md`](../../../bench/scene/RESULTS.md), chaque tour dans [`bench/scene/results.json`](../../../bench/scene/results.json). Le témoin vaut 1,00 pour la mémoire des trois travaux et entre 0,99 et 1,01 pour le processeur. Le plus petit effet qu’on puisse dire est de 0,001 pour la mémoire du sol, 0,062 pour celle de la gravité, 0,002 pour celle du tunnel, et entre 0,031 et 0,119 pour le processeur.
+
+Ce que prend chaque version, `owned` valant 1 :
+
+| Travail, version  | Mémoire            | Processeur, `first` | Processeur, `warm`    |
+| ----------------- | ------------------ | ------------------- | --------------------- |
+| sol, `speed`      | 1,63 (1,62 à 1,64) | 1,92 (1,85 à 2,00)  | 1,59 (1,54 à 1,67)    |
+| sol, `usual`      | 5,53 (5,53 à 5,55) | 6,04 (5,81 à 6,16)  | 10,22 (10,04 à 10,57) |
+| sol, `managed`    | 8,21 (8,15 à 8,43) | 4,36 (4,28 à 4,54)  | 5,77 (5,68 à 5,98)    |
+| gravité, `speed`  | 2,95 (2,90 à 2,99) | 2,02 (1,91 à 2,08)  | 1,49 (1,47 à 1,51)    |
+| tunnel, `managed` | 4,25 (4,25 à 4,26) | 4,61 (4,51 à 4,70)  | 6,48 (6,30 à 6,77)    |
+
+- **C1, mémoire : montré sur cette machine**, pour chaque travail et chaque version, dans les trois séries. Le sol prend 59 Mo en Peras, 96 en JavaScript écrit pour la vitesse, 327 écrit comme d’habitude ; un pas de gravité, 6 et 18.
+- **C2, déchets : aucun passage pour la gravité**, dans aucun tour de `owned`. Pour le sol il y en a un, et pour le tunnel treize ou quatorze en dix travaux : ce sont les copies de la page elle-même, les listes qu’elle sort de la mémoire du module pour les envoyer, car le module ne donne rien au ramasse-miettes de JavaScript. Le JavaScript écrit pour la vitesse en a 181 pour le sol, et 25 pour la gravité.
+- **C3, processeur : montré sur cette machine**, la première fois comme à chaud, pour chaque travail et chaque version, dans les trois séries.
+- **C4, la page : rien n’y est encore écrit.** La seconde machine est celle de GitHub, par le workflow `Measure`, que seul le propriétaire peut lancer.
+- À côté de la question : le mode géré est le plus lourd de tous, car ses listes de nombres sont celles de JavaScript (constat F397).
+
+| Ligne | Remplie par                                                                                                                                                                                                                        |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1    | ce protocole, enregistré au commit `6dc5b15`, avant toute mesure                                                                                                                                                                   |
+| G2    | [`scripts/bench-scene.mjs`](../../../scripts/bench-scene.mjs) et [`scripts/scene-runner.mjs`](../../../scripts/scene-runner.mjs), au commit `ff51bf7` ; chaque tour gardé dans [`results.json`](../../../bench/scene/results.json) |
+| G3    | les constructions nommées plus haut, chacune faite par le script                                                                                                                                                                   |
+| G4    | Intel Xeon à 2,10 GHz, 4 cœurs, 16,9 Go ; Node 24.22.3, V8 13.6.233.17 ; perasc 0.6.0                                                                                                                                              |
+| G5    | `owned again`, à chaque tour de trois séries                                                                                                                                                                                       |
+| G6    | les intervalles ci-dessus, et ceux de chaque série dans le JSON                                                                                                                                                                    |
+| G7    | l’ordre avancé d’un cran à chaque tour ; `first` et `warm` distingués ; rien d’autre ne tournait                                                                                                                                   |
+| G8    | les mêmes octets pour le sol et le tunnel, un millième pour la gravité, vérifiés au début du passage                                                                                                                               |
+| G9    | [`bench/scene/`](../../../bench/scene/), et [`plain.ts`](../../../examples/infinities/src/plain.ts) pour la gravité                                                                                                                |
+| G10   | pas encore : le propriétaire lance `Measure` sur GitHub                                                                                                                                                                            |

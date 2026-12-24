@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0092-what-a-scene-costs.md](../../fr/decisions/0092-what-a-scene-costs.md)._
 
-_Status: protocol registered on 2026-12-24, before any measure; its definitions tried on a first version, `--check`, where every version of a work gives the same result (finding M003). Asked by the owner the same day (idea I089). A study, not a change of the compiler: nothing lands in it, and the verdicts say what is shown, what is not, and what is undetermined._
+_Status: protocol registered on 2026-12-24, before any measure; its definitions tried on a first version, `--check`, where every version of a work gives the same result (finding M003). Asked by the owner the same day (idea I089). A study, not a change of the compiler: nothing lands in it, and the verdicts say what is shown, what is not, and what is undetermined. Measured on a first machine the same day: less memory and less of the processor shown for the three works; a second machine is awaited before anything is said in the page._
 
 ## Context
 
@@ -54,3 +54,38 @@ Whatever is found is written, here and in the page.
 - **Measuring memory in the page**, on the reader's device: `performance.measureUserAgentSpecificMemory()` asks for a page isolated from every other origin, which GitHub Pages does not serve, and exists in Chromium alone; WebAssembly's own memory can be read, JavaScript's garbage cannot.
 - **The bytes a version allocates in all**: only the engine's traces tell them, in their own words, and they count nothing of what an owned module does. The number of collections says what a reader feels.
 - **The graphics card**: Peras draws nothing by itself, and gains nothing there; nothing is measured, and the page says nothing of it.
+
+## Record
+
+### The first machine, on 2026-12-24
+
+Run at commit `ff51bf7`, sixty-three rounds a version: the table is in [`bench/scene/RESULTS.md`](../../../bench/scene/RESULTS.md), every round in [`bench/scene/results.json`](../../../bench/scene/results.json). The control is 1.00 for the memory of the three works and between 0.99 and 1.01 for the processor. The smallest effect that can be told is 0.001 for the memory of the land, 0.062 of gravity, 0.002 of the tunnel, and between 0.031 and 0.119 for the processor.
+
+What each version takes, `owned` being 1:
+
+| Work, version     | Memory              | Processor, `first`  | Processor, `warm`      |
+| ----------------- | ------------------- | ------------------- | ---------------------- |
+| land, `speed`     | 1.63 (1.62 to 1.64) | 1.92 (1.85 to 2.00) | 1.59 (1.54 to 1.67)    |
+| land, `usual`     | 5.53 (5.53 to 5.55) | 6.04 (5.81 to 6.16) | 10.22 (10.04 to 10.57) |
+| land, `managed`   | 8.21 (8.15 to 8.43) | 4.36 (4.28 to 4.54) | 5.77 (5.68 to 5.98)    |
+| gravity, `speed`  | 2.95 (2.90 to 2.99) | 2.02 (1.91 to 2.08) | 1.49 (1.47 to 1.51)    |
+| tunnel, `managed` | 4.25 (4.25 to 4.26) | 4.61 (4.51 to 4.70) | 6.48 (6.30 to 6.77)    |
+
+- **C1, memory: shown on this machine**, for every work and every version, in the three series. The land takes 59 MB in Peras, 96 in JavaScript written for speed, 327 as usually written; a step of gravity 6 and 18.
+- **C2, garbage: no collection for gravity**, in any round of `owned`. For the land there is one and for the tunnel thirteen or fourteen in ten works: the page's own copies, the lists it takes out of the module's memory to send them, for the module gives nothing to JavaScript's collector. JavaScript written for speed has 181 on the land, and 25 on gravity.
+- **C3, processor: shown on this machine**, first time and warm, for every work and every version, in the three series.
+- **C4, the page: nothing is written there yet.** The second machine is GitHub's, through the workflow `Measure`, which the owner alone can start.
+- Beside the question: the managed mode is the heaviest of all, for its lists of numbers are JavaScript's (finding F397).
+
+| Line | Met by                                                                                                                                                                                                                          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1   | this protocol, registered at commit `6dc5b15`, before any measure                                                                                                                                                               |
+| G2   | [`scripts/bench-scene.mjs`](../../../scripts/bench-scene.mjs) and [`scripts/scene-runner.mjs`](../../../scripts/scene-runner.mjs), at commit `ff51bf7`; every round kept in [`results.json`](../../../bench/scene/results.json) |
+| G3   | the builds named above, each made by the script                                                                                                                                                                                 |
+| G4   | Intel Xeon at 2.10 GHz, 4 cores, 16.9 GB; Node 24.22.3, V8 13.6.233.17; perasc 0.6.0                                                                                                                                            |
+| G5   | `owned again`, in every round of three series                                                                                                                                                                                   |
+| G6   | the intervals above, and those of each series in the JSON                                                                                                                                                                       |
+| G7   | the order turned by one each round; `first` and `warm` told apart; nothing else ran                                                                                                                                             |
+| G8   | the same bytes for the land and the tunnel, a thousandth for gravity, checked at the start of the run                                                                                                                           |
+| G9   | [`bench/scene/`](../../../bench/scene/), and [`plain.ts`](../../../examples/infinities/src/plain.ts) for gravity                                                                                                                |
+| G10  | not yet: the owner starts `Measure` on GitHub                                                                                                                                                                                   |
