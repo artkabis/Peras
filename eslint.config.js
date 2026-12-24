@@ -25,6 +25,8 @@ export default defineConfig(
       // Decision 0046's specifications, written as a developer from TypeScript
       // writes them and kept as written; checked by bench/next/tsconfig.json.
       "bench/next/**",
+      // Decision 0092's land in TypeScript, measured as written; checked by bench/scene/tsconfig.json.
+      "bench/scene/**",
       // Decision 0077's W2, decision 0046's A1 changed in a copy, kept as written; checked by bench/share/tsconfig.json.
       "bench/share/**",
       // Decision 0079's TypeScript, the ports' source, kept as written; checked by bench/shift/tsconfig.json.
