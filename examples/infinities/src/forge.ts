@@ -1,32 +1,45 @@
-import { N, universe, type Fields } from "./cosmos.ts";
+import { COUNT, N, universe, type Fields } from "./cosmos.ts";
+import * as machine from "./machine.peras";
 import * as matter from "./matter.peras";
 import { race } from "./race.ts";
 import { __perasHeap as heap } from "./matter.peras";
 
 // The worker: every heavy computation, away from the frames. It follows the
-// universe state by state, and between two states makes the cloud the reader
-// is about to need: the nearest first, thin at first after a long jump.
+// universe state by state, and between two states makes the shape the reader
+// is about to need, the nearest first.
 
 export type Order =
   | { kind: "start"; seed: number }
-  | { kind: "cloud"; id: string; count: number }
+  | { kind: "form"; id: string; count: number }
+  | { kind: "portrait"; id: string; count: number; picture: Uint8Array; side: number }
+  | { kind: "faces"; name: "tunnel" | "detector" }
   | { kind: "race"; rounds: number };
 export type News =
   | { kind: "state"; index: number; a: number; data: Uint16Array; ms: number }
   | { kind: "ready"; cluster: [number, number, number]; ms: number }
-  | { kind: "cloud"; id: string; data: Uint16Array }
+  | { kind: "form"; id: string; small: boolean; data: Uint16Array }
+  | { kind: "faces"; name: string; data: Float32Array }
   | { kind: "round"; done: number }
   | { kind: "race"; peras: number; plain: number }
   | { kind: "failed"; why: string };
 
-const makers: Record<string, typeof matter.galaxy> = {
+type Maker = typeof matter.galaxy;
+const makers: Record<string, Maker> = {
   galaxie: matter.galaxy,
+  soleil: matter.system,
+  terre: matter.shield,
+  cern: matter.country,
+  tunnel: matter.beams,
+  detecteur: matter.tracks,
   vous: matter.egg,
   adn: matter.dna,
   atome: matter.atom,
   proton: matter.proton,
+  collision: matter.collision,
   higgs: matter.higgs,
 };
+/** What the cone shows of a thing too thin to be told from so far. */
+const inSmall: Record<string, Maker> = { detecteur: matter.detector };
 const say = (news: News, given: Transferable[] = []): void => {
   postMessage(news, { transfer: given });
 };
@@ -71,29 +84,67 @@ async function follow(seed: number): Promise<void> {
   }
 }
 
+/** The points in the order that makes each the neighbour, in one shape, of
+ * what it neighbours in another; then sent. */
+function deal(id: string, out: ReturnType<typeof heap.array<"u16">>, count: number): void {
+  matter.arrange(out, count);
+  const data = out.view().slice();
+  out.release();
+  say({ kind: "form", id, small: false, data }, [data.buffer]);
+}
+/** A shape of `count` points: whole, or small, for the cone. */
+function form(id: string, count: number): void {
+  const small = count < COUNT;
+  const make = (small ? inSmall[id] : undefined) ?? makers[id];
+  if (make === undefined) return;
+  const out = heap.array("u16", 4 * count);
+  make(out, count);
+  if (!small) {
+    deal(id, out, count);
+    return;
+  }
+  const data = out.view().slice();
+  out.release();
+  say({ kind: "form", id, small, data }, [data.buffer]);
+}
+
 addEventListener("message", (e: MessageEvent<Order>) => {
   const order = e.data;
   const fail = (error: unknown): void => {
     say({ kind: "failed", why: error instanceof Error ? error.message : String(error) });
   };
   try {
-    if (order.kind === "start") follow(order.seed).catch(fail);
-    else if (order.kind === "cloud") {
-      const make = makers[order.id];
-      if (make === undefined) return;
-      const out = heap.array("u16", 4 * order.count);
-      make(out, order.count);
-      const data = out.view().slice();
-      out.release();
-      say({ kind: "cloud", id: order.id, data }, [data.buffer]);
-    } else if (fields !== null)
-      race(fields, order.rounds, (done) => {
-        say({ kind: "round", done });
-      })
-        .then((ms) => {
-          say({ kind: "race", ...ms });
-        })
-        .catch(fail);
+    switch (order.kind) {
+      case "start":
+        follow(order.seed).catch(fail);
+        break;
+      case "form":
+        form(order.id, order.count);
+        break;
+      case "portrait": {
+        const { id, count, picture, side } = order;
+        const [out, pixels] = [heap.array("u16", 4 * count), heap.array("u8", picture.length)];
+        pixels.view().set(picture);
+        matter.portrait(out, count, pixels, side);
+        pixels.release();
+        deal(id, out, count);
+        break;
+      }
+      case "faces": {
+        const data = Float32Array.from(machine[order.name]());
+        say({ kind: "faces", name: order.name, data }, [data.buffer]);
+        break;
+      }
+      default:
+        if (fields !== null)
+          race(fields, order.rounds, (done) => {
+            say({ kind: "round", done });
+          })
+            .then((ms) => {
+              say({ kind: "race", ...ms });
+            })
+            .catch(fail);
+    }
   } catch (error) {
     fail(error);
   }

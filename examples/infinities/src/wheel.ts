@@ -28,7 +28,7 @@ export function wheel(
   const g = context;
   let [w, h, scale] = [0, 0, 1];
   let at = 0;
-  const radius = (): number => Math.max(330, Math.min(760, w * 0.62));
+  const radius = (): number => Math.max(540, Math.min(760, w * 0.62));
   const top = 34;
 
   let finger: number | null = null;
@@ -119,7 +119,13 @@ export function wheel(
       }
       g.textAlign = "center";
       g.textBaseline = "middle";
-      for (const [i, s] of stops.entries()) {
+      // The name under the mark first: another gives way where it would touch.
+      const taken: [number, number][] = [];
+      const here = stops.findIndex((s) => (now >= 0.95 ? now - 1 : now) < s.to);
+      const order = stops
+        .map((s, i) => ({ s, i, off: Math.abs(near((s.from + s.to) / 2)) }))
+        .sort((a, b) => Number(b.i === here) - Number(a.i === here) || a.off - b.off);
+      for (const { s, i } of order) {
         const middle = near((s.from + s.to) / 2);
         const [a, b] = [near(s.from), near(s.to)];
         if (Math.max(Math.abs(a), Math.abs(b)) > seen + 0.5) continue;
@@ -137,7 +143,11 @@ export function wheel(
         g.rotate(middle);
         g.fillStyle = inside ? "#fff" : "#d6d0c6";
         g.font = `${inside ? "600 16px" : "400 15px"} Commissioner, system-ui, sans-serif`;
-        g.fillText(s.short, 0, 0);
+        const half = g.measureText(s.short).width / 2 / (r - 34) + 0.012;
+        if (taken.every(([a, b]) => middle + half < a || middle - half > b)) {
+          taken.push([middle - half, middle + half]);
+          g.fillText(s.short, 0, 0);
+        }
         g.restore();
       }
       // The mark, which does not move: a drop of the moment's light.

@@ -138,6 +138,93 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(where).toBeCloseTo(1, 1);
   });
 
+  it("gives each point a neighbour's place in the next shape, and loses none", async () => {
+    const matter = (await server.ssrLoadModule(
+      "/src/matter.peras",
+    )) as typeof import("../src/matter.peras");
+    const count = 32_768;
+    const [before, after] = [new Uint16Array(4 * count), new Uint16Array(4 * count)];
+    matter.galaxy(before, count);
+    matter.galaxy(after, count);
+    matter.arrange(after, count);
+    const each = (data: Uint16Array): string[] =>
+      Array.from({ length: count }, (_, i) => data.subarray(4 * i, 4 * i + 4).join()).sort();
+    expect(each(after)).toEqual(each(before));
+    // The step the page deals the points with is the module's own.
+    const step = matter.stride(count);
+    expect(step).toBe((Math.floor(count * 0.6180339887498949) | 1) >>> 0);
+    // Two points of like rank are near: nothing crosses the whole shape.
+    const place = (rank: number): number[] => [...after.subarray(4 * rank, 4 * rank + 3)];
+    const byRank = new Array<number>(count);
+    for (let i = 0; i < count; i++) byRank[Math.imul(i, step) & (count - 1)] = i;
+    let far = 0;
+    for (let r = 1; r < count; r++) {
+      const [a, b] = [place(byRank[r - 1] ?? 0), place(byRank[r] ?? 0)];
+      far += Math.hypot(...a.map((v, k) => v - (b[k] ?? 0)));
+    }
+    expect(far / count / 65536).toBeLessThan(0.03);
+    // And the first eighth of the points is the whole galaxy, thinner.
+    const middle = (data: Uint16Array): number => {
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += Math.abs((data[i] ?? 0) - 32768);
+      return sum / (data.length / 4);
+    };
+    expect(middle(after.subarray(0, count / 2)) / middle(after)).toBeCloseTo(1, 1);
+  });
+
+  it("puts the planets where they are", async () => {
+    const matter = (await server.ssrLoadModule(
+      "/src/matter.peras",
+    )) as typeof import("../src/matter.peras");
+    const at = (days: number): Float32Array => {
+      const out = new Float32Array(24);
+      matter.planets(out, days);
+      return out;
+    };
+    const degrees = (p: Float32Array, i: number): number =>
+      ((Math.atan2(p[3 * i + 2] ?? 0, p[3 * i] ?? 0) * 180) / Math.PI + 360) % 360;
+    // The days each was seen in line with the Earth and the Sun: the transits
+    // of Mercury and Venus, the oppositions of the others.
+    for (const [i, seen] of [
+      [0, "2019-11-11T15:20Z"],
+      [1, "2012-06-06T01:29Z"],
+      [3, "2003-08-28T18:00Z"],
+      [4, "2024-12-07T21:00Z"],
+      [5, "2024-09-08T04:35Z"],
+      [6, "2024-11-17T02:45Z"],
+      [7, "2024-09-21T00:17Z"],
+    ] as const) {
+      const day = at((Date.parse(seen) - Date.UTC(2000, 0, 1, 12)) / 86_400_000);
+      const apart = Math.abs(((degrees(day, i) - degrees(day, 2) + 540) % 360) - 180);
+      expect(apart).toBeLessThan(1);
+    }
+    // A year later the Earth is back.
+    expect(Math.abs(degrees(at(365.256), 2) - degrees(at(0), 2))).toBeLessThan(0.1);
+  });
+
+  it("falls from the galaxy to the visitor's cell with no cut", async () => {
+    const { eyeAt, wideAt } = (await server.ssrLoadModule(
+      "/src/path.apeiron",
+    )) as typeof import("../src/path.apeiron");
+    const step = 1e-4;
+    // Never a jump: at each ten-thousandth of the ring, the width changes by
+    // less than a quarter of a power of ten, and the point looked at moves by
+    // less than a seventh of the picture.
+    for (let place = 0.285; place < 0.94; place += step)
+      expect(Math.abs(Math.log10(wideAt(place + step) / wideAt(place)))).toBeLessThan(0.25);
+    for (let place = 0.34; place < 0.5; place += step) {
+      const [a, b] = [eyeAt(place), eyeAt(place + step)];
+      expect(Math.abs(Math.log10(b.wide / a.wide))).toBeLessThan(0.05);
+      expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / a.wide).toBeLessThan(0.15);
+    }
+    // The whole Earth, the ring in its country, the tunnel, the detector.
+    const wide = (place: number): number => eyeAt(place).wide;
+    expect(wide(0.38)).toBeGreaterThan(2 * 6.371e6);
+    expect(wide(0.42)).toBeGreaterThan(2 * 4243);
+    expect(wide(0.45)).toBeLessThan(10);
+    expect(wide(0.474)).toBeGreaterThan(40);
+  });
+
   it("tells the ring's places, and ties what is small to its time", async () => {
     const j = (await server.ssrLoadModule(
       "/src/journey.apeiron",
@@ -151,11 +238,40 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(stops[0]?.from).toBeCloseTo((stops.at(-1)?.to ?? 0) - 1, 9);
     expect(j.ageText(13.787e9 * 31557600)).toBe("13,8 milliards d’années");
     expect(j.sizeText(9e-9)).toBe("9 nanomètres");
+    expect(j.sizeText(2.4e4)).toBe("24 km");
+    expect(j.sizeText(6.3)).toBe("6,3 mètres");
+    expect(j.sizeText(9e12)).toBe("8,3 heures de lumière");
+    // Every photograph shown is credited where it is explained.
+    for (const s of stops)
+      expect(s.credit.includes("NASA")).toBe(
+        ["amas", "galaxie", "soleil", "terre", "cern"].includes(s.id),
+      );
     // Quarks were set free within the first tenth of a millisecond.
     expect(j.matching(4e-15)).toBeLessThan(1e-3);
     expect(j.matching(4e-15)).toBeGreaterThan(1e-6);
     const at = j.placeOf(380_000 * 31557600);
     expect(stops[j.momentAt(at).stop]?.id).toBe("lumiere");
+  });
+
+  it("shows the photographs of the Earth, and lets go of them far away", async () => {
+    const asked: string[] = [];
+    const note = (request: { url(): string }): void => {
+      const name = /([\w-]+)\.webp/.exec(request.url())?.[1];
+      if (name !== undefined) asked.push(name);
+    };
+    page.on("request", note);
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}#terre`);
+    await page.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
+    await expect.poll(() => asked, { timeout: 30_000 }).toContain("earth-day");
+    // Only the window's: nothing of the cluster while at the Earth.
+    expect(asked).toEqual(expect.arrayContaining(["earth-clouds", "geneva", "sun"]));
+    expect(asked).not.toContain("galaxies");
+    page.off("request", note);
+    // The picture in the middle of the screen is not black.
+    await page.waitForTimeout(3000);
+    const shot = await page.screenshot({ clip: { x: 200, y: 220, width: 60, height: 60 } });
+    expect(shot.length).toBeGreaterThan(1500);
+    expect(errors).toEqual([]);
   });
 
   it("goes round the ring, tells on demand, and computes the same step in both languages", async () => {
@@ -169,10 +285,15 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       }, at);
     for (const [at, name, standing] of [
       ["0.01", "Cordes", "hypothèse"],
-      ["0.21", "Première lumière", "observé"],
-      ["0.35", "Toile cosmique", "observé"],
-      ["0.59", "ADN", "observé"],
-      ["0.88", "Higgs", "observé"],
+      ["0.12", "Première lumière", "observé"],
+      ["0.21", "Toile cosmique", "observé"],
+      ["0.302", "Voie lactée", "observé"],
+      ["0.38", "Terre", "observé"],
+      ["0.42", "CERN", "observé"],
+      ["0.448", "Tunnel", "observé"],
+      ["0.474", "Détecteur", "observé"],
+      ["0.56", "ADN", "observé"],
+      ["0.89", "Higgs", "observé"],
     ] as const) {
       await go(at);
       await page.locator("#name", { hasText: name }).waitFor();
@@ -190,7 +311,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await page.mouse.move(x + 150, y, { steps: 5 });
     await page.mouse.up();
     await page.locator("#sheet").waitFor({ state: "hidden" });
-    expect(Number(await page.inputValue("#time"))).toBeLessThan(0.87);
+    expect(Number(await page.inputValue("#time"))).toBeLessThan(0.888);
     await page.click("#measure");
     await page.click("#run");
     await page.locator("#verdict", { hasText: "Sur cet appareil" }).waitFor({ timeout: 60_000 });

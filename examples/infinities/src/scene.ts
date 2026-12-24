@@ -1,155 +1,376 @@
 import { COUNT, N } from "./cosmos.ts";
+import type { Mat3, Vec3 } from "./space.ts";
 
-// The picture: points of light added to one another at half precision, their
-// halo, then the tones an eye would keep. WebGL 2, for a phone too. The
-// states of the universe are one texture, a layer each, so that each point
-// may be read at a time of its own: that is what draws the light cone, where
-// what is far is seen as it was.
+// The picture: points of light added to one another at half precision, over
+// the solids of the scene, their halo, then the tones an eye would keep.
+// WebGL 2, for a phone too.
+//
+// The points are one matter, the same from the first instant to the Higgs
+// field: each of them is told where it is in two shapes, and flows from one
+// to the other. A shape is a state of the universe, a layer of a texture; or
+// a thing of today, a layer of another; or the strings. A point of the
+// universe may be read at a time of its own: that is what draws the light
+// cone, where what is far is seen as it was.
 
 /** Layers of the texture: the mesh, then each state computed. */
 export const LAYERS = 22;
 /** Places along the cone where its times and colours are given. */
 export const MARKS = 33;
 const SIDE = Math.sqrt(COUNT);
+/** Points of a small shape, kept for the cone. */
+export const SMALL = 8192;
+/** Shapes held at once: the one seen, its neighbours, and one on its way. */
+const SLOTS = 6;
+/** Where nothing is nearer: the depth of a point `z` away is 1 - NEAR / z. */
+export const NEAR = 0.015;
 
 const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp usampler2DArray;
 uniform vec2 focal, aside;
-uniform mat3 turn;
-uniform float away, size, soft, blur, mist;
+uniform float focus, size, soft, blur, mist;
 out vec3 tint;
 out float edge;
-float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+// Mixes the bits of a number (O'Neill's PCG): the same at every frame.
+float hash(uint n, uint k) {
+  uint h = n * 747796405u + k * 2891336453u;
+  h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u;
+  return float((h >> 22u) ^ h) * 2.3283064e-10;
+}
 // Few bright ones among many faint.
 float few(float h) { return h * h * h * h; }
-void show(vec3 q, float grow) {
+void show(vec3 q, float grow, float over) {
   // Out of focus, a point spreads as through a lens, the light its own.
-  float lens = blur * abs(1.0 - away / max(q.z, 0.04));
+  float lens = blur * abs(1.0 - focus / max(q.z, 0.04));
   float wide = sqrt(grow * grow + lens * lens);
   // The gas between the points: each spread wide and faint, as the kernels
   // of the simulations of gas are, on a coarser picture.
   if (mist > 0.0) wide = mist * (1.0 + 0.4 / max(q.z, 0.2));
   // A point smaller than a pixel keeps its light, not its size.
   float drawn = clamp(wide, 1.4, soft);
-  tint *= min(1.0, (grow * grow) / (drawn * drawn)) * smoothstep(0.015, 0.09, q.z);
+  tint *= min(1.0, (grow * grow) / (drawn * drawn)) * smoothstep(${String(NEAR)}, 0.09, q.z);
   gl_PointSize = drawn;
   edge = drawn;
-  gl_Position = q.z < 0.015 || dot(tint, tint) < 1e-9
+  gl_Position = q.z < ${String(NEAR)} || dot(tint, tint) < 1e-9
     ? vec4(2.0, 2.0, 2.0, 1.0)
-    : vec4(q.xy * focal + aside * q.z, 0.0, q.z);
+    : vec4(q.xy * focal + aside * q.z, q.z - ${String(2 * NEAR)} * over, q.z);
 }
 `;
-const WEB = `${HEAD}
-uniform usampler2DArray states;
-uniform float layer, cone, reach, lit, gas, contrast, lattice, stretch, open;
-uniform vec3 target, heat, focus;
+const MATTER = `${HEAD}
+uniform usampler2DArray states, forms;
+uniform highp sampler2D strings;
+// How many points in all, a power of 2, and the step that deals them.
+uniform uint total, stride;
+uniform int kindA, kindB, side;
+uniform float morph, open, time, weigh;
+// The universe in its box.
+uniform float layer, reach, lit, gas, contrast, lattice, cold, fog;
+uniform vec3 target, heat, webAt;
+uniform mat3 web;
+// Two shapes.
+uniform mat3 way[2];
+uniform vec3 from[2], palette[10];
+// Where a shape is: its layer, or its first point among the small ones.
+uniform int slot[2], little[2], play[2];
+uniform float shine[2], over[2], beat[2];
+// The strings.
+uniform mat3 knot;
+uniform vec3 knotAt;
+uniform float fresh, grown;
+// The cone.
+uniform mat3 cone;
+uniform vec3 coneAt, held;
+uniform float coneLit, wide;
 uniform float past[${String(MARKS)}], shining[${String(MARKS)}];
 uniform vec3 tone[${String(MARKS)}];
-vec4 read(int l) {
-  return vec4(texelFetch(states, ivec3(gl_VertexID % ${String(SIDE)}, gl_VertexID / ${String(SIDE)}, l), 0)) / 65536.0;
+
+struct Look { vec3 at; vec3 tint; float grow; float over; };
+
+vec4 read(uint i, int l) {
+  return vec4(texelFetch(states, ivec3(int(i) % ${String(SIDE)}, int(i) / ${String(SIDE)}, l), 0)) / 65536.0;
 }
-void main() {
-  float id = float(gl_VertexID);
-  vec4 mesh = read(0);
+uint third(uint v) {
+  return (v & 1u) | (v >> 2 & 2u) | (v >> 4 & 4u) | (v >> 6 & 8u) | (v >> 8 & 16u) | (v >> 10 & 32u);
+}
+// Matter in the dark: blue of thin gas, the embers of the filaments, then the
+// gold and the white of old stars where it is dense.
+vec3 star(float dense) {
+  vec3 c = mix(vec3(0.07, 0.17, 0.36), vec3(0.60, 0.27, 0.22), smoothstep(0.6, 6.0, dense));
+  c = mix(c, vec3(1.0, 0.72, 0.42), smoothstep(4.0, 40.0, dense));
+  return mix(c, vec3(1.0, 0.95, 0.88), smoothstep(40.0, 260.0, dense));
+}
+// A mass of the universe, or a place between it and its neighbour on the
+// first mesh: matter is a sheet that folds, and its folds are the filaments.
+Look universe(uint id, uint rank, bool coned) {
+  uint many = total / ${String(COUNT)}u;
+  uint cell = rank / many;
+  uint x = third(cell), y = third(cell >> 1), z = third(cell >> 2);
+  uint self = x + ${String(N)}u * (y + ${String(N)}u * z);
+  uint kin = rank % many;
+  float f = 0.0;
+  uint other = self;
+  if (kin > 0u) {
+    f = hash(rank, 5u);
+    if (kin % 3u == 1u) x = (x + 1u) % ${String(N)}u;
+    else if (kin % 3u == 2u) y = (y + 1u) % ${String(N)}u;
+    else z = (z + 1u) % ${String(N)}u;
+    other = x + ${String(N)}u * (y + ${String(N)}u * z);
+  }
+  vec4 mesh = read(self, 0);
   float ripple = mesh.w * 65536.0 / 257.0 / 128.0 - 1.0;
   // How far along the cone, 0 at the reader, 1 at the first instant.
   float h = mesh.x;
   float l = layer;
   int mark = min(int(h * ${String(MARKS - 1)}.0), ${String(MARKS - 2)});
   float part = h * ${String(MARKS - 1)}.0 - float(mark);
-  if (cone > 0.5) l = mix(past[mark], past[mark + 1], part);
+  if (coned) l = mix(past[mark], past[mark + 1], part);
   int l0 = min(int(l), ${String(LAYERS - 2)});
-  vec4 a = read(l0);
-  vec4 b = read(l0 + 1);
-  float f = l - float(l0);
+  float g = l - float(l0);
+  vec4 a = read(self, l0), b = read(self, l0 + 1);
   // The box goes round: the shorter way between two states, and to the eye.
-  vec3 way = b.xyz - a.xyz;
-  way -= round(way);
-  vec3 p = a.xyz + way * f;
+  vec3 to = b.xyz - a.xyz;
+  vec3 p = a.xyz + (to - round(to)) * g;
   float da = l0 == 0 ? 1.0 : exp2((a.w * 65536.0 - 16384.0) / 4096.0);
-  float dense = mix(da, exp2((b.w * 65536.0 - 16384.0) / 4096.0), f);
+  float dense = mix(da, exp2((b.w * 65536.0 - 16384.0) / 4096.0), g);
+  if (kin > 0u) {
+    vec4 c = read(other, l0), d = read(other, l0 + 1);
+    vec3 on = d.xyz - c.xyz;
+    vec3 there = c.xyz + (on - round(on)) * g - p;
+    p += (there - round(there)) * f;
+    float dc = l0 == 0 ? 1.0 : exp2((c.w * 65536.0 - 16384.0) / 4096.0);
+    dense = exp2(mix(log2(dense), log2(mix(dc, exp2((d.w * 65536.0 - 16384.0) / 4096.0), g)), f));
+  }
   // The mesh the points start on is no thing of the sky: each is drawn a
   // little beside its place while they are still in rows.
-  float rows = cone > 0.5 ? 1.0 - smoothstep(1.0, 10.0, l) : lattice;
-  p += (vec3(hash(id), hash(id + 0.37), hash(id + 0.71)) - 0.5) * rows / ${String(N)}.0;
+  float rows = coned ? 1.0 - smoothstep(1.0, 10.0, l) : lattice;
+  p += (vec3(hash(id, 1u), hash(id, 2u), hash(id, 3u)) - 0.5) * rows / ${String(N)}.0;
 
-  // Matter in the dark: blue of thin gas, the embers of the filaments, then
-  // the gold and the white of old stars where it is dense.
   float rich = smoothstep(1.0, 90.0, dense);
-  vec3 star = mix(vec3(0.07, 0.17, 0.36), vec3(0.60, 0.27, 0.22), smoothstep(0.6, 6.0, dense));
-  star = mix(star, vec3(1.0, 0.72, 0.42), smoothstep(4.0, 40.0, dense));
-  star = mix(star, vec3(1.0, 0.95, 0.88), smoothstep(40.0, 260.0, dense));
-  float shine = 0.05 + 0.10 * dense / (1.0 + 0.035 * dense) + 1.2 * rich * few(hash(id + 0.13));
+  float one = hash(id, 4u);
+  float shine = 0.05 + 0.10 * dense / (1.0 + 0.035 * dense) + 1.2 * rich * few(one);
   // A view through the whole cloud evens its ripples: only peaks show them.
-  float peak = exp(contrast * ripple - contrast * contrast * 0.055);
-  float big = 1.0 + 1.4 * rich * hash(id + 0.13);
-  vec3 q;
-  if (cone > 0.5) {
+  float k = coned ? 3.4 : contrast;
+  float peak = exp(k * ripple - k * k * 0.055);
+  Look look;
+  look.over = 1.0;
+  // A quarter of the points make the gas of all.
+  if (mist > 0.0) shine *= 4.0;
+  peak *= mist > 0.0 ? 4.0 : 1.0;
+  look.grow = 1.0 + 1.4 * rich * one;
+  if (coned) {
     float along = h + (p.x - mesh.x) - round(p.x - mesh.x);
     vec2 across = p.yz - target.yz;
     across -= round(across);
     float r = length(across);
-    vec3 at = vec3(-along, across * 2.0 * along * open);
+    vec3 at = vec3(-along, across * 2.0 * along * wide);
     vec3 fog = mix(tone[mark], tone[mark + 1], part) * peak;
     float stars = mix(shining[mark], shining[mark + 1], part);
     // Near the reader the cone is narrow: as many points in less room.
-    tint = (star * shine * stars + fog) * lit * (1.0 - smoothstep(0.47, 0.5, r)) * min(1.0, along * along * 14.0);
-    q = turn * ((at - focus) * stretch);
-    big *= 0.8;
+    look.tint = (star(dense) * shine * stars + fog) * coneLit * (1.0 - smoothstep(0.47, 0.5, r)) * min(1.0, along * along * 14.0);
+    look.at = cone * (at - held) + coneAt;
+    look.grow *= 0.8;
   } else {
     p -= target;
     p -= round(p);
     // The box has no edge to be seen: it fades before its sides.
-    tint = (star * shine * lit + heat * peak * gas) * (1.0 - smoothstep(reach * 0.72, reach, length(p)));
-    q = turn * (p * stretch + focus);
+    // Around a cluster, blue: the colour astronomers give to the matter that
+    // is not seen, and that only its weight tells.
+    vec3 c = star(dense);
+    c = mix(c, vec3(0.20, 0.34, 1.0) * dot(c, vec3(0.45)), cold);
+    look.tint = (c * shine * lit + heat * peak * gas) * (1.0 - smoothstep(reach * 0.72, reach, length(p)));
+    look.at = web * p + webAt;
+    // While light cannot travel, only what is near is seen.
+    look.tint *= exp(-fog * max(look.at.z, 0.0));
   }
-  q.z += away;
-  show(q, size * big * focal.y / max(q.z, 0.02));
-}`;
-const CLOUD = `${HEAD}
-layout(location = 0) in vec4 point;
-uniform vec3 palette[5];
-uniform vec3 place;
-uniform mat3 own;
-uniform float lit, stretch;
+  return look;
+}
+// The strings: each point beside a place of one of the loops.
+Look loops(uint id, uint rank) {
+  ivec2 many = textureSize(strings, 0);
+  int i = int(float(rank) / float(total) * float(many.x * many.y));
+  uint which = uint(i / many.x);
+  vec3 at = texelFetch(strings, ivec2(i % many.x, i / many.x), 0).xyz;
+  vec3 middle = vec3(hash(which, 11u), hash(which, 12u), hash(which, 13u)) - 0.5;
+  float own = 0.025 + 0.05 * hash(which, 14u);
+  float far = few(hash(id, 6u));
+  vec3 off = vec3(hash(id, 1u), hash(id, 2u), hash(id, 3u)) - 0.5;
+  Look look;
+  look.over = 1.0;
+  look.grow = 0.9;
+  look.at = knot * ((middle * 1.3 + at * own + off * (0.004 + 0.05 * far)) * grown) + knotAt;
+  vec3 warm = mix(vec3(1.0, 0.45, 0.22), vec3(0.45, 0.75, 1.0), hash(which, 15u));
+  look.tint = mix(warm, vec3(1.0), 0.12) * fresh * 0.03 / (0.5 + max(look.at.z, 0.0));
+  return look;
+}
+// A thing of today, which moves as such a thing does.
+Look thing(int w, uint id) {
+  bool thin = little[w] >= 0;
+  uint i = thin ? uint(little[w]) + id % ${String(SMALL)}u : id;
+  vec4 raw = vec4(texelFetch(forms, ivec3(int(i) % side, int(i) / side, slot[w]), 0)) / 65536.0;
+  vec3 p = raw.xyz - 0.5;
+  // Eight thousand points stand for all until the whole shape has come.
+  if (thin && id >= ${String(SMALL)}u) p += (vec3(hash(id, 1u), hash(id, 2u), hash(id, 3u)) - 0.5) * 0.014;
+  float v = raw.w * 4.0;
+  int stop = min(int(v), 3);
+  vec3 c = mix(palette[w * 5 + stop], palette[w * 5 + stop + 1], v - float(stop));
+  float one = hash(id, 7u);
+  float other = hash(id, 8u);
+  Look look;
+  look.grow = 1.0 + 0.9 * one * one;
+  look.over = over[w];
+  float bright = 0.55 + 2.6 * few(one);
+  float even = bright;
+  vec3 rest = p;
+  // On its way from one shape to another the matter keeps an even light.
+  float still = morph <= 0.0 ? 0.0 : w == 0 ? smoothstep(0.0, 0.30, morph) : 1.0 - smoothstep(0.70, 1.0, morph);
+  int as = play[w];
+  if (as == 1) {
+    // Turning around the Sun, the nearer the faster (Kepler).
+    float r = max(length(p.xz), 0.02);
+    if (raw.w > 0.35 && raw.w < 0.7 || raw.w < 0.2) {
+      float t = time * 0.0011 / (r * sqrt(r));
+      p.xz = mat2(cos(t), sin(t), -sin(t), cos(t)) * p.xz;
+    }
+  } else if (as == 2) {
+    float r = length(p) * 16.0;
+    if (raw.w > 0.97) {
+      // The satellites go round, the low ones in an hour and a half.
+      float t = time * (r > 3.0 ? 0.01 : 0.06);
+      p.xz = mat2(cos(t), sin(t), -sin(t), cos(t)) * p.xz;
+      bright = 1.0;
+    } else if (raw.w > 0.45) {
+      float around = atan(p.z, p.x);
+      bright *= 0.35 + 1.4 * pow(0.5 + 0.5 * sin(around * 7.0 + time * 0.5 + 2.0 * sin(around * 3.0 - time * 0.21)), 2.0);
+    } else if (raw.w < 0.02) {
+      // The wind's particles, down the lines from one pole to the other.
+      float line = atan(p.y, length(p.xz));
+      bright *= 0.4 + 2.2 * pow(0.5 + 0.5 * sin(line * 9.0 - time * 1.3 + floor(r) * 2.0), 10.0);
+    }
+  } else if (as == 3) {
+    // Two beams that turn against each other.
+    float round = atan(p.z, p.x);
+    if (raw.w > 0.45) {
+      float both = pow(0.5 + 0.5 * cos(round * 14.0 - time * 2.2), 26.0) + pow(0.5 + 0.5 * cos(round * 14.0 + time * 2.2), 26.0);
+      bright *= 0.42 + 2.6 * both;
+    } else if (raw.w < 0.05) p.xz += 0.004 * vec2(sin(time * 0.13 + one * 6.0), cos(time * 0.11 + other * 6.0));
+  } else if (as == 4) {
+    if (raw.w < 0.3 || raw.w > 0.7) {
+      // Bunches 7.5 m apart, one beam each way.
+      float to = raw.w < 0.3 ? 1.0 : -1.0;
+      float bunch = pow(0.5 + 0.5 * cos(6.2831853 * (p.x * 64.0 / 7.48 - to * time * 0.42)), 60.0);
+      bright = bright * 0.10 + 3.0 * bunch;
+    } else p += 0.0016 * vec3(sin(time * 0.21 + one * 40.0), sin(time * 0.17 + other * 50.0), cos(time * 0.19 + one * 60.0));
+  } else if (as == 5) {
+    // Out from the collision, then the light of it goes.
+    float r = length(p) * 50.0;
+    float front = beat[w] * 16.0;
+    bright *= smoothstep(0.02, 0.9, r) * smoothstep(front, front - 0.5, r) * exp(-1.6 * beat[w]) * 1.5 + 5.0 * exp(-abs(r - front) * 1.6) * step(r, front) * exp(-beat[w]);
+  } else if (as == 6) {
+    // Two protons come, meet, and are something else.
+    float hit = beat[w] - 0.42;
+    if (raw.w < 0.3) {
+      float to = raw.w < 0.12 ? -1.0 : 1.0;
+      p.x += to * max(-hit, 0.0) * 1.15;
+      bright *= hit < 0.0 ? 1.0 : exp(-hit * 26.0);
+    } else {
+      float front = max(hit, 0.0) * 1.25;
+      float r = length(p);
+      bright *= step(0.0, hit) * (smoothstep(front, front - 0.03, r) * exp(-3.0 * hit) + 3.0 * exp(-abs(r - front) * 60.0) * exp(-2.0 * hit));
+    }
+  } else if (as == 7) {
+    // Alive, or never at rest: each point about its place.
+    vec3 phase = 6.2831853 * vec3(one, other, hash(id, 9u));
+    p += beat[w] * sin(time * (0.7 + 1.6 * vec3(other, one, other)) + phase);
+  } else if (as == 9) {
+    // A living cell: its membranes shine where they are seen edge on; what
+    // swims to it beats its tail.
+    float r = length(p);
+    vec3 e = normalize(way[w] * p);
+    float rim = pow(1.0 - abs(e.z), 2.2);
+    if (raw.w < 0.20) bright *= 0.10 + 2.4 * rim;
+    else if (raw.w > 0.40 && raw.w < 0.47) bright *= 0.16 + 1.9 * rim;
+    else if (raw.w < 0.46) bright *= 0.42;
+    if (raw.w > 0.86) {
+      bright *= raw.w > 0.95 && r > 0.3 ? 1.5 : 0.8;
+      if (r > 0.3) p += 0.0022 * sin(time * 9.0 - r * 210.0) * normalize(vec3(p.y, -p.x, 0.4));
+    } else p += beat[w] * sin(time * (0.7 + 1.6 * vec3(other, one, other)) + 6.2831853 * vec3(one, other, one));
+  } else if (as == 8) {
+    // A wave: a point is where the electron might be found, a moment.
+    bright *= 0.4 + 1.2 * pow(0.5 + 0.5 * sin(time * (0.8 + 1.4 * other) + 6.2831853 * one), 2.0);
+  }
+  if (as == 5 || as == 6 || as == 4) {
+    bright = mix(bright, even, still);
+    p = mix(p, rest, still);
+  }
+  look.tint = c * shine[w] * bright * (mist > 0.0 ? 1.7 : 1.0);
+  look.at = way[w] * p + from[w];
+  return look;
+}
+Look look(int kind, int w, uint id, uint rank) {
+  if (kind == 0) return universe(id, rank, false);
+  if (kind == 2) return loops(id, rank);
+  return thing(w, id);
+}
 void main() {
-  float v = point.w * 4.0;
-  int i = min(int(v), 3);
-  vec3 colour = mix(palette[i], palette[i + 1], v - float(i));
-  float one = hash(float(gl_VertexID) + 0.13);
-  tint = colour * lit * (0.55 + 2.6 * few(one));
-  vec3 q = turn * (own * (point.xyz - 0.5) * stretch + place);
-  q.z += away;
-  show(q, size * (1.0 + 0.9 * one * one) * focal.y / max(q.z, 0.02));
+  uint id = uint(gl_VertexID);
+  uint rank = (id * stride) & (total - 1u);
+  Look a = look(kindA, 0, id, rank);
+  if (morph > 0.0) {
+    Look b = look(kindB, 1, id, rank);
+    // The change goes through the shape as a wave: what is near leaves
+    // together, and is near again when it comes.
+    float wave = 0.5 + 0.25 * (sin(dot(a.at, vec3(3.1, 4.7, 2.3))) + sin(dot(b.at, vec3(-4.1, 2.9, 3.7)) + 1.0));
+    float wait = 0.40 * (0.8 * wave + 0.2 * hash(id, 10u));
+    float e = clamp((morph - wait) / 0.60, 0.0, 1.0);
+    e = e * e * e * (e * (e * 6.0 - 15.0) + 10.0);
+    float mid = 4.0 * e * (1.0 - e);
+    vec3 q = mix(a.at, b.at, e);
+    // On the way, a slow swirl.
+    q += mid * 0.045 * vec3(sin(q.y * 6.0 + time * 0.4) + sin(q.z * 9.0), sin(q.z * 7.0 - time * 0.3) + sin(q.x * 8.0), sin(q.x * 5.0 + q.y * 6.0));
+    a.at = q;
+    a.tint = mix(a.tint, b.tint, e) * (1.0 + 0.8 * mid);
+    a.grow = mix(a.grow, b.grow, e);
+    a.over = mix(a.over, b.over, e);
+  }
+  if (open > 0.0) {
+    Look c = universe(id, rank, true);
+    float e = clamp((open - 0.35 * hash(id, 10u)) / 0.65, 0.0, 1.0);
+    e = e * e * (3.0 - 2.0 * e);
+    a.at = mix(a.at, c.at, e);
+    a.tint = mix(a.tint, c.tint, e);
+    a.grow = mix(a.grow, c.grow, e);
+    a.over = mix(a.over, 1.0, e);
+  }
+  tint = a.tint * weigh;
+  show(a.at, size * a.grow * focal.y / max(a.at.z, 0.02), a.over);
 }`;
 const LOOPS = `${HEAD}
 layout(location = 0) in vec3 at;
+uniform mat3 knot;
+uniform vec3 knotAt;
 uniform float points, fresh, grown;
 void main() {
-  float loop_ = floor(float(gl_VertexID) / points);
-  vec3 middle = vec3(hash(loop_ + 1.0), hash(loop_ + 2.3), hash(loop_ + 5.1)) - 0.5;
-  float own = 0.025 + 0.05 * hash(loop_ + 9.7);
-  vec3 q = turn * ((middle * 1.3 + at * own) * grown);
-  q.z += away;
-  vec3 warm = mix(vec3(1.0, 0.45, 0.22), vec3(0.45, 0.75, 1.0), hash(loop_ + 3.9));
-  tint = mix(warm, vec3(1.0), 0.35) * fresh * 0.4 / (0.5 + max(q.z, 0.0));
-  show(q, 1.5);
+  uint which = uint(gl_VertexID) / uint(points);
+  vec3 middle = vec3(hash(which, 11u), hash(which, 12u), hash(which, 13u)) - 0.5;
+  float own = 0.025 + 0.05 * hash(which, 14u);
+  vec3 q = knot * ((middle * 1.3 + at * own) * grown) + knotAt;
+  vec3 warm = mix(vec3(1.0, 0.45, 0.22), vec3(0.45, 0.75, 1.0), hash(which, 15u));
+  tint = mix(warm, vec3(1.0), 0.22) * fresh * 0.10 / (0.5 + max(q.z, 0.0));
+  show(q, 1.5, 1.0);
   gl_PointSize = clamp(5.0 / max(q.z, 0.05), 2.6, 14.0) * max(1.0, soft / 24.0);
   edge = 9.0;
 }`;
 /** A circle around the cone, at `h` from the reader. */
 const HOOP = `${HEAD}
-uniform float h, open, stretch;
-uniform vec3 focus, colour;
+uniform mat3 cone;
+uniform vec3 coneAt, held, colour;
+uniform float h, wide;
 void main() {
   float t = float(gl_VertexID) / 720.0 * 6.2831853;
-  vec3 at = vec3(h, vec2(cos(t), sin(t)) * abs(h) * open);
-  vec3 q = turn * ((at - focus) * stretch);
-  q.z += away;
+  vec3 q = cone * (vec3(h, vec2(cos(t), sin(t)) * abs(h) * wide) - held) + coneAt;
   tint = colour;
-  show(q, size * focal.y / max(q.z, 0.02));
+  show(q, size * focal.y / max(q.z, 0.02), 1.0);
 }`;
 const DOT = `#version 300 es
 precision mediump float;
@@ -169,28 +390,34 @@ void main() {
   uv = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);
   gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
 }`;
-/** Halves a picture with the thirteen readings of Jimenez (2014). */
+/** Halves a picture with the thirteen readings of Jimenez (2014); the first
+ * time, keeps of it what is brighter than `floor_`, where solids are seen. */
 const DOWN = `#version 300 es
 precision highp float;
 in vec2 uv;
-uniform sampler2D from;
+uniform sampler2D source;
 uniform vec2 texel;
+uniform float floor_;
 out vec4 colour;
-vec3 at(float x, float y) { return texture(from, uv + texel * vec2(x, y)).rgb; }
+vec3 at(float x, float y) {
+  vec3 c = min(texture(source, uv + texel * vec2(x, y)).rgb, vec3(60.0));
+  float most = max(c.r, max(c.g, c.b));
+  return c * max(most - floor_, 0.0) / max(most, 1e-4);
+}
 void main() {
   vec3 c = at(0., 0.) * .125 + (at(-2., 2.) + at(2., 2.) + at(-2., -2.) + at(2., -2.)) * .03125
     + (at(0., 2.) + at(-2., 0.) + at(2., 0.) + at(0., -2.)) * .0625
     + (at(-1., 1.) + at(1., 1.) + at(-1., -1.) + at(1., -1.)) * .125;
-  colour = vec4(min(c, vec3(60.0)), 1.0);
+  colour = vec4(c, 1.0);
 }`;
 const UP = `#version 300 es
 precision highp float;
 in vec2 uv;
-uniform sampler2D from;
+uniform sampler2D source;
 uniform vec2 texel;
 uniform float weight;
 out vec4 colour;
-vec3 at(float x, float y) { return texture(from, uv + texel * vec2(x, y)).rgb; }
+vec3 at(float x, float y) { return texture(source, uv + texel * vec2(x, y)).rgb; }
 void main() {
   colour = vec4((at(0., 0.) * 4. + (at(-1., 0.) + at(1., 0.) + at(0., 1.) + at(0., -1.)) * 2.
     + at(-1., 1.) + at(1., 1.) + at(-1., -1.) + at(1., -1.)) / 16. * weight, 1.0);
@@ -216,9 +443,7 @@ void main() {
   colour = vec4(c, 1.0);
 }`;
 
-export type Vec3 = [number, number, number];
-
-/** The universe in its box, or along the cone. */
+/** The universe in its box. */
 export interface Web {
   layer: number;
   target: Vec3;
@@ -228,33 +453,58 @@ export interface Web {
   heat: Vec3;
   contrast: number;
   lattice: number;
-  stretch: number;
-  /** In the box, where it is; along the cone, what is held at the middle. */
-  focus: Vec3;
-  cone: { past: Float32Array; tone: Float32Array; shining: Float32Array } | null;
+  /** How much matter takes the colour of what is not seen. */
+  cold: number;
+  /** How soon the light is lost on its way. */
+  fog: number;
+  /** Turn and size, then where its middle is before the eye. */
+  way: Mat3;
+  from: Vec3;
 }
-export interface Cloud {
+export interface Thing {
   id: string;
-  /** The thin cloud kept for the cone, rather than the whole one. */
-  small: boolean;
   palette: Float32Array;
-  place: Vec3;
-  own: number[];
+  way: Mat3;
+  from: Vec3;
   lit: number;
-  stretch: number;
+  /** How it moves, and one number of that movement. */
+  play: number;
+  beat: number;
+  /** Above 1, seen through what is before it. */
+  over: number;
 }
-export interface Hoop {
-  h: number;
-  colour: Vec3;
+export interface Knot {
+  way: Mat3;
+  from: Vec3;
+  lit: number;
+  grown: number;
 }
+export interface Cone {
+  way: Mat3;
+  from: Vec3;
+  held: Vec3;
+  lit: number;
+  past: Float32Array;
+  tone: Float32Array;
+  shining: Float32Array;
+  hoops: { h: number; colour: Vec3 }[];
+  things: Thing[];
+}
+export type Shape = { web: true } | { knot: true } | { thing: Thing };
 export interface Picture {
-  turn: number[];
-  away: number;
+  /** The matter is in the first shape, or on its way to the second. */
+  shape: Shape;
+  next: Shape | null;
+  morph: number;
+  web: Web;
+  knot: Knot;
+  strings: Float32Array | null;
+  cone: Cone | null;
+  /** How open the cone is. */
+  open: number;
+  /** How far off is what is sharp, the size of a point there. */
+  focus: number;
   size: number;
-  webs: Web[];
-  clouds: Cloud[];
-  hoops: { list: Hoop[]; stretch: number; focus: Vec3 } | null;
-  strings: { at: Float32Array; lit: number; grown: number } | null;
   veil: Vec3;
   exposure: number;
   /** Where the middle of the scene is, in halves of the screen. */
@@ -263,35 +513,42 @@ export interface Picture {
   blur: number;
   /** The gas between the points. */
   gas: number;
+  /** What must be brighter than this to have a halo. */
+  floor: number;
+  time: number;
+  /** The part of the points drawn, from 0 to 1. */
+  part: number;
+  /** Draws what is solid, under the points; whether it has fine edges. */
+  solid: { draw: (view: View) => void; fine: boolean } | null;
+}
+/** What the solids need to draw where the points do. */
+export interface View {
+  focal: [number, number];
+  aside: [number, number];
+  width: number;
+  height: number;
 }
 
 /** How wide the cone opens. */
 export const OPEN = 0.4;
 
 export interface Scene {
+  gl: WebGL2RenderingContext;
   state(index: number, data: Uint16Array): void;
-  cloud(id: string, data: Uint16Array, small: boolean): void;
+  /** A shape of today, whole, or small for the cone. */
+  form(id: string, data: Uint16Array, small: boolean): void;
   forget(id: string): void;
-  holds(id: string): number;
+  holds(id: string): boolean;
   draw(picture: Picture): void;
 }
-
-export function scene(canvas: HTMLCanvasElement, loopPoints: number): Scene {
-  const context = canvas.getContext("webgl2", {
-    antialias: false,
-    alpha: false,
-    powerPreference: "high-performance",
-  });
-  if (context === null) throw new Error("ce navigateur n’a pas WebGL 2");
-  const gl = context;
-  const half =
-    gl.getExtension("EXT_color_buffer_float") !== null ||
-    gl.getExtension("EXT_color_buffer_half_float") !== null;
-  interface Program {
-    (name: string): WebGLUniformLocation | null;
-    use(): void;
-  }
-  const program = (vertex: string, fragment: string): Program => {
+export interface Program {
+  (name: string): WebGLUniformLocation | null;
+  use(): void;
+}
+export function programs(
+  gl: WebGL2RenderingContext,
+): (vertex: string, fragment: string) => Program {
+  return (vertex, fragment) => {
     const made = gl.createProgram();
     for (const [kind, text] of [
       [gl.VERTEX_SHADER, vertex],
@@ -321,19 +578,51 @@ export function scene(canvas: HTMLCanvasElement, loopPoints: number): Scene {
       },
     );
   };
-  const web = program(WEB, DOT);
-  const cloud = program(CLOUD, DOT);
+}
+
+/** A scene of `total` points, a power of 2 no less than the universe's, and
+ * strings of `loopPoints` places each. */
+export function scene(
+  canvas: HTMLCanvasElement,
+  total: number,
+  stride: number,
+  loopPoints: number,
+): Scene {
+  const context = canvas.getContext("webgl2", {
+    antialias: false,
+    alpha: false,
+    powerPreference: "high-performance",
+  });
+  if (context === null) throw new Error("ce navigateur n’a pas WebGL 2");
+  const gl = context;
+  const half =
+    gl.getExtension("EXT_color_buffer_float") !== null ||
+    gl.getExtension("EXT_color_buffer_half_float") !== null;
+  const program = programs(gl);
+  const matter = program(MATTER, DOT);
   const loops = program(LOOPS, DOT);
   const hoop = program(HOOP, DOT);
   const down = program(WHOLE, DOWN);
   const up = program(WHOLE, UP);
   const finish = program(WHOLE, FINISH);
 
-  const states = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D_ARRAY, states);
-  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16UI, SIDE, SIDE, LAYERS);
+  const layers = (side: number, depth: number): WebGLTexture => {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16UI, side, side, depth);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, p, gl.NEAREST);
+    return texture;
+  };
+  const states = layers(SIDE, LAYERS);
+  const wide = Math.sqrt(total);
+  if (!Number.isInteger(wide)) throw new Error("the points must fill a square");
+  const forms = layers(wide, SLOTS);
+  const rows = SMALL / wide;
+  const strings = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, strings);
   for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, p, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
 
   const none = gl.createVertexArray();
   const line = gl.createVertexArray();
@@ -343,19 +632,45 @@ export function scene(canvas: HTMLCanvasElement, loopPoints: number): Scene {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
 
-  interface Held {
-    array: WebGLVertexArrayObject;
-    buffer: WebGLBuffer;
-    count: number;
+  // The first layer holds the small shapes, the others one whole shape each.
+  const small = new Map<string, number>();
+  interface Slot {
+    id: string;
+    ready: boolean;
   }
-  const clouds = new Map<string, Held>();
-  const forget = (key: string): void => {
-    const old = clouds.get(key);
-    if (old === undefined) return;
-    gl.deleteVertexArray(old.array);
-    gl.deleteBuffer(old.buffer);
-    clouds.delete(key);
-  };
+  const slots: (Slot | null)[] = Array.from({ length: SLOTS }, () => null);
+  slots[0] = { id: "", ready: true };
+  // A shape goes to the graphics card a few rows a frame: no frame waits.
+  const coming: { slot: number; mine: Slot; data: Uint16Array; row: number }[] = [];
+  function carry(): void {
+    const next = coming[0];
+    if (next === undefined) return;
+    if (slots[next.slot] !== next.mine) {
+      coming.shift();
+      return;
+    }
+    const many = Math.min(wide - next.row, Math.max(64, Math.floor(262144 / wide)));
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, forms);
+    gl.texSubImage3D(
+      gl.TEXTURE_2D_ARRAY,
+      0,
+      0,
+      next.row,
+      next.slot,
+      wide,
+      many,
+      1,
+      gl.RGBA_INTEGER,
+      gl.UNSIGNED_SHORT,
+      next.data,
+      4 * wide * next.row,
+    );
+    next.row += many;
+    if (next.row < wide) return;
+    next.mine.ready = true;
+    coming.shift();
+  }
 
   interface Target {
     texture: WebGLTexture;
@@ -365,6 +680,23 @@ export function scene(canvas: HTMLCanvasElement, loopPoints: number): Scene {
   }
   let targets: Target[] = [];
   let haze: Target | null = null;
+  let depth: WebGLRenderbuffer | null = null;
+  // Where the solids are drawn when their edges must be fine: four readings a
+  // pixel, brought to one before the points come.
+  let fine: {
+    frame: WebGLFramebuffer;
+    colour: WebGLRenderbuffer;
+    depth: WebGLRenderbuffer;
+  } | null = null;
+  /** Whether this card can hold it at all. */
+  let whole = true;
+  const samples = half
+    ? Math.min(
+        4,
+        (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array)[0] ??
+          0,
+      )
+    : 0;
   let [width, height] = [0, 0];
   function sized(): void {
     if (canvas.width === width && canvas.height === height) return;
@@ -373,6 +705,13 @@ export function scene(canvas: HTMLCanvasElement, loopPoints: number): Scene {
     for (const t of haze === null ? targets : [...targets, haze]) {
       gl.deleteTexture(t.texture);
       gl.deleteFramebuffer(t.frame);
+    }
+    gl.deleteRenderbuffer(depth);
+    if (fine !== null) {
+      gl.deleteFramebuffer(fine.frame);
+      gl.deleteRenderbuffer(fine.colour);
+      gl.deleteRenderbuffer(fine.depth);
+      fine = null;
     }
     const made = [0, 1, 2, 3, 4, 5, 2].map((i) => {
       const w = Math.max(2, width >> i);
@@ -392,10 +731,38 @@ export function scene(canvas: HTMLCanvasElement, loopPoints: number): Scene {
     });
     haze = made.pop() ?? null;
     targets = made;
+    depth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, targets[0]?.frame ?? null);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
   }
-  const start = performance.now();
+  function finer(): WebGLFramebuffer | null {
+    if (samples < 2) return null;
+    if (fine === null) {
+      const [frame, colour, deep] = [
+        gl.createFramebuffer(),
+        gl.createRenderbuffer(),
+        gl.createRenderbuffer(),
+      ];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      for (const [buffer, kind, place] of [
+        [colour, gl.RGBA16F, gl.COLOR_ATTACHMENT0],
+        [deep, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT],
+      ] as const) {
+        gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, kind, width, height);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, place, gl.RENDERBUFFER, buffer);
+      }
+      fine = { frame, colour, depth: deep };
+      whole = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    }
+    return whole ? fine.frame : null;
+  }
 
+  const start = performance.now();
   return {
+    gl,
     state(index, data) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, states);
@@ -413,23 +780,42 @@ export function scene(canvas: HTMLCanvasElement, loopPoints: number): Scene {
         data,
       );
     },
-    cloud(id, data, small) {
-      const key = small ? `${id}-small` : id;
-      forget(key);
-      const array = gl.createVertexArray();
-      const buffer = gl.createBuffer();
-      gl.bindVertexArray(array);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, true, 0, 0);
-      gl.bindVertexArray(none);
-      clouds.set(key, { array, buffer, count: data.length / 4 });
+    form(id, data, isSmall) {
+      if (isSmall) {
+        const at = small.get(id) ?? small.size;
+        small.set(id, at);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, forms);
+        gl.texSubImage3D(
+          gl.TEXTURE_2D_ARRAY,
+          0,
+          0,
+          at * rows,
+          0,
+          wide,
+          rows,
+          1,
+          gl.RGBA_INTEGER,
+          gl.UNSIGNED_SHORT,
+          data,
+        );
+        return;
+      }
+      if (slots.some((s) => s?.id === id)) return;
+      const free = slots.indexOf(null);
+      if (free < 0) return;
+      const mine = { id, ready: false };
+      slots[free] = mine;
+      coming.push({ slot: free, mine, data, row: 0 });
     },
-    forget,
-    holds: (id) => clouds.get(id)?.count ?? 0,
+    forget(id) {
+      const i = slots.findIndex((s) => s?.id === id);
+      if (i > 0) slots[i] = null;
+    },
+    holds: (id) => slots.some((s) => s?.id === id && s.ready),
     draw(picture) {
       sized();
+      carry();
       const main = targets[0];
       if (main === undefined) return;
       gl.enable(gl.BLEND);
@@ -438,101 +824,213 @@ export function scene(canvas: HTMLCanvasElement, loopPoints: number): Scene {
       const f = 1.5;
       const tall = width < height;
       const focal: [number, number] = tall ? [f, (f * width) / height] : [(f * height) / width, f];
-      const { aside } = picture;
+      const { aside, cone, open } = picture;
       const narrow = Math.min(width, height);
       let mist = 0;
       const set = (p: Program): ((name: string, v: number) => void) => {
         p.use();
         gl.uniform2fv(p("focal"), focal);
         gl.uniform2fv(p("aside"), aside);
-        gl.uniformMatrix3fv(p("turn"), false, picture.turn);
         const one = (name: string, v: number): void => {
           gl.uniform1f(p(name), v);
         };
-        one("away", picture.away);
+        one("focus", picture.focus);
         one("size", (picture.size * narrow) / 1.5 / (mist > 0 ? 4 : 1));
         one("soft", mist > 0 ? narrow / 20 : narrow / 30);
         one("blur", mist > 0 ? 0 : picture.blur * narrow);
         one("mist", mist);
         return one;
       };
-      // Twice: the gas on a quarter of the picture, then the points.
-      const passes: [Target, number][] = [];
-      if (haze !== null && picture.gas > 0) passes.push([haze, narrow / 58]);
-      passes.push([main, 0]);
-      for (const [target, spread] of passes) {
-        mist = spread;
+      const kinds = [picture.shape, picture.next ?? picture.shape].map((s) =>
+        "web" in s ? 0 : "knot" in s ? 2 : 1,
+      );
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, strings);
+      if (picture.strings !== null)
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGB32F,
+          loopPoints,
+          picture.strings.length / 3 / loopPoints,
+          0,
+          gl.RGB,
+          gl.FLOAT,
+          picture.strings,
+        );
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, forms);
+      gl.activeTexture(gl.TEXTURE0);
+      const many = Math.max(COUNT, Math.round(total * picture.part));
+      // Many points, each fainter and finer: the same light.
+      const finerBy = (many / COUNT) ** -0.26;
+      const paint = (things: (Thing | null)[], thin: boolean): ((n: string, v: number) => void) => {
+        const one = set(matter);
+        gl.uniform1i(matter("states"), 0);
+        gl.uniform1i(matter("forms"), 1);
+        gl.uniform1i(matter("strings"), 2);
+        gl.uniform1i(matter("side"), wide);
+        gl.uniform1ui(matter("total"), total);
+        gl.uniform1ui(matter("stride"), stride);
+        one("time", picture.time);
+        for (const [w, t] of things.entries()) {
+          if (t === null) continue;
+          const at = (name: string): WebGLUniformLocation | null => matter(`${name}[${String(w)}]`);
+          gl.uniformMatrix3fv(at("way"), false, t.way);
+          gl.uniform3fv(at("from"), t.from);
+          gl.uniform1i(at("play"), t.play);
+          gl.uniform1f(at("beat"), t.beat);
+          gl.uniform1f(at("over"), t.over);
+          gl.uniform1f(at("shine"), t.lit);
+          gl.uniform3fv(matter(`palette[${String(5 * w)}]`), t.palette);
+          const layer = slots.findIndex((s) => s?.id === t.id && s.ready);
+          const whole = !thin && layer > 0;
+          gl.uniform1i(at("slot"), whole ? layer : 0);
+          gl.uniform1i(at("little"), whole ? -1 : (small.get(t.id) ?? 0) * SMALL);
+        }
+        return one;
+      };
+
+      // First what is solid, then the points over it, hidden where it is
+      // nearer; the gas between them on a quarter of the picture.
+      const solid = picture.solid;
+      gl.bindVertexArray(none);
+      if (haze !== null && picture.gas > 0) {
+        mist = narrow / 58;
+        body(haze);
+      }
+      mist = 0;
+      let fineFrame: WebGLFramebuffer | null = null;
+      if (solid?.fine === true) fineFrame = finer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fineFrame ?? main.frame);
+      gl.viewport(0, 0, width, height);
+      gl.depthMask(true);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (solid !== null) {
+        solid.draw({ focal, aside, width, height });
+        gl.bindVertexArray(none);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, forms);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, strings);
+        gl.activeTexture(gl.TEXTURE0);
+      }
+      if (fineFrame !== null) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fineFrame);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, main.frame);
+        gl.blitFramebuffer(
+          0,
+          0,
+          width,
+          height,
+          0,
+          0,
+          width,
+          height,
+          gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT,
+          gl.NEAREST,
+        );
+        gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+      }
+      body(main);
+      function body(target: Target): void {
         gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
         gl.viewport(0, 0, target.w, target.h);
-        gl.clearColor(0, 0, 0, 1);
-        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (mist > 0) {
+          gl.clearColor(0, 0, 0, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.disable(gl.DEPTH_TEST);
+        } else {
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LEQUAL);
+          gl.depthMask(false);
+        }
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
         gl.bindVertexArray(none);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, null);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, states);
-        for (const w of picture.webs) {
-          const one = set(web);
-          gl.uniform1i(web("states"), 0);
-          one("layer", w.layer);
-          one("cone", w.cone === null ? 0 : 1);
-          one("reach", w.reach);
-          one("lit", w.lit * (mist > 0 ? picture.gas : 1));
-          one("gas", w.gas * (mist > 0 ? picture.gas * 0.6 : 1));
-          one("contrast", w.contrast);
-          one("lattice", w.lattice);
-          one("stretch", w.stretch);
-          one("open", OPEN);
-          gl.uniform3fv(web("target"), w.target);
-          gl.uniform3fv(web("heat"), w.heat);
-          gl.uniform3fv(web("focus"), w.focus);
-          if (w.cone !== null) {
-            gl.uniform1fv(web("past"), w.cone.past);
-            gl.uniform1fv(web("shining"), w.cone.shining);
-            gl.uniform3fv(web("tone"), w.cone.tone);
-          }
-          gl.drawArrays(gl.POINTS, 0, COUNT);
+        const dim = mist > 0 ? picture.gas : 1;
+        const one = paint(
+          [picture.shape, picture.next].map((s) => (s !== null && "thing" in s ? s.thing : null)),
+          false,
+        );
+        gl.uniform1i(matter("kindA"), kinds[0] ?? 0);
+        gl.uniform1i(matter("kindB"), kinds[1] ?? 0);
+        one("morph", picture.next === null ? 0 : picture.morph);
+        one("open", cone === null ? 0 : open);
+        one("size", ((picture.size * narrow) / 1.5 / (mist > 0 ? 4 : 1)) * finerBy);
+        one("weigh", (COUNT / many / finerBy ** 2) * dim);
+        const { web, knot } = picture;
+        one("layer", web.layer);
+        one("reach", web.reach);
+        one("lit", web.lit);
+        one("gas", web.gas * (mist > 0 ? 0.6 : 1));
+        one("contrast", web.contrast);
+        one("lattice", web.lattice);
+        one("cold", web.cold);
+        one("fog", web.fog);
+        gl.uniform3fv(matter("target"), web.target);
+        gl.uniform3fv(matter("heat"), web.heat);
+        gl.uniform3fv(matter("webAt"), web.from);
+        gl.uniformMatrix3fv(matter("web"), false, web.way);
+        gl.uniformMatrix3fv(matter("knot"), false, knot.way);
+        gl.uniform3fv(matter("knotAt"), knot.from);
+        one("fresh", knot.lit);
+        one("grown", knot.grown);
+        if (cone !== null) {
+          gl.uniformMatrix3fv(matter("cone"), false, cone.way);
+          gl.uniform3fv(matter("coneAt"), cone.from);
+          gl.uniform3fv(matter("held"), cone.held);
+          gl.uniform1fv(matter("past"), cone.past);
+          gl.uniform1fv(matter("shining"), cone.shining);
+          gl.uniform3fv(matter("tone"), cone.tone);
+          one("coneLit", cone.lit);
+          one("wide", OPEN);
         }
-        for (const c of picture.clouds) {
-          const held = clouds.get(c.small ? `${c.id}-small` : c.id) ?? clouds.get(`${c.id}-small`);
-          if (held === undefined) continue;
-          const one = set(cloud);
-          // Fewer points carry the light of all.
-          const thin = Math.min(9, Math.sqrt(COUNT / held.count) * (c.small ? 0.5 : 1));
-          one("lit", c.lit * thin * (mist > 0 ? 1.7 * picture.gas : 1));
-          one("stretch", c.stretch);
-          gl.uniform3fv(cloud("palette"), c.palette);
-          gl.uniform3fv(cloud("place"), c.place);
-          gl.uniformMatrix3fv(cloud("own"), false, c.own);
-          gl.bindVertexArray(held.array);
-          gl.drawArrays(gl.POINTS, 0, mist > 0 ? Math.ceil(held.count / 4) : held.count);
+        gl.drawArrays(gl.POINTS, 0, mist > 0 ? Math.ceil(many / 4) : many);
+        for (const t of cone?.things ?? []) {
+          if (!small.has(t.id)) continue;
+          const each = paint([t], true);
+          gl.uniform1i(matter("kindA"), 1);
+          each("morph", 0);
+          each("open", 0);
+          each("weigh", 2.8 * dim);
+          gl.drawArrays(gl.POINTS, 0, mist > 0 ? SMALL / 4 : SMALL);
         }
-        gl.bindVertexArray(none);
       }
-      if (picture.hoops !== null) {
+      if (cone !== null) {
         const one = set(hoop);
-        one("open", OPEN);
-        one("stretch", picture.hoops.stretch);
-        gl.uniform3fv(hoop("focus"), picture.hoops.focus);
-        for (const o of picture.hoops.list) {
+        gl.uniformMatrix3fv(hoop("cone"), false, cone.way);
+        gl.uniform3fv(hoop("coneAt"), cone.from);
+        gl.uniform3fv(hoop("held"), cone.held);
+        one("wide", OPEN);
+        for (const o of cone.hoops) {
           one("h", o.h);
           gl.uniform3fv(hoop("colour"), o.colour);
           gl.drawArrays(gl.POINTS, 0, 720);
         }
       }
-      if (picture.strings !== null) {
+      if (picture.strings !== null && picture.knot.lit > 0.002) {
         const one = set(loops);
         gl.bindVertexArray(line);
         gl.bindBuffer(gl.ARRAY_BUFFER, ink);
-        gl.bufferData(gl.ARRAY_BUFFER, picture.strings.at, gl.STREAM_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, picture.strings, gl.STREAM_DRAW);
+        gl.uniformMatrix3fv(loops("knot"), false, picture.knot.way);
+        gl.uniform3fv(loops("knotAt"), picture.knot.from);
         one("points", loopPoints);
-        one("fresh", picture.strings.lit);
-        one("grown", picture.strings.grown);
-        gl.drawArrays(gl.POINTS, 0, picture.strings.at.length / 3);
+        one("fresh", picture.knot.lit);
+        one("grown", picture.knot.grown);
+        gl.drawArrays(gl.POINTS, 0, picture.strings.length / 3);
       }
+      gl.disable(gl.DEPTH_TEST);
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
       gl.bindVertexArray(none);
       gl.disable(gl.BLEND);
-      const into = (t: Target, from: Target, p: typeof down): void => {
+      const into = (t: Target, from: Target, p: Program): void => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, t.frame);
         gl.viewport(0, 0, t.w, t.h);
         gl.bindTexture(gl.TEXTURE_2D, from.texture);
@@ -541,11 +1039,15 @@ export function scene(canvas: HTMLCanvasElement, loopPoints: number): Scene {
       };
       gl.activeTexture(gl.TEXTURE0);
       down.use();
+      gl.uniform1i(down("source"), 0);
       for (const [i, t] of targets.entries()) {
         const larger = targets[i - 1];
-        if (larger !== undefined) into(t, larger, down);
+        if (larger === undefined) continue;
+        gl.uniform1f(down("floor_"), i === 1 ? picture.floor : 0);
+        into(t, larger, down);
       }
       up.use();
+      gl.uniform1i(up("source"), 0);
       gl.enable(gl.BLEND);
       gl.uniform1f(up("weight"), 0.8);
       for (let i = targets.length - 1; i > 1; i--) {

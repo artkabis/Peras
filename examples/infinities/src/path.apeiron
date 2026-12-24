@@ -1,0 +1,176 @@
+// The path of the eye from the Milky Way to the smallest things: how wide it
+// sees at each place of the ring, and the point it looks at. Between the
+// Earth and the visitor of the detector nothing is cut: one camera falls from
+// 26,000 km to a metre, along one line.
+
+// The point looked at, in metres: x to the east, y up, z to the north, from
+// the ground at the middle of the collider's ring.
+export struct Eye {
+  // The width drawn, in metres.
+  wide: number;
+  x: number;
+  y: number;
+  z: number;
+  // How far the eye has turned from the globe to the country, from the
+  // country to the tunnel, from the tunnel to the detector, 0 to 1 each.
+  landed: number;
+  entered: number;
+  arrived: number;
+  // Along the beam, in metres from the detector's middle.
+  along: number;
+}
+
+const EARTH = 6.371e6;
+// The detector, from the ring's middle, and the way its beam goes.
+const HALLX = -836.0;
+const HALLZ = -4160.0;
+const EAST = 0.98;
+const NORTH = -0.197;
+
+fn smooth(a: number, b: number, x: number): number {
+  const t = ((x - a) / (b - a)).max(0.0).min(1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+
+// A value that passes through points, place then value, with no corner.
+fn keyed(points: Array<number>, x: number): number {
+  for (let i = 2; i < points.length; i += 2) {
+    if (x <= points[i]) {
+      const t = smooth(points[i - 2], points[i], x);
+      return points[i - 1] + (points[i + 1] - points[i - 1]) * t;
+    }
+  }
+  return points[points.length - 1];
+}
+
+// The least of `x` and 1, with no corner between them.
+fn atMost(x: number): number {
+  return x / (1.0 + x.pow(6.0)).pow(1.0 / 6.0);
+}
+
+// The width seen at a place of the ring, in metres, as it is told.
+export fn wideAt(place: number): number {
+  return (10.0).pow(
+    keyed(
+      [
+        0.28,
+        23.1,
+        0.295,
+        21.07,
+        0.309,
+        21.0,
+        0.334,
+        12.95,
+        0.347,
+        12.9,
+        0.374,
+        7.46,
+        0.388,
+        7.4,
+        0.415,
+        4.36,
+        0.425,
+        4.3,
+        0.443,
+        0.8,
+        0.452,
+        0.76,
+        0.469,
+        1.7,
+        0.479,
+        1.66,
+        0.4895,
+        0.65,
+        0.501,
+        -3.58,
+        0.518,
+        -3.62,
+        0.55,
+        -8.04,
+        0.577,
+        -8.08,
+        0.613,
+        -8.49,
+        0.646,
+        -8.53,
+        0.69,
+        -14.4,
+        0.722,
+        -14.44,
+        0.771,
+        -14.7,
+        0.81,
+        -14.74,
+        0.87,
+        -17.8,
+        0.917,
+        -17.84,
+        0.95,
+        -35.0,
+      ],
+      place,
+    ),
+  );
+}
+
+// The eye from the Solar System to the detector.
+export fn eyeAt(place: number): Eye {
+  const wide = (10.0).pow(
+    keyed(
+      [
+        0.336,
+        9.05,
+        0.374,
+        7.46,
+        0.388,
+        7.4,
+        0.415,
+        4.36,
+        0.425,
+        4.3,
+        0.443,
+        0.8,
+        0.452,
+        0.76,
+        0.469,
+        1.7,
+        0.479,
+        1.66,
+        0.4895,
+        0.65,
+        0.503,
+        -2.0,
+      ],
+      place,
+    ),
+  );
+  // From the Earth's middle to the ground of Geneva.
+  const deep = EARTH * atMost((wide / 2.6e7).pow(1.3));
+  // From the ring's middle to a place of the tunnel, then along it.
+  const along = keyed([0.437, -170.0, 0.455, -128.0, 0.47, 0.0], place);
+  const inside = 1.0 - smooth(0.455, 0.468, place);
+  const past = (-26.5 - along).max(0.0);
+  const aside = past * past / 8486.0 + 0.95 * inside;
+  const near = 1.0 - atMost((wide / 2.2e4).pow(1.25));
+  let x = (HALLX + EAST * along - NORTH * aside) * near;
+  let y = 0.5 * inside * near - deep;
+  let z = (HALLZ + NORTH * along + EAST * aside) * near;
+  // Then the visitor on the bridge.
+  if (place > 0.479) {
+    const left = (wide / 50.0).min(1.0).pow(0.9);
+    const there = 1.0 - left;
+    x += (EAST * -13.6 - NORTH * 0.12) * there;
+    y += -3.42 * there;
+    z += (NORTH * -13.6 + EAST * 0.12) * there;
+  }
+  return Eye(
+    wide,
+    x,
+    y,
+    z,
+    smooth(0.382, 0.413, place),
+    smooth(0.427, 0.442, place),
+    smooth(0.4635, 0.476, place),
+    along,
+  );
+}

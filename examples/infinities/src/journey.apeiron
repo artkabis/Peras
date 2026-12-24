@@ -17,6 +17,11 @@ export struct Stop {
   why: String;
   // The width shown, in metres, for the things of today; 0 for the times.
   size: number;
+  // One figure of its own, and what it is.
+  fact: String;
+  factName: String;
+  // Whose the photographs are.
+  credit: String;
 }
 
 export struct Moment {
@@ -52,142 +57,265 @@ export fn stops(): Array<Stop> {
       "Cordes",
       GUESS,
       -0.05,
-      0.045,
+      0.03,
       "À la plus petite échelle qui ait un sens, la matière serait faite de cordes. Chaque façon de vibrer serait une particule. Et tout l’univers visible a commencé dans une taille infime : ici, les deux infinis se touchent.",
       "Aucune expérience ne l’a encore montré. Les boucles sont des solutions exactes de l’équation d’une corde relativiste ; leur taille à l’écran, elle, est inventée.",
       0.0,
+      "",
+      "",
+      "",
     ),
     Stop(
       "inflation",
       "Un frisson quantique, étiré",
       "Inflation",
       MODEL,
-      0.045,
-      0.11,
+      0.03,
+      0.065,
       "Le vide n’est jamais tranquille. En une fraction de seconde, l’espace s’étire démesurément et fige ses frissons : des zones à peine plus denses, d’autres à peine moins.",
       "C’est ici que l’infiniment petit devient l’infiniment grand. Ces points gardent leur place jusqu’à aujourd’hui : les zones claires deviendront les amas de galaxies.",
       0.0,
+      "",
+      "",
+      "",
     ),
     Stop(
       "plasma",
       "Un brouillard brûlant",
       "Plasma",
       MODEL,
-      0.11,
-      0.175,
+      0.065,
+      0.1,
       "Tout l’univers est plus chaud qu’une étoile. La lumière rebondit sur les électrons libres : rien n’est transparent. En trois minutes naissent les noyaux d’hydrogène et d’hélium.",
       "Les proportions d’hydrogène et d’hélium mesurées dans les plus vieux nuages de gaz sont celles que ce modèle prédit.",
       0.0,
+      "",
+      "",
+      "",
     ),
     Stop(
       "lumiere",
       "La première lumière",
       "Première lumière",
       SEEN,
-      0.175,
-      0.24,
+      0.1,
+      0.135,
       "À 3 000 degrés, les électrons rejoignent les noyaux et le brouillard se lève. Cette lumière voyage encore : c’est la plus vieille image que nous ayons, celle du satellite Planck.",
       "Sa couleur est calculée par la loi de Planck. Les taches réelles diffèrent d’un cent‑millième ; elles sont ici amplifiées pour être visibles.",
       0.0,
+      "",
+      "",
+      "",
     ),
     Stop(
       "sombres",
       "Les âges sombres",
       "Âges sombres",
       MODEL,
-      0.24,
-      0.295,
+      0.135,
+      0.17,
       "La lumière refroidit et quitte le visible. Aucune étoile ne brille encore. Dans le noir, la gravité travaille : ce qui était un peu plus dense attire le reste.",
       "Cette période n’a jamais été vue directement. Des radiotélescopes cherchent son signal, une onde de l’hydrogène étirée à plusieurs mètres.",
       0.0,
+      "",
+      "",
+      "",
     ),
     Stop(
       "toile",
       "La toile cosmique",
       "Toile cosmique",
       SEEN,
-      0.295,
-      0.405,
+      0.17,
+      0.25,
       "La matière se vide des creux, glisse le long de filaments et s’entasse à leurs croisements. Les étoiles s’allument, les galaxies s’assemblent, les amas grandissent.",
       "Chaque point pèse environ 500 milliards de soleils. Leur chute est calculée en Peras, sur votre appareil, avec la matière et l’énergie sombre mesurées par Planck.",
       0.0,
+      "",
+      "",
+      "",
     ),
     Stop(
       "amas",
       "Un amas de galaxies",
       "Amas",
       SEEN,
-      0.405,
-      0.445,
+      0.25,
+      0.28,
       "Nous voici au croisement le plus dense de ce cube : des centaines de galaxies retenues par une matière que personne n’a encore vue.",
-      "Ce lieu n’est sur aucune carte du ciel : le hasard de départ est tiré ici. Mais ses formes suivent les mêmes lois que le vrai ciel.",
+      "Les galaxies sont de vraies photos de Hubble, posées là où la matière calculée est la plus dense. En bleu, la matière que personne ne voit. Ce lieu n’est sur aucune carte : le hasard de départ est tiré ici.",
       0.0,
+      "",
+      "",
+      "Galaxies : NASA, ESA, Hubble Heritage (STScI/AURA), ESA/Hubble.",
     ),
     Stop(
       "galaxie",
-      "Une galaxie comme la nôtre",
-      "Galaxie",
+      "La Voie lactée, notre galaxie",
+      "Voie lactée",
       SEEN,
-      0.445,
-      0.485,
-      "Des centaines de milliards d’étoiles en un disque mince, traversé d’une barre. Le Soleil serait à mi‑chemin du bord, sur un bras discret, et en fait le tour en 230 millions d’années.",
-      "Les bras ne sont pas des objets : ce sont les endroits où les orbites se resserrent, comme un embouteillage. C’est ainsi qu’ils sont dessinés, orbite par orbite.",
+      0.28,
+      0.32,
+      "Des centaines de milliards d’étoiles en un disque mince, traversé d’une barre. Le Soleil est à mi‑chemin du bord, sur un bras discret, et en fait le tour en 230 millions d’années. C’est là que nous allons.",
+      "Personne ne l’a jamais vue de dehors. Cette carte de la NASA est tirée des étoiles comptées par le télescope Spitzer ; chaque point est né là où elle est lumineuse.",
       1.17e21,
+      "230 millions d’années",
+      "Un tour du Soleil",
+      "Carte : NASA/JPL‑Caltech, R. Hurt (SSC).",
+    ),
+    Stop(
+      "soleil",
+      "Le Système solaire, aujourd’hui",
+      "Soleil",
+      SEEN,
+      0.32,
+      0.36,
+      "Huit planètes autour d’une étoile ordinaire. Chacune est à sa place du jour, calculée par les lois de Kepler. Notre chemin mène à la troisième, le point bleu.",
+      "Les directions sont justes à une fraction de degré. Le Soleil est vu en ultraviolet par la sonde SDO. Les distances sont resserrées et les planètes très grossies : à la vraie échelle, on ne verrait rien.",
+      9.0e12,
+      "8,3 minutes",
+      "La lumière du Soleil jusqu’à nous",
+      "Photos : NASA/SDO, NASA/JPL‑Caltech. Étoiles : catalogue Hipparcos, NASA.",
+    ),
+    Stop(
+      "terre",
+      "La Terre, et ce qui la protège",
+      "Terre",
+      SEEN,
+      0.36,
+      0.405,
+      "Un océan mince comme une peau, un peu d’air, et un champ magnétique qui détourne le vent du Soleil. Il allume les aurores là où il touche le sol. Sous Genève, des aimants détournent des protons de la même façon.",
+      "Le sol, les villes et les nuages du 22 septembre 2026 sont vus par satellite. Les lignes du champ, invisibles en vrai, sont celles d’un aimant que le vent solaire étire. L’heure est choisie et la Lune rapprochée.",
+      2.6e7,
+      "30 km par seconde",
+      "Vitesse autour du Soleil",
+      "Images : NASA EOSDIS GIBS (Blue Marble, Black Marble, VIIRS). Lune : NASA/JPL/USGS.",
+    ),
+    Stop(
+      "cern",
+      "Sous Genève, un anneau de 27 kilomètres",
+      "CERN",
+      SEEN,
+      0.405,
+      0.437,
+      "Entre le lac et le Jura, cent mètres sous terre, passe le grand collisionneur de hadrons. Deux faisceaux de protons y tournent en sens contraire, 11 245 fois par seconde.",
+      "Le paysage est réel, vu par satellite, son relief grossi une fois et demie. L’anneau est à sa vraie place ; sa lumière est ajoutée : du dehors, on ne voit rien.",
+      2.3e4,
+      "26 659 mètres",
+      "Longueur de l’anneau",
+      "Images : NASA EOSDIS GIBS, HLS (Landsat et Sentinel‑2), été 2026. Relief : ASTER GDEM, NASA et METI.",
+    ),
+    Stop(
+      "tunnel",
+      "Dans le tunnel, plus froid que l’espace",
+      "Tunnel",
+      SEEN,
+      0.437,
+      0.46,
+      "1 232 aimants bleus courbent la route des protons. Dedans, il fait −271 °C, plus froid que le vide entre les étoiles. Les deux faisceaux passent dans des tubes de cinq centimètres.",
+      "Les dimensions sont les vraies : quinze mètres par aimant, un tunnel de 3,8 mètres. Les protons, invisibles, vont ici cent millions de fois trop lentement.",
+      6.3,
+      "99,999999 %",
+      "De la vitesse de la lumière",
+      "",
+    ),
+    Stop(
+      "detecteur",
+      "Le détecteur, une cathédrale à protons",
+      "Détecteur",
+      SEEN,
+      0.46,
+      0.488,
+      "Au cœur de cette machine de 46 mètres, des protons se heurtent un milliard de fois par seconde. Chaque trace est une particule née à l’instant ; un aimant courbe sa route et la trahit. Sur la passerelle, une personne donne l’échelle : vous.",
+      "C’est ATLAS, simplifié et ouvert d’un quart. Le boson de Higgs y a été vu en 2012, et dans CMS de l’autre côté de l’anneau. Les traces suivent la loi des aimants, à 2 teslas.",
+      55.0,
+      "1 milliard par seconde",
+      "Collisions en son centre",
+      "",
     ),
     Stop(
       "vous",
       "Vous, exactement au milieu",
       "Vous",
       SEEN,
-      0.485,
-      0.545,
-      "Voici un ovule humain, votre première cellule : un dixième de millimètre. Il est autant de fois plus grand que la plus petite longueur qu’il est plus petit que l’univers visible.",
+      0.488,
+      0.53,
+      "Voici votre première cellule, un ovule : un dixième de millimètre. Il est autant de fois plus grand que la plus petite longueur qu’il est plus petit que l’univers visible.",
       "Le calcul est une moyenne géométrique : la racine du produit de la longueur de Planck et de la largeur de l’univers visible donne 0,12 millimètre.",
       0.00026,
+      "10³¹ fois de chaque côté",
+      "Écart avec les deux infinis",
+      "",
     ),
     Stop(
       "adn",
       "La recette, écrite en quatre lettres",
       "ADN",
       SEEN,
-      0.545,
-      0.63,
+      0.53,
+      0.595,
       "Deux brins enroulés, dix paires de lettres et demie par tour. Déplié, celui d’une seule de vos cellules mesure deux mètres. Ses atomes de carbone ont été forgés dans des étoiles.",
       "Les distances sont celles de la forme B mesurée aux rayons X : un tour tous les 3,4 nanomètres, un rayon de 1 nanomètre, deux sillons inégaux.",
       9.0e-9,
+      "",
+      "",
+      "",
     ),
     Stop(
       "atome",
       "Un atome, surtout du vide",
       "Atome",
       SEEN,
-      0.63,
-      0.73,
-      "L’électron n’est pas une bille sur une orbite : c’est une onde, et chaque point est un endroit où l’on pourrait le trouver. Le noyau est là, au centre, dessiné dix mille fois trop gros.",
+      0.595,
+      0.665,
+      "L’électron n’est pas une bille sur une orbite : c’est une onde, et chaque point est un endroit où l’on pourrait le trouver. Le noyau est là, au centre, dessiné dix mille fois trop gros. C’est lui, un proton, que le LHC accélère.",
       "Voici l’hydrogène dans son état 3d. Les points sont tirés exactement selon le carré de son onde ; les deux couleurs sont le signe de l’onde.",
       3.17e-9,
+      "",
+      "",
+      "",
     ),
     Stop(
       "proton",
       "Un proton, en ébullition",
       "Proton",
       SEEN,
-      0.73,
-      0.83,
+      0.665,
+      0.745,
       "Trois quarks, reliés par des tubes de gluons qui les tirent comme des élastiques. Les quarks ne font qu’un centième de sa masse : le reste est l’énergie de leur agitation.",
       "L’étalement de la charge est celui mesuré par des électrons. La forme des tubes vient de calculs sur réseau ; les couleurs des quarks sont une convention.",
       4.0e-15,
+      "",
+      "",
+      "",
+    ),
+    Stop(
+      "collision",
+      "Deux protons se percutent",
+      "Collision",
+      SEEN,
+      0.745,
+      0.835,
+      "Retour au cœur du détecteur, à l’instant du choc. Lancés presque à la vitesse de la lumière, les deux protons sont aplatis comme des crêpes. Leur énergie devient matière : des gerbes de particules qui n’existaient pas un instant plus tôt.",
+      "L’aplatissement est celui de la relativité : 7 000 fois, dessiné 30 fois. Les gerbes sont celles que les détecteurs voient, tirées ici au hasard.",
+      2.0e-15,
+      "",
+      "",
+      "",
     ),
     Stop(
       "higgs",
       "Le champ de Higgs",
       "Higgs",
       SEEN,
-      0.83,
+      0.835,
       0.95,
-      "Un champ emplit tout l’espace, même vide. Au début, il était au sommet de ce chapeau. En tombant dans le creux, il a donné leur masse aux particules. Son frémissement est le boson de Higgs.",
+      "Un choc sur des milliards fait vibrer le champ qui emplit tout l’espace : c’est le boson de Higgs. Au début, ce champ était au sommet de ce chapeau. En tombant dans le creux, il a donné leur masse aux particules.",
       "Le boson a été vu au CERN en 2012. La forme du chapeau est celle du modèle standard ; les mesures en cours cherchent à la vérifier.",
       1.6e-18,
+      "",
+      "",
+      "",
     ),
   ];
 }
@@ -239,7 +367,7 @@ fn scale(a: number): number {
 // The place on the ring of an age, for the stops of time.
 export fn placeOf(seconds: number): number {
   let low = 0.0;
-  let high = 0.405;
+  let high = 0.25;
   for (let i = 0; i < 40; i++) {
     const middle = (low + high) / 2.0;
     if (momentAt(middle).seconds < seconds) low = middle;
@@ -303,7 +431,12 @@ export fn sizeText(metres: number): String {
   if (light >= 1.0) return `${figures(light, 2)} années‑lumière`;
   if (metres >= 1.8e10 * 1440.0) return `${figures(light * 365.25, 2)} jours de lumière`;
   if (metres >= 1.8e10 * 60.0) return `${figures(light * 8766.0, 2)} heures de lumière`;
-  if (metres >= 1.0) return `${figures(light * 525960.0, 2)} minutes de lumière`;
+  if (metres >= 1.8e10) return `${figures(light * 525960.0, 2)} minutes de lumière`;
+  if (metres >= 1e9) return `${figures(metres / 1e9, 2)} millions de km`;
+  if (metres >= 1000.0) return `${figures(metres / 1000.0, 2)} km`;
+  if (metres >= 2.0) return `${figures(metres, 2)} mètres`;
+  if (metres >= 0.01) return `${figures(metres * 100.0, 2)} centimètres`;
+  if (metres >= 0.002) return `${figures(metres * 1000.0, 2)} millimètres`;
   if (metres >= 1e-5) return `${figures(metres * 1000.0, 2)} millimètre`;
   if (metres >= 1e-10) return `${figures(metres * 1e9, 2)} nanomètres`;
   return `${power(metres)} mètre`;
@@ -315,29 +448,24 @@ fn heatText(kelvin: number): String {
   return `−${figures(273.15 - kelvin, 3)} °C`;
 }
 
-// The three figures under a stop; `shown` is the part of the width seen.
+// The three figures under a stop. For the times, `shown` is the part of the
+// box seen, `side` its side in millions of parsecs; for the things of today,
+// `shown` is the width itself, in metres.
 export fn told(m: Moment, side: number, shown: number): Told {
   const s = stops()[m.stop];
   if (s.size > 0.0) {
-    const wide = s.size * shown;
-    let third = "d’aujourd’hui";
-    let name = "Lumière qui l’éclaire";
-    if (m.stop >= 9) {
-      third = ageText(matching(s.size));
+    let fact = s.fact;
+    let name = s.factName;
+    if (fact == "") {
+      fact = ageText(matching(s.size));
       name = "L’univers avait cette énergie à l’âge de";
-    } else if (m.stop == 8) {
-      third = "10³¹ fois de chaque côté";
-      name = "Écart avec les deux infinis";
-    } else {
-      third = "230 millions d’années";
-      name = "Un tour du Soleil";
     }
     return Told(
       ageText(m.seconds),
       "Âge de l’univers",
-      sizeText(wide),
+      sizeText(shown),
       "Largeur de ce qui est montré",
-      third,
+      fact,
       name,
     );
   }
