@@ -35,19 +35,19 @@ Les couleurs du gaz chaud sont la loi de Planck vue par un œil. Les mêmes fris
 
 Ce qui a une réponse connue lui est comparé, par les tests de l’exemple, à chaque commit. Les écarts, le 24 décembre 2026 :
 
-| Quoi                                                                            | Comparé à                                                           | Écart                                                   |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------- |
-| L’âge de l’univers                                                              | 13,787 ± 0,020 milliards d’années, Planck 2018                      | 1 million d’années                                      |
-| Son âge à la première lumière                                                   | 372 900 ± 1 000 ans, Planck 2018                                    | 1 100 ans                                               |
-| La croissance des plus grandes vagues de matière                                | La théorie, là où les ondulations sont basses et où elle est exacte | 0,9 %                                                   |
-| Le chemin de la lumière autour du trou noir                                     | Son intégrale calculée autrement, à soixante distances              | 0,0002° au plus                                         |
-| Le chemin de l’étoile déchirée                                                  | L’intégrale de la loi de Schwarzschild, trois orbites               | 0,0009° par tour au plus                                |
-| La place des planètes                                                           | Deux transits, cinq oppositions                                     | 0,06° au plus                                           |
-| L’électron 3d de l’hydrogène                                                    | 10,5 rayons de Bohr du noyau, en moyenne                            | 0,07 %                                                  |
-| L’étendue de la charge d’un proton                                              | 0,8408 fm, CODATA 2022                                              | 0,6 %                                                   |
-| Les phosphates de l’ADN                                                         | 0,95 nm de l’axe                                                    | 0,6 %                                                   |
-| Les toits et les arbres du CERN, à moins de 100 m de l’endroit où l’œil descend | Les hauteurs mesurées par laser                                     | 0,4 m pour la moitié des faces, 1,5 m pour neuf sur dix |
-| La lumière gardée en images, dans le tunnel et la caverne                       | Des rayons suivis de nouveau, à huit cents endroits                 | 5 % pour la moitié, 15 % pour neuf sur dix              |
+| Quoi                                                                            | Comparé à                                                           | Écart                                                               |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| L’âge de l’univers                                                              | 13,787 ± 0,020 milliards d’années, Planck 2018                      | 1 million d’années                                                  |
+| Son âge à la première lumière                                                   | 372 900 ± 1 000 ans, Planck 2018                                    | 1 100 ans                                                           |
+| La croissance des plus grandes vagues de matière                                | La théorie, là où les ondulations sont basses et où elle est exacte | 0,9 %                                                               |
+| Le chemin de la lumière autour du trou noir                                     | Son intégrale calculée autrement, à soixante distances              | 0,0002° au plus                                                     |
+| Le chemin de l’étoile déchirée                                                  | L’intégrale de la loi de Schwarzschild, trois orbites               | 0,0009° par tour au plus                                            |
+| La place des planètes                                                           | Deux transits, cinq oppositions                                     | 0,06° au plus                                                       |
+| L’électron 3d de l’hydrogène                                                    | 10,5 rayons de Bohr du noyau, en moyenne                            | Aucun au-delà du hasard du tirage : 0,02 % sur 4 millions de points |
+| L’étendue de la charge d’un proton                                              | 0,8408 fm, CODATA 2022                                              | 0,4 %, par la boîte, qui s’arrête à 2 fm du centre                  |
+| Les phosphates de l’ADN                                                         | 0,95 nm de l’axe                                                    | 0,5 %, par la largeur donnée à chacun, centré à 0,95                |
+| Les toits et les arbres du CERN, à moins de 100 m de l’endroit où l’œil descend | Les hauteurs mesurées par laser                                     | 0,4 m pour la moitié des faces, 1,5 m pour neuf sur dix             |
+| La lumière gardée en images, dans le tunnel et la caverne                       | Des rayons suivis de nouveau, à 775 endroits                        | 5 % pour la moitié, 15 % pour neuf sur dix                          |
 
 Un test refuse un écart bien plus grand que ceux‑là : les premiers laissaient passer 15 % pour la gravité, ce qui cachait que le 1 % annoncé ici était 1,5 (constat M093). L’aspect de la page se juge à l’œil, et ce qu’elle coûte est mesuré par la [décision 0092](../../docs/fr/decisions/0092-what-a-scene-costs.md).
 

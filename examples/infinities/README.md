@@ -35,19 +35,19 @@ The colours of the hot gas are Planck's law seen by an eye. The same ripples are
 
 What has a known answer is compared with it, by the example's tests, at every commit. The gaps, on 24 December 2026:
 
-| What                                                                      | Compared with                                         | Gap                                                |
-| ------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
-| The age of the universe                                                   | 13.787 ± 0.020 billion years, Planck 2018             | 1 million years                                    |
-| Its age at the first light                                                | 372,900 ± 1,000 years, Planck 2018                    | 1,100 years                                        |
-| How the largest waves of matter grow                                      | The theory, where ripples are low and it is exact     | 0.9 %                                              |
-| The way of light round the black hole                                     | Its integral computed another way, at sixty distances | 0.0002° at most                                    |
-| The way of the torn star                                                  | The integral of Schwarzschild's law, three orbits     | 0.0009° a turn at most                             |
-| The places of the planets                                                 | Two transits, five oppositions                        | 0.06° at most                                      |
-| Hydrogen's 3d electron                                                    | 10.5 Bohr radii from its nucleus, in the mean         | 0.07 %                                             |
-| The spread of a proton's charge                                           | 0.8408 fm, CODATA 2022                                | 0.6 %                                              |
-| The phosphates of the DNA                                                 | 0.95 nm from its axis                                 | 0.6 %                                              |
-| The roofs and the trees of CERN, within 100 m of where the eye comes down | The heights lasers measured                           | 0.4 m for half of the faces, 1.5 m for nine in ten |
-| The light kept in pictures, in the tunnel and the cavern                  | Rays followed again, at eight hundred places          | 5 % for half of them, 15 % for nine in ten         |
+| What                                                                      | Compared with                                         | Gap                                                         |
+| ------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
+| The age of the universe                                                   | 13.787 ± 0.020 billion years, Planck 2018             | 1 million years                                             |
+| Its age at the first light                                                | 372,900 ± 1,000 years, Planck 2018                    | 1,100 years                                                 |
+| How the largest waves of matter grow                                      | The theory, where ripples are low and it is exact     | 0.9 %                                                       |
+| The way of light round the black hole                                     | Its integral computed another way, at sixty distances | 0.0002° at most                                             |
+| The way of the torn star                                                  | The integral of Schwarzschild's law, three orbits     | 0.0009° a turn at most                                      |
+| The places of the planets                                                 | Two transits, five oppositions                        | 0.06° at most                                               |
+| Hydrogen's 3d electron                                                    | 10.5 Bohr radii from its nucleus, in the mean         | None beyond the draw's chance: 0.02 % over 4 million points |
+| The spread of a proton's charge                                           | 0.8408 fm, CODATA 2022                                | 0.4 %, by the box, which ends 2 fm from the centre          |
+| The phosphates of the DNA                                                 | 0.95 nm from its axis                                 | 0.5 %, by the width given to each one, its centre at 0.95   |
+| The roofs and the trees of CERN, within 100 m of where the eye comes down | The heights lasers measured                           | 0.4 m for half of the faces, 1.5 m for nine in ten          |
+| The light kept in pictures, in the tunnel and the cavern                  | Rays followed again, at 775 places                    | 5 % for half of them, 15 % for nine in ten                  |
 
 A test refuses a gap much larger than these: the first ones let through 15 % for gravity, which hid that the 1 % told here was 1.5 (finding M093). How the page looks is judged by eye, and what it costs is measured by [decision 0092](../../docs/en/decisions/0092-what-a-scene-costs.md).
 
