@@ -28,7 +28,7 @@ export function wheel(
   const g = context;
   let [w, h, scale] = [0, 0, 1];
   let at = 0;
-  const radius = (): number => Math.max(330, Math.min(760, w * 0.62));
+  const radius = (): number => Math.max(540, Math.min(760, w * 0.62));
   const top = 34;
 
   let finger: number | null = null;
@@ -119,7 +119,16 @@ export function wheel(
       }
       g.textAlign = "center";
       g.textBaseline = "middle";
-      for (const [i, s] of stops.entries()) {
+      // Where the whole ring is drawn small, if there is room.
+      const small = 30;
+      const [mx, my] = [w - small - 20, h - small - 14];
+      // The name under the mark first: another gives way where it would touch.
+      const taken: [number, number][] = [];
+      const here = stops.findIndex((s) => (now >= 0.95 ? now - 1 : now) < s.to);
+      const order = stops
+        .map((s, i) => ({ s, i, off: Math.abs(near((s.from + s.to) / 2)) }))
+        .sort((a, b) => Number(b.i === here) - Number(a.i === here) || a.off - b.off);
+      for (const { s, i } of order) {
         const middle = near((s.from + s.to) / 2);
         const [a, b] = [near(s.from), near(s.to)];
         if (Math.max(Math.abs(a), Math.abs(b)) > seen + 0.5) continue;
@@ -132,12 +141,27 @@ export function wheel(
         g.arc(cx, cy, r + 7, a - Math.PI / 2 + 0.006, b - Math.PI / 2 - 0.006);
         g.stroke();
         if (Math.abs(middle) > seen) continue;
+        const [x, y] = [cx + Math.sin(middle) * (r - 34), cy - Math.cos(middle) * (r - 34)];
         g.save();
-        g.translate(cx + Math.sin(middle) * (r - 34), cy - Math.cos(middle) * (r - 34));
+        g.translate(x, y);
         g.rotate(middle);
         g.fillStyle = inside ? "#fff" : "#d6d0c6";
         g.font = `${inside ? "600 16px" : "400 15px"} Commissioner, system-ui, sans-serif`;
-        g.fillText(s.short, 0, 0);
+        const long = g.measureText(s.short).width / 2;
+        const half = long / (r - 34) + 0.012;
+        // Whole or not there: it goes before the edge, and before the small ring.
+        const [ex, ey] = [Math.cos(middle) * long, Math.sin(middle) * long];
+        let free = Math.min(x, w - x) - Math.abs(ex);
+        if (w > 330) {
+          const along = ((mx - x) * ex + (my - y) * ey) / (long * long);
+          const t = Math.max(-1, Math.min(1, along));
+          free = Math.min(free, Math.hypot(x + ex * t - mx, y + ey * t - my) - small - 20);
+        }
+        g.globalAlpha *= Math.max(0, Math.min(1, free / 18));
+        if (taken.every(([a, b]) => middle + half < a || middle - half > b)) {
+          taken.push([middle - half, middle + half]);
+          g.fillText(s.short, 0, 0);
+        }
         g.restore();
       }
       // The mark, which does not move: a drop of the moment's light.
@@ -154,8 +178,6 @@ export function wheel(
       g.shadowBlur = 0;
 
       // The whole ring, small: the smallest and the first meet at its foot.
-      const small = 30;
-      const [mx, my] = [w - small - 20, h - small - 14];
       if (w > 330) {
         g.fillStyle = "rgb(0 0 0 / 0.55)";
         g.beginPath();

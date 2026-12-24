@@ -1,18 +1,25 @@
 import * as clock from "./clock.peras";
+import { COUNT } from "./cosmos.ts";
 import type { News, Order } from "./forge.ts";
 import Forge from "./forge.ts?worker&inline";
 import { matching, momentAt, placeOf, stops, told, type Moment } from "./journey.apeiron";
 import { glow } from "./light.ts";
+import { names } from "./names.ts";
+import { wideAt } from "./path.apeiron";
+import { pictures } from "./pictures.ts";
 import {
   LAYERS,
   MARKS,
   OPEN,
+  SMALL,
   scene,
-  type Cloud,
   type Picture,
-  type Vec3,
-  type Web,
+  type Shape,
+  type Thing,
 } from "./scene.ts";
+import { solids } from "./solid.ts";
+import { back, curve, mix, scaled, smooth, times, turned, type Vec3 } from "./space.ts";
+import { FACES, PHOTOS, things, today } from "./today.ts";
 import { wheel } from "./wheel.ts";
 
 const $ = (id: string): HTMLElement => {
@@ -29,145 +36,57 @@ const START = 0.04;
 const BETWEEN = (1 - START) / (LAYERS - 2);
 /** The cube's side today, in millions of parsecs. */
 const SIDE = 150;
-const FULL = 262144;
-const THIN = 32768;
-const SMALL = 8192;
+/** A phone carries the 262,144 masses of the universe; a computer, four
+ * points for each. */
+const TOTAL = matchMedia("(pointer: coarse)").matches || innerWidth < 700 ? COUNT : 4 * COUNT;
+/** As `stride` of matter.peras deals them. */
+const STRIDE = (Math.floor(TOTAL * 0.6180339887498949) | 1) >>> 0;
+const LOOP = 420;
 
 const journey = stops();
-const sky = scene(canvas, 420);
-const loops = clock.__perasHeap.array("f32", 3 * 90 * 420);
+const sky = scene(canvas, TOTAL, STRIDE, LOOP);
+const photos = pictures(sky.gl, TOTAL > COUNT ? 4096 : 2048);
+const solid = solids(sky.gl, photos);
+const loops = clock.__perasHeap.array("f32", 3 * 90 * LOOP);
+const label = names($("names"));
 
 // --- Curves -----------------------------------------------------------------
 
-const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-const smooth = (a: number, b: number, x: number): number => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-/** A value that passes through points along the ring, with no corner. */
-const curve =
-  (...points: [number, number][]) =>
-  (x: number): number => {
-    for (let i = 1; i < points.length; i++) {
-      const [x1, y1] = points[i] ?? [0, 0];
-      const [x0, y0] = points[i - 1] ?? [0, 0];
-      if (x <= x1) return mix(y0, y1, smooth(x0, x1, x));
-    }
-    return points.at(-1)?.[1] ?? 0;
-  };
-const rgb = (...c: Vec3[]): Float32Array => Float32Array.from(c.flat());
-
 /** The ring's place unrolled: the foot, -0.05 to 0.95. */
 const unrolled = (at: number): number => (at >= 0.95 ? at - 1 : at);
+/** The first stops were drawn on a wider ring: their curves keep its places. */
+const was = (place: number): number => {
+  // Between the web and the cluster its clock waits: a quasar is gone into.
+  const now = [-0.05, 0.02, 0.043, 0.068, 0.1, 0.122, 0.165, 0.24, 0.28, 0.32];
+  const then = [-0.05, 0.045, 0.11, 0.175, 0.24, 0.295, 0.3282, 0.3282, 0.445, 0.485];
+  let i = 1;
+  while (i < now.length - 1 && place > (now[i] ?? 1)) i++;
+  const [a, b] = [now[i - 1] ?? 0, now[i] ?? 1];
+  return mix(then[i - 1] ?? 0, then[i] ?? 1, (place - a) / (b - a));
+};
 
 // The universe along the ring.
-const swell = curve([0.05, Math.log(0.004)], [0.1, 0]);
-const gasOf = curve([0.048, 0], [0.07, 0.46], [0.11, 0.5], [0.175, 0.5], [0.22, 0.42], [0.272, 0]);
-const contrastOf = curve([0.05, 4.8], [0.1, 4], [0.122, 1], [0.175, 1.5], [0.212, 4.8]);
-const veilOf = curve([0.086, 0], [0.114, 3], [0.15, 1.3], [0.182, 0.85], [0.215, 0]);
-const litOf = curve([0.238, 0], [0.29, 1.7], [0.345, 1.25], [0.405, 1], [0.436, 1], [0.452, 0]);
+const swell = curve([0.058, Math.log(0.07)], [0.1, 0]);
+const gasOf = curve([0.03, 0.1], [0.058, 0.4], [0.11, 0.5], [0.175, 0.5], [0.22, 0.42], [0.272, 0]);
+const contrastOf = curve([0.05, 4.8], [0.1, 4], [0.122, 2.6], [0.175, 2.8], [0.212, 4.8]);
+const veilOf = curve([0.086, 0], [0.114, 0.55], [0.15, 0.4], [0.176, 0.34], [0.2, 0]);
+const litOf = curve([0.238, 0], [0.29, 1.7], [0.345, 1.25], [0.398, 1], [0.43, 0.26]);
 const nearOf = curve([0.4, 0.62], [0.436, 0.2]);
-const diveOf = curve([0.43, 0], [0.454, Math.log(12)]);
-const lightOf = curve([0.4, 1], [0.436, 0.5], [0.455, 1]);
-const stringsOf = curve([-0.06, 0], [-0.03, 1], [0.034, 1], [0.056, 0]);
-const loopsOf = curve([-0.06, 0.1], [-0.022, 1], [0.03, 1], [0.056, 0.12]);
-
-interface Thing {
-  stop: number;
-  palette: Float32Array;
-  lit: number;
-  /** How much of the picture it takes. */
-  size: number;
-  tilt: number;
-  roll: number;
-  spin: number;
-}
-const things: Record<string, Thing> = {
-  galaxie: {
-    stop: 7,
-    palette: rgb(
-      [1, 0.32, 0.4],
-      [0.42, 0.62, 1],
-      [0.78, 0.8, 0.92],
-      [1, 0.8, 0.55],
-      [1, 0.86, 0.62],
-    ),
-    lit: 0.03,
-    size: 0.52,
-    tilt: 0.55,
-    roll: 0.12,
-    spin: 1,
-  },
-  vous: {
-    stop: 8,
-    palette: rgb(
-      [0.2, 0.42, 0.8],
-      [0.24, 0.62, 0.72],
-      [0.95, 0.62, 0.42],
-      [1, 0.4, 0.3],
-      [1, 0.95, 0.8],
-    ),
-    lit: 0.028,
-    size: 0.56,
-    tilt: 0.1,
-    roll: 0,
-    spin: 1.4,
-  },
-  adn: {
-    stop: 9,
-    palette: rgb(
-      [1, 0.6, 0.2],
-      [0.72, 0.8, 0.92],
-      [0.12, 0.78, 0.72],
-      [0.95, 0.32, 0.28],
-      [1, 0.86, 0.36],
-    ),
-    lit: 0.034,
-    size: 0.5,
-    tilt: 0,
-    roll: 0.42,
-    spin: 4,
-  },
-  atome: {
-    stop: 10,
-    palette: rgb([0.1, 0.4, 1], [0.2, 0.62, 1], [1, 0.52, 0.2], [1, 0.62, 0.3], [1, 1, 1]),
-    lit: 0.04,
-    size: 0.5,
-    tilt: 0.15,
-    roll: 0.35,
-    spin: 2,
-  },
-  proton: {
-    stop: 11,
-    palette: rgb(
-      [0.05, 0.2, 0.42],
-      [1, 0.2, 0.14],
-      [0.24, 0.95, 0.36],
-      [0.25, 0.42, 1],
-      [1, 0.8, 0.45],
-    ),
-    lit: 0.045,
-    size: 0.52,
-    tilt: 0.3,
-    roll: 0,
-    spin: 5,
-  },
-  higgs: {
-    stop: 12,
-    palette: rgb(
-      [0.08, 0.36, 0.42],
-      [0.16, 0.6, 0.62],
-      [0.9, 0.42, 0.28],
-      [1, 0.62, 0.36],
-      [1, 0.94, 0.8],
-    ),
-    lit: 0.034,
-    size: 0.5,
-    tilt: 0.42,
-    roll: 0,
-    spin: 1.6,
-  },
-};
+const diveOf = curve(
+  [0.408, 0],
+  [0.436, Math.log(3.4)],
+  [0.448, Math.log(4)],
+  [0.48, Math.log(16)],
+);
+/** The dive into the crossing where a quasar shines, and the way back out. */
+const into = curve([0.148, 0], [0.18, Math.log(11)]);
+const outOf = curve([0.226, Math.log(11)], [0.256, 0]);
+const plunge = (place: number): number => (place < 0.202 ? into(place) : outOf(place));
+const lightOf = curve([0.4, 1], [0.436, 0.5], [0.47, 1]);
+/** The first light is the lifting of a fog. */
+const fogOf = curve([0.1, 0], [0.12, 6], [0.182, 6], [0.214, 0]);
+const stringsOf = curve([-0.075, 0], [-0.035, 1], [0.028, 1], [0.05, 0]);
+const loopsOf = curve([-0.08, 0.35], [-0.022, 1], [0.022, 1], [0.052, 0.03]);
 
 const heatColour = (kelvin: number): Vec3 => glow(Math.max(900, Math.min(40000, kelvin)));
 const DAWN: Vec3 = [0.62, 0.8, 1];
@@ -178,24 +97,6 @@ function layerOf(a: number): number {
   return Math.min(LAYERS - 1.001, 1 + (a - START) / BETWEEN);
 }
 
-/** Rotation by angles about x, y and z, in that order, by columns. */
-function turned(x: number, y: number, z: number): number[] {
-  const [a, b] = [Math.cos(x), Math.sin(x)];
-  const [c, d] = [Math.cos(y), Math.sin(y)];
-  const [e, f] = [Math.cos(z), Math.sin(z)];
-  return [
-    c * e,
-    a * f + b * d * e,
-    b * f - a * d * e,
-    -c * f,
-    a * e - b * d * f,
-    b * e + a * d * f,
-    d,
-    -b * c,
-    a * c,
-  ];
-}
-
 // --- The state --------------------------------------------------------------
 
 /** Where the ring is asked to be, and where the eye is on its way to it. */
@@ -204,11 +105,16 @@ let playing = !calm;
 let ready = false;
 let cluster: Vec3 = [0.5, 0.5, 0.5];
 let [yaw, pitch, zoom] = [0.6, 0.2, 1];
-let [clockTime, spin] = [0, 0];
+/** What the hand adds to a view that has a way of its own. */
+let [leanX, leanY] = [0, 0];
+// Not at 0: where nothing may move, a collision is still seen halfway.
+let [clockTime, spin] = [2.9, 0];
 /** How open the light cone is, and whether it is kept open. */
 let cone = 0;
 let kept = false;
 let far = 1;
+/** The part of the points drawn: less where the graphics card is slow. */
+let part = 1;
 
 const around = (u: number): number => ((u % 1) + 1) % 1;
 /** The shorter way from one place of the ring to another. */
@@ -224,11 +130,12 @@ const tone = new Float32Array(3 * MARKS);
 const shining = new Float32Array(MARKS);
 for (let i = 0; i < MARKS; i++) {
   const place = 0.5 - i / (MARKS - 1) / 2;
-  const m = momentAt(Math.min(place, 0.4449));
-  past[i] = layerOf(place > 0.405 ? 1 : m.a);
-  shining[i] = place > 0.3 ? 1.5 : 1.5 * smooth(0.235, 0.3, place);
+  const m = momentAt(Math.min(place, 0.2799));
+  const then = was(Math.min(place, 0.3));
+  past[i] = layerOf(m.a);
+  shining[i] = 1.5 * smooth(0.235, 0.3, then);
   const c = m.a > 0 ? heatColour(m.kelvin) : DAWN;
-  const power = gasOf(place) * 1.15 + 0.7 * smooth(0.215, 0.17, place) * smooth(0.02, 0.1, place);
+  const power = gasOf(then) * 1.15 + 0.7 * smooth(0.215, 0.17, then) * smooth(0.02, 0.1, then);
   tone.set(
     c.map((v) => v * power),
     3 * i,
@@ -241,29 +148,76 @@ const forge = new Forge();
 const ask = (order: Order): void => {
   forge.postMessage(order);
 };
-const asked = new Map<string, number>();
+const asked = new Set<string>();
+const built = new Set<string>();
+let starred = false;
 let heading = 1;
-/** Keeps the thing seen, the one before and the two after; a far jump gets a
- * thin cloud first. */
+/** Keeps what is seen, what was before it and the two that come after: their
+ * shapes, their photographs, their machines. */
 function slide(stop: number): void {
   const wanted = new Set<string>();
-  for (const step of [0, heading, 2 * heading, -heading]) {
-    const i = (stop + step + journey.length) % journey.length;
-    const id = journey[i]?.id ?? "";
-    if (!(id in things)) continue;
-    wanted.add(id);
-    const has = asked.get(id) ?? 0;
-    if (has === 0 && step === 0) ask({ kind: "cloud", id, count: THIN });
-    if (has < FULL) {
-      ask({ kind: "cloud", id, count: FULL });
-      asked.set(id, FULL);
-    }
-  }
-  for (const id of [...asked.keys()])
+  for (const step of [0, heading, -heading, 2 * heading])
+    wanted.add(journey[(stop + step + journey.length) % journey.length]?.id ?? "");
+  for (const id of [...asked])
     if (!wanted.has(id)) {
       asked.delete(id);
       sky.forget(id);
     }
+  for (const id of wanted) {
+    if (id in things && !asked.has(id)) {
+      asked.add(id);
+      if (id in DRAWN) portrait(id);
+      else ask({ kind: "form", id, count: TOTAL });
+    }
+    for (const name of FACES[id] ?? [])
+      if (!built.has(name)) {
+        built.add(name);
+        ask({ kind: "faces", name });
+      }
+  }
+  const pictured = [...wanted].flatMap((id) => PHOTOS[id] ?? []);
+  photos.want(pictured);
+  if (!starred && pictured.includes("sky")) {
+    starred = true;
+    fetch(new URL("./stars.json", document.baseURI))
+      .then((answer) => answer.json())
+      .then((text: string) => {
+        solid.stars(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)));
+      })
+      .catch(() => {
+        starred = false;
+      });
+  }
+}
+/** Shapes whose points are born in a photograph, and how much of it is read:
+ * the map of the first light, the jets of a quasar, the Milky Way. */
+const DRAWN: Record<string, readonly [string, number, number]> = {
+  lumiere: ["planck-shape", 1024, 512],
+  quasar: ["hercules", 320, 512],
+  galaxie: ["milkyway", 512, 512],
+};
+/** Without its photograph, such a shape is drawn from laws alone. */
+function portrait(id: string): void {
+  const [name, wide, high] = DRAWN[id] ?? ["", 1, 1];
+  const read = async (): Promise<void> => {
+    const answer = await fetch(new URL(`./${name}.webp`, document.baseURI));
+    if (!answer.ok) throw new Error(String(answer.status));
+    const image = await createImageBitmap(await answer.blob(), {
+      resizeWidth: wide,
+      resizeHeight: high,
+      resizeQuality: "high",
+    });
+    const paper = document.createElement("canvas");
+    [paper.width, paper.height] = [wide, high];
+    const pen = paper.getContext("2d", { willReadFrequently: true });
+    if (pen === null) throw new Error("2d");
+    pen.drawImage(image, 0, 0);
+    const picture = new Uint8Array(pen.getImageData(0, 0, wide, high).data.buffer);
+    ask({ kind: "portrait", id, count: TOTAL, picture, wide, high });
+  };
+  read().catch(() => {
+    ask({ kind: "form", id, count: TOTAL });
+  });
 }
 function progress(part: number, words: string): void {
   $("done").style.strokeDasharray = `${String(part)} 100`;
@@ -273,12 +227,39 @@ function progress(part: number, words: string): void {
 forge.addEventListener("error", (e) => {
   dispatchEvent(new ErrorEvent("error", { message: e.message || "le calcul n’a pas pu démarrer" }));
 });
+/** The last state of the universe, kept until its galaxies are placed. */
+let latest: Uint16Array | null = null;
+/** Where the galaxies are: on the densest matter around the cluster. Five
+ * numbers each: its place from the middle, its size, its picture. */
+function settled(state: Uint16Array, [cx, cy, cz]: Vec3): Float32Array {
+  const out: number[] = [];
+  const near = (v: number): number => v - Math.round(v);
+  for (let i = 0; i < COUNT && out.length < 5 * 420; i++) {
+    const [x, y, z] = [cx, cy, cz].map((c, k) => near((state[4 * i + k] ?? 0) / 65536 - c)) as Vec3;
+    const far = Math.hypot(x, y, z);
+    if (far > 0.17) continue;
+    const dense = 2 ** (((state[4 * i + 3] ?? 0) - 16384) / 4096);
+    // One mass of the simulation is worth a galaxy, but in the crowd.
+    const luck = (Math.imul(i, 2654435761) >>> 0) / 2 ** 32;
+    if (dense < 18 || luck > (far < 0.03 ? 0.05 : 0.1)) continue;
+    const other = (Math.imul(i, 1597334677) >>> 0) / 2 ** 32;
+    // Old round ones where it is crowded, spirals away from there.
+    const round = other < (far < 0.02 ? 0.75 : 0.18);
+    const kinds = round ? [7, 8, 9] : [0, 1, 2, 3, 4, 5, 6, 10, 11];
+    const kind = kinds[Math.floor(luck * 9973) % kinds.length] ?? 0;
+    out.push(x, y, z, (round ? 0.0036 : 0.003) * (0.6 + 0.9 * other), kind);
+  }
+  // The giant at the middle, made of those it has eaten.
+  out.push(0, 0, 0, 0.0095, 8);
+  return Float32Array.from(out);
+}
 let raced: ((ms: { peras: number; plain: number }) => void) | null = null;
 forge.addEventListener("message", (e: MessageEvent<News>) => {
   const news = e.data;
   switch (news.kind) {
     case "state":
       sky.state(news.index, news.data);
+      if (news.index === LAYERS - 1) latest = news.data;
       if (news.index > 0)
         progress(
           Math.round(news.a * 100),
@@ -288,6 +269,8 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
     case "ready":
       cluster = news.cluster;
       ready = true;
+      if (latest !== null) solid.settle(settled(latest, cluster));
+      latest = null;
       $("wait").style.opacity = "0";
       setTimeout(() => {
         $("wait").hidden = true;
@@ -296,10 +279,11 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
         `262 144 masses, 13,7 milliards d’années calculées ici en ${(news.ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} s`;
       ($("measure") as HTMLButtonElement).disabled = false;
       break;
-    case "cloud":
-      if (news.data.length === 4 * SMALL) sky.cloud(news.id, news.data, true);
-      else if (asked.has(news.id) && news.data.length / 4 >= sky.holds(news.id))
-        sky.cloud(news.id, news.data, false);
+    case "form":
+      if (news.small || asked.has(news.id)) sky.form(news.id, news.data, news.small);
+      break;
+    case "faces":
+      solid.faces(news.name, news.data);
       break;
     case "round":
       $("verdict").textContent = `Tour ${String(news.done)} sur ${String(ROUNDS)}…`;
@@ -311,132 +295,210 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
       dispatchEvent(new ErrorEvent("error", { message: news.why }));
   }
 });
+
+// --- The things of today ----------------------------------------------------
+
+const seenNow = today(
+  solid,
+  Object.fromEntries(journey.map((s) => [s.id, [s.from, s.to] as const])),
+);
 ask({ kind: "start", seed: 20261224 });
-for (const id of Object.keys(things)) ask({ kind: "cloud", id, count: SMALL });
+for (const id of Object.keys(things)) ask({ kind: "form", id, count: SMALL });
 
 // --- The picture ------------------------------------------------------------
 
+const last_ = journey.length - 1;
+/** How far on each side of a limit the change goes: a third of a stop. */
+const lead = (i: number): number => {
+  const s = journey[i];
+  return s === undefined ? 0 : 0.33 * (s.to - s.from);
+};
+/** The stops the matter is between, and how far from one to the other. */
+function change(stop: number, place: number): { from: number; to: number; done: number } {
+  const s = journey[stop];
+  if (s === undefined) return { from: 0, to: 0, done: 0 };
+  const next = stop === last_ ? 0 : stop + 1;
+  const before = stop === 0 ? last_ : stop - 1;
+  if (place > s.to - lead(stop))
+    return {
+      from: stop,
+      to: next,
+      done: (place - s.to + lead(stop)) / (lead(stop) + lead(next)),
+    };
+  if (place < s.from + lead(stop))
+    return {
+      from: before,
+      to: stop,
+      done: (place - s.from + lead(before)) / (lead(before) + lead(stop)),
+    };
+  return { from: stop, to: stop, done: 0 };
+}
+const named = (id: string): number => journey.findIndex((s) => s.id === id);
+/** Stops that are the universe itself, one state after another. */
+const UNIVERSE = new Set(["inflation", "plasma", "sombres", "toile", "amas"].map(named));
+const universal = (stop: number): boolean => UNIVERSE.has(stop);
+const [CLUSTER, OURS] = [named("amas"), named("galaxie")];
+
 function paint(m: Moment, place: number): Picture {
   const open = smooth(0, 1, cone);
-  const shut = 1 - open;
   const portrait = innerHeight > innerWidth;
-  const heat: Vec3 = m.a > 0 ? heatColour(m.kelvin) : DAWN;
-  const dawn = smooth(0.1, 0.122, place);
+  // The scene moves aside for the words: right on a wide screen, up on a
+  // phone.
+  const aside: [number, number] = portrait ? [0, mix(0.2, 0.5, room)] : [0.3 * room, 0.2];
+  const sway = clockTime * 0.035;
+  const view = turned(-pitch, -(yaw + sway), 0);
+  // The universe, held at its first and its last moment for the changes.
+  const within = momentAt(Math.max(0.0201, Math.min(0.2799, place)));
+  const then = was(place);
+  const heat: Vec3 = within.a > 0 ? heatColour(within.kelvin) : DAWN;
+  const dawn = smooth(0.1, 0.122, then);
   const colour = heat.map((v, i) => mix(DAWN[i] ?? 1, v, dawn)) as Vec3;
-  // The place of the moment on the cone: time on one side, sizes on the other.
-  const spot: Vec3 = [(place - 0.5) * 2, 0, 0];
-  const webs: Web[] = [];
-  const clouds: Cloud[] = [];
-  const base = {
-    layer: layerOf(m.a),
+  const web: Picture["web"] = {
+    layer: layerOf(within.a),
     target: cluster,
     reach: 0.5,
+    lit: litOf(then),
+    gas: gasOf(then) * Math.exp(swell(then) * 1.1) * (1 + 1.6 * fogOf(then)),
+    fog: fogOf(then),
     heat: colour,
-    contrast: contrastOf(place),
-    lattice: 1 - smooth(START, 0.45, m.a),
+    contrast: contrastOf(then),
+    lattice: 1 - smooth(START, 0.45, within.a),
+    cold: 0.8 * smooth(0.398, 0.432, then),
+    way: scaled(view, Math.exp(swell(then) + diveOf(then) + plunge(place))),
+    from: [0, 0, nearOf(then) / zoom],
   };
-  const scenes = shut ** 1.5;
-  const lit = litOf(place);
-  const gas = gasOf(place);
-  if (scenes > 0.002 && lit + gas > 0.001)
-    webs.push({
-      ...base,
-      lit: lit * scenes,
-      gas: gas * scenes * Math.exp(swell(place) * 1.1),
-      stretch: Math.exp(swell(place) + diveOf(place)) * mix(1, 0.16, open),
-      focus: [0, 0, 0],
-      cone: null,
-    });
-  // Things of today, each met far off, then around us, then passed through.
-  for (const [id, t] of Object.entries(things)) {
-    const stop = journey[t.stop];
-    if (stop === undefined) continue;
-    const middle = (stop.from + stop.to) / 2;
-    const x = (place - stop.from) / (stop.to - stop.from);
-    const own = turned(t.tilt, clockTime * 0.05 * t.spin, t.roll);
-    const seen = smooth(-0.2, 0.12, x) * (1 - smooth(0.84, 1.1, x)) * scenes;
-    if (seen > 0.002)
-      clouds.push({
-        id,
-        small: false,
-        palette: t.palette,
-        place: [0, 0, 0],
-        own,
-        lit: t.lit * seen,
-        stretch:
-          Math.exp(curve([-0.2, Math.log(0.03)], [0.2, 0], [0.75, 0.12], [1.12, Math.log(16)])(x)) *
-          t.size *
-          mix(1, 0.16, open),
-      });
-    if (open > 0.002) {
+  const nearFoot = place > 0.5 ? place - 1 : place;
+  const knot: Picture["knot"] = {
+    way: view,
+    from: [0, 0, 0.62 / zoom],
+    lit: stringsOf(was(nearFoot)),
+    grown: loopsOf(was(nearFoot)),
+  };
+  const now = seenNow(place, {
+    yaw: yaw + sway,
+    pitch,
+    zoom,
+    lean: [leanX, leanY],
+    time: clockTime,
+    view,
+    shut: (1 - open) ** 2,
+    tall: portrait,
+  });
+  const shapeOf = (stop: number): Shape => {
+    if (universal(stop)) return { web: true };
+    const id = journey[stop]?.id ?? "";
+    return stop === 0 ? { knot: true } : { thing: now.thing(id) };
+  };
+  const { from, to, done } = change(m.stop, place);
+  const same = from === to || (universal(from) && universal(to));
+  const strings = knot.lit > 0.002 || from === 0 || to === 0;
+  const solidity = now.solid;
+  const softly = (stop: number): number => things[journey[stop]?.id ?? ""]?.gas ?? 1;
+  const focused = (stop: number): number =>
+    things[journey[stop]?.id ?? ""]?.sharp === true ? 0 : 1;
+  let widening: Picture["cone"] = null;
+  if (open > 0.002 && ready) {
+    const spot = (place - 0.5) * 2;
+    const held: Vec3 = [spot * 0.55, 0, 0];
+    const coned = turned(
+      -pitch * 0.6,
+      -(0.35 * Math.sin(clockTime * 0.12) + (yaw - 0.6)),
+      portrait ? 1.18 : -0.1,
+    );
+    const before: Vec3 = [0, 0, (portrait ? 1.42 : 1.22) / zoom];
+    const hoops = journey.map((s, i) => ({
+      h: Math.max(-1, (s.from - 0.5) * 2),
+      colour: (colours[i] ?? DAWN).map((v) => v * 0.05 * open) as Vec3,
+    }));
+    hoops.push({ h: 1, colour: [0.05 * open, 0.05 * open, 0.06 * open] });
+    hoops.push({ h: spot, colour: colour.map((v) => (0.35 * v + 0.25) * open) as Vec3 });
+    const small: Thing[] = [];
+    for (const [id, t] of Object.entries(things)) {
+      const s = journey.find((x) => x.id === id);
+      // The first light is the cone's own far end.
+      if (s === undefined || id === "lumiere") continue;
+      const middle = (s.from + s.to) / 2;
       const h = (middle - 0.5) * 2;
-      clouds.push({
+      const own = turned(t.tilt, clockTime * 0.05 * t.spin, t.roll);
+      // On the side of time, a thing is small in the universe around it.
+      const size = Math.max(0.05, Math.min(h < -0.45 ? 0.14 : 1, Math.abs(h) * OPEN * 1.7)) * far;
+      const [x, y, z] = [0, 1, 2].map(
+        (k) => (coned[k] ?? 0) * (h - held[0]) * far + (before[k] ?? 0),
+      ) as Vec3;
+      small.push({
         id,
-        small: true,
         palette: t.palette,
-        place: [(h - spot[0] * 0.55) * far, 0, 0],
-        own,
+        way: scaled(times(coned, own), size),
+        from: [x, y, z],
         lit:
           t.lit *
           Math.min(0.9, Math.abs(h) * 3) *
           open *
           (1 + 1.6 * Math.exp(-((place - middle) ** 2) * 900)),
-        stretch: Math.max(0.05, Math.abs(h) * OPEN * 1.7) * far,
+        play: 0,
+        beat: 0,
+        over: 1,
       });
     }
+    widening = {
+      way: scaled(coned, far),
+      from: before,
+      held,
+      lit: 1.1,
+      past,
+      tone,
+      shining,
+      hoops,
+      things: small,
+    };
   }
-  const held: Vec3 = [spot[0] * 0.55, 0, 0];
-  let hoops: Picture["hoops"] = null;
-  if (open > 0.002) {
-    if (ready)
-      webs.push({
-        ...base,
-        lit: open * 1.1,
-        gas: 0,
-        contrast: 3.4,
-        stretch: far,
-        focus: held,
-        cone: { past, tone, shining },
-      });
-    const list = journey.map((s, i) => {
-      const h = (s.from - 0.5) * 2;
-      const c = colours[i] ?? DAWN;
-      return { h: Math.max(-1, h), colour: c.map((v) => v * 0.05 * open) as Vec3 };
-    });
-    list.push({ h: 1, colour: [0.05 * open, 0.05 * open, 0.06 * open] });
-    list.push({ h: spot[0], colour: colour.map((v) => (0.35 * v + 0.25) * open) as Vec3 });
-    hoops = { list, stretch: far, focus: held };
-  }
-  const strings = stringsOf(place) * scenes;
-  const veil = veilOf(place) * scenes;
-  const sway = clockTime * 0.035;
-  const view = turned(
-    pitch * mix(1, 0.6, open),
-    (yaw + sway) * shut + open * (0.35 * Math.sin(clockTime * 0.12) + (yaw - 0.6)),
-    portrait ? open * 1.18 : open * -0.1,
-  );
+  // The galaxies: in the cluster, then so far behind ours that they are the
+  // ground of its sky.
+  const leaving = from === CLUSTER && to === OURS ? done : place > 0.28 ? 1 : 0;
+  const peopled = smooth(0.372, 0.41, then) * (1 - smooth(0.3, 0.7, leaving)) * (1 - open) ** 2;
+  const behind =
+    1.1 * smooth(0.45, 0.95, leaving) * (1 - smooth(0.304, 0.32, place)) * (1 - open) ** 2;
+  const veil = veilOf(then) * (1 - open) ** 1.5;
+  label.show(now.names, aside, canvas.width, canvas.height, (1 - open) ** 4 * naming);
   return {
-    turn: view,
-    away: mix(nearOf(place) / zoom, (portrait ? 1.42 : 1.22) / zoom, open),
-    size: mix(0.00105, 0.0011, open),
-    webs,
-    clouds,
-    hoops,
-    strings:
-      strings > 0.002
-        ? { at: vibrated(), lit: strings, grown: loopsOf(place) * mix(1, 0.2, open) }
-        : null,
+    shape: shapeOf(from),
+    next: same ? null : shapeOf(to),
+    morph: same ? 0 : done,
+    web,
+    knot,
+    strings: strings ? vibrated() : null,
+    cone: widening,
+    open,
+    focus: mix(
+      universal(m.stop) ? nearOf(then) / zoom : 0.62,
+      (portrait ? 1.42 : 1.22) / zoom,
+      open,
+    ),
+    size: 0.00105,
     veil: colour.map((v) => v * veil) as Vec3,
-    exposure: mix(lightOf(place), 1, open),
-    blur: mix(0.0032, 0, open),
-    // The scene moves aside for the words: right on a wide screen, up on a
-    // phone.
-    aside: portrait ? [0, mix(0.2, 0.5, room)] : [0.3 * room, 0.2],
-    gas: mix(1, 0.75, open),
+    back: back(view),
+    exposure: mix(place < 0.32 ? lightOf(then) : 1, 1, open),
+    blur: mix(0.0032 * (1 - solidity) * mix(focused(from), focused(to), same ? 0 : done), 0, open),
+    aside,
+    gas: mix(mix(softly(from), softly(to), same ? 0 : done), 0.75, open),
+    floor: 0.9 * solidity,
+    time: clockTime,
+    part,
+    solid:
+      peopled + behind > 0.003
+        ? {
+            draw: (seen) => {
+              if (peopled > 0.003) solid.galaxies(seen, peopled, web.way, web.from, 0);
+              if (behind > 0.003) solid.galaxies(seen, behind, view, [0, 0, 0], 40);
+              now.draw?.draw(seen);
+            },
+            fine: false,
+          }
+        : now.draw,
   };
 }
 function vibrated(): Float32Array {
-  clock.strings(loops, 90, 420, clockTime * 0.9);
+  clock.strings(loops, 90, LOOP, clockTime * 0.9);
   return loops.view();
 }
 
@@ -444,10 +506,14 @@ function vibrated(): Float32Array {
 const colours: Vec3[] = journey.map((s, i) => {
   if (i === 0) return [0.8, 0.86, 1];
   if (i === 1) return DAWN;
-  if (i <= 3) return heatColour(momentAt((s.from + s.to) / 2).kelvin);
-  const p = things[s.id]?.palette;
-  if (p !== undefined) return [p[9] ?? 1, p[10] ?? 1, p[11] ?? 1];
-  return i === 4 ? [0.3, 0.42, 0.62] : i === 5 ? [1, 0.62, 0.42] : [1, 0.86, 0.66];
+  const t = things[s.id];
+  if (t !== undefined) return t.sign;
+  if (s.id === "plasma") return heatColour(momentAt((s.from + s.to) / 2).kelvin);
+  return s.id === "sombres"
+    ? [0.3, 0.42, 0.62]
+    : s.id === "toile"
+      ? [1, 0.62, 0.42]
+      : [1, 0.86, 0.66];
 });
 const css = (c: Vec3): string => {
   const most = Math.max(...c);
@@ -470,6 +536,20 @@ const ring = wheel(
 
 // --- What is said -----------------------------------------------------------
 
+/** Writes a text, its powers of ten as raised figures: few fonts hold them
+ * all, and those they lack come from another, of another size. */
+const written = new Map<string, string>();
+function write(id: string, text: string): void {
+  if (written.get(id) === text) return;
+  written.set(id, text);
+  const parts = text.split(/([⁰¹²³⁴-⁹⁻]+)/).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const raised = document.createElement("sup");
+    raised.textContent = part.normalize("NFKC").replace("-", "−");
+    return raised;
+  });
+  $(id).replaceChildren(...parts);
+}
 let shown = -1;
 let tie: number | null = null;
 let light = css(DAWN);
@@ -477,8 +557,14 @@ let passing: ReturnType<typeof setTimeout> | undefined;
 /** Whether the explanation is open, and how far the scene has made room. */
 let reading = false;
 let room = 0;
+/** The names in the scene wait until the title has passed over it. */
+let naming = 1;
 function say(m: Moment): void {
-  const t = told(m, SIDE, m.stop === 6 ? nearOf(unrolled(eye)) / 0.62 / zoom : 1 / zoom);
+  const place = unrolled(eye);
+  const s0 = journey[m.stop];
+  const dived = nearOf(was(place)) / 0.62 / Math.exp(diveOf(was(place)) + plunge(place));
+  const wide = (s0 !== undefined && s0.size > 0 ? wideAt(place) : dived) / zoom;
+  const t = told(m, SIDE, wide);
   for (const [id, text] of [
     ["first", t.first],
     ["second", t.second],
@@ -486,11 +572,9 @@ function say(m: Moment): void {
     ["first-name", t.firstName],
     ["second-name", t.secondName],
     ["third-name", t.thirdName],
-  ] as const) {
-    const e = $(id);
-    if (e.textContent !== text) e.textContent = text;
-  }
-  const own = m.a > 0 && m.stop < 4 ? heatColour(m.kelvin) : (colours[m.stop] ?? DAWN);
+  ] as const)
+    write(id, text);
+  const own = s0?.id === "plasma" ? heatColour(m.kelvin) : (colours[m.stop] ?? DAWN);
   const next = css(own);
   if (next !== light) {
     light = next;
@@ -518,12 +602,13 @@ function say(m: Moment): void {
   );
   $("name").textContent = s.short === "Vous" ? "Vous, au milieu" : s.short;
   $("said").textContent = s.name;
-  $("text").textContent = s.text;
-  $("why").textContent = s.why;
+  write("text", s.text);
+  write("why", s.why);
+  $("credit").textContent = s.credit;
   $("standing").textContent = s.standing;
   $("standing").dataset.kind = s.standing;
   bar.setAttribute("aria-valuetext", s.name);
-  tie = shown >= 9 ? placeOf(matching(s.size)) : null;
+  tie = s.size > 0 && s.fact === "" ? placeOf(matching(s.size)) : null;
   slide(shown);
 }
 
@@ -597,8 +682,11 @@ canvas.addEventListener("pointermove", (e) => {
   const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
   if (other === undefined) {
     spin = (e.clientX - last[0]) * 0.005;
+    const nod = (e.clientY - last[1]) * 0.005;
     yaw += spin;
-    pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - last[1]) * 0.005));
+    pitch = Math.max(-1.4, Math.min(1.4, pitch + nod));
+    leanX += spin;
+    leanY = Math.max(-1.2, Math.min(1.2, leanY + nod));
   } else {
     const apart = (p: [number, number]): number => Math.hypot(p[0] - other[0], p[1] - other[1]);
     closer(apart([e.clientX, e.clientY]) / Math.max(1, apart(last)));
@@ -647,29 +735,68 @@ $("run").addEventListener("click", () => {
 
 // --- The frames -------------------------------------------------------------
 
+/** Seconds given to each stop when the journey goes by itself. */
+const SECONDS: Record<string, number> = {
+  cordes: 12,
+  lumiere: 11,
+  toile: 13,
+  quasar: 13,
+  trounoir: 17,
+  amas: 15,
+  galaxie: 11,
+  soleil: 13,
+  terre: 17,
+  cern: 13,
+  tunnel: 11,
+  detecteur: 15,
+  higgs: 12,
+  trame: 12,
+};
+/** Turns of the ring a second, with no jolt from one stop to the next. */
+function pace(place: number): number {
+  let [sum, weight] = [0, 0];
+  for (const s of journey) {
+    const middle = (s.from + s.to) / 2;
+    const half = (s.to - s.from) / 2;
+    const off = Math.abs(way(place, middle)) / half;
+    const w = Math.max(0, 1 - smooth(0.6, 1.4, off));
+    sum += (w * (s.to - s.from)) / (SECONDS[s.id] ?? 9);
+    weight += w;
+  }
+  return sum / Math.max(weight, 1e-6);
+}
 let last = performance.now();
 let quality = Math.min(devicePixelRatio, 2);
 let slow = 1 / 60;
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  // A screen too large for the graphics processor is drawn a little coarser.
+  // Where the graphics card is slow, fewer points first, then a coarser
+  // picture: the same light, never a jump.
   slow = mix(slow, dt, 0.04);
-  if (ready && !box.open && slow > 1 / 30 && quality > 0.75) {
-    quality = Math.max(0.75, quality * 0.88);
+  if (ready && !box.open && slow > 1 / 34) {
+    if (part * TOTAL > COUNT * 1.05) part = Math.max(COUNT / TOTAL, part * 0.75);
+    else if (quality > 0.75) quality = Math.max(0.75, quality * 0.88);
     slow = 1 / 60;
   }
+  photos.step(dt);
   const w = Math.round(innerWidth * quality);
   const h = Math.round(innerHeight * quality);
   if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
   if (!calm) clockTime += dt;
   if (fingers.size === 0) {
     yaw += spin;
+    leanX += spin;
     spin *= Math.exp(-dt * 4);
+    // While the journey goes on, a view that has its own way comes back to it.
+    if (playing) {
+      leanX *= Math.exp(-dt * 0.35);
+      leanY *= Math.exp(-dt * 0.35);
+    }
   }
   const push = ring.step(dt);
   if (push !== 0) go(at + push);
-  if (playing && ready) go(at + dt / 170);
+  if (playing && ready) go(at + dt * pace(unrolled(eye)));
   // The eye follows the ring, never jumps: a far place is reached in a second.
   const left = way(eye, at);
   eye = around(eye + left * (1 - Math.exp(-dt * (playing ? 12 : 5.5))));
@@ -679,6 +806,8 @@ function frame(now: number): void {
   cone += (wide - cone) * (1 - Math.exp(-dt * (wide === 1 ? 5 : 3)));
   if (cone < 0.001) cone = 0;
   room = mix(reading ? 1 : 0, room, Math.exp(-dt * 5));
+  const titled = $("title").classList.contains("on");
+  naming = mix(titled ? 0 : 1, naming, Math.exp(-dt * (titled ? 8 : 3)));
   far = mix(2.6, 1, smooth(0, 1, cone));
   const m = momentAt(eye);
   say(m);
