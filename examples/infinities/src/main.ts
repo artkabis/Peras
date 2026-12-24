@@ -285,6 +285,9 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
     case "faces":
       solid.faces(news.name, news.data);
       break;
+    case "bend":
+      solid.bent(news.data, news.wide);
+      break;
     case "round":
       $("verdict").textContent = `Tour ${String(news.done)} sur ${String(ROUNDS)}…`;
       break;
@@ -302,6 +305,7 @@ const seenNow = today(
   solid,
   Object.fromEntries(journey.map((s) => [s.id, [s.from, s.to] as const])),
 );
+ask({ kind: "bend" });
 ask({ kind: "start", seed: 20261224 });
 for (const id of Object.keys(things)) ask({ kind: "form", id, count: SMALL });
 

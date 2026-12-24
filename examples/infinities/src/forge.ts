@@ -1,4 +1,5 @@
 import { COUNT, N, universe, type Fields } from "./cosmos.ts";
+import * as bend from "./bend.peras";
 import * as machine from "./machine.peras";
 import * as matter from "./matter.peras";
 import { race } from "./race.ts";
@@ -20,12 +21,15 @@ export type Order =
       high: number;
     }
   | { kind: "faces"; name: "tunnel" | "detector" }
+  | { kind: "bend" }
   | { kind: "race"; rounds: number };
 export type News =
   | { kind: "state"; index: number; a: number; data: Uint16Array; ms: number }
   | { kind: "ready"; cluster: [number, number, number]; ms: number }
   | { kind: "form"; id: string; small: boolean; data: Uint16Array }
   | { kind: "faces"; name: string; data: Float32Array }
+  /** The ways of light around a black hole, `wide` columns of them. */
+  | { kind: "bend"; data: Float32Array; wide: number }
   | { kind: "round"; done: number }
   | { kind: "race"; peras: number; plain: number }
   | { kind: "failed"; why: string };
@@ -154,6 +158,15 @@ addEventListener("message", (e: MessageEvent<Order>) => {
       case "faces": {
         const data = Float32Array.from(machine[order.name]());
         say({ kind: "faces", name: order.name, data }, [data.buffer]);
+        break;
+      }
+      case "bend": {
+        const [wide, high] = [512, 128];
+        const table = bend.__perasHeap.array("f32", 2 * wide * (high + 1));
+        bend.bend(table, wide, high);
+        const data = table.view().slice();
+        table.release();
+        say({ kind: "bend", data, wide }, [data.buffer]);
         break;
       }
       default:

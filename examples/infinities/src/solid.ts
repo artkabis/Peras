@@ -204,15 +204,16 @@ void main() {
   colour = vec4(c * 1.25 * g.x, g.x) * cover;
   gl_FragDepth = g.x * cover > 0.5 ? deep((b - h) * rd.z) : 1.0;
 }`;
-/** A black hole that does not turn, by the way light goes around it: from the
- * eye, each ray is followed back through the curved space of Schwarzschild,
- * where it bends as if pulled by 3/2 h²/r⁴. It ends in the hole, or in the
- * sky, and on its way crosses the disc, once, twice, three times. Lengths are
- * in radii of the hole. */
+/** A black hole that does not turn, by the way light goes around it in the
+ * curved space of Schwarzschild. Every such way was followed once, by
+ * bend.peras, and is held in a table: a pixel asks it where its light crossed
+ * the disc, once, twice, three times, and whether it comes from the sky or
+ * from nowhere. Lengths are in radii of the hole. */
 const HOLE = `${DRAWN}
 uniform vec3 centre;
 uniform float rs;
 uniform mat3 back;
+uniform sampler2D ways;
 uniform vec3 heat[24];
 // The colour of what glows at a heat, from 1,000 to 40,000 kelvins.
 vec3 hot(float kelvin) {
@@ -260,45 +261,58 @@ vec4 disc(vec3 c, float r, float turn) {
   // Held where white is white: more would only fog the shadow beside it.
   return vec4(min(light * (0.42 + 0.55 * n), 4.0), 0.80 + 0.20 * n) * cover;
 }
+// The table: a column for each distance a ray would pass at, those that fall
+// in then those that pass by; the angle turned goes down it, and the whole
+// angle, to the nearest point or to the hole, is its last row.
+const float EDGE = 2.5980762, HALF_TURN = 3.14159265;
+float column(float b, bool falls, float wide) {
+  float q = falls ? 1.0 - b / EDGE : 1.0 - EDGE / b;
+  float s = sqrt(min(-log(max(q, 1e-5)) / 11.512925, 1.0));
+  return (0.5 + (falls ? 0.0 : 0.5 * wide) + s * (0.5 * wide - 1.0)) / wide;
+}
+float held(float x, float y) {
+  vec2 two = textureLod(ways, vec2(x, y), 0.0).rg;
+  return two.r + two.g;
+}
 // What a ray meets, and how much of it is no empty sky; 'own' is how much of
 // that sky the hole brings with it.
 vec4 followed(vec3 rd, float own) {
   vec3 x = back * (-centre) / rs;
   vec3 v = back * rd;
-  float near = -dot(x, v);
-  vec3 aim = x + v * near;
-  float miss = length(aim);
+  float far = length(x);
+  if (dot(x, v) > 0.0) return vec4(sky(v) * own, 0.0);
+  // The ray stays in a plane: 'eye' is its way to the eye, 'on' across it.
+  vec3 eye = x / far;
   vec3 spin = cross(x, v);
-  float h2 = dot(spin, spin);
+  float side = max(length(spin), 1e-4);
+  vec3 on = cross(spin, eye) / side;
+  float b = inversesqrt(1.0 / (side * side) - 1.0 / (far * far * far));
+  bool falls = b < EDGE;
+  vec2 size = vec2(textureSize(ways, 0));
+  float at = column(b, falls, size.x);
+  float half_ = held(at, 1.0 - 0.5 / size.y);
+  float whole = falls ? half_ : 2.0 * half_;
+  // The angle it had turned when it met the eye, to the first order in b.
+  float t = asin(min(b / far, 0.999)), c = cos(t);
+  float met = t - (1.0 / c + c - 2.0) / (2.0 * b);
+  // The first angle, after the eye, at which the plane cuts the disc's.
+  float first = atan(-eye.y, on.y);
+  if (first <= 0.0) first += HALF_TURN;
   vec4 sum = vec4(0.0);
-  bool caught = false;
-  // The empty way to the hole is gone at once.
-  if (miss > 17.0) v = normalize(v - 2.0 / miss * aim / miss);
-  else {
-    float skip = max(near - 26.0, 0.0);
-    x += v * skip;
-    for (int i = 0; i < 84; i++) {
-      float r = length(x);
-      float go = r * mix(0.060, 0.15, smoothstep(2.0, 11.0, r));
-      vec3 half_ = v - 0.75 * go * h2 * x / (r * r * r * r * r);
-      vec3 y = x + half_ * go;
-      float s = length(y);
-      if (x.y * y.y < 0.0 && sum.a < 0.98) {
-        vec3 c = mix(x, y, x.y / (x.y - y.y));
-        float at = length(c);
-        if (at > 2.95 && at < 15.0) sum += (1.0 - sum.a) * disc(c, at, -spin.y);
-      }
-      v = half_ - 0.75 * go * h2 * y / (s * s * s * s * s);
-      x = y;
-      if (s < 1.03) {
-        caught = true;
-        break;
-      }
-      if (s > 27.0 && dot(x, v) > 0.0) break;
-    }
+  for (int k = 0; k < 3; k++) {
+    float turned = first + HALF_TURN * float(k);
+    if (b > 16.0 || met + turned >= whole || sum.a > 0.98) break;
+    // It leaves as it came.
+    float part = (met + turned) / half_;
+    part = part > 1.0 ? 2.0 - part : part;
+    float u = held(at, (0.5 + part * (size.y - 2.0)) / size.y);
+    float r = falls ? 1.0 / u : b / u;
+    if (r > 2.95 && r < 15.0)
+      sum += (1.0 - sum.a) * disc(r * (cos(turned) * eye + sin(turned) * on), r, -spin.y);
   }
-  vec3 behind = caught ? vec3(0.0) : sky(normalize(v)) * own;
-  return vec4(sum.rgb + (1.0 - sum.a) * behind, caught ? 1.0 : sum.a);
+  float left = whole - met;
+  vec3 behind = falls ? vec3(0.0) : sky(cos(left) * eye + sin(left) * on) * own;
+  return vec4(sum.rgb + (1.0 - sum.a) * behind, falls ? 1.0 : sum.a);
 }
 void main() {
   vec3 rd = normalize(ray);
@@ -890,6 +904,8 @@ export interface Solids {
   country(view: View, country: Country, time: number): void;
   machine(view: View, name: string, machine: Machine, time: number): void;
   plate(view: View, seen: number, way: Mat3, at: Vec3): void;
+  /** The ways of light around a hole, from bend.peras: `wide` columns. */
+  bent(data: Float32Array, wide: number): void;
   /** A black hole of radius `rs`, its axis along the y of its frame. */
   hole(view: View, seen: number, centre: Vec3, rs: number, back: Mat3, time: number): void;
   jets(view: View, seen: number, way: Mat3, at: Vec3): void;
@@ -916,6 +932,7 @@ const HEAT = Float32Array.from(
 
 export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
   const make = programs(gl);
+  let ways: WebGLTexture | null = null;
   // Built when first seen: a page that opens on the strings waits for none.
   const made = new Map<string, Program>();
   const program = (name: string, vertex: string, fragment: string): Program => {
@@ -1182,7 +1199,19 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
       gl.bindVertexArray(held.array);
       gl.drawElements(gl.TRIANGLES, held.count, gl.UNSIGNED_INT, 0);
     },
+    bent(data, wide) {
+      ways = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, ways);
+      const high = data.length / 2 / wide;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, wide, high, 0, gl.RG, gl.FLOAT, data);
+      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+        gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+      for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+        gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+    },
     hole(view, seen, centre, rs, back, time) {
+      if (ways === null) return;
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
       over();
@@ -1192,6 +1221,9 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
       numbers(p, { reach: 26 * rs, rs, seen, time });
       gl.uniformMatrix3fv(p("back"), false, back);
       gl.uniform3fv(p("heat"), HEAT);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, ways);
+      gl.uniform1i(p("ways"), 0);
       square();
     },
     first(view, seen, centre, r, back) {
