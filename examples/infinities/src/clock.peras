@@ -1,0 +1,93 @@
+// Time and the page's own drawing: the age of the universe, the growth of
+// its ripples, and the strings. Small, since the page holds it beside the
+// worker, which holds the rest.
+
+// Planck 2018 (TT,TE,EE+lowE+lensing+BAO): matter, dark energy, light, the
+// expansion today.
+const MATTER = 0.3111;
+const LAMBDA = 0.6889;
+const LIGHT = 0.0000914;
+const HUBBLE = 0.6766;
+const TAU = 2.0 * Math.PI;
+
+// --- The expansion ---------------------------------------------------------
+
+// The rate of expansion at `a`, over today's.
+export fn expansion(a: f64): f64 {
+  return (MATTER / (a * a * a) + LAMBDA).sqrt();
+}
+
+// The age at `a`, in billions of years: the integral of da / (a E), by
+// Simpson's rule on a = u², light's weight counted, which led at first.
+export fn age(a: f64): f64 {
+  const steps = 400;
+  const h = a.sqrt() / steps.toF64();
+  let sum = 0.0;
+  for (let i = 1; i <= steps; i++) {
+    const u = h * i.toF64();
+    const u2 = u * u;
+    const f = 2.0 * u * u2 / (LIGHT + MATTER * u2 + LAMBDA * u2 * u2 * u2 * u2).sqrt();
+    let w = 2.0;
+    if (i % 2 == 1) w = 4.0;
+    if (i == steps) w = 1.0;
+    sum += w * f;
+  }
+  // 1 / H0 is 977.8 billion years over H0 in km/s/Mpc.
+  return sum * h / 3.0 * 977.8 / (100.0 * HUBBLE);
+}
+
+// The scale factor at an age, by halving.
+export fn scaleAt(billions: f64): f64 {
+  let low = 0.0;
+  let high = 1.0;
+  for (let i = 0; i < 90; i++) {
+    const middle = (low + high) / 2.0;
+    if (age(middle) < billions) low = middle;
+    else high = middle;
+  }
+  return high;
+}
+
+// The growth of small ripples in the density, 1 today (Heath's integral).
+export fn growth(a: f64): f64 {
+  return growing(a) / growing(1.0);
+}
+
+fn growing(a: f64): f64 {
+  const steps = 200;
+  const h = a / steps.toF64();
+  let sum = 0.0;
+  for (let i = 1; i <= steps; i++) {
+    const x = h * i.toF64();
+    const y = 1.0 / (x * expansion(x));
+    let w = 2.0;
+    if (i % 2 == 1) w = 4.0;
+    if (i == steps) w = 1.0;
+    sum += w * y * y * y;
+  }
+  return expansion(a) * sum * h / 3.0;
+}
+
+// Closed strings that vibrate, exact solutions of the equation of a
+// relativistic string with no thickness (Turok, 1984): half a wave that runs
+// one way, half the other, each at the speed of light. Three numbers a point.
+export fn strings(out: inout Array<f32>, count: i32, points: i32, time: f64): void {
+  for (let s = 0; s < count; s++) {
+    const id = s.toF64();
+    const alpha = 0.15 + 0.7 * (id * 0.618034 % 1.0);
+    const phi = TAU * (id * 0.414214 % 1.0);
+    const phase = TAU * (id * 0.732051 % 1.0);
+    const root = 2.0 * (alpha * (1.0 - alpha)).sqrt();
+    for (let i = 0; i < points; i++) {
+      const sigma = TAU * i.toF64() / points.toF64();
+      const m = sigma - time - phase;
+      const p = sigma + time + phase;
+      const at = 3 * (s * points + i);
+      out[at] = (0.5 * ((1.0 - alpha) * m.sin() + alpha / 3.0 * (3.0 * m).sin() + p.sin())).toF32();
+      out[at + 1] = (
+        -0.5 * ((1.0 - alpha) * m.cos() + alpha / 3.0 * (3.0 * m).cos() + phi.cos() * p.cos())
+      ).toF32();
+      out[at + 2] = (-0.5 * (root * m.cos() + phi.sin() * p.cos())).toF32();
+    }
+  }
+}

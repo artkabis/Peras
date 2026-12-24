@@ -1,0 +1,356 @@
+// The journey, in Apeiron: its stops around the ring, what is said at each,
+// and where a place on the ring is in time and in size. The ring goes from 0
+// at its foot, where the smallest and the first are one, up its left side,
+// the time, to 0.5 at its top, the reader today, then down its right side,
+// the sizes, back to 1.
+import { age, scaleAt } from "./clock.peras";
+
+export struct Stop {
+  id: String;
+  name: String;
+  // Its name on the ring.
+  short: String;
+  standing: String;
+  from: number;
+  to: number;
+  text: String;
+  why: String;
+  // The width shown, in metres, for the things of today; 0 for the times.
+  size: number;
+}
+
+export struct Moment {
+  stop: i32;
+  // How far into the stop, from 0 to 1.
+  inside: number;
+  seconds: number;
+  // The scale factor, 1 today, 0 before it means anything.
+  a: number;
+  kelvin: number;
+}
+
+export struct Told {
+  first: String;
+  firstName: String;
+  second: String;
+  secondName: String;
+  third: String;
+  thirdName: String;
+}
+
+const YEAR = 31557600.0;
+const START = 0.04;
+const SEEN = "observé";
+const MODEL = "modèle";
+const GUESS = "hypothèse";
+
+export fn stops(): Array<Stop> {
+  return [
+    Stop(
+      "cordes",
+      "Au plus petit, peut‑être des cordes",
+      "Cordes",
+      GUESS,
+      -0.05,
+      0.045,
+      "À la plus petite échelle qui ait un sens, la matière serait faite de cordes. Chaque façon de vibrer serait une particule. Et tout l’univers visible a commencé dans une taille infime : ici, les deux infinis se touchent.",
+      "Aucune expérience ne l’a encore montré. Les boucles sont des solutions exactes de l’équation d’une corde relativiste ; leur taille à l’écran, elle, est inventée.",
+      0.0,
+    ),
+    Stop(
+      "inflation",
+      "Un frisson quantique, étiré",
+      "Inflation",
+      MODEL,
+      0.045,
+      0.11,
+      "Le vide n’est jamais tranquille. En une fraction de seconde, l’espace s’étire démesurément et fige ses frissons : des zones à peine plus denses, d’autres à peine moins.",
+      "C’est ici que l’infiniment petit devient l’infiniment grand. Ces points gardent leur place jusqu’à aujourd’hui : les zones claires deviendront les amas de galaxies.",
+      0.0,
+    ),
+    Stop(
+      "plasma",
+      "Un brouillard brûlant",
+      "Plasma",
+      MODEL,
+      0.11,
+      0.175,
+      "Tout l’univers est plus chaud qu’une étoile. La lumière rebondit sur les électrons libres : rien n’est transparent. En trois minutes naissent les noyaux d’hydrogène et d’hélium.",
+      "Les proportions d’hydrogène et d’hélium mesurées dans les plus vieux nuages de gaz sont celles que ce modèle prédit.",
+      0.0,
+    ),
+    Stop(
+      "lumiere",
+      "La première lumière",
+      "Première lumière",
+      SEEN,
+      0.175,
+      0.24,
+      "À 3 000 degrés, les électrons rejoignent les noyaux et le brouillard se lève. Cette lumière voyage encore : c’est la plus vieille image que nous ayons, celle du satellite Planck.",
+      "Sa couleur est calculée par la loi de Planck. Les taches réelles diffèrent d’un cent‑millième ; elles sont ici amplifiées pour être visibles.",
+      0.0,
+    ),
+    Stop(
+      "sombres",
+      "Les âges sombres",
+      "Âges sombres",
+      MODEL,
+      0.24,
+      0.295,
+      "La lumière refroidit et quitte le visible. Aucune étoile ne brille encore. Dans le noir, la gravité travaille : ce qui était un peu plus dense attire le reste.",
+      "Cette période n’a jamais été vue directement. Des radiotélescopes cherchent son signal, une onde de l’hydrogène étirée à plusieurs mètres.",
+      0.0,
+    ),
+    Stop(
+      "toile",
+      "La toile cosmique",
+      "Toile cosmique",
+      SEEN,
+      0.295,
+      0.405,
+      "La matière se vide des creux, glisse le long de filaments et s’entasse à leurs croisements. Les étoiles s’allument, les galaxies s’assemblent, les amas grandissent.",
+      "Chaque point pèse environ 500 milliards de soleils. Leur chute est calculée en Peras, sur votre appareil, avec la matière et l’énergie sombre mesurées par Planck.",
+      0.0,
+    ),
+    Stop(
+      "amas",
+      "Un amas de galaxies",
+      "Amas",
+      SEEN,
+      0.405,
+      0.445,
+      "Nous voici au croisement le plus dense de ce cube : des centaines de galaxies retenues par une matière que personne n’a encore vue.",
+      "Ce lieu n’est sur aucune carte du ciel : le hasard de départ est tiré ici. Mais ses formes suivent les mêmes lois que le vrai ciel.",
+      0.0,
+    ),
+    Stop(
+      "galaxie",
+      "Une galaxie comme la nôtre",
+      "Galaxie",
+      SEEN,
+      0.445,
+      0.485,
+      "Des centaines de milliards d’étoiles en un disque mince, traversé d’une barre. Le Soleil serait à mi‑chemin du bord, sur un bras discret, et en fait le tour en 230 millions d’années.",
+      "Les bras ne sont pas des objets : ce sont les endroits où les orbites se resserrent, comme un embouteillage. C’est ainsi qu’ils sont dessinés, orbite par orbite.",
+      1.17e21,
+    ),
+    Stop(
+      "vous",
+      "Vous, exactement au milieu",
+      "Vous",
+      SEEN,
+      0.485,
+      0.545,
+      "Voici un ovule humain, votre première cellule : un dixième de millimètre. Il est autant de fois plus grand que la plus petite longueur qu’il est plus petit que l’univers visible.",
+      "Le calcul est une moyenne géométrique : la racine du produit de la longueur de Planck et de la largeur de l’univers visible donne 0,12 millimètre.",
+      0.00026,
+    ),
+    Stop(
+      "adn",
+      "La recette, écrite en quatre lettres",
+      "ADN",
+      SEEN,
+      0.545,
+      0.63,
+      "Deux brins enroulés, dix paires de lettres et demie par tour. Déplié, celui d’une seule de vos cellules mesure deux mètres. Ses atomes de carbone ont été forgés dans des étoiles.",
+      "Les distances sont celles de la forme B mesurée aux rayons X : un tour tous les 3,4 nanomètres, un rayon de 1 nanomètre, deux sillons inégaux.",
+      9.0e-9,
+    ),
+    Stop(
+      "atome",
+      "Un atome, surtout du vide",
+      "Atome",
+      SEEN,
+      0.63,
+      0.73,
+      "L’électron n’est pas une bille sur une orbite : c’est une onde, et chaque point est un endroit où l’on pourrait le trouver. Le noyau est là, au centre, dessiné dix mille fois trop gros.",
+      "Voici l’hydrogène dans son état 3d. Les points sont tirés exactement selon le carré de son onde ; les deux couleurs sont le signe de l’onde.",
+      3.17e-9,
+    ),
+    Stop(
+      "proton",
+      "Un proton, en ébullition",
+      "Proton",
+      SEEN,
+      0.73,
+      0.83,
+      "Trois quarks, reliés par des tubes de gluons qui les tirent comme des élastiques. Les quarks ne font qu’un centième de sa masse : le reste est l’énergie de leur agitation.",
+      "L’étalement de la charge est celui mesuré par des électrons. La forme des tubes vient de calculs sur réseau ; les couleurs des quarks sont une convention.",
+      4.0e-15,
+    ),
+    Stop(
+      "higgs",
+      "Le champ de Higgs",
+      "Higgs",
+      SEEN,
+      0.83,
+      0.95,
+      "Un champ emplit tout l’espace, même vide. Au début, il était au sommet de ce chapeau. En tombant dans le creux, il a donné leur masse aux particules. Son frémissement est le boson de Higgs.",
+      "Le boson a été vu au CERN en 2012. La forme du chapeau est celle du modèle standard ; les mesures en cours cherchent à la vérifier.",
+      1.6e-18,
+    ),
+  ];
+}
+
+// Where the ring is at `at`, from 0 to 1.
+export fn momentAt(at: number): Moment {
+  const all = stops();
+  let place = at;
+  if (place >= 0.95) place -= 1.0;
+  let stop = 0;
+  while (stop < all.length - 1 && place >= all[stop].to) stop += 1;
+  const from = all[stop].from;
+  const to = all[stop].to;
+  const inside = ((place - from) / (to - from)).max(0.0).min(1.0);
+  const today = age(1.0) * 1e9 * YEAR;
+  // The age at both ends of the stops of time.
+  const ages = [
+    1e-43,
+    1e-36,
+    1e-32,
+    250000.0 * YEAR,
+    600000.0 * YEAR,
+    age(START) * 1e9 * YEAR,
+    today,
+  ];
+  if (stop == 5) {
+    const a = START + (1.0 - START) * inside;
+    return Moment(stop, inside, age(a) * 1e9 * YEAR, a, 2.7255 / a);
+  }
+  if (stop > 5) return Moment(stop, inside, today, 1.0, 2.7255);
+  const first = ages[stop];
+  const seconds = first * (ages[stop + 1] / first).pow(inside);
+  if (stop < 2) return Moment(stop, inside, seconds, 0.0, 1e32);
+  const a = scaleAt(seconds / (1e9 * YEAR));
+  return Moment(stop, inside, seconds, a, 2.7255 / a);
+}
+
+// The time the universe was as hot as light must be to show a thing of
+// `size` metres: what looks small sees far back. In seconds.
+export fn matching(size: number): number {
+  const kelvin = 0.00228978 / size;
+  return age(scale(2.7255 / kelvin)) * 1e9 * YEAR;
+}
+
+fn scale(a: number): number {
+  return a.min(1.0);
+}
+
+// The place on the ring of an age, for the stops of time.
+export fn placeOf(seconds: number): number {
+  let low = 0.0;
+  let high = 0.405;
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2.0;
+    if (momentAt(middle).seconds < seconds) low = middle;
+    else high = middle;
+  }
+  return high;
+}
+
+// --- Numbers as French writes them -----------------------------------------
+
+fn grouped(n: number): String {
+  let rest = n.round();
+  let out = "";
+  while (rest >= 1000.0) {
+    const last = rest % 1000.0;
+    out = ` ${`${last}`.padStart(3, "0")}${out}`;
+    rest = ((rest - last) / 1000.0).round();
+  }
+  return `${rest}${out}`;
+}
+
+// Three figures that count, or two.
+fn figures(x: number, count: i32): String {
+  if (x >= 100.0) {
+    const step = (10.0).pow((Math.log(x) / Math.LN10 + 1e-9).floor() + 1.0 - count.toF64());
+    return grouped((x / step).round() * step.max(1.0));
+  }
+  let digits = count - 1;
+  if (x >= 10.0) digits -= 1;
+  let text = x.toFixed(digits);
+  while (text.includes(".") && text.endsWith("0")) text = text.slice(0, text.length - 1);
+  if (text.endsWith(".")) text = text.slice(0, text.length - 1);
+  return text.replaceAll(".", ",");
+}
+
+fn power(x: number): String {
+  const n = (Math.log(x) / Math.LN10 + 1e-9).floor();
+  let out = "10";
+  if (n < 0.0) out += "⁻";
+  const raised = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"];
+  const size = n.abs().toI32();
+  if (size >= 10) out += raised[size / 10];
+  return out + raised[size % 10];
+}
+
+export fn ageText(seconds: number): String {
+  if (seconds < 0.001) return `${power(seconds)} seconde`;
+  if (seconds < 120.0) return `${figures(seconds, 2)} secondes`;
+  if (seconds < 7200.0) return `${figures(seconds / 60.0, 2)} minutes`;
+  if (seconds < 172800.0) return `${figures(seconds / 3600.0, 2)} heures`;
+  const years = seconds / YEAR;
+  if (years < 2.0) return `${figures(seconds / 86400.0, 2)} jours`;
+  if (years < 1e6) return `${figures(years, 2)} ans`;
+  if (years < 1e9) return `${figures(years / 1e6, 3)} millions d’années`;
+  return `${figures(years / 1e9, 3)} milliards d’années`;
+}
+
+export fn sizeText(metres: number): String {
+  const light = metres / 9.4607e15;
+  if (light >= 1e6) return `${figures(light / 1e6, 3)} millions d’années‑lumière`;
+  if (light >= 1.0) return `${figures(light, 2)} années‑lumière`;
+  if (metres >= 1.8e10 * 1440.0) return `${figures(light * 365.25, 2)} jours de lumière`;
+  if (metres >= 1.8e10 * 60.0) return `${figures(light * 8766.0, 2)} heures de lumière`;
+  if (metres >= 1.0) return `${figures(light * 525960.0, 2)} minutes de lumière`;
+  if (metres >= 1e-5) return `${figures(metres * 1000.0, 2)} millimètre`;
+  if (metres >= 1e-10) return `${figures(metres * 1e9, 2)} nanomètres`;
+  return `${power(metres)} mètre`;
+}
+
+fn heatText(kelvin: number): String {
+  if (kelvin > 100000.0) return `${power(kelvin)} degrés`;
+  if (kelvin > 400.0) return `${figures(kelvin, 2)} degrés`;
+  return `−${figures(273.15 - kelvin, 3)} °C`;
+}
+
+// The three figures under a stop; `shown` is the part of the width seen.
+export fn told(m: Moment, side: number, shown: number): Told {
+  const s = stops()[m.stop];
+  if (s.size > 0.0) {
+    const wide = s.size * shown;
+    let third = "d’aujourd’hui";
+    let name = "Lumière qui l’éclaire";
+    if (m.stop >= 9) {
+      third = ageText(matching(s.size));
+      name = "L’univers avait cette énergie à l’âge de";
+    } else if (m.stop == 8) {
+      third = "10³¹ fois de chaque côté";
+      name = "Écart avec les deux infinis";
+    } else {
+      third = "230 millions d’années";
+      name = "Un tour du Soleil";
+    }
+    return Told(
+      ageText(m.seconds),
+      "Âge de l’univers",
+      sizeText(wide),
+      "Largeur de ce qui est montré",
+      third,
+      name,
+    );
+  }
+  let first = ageText(m.seconds);
+  let heat = "hors de portée";
+  let wide = "au‑delà de toute mesure";
+  if (m.stop == 0) {
+    first = "aucun, ou 10⁻⁴³ seconde";
+    wide = "10⁻³⁵ mètre";
+  }
+  if (m.stop >= 2) {
+    heat = heatText(m.kelvin);
+    wide = sizeText(m.a * side * 3.0857e22 * shown);
+  }
+  return Told(first, "Âge de l’univers", wide, "Largeur de ce qui est montré", heat, "Température");
+}

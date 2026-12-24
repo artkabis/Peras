@@ -48,13 +48,55 @@
       canvas:active {
         cursor: grabbing;
       }
+      #wait {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 6px;
+        padding: 24px;
+        text-align: center;
+        pointer-events: none;
+        transition: opacity 0.7s;
+      }
+      #wait[hidden] {
+        display: none;
+      }
+      /* The story waits for its universe. */
+      #wait:not([hidden]) ~ main > :is(#title, #label, dl, nav, #ring) {
+        visibility: hidden;
+      }
+      #wait svg {
+        width: 132px;
+        fill: none;
+        stroke: rgb(255 255 255 / 0.16);
+        stroke-width: 3;
+        transform: rotate(-90deg);
+      }
+      #done {
+        stroke: var(--light);
+        stroke-dasharray: 0 100;
+        transition: stroke-dasharray 0.2s;
+      }
+      #percent {
+        margin-top: -92px;
+        height: 80px;
+        font:
+          400 28px/1.6 Marcellus,
+          serif;
+      }
+      #doing {
+        max-width: 34ch;
+      }
       main {
         position: fixed;
         inset: 0;
         display: grid;
         grid-template-rows: auto 1fr auto;
-        padding: max(18px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
-          max(16px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+        padding: max(18px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 0
+          max(24px, env(safe-area-inset-left));
         pointer-events: none;
         text-shadow: 0 1px 14px rgb(0 0 0 / 0.85);
       }
@@ -62,11 +104,9 @@
         content: "";
         position: absolute;
         inset: auto 0 0;
-        height: 78%;
+        height: 250px;
         z-index: -1;
-        background:
-          linear-gradient(to top, rgb(0 0 0 / 0.78), transparent 42%),
-          radial-gradient(ellipse 760px 90% at 0 100%, rgb(0 0 0 / 0.72), transparent 78%);
+        background: linear-gradient(to top, rgb(0 0 0 / 0.8), transparent);
       }
       button,
       input,
@@ -126,27 +166,63 @@
         outline: 2px solid var(--light);
         outline-offset: 3px;
       }
-      article {
-        align-self: end;
-        max-width: 560px;
-        padding-bottom: 18px;
-      }
-      h1 {
-        margin: 0 0 8px;
-        font:
-          400 clamp(30px, 4.4vw, 50px) / 1.06 Marcellus,
-          serif;
-        text-wrap: balance;
-      }
-      article p {
+      /* The scene has the screen. Every region keeps its place and its size,
+         whatever it says; the words come when they are asked for. */
+      #title {
+        position: absolute;
+        left: 24px;
+        right: 24px;
+        bottom: 34%;
         margin: 0;
-        text-wrap: pretty;
+        font:
+          400 clamp(34px, 5.4vw, 68px) / 1.06 Marcellus,
+          serif;
+        text-align: center;
+        text-wrap: balance;
+        opacity: 0;
+        transform: translateY(10px);
+        transition:
+          opacity 0.7s,
+          transform 0.9s;
+      }
+      #title.on {
+        opacity: 1;
+        transform: none;
+      }
+      #label {
+        position: absolute;
+        left: 50%;
+        bottom: 158px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        max-width: calc(100% - 32px);
+        padding: 0 16px 0 6px;
+        white-space: nowrap;
+      }
+      #label svg,
+      #fold svg {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        transition: transform 0.3s;
+      }
+      #label[aria-expanded="true"] svg {
+        transform: rotate(180deg);
+      }
+      #name {
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       #standing {
-        display: inline-block;
-        margin-bottom: 10px;
-        padding: 2px 12px;
-        border-radius: 12px;
+        flex: none;
+        padding: 4px 11px;
+        border-radius: 16px;
         background: var(--light);
         color: #0a0a0c;
         font-weight: 600;
@@ -154,136 +230,170 @@
         text-shadow: none;
       }
       #standing[data-kind="modèle"] {
-        background: var(--glass);
+        background: none;
         color: var(--light);
         box-shadow: inset 0 0 0 1.5px var(--light);
       }
       #standing[data-kind="hypothèse"] {
-        background: var(--glass);
+        background: none;
         color: var(--ink);
-        box-shadow: none;
         outline: 1.5px dashed var(--quiet);
         outline-offset: -1px;
       }
-      details {
-        margin-top: 6px;
-        color: var(--quiet);
+      #sheet {
+        position: absolute;
+        left: 24px;
+        top: 50%;
+        width: min(400px, calc(100% - 48px));
+        max-height: calc(100% - 330px);
+        padding: 22px 24px 20px;
+        overflow: auto;
+        border-radius: 20px;
+        background: rgb(10 10 12 / 0.72);
+        backdrop-filter: blur(16px);
+        pointer-events: auto;
+        text-shadow: none;
+        transform: translateY(calc(-50% - 60px));
+        transition:
+          opacity 0.3s,
+          translate 0.35s;
+        @starting-style {
+          opacity: 0;
+          translate: 0 18px;
+        }
       }
-      summary {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-        color: var(--light);
-        cursor: pointer;
-        list-style: none;
-      }
-      summary::-webkit-details-marker {
+      #sheet[hidden] {
         display: none;
       }
-      details[open] summary {
-        color: var(--ink);
+      #sheet h2 {
+        margin: 0 44px 10px 0;
+        font:
+          400 27px/1.14 Marcellus,
+          serif;
+        text-wrap: balance;
+      }
+      #sheet h3 {
+        margin: 16px 0 4px;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--light);
+      }
+      #sheet p {
+        margin: 0;
+        text-wrap: pretty;
+      }
+      #why {
+        color: var(--quiet);
+      }
+      #fold {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 44px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        border-color: transparent;
+        background: none;
       }
       dl {
-        display: grid;
-        grid-template-columns: repeat(3, auto);
-        gap: 4px 36px;
-        justify-content: start;
-        margin: 0 0 12px;
+        position: absolute;
+        inset: auto 24px 88px;
+        display: flex;
+        justify-content: space-between;
+        margin: 0;
       }
       dl div {
         display: flex;
         flex-direction: column-reverse;
+        justify-content: flex-end;
+        width: 300px;
+      }
+      dl div:nth-child(2) {
+        text-align: right;
+      }
+      dl div:nth-child(3) {
+        position: absolute;
+        left: 0;
+        bottom: -60px;
       }
       dt {
         font-size: 14px;
+        line-height: 1.3;
         color: var(--quiet);
+        white-space: nowrap;
       }
       dd {
         margin: 0;
+        height: 27px;
+        overflow: hidden;
+        white-space: nowrap;
         font:
-          21px/1.2 Marcellus,
+          21px/27px Marcellus,
           serif;
         font-variant-numeric: tabular-nums;
       }
-      #age {
+      #first {
         color: var(--light);
       }
+      #ring {
+        position: absolute;
+        inset: auto 0 0;
+        width: 100%;
+        height: 150px;
+        touch-action: none;
+        cursor: grab;
+        pointer-events: auto;
+      }
+      #ring:active {
+        cursor: grabbing;
+      }
+      #time {
+        position: absolute;
+        left: 50%;
+        bottom: 130px;
+        width: 40px;
+        height: 24px;
+        margin-left: -20px;
+        opacity: 0;
+        pointer-events: none;
+      }
+      #time:focus-visible ~ #ring {
+        outline: 2px solid var(--light);
+        outline-offset: -4px;
+      }
       nav {
-        display: grid;
-        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        position: absolute;
+        right: 24px;
+        top: 74px;
+        display: flex;
         gap: 10px;
-        align-items: center;
       }
       nav button {
-        width: 48px;
-        height: 48px;
+        display: flex;
+        gap: 0.3em;
+        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
+      }
+      #play {
+        width: 44px;
         padding: 0;
-        border-radius: 50%;
-        display: grid;
-        place-items: center;
       }
       nav svg {
-        width: 20px;
-        height: 20px;
+        width: 18px;
+        height: 18px;
         fill: currentColor;
       }
       #play[data-on="true"] .go,
       #play[data-on="false"] .stop {
         display: none;
       }
-      .line {
-        position: relative;
-        height: 48px;
-      }
-      #time {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 48px;
-        margin: 0;
-        appearance: none;
-        background: none;
-        cursor: pointer;
-      }
-      #time::-webkit-slider-runnable-track {
-        height: 48px;
-      }
-      #time::-webkit-slider-thumb {
-        appearance: none;
-        width: 26px;
-        height: 48px;
-        border: 0;
-        background: radial-gradient(circle, var(--light) 11px, transparent 12px);
-        filter: drop-shadow(0 0 9px var(--light));
-      }
-      #time::-moz-range-thumb {
-        width: 26px;
-        height: 26px;
-        border: 0;
-        border-radius: 50%;
+      #cone[aria-pressed="true"] {
         background: var(--light);
-        box-shadow: 0 0 14px var(--light);
-      }
-      #ticks {
-        position: absolute;
-        inset: 22px 0 auto;
-        height: 4px;
-        margin: 0 13px;
-      }
-      #ticks button {
-        position: absolute;
-        top: 0;
-        width: auto;
-        height: 4px;
-        min-height: 0;
-        border: 0;
-        border-radius: 0;
-        border-right: 4px solid transparent;
-        background: rgb(255 255 255 / 0.34) padding-box;
-        pointer-events: none;
-      }
-      #ticks button[aria-current] {
-        background-color: var(--light);
+        border-color: var(--light);
+        color: #0a0a0c;
+        text-shadow: none;
       }
       dialog {
         width: min(520px, calc(100vw - 32px));
@@ -335,100 +445,164 @@
         display: flex;
         gap: 10px;
       }
-      @media (max-width: 640px) {
-        main {
-          padding-inline: 16px;
-        }
+      @media (max-width: 860px) {
         header p {
           font-size: 18px;
         }
-        article {
-          padding-bottom: 10px;
+        #computed {
+          max-width: 24ch;
+          font-size: 13px;
         }
-        article > p {
-          font-size: 15.5px;
-        }
-        dl {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 6px 14px;
-          margin-bottom: 6px;
-        }
-        dl div:last-child {
-          grid-column: 1 / -1;
-        }
-        dd {
-          font-size: 18px;
-        }
-        #previous {
-          display: none;
+        main {
+          padding-inline: 16px;
         }
         nav {
-          grid-template-columns: auto minmax(0, 1fr) auto;
+          right: 16px;
+          top: 72px;
+        }
+        #cone span {
+          display: none;
+        }
+        #label {
+          bottom: 206px;
+        }
+        dl {
+          inset: auto 16px 158px;
+          gap: 10px;
+        }
+        dl div {
+          width: 43%;
+        }
+        dl div:nth-child(2) {
+          width: 57%;
+        }
+        dl div:nth-child(3) {
+          display: none;
+        }
+        dt {
+          font-size: 13px;
+        }
+        dd {
+          height: 24px;
+          font-size: 16px;
+          line-height: 24px;
+        }
+        #sheet {
+          left: 12px;
+          right: 12px;
+          top: auto;
+          bottom: 262px;
+          width: auto;
+          max-height: min(214px, 34%);
+          padding: 16px 18px;
+          transform: none;
+        }
+        /* The name is on the label under it. */
+        #sheet h2 {
+          display: none;
+        }
+        #sheet #text {
+          padding-right: 34px;
+        }
+        #title {
+          bottom: 300px;
+        }
+        #fold {
+          top: 2px;
+          right: 2px;
+        }
+        #sheet p {
+          font-size: 15.5px;
+          line-height: 1.42;
         }
       }
       @media (max-height: 520px) {
-        article > p:not(:first-child) {
+        dl {
           display: none;
         }
       }
     </style>
   </head>
   <body>
+    <div id="wait" role="status">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="54" />
+        <circle id="done" cx="60" cy="60" r="54" pathLength="100" />
+      </svg>
+      <strong id="percent">0 %</strong>
+      <span id="doing">Ouverture de la page…</span>
+    </div>
+    <script>
+      // Before anything else: what fails is said, never a black page.
+      {
+        const say = (why) => {
+          const box = document.getElementById("wait");
+          if (box.hidden) return;
+          box.dataset.failed = "";
+          document.getElementById("percent").textContent = "Arrêt";
+          document.getElementById("doing").textContent = why;
+        };
+        const read = (e) => String(e?.message ?? e ?? "raison inconnue").slice(0, 200);
+        addEventListener("error", (e) =>
+          say(`La page n’a pas pu démarrer : ${read(e.error ?? e)}`),
+        );
+        addEventListener("unhandledrejection", (e) =>
+          say(`La page n’a pas pu démarrer : ${read(e.reason)}`),
+        );
+        self.sayWhy = say;
+      }
+    </script>
     <canvas id="sky" aria-label="L’univers en trois dimensions, au moment choisi"></canvas>
     <main>
       <header>
         <p>Les deux infinis<span id="computed">Calcul de l’univers…</span></p>
         <button id="measure" type="button" disabled>Mesurer Peras</button>
       </header>
-      <article>
-        <span id="standing"></span>
-        <h1 id="name"></h1>
+      <p id="title" aria-hidden="true"></p>
+      <button id="label" type="button" aria-expanded="false" aria-controls="sheet">
+        <span id="standing"></span><span id="name"></span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 12.5 10 6.5l6 6" /></svg>
+      </button>
+      <article id="sheet" hidden>
+        <button id="fold" type="button" aria-label="Refermer l’explication">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+        </button>
+        <h2 id="said"></h2>
         <p id="text"></p>
-        <details>
-          <summary>Qu’en sait-on vraiment ?</summary>
-          <p id="why"></p>
-        </details>
+        <h3>Qu’en sait-on vraiment ?</h3>
+        <p id="why"></p>
       </article>
-      <section aria-label="Le temps">
-        <dl>
-          <div>
-            <dt>Âge de l’univers</dt>
-            <dd id="age"></dd>
-          </div>
-          <div>
-            <dt>Température</dt>
-            <dd id="heat"></dd>
-          </div>
-          <div>
-            <dt>Largeur de ce qui est montré</dt>
-            <dd id="width"></dd>
-          </div>
-        </dl>
-        <nav>
-          <button id="play" type="button">
-            <svg class="go" viewBox="0 0 20 20"><path d="M5 2.5v15l12-7.5z" /></svg>
-            <svg class="stop" viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z" /></svg>
-          </button>
-          <button id="previous" type="button" aria-label="Chapitre précédent">
-            <svg viewBox="0 0 20 20"><path d="M3 3h3v14H3zM17 3v14L7 10z" /></svg>
-          </button>
-          <div class="line">
-            <div id="ticks"></div>
-            <input
-              id="time"
-              type="range"
-              min="0"
-              max="1"
-              step="0.0005"
-              value="0"
-              aria-label="Le moment, de l’origine à aujourd’hui"
-            />
-          </div>
-          <button id="next" type="button" aria-label="Chapitre suivant">
-            <svg viewBox="0 0 20 20"><path d="M14 3h3v14h-3zM3 3v14l10-7z" /></svg>
-          </button>
-        </nav>
-      </section>
+      <dl>
+        <div>
+          <dt id="first-name"></dt>
+          <dd id="first"></dd>
+        </div>
+        <div>
+          <dt id="second-name"></dt>
+          <dd id="second"></dd>
+        </div>
+        <div>
+          <dt id="third-name"></dt>
+          <dd id="third"></dd>
+        </div>
+      </dl>
+      <nav aria-label="Voyage">
+        <button id="cone" type="button" aria-pressed="false">Cône<span> de lumière</span></button>
+        <button id="play" type="button">
+          <svg class="go" viewBox="0 0 20 20"><path d="M5 2.5v15l12-7.5z" /></svg>
+          <svg class="stop" viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z" /></svg>
+        </button>
+      </nav>
+      <input
+        id="time"
+        type="range"
+        min="0"
+        max="1"
+        step="0.001"
+        value="0"
+        aria-label="Le lieu sur l’anneau, de l’origine à aujourd’hui puis vers le plus petit"
+      />
+      <canvas id="ring" aria-hidden="true"></canvas>
       <dialog id="race">
         <h2>Une étape de gravité, deux langages</h2>
         <p>

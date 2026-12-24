@@ -85,3 +85,4 @@ bench/proximity/results.json
 bench/webgpu/results.json
 # Written by vite-plugin-peras at each build.
 examples/infinities/src/*.d.peras.ts
+examples/infinities/src/*.d.apeiron.ts

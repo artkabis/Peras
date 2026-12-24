@@ -17,10 +17,6 @@ export declare const __perasHeap: {
   checkLeaks(): void;
   array<K extends keyof PerasKinds>(kind: K, init: number | readonly (K extends "i64" | "u64" ? bigint : K extends "bool" ? boolean : number)[]): PerasArray<K>;
 };
-export declare function expansion(a: number): number;
-export declare function age(a: number): number;
-export declare function scaleAt(billions: number): number;
-export declare function growth(a: number): number;
 export declare function transfer(k: number): number;
 export declare function height(): number;
 export declare function turns(cosine: number[] | Float32Array | PerasArray<"f32">, sine: number[] | Float32Array | PerasArray<"f32">, n: number): void;
@@ -36,4 +32,3 @@ export declare function move(x: number[] | Float32Array | PerasArray<"f32">, y: 
 export declare function weight(a: number): number;
 export declare function pack(x: readonly number[] | Float32Array | PerasArray<"f32">, y: readonly number[] | Float32Array | PerasArray<"f32">, z: readonly number[] | Float32Array | PerasArray<"f32">, rho: readonly number[] | Float32Array | PerasArray<"f32">, out: number[] | Uint16Array | PerasArray<"u16">, count: number, n: number): void;
 export declare function heaviest(rho: readonly number[] | Float32Array | PerasArray<"f32">, n: number): number;
-export declare function strings(out: number[] | Float32Array | PerasArray<"f32">, count: number, points: number, time: number): void;
