@@ -658,7 +658,8 @@ export fn atom(out: inout Array<u16>, count: i32): void {
 
 // A proton, 4 fm of box: three quarks, the gluons in tubes that meet between
 // them, as computed on a lattice, and pairs that come and go in a cloud whose
-// charge falls by e every 0.234 fm, as electrons measured it.
+// charge falls by e every 0.2427 fm: 0.8408 fm in the mean of squares, as
+// electrons and muons measured it.
 export fn proton(out: inout Array<u16>, count: i32): void {
   let dice = Dice(1968);
   const fm = 1.0 / 4.0;
@@ -690,7 +691,7 @@ export fn proton(out: inout Array<u16>, count: i32): void {
       const v = wide * twist.sin() + 0.012 * dice.normal();
       put(&out, i, (qx * t + sx * u) * fm, (qy * t + sy * u) * fm, (qz * t + v) * fm, 0.93);
     } else {
-      const r = 0.234 * dice.waits(3);
+      const r = 0.2427 * dice.waits(3);
       put(&out, i, w.x * r * fm, w.y * r * fm, w.z * r * fm, 0.03 * dice.next());
     }
   }

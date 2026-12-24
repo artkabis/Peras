@@ -18,7 +18,7 @@ _Version française : [README.fr.md](README.fr.md)._
 `src/universe.peras`, an owned module, on the reader's device:
 
 - **The ripples**: a Gaussian field drawn from a seed, given the spectrum of Eisenstein and Hu (1998) with the slope and the height Planck measured in 2018.
-- **Gravity**: 262,144 masses in a cube of 150 Mpc, moved by Zel'dovich's approximation to the 65th million year, then by a particle-mesh code in 40 steps: the masses shared on a mesh of 64³, Poisson's equation solved by two Fourier transforms, each mass pulled and moved. The largest waves grow as the theory of small ripples says, to 1 % in a look.
+- **Gravity**: 262,144 masses in a cube of 150 Mpc, moved by Zel'dovich's approximation to the 65th million year, then by a particle-mesh code in 42 steps, the first four twice as fine: the masses shared on a mesh of 64³, Poisson's equation solved by two Fourier transforms, each mass pulled and moved. The largest waves grow as the theory says, to 0.9 % where ripples are low and the theory exact; at their own height they end 1.8 % under it, for there the small ones act on the large.
 - **The dates**: the age from Friedmann's equation, light's weight counted: 13.79 billion years today, 372,000 years at the first light, held by a test.
 - **The black hole**, `src/bend.peras`: the ways of light in the curved space of Schwarzschild, followed once, in some 3 ms, for 512 distances light may pass at, two at a time, and held in a table. On the graphics card each pixel reads in it where its light crossed the disc, once, twice or three times, and what sky it comes from. A test holds the table to what is known in closed form: the angle far away, the nearest point of each way, and the formula of Darwin (1959) for light that goes round the hole before it leaves. The disc has the heat of a thin one (Shakura and Sunyaev, 1973), its light bluer and stronger on the side that comes, redder where it climbs out of the hole.
 - **The star it tears**, `src/tear.peras`: a giant that comes too near, every half minute. It holds together until the tide wins, then each of its 128 slices falls alone, with the speed the star had (Rees, 1988), by the exact law of Schwarzschild: the thread goes away, comes back, crosses itself, for near a hole no way closes, and the disc takes it and shines. Four parts of a slice are followed at once, in vectors; the whole passage takes some 50 ms, in a look, and is a table in which each of a hundred thousand grains of the star reads its place. A test holds the angle by which a way turns to the integral of that law, to a ten-thousandth.
@@ -30,6 +30,26 @@ _Version française : [README.fr.md](README.fr.md)._
 - **The fluid**, `src/fluid.peras`, for the finger: a sheet the size of the screen, 128 cells a side on a phone and 256 on a computer, sixty steps a second. Its whirls are carried by the flow itself (Stam, 1999). What pushes matter apart is sound, which in the space of waves only turns from speed to pressure and back: it is followed exactly, however long the step, by the Fourier transforms of gravity. A test holds the speed of its rings, the fading of its whirls, and that these push nothing apart. A step takes some 3 ms on the first sheet and 8 on the second, in a look on one machine; six seconds after the last touch nothing is computed any more.
 
 The colours of the hot gas are Planck's law seen by an eye. The same ripples are shown from one end to the other: what is a bright place in the fog becomes a cluster. The map of the first light between the two is of the true sky, not of this cube.
+
+## How right it is
+
+What has a known answer is compared with it, by the example's tests, at every commit. The gaps, on 24 December 2026:
+
+| What                                                                      | Compared with                                         | Gap                                                |
+| ------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
+| The age of the universe                                                   | 13.787 ± 0.020 billion years, Planck 2018             | 1 million years                                    |
+| Its age at the first light                                                | 372,900 ± 1,000 years, Planck 2018                    | 1,100 years                                        |
+| How the largest waves of matter grow                                      | The theory, where ripples are low and it is exact     | 0.9 %                                              |
+| The way of light round the black hole                                     | Its integral computed another way, at sixty distances | 0.0002° at most                                    |
+| The way of the torn star                                                  | The integral of Schwarzschild's law, three orbits     | 0.0009° a turn at most                             |
+| The places of the planets                                                 | Two transits, five oppositions                        | 0.06° at most                                      |
+| Hydrogen's 3d electron                                                    | 10.5 Bohr radii from its nucleus, in the mean         | 0.07 %                                             |
+| The spread of a proton's charge                                           | 0.8408 fm, CODATA 2022                                | 0.6 %                                              |
+| The phosphates of the DNA                                                 | 0.95 nm from its axis                                 | 0.6 %                                              |
+| The roofs and the trees of CERN, within 100 m of where the eye comes down | The heights lasers measured                           | 0.4 m for half of the faces, 1.5 m for nine in ten |
+| The light kept in pictures, in the tunnel and the cavern                  | Rays followed again, at eight hundred places          | 5 % for half of them, 15 % for nine in ten         |
+
+A test refuses a gap much larger than these: the first ones let through 15 % for gravity, which hid that the 1 % told here was 1.5 (finding M093). How the page looks is judged by eye, and what it costs is measured by [decision 0092](../../docs/en/decisions/0092-what-a-scene-costs.md).
 
 ## How it is made
 

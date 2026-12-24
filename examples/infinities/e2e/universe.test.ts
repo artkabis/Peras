@@ -133,7 +133,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     };
     // 13.787 ± 0.020 billion years, 372,900 ± 1,000 years at z = 1089.8.
     expect(m.age(1)).toBeCloseTo(13.787, 2);
-    expect(Math.abs(m.age(1 / 1090.8) * 1e9 - 372_900)).toBeLessThan(2000);
+    expect(Math.abs(m.age(1 / 1090.8) * 1e9 - 372_900)).toBeLessThan(1500);
     expect(m.age(m.scaleAt(5))).toBeCloseTo(5, 6);
     // While matter leads, ripples grow as the scale factor.
     expect(m.growth(0.02) / m.growth(0.01)).toBeCloseTo(2, 2);
@@ -161,22 +161,33 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       }
       return Math.sqrt(power);
     };
-    const states = universe(7);
-    let next = states.next();
-    if (next.done === true) throw new Error("no state");
-    const first = long(next.value.data);
-    let last = first;
-    let a = START;
-    for (; next.done !== true; next = states.next()) {
-      last = long(next.value.data);
-      a = next.value.a;
-    }
-    expect(a).toBeCloseTo(1, 9);
-    expect(last / first / (kernel.growth(1) / kernel.growth(START))).toBeGreaterThan(0.85);
-    expect(last / first / (kernel.growth(1) / kernel.growth(START))).toBeLessThan(1.15);
-    const { x, y, z } = next.value.fields;
-    for (const v of [x.view(), y.view(), z.view()])
-      expect(v.every((p) => p >= 0 && p <= N)).toBe(true);
+    // How much they have grown by today, over what small ripples do.
+    const grown = (seed: number, height?: number): number => {
+      const states = universe(seed, height);
+      let next = states.next();
+      if (next.done === true) throw new Error("no state");
+      const first = long(next.value.data);
+      let last = first;
+      let a = START;
+      for (; next.done !== true; next = states.next()) {
+        last = long(next.value.data);
+        a = next.value.a;
+      }
+      expect(a).toBeCloseTo(1, 9);
+      const { x, y, z } = next.value.fields;
+      for (const v of [x.view(), y.view(), z.view()])
+        expect(v.every((p) => p >= 0 && p < N)).toBe(true);
+      return last / first / (kernel.growth(1) / kernel.growth(START));
+    };
+    // Fifty times lower, ripples stay small: the theory is exact, and what is
+    // missing is the computation's own error (M093).
+    expect(Math.abs(grown(20261224, 0.02) - 1)).toBeLessThan(0.01);
+    // At their own height the small ones take a little from the large ones.
+    const own = grown(20261224);
+    expect(own).toBeGreaterThan(0.95);
+    expect(own).toBeLessThan(1);
+    // A mass so near to the edge of the box that 32 bits put it there (M095).
+    expect(universe(54).next().done).toBe(false);
   });
 
   it("draws each thing by its law", async () => {
@@ -204,7 +215,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     const atom = mean(drawn(matter.atom), (x, y, z, v) =>
       v > 0.99 ? 10.5 : Math.hypot(x, y, z) * 60,
     );
-    expect(atom).toBeCloseTo(10.5, 0);
+    expect(Math.abs(atom - 10.5)).toBeLessThan(0.05);
     // The phosphates of DNA are about 0.95 nm from its axis.
     let [far, phosphates] = [0, 0];
     mean(drawn(matter.dna), (x, _y, z, v) => {
@@ -214,7 +225,18 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       }
       return 0;
     });
-    expect(far / phosphates).toBeCloseTo(0.95, 1);
+    expect(Math.abs(far / phosphates - 0.95)).toBeLessThan(0.01);
+    // The charge of a proton spreads over 0.8408 fm (CODATA 2022), in the mean
+    // of squares: its cloud, in a box of 4 fm (M094).
+    let [square, cloud] = [0, 0];
+    mean(drawn(matter.proton), (x, y, z, v) => {
+      if (v <= 0.031) {
+        square += 16 * (x * x + y * y + z * z);
+        cloud++;
+      }
+      return 0;
+    });
+    expect(Math.abs(Math.sqrt(square / cloud) / 0.8408 - 1)).toBeLessThan(0.02);
     // The Higgs field has settled on a ring: the lowest is not the middle.
     const higgs = drawn(matter.higgs);
     let [low, where] = [1, 0];
@@ -390,8 +412,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       all((x, y) => at(x, y, 2) ** 2),
       all((x, y) => at(x, y, 2) ** 2 * Math.hypot(x - 31.5, y - 31.5)),
     ];
-    expect(reach / mass / ((1.4 * n * 14) / 60)).toBeGreaterThan(0.8);
-    expect(reach / mass / ((1.4 * n * 14) / 60)).toBeLessThan(1.2);
+    expect(reach / mass / ((1.4 * n * 14) / 60)).toBeGreaterThan(0.95);
+    expect(reach / mass / ((1.4 * n * 14) / 60)).toBeLessThan(1.1);
     // A finger drawn through it leaves whirls, one each way on each side of its
     // way; once the sound is gone they push nothing apart or together.
     const wake = flow(n);
@@ -628,8 +650,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
         return Math.abs(Math.log2((sum + KEPT.dark) / (light(s[6] ?? 0, 1) + KEPT.dark)));
       });
       off.sort((a, b) => a - b);
-      expect(off[Math.floor(off.length / 2)]).toBeLessThan(0.12);
-      expect(off[Math.floor(off.length * 0.9)]).toBeLessThan(0.5);
+      expect(off[Math.floor(off.length / 2)]).toBeLessThan(0.08);
+      expect(off[Math.floor(off.length * 0.9)]).toBeLessThan(0.3);
       for (const l of [corners, lamps, mine, boxes, packs, got]) l.release();
       for (const l of [faces, kids, names, seen]) l.release();
     }
@@ -669,6 +691,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       (corners[4 * i + 2] ?? 0) + (corners[4 * i + 3] ?? 0),
     ];
     const off: number[] = [];
+    const metres: number[] = [];
     for (let f = 0; f < faces.length; f += 3) {
       const own = [0, 1, 2].map((k) => faces[f + k] ?? 0);
       for (const [k, a] of own.entries()) {
@@ -686,6 +709,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       const ground = 405 + (heights[1024 * (1024 + j) + i] ?? 0) / 4;
       const far = Math.hypot(x - 512 + 26.5, y - 512 + 26.5);
       off.push(Math.abs(h - ground - stands) / (0.5 + 0.0075 * far));
+      // A cell of the ground is two metres wide.
+      if (2 * far < 100) metres.push(Math.abs(h - ground - stands));
     }
     for (const [side, times] of sides) {
       if (times === 2) continue;
@@ -698,6 +723,10 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(nth(0.5)).toBeLessThan(0.5);
     expect(nth(0.9)).toBeLessThan(1.4);
     expect(nth(0.99)).toBeLessThan(4);
+    // In metres, within a hundred of where the eye comes down.
+    metres.sort((a, b) => a - b);
+    expect(metres[Math.floor(metres.length / 2)]).toBeLessThan(0.5);
+    expect(metres[Math.floor(metres.length * 0.9)]).toBeLessThan(2);
   });
 
   it("puts the planets where they are", async () => {
@@ -724,7 +753,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     ] as const) {
       const day = at((Date.parse(seen) - Date.UTC(2000, 0, 1, 12)) / 86_400_000);
       const apart = Math.abs(((degrees(day, i) - degrees(day, 2) + 540) % 360) - 180);
-      expect(apart).toBeLessThan(1);
+      expect(apart).toBeLessThan(0.1);
     }
     // A year later the Earth is back.
     expect(Math.abs(degrees(at(365.256), 2) - degrees(at(0), 2))).toBeLessThan(0.1);

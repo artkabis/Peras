@@ -12,9 +12,11 @@ export const SIDE = 150;
 /** The scale factor gravity's computation starts at; before it, the ripples
  * are small and only grow, all alike. */
 export const START = 0.04;
-const STEPS = 40;
-/** Steps between two states kept for the timeline. */
-const KEPT = 2;
+/** States kept for the timeline, after the first. */
+const STATES = 20;
+/** Steps from one state to the next; twice as many to the first, when the
+ * universe grows the fastest: gravity is then right to 1 %, not to 1.5. */
+const steps = (state: number): number => (state === 0 ? 4 : 2);
 
 type Floats = PerasArray<"f32">;
 const heap = peras.__perasHeap;
@@ -44,9 +46,12 @@ export interface Fields {
   sine: Floats;
 }
 
-/** The computation, a state at a time, so that the page breathes between. */
+/** The computation, a state at a time, so that the page breathes between.
+ * `height` is that of the ripples, 1 the universe's: where they are small, how
+ * they grow is known exactly. */
 export function* universe(
   seed: number,
+  height = 1,
 ): Generator<Snapshot, { ripples: Uint8Array; cluster: [number, number, number]; fields: Fields }> {
   const all = (): Floats => floats(COUNT);
   const f: Fields = {
@@ -73,6 +78,8 @@ export function* universe(
   peras.draws(f.re, f.im, COUNT, seed);
   fourier(f.re, f.im, -1);
   peras.colour(f.re, f.im, N, SIDE / N);
+  if (height !== 1)
+    for (const part of [f.re.view(), f.im.view()]) part.set(part.map((v) => v * height));
   peras.displace(f.re, f.im, f.gx, f.gy, N, 0, 1);
   fourier(f.gx, f.gy, 1);
   peras.start(f.x, f.px, f.gx, N, 0, START);
@@ -90,24 +97,29 @@ export function* universe(
   );
 
   const packed = heap.array("u16", 4 * COUNT);
-  const da = (1 - START) / STEPS;
   let a = START;
-  for (let step = 0; ; step++) {
+  let before = 0;
+  for (let state = 0; ; state++) {
     peras.deposit(f.x, f.y, f.z, f.re, f.im, COUNT, N);
-    if (step % KEPT === 0) {
-      peras.pack(f.x, f.y, f.z, f.re, packed, COUNT, N);
-      yield { a, data: packed.view().slice() };
+    peras.pack(f.x, f.y, f.z, f.re, packed, COUNT, N);
+    yield { a, data: packed.view().slice() };
+    if (state === STATES) break;
+    const da = (1 - START) / STATES / steps(state);
+    for (let step = 0; step < steps(state); step++) {
+      if (step > 0) peras.deposit(f.x, f.y, f.z, f.re, f.im, COUNT, N);
+      fourier(f.re, f.im, -1);
+      peras.potential(f.re, f.im, N, a);
+      fourier(f.re, f.im, 1);
+      peras.pull(f.re, f.gx, f.gy, f.gz, N);
+      // The momenta are those of the middle of a step: half of the one before,
+      // half of this one.
+      const kick = (peras.weight(a) * (before + da)) / 2;
+      const middle = a + da / 2;
+      const drift = (peras.weight(middle) / (middle * middle)) * da;
+      peras.move(f.x, f.y, f.z, f.px, f.py, f.pz, f.gx, f.gy, f.gz, COUNT, N, kick, drift);
+      before = da;
+      a += da;
     }
-    if (step === STEPS) break;
-    fourier(f.re, f.im, -1);
-    peras.potential(f.re, f.im, N, a);
-    fourier(f.re, f.im, 1);
-    peras.pull(f.re, f.gx, f.gy, f.gz, N);
-    const kick = peras.weight(a) * (step === 0 ? da / 2 : da);
-    const middle = a + da / 2;
-    const drift = (peras.weight(middle) / (middle * middle)) * da;
-    peras.move(f.x, f.y, f.z, f.px, f.py, f.pz, f.gx, f.gy, f.gz, COUNT, N, kick, drift);
-    a += da;
   }
   const at = peras.heaviest(f.re, N);
   const cell = (i: number): number => ((i % N) + 0.5) / N;
