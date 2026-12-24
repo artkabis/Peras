@@ -73,7 +73,7 @@ export fn turns(cosine: inout Array<f32>, sine: inout Array<f32>, n: i32): void 
 // `n` transforms of `n` points at once, side by side: row after row, the
 // column `x` of `re` and `im` is one of them. `way` is -1 there, 1 back.
 @frame
-fn columns(
+export fn columns(
   re: inout Array<f32>,
   im: inout Array<f32>,
   cosine: Array<f32>,

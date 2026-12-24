@@ -21,6 +21,13 @@ export function turned(x: number, y: number, z: number): Mat3 {
     a * c,
   ];
 }
+/** The small turn that leads from one to another: its axis, as long as its
+ * angle. */
+export function spun(from: Mat3, to: Mat3): Vec3 {
+  const d = times(to, back(from));
+  const at = (row: number, column: number): number => d[3 * column + row] ?? 0;
+  return [(at(2, 1) - at(1, 2)) / 2, (at(0, 2) - at(2, 0)) / 2, (at(1, 0) - at(0, 1)) / 2];
+}
 export const times = (a: Mat3, b: Mat3): Mat3 =>
   Array.from({ length: 9 }, (_, i) => {
     const [row, column] = [i % 3, 3 * Math.floor(i / 3)];

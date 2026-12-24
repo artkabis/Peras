@@ -1,6 +1,7 @@
 // The two infinities, animated for the READMEs: once round the ring of
 // examples/infinities, drawn frame by frame by the page itself, then put
-// together by ffmpeg. The ring has no end, nor has the image: its last frames
+// together by ffmpeg. On the way a hand goes through the black hole's disc,
+// the galaxy and the cell, and matter parts. The ring has no end, nor has the image: its last frames
 // melt into its first, in the fog before the first light. Nothing is measured
 // here.
 // Usage: PERAS_CHROMIUM=… node scripts/infinities-showcase.mjs [--check]
@@ -21,29 +22,33 @@ const FPS = 10;
 /** Drawn larger than shown: a point of light is then a point, not a pixel. The
  * page leaves its foot to the ring, which an image cannot turn: it is cut. */
 const [WIDE, HIGH, KEPT, SHOWN] = [960, 600, 480, 540];
-/** Steps of the page's clock in a frame: under a thirtieth of a second each,
- * or the page would believe the machine slow and draw less. */
-const TICKS = 4;
+/** Steps of the page's clock in a frame: under a fortieth of a second each, or
+ * the page would believe the machine slow and draw less. */
+const TICKS = 5;
 const MELT = 0.5;
 const LIMIT = 1024 * 1024;
+const mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ t) =>
+  a + (b - a) * t;
 
-/** Where the ring stops, and for how many seconds; between two, so many more. */
+/** Where the ring stops, and for how many seconds; between two, so many more.
+ * Where a hand goes through the picture, from where to where, in parts of it. */
 const TRAVEL = 0.36;
-/** @type {[place: number, seconds: number][]} */
+/** @typedef {[x: number, y: number]} At */
+/** @type {[place: number, seconds: number, from?: At, to?: At][]} */
 const STOPS = [
   [0.05, 0.1],
   [0.086, 0.8],
   [0.15, 0.3],
   [0.183, 0.6],
-  [0.222, 1.3],
+  [0.222, 1.6, [0.3, 0.52], [0.72, 0.3]],
   [0.258, 0.4],
-  [0.302, 0.6],
+  [0.302, 1.3, [0.36, 0.24], [0.56, 0.5]],
   [0.342, 0.4],
   [0.383, 0.7],
   [0.42, 0.7],
   [0.448, 0.3],
   [0.474, 0.7],
-  [0.51, 0.6],
+  [0.51, 1.1, [0.38, 0.5], [0.6, 0.3]],
   [0.56, 0.4],
   [0.63, 0.3],
   [0.7, 0.3],
@@ -53,26 +58,32 @@ const STOPS = [
   [1.0, 0.4],
   [1.05, 0.1],
 ];
-/** The ring's place at each frame, eased from a stop to the next. */
+/** The ring's place at each frame, eased from a stop to the next, and the hand's. */
 function places() {
-  /** @type {number[]} */
+  /** @type {{ place: number, hand?: At }[]} */
   const out = [];
   let clock = 0;
-  for (const [i, [place, seconds]] of STOPS.entries()) {
+  for (const [i, [place, seconds, first, to]] of STOPS.entries()) {
     const next = STOPS[i + 1];
-    for (const until = clock + seconds; clock < until - 1e-9; clock += 1 / FPS) out.push(place);
+    for (const start = clock; clock < start + seconds - 1e-9; clock += 1 / FPS) {
+      // It leaves a little before the ring does.
+      const t = (clock - start) / (0.72 * seconds);
+      if (first === undefined || to === undefined || t > 1) out.push({ place });
+      else out.push({ place, hand: [mix(first[0], to[0], t), mix(first[1], to[1], t)] });
+    }
     if (next === undefined) continue;
     const from = clock;
     for (; clock < from + TRAVEL - 1e-9; clock += 1 / FPS) {
       const t = (clock - from) / TRAVEL;
-      out.push(place + (next[0] - place) * t * t * (3 - 2 * t));
+      out.push({ place: mix(place, next[0], t * t * (3 - 2 * t)) });
     }
   }
   return out;
 }
 
 /** In the page: its clock is the film's, and a frame is drawn when it is asked
- * for, the ring at `place`, `ticks` steps of `ms` after the last. */
+ * for, the ring at `place`, `ticks` steps of `ms` after the last, a hand going
+ * to `hand` or gone. */
 const CLOCK = `
   let next = null;
   let now = performance.now();
@@ -80,18 +91,34 @@ const CLOCK = `
     next = f;
     return 0;
   };
-  window.draw = (place, ms, ticks) => {
+  let was = null;
+  window.draw = (place, ms, ticks, hand) => {
+    const sky = document.getElementById("sky");
+    const send = (type, [x, y]) =>
+      sky.dispatchEvent(
+        new PointerEvent(type, {
+          pointerType: "mouse",
+          clientX: x * innerWidth,
+          clientY: y * innerHeight,
+        }),
+      );
+    if (hand === null && was !== null) send("pointerleave", was);
+    const from = was ?? hand;
+    was = hand;
     const bar = document.getElementById("time");
     bar.step = "any";
     bar.value = String(place);
     bar.dispatchEvent(new Event("input"));
     for (let i = 0; i < ticks; i++) {
+      const t = (i + 1) / ticks;
+      if (hand !== null)
+        send("pointermove", [0, 1].map((k) => from[k] + (hand[k] - from[k]) * t));
       const frame = next;
       next = null;
       now += ms;
       frame?.(now);
     }
-    return document.getElementById("sky").toDataURL("image/png");
+    return sky.toDataURL("image/png");
   };
 `;
 
@@ -118,22 +145,31 @@ try {
   /** @type {string[]} */
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.text().includes("INVALID_")) errors.push(m.text());
+  });
   await page.route(/fonts\.g/, (route) => route.abort());
   await page.addInitScript(CLOCK);
   await page.goto(server.resolvedUrls?.local[0] ?? "");
   await page.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
   /** A frame's picture, `ticks` steps after the last. */
-  const drawn = async (/** @type {number} */ place, ticks = TICKS) => {
+  const drawn = async (
+    /** @type {number} */ place,
+    ticks = TICKS,
+    /** @type {At | null} */ hand = null,
+  ) => {
     const ms = String(1000 / FPS / TICKS);
     const data = /** @type {string} */ (
-      await page.evaluate(`draw(${String(place % 1)}, ${ms}, ${String(ticks)})`)
+      await page.evaluate(
+        `draw(${String(place % 1)}, ${ms}, ${String(ticks)}, ${JSON.stringify(hand)})`,
+      )
     );
     return Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
   };
   if (check) {
     for (const place of [0.086, 0.222, 0.42]) {
       await drawn(place, 8);
-      const size = (await drawn(place, 1)).length;
+      const size = (await drawn(place, 1, [0.5, 0.4])).length;
       if (size < 60_000) errors.push(`the frame at ${String(place)} is ${String(size)} bytes`);
     }
   } else {
@@ -141,10 +177,13 @@ try {
     mkdirSync(frames, { recursive: true });
     const all = places();
     // What the first stops need comes while the eye goes to them.
-    await drawn(all[0] ?? 0, 40);
+    await drawn(all[0]?.place ?? 0, 40);
     await page.waitForTimeout(2000);
-    for (const [i, place] of all.entries())
-      writeFileSync(join(frames, `${String(i).padStart(4, "0")}.png`), await drawn(place));
+    for (const [i, { place, hand }] of all.entries())
+      writeFileSync(
+        join(frames, `${String(i).padStart(4, "0")}.png`),
+        await drawn(place, TICKS, hand),
+      );
     const length = all.length / FPS;
     for (const quality of [52, 48, 44, 40, 34]) {
       const out = join(root, "docs", "assets", "infinities.webp");
