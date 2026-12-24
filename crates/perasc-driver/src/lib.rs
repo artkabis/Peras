@@ -69,10 +69,10 @@ pub fn check_file(path: &Path, source: &str) -> Checked {
     if Mode::from_path(path) != Some(Mode::Managed) {
         return check(source);
     }
-    let parsed = perasc_syntax::parse(source);
-    if !parsed.diagnostics.is_empty() {
-        return Checked::capped(parsed.diagnostics);
-    }
+    let parsed = match parse_managed(path, source) {
+        Ok(parsed) => parsed,
+        Err(diagnostics) => return Checked::capped(diagnostics),
+    };
     let context = managed_context(path, &parsed.ast);
     Checked::capped(perasc_check::analyze_with(&parsed.ast, source, &context).diagnostics)
 }
@@ -150,9 +150,7 @@ pub fn import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
     let Some(relative) = from.strip_prefix("./") else {
         return packages::resolve(path, from);
     };
-    let inside = Path::new(relative)
-        .components()
-        .all(|c| matches!(c, std::path::Component::Normal(_)));
+    let inside = is_inside(relative);
     if !inside || Mode::from_path(Path::new(relative)) != Some(Mode::Owned) {
         return None;
     }
@@ -161,6 +159,31 @@ pub fn import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
             .unwrap_or_else(|| Path::new(""))
             .join(relative),
     )
+}
+
+/// Whether `relative`, after its `./`, stays in the folder or below it, or is
+/// the path of a package's file, `../`, which only [`packages::link`] writes.
+fn is_inside(relative: &str) -> bool {
+    relative.starts_with("../")
+        || !relative
+            .split(['/', '\\'])
+            .any(|name| matches!(name, "" | "." | ".."))
+}
+
+/// A managed module read, the packages it imports linked, or why one cannot
+/// be (decisions 0073 and 0091).
+fn parse_managed(path: &Path, source: &str) -> Result<perasc_syntax::Parsed, Vec<Diagnostic>> {
+    let mut parsed = perasc_syntax::parse(source);
+    if !parsed.diagnostics.is_empty() {
+        return Err(parsed.diagnostics);
+    }
+    packages::link(path, &mut parsed.ast);
+    let missing = parsed.ast.items.iter().find_map(|item| match &item.kind {
+        perasc_syntax::ast::ItemKind::Import(decl) => packages::failure(path, &decl.from)
+            .map(|why| package_problem(&why, &decl.from, decl.from_span)),
+        _ => None,
+    });
+    missing.map_or(Ok(parsed), |problem| Err(vec![problem]))
 }
 
 /// `E0244` for a package not found, or a file it does not expose
@@ -188,9 +211,7 @@ fn managed_context(path: &Path, ast: &perasc_syntax::ast::Ast) -> perasc_check::
 #[must_use]
 pub fn managed_import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
     let relative = from.strip_prefix("./")?;
-    let inside = Path::new(relative)
-        .components()
-        .all(|c| matches!(c, std::path::Component::Normal(_)));
+    let inside = is_inside(relative);
     (inside && Mode::from_path(Path::new(relative)) == Some(Mode::Managed)).then(|| {
         path.parent()
             .unwrap_or_else(|| Path::new(""))
@@ -214,10 +235,7 @@ fn managed_exports(
         return None;
     }
     let text = read_source(file).ok()?;
-    let parsed = perasc_syntax::parse(&text);
-    if !parsed.diagnostics.is_empty() {
-        return None;
-    }
+    let parsed = parse_managed(file, &text).ok()?;
     // Its types are known by its path, one type through every file that gives
     // it (finding F390).
     let path = key.display().to_string();
@@ -566,6 +584,8 @@ pub struct ManagedOutput {
     pub imports: Vec<(String, std::path::PathBuf)>,
     /// The managed modules it imports, as written, with their paths.
     pub managed_imports: Vec<(String, std::path::PathBuf)>,
+    /// The JavaScript its `extern` blocks name, as written.
+    pub externs: Vec<String>,
 }
 
 /// Checks a managed module and compiles it to JavaScript. With
@@ -584,10 +604,8 @@ pub fn build_managed(
     debug: bool,
     localizer: &Localizer,
 ) -> Result<ManagedOutput, ToolError> {
-    let parsed = perasc_syntax::parse(source);
-    if !parsed.diagnostics.is_empty() {
-        return Err(ToolError::Diagnostics(Checked::capped(parsed.diagnostics)));
-    }
+    let parsed =
+        parse_managed(path, source).map_err(|d| ToolError::Diagnostics(Checked::capped(d)))?;
     let context = managed_context(path, &parsed.ast);
     let analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
     if !analysis.diagnostics.is_empty() {
@@ -629,6 +647,7 @@ pub fn build_managed(
         dts,
         imports,
         managed_imports,
+        externs: analysis.externs.iter().map(|e| e.from.clone()).collect(),
     })
 }
 

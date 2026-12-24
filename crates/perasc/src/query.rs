@@ -82,7 +82,10 @@ impl Opened {
     /// the parser recovered, which is analysed all the same.
     #[must_use]
     pub fn new(path: &Path, source: String) -> Self {
-        let parsed = perasc_syntax::parse(&source);
+        let mut parsed = perasc_syntax::parse(&source);
+        if perasc_driver::Mode::from_path(path) == Some(perasc_driver::Mode::Managed) {
+            perasc_driver::packages::link(path, &mut parsed.ast);
+        }
         let context = perasc_driver::analysis_context(path, &parsed.ast);
         let analysis = perasc_check::analyze_with(&parsed.ast, &source, &context);
         let tokens = lex(&source).tokens;

@@ -354,6 +354,9 @@ async function writeDeclarations(file: string, dts: string): Promise<void> {
 export default function peras(options: PerasOptions = {}): Plugin {
   let building = false;
   let perasc = options.perasc;
+  // Nothing is written in an installed package (decision 0091).
+  const declared = (file: string): boolean =>
+    (options.dts ?? true) && !/[\\/]node_modules[\\/]/.test(file);
   return {
     name: "vite-plugin-peras",
     enforce: "pre",
@@ -387,7 +390,7 @@ export default function peras(options: PerasOptions = {}): Plugin {
           });
           // Its checks read the signatures of the modules it imports.
           for (const from of managed.imports) this.addWatchFile(join(dirname(file), from));
-          if (options.dts ?? true) await writeDeclarations(file, managed.dts);
+          if (declared(file)) await writeDeclarations(file, managed.dts);
           return managed.js;
         }
         compiled = await compile(file, {
@@ -407,7 +410,7 @@ export default function peras(options: PerasOptions = {}): Plugin {
           ...(error.frame !== undefined && { frame: error.frame }),
         });
       }
-      if (options.dts ?? true) await writeDeclarations(file, compiled.dts);
+      if (declared(file)) await writeDeclarations(file, compiled.dts);
       if (!building) return moduleCode(compiled);
       const reference = this.emitFile({
         type: "asset",

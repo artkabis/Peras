@@ -6,10 +6,18 @@
 //! the versions it asked for; its `package.json` names what it exposes under
 //! `"peras"`, one entry or a map from `"."` and `"./x.peras"` to its files.
 //! Installing is the package manager's: `pnpm add geometry`.
+//!
+//! A managed module (decision 0091) takes the half written for it, under
+//! `"apeiron"` beside `"peras"`, and the owned one when there is no other.
+//! The name is replaced by the path of its file before the module is checked
+//! ([`link`]), so that nothing after it knows of packages.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+
+use perasc_syntax::ast::{Ast, ItemKind};
+
+use crate::Mode;
 
 /// Why a bare import names no file.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -42,7 +50,7 @@ fn split(spec: &str) -> Option<(&str, &str)> {
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_');
     let inside = rest.is_empty()
-        || (Path::new(rest).extension().is_some_and(|e| e == "peras")
+        || (Mode::from_path(Path::new(rest)).is_some()
             && Path::new(rest)
                 .components()
                 .all(|c| matches!(c, Component::Normal(_))));
@@ -83,9 +91,17 @@ pub fn resolve_why(path: &Path, spec: &str) -> Result<PathBuf, Failure> {
         .find(|d| d.join("package.json").is_file())
         .ok_or_else(missing)?;
     let root = fs::canonicalize(&root).unwrap_or(root);
-    let exposed = npm_exposed(&root.join("package.json"));
-    let key = if file.is_empty() { "." } else { file };
-    let target = exposed.get(key).ok_or_else(|| Failure::NotExposed {
+    let manifest: Option<serde_json::Value> = fs::read_to_string(root.join("package.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok());
+    let exposed = |field: &str| exposed(manifest.as_ref()?.get(field)?, file);
+    let half = if Mode::from_path(path) == Some(Mode::Managed) {
+        exposed("apeiron")
+    } else {
+        None
+    };
+    let target = half.or_else(|| exposed("peras"));
+    let target = target.ok_or_else(|| Failure::NotExposed {
         name: name.to_owned(),
         file: file.to_owned(),
     })?;
@@ -102,32 +118,55 @@ pub fn resolve_why(path: &Path, spec: &str) -> Result<PathBuf, Failure> {
     Ok(root.join(target))
 }
 
-/// What a `package.json` exposes under `"peras"`: one entry, or a map from
-/// `"."` and `"./x.peras"` to files.
-fn npm_exposed(manifest: &Path) -> BTreeMap<String, String> {
-    let mut out = BTreeMap::new();
-    let Some(json) = fs::read_to_string(manifest)
-        .ok()
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-    else {
-        return out;
-    };
-    match json.get("peras") {
-        Some(serde_json::Value::String(entry)) => {
-            out.insert(".".to_owned(), entry.clone());
+/// Replaces each package a managed module at `path` imports by the path of its
+/// file, `"./../node_modules/geometry/src/index.peras"`, which `./..` tells
+/// from one a program may write. One not found keeps its name.
+pub fn link(path: &Path, ast: &mut Ast) {
+    for item in &mut ast.items {
+        let ItemKind::Import(decl) = &mut item.kind else {
+            continue;
+        };
+        if decl.from.starts_with("./../") {
+            decl.from.replace_range(..2, "");
+        } else if !decl.from.starts_with(['.', '/'])
+            && let Some(file) = resolve(path, &decl.from)
+        {
+            decl.from = relative(path, &file);
         }
-        Some(serde_json::Value::Object(map)) => {
-            for (k, v) in map {
-                if let Some(v) = v.as_str() {
-                    let k = k.trim_start_matches("./");
-                    let k = if k.is_empty() { "." } else { k };
-                    out.insert(k.to_owned(), v.to_owned());
-                }
-            }
-        }
-        _ => {}
     }
-    out
+}
+
+/// `file`, as the module at `path` writes it.
+fn relative(path: &Path, file: &Path) -> String {
+    let text = |p: &Path| {
+        let real = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        real.to_string_lossy().replace('\\', "/")
+    };
+    let (here, file) = (text(path), text(file));
+    let same = |(a, b): &(u8, u8)| a == b;
+    let shared = here.bytes().zip(file.bytes()).take_while(same).count();
+    // The last folder both are in ends at a `/` they share.
+    let shared = here[..here.floor_char_boundary(shared)]
+        .rfind('/')
+        .map_or(0, |at| at + 1);
+    let up = "../".repeat(here[shared..].matches('/').count());
+    format!("./{up}{}", &file[shared..])
+}
+
+/// The file a field of a `package.json` gives for `file`, `""` for the entry:
+/// the field is the entry itself, or a map from `"."` and `"./x.peras"`.
+fn exposed<'a>(field: &'a serde_json::Value, file: &str) -> Option<&'a str> {
+    match field {
+        serde_json::Value::String(entry) if file.is_empty() => Some(entry),
+        serde_json::Value::Object(map) => map
+            .iter()
+            .find(|(k, _)| {
+                let k = k.trim_start_matches("./");
+                k == file || (k == "." && file.is_empty())
+            })
+            .and_then(|(_, v)| v.as_str()),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

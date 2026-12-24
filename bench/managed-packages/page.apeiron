@@ -1,0 +1,15 @@
+// Decision 0091, G1: a page of dates. c0 reads the package's folder copied
+// beside it, "./dates/index.apeiron", in place of its name.
+import { PlainDate, inZone } from "dates-peras";
+
+export fn due(text: String): String {
+  const date = PlainDate.parse(text);
+  if (date.isNone()) return "none";
+  return date.addDays(30).toIso();
+}
+
+export fn paris(ms: f64): String {
+  const at = inZone(ms, "Europe/Paris");
+  if (at.isNone()) return "none";
+  return at.toIso();
+}

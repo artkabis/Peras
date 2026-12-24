@@ -545,9 +545,43 @@ fn exported_types(checker: &Checker<'_>, ast: &Ast) -> ExportedTypes {
 /// `"./lib/b.apeiron"`.
 fn beside(from: &str, of: &str) -> String {
     match (from.rsplit_once('/'), of.strip_prefix("./")) {
+        // A package's, `"./../…"`, keeps its `./`: [`placed`] cuts there.
+        (Some((folder, _)), Some(file)) if file.starts_with("../") => format!("{folder}/{of}"),
         (Some((folder, _)), Some(file)) => format!("{folder}/{file}"),
         _ => of.to_owned(),
     }
+}
+
+/// Where `perasc build` writes the import `from` of a managed module: beside
+/// it, or, for the file of a package, `"./../node_modules/a/src/b.apeiron"`,
+/// in `./peras_modules/a/src/`, never out of the output folder (decision
+/// 0091).
+#[must_use]
+pub fn placed(from: &str) -> String {
+    let (mut out, mut part, mut package) = (String::from("."), String::new(), false);
+    for name in from.split('/') {
+        match name {
+            // The start, or where another package's path begins ([`beside`]).
+            "." => {
+                out.push_str(&part);
+                part.clear();
+                package = false;
+            }
+            ".." | "node_modules" => {
+                package = true;
+                part.clear();
+            }
+            _ => {
+                if package && part.is_empty() {
+                    part.push_str("/peras_modules");
+                }
+                part.push('/');
+                part.push_str(name);
+            }
+        }
+    }
+    out.push_str(&part);
+    out
 }
 
 /// Whether the generic structure or enumeration `name` of the module has no

@@ -100,6 +100,7 @@ pub fn build(
             let how = Managed {
                 options,
                 keep_imports,
+                package: false,
             };
             managed_module(path, &text, &stem, out_dir, how, localizer)
         }
@@ -257,6 +258,8 @@ struct Managed {
     /// Its imports of `.peras` files are kept for a bundler, and those files
     /// are not built.
     keep_imports: bool,
+    /// It is a package's: the JavaScript files it calls are copied with it.
+    package: bool,
 }
 
 /// A managed module: writes `<stem>.js` and `<stem>.d.ts`, and builds each
@@ -270,6 +273,7 @@ fn managed_module(
     Managed {
         options,
         keep_imports,
+        package,
     }: Managed,
     localizer: &Localizer,
 ) -> Result<(PathBuf, Vec<PathBuf>), ToolError> {
@@ -282,8 +286,7 @@ fn managed_module(
     };
     let mut inputs = Vec::new();
     for (from, file) in built {
-        let relative = from.trim_start_matches("./");
-        let target = out_dir.join(relative);
+        let target = out_dir.join(perasc_check::placed(from));
         let dir = target.parent().unwrap_or(out_dir).to_path_buf();
         let stem = target
             .file_stem()
@@ -304,10 +307,17 @@ fn managed_module(
     fs::write(&js, &output.js).map_err(ToolError::Io)?;
     fs::write(out_dir.join(format!("{stem}.d.ts")), &output.dts).map_err(ToolError::Io)?;
     inputs.push(PathBuf::from(path));
+    if package {
+        let folder = Path::new(path).parent().unwrap_or_else(|| Path::new(""));
+        for file in output.externs.iter().filter(|f| f.starts_with("./")) {
+            let text = fs::read_to_string(folder.join(file)).map_err(ToolError::Io)?;
+            fs::write(out_dir.join(file), text).map_err(ToolError::Io)?;
+        }
+    }
     // Each managed module it imports, at the same relative path (decision 0080).
     if !keep_imports {
         for (from, file) in &output.managed_imports {
-            let target = out_dir.join(from.trim_start_matches("./"));
+            let target = out_dir.join(perasc_check::placed(from));
             let dir = target.parent().unwrap_or(out_dir).to_path_buf();
             let stem = target
                 .file_stem()
@@ -323,6 +333,7 @@ fn managed_module(
             let managed = Managed {
                 options,
                 keep_imports,
+                package: package || target.to_string_lossy().contains("peras_modules"),
             };
             let (_, more) = managed_module(&name, &text, stem, &dir, managed, localizer)?;
             inputs.extend(more);

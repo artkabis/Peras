@@ -195,9 +195,10 @@ fn method_names(analysis: &Analysis, methods: &[FnId], from: &str, names: &mut V
 
 /// `import { … } from "./x.js";`, or from the source, for a bundler.
 fn import_line(out: &mut String, options: &Options, names: &[String], from: &str) {
-    let built = from
+    let placed = perasc_check::placed(from);
+    let built = placed
         .strip_suffix(".peras")
-        .or_else(|| from.strip_suffix(".apeiron"))
+        .or_else(|| placed.strip_suffix(".apeiron"))
         .filter(|_| options.peras_imports_as_js)
         .map(|stem| format!("{stem}.js"));
     let _ = writeln!(
