@@ -1,0 +1,4 @@
+// Decision 0087: percent-encoding alone.
+export fn encoded(text: String): String {
+  return encodeURIComponent(text);
+}

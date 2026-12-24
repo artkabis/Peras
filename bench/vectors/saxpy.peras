@@ -1,0 +1,8 @@
+// Decision 0078, W3, version v0: y = a·x + y over f32, a loop whose turns are
+// independent, which the vectorizer already runs four lanes at once.
+
+export fn saxpy(a: f32, x: Array<f32>, y: inout Array<f32>): void {
+  for (let i = 0; i < y.length; i++) {
+    y[i] = a * x[i] + y[i];
+  }
+}

@@ -11,7 +11,7 @@
     "preview": "vite preview"
   },
   "devDependencies": {
-    "vite": "^8.3.5",
+    "vite": "^8.4.4",
     "vite-plugin-peras": "workspace:*"
   }
 }

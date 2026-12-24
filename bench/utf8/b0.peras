@@ -1,0 +1,59 @@
+// Decision 0086, T1, T2 and T5 under b0, today: the characters one by one,
+// each one's code its place in a table of printable ASCII. T3 and T4 cannot
+// be written: no text has its bytes.
+fn ascii(): String {
+  return " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+}
+
+// T1: the bytes of each row summed, the rows folded into one hash.
+export fn rows(text: String): i32 {
+  const table = ascii();
+  let h = 0;
+  let row = 0;
+  for (const s of text.split("")) {
+    if (s == "\n") {
+      h = h.wrappingMul(31).wrappingAdd(row);
+      row = 0;
+    } else {
+      row += table.indexOf(s) + 32;
+    }
+  }
+  return h;
+}
+
+// T2: the tokens of a source, their count folded with a hash of their text.
+export fn tokens(text: String): i32 {
+  const table = ascii();
+  let count = 0;
+  let h = 0;
+  let inside = false;
+  for (const s of text.split("")) {
+    const c = table.indexOf(s) + 32;
+    const word = (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c == 95;
+    if (word) {
+      if (!inside) count += 1;
+      h = h.wrappingMul(31).wrappingAdd(c);
+    } else if (c > 32 && c < 127) {
+      count += 1;
+      h = h.wrappingMul(37).wrappingAdd(c);
+    }
+    inside = word;
+  }
+  return count.wrappingMul(1000003).wrappingAdd(h);
+}
+
+// T5: FNV-1a of each key, folded.
+export fn keys(text: String): i32 {
+  const table = ascii();
+  let all = 0;
+  let h = -2128831035;
+  for (const s of text.split("")) {
+    if (s == "\n") {
+      all = all.wrappingMul(31).wrappingAdd(h);
+      h = -2128831035;
+    } else {
+      h = (h ^ (table.indexOf(s) + 32)).wrappingMul(16777619);
+    }
+  }
+  return all;
+}

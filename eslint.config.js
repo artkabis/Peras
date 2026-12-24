@@ -25,11 +25,21 @@ export default defineConfig(
       // Decision 0046's specifications, written as a developer from TypeScript
       // writes them and kept as written; checked by bench/next/tsconfig.json.
       "bench/next/**",
+      // Decision 0077's W2, decision 0046's A1 changed in a copy, kept as written; checked by bench/share/tsconfig.json.
+      "bench/share/**",
+      // Decision 0079's TypeScript, the ports' source, kept as written; checked by bench/shift/tsconfig.json.
+      "bench/shift/**",
+      // Written by vite-plugin-peras beside a managed module.
+      "examples/infinities/src/*.d.apeiron.ts",
+      // Decision 0078's W4, AssemblyScript read and counted, not TypeScript.
+      "bench/vectors/ease/**",
       // Decision 0047's specification and versions, kept as written; the
       // TypeScript checked by bench/frame/tsconfig.json.
       "bench/frame/**",
       // Decision 0076's versions, measured as written; checked by bench/cave/tsconfig.json.
       "bench/cave/**",
+      // Decision 0084's scene, a page measured as written (scripts/bench-webgpu.mjs).
+      "bench/webgpu/**",
       // The versions of decision 0031, measured as written (scripts/bench-parallel.mjs).
       "bench/parallel/**",
       // The versions of decision 0014, measured as written (scripts/bench-data.mjs).
@@ -52,6 +62,8 @@ export default defineConfig(
       // The Shield of Achilles, a demo (idea I050), kept as written; its
       // TypeScript checked by examples/shield/tsconfig.json.
       "examples/shield/**",
+      // The game's models as data, and its page's script inline (examples/game/README.md).
+      "examples/game/public/**",
       // The modules and tests of decision 0040, measured as written (scripts/bench-tests.mjs).
       "bench/tests/**",
       // The versions of decision 0015, measured as written (scripts/bench-stream.mjs).

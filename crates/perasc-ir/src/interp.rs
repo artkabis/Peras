@@ -6,8 +6,12 @@
 #![allow(clippy::cast_possible_truncation, clippy::float_cmp)]
 
 use crate::{
-    BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, MathOp, Module, Stmt, Ty, UnOp,
+    BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, MathOp, Module, Stmt, Ty,
+    UnOp, VecOp,
 };
+
+#[path = "interp_vec.rs"]
+mod vec;
 
 /// A value.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -19,6 +23,9 @@ pub enum Value {
     Bool(bool),
     /// A heap block, by its allocation number.
     Handle(u32),
+    /// 128 bits, a vector's lanes, lane 0 in the low bits (decision 0078,
+    /// prototype).
+    V128(u128),
     #[default]
     Void,
 }
@@ -106,13 +113,29 @@ fn execute(module: &Module, id: FnId, args: &[Value]) -> Result<(Value, HeapRepo
             .collect(),
         counts: std::collections::BTreeMap::new(),
     };
+    // Decision 0082: the arrays of the module's variables, made first, as
+    // WebAssembly's start function makes them, and kept: never reported.
+    if let Some(start) = module.functions.iter().position(|f| f.name == crate::START)
+        && start != id.0 as usize
+    {
+        machine.call(FnId(u32::try_from(start).unwrap_or(0)), &[])?;
+    }
     let value = machine.call(id, args)?;
+    // A module variable that holds a block holds an array (decision 0082).
+    let kept: Vec<u32> = machine
+        .globals
+        .iter()
+        .filter_map(|v| match v {
+            Value::Handle(h) => Some(*h),
+            _ => None,
+        })
+        .collect();
     let report = HeapReport {
         allocated: machine.allocated,
         live: machine
             .heap
             .into_keys()
-            .filter(|k| k & STATIC == 0)
+            .filter(|k| k & STATIC == 0 && !kept.contains(k))
             .collect(),
     };
     Ok((value, report))
@@ -213,6 +236,7 @@ fn zero(ty: Ty) -> Value {
         Ty::F32 => Value::F32(0.0),
         Ty::F64 => Value::F64(0.0),
         Ty::Bool => Value::Bool(false),
+        Ty::V128 => Value::V128(0),
         // An `owned` local starts empty.
         Ty::Void | Ty::Owned | Ty::Borrowed => Value::Void,
     }
@@ -495,12 +519,8 @@ impl Machine<'_> {
             }
             // Under decision 0028's option 1b, a later argument
             // may read what an earlier one moves: the move is the call's.
-            ExprKind::Move(local) if perasc_check::proto("PERAS_PROTO_MOVE") == "b" => {
-                let value = slot(locals, *local).map_or(Value::Void, |v| *v);
-                self.block(value)?
-            }
             ExprKind::Move(local) => {
-                let value = slot(locals, *local).map_or(Value::Void, std::mem::take);
+                let value = slot(locals, *local).map_or(Value::Void, |v| *v);
                 self.block(value)?
             }
             ExprKind::Alloc(size) => match self.expr(size, locals)? {
@@ -517,6 +537,13 @@ impl Machine<'_> {
                     values.push(self.expr(arg, locals)?);
                 }
                 self.buf_op(*op, &values)?
+            }
+            ExprKind::Vector(op, args) => {
+                let mut values = Vec::with_capacity(args.len());
+                for arg in args {
+                    values.push(self.expr(arg, locals)?);
+                }
+                self.vector(*op, &values)?
             }
             ExprKind::Unary(UnOp::ConvertU, x) => convert_u(self.expr(x, locals)?, e.ty),
             ExprKind::Unary(op, x) => unary(*op, self.expr(x, locals)?),
@@ -573,6 +600,34 @@ impl Machine<'_> {
         match value {
             Value::Handle(block) => self.heap.get_mut(&block).ok_or(Trap::UseAfterRelease),
             _ => Err(Trap::UseAfterRelease),
+        }
+    }
+
+    /// A vector operation (decision 0078, prototype), as WebAssembly computes it.
+    fn vector(&mut self, op: VecOp, values: &[Value]) -> Result<Value, Trap> {
+        match (op, values) {
+            (VecOp::Load(lanes), [buf, Value::I32(index)]) => {
+                let start = usize::try_from(*index).map_err(|_| Trap::Unchecked)?;
+                let count = lanes.count() as usize;
+                let read: Vec<Value> = self
+                    .elements(*buf)?
+                    .get(start..start + count)
+                    .ok_or(Trap::Unchecked)?
+                    .to_vec();
+                Ok(Value::V128(vec::pack(lanes, &read)))
+            }
+            (VecOp::Store(lanes), [buf, Value::I32(index), Value::V128(v)]) => {
+                let start = usize::try_from(*index).map_err(|_| Trap::Unchecked)?;
+                let count = lanes.count() as usize;
+                let lanes_of = vec::unpack(lanes, *v);
+                let slots = self
+                    .elements(*buf)?
+                    .get_mut(start..start + count)
+                    .ok_or(Trap::Unchecked)?;
+                slots.copy_from_slice(&lanes_of);
+                Ok(Value::Void)
+            }
+            _ => vec::compute(op, values).ok_or(Trap::Unreachable),
         }
     }
 
@@ -1135,15 +1190,10 @@ impl Machine<'_> {
             F::IndexOf => Value::I32(crate::text::index_of(&s, &text(self, 1)?, int(2)?)),
             F::StartsWith => Value::Bool(s.starts_with(&text(self, 1)?)),
             F::EndsWith => Value::Bool(s.ends_with(&text(self, 1)?)),
-            F::Slice => {
-                let part = crate::text::slice(&s, int(1)?, int(2)?);
-                self.string(&part)
-            }
-            F::Trim => {
-                let part = crate::text::trim(&s);
-                self.string(&part)
-            }
+            F::Slice => self.string(&crate::text::slice(&s, int(1)?, int(2)?)),
+            F::Trim => self.string(&crate::text::trim(&s)),
             F::Upper => self.string(&s.to_ascii_uppercase()),
+            F::EncodeUri => self.string(&crate::text::encode_uri(&s)),
             F::Lower => self.string(&s.to_ascii_lowercase()),
             F::Repeat => {
                 let n = usize::try_from(int(1)?.max(0)).unwrap_or(0);
@@ -1166,11 +1216,14 @@ impl Machine<'_> {
                 self.next_part(&s, &separator, operands.get(2).copied(), int(3)?)?
             }
             F::ParseFloat => Value::F64(crate::text::parse_decimal(&s).unwrap_or(f64::NAN)),
+            F::IsUtf8 => Value::Bool(std::str::from_utf8(&s).is_ok()),
             F::IsInt => Value::Bool(crate::text::parse_int(&s, int(1)?).is_some()),
             F::ParseInt => Value::I64(crate::text::parse_int(&s, 64).unwrap_or(0)),
             F::ArrSlice
             | F::ArrConcat
             | F::ArrReverse
+            | F::ArrShift
+            | F::ArrToFront
             | F::ArrSort
             | F::ArrSortIndex
             | F::ArrPermute
@@ -1323,8 +1376,13 @@ impl Machine<'_> {
                 elements.extend(self.elements(other)?.clone());
                 column(self, elements)?
             }
-            F::ArrReverse => {
-                self.elements(first)?.reverse();
+            F::ArrReverse | F::ArrShift | F::ArrToFront => {
+                let elements = self.elements(first)?;
+                match f {
+                    F::ArrShift => drop(elements.remove(0)),
+                    F::ArrToFront => elements.rotate_right(1),
+                    _ => elements.reverse(),
+                }
                 Value::Void
             }
             F::ArrSortIndex | F::ArrPermute => self.sorting(f, operands)?,

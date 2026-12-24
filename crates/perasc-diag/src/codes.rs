@@ -169,6 +169,9 @@ pub const IMPORT_CYCLE: ErrorCode = ErrorCode::new(250);
 /// An arrow function used as a value, in an owned module, that captures a
 /// `let` or an `inout` parameter.
 pub const CLOSURE_CAPTURE: ErrorCode = ErrorCode::new(251);
+/// A function marked `@frame` that allocates, itself or through a call
+/// (decision 0081).
+pub const FRAME_ALLOCATES: ErrorCode = ErrorCode::new(252);
 /// A valid construct that code generation does not support yet.
 pub const NOT_SUPPORTED_YET: ErrorCode = ErrorCode::new(900);
 
@@ -319,6 +322,7 @@ pub const REGISTRY: &[CodeInfo] = &[
     active!(SORT_KEY, "check-sort-key", "E0249"),
     active!(IMPORT_CYCLE, "check-import-cycle", "E0250"),
     active!(CLOSURE_CAPTURE, "check-closure-capture", "E0251"),
+    active!(FRAME_ALLOCATES, "gen-frame-allocates", "E0252"),
     active!(NOT_SUPPORTED_YET, "gen-unsupported", "E0900"),
 ];
 

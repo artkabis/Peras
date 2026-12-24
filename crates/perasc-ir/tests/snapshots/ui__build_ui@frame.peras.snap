@@ -1,0 +1,14 @@
+---
+source: crates/perasc-ir/tests/ui.rs
+expression: out
+input_file: tests/ui/build/frame.peras
+---
+diagnostics:
+  error[E0252] gen-frame-allocates { name: "trail" }
+    primary 8:11-8:16: gen-frame-allocates-label
+    cause: gen-frame-allocates-why
+    fix: gen-frame-allocates-fix
+  error[E0252] gen-frame-allocates-through { name: "through", through: "grow" }
+    primary 16:11-16:18: gen-frame-allocates-label
+    cause: gen-frame-allocates-why
+    fix: gen-frame-allocates-fix

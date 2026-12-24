@@ -24,6 +24,7 @@ import { performance } from "node:perf_hooks";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { gzipSync } from "node:zlib";
+import { protoCompiler } from "./proto-compiler.mjs";
 
 setFlagsFromString("--expose_gc");
 /** @type {unknown} */
@@ -36,7 +37,8 @@ const ROUNDS = check ? 1 : Number(roundsAt > 0 ? process.argv[roundsAt + 1] : 21
 const root = join(import.meta.dirname, "..");
 const bench = join(root, "bench", "shared");
 const work = join(root, "target", "bench-shared-managed");
-const perasc = join(root, "target", "release", "perasc");
+// perasc as it was with the options measured and not chosen (F328).
+const perasc = protoCompiler();
 const OPTIONS = ["m3"];
 
 rmSync(work, { recursive: true, force: true });

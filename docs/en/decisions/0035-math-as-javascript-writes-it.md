@@ -84,3 +84,5 @@ The owner chose **a2 with b3**. Landed at commit 80e6410: `Math.f(x, …)` is th
 
 - **Non-regression**, `node scripts/check-regression.mjs ff3fd04`: 167 modules of the repository compared, every one identical; the programs of `bench/math` build now, which nothing built before; none no longer builds.
 - `scripts/bench-division.mjs` measures decision 0034 as it was registered, under a0 and b0: the new defaults changed what its programs meet (finding M007).
+
+- **2026-12-16, the options not chosen leave the compiler** ([finding F328](../findings.md)): `PERAS_PROTO_MATH` and `PERAS_PROTO_WHOLE` are no longer read. `scripts/bench-math.mjs` builds them with perasc at `b78b73f`, the last commit that held them (`scripts/proto-compiler.mjs`), every option of the script measured by that compiler, as this decision measured them. With the other options of decisions 0027 to 0045, the compiler is 42,072 bytes smaller, every module of `check-regression` identical.

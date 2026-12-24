@@ -14,6 +14,14 @@
 //! - `bound` is the same at every turn: a constant, a local the loop never
 //!   assigns, or the length of such a buffer.
 //!
+//! Decision 0078's v1b: the condition may be `i + k < bound`, `k` a
+//! constant from 0 to 15, and the step `i = i + s`, `s` from 1 to `k + 1`,
+//! as `for (let i = 0; i + 3 < xs.length; i += 4)` reads four lanes at a
+//! time; then `0 <= i` and `i + k < bound` hold, and a check of `i + j`, `j`
+//! from 0 to `k`, is needless as `i`'s is. The step cannot overflow, since
+//! `i + s` is at most `bound`; the condition's `i + k` cannot either, which
+//! the guard `bound <= 2147483647 - k` proves once before the loop.
+//!
 //! Inside, `0 <= i < bound` holds; the step cannot overflow, since `i + 1` is
 //! at most `bound`. A check of `i` against the length of a buffer `c` is then
 //! needless when that length is at least `bound`, and stays so through the
@@ -48,17 +56,19 @@ use crate::{BinOp, BufOp, BufStmt, Const, Expr, ExprKind, Function, LocalId, Stm
 /// that long.
 #[derive(Clone, Default)]
 struct Facts {
-    /// `0 <= index < bound`.
-    ranges: Vec<(LocalId, Expr)>,
+    /// `0 <= index` and `index + reach < bound`.
+    ranges: Vec<(LocalId, Expr, i64)>,
     /// `len(buffer) >= bound`.
     lengths: Vec<(LocalId, Expr)>,
 }
 
 impl Facts {
-    /// Whether `index < len(buffer)` is already proven.
-    fn proves(&self, index: LocalId, buffer: LocalId) -> bool {
-        self.ranges.iter().any(|(i, bound)| {
-            *i == index && (is_len_of(bound, buffer) || self.long_enough(buffer, bound))
+    /// Whether `index + offset < len(buffer)` is already proven.
+    fn proves(&self, index: LocalId, offset: i64, buffer: LocalId) -> bool {
+        self.ranges.iter().any(|(i, bound, reach)| {
+            *i == index
+                && (0..=*reach).contains(&offset)
+                && (is_len_of(bound, buffer) || self.long_enough(buffer, bound))
         })
     }
 
@@ -80,8 +90,8 @@ fn block(stmts: Vec<Stmt>, facts: &Facts) -> Vec<Stmt> {
         match stmt {
             Stmt::Buf(BufStmt::CheckIndex, args) => {
                 if let [index, len] = args.as_slice()
-                    && let (ExprKind::Local(index), Some(buffer)) = (&index.kind, len_of(len))
-                    && facts.proves(*index, buffer)
+                    && let (Some((index, offset)), Some(buffer)) = (offset_of(index), len_of(len))
+                    && facts.proves(index, offset, buffer)
                 {
                     continue;
                 }
@@ -120,7 +130,7 @@ fn counted_loop(
     let start = start
         .filter(|_| from.is_none_or(|f| !assigns(&body, f)))
         .map(|(index, _)| index);
-    let Some((index, bound)) = counted(cond.as_ref(), &body, &step, start) else {
+    let Some((index, bound, reach)) = counted(cond.as_ref(), &body, &step, start) else {
         // Not counted: what encloses it still holds inside.
         return Stmt::Loop {
             cond,
@@ -131,7 +141,7 @@ fn counted_loop(
     // The buffers `index` is checked against, anywhere in the body, with the
     // expression of their length.
     let mut checked: Vec<(LocalId, Expr)> = Vec::new();
-    checks_of(&body, index, &mut checked);
+    checks_of(&body, index, reach, &mut checked);
     let buffers: Vec<LocalId> = checked.iter().map(|(c, _)| *c).collect();
     if !quiet(&body, index, &bound, &buffers) {
         return Stmt::Loop {
@@ -146,7 +156,7 @@ fn counted_loop(
         .map(|(_, len)| len)
         .collect();
     let mut inner = facts.clone();
-    inner.ranges.push((index, bound.clone()));
+    inner.ranges.push((index, bound.clone(), reach));
     inner
         .lengths
         .extend(buffers.iter().map(|&c| (c, bound.clone())));
@@ -159,15 +169,23 @@ fn counted_loop(
         kind: ExprKind::Const(Const::Int(0)),
         ty: Ty::I32,
     };
-    let Some(guard) = from
-        .map(|f| {
+    // v1b: the condition's `i + reach` cannot overflow.
+    let room = (reach > 0).then(|| {
+        let most = Expr {
+            kind: ExprKind::Const(Const::Int(i64::from(i32::MAX) - reach)),
+            ty: Ty::I32,
+        };
+        binary(BinOp::Le, bound.clone(), most, Ty::Bool)
+    });
+    let Some(guard) = room
+        .into_iter()
+        .chain(from.map(|f| {
             let start = Expr {
                 kind: ExprKind::Local(f),
                 ty: Ty::I32,
             };
             binary(BinOp::Ge, start, zero, Ty::Bool)
-        })
-        .into_iter()
+        }))
         .chain(
             guards
                 .iter()
@@ -184,20 +202,19 @@ fn counted_loop(
     }
 }
 
-/// `(i, bound)` when the loop is counted (see the module's documentation).
+/// `(i, bound, k)` when the loop is counted (see the module's
+/// documentation): its condition `i + k < bound`, `k` 0 when it is `i < bound`.
 fn counted(
     cond: Option<&Expr>,
     body: &[Stmt],
     step: &[Stmt],
     start: Option<LocalId>,
-) -> Option<(LocalId, Expr)> {
+) -> Option<(LocalId, Expr, i64)> {
     let ExprKind::Binary(BinOp::Lt, lhs, bound) = &cond?.kind else {
         return None;
     };
-    let ExprKind::Local(index) = lhs.kind else {
-        return None;
-    };
-    if lhs.ty != Ty::I32 || start != Some(index) {
+    let (index, reach) = offset_of(lhs)?;
+    if lhs.ty != Ty::I32 || start != Some(index) || reach > 15 {
         return None;
     }
     let [Stmt::Set(target, next)] = step else {
@@ -206,7 +223,8 @@ fn counted(
     let increments = matches!(
         &next.kind,
         ExprKind::Binary(BinOp::Add, a, b)
-            if a.kind == ExprKind::Local(index) && b.kind == ExprKind::Const(Const::Int(1))
+            if a.kind == ExprKind::Local(index)
+                && matches!(b.kind, ExprKind::Const(Const::Int(s)) if (1..=reach + 1).contains(&s))
     );
     let invariant = match &bound.kind {
         ExprKind::Const(Const::Int(_)) => true,
@@ -214,7 +232,21 @@ fn counted(
         _ => len_of(bound).is_some_and(|b| !assigns(body, b)),
     };
     (*target == index && increments && invariant && !assigns(body, index))
-        .then(|| (index, (**bound).clone()))
+        .then(|| (index, (**bound).clone(), reach))
+}
+
+/// `i` or `i + j`, `j` a constant of zero or more: `(i, j)`.
+fn offset_of(expr: &Expr) -> Option<(LocalId, i64)> {
+    match &expr.kind {
+        ExprKind::Local(local) => Some((*local, 0)),
+        ExprKind::Binary(BinOp::Add, lhs, rhs) => match (&lhs.kind, &rhs.kind) {
+            (ExprKind::Local(local), ExprKind::Const(Const::Int(offset))) if *offset >= 0 => {
+                Some((*local, *offset))
+            }
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// The local `stmt` sets to a constant of zero or more, or to another local,
@@ -241,12 +273,12 @@ fn start_of(stmt: &Stmt) -> Option<(LocalId, Option<LocalId>)> {
 
 /// The buffers `index` is checked against in `stmts`, each once, with the
 /// expression of their length.
-fn checks_of(stmts: &[Stmt], index: LocalId, out: &mut Vec<(LocalId, Expr)>) {
+fn checks_of(stmts: &[Stmt], index: LocalId, reach: i64, out: &mut Vec<(LocalId, Expr)>) {
     for stmt in stmts {
         match stmt {
             Stmt::Buf(BufStmt::CheckIndex, args) => {
                 if let [i, len] = args.as_slice()
-                    && i.kind == ExprKind::Local(index)
+                    && offset_of(i).is_some_and(|(i, j)| i == index && j <= reach)
                     && let Some(buffer) = len_of(len)
                     && !out.iter().any(|(b, _)| *b == buffer)
                 {
@@ -256,14 +288,14 @@ fn checks_of(stmts: &[Stmt], index: LocalId, out: &mut Vec<(LocalId, Expr)>) {
             Stmt::If {
                 then, otherwise, ..
             } => {
-                checks_of(then, index, out);
-                checks_of(otherwise, index, out);
+                checks_of(then, index, reach, out);
+                checks_of(otherwise, index, reach, out);
             }
             Stmt::Loop { body, step, .. } => {
-                checks_of(body, index, out);
-                checks_of(step, index, out);
+                checks_of(body, index, reach, out);
+                checks_of(step, index, reach, out);
             }
-            Stmt::Block(body) => checks_of(body, index, out),
+            Stmt::Block(body) => checks_of(body, index, reach, out),
             _ => {}
         }
     }
@@ -322,7 +354,9 @@ fn quiet_expr(e: &Expr) -> bool {
         | ExprKind::Math(_, x)
         | ExprKind::Alloc(x) => quiet_expr(x),
         ExprKind::Binary(_, a, b) => quiet_expr(a) && quiet_expr(b),
-        ExprKind::Buf(_, args) | ExprKind::Env(_, args) => args.iter().all(quiet_expr),
+        ExprKind::Buf(_, args) | ExprKind::Env(_, args) | ExprKind::Vector(_, args) => {
+            args.iter().all(quiet_expr)
+        }
     }
 }
 

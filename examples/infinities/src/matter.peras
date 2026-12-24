@@ -1,0 +1,1296 @@
+// Things between the clusters and the strings, each a cloud of points drawn
+// by its own law: a galaxy like ours, a human egg, a turn of DNA, an atom, a
+// proton, the Higgs field. Four numbers of 16 bits a point: its place in a
+// box from 0 to 65535, and what gives its colour. Any first part of a cloud
+// is the whole cloud, fainter: each point draws the piece it belongs to.
+
+const TAU = 2.0 * Math.PI;
+
+struct Dice {
+  state: u32;
+}
+
+impl Dice {
+  // From 0 to 1, neither of them.
+  fn next(inout self): f64 {
+    self.state = self.state.wrappingMul(1664525).wrappingAdd(1013904223);
+    let u = self.state ^ (self.state >>> 16);
+    u = u.wrappingMul(2146121005);
+    u = u ^ (u >>> 15);
+    return (u.toF64() + 0.5) / 4294967296.0;
+  }
+
+  // Of mean 0 and spread 1.
+  fn normal(inout self): f64 {
+    const radius = (-2.0 * Math.log(self.next())).sqrt();
+    return radius * (TAU * self.next()).cos();
+  }
+
+  // The sum of `n` waits of mean 1: r² e^-r for 3, and so on.
+  fn waits(inout self, n: i32): f64 {
+    let product = 1.0;
+    for (let i = 0; i < n; i++) product *= self.next();
+    return -Math.log(product);
+  }
+}
+
+// A point of the unit sphere.
+struct Way {
+  x: f64;
+  y: f64;
+  z: f64;
+}
+
+fn way(dice: inout Dice): Way {
+  const z = 2.0 * dice.next() - 1.0;
+  const around = TAU * dice.next();
+  const flat = (1.0 - z * z).sqrt();
+  return Way(flat * around.cos(), flat * around.sin(), z);
+}
+
+fn put(out: inout Array<u16>, i: i32, x: f64, y: f64, z: f64, value: f64): void {
+  out[4 * i] = ((x.max(-0.499).min(0.499) + 0.5) * 65536.0).toU16();
+  out[4 * i + 1] = ((y.max(-0.499).min(0.499) + 0.5) * 65536.0).toU16();
+  out[4 * i + 2] = ((z.max(-0.499).min(0.499) + 0.5) * 65536.0).toU16();
+  out[4 * i + 3] = (value.max(0.0).min(1.0) * 65535.0).toU16();
+}
+
+// A barred spiral like the Milky Way, 38 kpc wide. Its arms are no thing that
+// turns with the stars but where their orbits crowd: ellipses, each a little
+// turned from the one inside it (Lindblad, Kalnajs). The disc thins outward
+// by e every 2.6 kpc; the bar is 10 kpc long.
+export fn galaxy(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(20260704);
+  const kpc = 1.0 / 38.0;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    if (kind < 0.20) {
+      // The bar and the bulge, old and yellow.
+      const long = if_(dice.next() < 0.6, 2.1, 0.9);
+      const x = dice.normal() * long;
+      const z = dice.normal() * 0.75;
+      const y = dice.normal() * 0.5;
+      const c = (0.45).cos();
+      const s = (0.45).sin();
+      put(
+        &out,
+        i,
+        (x * c - z * s) * kpc,
+        y * kpc,
+        (x * s + z * c) * kpc,
+        0.82 + 0.15 * dice.next(),
+      );
+    } else if (kind < 0.215) {
+      // Globular clusters, 150 in the halo.
+      const which = (dice.next() * 150.0).floor();
+      let own = Dice(which.toI32().toU32().wrappingMul(7919).wrappingAdd(17));
+      const _mixed = own.next();
+      const to = way(&own);
+      const far = 2.0 + 13.0 * own.next() * own.next();
+      const near = way(&dice);
+      const r = 0.03 * dice.waits(2);
+      put(
+        &out,
+        i,
+        (to.x * far + near.x * r) * kpc,
+        (to.y * far + near.y * r) * kpc,
+        (to.z * far + near.z * r) * kpc,
+        0.95,
+      );
+    } else {
+      let a = 2.6 * dice.waits(2);
+      if (a > 17.0) a = 17.0 * dice.next();
+      if (a < 2.6) a += 2.4;
+      const young = kind > 0.62;
+      const round = TAU * dice.next();
+      // Flatter where the arms are strong, round at the edge.
+      const flat = 0.24 * (-((a - 7.0) / 6.0) * ((a - 7.0) / 6.0)).exp();
+      let px = a * round.cos();
+      let pz = a * (1.0 - flat) * round.sin();
+      const turned = Math.log(a / 3.0) / (13.0 * Math.PI / 180.0).tan() + 0.45;
+      const c = turned.cos();
+      const s = turned.sin();
+      let gx = px * c - pz * s;
+      let gz = px * s + pz * c;
+      let value = 0.30 + 0.35 * (1.0 - a / 17.0) + 0.1 * dice.next();
+      let high = 0.28;
+      if (young) {
+        // Young stars where the orbits crowd most, in knots.
+        const side = TAU / 2.0 * (dice.next() * 2.0).floor();
+        const arm = side + 0.22 * dice.normal() * (1.0 + 2.0 / a);
+        px = a * arm.cos();
+        pz = a * arm.sin();
+        gx = px * c - pz * s + 0.12 * dice.normal();
+        gz = px * s + pz * c + 0.12 * dice.normal();
+        const knot = (Math.log(a) * 41.0 + side).sin() * (Math.log(a) * 23.0 + 1.0).sin();
+        value = 0.05 + 0.16 * dice.next();
+        if (knot > 0.55 && dice.next() < 0.5) value = 0.0;
+        high = 0.09;
+      }
+      put(&out, i, gx * kpc, dice.normal() * high * kpc, gz * kpc, value);
+    }
+  }
+}
+
+// The light of a picture's pixel, from 0 to 1, over a dark of `dark`.
+fn lightOf(picture: Array<u8>, i: i32, dark: f64): f64 {
+  const r = picture[4 * i].toF64();
+  const g = picture[4 * i + 1].toF64();
+  const b = picture[4 * i + 2].toF64();
+  return ((0.30 * r + 0.59 * g + 0.11 * b) / 255.0 - dark).max(0.0);
+}
+
+// For each pixel, the light of all those until it, to the power `sharp`.
+fn until(picture: Array<u8>, dark: f64, sharp: f64): Array<f64> {
+  const all = picture.length / 4;
+  let sums: Array<f64> = new Array(all).fill(0.0);
+  let sum = 0.0;
+  for (let i = 0; i < all; i++) {
+    sum += lightOf(picture, i, dark).pow(sharp);
+    sums[i] = sum;
+  }
+  return sums;
+}
+
+// The pixel a point is born in: the brighter, the likelier.
+fn born(sums: Array<f64>, dice: inout Dice): i32 {
+  const wanted = dice.next() * sums[sums.length - 1];
+  let low = 0;
+  let high = sums.length - 1;
+  while (low < high) {
+    const middle = (low + high) / 2;
+    if (sums[middle] < wanted) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+// The same galaxy as NASA draws it from what the Spitzer telescope counted
+// (R. Hurt): `picture`, `wide` pixels by `high`, four bytes each. A point is
+// born where it is bright, and takes the colour it finds: the old gold of the
+// bar, the blue of the arms, the red of the clouds where stars are born.
+export fn portrait(
+  out: inout Array<u16>,
+  count: i32,
+  picture: Array<u8>,
+  wide: i32,
+  high: i32,
+): void {
+  let dice = Dice(20080603);
+  const kpc = 1.0 / 38.0;
+  const sums = until(picture, 0.07, 1.5);
+  for (let i = 0; i < count; i++) {
+    if (dice.next() < 0.012) {
+      // Globular clusters, 150 in the halo.
+      const which = (dice.next() * 150.0).floor();
+      let own = Dice(which.toI32().toU32().wrappingMul(7919).wrappingAdd(17));
+      const _mixed = own.next();
+      const to = way(&own);
+      const far = 2.0 + 13.0 * own.next() * own.next();
+      const near = way(&dice);
+      const r = 0.03 * dice.waits(2);
+      put(
+        &out,
+        i,
+        (to.x * far + near.x * r) * kpc,
+        (to.y * far + near.y * r) * kpc,
+        (to.z * far + near.z * r) * kpc,
+        0.95,
+      );
+      continue;
+    }
+    const at = born(sums, &dice);
+    const r = picture[4 * at].toF64();
+    const g = picture[4 * at + 1].toF64();
+    const b = picture[4 * at + 2].toF64();
+    const x = ((at % wide).toF64() + dice.next()) / wide.toF64() - 0.5;
+    const z = 0.5 - ((at / wide).toF64() + dice.next()) / high.toF64();
+    const far = (x * x + z * z).sqrt() / kpc;
+    let value = 0.42 + 0.10 * dice.next();
+    let tall = 0.16;
+    if (r > 1.10 * b) {
+      value = 0.80 + 0.17 * dice.next();
+      tall = 0.62 * (-far * far / 9.0).exp() + 0.12;
+    } else if (r > 1.06 * g && r > 110.0) value = 0.03 * dice.next();
+    else if (b > 1.10 * r) value = 0.20 + 0.10 * dice.next();
+    if (far > 9.0) tall += 0.02 * (far - 9.0);
+    put(&out, i, x, dice.normal() * tall * kpc, z, value);
+  }
+}
+
+// The cosmic microwave background, the first light, as the sky it comes from:
+// a ball around us. `picture` is the map of the Planck satellite, longitudes
+// across and latitudes down, dark where it is colder; without one (`wide` 0),
+// waves drawn at random. A warm place has a little more light, and stands out.
+export fn firstLight(
+  out: inout Array<u16>,
+  count: i32,
+  picture: Array<u8>,
+  wide: i32,
+  high: i32,
+): void {
+  let dice = Dice(380);
+  // Sixty waves, each its way, its length and its phase.
+  let waves: Array<f64> = [];
+  for (let k = 0; k < 60; k++) {
+    const to = way(&dice);
+    const n = 6.0 + 34.0 * dice.next();
+    waves.push(to.x * n);
+    waves.push(to.y * n);
+    waves.push(to.z * n);
+    waves.push(TAU * dice.next());
+  }
+  for (let i = 0; i < count; i++) {
+    let w = way(&dice);
+    let warm = 0.5;
+    for (let tries = 0; tries < 4; tries++) {
+      if (wide > 0) {
+        const x = ((w.z.atan2(w.x) / TAU + 0.5) * wide.toF64()).toI32().min(wide - 1).max(0);
+        const lat = w.y.atan2((1.0 - w.y * w.y).max(0.0).sqrt());
+        const y = ((0.5 - lat / (0.5 * TAU)) * high.toF64()).toI32().min(high - 1).max(0);
+        warm = picture[4 * (y * wide + x)].toF64() / 255.0;
+      } else {
+        let sum = 0.0;
+        for (let k = 0; k < 60; k++) sum += (
+          waves[4 * k] * w.x + waves[4 * k + 1] * w.y + waves[4 * k + 2] * w.z + waves[4 * k + 3]
+        ).cos();
+        warm = (0.5 + sum / 18.0).max(0.0).min(1.0);
+      }
+      if (dice.next() < 0.45 + 0.55 * warm) break;
+      w = way(&dice);
+    }
+    // One in ten is light already on its way.
+    const gone = dice.next() < 0.10;
+    const r = if_(
+      gone,
+      0.43 + 0.065 * dice.next(),
+      0.420 + 0.010 * (warm - 0.5) + 0.0012 * dice.normal(),
+    );
+    put(&out, i, w.x * r, w.y * r, w.z * r, warm);
+  }
+}
+
+// A quasar and the two jets of its black hole, along y, 1.6 million light
+// years from end to end: Hercules A as Hubble and the Very Large Array saw it
+// (`picture`, its jets up and down), each point given a depth around their
+// axis; without a picture (`wide` 0), two jets and two clouds by their laws.
+export fn jets(out: inout Array<u16>, count: i32, picture: Array<u8>, wide: i32, high: i32): void {
+  let dice = Dice(1963);
+  let sums: Array<f64> = [];
+  if (wide > 0) sums = until(picture, 0.02, 1.1);
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    if (kind < 0.07) {
+      // What shines more than a thousand galaxies, in the size of a sun's
+      // family.
+      const r = 0.0035 * dice.waits(2);
+      put(&out, i, w.x * r, w.y * r, w.z * r, 0.78);
+    } else if (kind < 0.16) {
+      // The jets where they start, thin, in knots.
+      const side = if_(kind < 0.115, 1.0, -1.0);
+      const y = 0.005 + 0.17 * dice.next();
+      const knot = 0.6 + 0.4 * (y * 260.0).sin();
+      const wide_ = (0.0011 + 0.011 * y) * knot;
+      const turn = y * 190.0 + TAU * (dice.next() * 2.0).floor() / 2.0;
+      put(
+        &out,
+        i,
+        wide_ * (turn.cos() + 0.4 * dice.normal()),
+        side * y,
+        wide_ * (turn.sin() + 0.4 * dice.normal()),
+        0.56,
+      );
+    } else if (kind < 0.27) {
+      // The gas that comes to it: three streams of the cosmic web, that turn
+      // as they fall.
+      const which = (dice.next() * 3.0).floor();
+      const far = 0.03 + 0.46 * dice.next().sqrt();
+      const turn = which * 2.2 + 1.9 * Math.log(far / 0.5);
+      const loose = 0.05 * far + 0.012;
+      put(
+        &out,
+        i,
+        far * turn.cos() + loose * dice.normal(),
+        0.25 * far * (which - 1.0) + loose * dice.normal(),
+        far * turn.sin() + loose * dice.normal(),
+        0.70,
+      );
+    } else if (wide > 0) {
+      const at = born(sums, &dice);
+      const r = picture[4 * at].toF64();
+      const g = picture[4 * at + 1].toF64();
+      const x = (
+        ((at % wide).toF64() + dice.next()) / wide.toF64() - 0.5
+      ) * wide.toF64() / high.toF64();
+      const y = 0.5 - ((at / wide).toF64() + dice.next()) / high.toF64();
+      // As far before or behind as aside, or as the cloud there is wide.
+      const round = 0.55 * dice.normal();
+      const deep = 0.10 * ((y.abs() - 0.1) / 0.25).max(0.0).min(1.0) * dice.normal() * 0.6;
+      const light = lightOf(picture, at, 0.0);
+      const gold = g > 0.80 * r;
+      put(
+        &out,
+        i,
+        x * round.cos() + 0.3 * deep,
+        y,
+        x * round.sin() + deep,
+        if_(gold, 0.94 + 0.05 * dice.next(), 0.04 + 0.5 * light),
+      );
+    } else {
+      const side = if_(dice.next() < 0.5, 1.0, -1.0);
+      const r = 0.13 * dice.next().pow(0.4);
+      put(&out, i, w.x * r, side * (0.33 + w.y * r * 1.25), w.z * r, 0.10 + 0.25 * dice.next());
+    }
+  }
+}
+
+// Around the black hole, in a box of 120 of its radii (Schwarzschild's), y
+// its axis: the outer disc, which its inner one is fed by, matter that falls
+// from it, and the feet of the jets.
+export fn vortex(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1916);
+  const one = 1.0 / 120.0;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    if (kind < 0.74) {
+      // More of it near the hole, in two arms and in rings.
+      let r = 9.0 + 49.0 * dice.next().pow(1.7);
+      r += 0.5 * (r * 1.3).sin();
+      const arm = TAU * (dice.next() * 2.0).floor() / 2.0 + 2.6 * Math.log(r);
+      const around = if_(dice.next() < 0.45, arm + 0.55 * dice.normal(), TAU * dice.next());
+      const tall = 0.012 * r * dice.normal() * (1.0 + 0.02 * r);
+      put(
+        &out,
+        i,
+        r * around.cos() * one,
+        tall * one,
+        r * around.sin() * one,
+        0.50 - 0.46 * ((r - 9.0) / 49.0).pow(0.6),
+      );
+    } else if (kind < 0.82) {
+      // Threads of gas torn from above and below.
+      const which = (dice.next() * 7.0).floor();
+      const t = dice.next();
+      const r = 8.0 + 46.0 * t;
+      const around = which * 0.9 + 3.6 * Math.log(r);
+      const high = if_(which < 4.0, 1.0, -1.0) * r * 0.30 * t;
+      put(
+        &out,
+        i,
+        (r * around.cos() + 0.3 * w.x) * one,
+        (high + 0.3 * w.y) * one,
+        (r * around.sin() + 0.3 * w.z) * one,
+        0.30,
+      );
+    } else {
+      const side = if_(kind < 0.91, 1.0, -1.0);
+      const y = 5.0 + 53.0 * dice.next().pow(1.2);
+      const wide = 0.5 + 0.055 * y;
+      const turn = y * 0.55 + TAU * (dice.next() * 3.0).floor() / 3.0;
+      const r = wide * (0.75 + 0.18 * dice.normal());
+      put(
+        &out,
+        i,
+        (r * turn.cos() + 0.15 * w.x) * one,
+        side * y * one,
+        (r * turn.sin() + 0.15 * w.z) * one,
+        0.80 + 0.18 * dice.next(),
+      );
+    }
+  }
+}
+
+// The weave of space, drawn as a net of lines: nine by nine along each axis.
+// What makes it boil as one goes down to the smallest is in the scene.
+export fn weave(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1955);
+  for (let i = 0; i < count; i++) {
+    const axis = (dice.next() * 3.0).floor();
+    const a = (dice.next() * 9.0).floor();
+    const b = (dice.next() * 9.0).floor();
+    const long = dice.next() - 0.5;
+    const u = (a / 8.0 - 0.5) * 0.998;
+    const v = (b / 8.0 - 0.5) * 0.998;
+    // A line that only the finer net has is told by its colour.
+    const fine = (a.toI32() % 2 != 0) || (b.toI32() % 2 != 0);
+    const value = if_(fine, 0.70, 0.20);
+    const f = 0.0006;
+    let x = long;
+    let y = u;
+    let z = v;
+    if (axis == 1.0) {
+      x = v;
+      y = long;
+      z = u;
+    }
+    if (axis == 2.0) {
+      x = u;
+      y = v;
+      z = long;
+    }
+    put(&out, i, x + f * dice.normal(), y + f * dice.normal(), z + f * dice.normal(), value);
+  }
+}
+
+fn if_(test: bool, yes: f64, no: f64): f64 {
+  if (test) return yes;
+  return no;
+}
+
+// A human egg, 0.12 mm, the hour it becomes somebody: its nucleus, its
+// grains, the clear shell around it, the small cells that fed it, and those
+// that come to it, a head 5 µm long and a tail ten times that.
+export fn egg(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(46);
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    let r = 0.0;
+    let value = 0.0;
+    let ox = 0.0;
+    let oy = 0.0;
+    let oz = 0.0;
+    if (kind < 0.17) {
+      // Inside, in veils rather than evenly: the living water of the cell.
+      r = 0.255 * dice.next().pow(1.0 / 3.0);
+      const fold = (w.x * r * 47.0 + 3.0 * (w.y * r * 31.0).sin()).sin() * (
+        w.z * r * 43.0 + 2.0 * (w.x * r * 29.0).sin()
+      ).cos();
+      if (fold.abs() > 0.45 && dice.next() < 0.8) r *= 0.55 + 0.45 * dice.next();
+      value = 0.36 + 0.10 * fold;
+    } else if (kind < 0.33) {
+      r = 0.262 + 0.0014 * dice.normal();
+      value = 0.45;
+    } else if (kind < 0.45) {
+      // The nucleus, off the middle, and its nucleolus.
+      ox = 0.055;
+      oy = 0.03;
+      r = 0.074 + 0.0012 * dice.normal();
+      value = 0.72;
+      const part = dice.next();
+      if (part < 0.35) r = 0.074 * dice.next().pow(1.0 / 3.0);
+      if (part > 0.75) {
+        r = 0.02 * dice.next().pow(1.0 / 3.0);
+        value = 0.98;
+      }
+    } else if (kind < 0.62) {
+      // The clear shell, thick, brighter at its two faces.
+      const side = dice.next();
+      r = if_(side < 0.4, 0.286, if_(side < 0.8, 0.322, 0.286 + 0.036 * dice.next())) +
+        0.0010 * dice.normal();
+      value = 0.14 + 0.05 * dice.next();
+    } else if (kind < 0.82) {
+      // The crown: some two hundred cells, each with its nucleus.
+      const which = (dice.next() * 190.0).floor();
+      let own = Dice(which.toI32().toU32().wrappingMul(104729).wrappingAdd(3));
+      const _mixed = own.next();
+      const to = way(&own);
+      const far = 0.350 + 0.075 * own.next() * own.next();
+      ox = to.x * far;
+      oy = to.y * far;
+      oz = to.z * far;
+      const heart = dice.next() < 0.35;
+      r = if_(heart, 0.0085 * dice.next().pow(1.0 / 3.0), 0.0205 + 0.0005 * dice.normal());
+      value = if_(heart, 0.70, 0.22);
+    } else {
+      // Forty that arrive, each on a way of its own, its tail behind it.
+      const which = (dice.next() * 40.0).floor();
+      let own = Dice(which.toI32().toU32().wrappingMul(7907).wrappingAdd(29));
+      const _mixed = own.next();
+      const to = way(&own);
+      const aside = way(&own);
+      const far = if_(which < 9.0, 0.326, 0.36 + 0.11 * own.next());
+      // Toward the egg, a little askew.
+      const lean = if_(which < 9.0, 0.25, 0.9);
+      const dx = to.x + lean * aside.x;
+      const dy = to.y + lean * aside.y;
+      const dz = to.z + lean * aside.z;
+      const long = (dx * dx + dy * dy + dz * dz).sqrt();
+      const s = dice.next();
+      const head = s < 0.34;
+      const back = if_(head, 0.0, 0.004 + 0.092 * dice.next());
+      const wave = 0.0085 * (back * 95.0 + 6.0 * own.next()).sin() * (back / 0.03).min(1.0);
+      r = if_(head, 0.0058 * dice.next().pow(0.4), 0.0007);
+      ox = to.x * far + dx / long * back + aside.y * wave;
+      oy = to.y * far + dy / long * back - aside.x * wave;
+      oz = to.z * far + dz / long * back;
+      value = if_(head, 1.0, 0.88);
+    }
+    put(&out, i, ox + w.x * r, oy + w.y * r, oz + w.z * r, value);
+  }
+}
+
+// DNA in its usual form, B: two strands 1 nm from the axis, a turn of 10.5
+// pairs every 3.4 nm, the grooves between them unequal. The box is 9 nm.
+export fn dna(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1953);
+  const nm = 1.0 / 9.0;
+  const pairs = 27;
+  for (let i = 0; i < count; i++) {
+    const n = (dice.next() * pairs.toF64()).floor();
+    const high = (n - 13.0) * 0.34;
+    const angle = TAU * n / 10.5;
+    const strand = (dice.next() * 2.0).floor();
+    // The second strand 140° behind the first: the small groove.
+    const at = angle + strand * 140.0 * Math.PI / 180.0;
+    const kind = dice.next();
+    const w = way(&dice);
+    let r = 0.0;
+    let x = 0.0;
+    let y = high;
+    let z = 0.0;
+    let value = 0.0;
+    if (kind < 0.34) {
+      // The phosphate, on the outside, and its oxygens.
+      r = 0.95;
+      x = r * at.cos();
+      z = r * at.sin();
+      const ball = 0.16 + 0.012 * dice.normal();
+      x += w.x * ball;
+      y += w.y * ball;
+      z += w.z * ball;
+      value = 0.05;
+    } else if (kind < 0.56) {
+      // The sugar, between two phosphates.
+      const half = TAU / 21.0;
+      x = 0.80 * (at + half).cos() + w.x * 0.14;
+      y = high + 0.17 + w.y * 0.14;
+      z = 0.80 * (at + half).sin() + w.z * 0.14;
+      value = 0.26;
+    } else {
+      // The base: a plate that reaches for its pair. Four letters, drawn
+      // once for each step.
+      let own = Dice(n.toI32().toU32().wrappingMul(2654435).wrappingAdd(11));
+      const _mixed = own.next();
+      const letter = (own.next() * 4.0).floor();
+      const paired = if_(letter < 2.0, letter, letter - 2.0);
+      const mine = if_(strand == 0.0, letter, if_(letter < 2.0, letter + 2.0, paired));
+      const to = 0.70 * dice.next();
+      const ax = 0.80 * at.cos();
+      const az = 0.80 * at.sin();
+      const other = angle + (1.0 - strand) * 140.0 * Math.PI / 180.0;
+      const mx = 0.40 * (at.cos() + other.cos());
+      const mz = 0.40 * (at.sin() + other.sin());
+      const side = 0.17 * dice.normal().max(-1.4).min(1.4);
+      const dx = mx - ax;
+      const dz = mz - az;
+      const long = (dx * dx + dz * dz).sqrt();
+      x = ax + dx * to / 0.72 - dz / long * side;
+      z = az + dz * to / 0.72 + dx / long * side;
+      y = high + 0.035 * dice.normal();
+      value = 0.48 + 0.15 * mine;
+    }
+    put(&out, i, x * nm, y * nm, z * nm, value);
+  }
+}
+
+// An atom of hydrogen, its electron in the state 3d: where it would be found,
+// drawn exactly from the square of its wave (n = 3, l = 2, m = 0). The colour
+// is the sign of the wave. The box is 60 Bohr radii.
+export fn atom(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1926);
+  for (let i = 0; i < count; i++) {
+    if (dice.next() < 0.012) {
+      // The nucleus, drawn ten thousand times too large.
+      const w = way(&dice);
+      const r = 0.0035 * dice.next().pow(1.0 / 3.0);
+      put(&out, i, w.x * r, w.y * r, w.z * r, 1.0);
+      continue;
+    }
+    // r² R² is r⁶ e^(-2r/3): seven waits.
+    const r = 1.5 * dice.waits(7) / 60.0;
+    // The angle by rejection, (3 cos² - 1)².
+    let c = 2.0 * dice.next() - 1.0;
+    while (dice.next() * 4.0 > (3.0 * c * c - 1.0) * (3.0 * c * c - 1.0)) c = 2.0 * dice.next() -
+      1.0;
+    const around = TAU * dice.next();
+    const flat = (1.0 - c * c).sqrt() * r;
+    put(
+      &out,
+      i,
+      flat * around.cos(),
+      c * r,
+      flat * around.sin(),
+      if_(3.0 * c * c > 1.0, 0.12, 0.62),
+    );
+  }
+}
+
+// A proton, 4 fm of box: three quarks, the gluons in tubes that meet between
+// them, as computed on a lattice, and pairs that come and go in a cloud whose
+// charge falls by e every 0.234 fm, as electrons measured it.
+export fn proton(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1968);
+  const fm = 1.0 / 4.0;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    const quark = (dice.next() * 3.0).floor();
+    const angle = TAU * quark / 3.0 + 0.3;
+    const qx = 0.62 * angle.cos();
+    const qy = 0.62 * angle.sin();
+    const qz = 0.16 * (angle * 2.0).sin();
+    if (kind < 0.16) {
+      const r = 0.075 * dice.waits(2) * 0.6;
+      put(
+        &out,
+        i,
+        (qx + w.x * r) * fm,
+        (qy + w.y * r) * fm,
+        (qz + w.z * r) * fm,
+        0.30 + 0.25 * quark,
+      );
+    } else if (kind < 0.46) {
+      const t = dice.next();
+      const wide = 0.095 * (1.0 + 0.35 * (t * 40.0).sin());
+      const twist = t * 34.0 + TAU * (dice.next() * 2.0).floor() / 2.0;
+      const sx = -angle.sin();
+      const sy = angle.cos();
+      const u = wide * twist.cos() + 0.012 * dice.normal();
+      const v = wide * twist.sin() + 0.012 * dice.normal();
+      put(&out, i, (qx * t + sx * u) * fm, (qy * t + sy * u) * fm, (qz * t + v) * fm, 0.93);
+    } else {
+      const r = 0.234 * dice.waits(3);
+      put(&out, i, w.x * r * fm, w.y * r * fm, w.z * r * fm, 0.03 * dice.next());
+    }
+  }
+}
+
+// The energy of the Higgs field over its two directions, (f² - 1)²: high at
+// the middle, lowest on a ring, where the universe has settled.
+export fn higgs(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(2012);
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const around = TAU * dice.next();
+    let f = 1.52 * dice.next().sqrt();
+    if (kind < 0.30) f = 1.0 + 0.035 * dice.normal();
+    if (kind > 0.80) {
+      // Lines, to read the shape by.
+      f = 0.19 * (1.0 + (dice.next() * 8.0).floor());
+    }
+    const energy = (f * f - 1.0) * (f * f - 1.0);
+    const y = 0.17 * energy - 0.14;
+    put(
+      &out,
+      i,
+      0.29 * f * around.cos(),
+      y + 0.0015 * dice.normal(),
+      0.29 * f * around.sin(),
+      if_(kind < 0.30, 0.98, 0.08 + 0.45 * energy.min(1.4)),
+    );
+  }
+}
+
+// --- From the Sun to the collider -------------------------------------------
+
+// The planets' orbits at the start of 2000 (Standish, JPL): the half axis in
+// astronomical units, how flat, how tilted, then in degrees where the planet
+// was, where it is nearest, where it rises, and how far it goes a century.
+fn orbits(): Array<f64> {
+  return [
+    0.38709927,
+    0.20563593,
+    7.00497902,
+    252.2503235,
+    77.45779628,
+    48.33076593,
+    149472.67411175,
+    0.72333566,
+    0.00677672,
+    3.39467605,
+    181.9790995,
+    131.60246718,
+    76.67984255,
+    58517.81538729,
+    1.00000261,
+    0.01671123,
+    -0.00001531,
+    100.46457166,
+    102.93768193,
+    0.0,
+    35999.37244981,
+    1.52371034,
+    0.0933941,
+    1.84969142,
+    -4.55343205,
+    -23.94362959,
+    49.55953891,
+    19140.30268499,
+    5.202887,
+    0.04838624,
+    1.30439695,
+    34.39644051,
+    14.72847983,
+    100.47390909,
+    3034.74612775,
+    9.53667594,
+    0.05386179,
+    2.48599187,
+    49.95424423,
+    92.59887831,
+    113.66242448,
+    1222.49362201,
+    19.18916464,
+    0.04725744,
+    0.77263783,
+    313.23810451,
+    170.9542763,
+    74.01692503,
+    428.48202785,
+    30.06992276,
+    0.00859048,
+    1.77004347,
+    -55.12002969,
+    44.96476227,
+    131.78422574,
+    218.45945325,
+  ];
+}
+
+// Where a body is on its orbit, `mean` its mean anomaly: Kepler's equation by
+// Newton's way, then turned into the plane of the Earth's orbit.
+fn placed(half: f64, flat: f64, tilt: f64, nearest: f64, rises: f64, mean: f64): Way {
+  let e = mean + flat * mean.sin();
+  for (let i = 0; i < 6; i++) e -= (e - flat * e.sin() - mean) / (1.0 - flat * e.cos());
+  const px = half * (e.cos() - flat);
+  const py = half * (1.0 - flat * flat).sqrt() * e.sin();
+  const w = nearest - rises;
+  const x = px * w.cos() - py * w.sin();
+  const y = px * w.sin() + py * w.cos();
+  const q = y * tilt.cos();
+  return Way(x * rises.cos() - q * rises.sin(), y * tilt.sin(), x * rises.sin() + q * rises.cos());
+}
+
+// How far a body is drawn from the Sun: r to the power 0.35, or nothing but
+// the Sun could be seen, the Earth 0.12 of the box and Neptune 0.40.
+fn drawnNear(far: f64): f64 {
+  return 0.1216 * far.pow(0.35) / far;
+}
+
+// Where the eight planets are `days` after noon of 1 January 2000, in the box
+// of the solar system: x and z in the plane of the Earth's orbit, y its north.
+export fn planets(out: inout Array<f32>, days: f64): void {
+  const deg = Math.PI / 180.0;
+  const all = orbits();
+  for (let p = 0; p < 8; p++) {
+    const mean = (all[7 * p + 3] + all[7 * p + 6] * days / 36525.0 - all[7 * p + 4]) % 360.0 * deg;
+    const at = placed(
+      all[7 * p],
+      all[7 * p + 1],
+      all[7 * p + 2] * deg,
+      all[7 * p + 4] * deg,
+      all[7 * p + 5] * deg,
+      mean,
+    );
+    const near = drawnNear((at.x * at.x + at.y * at.y + at.z * at.z).sqrt());
+    out[3 * p] = (at.x * near).toF32();
+    out[3 * p + 1] = (at.y * near).toF32();
+    out[3 * p + 2] = (at.z * near).toF32();
+  }
+}
+
+// The solar system: its eight orbits, the asteroids, the ice beyond Neptune,
+// the dust the comets leave, and the light around the Sun.
+export fn system(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1609);
+  const deg = Math.PI / 180.0;
+  const all = orbits();
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    if (kind < 0.14) {
+      const r = 0.034 + 0.020 * dice.waits(1);
+      put(&out, i, w.x * r, w.y * r, w.z * r, 0.84);
+      continue;
+    }
+    let half = 0.0;
+    let flat = 0.0;
+    let tilt = 0.0;
+    let nearest = 0.0;
+    let rises = 0.0;
+    let value = 0.30;
+    let ball = 0.00035;
+    if (kind < 0.44) {
+      const p = (dice.next() * 8.0).floor().toI32();
+      half = all[7 * p];
+      flat = all[7 * p + 1];
+      tilt = all[7 * p + 2] * deg;
+      nearest = all[7 * p + 4] * deg;
+      rises = all[7 * p + 5] * deg;
+    } else if (kind < 0.62) {
+      // The asteroids, between Mars and Jupiter, the gaps Jupiter keeps.
+      half = 2.1 + 1.2 * dice.next();
+      if (
+        (half - 2.5).abs() < 0.03 || (half - 2.82).abs() < 0.03 || (half - 2.96).abs() < 0.02
+      ) half += 0.07;
+      flat = 0.15 * dice.next();
+      tilt = 0.11 * dice.normal();
+      nearest = TAU * dice.next();
+      rises = TAU * dice.next();
+      value = 0.42;
+      ball = 0.001;
+    } else if (kind < 0.90) {
+      // The ice beyond Neptune.
+      half = 38.0 + 10.0 * dice.next();
+      flat = 0.12 * dice.next();
+      tilt = 0.12 * dice.normal();
+      nearest = TAU * dice.next();
+      rises = TAU * dice.next();
+      value = 0.14;
+      ball = 0.001;
+    } else {
+      // The zodiacal light: dust in the planets' plane, thicker inward.
+      half = 0.3 + 5.0 * dice.next() * dice.next();
+      tilt = 0.09 * dice.normal();
+      rises = TAU * dice.next();
+      value = 0.62;
+      ball = 0.002;
+    }
+    const at = placed(half, flat, tilt, nearest, rises, TAU * dice.next());
+    const near = drawnNear((at.x * at.x + at.y * at.y + at.z * at.z).sqrt());
+    put(
+      &out,
+      i,
+      at.x * near + w.x * ball,
+      at.y * near + w.y * ball,
+      at.z * near + w.z * ball,
+      value,
+    );
+  }
+}
+
+// What is around the Earth, in a box of 16 of its radii: the lines of its
+// magnetic field, pushed by the Sun's wind on the side of x and drawn out
+// behind; the belts they hold; the auroras where they meet the ground; and
+// the satellites. The y axis is the magnetic north.
+export fn shield(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1958);
+  const radius = 1.0 / 16.0;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    if (kind < 0.22) {
+      // The ground itself: under the picture once it is there.
+      put(&out, i, w.x * 0.985 * radius, w.y * 0.985 * radius, w.z * 0.985 * radius, 0.10);
+      continue;
+    }
+    if (kind < 0.30) {
+      // Two ovals, 22° from the poles, green to 150 km and red above.
+      const around = TAU * dice.next();
+      const wave = 0.02 * (around * 9.0).sin() + 0.012 * (around * 23.0 + 1.0).sin();
+      const from = 0.385 + 0.045 * around.cos() + wave + 0.008 * dice.normal();
+      const high = 0.045 * dice.waits(1).min(3.0);
+      const r = (1.012 + high * 0.6) * radius;
+      const side = if_(dice.next() < 0.5, 1.0, -1.0);
+      put(
+        &out,
+        i,
+        r * from.sin() * around.cos(),
+        r * from.cos() * side,
+        r * from.sin() * around.sin(),
+        if_(high > 0.06, 0.74, 0.50),
+      );
+      continue;
+    }
+    if (kind < 0.34) {
+      // The satellites: thousands low, in planes tilted by 53°, and the ring
+      // that turns with the Earth, 6.61 radii from its middle.
+      const plane = TAU * (dice.next() * 36.0).floor() / 36.0;
+      const along = TAU * ((dice.next() * 48.0).floor() + plane) / 48.0;
+      if (kind < 0.33) {
+        const x = along.cos();
+        const y = along.sin() * 0.80;
+        const z = along.sin() * 0.60;
+        const r = 1.09 * radius;
+        put(
+          &out,
+          i,
+          r * (x * plane.cos() - z * plane.sin()),
+          r * y,
+          r * (x * plane.sin() + z * plane.cos()),
+          1.0,
+        );
+      } else put(
+        &out,
+        i,
+        6.61 * radius * along.cos(),
+        0.0004 * dice.normal(),
+        6.61 * radius * along.sin(),
+        1.0,
+      );
+      continue;
+    }
+    // A line leaves the ground, reaches `far` radii over the equator and
+    // comes back: r = far cos² of the latitude.
+    let far = 1.6 + 0.9 * (dice.next() * 8.0).floor();
+    let around = TAU * (dice.next() * 16.0).floor() / 16.0;
+    let value = 0.0;
+    let fuzz = 0.012;
+    if (kind < 0.48) {
+      far = if_(dice.next() < 0.4, 1.7, 4.6) + 0.35 * dice.normal();
+      around = TAU * dice.next();
+      value = 0.26;
+      fuzz = 0.05;
+    }
+    const most = (1.0 - 1.0 / far.max(1.05)).sqrt();
+    const s = most * (2.0 * dice.next() - 1.0) * if_(value > 0.0, 0.55, 1.0);
+    const r = far * (1.0 - s * s);
+    const flat = r * (1.0 - s * s).sqrt();
+    let x = flat * around.cos();
+    const strong = (far / 8.0) * (far / 8.0);
+    x *= if_(x > 0.0, 1.0 - 0.32 * strong, 1.0 + 1.1 * strong);
+    put(
+      &out,
+      i,
+      (x + fuzz * w.x) * radius,
+      (r * s + fuzz * w.y) * radius,
+      (flat * around.sin() + fuzz * w.z) * radius,
+      value,
+    );
+  }
+}
+
+// The ring of the Large Hadron Collider in the box of the country, 48 km
+// wide, x to the east and z to the north: the light it would throw up through
+// the ground, and its four experiments.
+export fn country(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(2008);
+  const km = 1.0 / 48.0;
+  const radius = 26.659 / TAU;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    if (kind < 0.90) {
+      const t = TAU * dice.next();
+      const up = if_(kind < 0.60, 0.0, 0.16 * dice.waits(1));
+      const r = radius + (0.016 + 0.05 * up) * dice.normal();
+      put(
+        &out,
+        i,
+        r * t.cos() * km,
+        (over(t) + 0.02 + up) * km,
+        r * t.sin() * km,
+        0.99 - 0.5 * (up / 0.6).min(1.0),
+      );
+    } else {
+      const which = (dice.next() * 4.0).floor().toI32();
+      const xs = [-0.82, -3.53, 0.84, 2.36];
+      const zs = [-4.08, -2.33, 4.12, -3.46];
+      const r = 0.055 * dice.waits(2);
+      put(
+        &out,
+        i,
+        (xs[which] + w.x * r) * km,
+        (0.02 + over(zs[which].atan2(xs[which])) + w.y.abs() * r) * km,
+        (zs[which] + w.z * r) * km,
+        0.30,
+      );
+    }
+  }
+}
+
+// The ground over the ring, in km from the detector's, its relief drawn half
+// again: the waves of what the ASTER satellite measured along the circle.
+fn over(t: f64): f64 {
+  const high = 27.7 -
+    51.0 * t
+    .cos() +
+    57.9 * t
+    .sin() +
+    3.3 * (2.0 * t)
+    .cos() -
+    21.5 * (2.0 * t)
+    .sin() +
+    2.8 * (3.0 * t)
+    .cos() +
+    16.1 * (3.0 * t)
+    .sin() -
+    5.2 * (4.0 * t)
+    .cos() -
+    6.3 * (4.0 * t)
+    .sin();
+  return 0.0015 * high;
+}
+
+// Forty metres of the tunnel: the two beams, 194 mm apart, and the dust that
+// floats in the light of the lamps.
+export fn beams(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(6800);
+  const m = 1.0 / 64.0;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const x = 64.0 * (dice.next() - 0.5);
+    if (kind < 0.72) {
+      const side = if_(kind < 0.36, -0.097, 0.097);
+      const wide = if_(dice.next() < 0.7, 0.004, 0.016);
+      put(
+        &out,
+        i,
+        x * m,
+        wide * dice.normal() * m,
+        (side + wide * dice.normal()) * m,
+        if_(side < 0.0, 0.05, 0.95),
+      );
+    } else {
+      const r = 1.8 * dice.next().sqrt();
+      const t = TAU * dice.next();
+      put(&out, i, x * m, (0.35 + r * t.sin()) * m, (0.75 + r * t.cos()) * m, 0.5);
+    }
+  }
+}
+
+// What a collision throws in a detector 46 m long, in a box of 50 m: tracks
+// bent by the magnet's 2 teslas in the first metre, showers where they stop,
+// and four muons that go through it all, as a Higgs boson may leave.
+export fn tracks(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(4712);
+  const m = 1.0 / 50.0;
+  for (let i = 0; i < count; i++) {
+    const which = (dice.next() * 84.0).floor().toI32();
+    let own = Dice(which.toU32().wrappingMul(7919).wrappingAdd(125));
+    const _mixed = own.next();
+    const muon = which < 4;
+    const around = TAU * own.next();
+    const forward = if_(muon, 0.8, 1.5) * (2.0 * own.next() - 1.0);
+    // The sideways momentum in GeV, few large; its circle in metres.
+    const push = if_(muon, 45.0, 0.6 + 1.7 * own.waits(1));
+    const bend = push / (0.3 * 2.0);
+    const charge = if_(own.next() < 0.5, -1.0, 1.0);
+    const stops = 1.5 + 2.4 * own.next();
+    const most = if_(muon, 11.8, stops);
+    let r = most * dice.next();
+    if (muon && dice.next() < 0.3) r = 2.0 * dice.next();
+    const w = way(&dice);
+    let fuzz = 0.008 + 0.003 * r;
+    let value = if_(muon, 0.98, if_(charge > 0.0, 0.24, 0.02));
+    if (!muon && dice.next() < 0.34) {
+      // A shower: it opens as it goes, then dies.
+      const deep = 0.22 * dice.waits(2);
+      r = stops + deep;
+      fuzz = 0.05 + 0.16 * deep;
+      value = 0.52;
+    }
+    const half = (r.min(1.2) / (2.0 * bend)).min(1.0);
+    const turn = around + charge * half.atan2((1.0 - half * half).sqrt());
+    put(
+      &out,
+      i,
+      ((r * forward).max(-22.0).min(22.0) + fuzz * w.x) * m,
+      (r * turn.sin() + fuzz * w.y) * m,
+      (r * turn.cos() + fuzz * w.z) * m,
+      value,
+    );
+  }
+}
+
+// ATLAS, 46 m long and 25 m high, a quarter of it cut away: its trackers, its
+// calorimeters, its eight coils, its wheels; and what a collision throws, the
+// particles bent by the magnet's 2 teslas, four muons through it all, as a
+// Higgs boson may leave.
+export fn detector(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(4712);
+  const m = 1.0 / 50.0;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    if (kind < 0.27) {
+      // The tracks, 64 of them, each drawn from its own dice.
+      const which = (dice.next() * 64.0).floor().toI32();
+      let own = Dice(which.toU32().wrappingMul(7919).wrappingAdd(125));
+      const _mixed = own.next();
+      const muon = which < 4;
+      const around = TAU * own.next();
+      const forward = if_(muon, 0.9, 1.7) * (2.0 * own.next() - 1.0);
+      // The sideways momentum in GeV, few large; its circle in metres.
+      const push = if_(muon, 45.0, 0.7 + 1.6 * own.waits(1));
+      const bend = push / (0.3 * 2.0);
+      const charge = if_(own.next() < 0.5, -1.0, 1.0);
+      const most = if_(muon, 11.8, 1.3 + 2.8 * own.next());
+      const r = most * dice.next();
+      const half = (r.min(1.2) / (2.0 * bend)).min(1.0);
+      const turn = around + charge * half.atan2((1.0 - half * half).sqrt());
+      const fuzz = 0.012 + 0.004 * r;
+      put(
+        &out,
+        i,
+        (r * forward + fuzz * dice.normal()).max(-22.0).min(22.0) * m,
+        (r * turn.sin() + fuzz * dice.normal()) * m,
+        (r * turn.cos() + fuzz * dice.normal()) * m,
+        if_(muon, 0.99, 0.91),
+      );
+      continue;
+    }
+    let around = TAU * dice.next();
+    let r = 0.0;
+    let x = 0.0;
+    let value = 0.0;
+    if (kind < 0.36) {
+      // The trackers, silicon in shells.
+      r = 0.12 + 0.17 * (dice.next() * 6.0).floor();
+      x = 6.0 * (dice.next() - 0.5);
+      value = 0.60;
+    } else if (kind < 0.47) {
+      r = 1.5 + 0.7 * dice.next();
+      x = 6.4 * (dice.next() - 0.5);
+      value = 0.05 + 0.06 * (r * 24.0).sin().abs();
+    } else if (kind < 0.60) {
+      r = 2.4 + 1.8 * dice.next();
+      x = 11.6 * (dice.next() - 0.5);
+      around = (
+        (around / TAU * 64.0).floor() + 0.5 + 0.35 * (2.0 * dice.next() - 1.0)
+      ) / 64.0 * TAU;
+      value = 0.28;
+    } else if (kind < 0.76) {
+      // Eight coils like race tracks, 25 m long, a metre thick.
+      around = ((dice.next() * 8.0).floor() + 0.5) / 8.0 * TAU;
+      const t = dice.next() * 60.0;
+      if (t < 25.0) {
+        x = t - 12.5;
+        r = 5.0;
+      } else if (t < 50.0) {
+        x = t - 37.5;
+        r = 9.9;
+      } else if (t < 55.0) {
+        x = 12.5;
+        r = 5.0 + (t - 50.0) * 0.98;
+      } else {
+        x = -12.5;
+        r = 5.0 + (t - 55.0) * 0.98;
+      }
+      const w = way(&dice);
+      put(
+        &out,
+        i,
+        (x + 0.45 * w.x) * m,
+        (r * around.sin() + 0.45 * w.y) * m,
+        (r * around.cos() + 0.45 * w.z) * m,
+        0.78,
+      );
+      continue;
+    } else {
+      // The muon chambers: a barrel of plates, then the great wheels.
+      if (kind < 0.84) {
+        around = (
+          (around / TAU * 16.0).floor() + 0.5 + 0.44 * (2.0 * dice.next() - 1.0)
+        ) / 16.0 * TAU;
+        r = 10.4 + 0.25 * dice.next();
+        x = 24.0 * (dice.next() - 0.5);
+      } else {
+        const wheels = [-21.5, -13.6, -7.6, 7.6, 13.6, 21.5];
+        x = wheels[(dice.next() * 6.0).floor().toI32()] + 0.12 * dice.normal();
+        r = (2.0 + 154.0 * dice.next()).sqrt();
+        around = (
+          (around / TAU * 16.0).floor() + 0.5 + 0.46 * (2.0 * dice.next() - 1.0)
+        ) / 16.0 * TAU;
+      }
+      value = 0.45;
+    }
+    // The quarter cut away, toward the reader and up.
+    const cut = around % TAU;
+    if (kind >= 0.36 && cut > TAU * 0.52 && cut < TAU * 0.80) around = TAU * 0.5 * dice.next();
+    put(&out, i, x * m, r * around.sin() * m, r * around.cos() * m, value);
+  }
+}
+
+// Two protons that meet, each flattened seven thousand times by its speed,
+// drawn thirty; and what their energy becomes: two sprays, and particles all
+// around.
+export fn collision(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(1964);
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    const w = way(&dice);
+    if (kind < 0.36) {
+      const second = kind > 0.18;
+      const r = 0.05 * dice.waits(3) * 0.55;
+      const lump = if_(dice.next() < 0.35, 0.03, 0.0);
+      put(&out, i, w.x * r / 30.0, w.y * r + lump, w.z * r, if_(second, 0.18, 0.06));
+    } else {
+      const which = (dice.next() * 90.0).floor().toI32();
+      let own = Dice(which.toU32().wrappingMul(104729).wrappingAdd(77));
+      const _mixed = own.next();
+      let to = way(&own);
+      const jet = which < 44;
+      if (jet) {
+        // Sprays around two ways, back to back.
+        const side = if_(which % 2 == 0, 1.0, -1.0);
+        const x = 0.35 * side + 0.13 * own.normal();
+        const y = 0.85 * side + 0.13 * own.normal();
+        const z = 0.40 * side + 0.13 * own.normal();
+        const long = (x * x + y * y + z * z).sqrt();
+        to = Way(x / long, y / long, z / long);
+      }
+      const r = (0.16 + 0.32 * own.next()) * dice.next().sqrt();
+      const bend = 1.4 * (own.next() - 0.5) * r;
+      const f = 0.0016;
+      put(
+        &out,
+        i,
+        to.x * r * bend.cos() - to.y * r * bend.sin() + f * w.x,
+        to.x * r * bend.sin() + to.y * r * bend.cos() + f * w.y,
+        to.z * r + f * w.z,
+        if_(jet, 0.88, 0.62),
+      );
+    }
+  }
+}
+
+// --- One matter, many shapes ------------------------------------------------
+
+// Two bits left between the ten of `v`.
+fn apart(v: u32): u32 {
+  let x = v & 1023;
+  x = (x | (x << 16)) & 50331903;
+  x = (x | (x << 8)) & 50393103;
+  x = (x | (x << 4)) & 51130563;
+  x = (x | (x << 2)) & 153391689;
+  return x;
+}
+
+// Gives each point the number of a neighbour's: along one line that fills the
+// box (Morton), then dealt with a golden step so that any first part of the
+// cloud is still the whole, thinner. The same point of two clouds is then at
+// like places in both, and one flows into the other. `count` is a power of 2.
+export fn arrange(out: inout Array<u16>, count: i32): void {
+  let keys: Array<u32> = new Array(count).fill(0);
+  let order: Array<u32> = new Array(count).fill(0);
+  let next: Array<u32> = new Array(count).fill(0);
+  for (let i = 0; i < count; i++) {
+    const x = out[4 * i].toU32() >>> 6;
+    const y = out[4 * i + 1].toU32() >>> 6;
+    const z = out[4 * i + 2].toU32() >>> 6;
+    keys[i] = apart(x) | (apart(y) << 1) | (apart(z) << 2);
+    order[i] = i.toU32();
+  }
+  // Three passes of ten bits, the lowest first.
+  for (let pass = 0; pass < 3; pass++) {
+    const shift = (10 * pass).toU32();
+    let starts = new Array(1025).fill(0);
+    for (let i = 0; i < count; i++) starts[((keys[i] >>> shift) & 1023).toI32() + 1] += 1;
+    for (let d = 0; d < 1024; d++) starts[d + 1] += starts[d];
+    for (let i = 0; i < count; i++) {
+      const point = order[i];
+      const digit = ((keys[point.toI32()] >>> shift) & 1023).toI32();
+      next[starts[digit]] = point;
+      starts[digit] += 1;
+    }
+    for (let i = 0; i < count; i++) order[i] = next[i];
+  }
+  const old = out.copy();
+  const step = stride(count);
+  for (let i = 0; i < count; i++) {
+    const rank = i.toU32().wrappingMul(step) & (count - 1).toU32();
+    const from = 4 * order[rank.toI32()].toI32();
+    out[4 * i] = old[from];
+    out[4 * i + 1] = old[from + 1];
+    out[4 * i + 2] = old[from + 2];
+    out[4 * i + 3] = old[from + 3];
+  }
+}
+
+// The golden step for `count` points: odd, so that it meets each once.
+export fn stride(count: i32): u32 {
+  return (count.toF64() * 0.6180339887498949).floor().toU32() | 1;
+}

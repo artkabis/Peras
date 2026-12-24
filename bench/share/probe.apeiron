@@ -1,0 +1,67 @@
+// Decision 0077, W3: finding F357's cases. A structure taken from an array
+// is a value: changing it never changes the array. The owned mode's results
+// are the expected ones.
+
+struct S {
+  v: i32;
+}
+
+struct Named {
+  name: String;
+  tags: Array<String>;
+}
+
+export fn probe(): String {
+  let a = [S(1), S(2)];
+  let f = a.filter((x) => x.v > 0);
+  f[0].v = 5;
+  let m = a.map((x) => x);
+  m[0].v = 6;
+  let s = a.slice(0, 1);
+  s[0].v = 7;
+  let b = a[0];
+  b.v = 8;
+  let n = [Named("a", ["x"])];
+  let g = n.filter((x) => x.tags.length > 0);
+  g[0].tags.push("y");
+  g[0].name = "b";
+  return `${a[0].v} ${f[0].v} ${m[0].v} ${s[0].v} ${b.v} ${n[0].name} ${n[0].tags.length} ${g[0].name} ${g[0].tags.length}`;
+}
+
+impl S {
+  fn bump(inout self) {
+    self.v = self.v + 10;
+  }
+  fn get(self): i32 {
+    return self.v;
+  }
+}
+
+fn raise(s: inout S) {
+  s.v = s.v + 100;
+}
+
+struct Box {
+  items: Array<S>;
+}
+
+// The ways a write reaches a structure: through `inout`, a method of
+// `inout self`, a copy, and the original after a part was taken.
+export fn written(): String {
+  let a = [S(1), S(2)];
+  let b = a[0];
+  a[0].v = 3;
+  let e = a[1];
+  raise(&e);
+  let c = a.copy();
+  c[1].v = 7;
+  let d = a[1];
+  d.bump();
+  let k = Box([S(4)]);
+  let t = k.items.copy();
+  k.items[0].v = 5;
+  let u = k.items.copy();
+  u.push(S(6));
+  let w = k.items[0].get();
+  return `${a[0].v} ${b.v} ${a[1].v} ${e.v} ${c[1].v} ${d.v} ${t[0].v} ${k.items[0].v} ${u.length} ${k.items.length} ${w}`;
+}

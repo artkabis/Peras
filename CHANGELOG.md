@@ -6,7 +6,40 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## Unreleased
 
-Nothing yet.
+### Language and compiler
+
+- **JavaScript's constants** ([decision 0085](docs/en/decisions/0085-constants-and-seeded-random.md), n1): `Infinity` and `NaN`, an `f32` where one is asked for; `Math.SQRT2` and the others of `Math`; `Number.EPSILON`, `MAX_SAFE_INTEGER` and the others of `Number`; the tests `Number.isNaN(x)` and `Number.isFinite(x)`, or `x.isNaN()` and `x.isFinite()`. Each may be the value of a module `const`, `const TAU = 2.0 * Math.PI;`, which was refused (F374). A module that names none is unchanged.
+- **`random-peras`**, a package of the workspace, not published: random numbers with a seed, the same in every engine, by sfc32 ([README](packages/random-peras/README.md)).
+- **A text and its bytes** ([decision 0086](docs/en/decisions/0086-text-and-its-bytes.md), b1): `text.toUtf8()` gives an `Array<u8>`, `bytes.toText()` an `Option<String>`, `None` when the bytes are not UTF-8; the same in both modes.
+- **`encodeURIComponent(text)`**, as JavaScript writes it, in both modes; and a managed module no longer copies the bytes of `text.toUtf8()` where the program only reads them ([decision 0087](docs/en/decisions/0087-bytes-read-in-managed-modules.md)).
+- **Arrays filled at once**, as JavaScript writes them, `new Array(n).fill(value)`, each place its own copy, and `Array.from({ length: n }, (_, i) => …)`; **the index given to an arrow**, `xs.map((x, i) => …)`, and `filter`, `find`, `findIndex`, `some`, `every` ([decision 0088](docs/en/decisions/0088-ranges-filled-arrays-and-the-index.md)).
+- **A queue**, `xs.shift()` and `xs.unshift(x)` as in JavaScript, as fast on 100,000 elements as on 100 ([decision 0089](docs/en/decisions/0089-a-queue.md)). A module that uses the heap is 31 bytes larger.
+- Fixed: in an owned module, an arrow given to `map` whose value is a function stopped the compiler (F382).
+- Fixed: in a managed module, `xs.toText()`, `x.toJson()` or a method of a literal could be read after a later part of the same expression had changed it, a wrong result with no error (F379).
+- Built by the Rust backend, an infinite or NaN float compiles.
+- **`dates-peras`**, a package of the workspace, not published ([decision 0090](docs/en/decisions/0090-dates-and-time-zones.md), [README](packages/dates-peras/README.md)): `PlainDate` and `PlainDateTime`, named as `Temporal`'s, `None` for a date that does not exist, months added within the month, `instantToIso` and `parseInstant`; in a managed module, the time zones by the engine's rules.
+- **A managed module imports a package of Peras by its name** ([decision 0091](docs/en/decisions/0091-packages-in-managed-modules.md)): `"apeiron"` beside `"peras"` in its `package.json` names the half written for managed modules. A type received through a second managed file keeps its methods (F390).
+- **An owned module ships only what an export reaches** (F391): the functions never called, of the file or of a package, are left out with the texts and the runtime they use.
+- **The bytes of a short ASCII text in a managed module** are read without an encoder, in 0.28 of the time before (F381).
+
+## 0.6.0 — 2026-12-23
+
+Phase 6 of the roadmap, graphics and performance, is done: six phases of seven. The version is the repository's; nothing is published on npm by it.
+
+### Language and compiler
+
+- **JSON in owned modules** ([decision 0067](docs/en/decisions/0067-json-in-owned-modules.md), j1w): `T.fromJson(text)` and `x.toJson()`, as in a managed module, by a reader and a writer made for each type in WebAssembly; faster than `JSON.parse` and the object passed on large texts, slower on many small texts in Chromium (finding F364). `u64` and enumerations with data are not read there yet.
+- **Vectors written by hand** ([decision 0078](docs/en/decisions/0078-vectors-written-by-hand.md), [guide](docs/en/guide/vectors.md)): `f32x4`, `i32x4` and `f64x2`, their arithmetic, `min`, `max`, `sum`, `abs`, `sqrt`, comparisons giving a mask, `select` and conversions, read and written in arrays with `vec4` and `setVec4`, in WebAssembly SIMD and in managed modules, split into lanes; a dot product at 0.345 of the same loop.
+- **The `@frame` rule** ([decision 0081](docs/en/decisions/0081-the-frame-rule.md), f2, [guide](docs/en/guide/frame.md)): a function marked `@frame` may not allocate, itself or through what it calls, and the compiler proves it (E0252, naming the callee that allocates); its loader takes a `PerasArray` only. An unknown or misplaced attribute is refused (E0104, F366), `@frame` in a managed module too (E0243, F367). The game's eight kernels are marked, its loader 3,594 bytes smaller; the compiler about 12,800 bytes larger (F368).
+- **`framebuffer-peras`**, decision 0047's framebuffer as a package of the workspace (`packages/framebuffer-peras`, not published): `Framebuffer.new`, `Rgba8.of`, `setPixel`, `clear`, `byteAt`, its drawing methods `@frame`, imported by its name ([decision 0073](docs/en/decisions/0073-packages.md)).
+- **Arrays a module keeps** ([decision 0082](docs/en/decisions/0082-arrays-a-module-keeps.md), c2): a module variable of an owned module may hold an array of numbers or of structures of numbers, made once when the module is instantiated; a `@frame` function uses it without allocating, and a managed module passes the owned one numbers only, 0.0015 of the time of giving it the array at every call on a store of 200 city squares. Importing a `@frame` function that takes an array into a managed module is refused at build (E0243, F369). The linker kept only the runtime's start function (F370, fixed). The compiler about 11 KB larger (F371).
+- **Managed modules that import each other** ([decision 0080](docs/en/decisions/0080-managed-modules-that-import-each-other.md), m1): a `.apeiron` file imports another's functions, structures, enumerations and the methods of its exported types, each file its own ES module, with `perasc build` and with Vite; a structure stays a value across files; split programs run as fast as one file, their bundle within 100 bytes.
+- **`>>>`**, the unsigned shift, as TypeScript reads it ([decision 0079](docs/en/decisions/0079-unsigned-shift.md)); `>>>=` and the other bitwise assignments are refused with E0104, which says what to write.
+- **The compiler is 98,000 bytes smaller** than on 2026-12-16 (5,413,240 → 5,315,440), every module identical: a test that formatted the IR (F363), a sort by `Debug` text (F231), and the eleven options measured and not chosen, with the code only they kept (F328).
+
+### Documentation
+
+- **Sending data to WebGPU**, a [guide page](docs/en/guide/webgpu.md): a module's array goes to the GPU with `queue.writeBuffer(buffer, 0, xs.view())`, one copy and no conversion; a bridge was measured and nothing added ([decision 0084](docs/en/decisions/0084-a-bridge-to-webgpu.md)).
 
 ## 0.5.0 — 2026-12-11
 

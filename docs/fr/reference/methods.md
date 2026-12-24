@@ -70,17 +70,39 @@ export fn price(amount: f64, count: i32): String {
 | `pow(b)`                  | la valeur à la puissance `b`                                                                                                                                      | <span class="status compiled">compilé</span> |
 | `atan2(x)`                | sur `y`, l’angle du point `(x, y)`, en radians                                                                                                                    | <span class="status compiled">compilé</span> |
 | `hypot(b)`                | `sqrt(a * a + b * b)`                                                                                                                                             | <span class="status compiled">compilé</span> |
+| `isNaN()`, `isFinite()`   | s’il est NaN ; s’il n’est ni NaN ni infini ; aussi écrits `Number.isNaN(x)` et `Number.isFinite(x)`                                                               | <span class="status compiled">compilé</span> |
+
+Les constantes ne se déclarent pas, et peuvent être la valeur d’une `const` de module ([décision 0085](../decisions/0085-constants-and-seeded-random.md)) : `Infinity` et `NaN`, un `f32` là où il en faut un ; `Math.PI`, `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT2`, `SQRT1_2` ; `Number.EPSILON`, `MAX_VALUE`, `MIN_VALUE`, `MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`. Les bornes d’un type entier n’ont pas de nom : `-2147483648` est le plus petit `i32`. Le hasard à graine est un paquet, [`random-peras`](../../../packages/random-peras/README.fr.md). Les dates du calendrier et les fuseaux horaires en sont un autre, [`dates-peras`](../../../packages/dates-peras/README.fr.md).
+
+```peras build
+const TAU: f64 = 2.0 * Math.PI;
+
+export fn smallest(xs: Array<f64>): f64 {
+  let low = Infinity;
+  for (const x of xs) {
+    low = Math.min(low, x);
+  }
+  return low;
+}
+
+export fn wave(t: f64): f64 {
+  return Math.sin(TAU * t);
+}
+```
 
 WebAssembly n’a pas d’instruction pour `round`, `exp`, `log`, la trigonométrie, `pow` et `atan2` : un module qui s’en sert les importe du `Math` de JavaScript, et ils donnent donc exactement ce que donne JavaScript. Un `f32` est calculé comme un `f64`, puis rearrondi.
 
 ## `Array<T>`
 
-| Membre    | Donne                                              | État                                         |
-| --------- | -------------------------------------------------- | -------------------------------------------- |
-| `length`  | le nombre d’éléments, un `i32`                     | <span class="status compiled">compilé</span> |
-| `push(x)` | ajoute `x` à la fin                                | <span class="status compiled">compilé</span> |
-| `pop()`   | retire et donne le dernier élément, `None` si vide | <span class="status compiled">compilé</span> |
-| `copy()`  | un nouveau tableau avec les mêmes éléments         | <span class="status compiled">compilé</span> |
+| Membre       | Donne                                                                                                                                                                                                                                            | État                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `length`     | le nombre d’éléments, un `i32`                                                                                                                                                                                                                   | <span class="status compiled">compilé</span> |
+| `push(x)`    | ajoute `x` à la fin                                                                                                                                                                                                                              | <span class="status compiled">compilé</span> |
+| `pop()`      | retire et donne le dernier élément, `None` si vide                                                                                                                                                                                               | <span class="status compiled">compilé</span> |
+| `shift()`    | retire le premier élément : `Option<T>`, `None` si le tableau est vide ; les autres se déplacent rarement, donc une longue file ne coûte pas plus qu’une courte ; dans un module géré, là où le tableau ne sert qu’à `push`, `shift` et `length` | <span class="status compiled">compilé</span> |
+| `unshift(x)` | ajoute `x` au début ; les autres se déplacent rarement, d’une place à chaque fois dans un module géré                                                                                                                                            | <span class="status compiled">compilé</span> |
+| `copy()`     | un nouveau tableau avec les mêmes éléments                                                                                                                                                                                                       | <span class="status compiled">compilé</span> |
+| `toText()`   | d’un `Array<u8>` : la chaîne que ses octets écrivent, `None` quand ils ne sont pas de l’UTF-8                                                                                                                                                    | <span class="status compiled">compilé</span> |
 
 ### Ordre, morceaux et recherche
 
@@ -110,7 +132,7 @@ Chacune de ces méthodes prend une fonction fléchée, écrite sur place, `(x) =
 
 | Méthode               | Donne                                                                                                                                                                         | Statut                                       |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `map(f)`              | un nouveau tableau des `f(x)` de chaque élément                                                                                                                               | <span class="status compiled">compilé</span> |
+| `map(f)`              | un nouveau tableau des `f(x)` de chaque élément ; la flèche de `map`, `filter`, `find`, `findIndex`, `some` et `every` peut aussi prendre l’indice, `(x, i) => …`             | <span class="status compiled">compilé</span> |
 | `filter(f)`           | un nouveau tableau des copies des éléments pour lesquels `f(x)` vaut `true` ; sur un tableau temporaire, comme `text.split(" ")`, le même tableau, gardé sur place sans copie | <span class="status compiled">compilé</span> |
 | `reduce(f, start)`    | `f(acc, x)` replié sur les éléments, depuis `start`, de tout type : nombres, chaînes, tableaux, structures                                                                    | <span class="status compiled">compilé</span> |
 | `find(f)`             | une copie du premier élément pour lequel `f(x)` vaut `true`, ou `None`                                                                                                        | <span class="status compiled">compilé</span> |
@@ -193,10 +215,12 @@ Une fonction de comparaison, `sort((a, b) => …)`, n’est pas proposée : une 
 
 ## `String`
 
-| Membre   | Donne                                  | État                                         |
-| -------- | -------------------------------------- | -------------------------------------------- |
-| `length` | la longueur                            | <span class="status compiled">compilé</span> |
-| `copy()` | une nouvelle chaîne avec le même texte | <span class="status compiled">compilé</span> |
+| Membre                                             | Donne                                                                                                                                                                            | État                                         |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `length`                                           | la longueur                                                                                                                                                                      | <span class="status compiled">compilé</span> |
+| `copy()`                                           | une nouvelle chaîne avec le même texte                                                                                                                                           | <span class="status compiled">compilé</span> |
+| `toUtf8()`                                         | ses octets en UTF-8, un `Array<u8>` à lui, les mêmes dans les deux modes                                                                                                         | <span class="status compiled">compilé</span> |
+| `encodeURIComponent()`, ou `encodeURIComponent(s)` | celle de JavaScript : chaque octet sauf les lettres, les chiffres et `-_.!~*'()` écrit `%` et deux chiffres ; une moitié de paire de substitution donne `%EF%BF%BD`, sans erreur | <span class="status compiled">compilé</span> |
 
 Les indices et les longueurs comptent les octets UTF-8, comme `length`. Un indice tombé au milieu d’un caractère recule à son début : une tranche est toujours un texte valide. Chaque méthode qui donne une chaîne en donne une nouvelle ; la chaîne sur laquelle on l’appelle ne change pas.
 

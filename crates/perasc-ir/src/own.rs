@@ -100,8 +100,12 @@ impl<'a> Checker<'a> {
             }
             Stmt::SetGlobal(global, value) => {
                 expr(value, &mut state)?;
-                // A module variable holds numbers only (decision 0023).
-                if matches!(value.ty, Ty::Owned | Ty::Borrowed) {
+                // A module variable holds numbers (decision 0023), or the
+                // buffer of an array, moved there by the start function
+                // (decision 0082).
+                if matches!(value.ty, Ty::Owned | Ty::Borrowed)
+                    && self.function.name != crate::START
+                {
                     return Err(format!("module variable #{} is given a block", global.0));
                 }
             }
@@ -334,7 +338,10 @@ fn expr(e: &Expr, state: &mut State) -> Result<(), String> {
         | ExprKind::Alloc(x) => {
             expr(x, state)?;
         }
-        ExprKind::Call(_, args) | ExprKind::Buf(_, args) | ExprKind::Env(_, args) => {
+        ExprKind::Call(_, args)
+        | ExprKind::Buf(_, args)
+        | ExprKind::Env(_, args)
+        | ExprKind::Vector(_, args) => {
             arguments(args, state)?;
         }
     }
@@ -342,15 +349,9 @@ fn expr(e: &Expr, state: &mut State) -> Result<(), String> {
 }
 
 /// The arguments of a call, left to right. Under decision 0028's option 1b,
-/// prototyped, a variable moved by one moves at the call, once every
-/// argument is evaluated: a later one may still read it, but not move it.
+/// a variable moved by one moves at the call, once every argument is
+/// evaluated: a later one may still read it, but not move it.
 fn arguments(args: &[Expr], state: &mut State) -> Result<(), String> {
-    if perasc_check::proto("PERAS_PROTO_MOVE") != "b" {
-        for arg in args {
-            expr(arg, state)?;
-        }
-        return Ok(());
-    }
     let mut moved = Vec::new();
     for arg in args {
         if let ExprKind::Move(local) = arg.kind {

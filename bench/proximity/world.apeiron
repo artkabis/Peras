@@ -1,0 +1,199 @@
+// Decision 0083: what every policy shares, the same for each. The viewer's
+// journey (J1 scripted, J2 a seeded random walk), the slots kept and the
+// probes: squares in view drawn or missing, the wait for each square that
+// comes into view, the squares given back without having been in view.
+
+export struct World {
+  x: f64;
+  z: f64;
+  heading: f64;
+  speed: f64;
+  frame: i32;
+  journey: i32;
+  seed: i32;
+  next: i32;
+  keys: Array<i32>;
+  cis: Array<i32>;
+  cjs: Array<i32>;
+  lastSeen: Array<i32>;
+  seen: Array<bool>;
+  where: Map<i32, i32>;
+  entered: Map<i32, i32>;
+  counted: Map<i32, bool>;
+  inView: i32;
+  missed: i32;
+  waits: Array<i32>;
+  forNothing: i32;
+  drawn: i32;
+}
+
+const CS = 120.0;
+const VIEW = 6;
+
+export fn world(budget: i32, journey: i32, seed: i32): World {
+  let keys: Array<i32> = [];
+  let cis: Array<i32> = [];
+  let cjs: Array<i32> = [];
+  let lastSeen: Array<i32> = [];
+  let seen: Array<bool> = [];
+  for (let i = 0; i < budget; i++) {
+    keys.push(-1);
+    cis.push(0);
+    cjs.push(0);
+    lastSeen.push(0);
+    seen.push(false);
+  }
+  let where: Map<i32, i32> = Map.new();
+  let entered: Map<i32, i32> = Map.new();
+  let counted: Map<i32, bool> = Map.new();
+  let waits: Array<i32> = [];
+  return World(0.0, 0.0, 0.0, 2.4, 0, journey, seed, 0, keys, cis, cjs, lastSeen, seen, where, entered, counted, 0, 0, waits, 0, 0);
+}
+
+export fn key(ci: i32, cj: i32): i32 {
+  return ci * 100000 + cj;
+}
+
+// A number from the walk's seed, 0 to 1.
+fn draw01(w: inout World): f64 {
+  w.seed = w.seed.wrappingMul(1103515245).wrappingAdd(12345) & 2147483647;
+  return w.seed.toF64() / 2147483648.0;
+}
+
+// The viewer one frame on, by its journey.
+export fn advance(w: inout World): void {
+  const t = w.frame;
+  if (w.journey == 1) {
+    if (t < 1200) {
+      w.speed = 2.4;
+    } else if (t < 2400) {
+      w.speed = 30.0;
+    } else if (t < 2460) {
+      w.heading += Math.PI / 2.0 / 60.0;
+    } else if (t < 3600) {
+      w.speed = 30.0;
+    } else if (t < 3660) {
+      w.heading += Math.PI / 60.0;
+    } else if (t < 4800) {
+      w.speed = 30.0;
+    } else if (t < 5400) {
+      w.speed = 0.0;
+    } else if (t < 6000) {
+      w.speed = 45.0;
+    } else {
+      w.speed = 2.4;
+      w.heading += 0.002;
+    }
+  } else if (t >= w.next) {
+    w.heading = draw01(&w) * 2.0 * Math.PI;
+    const pick = draw01(&w);
+    if (pick < 0.33) {
+      w.speed = 2.4;
+    } else if (pick < 0.66) {
+      w.speed = 12.0;
+    } else {
+      w.speed = 30.0;
+    }
+    w.next = t + 60 + (draw01(&w) * 240.0).floor().toI32();
+  }
+  w.x += Math.cos(w.heading) * w.speed;
+  w.z += Math.sin(w.heading) * w.speed;
+  w.frame = t + 1;
+}
+
+export fn cellX(w: World): i32 {
+  return (w.x / CS).floor().toI32();
+}
+
+export fn cellZ(w: World): i32 {
+  return (w.z / CS).floor().toI32();
+}
+
+// Whether square (ci, cj) is in view: its centre within six squares ahead
+// and 45 degrees each side of the heading, or the square under the viewer.
+export fn inView(w: World, ci: i32, cj: i32): bool {
+  const dx = (ci.toF64() + 0.5) * CS - w.x;
+  const dz = (cj.toF64() + 0.5) * CS - w.z;
+  const d = Math.hypot(dx, dz);
+  if (d < CS) {
+    return true;
+  }
+  if (d > VIEW.toF64() * CS) {
+    return false;
+  }
+  return (dx * Math.cos(w.heading) + dz * Math.sin(w.heading)) / d >= 0.7071067811865476;
+}
+
+// Slot `s` now holds square (ci, cj): the square it held given back.
+export fn keep(w: inout World, s: i32, ci: i32, cj: i32): void {
+  const old = w.keys[s];
+  if (old >= 0) {
+    w.where.delete(old);
+    w.counted.delete(old);
+    w.entered.delete(old);
+    if (!w.seen[s]) {
+      w.forNothing += 1;
+    }
+  }
+  const k = key(ci, cj);
+  w.keys[s] = k;
+  w.cis[s] = ci;
+  w.cjs[s] = cj;
+  w.lastSeen[s] = w.frame;
+  w.seen[s] = false;
+  w.where.set(k, s);
+  w.drawn += 1;
+  const since = w.entered.get(k);
+  if (since.isSome()) {
+    w.waits.push(w.frame - since);
+    w.entered.delete(k);
+    w.counted.set(k, true);
+  }
+}
+
+// The probes of this frame, once the policy has drawn.
+export fn probe(w: inout World): void {
+  const ci0 = cellX(w);
+  const cj0 = cellZ(w);
+  for (let dj = -VIEW; dj <= VIEW; dj++) {
+    for (let di = -VIEW; di <= VIEW; di++) {
+      const ci = ci0 + di;
+      const cj = cj0 + dj;
+      if (inView(w, ci, cj)) {
+        const k = key(ci, cj);
+        w.inView += 1;
+        const s = w.where.get(k);
+        if (s.isSome()) {
+          w.seen[s] = true;
+          w.lastSeen[s] = w.frame;
+          if (!w.counted.has(k)) {
+            w.waits.push(0);
+            w.counted.set(k, true);
+          }
+        } else {
+          w.missed += 1;
+          if (!w.entered.has(k)) {
+            w.entered.set(k, w.frame);
+          }
+        }
+      }
+    }
+  }
+}
+
+// A free slot, or -1.
+export fn free(w: World): i32 {
+  for (let s = 0; s < w.keys.length; s++) {
+    if (w.keys[s] < 0) {
+      return s;
+    }
+  }
+  return -1;
+}
+
+// The squared distance, in squares, from the viewer's cell to slot `s`'s.
+export fn far2(w: World, s: i32): i32 {
+  const di = w.cis[s] - cellX(w);
+  const dj = w.cjs[s] - cellZ(w);
+  return di * di + dj * dj;
+}

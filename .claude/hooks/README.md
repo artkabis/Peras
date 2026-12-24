@@ -5,6 +5,7 @@ These hooks belong to the sessions that work on Peras, not to Peras: they spend 
 - `session-start.sh`: the owner as git author, Node and Chromium on every command, the JavaScript dependencies installed when a manifest changed, the count of the ideas still alive.
 - `lessons.mjs` (before `Bash`, `Write` and `Edit`): one line a moment (commit, push, measure, checks, script, test, decision, claim, finding, code), from `lessons.json`, once until the next summary of the context.
 - `outputs.mjs` (after `Bash`): an output over 2,000 characters is cut to its ends, the whole kept in the file it names; the checks are never cut.
+- `size.mjs` (after `Bash`): after a release build of the compiler into `target/`, one line gives `perasc`'s size against `scripts/compiler-size.json`, and says when the growth passes the 4 KiB the checks allow (M078): a growth is seen while its code is written, not at the commit (the owner, 2026-12-16).
 
 ## What was measured (2026-12-09)
 

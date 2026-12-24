@@ -34,12 +34,34 @@ impl Parser<'_> {
         self.alloc(ExprKind::Error, span)
     }
 
+    /// A bitwise or shift operator followed by `=` at the current position,
+    /// which Peras does not have: its text and its number of tokens.
+    pub(super) fn compound_bitwise(&self) -> Option<(&'static str, usize)> {
+        let at = |i: usize| self.nth(i);
+        let joined = |i: usize| at(i + 1).span.start == at(i).span.end;
+        Some(match (at(0).kind, at(1).kind, at(2).kind) {
+            (TokenKind::Gt, TokenKind::Gt, TokenKind::GtEq) if joined(0) && joined(1) => {
+                (">>>=", 3)
+            }
+            (TokenKind::Gt, TokenKind::GtEq, _) if joined(0) => (">>=", 2),
+            (TokenKind::Lt, TokenKind::LtEq, _) if joined(0) => ("<<=", 2),
+            (TokenKind::Amp, TokenKind::Eq, _) if joined(0) => ("&=", 2),
+            (TokenKind::Pipe, TokenKind::Eq, _) if joined(0) => ("|=", 2),
+            (TokenKind::Caret, TokenKind::Eq, _) if joined(0) => ("^=", 2),
+            _ => return None,
+        })
+    }
+
     /// The binary operator at the current position: (operator, left and right
     /// binding powers, number of tokens). `<<` and `>>` are two adjacent tokens.
     fn infix(&self) -> Option<(BinaryOp, u8, u8, usize)> {
         let token = self.peek();
         let next = self.nth(1);
         let adjacent = next.span.start == token.span.end;
+        // `>>>=`, `&=` and their kind: no operator, the statement reports it.
+        if self.compound_bitwise().is_some() {
+            return None;
+        }
         let (op, power) = match token.kind {
             TokenKind::PipePipe => (BinaryOp::Or, 1),
             TokenKind::AmpAmp => (BinaryOp::And, 3),
@@ -52,6 +74,10 @@ impl Parser<'_> {
                 return Some((BinaryOp::Shl, 15, 16, 2));
             }
             TokenKind::Gt if adjacent && next.kind == TokenKind::Gt => {
+                let third = self.nth(2);
+                if third.kind == TokenKind::Gt && third.span.start == next.span.end {
+                    return Some((BinaryOp::ShrU, 15, 16, 3));
+                }
                 return Some((BinaryOp::Shr, 15, 16, 2));
             }
             TokenKind::Lt => (BinaryOp::Lt, 13),
@@ -135,6 +161,7 @@ impl Parser<'_> {
         self.alloc(ExprKind::Template { parts, exprs }, span)
     }
 
+    #[allow(clippy::too_many_lines)]
     fn prefix(&mut self) -> ExprId {
         let token = self.peek();
         let unary = match token.kind {
@@ -168,6 +195,34 @@ impl Parser<'_> {
             }
             // `x => body`
             TokenKind::Ident if self.nth(1).kind == TokenKind::FatArrow => self.lambda(token),
+            // `new Array` and `{ length: n }` (decision 0088): calls of names
+            // no program can write, which only the array they make takes.
+            TokenKind::Ident if self.at_word("new") && self.text(self.nth(1)) == "Array" => {
+                self.bump();
+                self.bump();
+                let symbol = self.ast.interner.intern("new Array");
+                self.alloc(ExprKind::Name(symbol), token.span)
+            }
+            TokenKind::LBrace
+                if self.text(self.nth(1)) == "length" && self.nth(2).kind == TokenKind::Colon =>
+            {
+                self.bump();
+                let length = self.bump();
+                self.bump();
+                let n = self.expr();
+                self.expect_close(token, TokenKind::RBrace, "}");
+                let symbol = self.ast.interner.intern("{ length }");
+                let callee = self.alloc(ExprKind::Name(symbol), length.span);
+                let span = self.since(token.span.start);
+                self.alloc(
+                    ExprKind::Call {
+                        callee,
+                        types: Vec::new(),
+                        args: vec![n],
+                    },
+                    span,
+                )
+            }
             TokenKind::Ident => {
                 self.bump();
                 let symbol = self.ast.interner.intern(self.text(token));
@@ -476,6 +531,34 @@ impl Parser<'_> {
         None
     }
 
+    /// A call, at its `(`. `encodeURIComponent(text)`, as JavaScript writes
+    /// it, is the method of the same name (decision 0087, e2), unless the
+    /// program has its own.
+    fn call(&mut self, mut callee: ExprId, types: Vec<Type>) -> ExprId {
+        let open = self.bump();
+        let mut args = self.arguments(open);
+        let named = self.ast.expr(callee);
+        let start = named.span.start;
+        if let (&ExprKind::Name(symbol), &[base]) = (&named.kind, &args[..])
+            && self.encodes
+            && self.ast.name(symbol) == "encodeURIComponent"
+        {
+            let span = named.span;
+            let name = Ident { symbol, span };
+            callee = self.alloc(ExprKind::Field { base, name }, span);
+            args.clear();
+        }
+        let span = self.since(start);
+        self.alloc(
+            ExprKind::Call {
+                callee,
+                types,
+                args,
+            },
+            span,
+        )
+    }
+
     /// Calls, indexing, fields and `?`, which bind tighter than any operator.
     fn postfix(&mut self, mut expr: ExprId) -> ExprId {
         loop {
@@ -486,36 +569,14 @@ impl Parser<'_> {
             let token = self.peek();
             let start = self.ast.expr(expr).span.start;
             expr = match token.kind {
-                TokenKind::LParen => {
-                    self.bump();
-                    let args = self.arguments(token);
-                    let span = self.since(start);
-                    self.alloc(
-                        ExprKind::Call {
-                            callee: expr,
-                            types: Vec::new(),
-                            args,
-                        },
-                        span,
-                    )
-                }
+                TokenKind::LParen => self.call(expr, Vec::new()),
                 // `larger<i64>(a, b)`: a comparison cannot be followed by
                 // another (`E0108`), so `name<…>(` is always a call.
                 TokenKind::Lt if matches!(self.ast.expr(expr).kind, ExprKind::Name(_)) => {
                     let Some(types) = self.type_arguments() else {
                         return expr;
                     };
-                    let open = self.bump(); // `(`
-                    let args = self.arguments(open);
-                    let span = self.since(start);
-                    self.alloc(
-                        ExprKind::Call {
-                            callee: expr,
-                            types,
-                            args,
-                        },
-                        span,
-                    )
+                    self.call(expr, types)
                 }
                 TokenKind::LBracket => {
                     self.bump();

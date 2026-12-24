@@ -242,3 +242,90 @@ describe("a managed module in Vite", () => {
     }
   });
 });
+
+// Decision 0080: managed modules that import each other, each an ES module
+// Vite loads through the plugin; P3's seams give what the program in one
+// file gives.
+describe("managed modules that import each other in Vite", () => {
+  const seams = join(fixtures, "seams");
+  const expected = "1 2 3 4 1 11 1 9 1 2";
+  let browser: Browser;
+  let dir: string;
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), "peras-managed-imports-"));
+    for (const file of ["main", "store", "bump"]) {
+      await copyFile(join(seams, `${file}.apeiron`), join(dir, `${file}.apeiron`));
+    }
+    await writeFile(
+      join(dir, "index.html"),
+      '<!doctype html><meta charset="utf-8"><title>seams</title><link rel="icon" href="data:,"><script type="module" src="./start.js"></script>\n',
+    );
+    await writeFile(
+      join(dir, "start.js"),
+      'import { seams } from "./main.apeiron";\ndocument.body.textContent = seams();\ndocument.body.dataset.ready = "true";\n',
+    );
+    const executablePath = process.env.PERAS_CHROMIUM;
+    browser = await chromium.launch(executablePath === undefined ? {} : { executablePath });
+  });
+  afterAll(async () => {
+    await browser.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  async function shown(url: string): Promise<string> {
+    const page = await browser.newPage();
+    try {
+      await page.goto(url);
+      await page.waitForSelector("body[data-ready]");
+      return await page.innerText("body");
+    } finally {
+      await page.close();
+    }
+  }
+
+  it("names the managed modules it imports, for Vite to watch", async () => {
+    const managed = await compileManaged(join(dir, "main.apeiron"), { perasc });
+    expect(managed.imports).toEqual(["./store.apeiron", "./bump.apeiron"]);
+    expect(managed.js).toContain('from "./store.apeiron";');
+  });
+
+  it("runs from the dev server", async () => {
+    const server = await createServer({
+      root: dir,
+      logLevel: "silent",
+      server: { port: 0 },
+      plugins: [peras({ perasc, dts: false })],
+    });
+    await server.listen();
+    try {
+      expect(await shown(server.resolvedUrls?.local[0] ?? "")).toBe(expected);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("runs from the production build", async () => {
+    const outDir = await mkdtemp(join(tmpdir(), "peras-managed-imports-out-"));
+    try {
+      await build({
+        root: dir,
+        logLevel: "silent",
+        build: { outDir, emptyOutDir: true },
+        plugins: [peras({ perasc, dts: false })],
+      });
+      const server = await preview({
+        root: dir,
+        logLevel: "silent",
+        build: { outDir },
+        preview: { port: 0 },
+      });
+      try {
+        expect(await shown(server.resolvedUrls?.local[0] ?? "")).toBe(expected);
+      } finally {
+        await server.close();
+      }
+    } finally {
+      await rm(outDir, { recursive: true, force: true });
+    }
+  });
+});

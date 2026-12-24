@@ -1,0 +1,38 @@
+// Decision 0090, D5 with the package: instants shown in three zones, then
+// turned back into instants.
+import { PlainDateTime, fromZone, inZone } from "dates-peras";
+
+export fn meetings(count: i32): f64 {
+  let sum = 0.0;
+  for (let i = 0; i < count; i++) {
+    const at = 1735689600000.0 +
+      (i % 1500).toF64() * 86400000.0 +
+      (600 + i * 7 % 360).toF64() * 60000.0;
+    for (const zone of["Europe/Paris", "America/New_York", "Asia/Kolkata"]) {
+      const local = inZone(at, zone);
+      if (local.isNone()) {
+        continue;
+      }
+      sum += (local.hour() * 60 + local.minute()).toF64();
+      sum += fromZone(local, zone).unwrapOr(0.0) / 60000.0 % 1000.0;
+    }
+  }
+  return sum;
+}
+
+// What scripts/bench-dates.mjs asks to check the zones; never timed.
+export fn shown(ms: f64, zone: String): String {
+  const local = inZone(ms, zone);
+  if (local.isNone()) {
+    return "none";
+  }
+  return local.toIso();
+}
+
+export fn instant(text: String, zone: String): f64 {
+  const local = PlainDateTime.parse(text);
+  if (local.isNone()) {
+    return NaN;
+  }
+  return fromZone(local, zone).unwrapOr(NaN);
+}

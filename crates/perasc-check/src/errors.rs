@@ -118,11 +118,17 @@ fn suggestion_fix(span: Span, suggestion: Option<&str>, otherwise: &'static str)
 
 /// `E0200`
 pub fn undefined(span: Span, name: &str, suggestion: Option<&str>) -> Diagnostic {
+    // What decision 0088 measured and did not keep, or keeps whole.
+    let fix = match name {
+        "range" => "check-undefined-range",
+        "Array" | "new Array" | "{ length }" => "check-undefined-array",
+        _ => "check-undefined-fix",
+    };
     diagnostic(
         codes::UNDEFINED_NAME,
         Message::new("check-undefined").text("name", name),
         vec![primary(span, Message::new("check-undefined-label"))],
-        suggestion_fix(span, suggestion, "check-undefined-fix"),
+        suggestion_fix(span, suggestion, fix),
     )
 }
 
@@ -364,24 +370,6 @@ pub fn rounded_division(span: Span, division: Span, method: &str, written: &str)
         Fix {
             message: Message::new("check-whole-division-fix").text("method", method),
             edits: vec![replace(span, written)],
-        },
-    )
-}
-
-/// `E0211`
-pub fn integer_for_float(span: Span, literal: &str, expected: &Ty) -> Diagnostic {
-    diagnostic(
-        codes::INTEGER_FOR_FLOAT,
-        Message::new("check-integer-for-float")
-            .text("expected", expected.clone().defaulted().to_string()),
-        vec![primary(
-            span,
-            Message::new("check-integer-for-float-label").text("literal", literal),
-        )],
-        Fix {
-            message: Message::new("check-integer-for-float-fix")
-                .text("literal", format!("{literal}.0")),
-            edits: vec![insert(span.end, ".0")],
         },
     )
 }

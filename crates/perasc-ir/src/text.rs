@@ -377,6 +377,23 @@ fn rounded_up_on_ties(digits: &[u8], exponent: i32, precision: usize) -> (Vec<u8
     (head, exponent)
 }
 
+/// JavaScript's `encodeURIComponent`: each byte but the letters, the digits
+/// and `-_.!~*'()` as `%` and two digits (decision 0087).
+#[must_use]
+pub fn encode_uri(s: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for &b in s {
+        let kept = b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b);
+        out.push(if kept { b } else { b'%' });
+        for n in [b >> 4, b & 15] {
+            if !kept {
+                out.push(n + if n < 10 { b'0' } else { b'A' - 10 });
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::{index_of, number_text, parse_decimal, replace, slice, split, trim};

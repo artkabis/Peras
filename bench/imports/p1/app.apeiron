@@ -1,0 +1,67 @@
+// Decision 0080, P1: decision 0077's notes (the application), split into files as a developer would, the same code moved.
+
+import { Note, load, save } from "./note.apeiron";
+import { search, tagCounts, add } from "./notes.apeiron";
+
+export fn run(n: i32): String {
+  let notes: Array<Note> = [];
+  const topics = ["work", "home", "ideas", "books", "travel"];
+  for (let i = 0; i < n; i++) {
+    const tags = [topics[i % 5], topics[(i * 3) % 5]];
+    notes = add(
+      notes,
+      `Note ${i}`,
+      `remember item ${i % 97} for ${topics[i % 5]}`,
+      tags,
+      (1000 + i).toF64(),
+    );
+  }
+  // W2 (decision 0077): a copy whose newest note is renamed and tagged in place; the original stays as it was.
+  let edited = notes.copy();
+  const k = edited.length - 1;
+  edited[k].title = "Renamed";
+  edited[k].tags.push("edited");
+  const again = load(Some(save(edited)));
+  const hits = search(again, "item 4 work");
+  const counts = tagCounts(again);
+  let first = -1;
+  if (hits.length > 0) {
+    first = hits[0].id;
+  }
+  const before = notes[notes.length - 1];
+  return `${notes.length}|${before.title}|${before.tags.length}|${edited[k].title}|${hits.length}|${first}|${counts.map((e) => `${e.0}:${e.1}`).join(",")}`;
+}
+
+// The browser is typed with Peras's own names: `storage` for
+// localStorage, `now()` for Date.now(), `on` giving a resource for
+// addEventListener, a `Group` released at once for the cleanup function.
+export fn mount(root: Element): Group {
+  let group = Group.new();
+  let notes = load(storage.get("notes"));
+  const field = document.createElement("input");
+  const list = document.createElement("ul");
+  root.append(field);
+  root.append(list);
+  const input = field.asInput();
+  if (input.isNone()) {
+    return group;
+  }
+  const show = () => {
+    list.textContent = "";
+    for (const n of search(notes, input.value)) {
+      const li = document.createElement("li");
+      li.textContent = `${n.title} (${n.tags.join(", ")})`;
+      list.append(li);
+    }
+  };
+  const pending = group.slot();
+  group.add(
+    input.on("input", (_e) => {
+      pending.set(setTimeout(Duration.ms(150), () => show()));
+    }),
+  );
+  notes = add(notes, "Welcome", "first note", ["home"], now());
+  storage.set("notes", save(notes));
+  show();
+  return group;
+}

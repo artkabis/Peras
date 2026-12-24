@@ -6,7 +6,40 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 ## Non publié
 
-Rien encore.
+### Langage et compilateur
+
+- **Les constantes de JavaScript** ([décision 0085](docs/fr/decisions/0085-constants-and-seeded-random.md), n1) : `Infinity` et `NaN`, un `f32` là où il en faut un ; `Math.SQRT2` et les autres de `Math` ; `Number.EPSILON`, `MAX_SAFE_INTEGER` et les autres de `Number` ; les tests `Number.isNaN(x)` et `Number.isFinite(x)`, ou `x.isNaN()` et `x.isFinite()`. Chacune peut être la valeur d’une `const` de module, `const TAU = 2.0 * Math.PI;`, ce qui était refusé (F374). Un module qui n’en nomme aucune est inchangé.
+- **`random-peras`**, un paquet de l’espace de travail, non publié : des nombres aléatoires avec une graine, les mêmes dans tous les moteurs, par sfc32 ([README](packages/random-peras/README.fr.md)).
+- **Un texte et ses octets** ([décision 0086](docs/fr/decisions/0086-text-and-its-bytes.md), b1) : `text.toUtf8()` donne un `Array<u8>`, `bytes.toText()` une `Option<String>`, `None` quand les octets ne sont pas de l’UTF-8 ; pareil dans les deux modes.
+- **`encodeURIComponent(text)`**, comme JavaScript l’écrit, dans les deux modes ; et un module géré ne copie plus les octets de `text.toUtf8()` là où le programme ne fait que les lire ([décision 0087](docs/fr/decisions/0087-bytes-read-in-managed-modules.md)).
+- **Les tableaux remplis d’un coup**, comme JavaScript les écrit, `new Array(n).fill(value)`, chaque place ayant sa copie, et `Array.from({ length: n }, (_, i) => …)` ; **l’indice donné à une flèche**, `xs.map((x, i) => …)`, et `filter`, `find`, `findIndex`, `some`, `every` ([décision 0088](docs/fr/decisions/0088-ranges-filled-arrays-and-the-index.md)).
+- **Une file**, `xs.shift()` et `xs.unshift(x)` comme en JavaScript, aussi rapide sur 100 000 éléments que sur 100 ([décision 0089](docs/fr/decisions/0089-a-queue.md)). Un module qui utilise le tas pèse 31 octets de plus.
+- Corrigé : dans un module possédé, une flèche donnée à `map` dont la valeur est une fonction arrêtait le compilateur (F382).
+- Corrigé : dans un module géré, `xs.toText()`, `x.toJson()` ou une méthode d’un littéral pouvaient être lus après qu’une partie suivante de la même expression les avait changés, un résultat faux sans erreur (F379).
+- Construit par le générateur Rust, un flottant infini ou NaN compile.
+- **`dates-peras`**, un paquet de l’espace de travail, non publié ([décision 0090](docs/fr/decisions/0090-dates-and-time-zones.md), [README](packages/dates-peras/README.fr.md)) : `PlainDate` et `PlainDateTime`, nommés comme ceux de `Temporal`, `None` pour une date qui n’existe pas, les mois ajoutés sans déborder, `instantToIso` et `parseInstant` ; dans un module géré, les fuseaux horaires selon les règles du moteur.
+- **Un module géré importe un paquet de Peras par son nom** ([décision 0091](docs/fr/decisions/0091-packages-in-managed-modules.md)) : `"apeiron"` à côté de `"peras"` dans son `package.json` nomme la moitié écrite pour les modules gérés. Un type reçu à travers un second fichier géré garde ses méthodes (F390).
+- **Un module possédé ne livre que ce qu’un export atteint** (F391) : les fonctions jamais appelées, du fichier ou d’un paquet, sont laissées de côté avec les textes et le runtime qu’elles utilisent.
+- **Les octets d’un texte ASCII court dans un module géré** sont lus sans encodeur, en 0,28 du temps d’avant (F381).
+
+## 0.6.0 — 23 décembre 2026
+
+La phase 6 de la feuille de route, le graphisme et la performance, est faite : six phases sur sept. La version est celle du dépôt ; elle ne publie rien sur npm.
+
+### Langage et compilateur
+
+- **Le JSON dans les modules possédés** ([décision 0067](docs/fr/decisions/0067-json-in-owned-modules.md), j1w) : `T.fromJson(text)` et `x.toJson()`, comme dans un module géré, par un lecteur et un écrivain faits pour chaque type en WebAssembly ; plus rapide que `JSON.parse` et l’objet passé sur les grands textes, plus lent sur beaucoup de petits textes dans Chromium (constat F364). `u64` et les énumérations à données n’y sont pas encore lus.
+- **Des vecteurs écrits à la main** ([décision 0078](docs/fr/decisions/0078-vectors-written-by-hand.md), [guide](docs/fr/guide/vectors.md)) : `f32x4`, `i32x4` et `f64x2`, leur arithmétique, `min`, `max`, `sum`, `abs`, `sqrt`, des comparaisons qui donnent un masque, `select` et des conversions, lus et écrits dans les tableaux avec `vec4` et `setVec4`, en SIMD WebAssembly et dans les modules gérés, découpés en voies ; un produit scalaire à 0,345 de la même boucle.
+- **La règle `@frame`** ([décision 0081](docs/fr/decisions/0081-the-frame-rule.md), f2, [guide](docs/fr/guide/frame.md)) : une fonction marquée `@frame` ne peut pas allouer, elle-même ou à travers ce qu’elle appelle, et le compilateur le prouve (E0252, qui nomme la fonction appelée qui alloue) ; son chargeur ne prend qu’un `PerasArray`. Un attribut inconnu ou mal placé est refusé (E0104, F366), `@frame` dans un module géré aussi (E0243, F367). Les huit noyaux du jeu sont marqués, son chargeur a 3 594 octets de moins ; le compilateur environ 12 800 octets de plus (F368).
+- **`framebuffer-peras`**, le framebuffer de la décision 0047 en paquet de l’espace de travail (`packages/framebuffer-peras`, non publié) : `Framebuffer.new`, `Rgba8.of`, `setPixel`, `clear`, `byteAt`, ses méthodes de dessin `@frame`, importé par son nom ([décision 0073](docs/fr/decisions/0073-packages.md)).
+- **Les tableaux qu’un module garde** ([décision 0082](docs/fr/decisions/0082-arrays-a-module-keeps.md), c2) : une variable de module d’un module possédé peut tenir un tableau de nombres ou de structures de nombres, créé une fois quand le module est instancié ; une fonction `@frame` s’en sert sans allouer, et un module géré ne passe au module possédé que des nombres, 0,0015 du temps de lui donner le tableau à chaque appel sur un magasin de 200 carrés de ville. Importer dans un module géré une fonction `@frame` qui prend un tableau est refusé à la construction (E0243, F369). L’éditeur de liens ne gardait que le démarrage du runtime (F370, corrigé). Le compilateur environ 11 Ko de plus (F371).
+- **Des modules gérés qui s’importent entre eux** ([décision 0080](docs/fr/decisions/0080-managed-modules-that-import-each-other.md), m1) : un fichier `.apeiron` importe les fonctions, structures, énumérations et méthodes des types exportés d’un autre, chaque fichier son propre module ES, avec `perasc build` et avec Vite ; une structure reste une valeur d’un fichier à l’autre ; les programmes découpés tournent aussi vite qu’en un fichier, leur bundle à 100 octets près.
+- **`>>>`**, le décalage non signé, tel que TypeScript le lit ([décision 0079](docs/fr/decisions/0079-unsigned-shift.md)) ; `>>>=` et les autres affectations binaires sont refusées avec E0104, qui dit quoi écrire.
+- **Le compilateur perd 98 000 octets** depuis le 2026-12-16 (5 413 240 → 5 315 440), chaque module identique : un test qui formatait l’IR (F363), un tri par texte `Debug` (F231), et les onze options mesurées et non choisies, avec le code qu’elles seules gardaient (F328).
+
+### Documentation
+
+- **Envoyer des données à WebGPU**, une [page de guide](docs/fr/guide/webgpu.md) : le tableau d’un module va au GPU par `queue.writeBuffer(buffer, 0, xs.view())`, une copie et aucune conversion ; un pont a été mesuré et rien n’a été ajouté ([décision 0084](docs/fr/decisions/0084-a-bridge-to-webgpu.md)).
 
 ## 0.5.0 — 11 décembre 2026
 

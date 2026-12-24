@@ -68,6 +68,52 @@ export fn shift(points: inout Array<Point>, dx: f64): void {
 }
 ```
 
+### Remplis d’un coup, et l’indice
+
+Comme en JavaScript, `new Array(n).fill(value)` crée un tableau de `n` éléments, et `Array.from({ length: n }, (_, i) => …)` un tableau dont les éléments sont tirés de leur indice ; et la flèche donnée à `map`, `filter`, `find`, `findIndex`, `some` et `every` peut prendre l’indice après l’élément ([décision 0088](../decisions/0088-ranges-filled-arrays-and-the-index.md)). <span class="status compiled">compilé</span>
+
+```peras build
+export fn weighted(prices: Array<f64>): Array<f64> {
+  return prices.map((price, rank) => price * (rank + 1).toF64());
+}
+
+export fn sieve(n: i32): Array<bool> {
+  let prime = new Array(n).fill(true);
+  for (let i = 2; i < n; i++) {
+    if (prime[i]) for (let k = i * 2; k < n; k += i) prime[k] = false;
+  }
+  return prime;
+}
+
+export fn squares(n: i32): Array<i32> {
+  return Array.from({ length: n }, (_, i) => i * i);
+}
+```
+
+Chaque place contient une copie de la valeur : `new Array(3).fill(row)` donne trois lignes, là où JavaScript donne trois fois la même. Une longueur sous zéro arrête le programme. `new Array(n)` seul et `{ length: n }` ailleurs ne veulent rien dire, et sont refusés.
+
+### Une file
+
+`xs.shift()` retire le premier élément, `None` s’il n’y en a pas, et `xs.unshift(x)` en met un à cette place : un tableau est une file, comme en JavaScript ([décision 0089](../decisions/0089-a-queue.md)). <span class="status compiled">compilé</span>
+
+```peras build
+export fn reached(next: Array<Array<i32>>): i32 {
+  let seen = new Array(next.length).fill(false);
+  let queue = [0];
+  let count = 0;
+  while (queue.length > 0) {
+    const at = queue.shift().unwrapOr(0);
+    if (seen[at]) continue;
+    seen[at] = true;
+    count += 1;
+    for (const n of next[at]) queue.push(n);
+  }
+  return count;
+}
+```
+
+JavaScript déplace chaque élément à chaque `shift` d’un long tableau, ce que V8 fait des centaines de fois plus lentement au-delà de quelques dizaines de milliers d’éléments. Peras laisse la place vide et les déplace rarement : une file de 100 000 ne coûte pas plus qu’une file de 100. Dans un module géré, cela vaut pour une variable locale qui ne sert qu’à `push`, `shift` et `length` ; tout autre tableau a le `shift` du moteur.
+
 ### Un propriétaire par tableau
 
 Un tableau a un seul propriétaire. `let ys = xs;`, un `return` ou un argument passé à un paramètre `sink` le **déplace** : `xs` ne peut plus servir ([E0204](../errors/E0204.md)) tant qu’il ne reçoit pas une nouvelle valeur. Pour garder les deux, déplace une copie, `xs.copy()`. Le compilateur libère chaque tableau quand la portée de son propriétaire se termine ; tu n’écris jamais `free`. Les règles sont sur la page [mémoire](memory.md).
@@ -155,6 +201,34 @@ export fn repeat(s: String, n: i32): String {
 | `s.copy()`     | une nouvelle chaîne avec le même texte |
 
 **`length` compte des octets**, comme en Rust et comme la mémoire qu’occupe la chaîne : `"é".length` vaut 2, un emoji 4. La `length` de JavaScript compte plutôt des unités UTF-16 ; les méthodes sur les caractères arrivent avec la [bibliothèque standard](../reference/roadmap.md#phase-3--une-bibliothèque-standard).
+
+### Un texte et ses octets
+
+`text.toUtf8()` donne les octets d’une chaîne en UTF-8, un `Array<u8>` à lui, et `bytes.toText()` la chaîne que des octets écrivent, ou `None` quand ils ne sont pas de l’UTF-8. Un caractère se teste par son nombre, comme le fait `charCodeAt` en JavaScript : `48` à `57` pour un chiffre. Les octets sont les mêmes dans les deux modes ([décision 0086](../decisions/0086-text-and-its-bytes.md)). <span class="status compiled">compilé</span>
+
+```peras build
+export fn digits(text: String): i32 {
+  let count = 0;
+  for (const b of text.toUtf8()) {
+    if (b >= 48 && b <= 57) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export fn upper(text: String): Option<String> {
+  let bytes = text.toUtf8();
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] >= 97 && bytes[i] <= 122) {
+      bytes[i] -= 32;
+    }
+  }
+  return bytes.toText();
+}
+```
+
+Prenez les octets une fois, avant la boucle : chaque appel relit tout le texte. Pour une partie d’adresse, `encodeURIComponent(text)` est celle de JavaScript, dans les deux modes ([décision 0087](../decisions/0087-bytes-read-in-managed-modules.md)).
 
 ### Les chaînes gabarits
 
@@ -248,7 +322,7 @@ export fn index(text: String): Map<String, Array<i32>> {
 
 export fn cheapest(stocks: Map<String, Stock>): String {
   let best = "";
-  let low = 1000000.0;
+  let low = Infinity;
   for (const entry of stocks) {
     if (entry.1.price < low) {
       low = entry.1.price;

@@ -75,9 +75,6 @@ impl Checker<'_> {
     /// (decision 0028, option 2e): the facts of its condition when false,
     /// or when true after an `else` that leaves (decision 0045).
     fn narrowing(&self, stmt: &Stmt) -> Vec<Narrow> {
-        if crate::proto("PERAS_PROTO_TAKE") != "e" {
-            return Vec::new();
-        }
         let StmtKind::If {
             cond,
             then,
@@ -89,7 +86,7 @@ impl Checker<'_> {
         let leaves = |s: &Stmt| crate::never_ends(self.ast, std::slice::from_ref(s));
         match otherwise {
             None if leaves(then) => self.facts(*cond).when_false,
-            Some(otherwise) if crate::narrows_through_conditions() => {
+            Some(otherwise) => {
                 if leaves(then) {
                     self.facts(*cond).when_false
                 } else if leaves(otherwise) {
@@ -103,24 +100,15 @@ impl Checker<'_> {
     }
 
     /// What a condition proves when true and when false (decision 0045,
-    /// n2, chosen): `x.isSome()` its value when true, `x.isNone()` when false,
-    /// through `!`, `&&` and `||`; before it, the test alone.
+    /// n2): `x.isSome()` its value when true, `x.isNone()` when false,
+    /// through `!`, `&&` and `||`.
     pub(crate) fn facts(&self, cond: ExprId) -> Facts {
-        if crate::narrows_through_conditions() {
-            return self.condition_facts(cond);
-        }
-        Facts {
-            when_true: self.option_test(cond, "isSome").into_iter().collect(),
-            when_false: self.option_test(cond, "isNone").into_iter().collect(),
-        }
+        self.condition_facts(cond)
     }
 
     /// What the left operand of `&&` (`true`) or `||` (`false`) proves to
     /// the right one (decision 0045).
     pub(crate) fn operand_facts(&self, lhs: ExprId, and: bool) -> Vec<Narrow> {
-        if !crate::narrows_through_conditions() {
-            return Vec::new();
-        }
         let facts = self.facts(lhs);
         if and {
             facts.when_true
@@ -172,9 +160,6 @@ impl Checker<'_> {
     /// `x.isSome()` or `x.isNone()`, `x` an option that cannot change: its
     /// binding and the type of its value (finding F115).
     fn option_test(&self, cond: ExprId, test: &str) -> Option<Narrow> {
-        if crate::proto("PERAS_PROTO_TAKE") != "e" {
-            return None;
-        }
         let ExprKind::Call { callee, args, .. } = &self.ast.expr(cond).kind else {
             return None;
         };
@@ -261,39 +246,9 @@ impl Checker<'_> {
         self.pop_scope();
     }
 
-    /// A declaration, and under decision 0028's option 2c, prototyped, its
-    /// `else` block.
+    /// A declaration.
     fn local(&mut self, local: &perasc_syntax::ast::Local) {
-        let mut ty = self.local_type(local);
-        // Decision 0028's option 2c, prototyped: the value of `Some`
-        // or `Ok`, or a block that leaves.
-        if let Some(block) = &local.otherwise {
-            ty = match ty {
-                Ty::Option(inner) | Ty::Result(inner, _) => *inner,
-                Ty::Error => Ty::Error,
-                other => {
-                    let span = local
-                        .init
-                        .map_or(local.name.span, |i| self.ast.expr(i).span);
-                    let wanted = Ty::Option(Box::new(other.clone()));
-                    self.report(errors::mismatch(span, &wanted, &other, None));
-                    Ty::Error
-                }
-            };
-            self.scopes.push();
-            self.block(&block.stmts);
-            self.pop_scope();
-            if !crate::never_ends(self.ast, &block.stmts) {
-                let end = block.span.end;
-                let closing = perasc_diag::Span::new(end.saturating_sub(1), end);
-                self.report(errors::missing_return(
-                    closing,
-                    "else",
-                    &Ty::Void,
-                    block.span,
-                ));
-            }
-        }
+        let ty = self.local_type(local);
         let kind = Kind::Local {
             mutable: local.mutable,
             keyword: local.keyword,
@@ -385,6 +340,7 @@ impl Checker<'_> {
                 iterable,
                 body,
             } => {
+                self.walked.insert(*iterable);
                 let element = self.iterable(*iterable);
                 let element = match ty {
                     Some(annotation) => {
@@ -416,11 +372,7 @@ impl Checker<'_> {
         self.scoped(then);
         self.undo_all(narrowed);
         if let Some(otherwise) = otherwise {
-            let narrowed = if crate::narrows_through_conditions() {
-                self.narrow_all(facts.when_false)
-            } else {
-                Vec::new()
-            };
+            let narrowed = self.narrow_all(facts.when_false);
             self.scoped(otherwise);
             self.undo_all(narrowed);
         }
@@ -429,12 +381,8 @@ impl Checker<'_> {
     /// A `while`, its body with what its condition proves (decision 0045).
     fn while_stmt(&mut self, cond: ExprId, body: &Stmt) {
         self.condition(cond);
-        let narrowed = if crate::narrows_through_conditions() {
-            let facts = self.facts(cond);
-            self.narrow_all(facts.when_true)
-        } else {
-            Vec::new()
-        };
+        let facts = self.facts(cond);
+        let narrowed = self.narrow_all(facts.when_true);
         self.scoped(body);
         self.undo_all(narrowed);
     }

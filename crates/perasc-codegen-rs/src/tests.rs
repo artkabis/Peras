@@ -140,3 +140,15 @@ fn static_environments_are_positions() {
     assert_eq!(unreachable, ends, "{rust}");
     assert!(rust.contains("u32::MAX"), "{rust}");
 }
+
+#[test]
+fn a_float_with_no_literal_is_named() {
+    let rust = source(&module(
+        "export fn a(): f64 { return Infinity; }\n\
+         export fn b(): f32 { return -Infinity; }\n\
+         export fn c(): f64 { return NaN; }\n",
+    ));
+    for name in ["f64::INFINITY", "f32::INFINITY", "f64::NAN"] {
+        assert!(rust.contains(name), "{name}: {rust}");
+    }
+}

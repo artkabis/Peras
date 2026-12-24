@@ -84,3 +84,5 @@ Le propriétaire a choisi **a2 avec b3**. Installé au commit 80e6410 : `Math.f(
 
 - **Non-régression**, `node scripts/check-regression.mjs ff3fd04` : 167 modules du dépôt comparés, chacun identique ; les programmes de `bench/math` se construisent désormais, ce que rien ne construisait avant ; aucun ne cesse de se construire.
 - `scripts/bench-division.mjs` mesure la décision 0034 telle qu’enregistrée, sous a0 et b0 : les nouveaux défauts ont changé ce que rencontrent ses programmes (constat M007).
+
+- **2026-12-16, les options non choisies quittent le compilateur** ([constat F328](../findings.md)) : `PERAS_PROTO_MATH` et `PERAS_PROTO_WHOLE` n’sont plus lues. `scripts/bench-math.mjs` les construit avec perasc à `b78b73f`, le dernier commit qui les tenait (`scripts/proto-compiler.mjs`), chaque option du script mesurée par ce compilateur, comme cette décision les a mesurées. Avec les autres options des décisions 0027 à 0045, le compilateur perd 42 072 octets, chaque module de `check-regression` identique.

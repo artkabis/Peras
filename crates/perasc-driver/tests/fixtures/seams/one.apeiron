@@ -1,0 +1,72 @@
+
+export fn seams(): String {
+  let a = S(1);
+  keep(a);
+  a.v = 2;
+  let b = first();
+  b.v = 3;
+  let c = same(a);
+  c.v = 4;
+  const x = S(1);
+  const y = bumped(x);
+  let r = Rc.new(S(1));
+  let q = hold(r);
+  q.v = 9;
+  let t = makeT(1);
+  keepT(t);
+  t.w = 2;
+  return `${firstV()} ${a.v} ${b.v} ${c.v} ${x.v} ${y.v} ${r.v} ${q.v} ${firstW()} ${t.w}`;
+}
+// Decision 0080, P3: the seams of decision 0077 across files. A value this
+// module keeps is never changed by the module that gave it.
+
+struct S {
+  v: i32;
+}
+
+let kept: Array<S> = [];
+
+fn keep(s: S): void {
+  kept.push(s);
+}
+
+fn first(): S {
+  return kept[0];
+}
+
+fn firstV(): i32 {
+  return kept[0].v;
+}
+
+fn same(s: S): S {
+  return s;
+}
+
+fn hold(r: Rc<S>): Rc<S> {
+  return r;
+}
+
+// A structure not exported, which crosses through the functions' types.
+struct T {
+  w: i32;
+}
+
+let held: Array<T> = [];
+
+fn makeT(w: i32): T {
+  return T(w);
+}
+
+fn keepT(t: T): void {
+  held.push(t);
+}
+
+fn firstW(): i32 {
+  return held[0].w;
+}
+
+fn bumped(s: S): S {
+  let t = s;
+  t.v = t.v + 10;
+  return t;
+}

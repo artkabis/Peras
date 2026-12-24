@@ -1,6 +1,6 @@
 // Decision 0067: the prototype of j1w measured on the protocol's grid. Every
 // owned module is built for production (`--allocator tlsf`, finding M029),
-// j1w's with PERAS_PROTO_JSON_OWNED=j1w; managed j1 is the same programs
+// j1w's by the compiler as it is, j1w having landed; managed j1 is the same programs
 // built as `.apeiron` (`sink`, which a managed module refuses, taken out of
 // A4); TypeScript is scripts/json-runner.mjs's, `JSON.parse` and each field
 // checked by hand, as decision 0038 wrote it.
@@ -111,19 +111,7 @@ const programs = ["p1", "p2", "p3", "w2", "a4"];
 function build(source, dir, env, compiler = perasc) {
   mkdirSync(dir, { recursive: true });
   const managed = source.endsWith(".apeiron");
-  run(
-    compiler,
-    [
-      "build",
-      source,
-      ...(managed ? [] : ["--allocator", "tlsf"]),
-      "--out",
-      dir,
-      "--color",
-      "never",
-    ],
-    env,
-  );
+  run(compiler, ["build", source, "--allocator", "tlsf", "--out", dir, "--color", "never"], env);
   const name = source.slice(source.lastIndexOf("/") + 1).replace(/\.(peras|apeiron)$/, "");
   const glue = readFileSync(join(dir, `${name}.js`), "utf8");
   if (managed) {
@@ -144,7 +132,8 @@ function build(source, dir, env, compiler = perasc) {
   };
 }
 
-const j1w = { PERAS_PROTO_JSON_OWNED: "j1w" };
+// j1w is the compiler's own since decision 0067 landed (2026-12-21).
+const j1w = {};
 /** @type {Record<string, Record<string, Built>>} */
 const built = { j0: {}, "j0 again": {}, j1w: {}, "managed j1": {} };
 if (before !== null) built["j1w before"] = {};
@@ -576,7 +565,7 @@ const commit = spawnSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], {
   encoding: "utf8",
 }).stdout.trim();
 const lines = [
-  `Machine: ${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores; timed in ${engine}; commit \`${commit}\`; ${String(RUNS)} runs of ${String(ROUNDS)} rounds in mirror (two instances a version, both orders), two calls of warm-up a version each round; owned modules built with \`--allocator tlsf\`, j1w's with \`PERAS_PROTO_JSON_OWNED=j1w\`.`,
+  `Machine: ${cpus()[0]?.model ?? "unknown"}, ${String(cpus().length)} cores; timed in ${engine}; commit \`${commit}\`; ${String(RUNS)} runs of ${String(ROUNDS)} rounds in mirror (two instances a version, both orders), two calls of warm-up a version each round; owned modules built with \`--allocator tlsf\`, j1w the compiler's own.`,
   "",
 ];
 /** @type {Record<string, string>} */

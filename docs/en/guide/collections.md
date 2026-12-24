@@ -68,6 +68,52 @@ export fn shift(points: inout Array<Point>, dx: f64): void {
 }
 ```
 
+### Filled at once, and the index
+
+As in JavaScript, `new Array(n).fill(value)` makes an array of `n` elements, and `Array.from({ length: n }, (_, i) => …)` one whose elements are made from their index; and the arrow given to `map`, `filter`, `find`, `findIndex`, `some` and `every` may take the index after the element ([decision 0088](../decisions/0088-ranges-filled-arrays-and-the-index.md)). <span class="status compiled">compiled</span>
+
+```peras build
+export fn weighted(prices: Array<f64>): Array<f64> {
+  return prices.map((price, rank) => price * (rank + 1).toF64());
+}
+
+export fn sieve(n: i32): Array<bool> {
+  let prime = new Array(n).fill(true);
+  for (let i = 2; i < n; i++) {
+    if (prime[i]) for (let k = i * 2; k < n; k += i) prime[k] = false;
+  }
+  return prime;
+}
+
+export fn squares(n: i32): Array<i32> {
+  return Array.from({ length: n }, (_, i) => i * i);
+}
+```
+
+Each place holds a copy of the value: `new Array(3).fill(row)` gives three rows, where JavaScript gives one row three times. A length below zero stops the program. `new Array(n)` alone and `{ length: n }` anywhere else mean nothing, and are refused.
+
+### A queue
+
+`xs.shift()` takes the first element out, `None` when there is none, and `xs.unshift(x)` puts one there: an array is a queue, as in JavaScript ([decision 0089](../decisions/0089-a-queue.md)). <span class="status compiled">compiled</span>
+
+```peras build
+export fn reached(next: Array<Array<i32>>): i32 {
+  let seen = new Array(next.length).fill(false);
+  let queue = [0];
+  let count = 0;
+  while (queue.length > 0) {
+    const at = queue.shift().unwrapOr(0);
+    if (seen[at]) continue;
+    seen[at] = true;
+    count += 1;
+    for (const n of next[at]) queue.push(n);
+  }
+  return count;
+}
+```
+
+JavaScript moves every element at each `shift` of a long array, which V8 makes hundreds of times slower past a few tens of thousands of elements. Peras leaves the place empty and moves them seldom: a queue of 100,000 costs no more than one of 100. In a managed module this holds for a local variable used only by `push`, `shift` and `length`; any other array has the engine's own `shift`.
+
 ### One owner per array
 
 An array has one owner. `let ys = xs;`, a `return`, or an argument to a `sink` parameter **moves** it: `xs` can no longer be used ([E0204](../errors/E0204.md)) until it is given a new value. To keep both, move a copy, `xs.copy()`. The compiler releases each array when its owner's scope ends; you never write `free`. The rules are on the [memory](memory.md) page.
@@ -155,6 +201,34 @@ export fn repeat(s: String, n: i32): String {
 | `s.copy()`     | a new string with the same text      |
 
 **`length` counts bytes**, as in Rust and in the memory the string occupies: `"é".length` is 2, an emoji 4. JavaScript's `length` counts UTF-16 units instead; methods over characters come with the [standard library](../reference/roadmap.md#phase-3-a-standard-library).
+
+### A text and its bytes
+
+`text.toUtf8()` gives the bytes of a string in UTF-8, an `Array<u8>` of its own, and `bytes.toText()` the string that bytes write, or `None` when they are not UTF-8. A character is tested by its number, as `charCodeAt` does in JavaScript: `48` to `57` for a digit. The bytes are the same in both modes ([decision 0086](../decisions/0086-text-and-its-bytes.md)). <span class="status compiled">compiled</span>
+
+```peras build
+export fn digits(text: String): i32 {
+  let count = 0;
+  for (const b of text.toUtf8()) {
+    if (b >= 48 && b <= 57) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export fn upper(text: String): Option<String> {
+  let bytes = text.toUtf8();
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] >= 97 && bytes[i] <= 122) {
+      bytes[i] -= 32;
+    }
+  }
+  return bytes.toText();
+}
+```
+
+Take the bytes once, before the loop: each call reads the whole text again. For a part of an address, `encodeURIComponent(text)` is JavaScript's, in both modes ([decision 0087](../decisions/0087-bytes-read-in-managed-modules.md)).
 
 ### Template literals
 
@@ -248,7 +322,7 @@ export fn index(text: String): Map<String, Array<i32>> {
 
 export fn cheapest(stocks: Map<String, Stock>): String {
   let best = "";
-  let low = 1000000.0;
+  let low = Infinity;
   for (const entry of stocks) {
     if (entry.1.price < low) {
       low = entry.1.price;

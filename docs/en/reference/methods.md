@@ -70,17 +70,39 @@ export fn price(amount: f64, count: i32): String {
 | `pow(b)`                  | the value to the power `b`                                                                                                                             | <span class="status compiled">compiled</span> |
 | `atan2(x)`                | on `y`, the angle of the point `(x, y)`, in radians                                                                                                    | <span class="status compiled">compiled</span> |
 | `hypot(b)`                | `sqrt(a * a + b * b)`                                                                                                                                  | <span class="status compiled">compiled</span> |
+| `isNaN()`, `isFinite()`   | whether it is NaN; whether it is neither NaN nor infinite; also written `Number.isNaN(x)` and `Number.isFinite(x)`                                     | <span class="status compiled">compiled</span> |
+
+Constants need no declaration, and may be the value of a module `const` ([decision 0085](../decisions/0085-constants-and-seeded-random.md)): `Infinity` and `NaN`, an `f32` where one is asked for; `Math.PI`, `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT2`, `SQRT1_2`; `Number.EPSILON`, `MAX_VALUE`, `MIN_VALUE`, `MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`. The limits of an integer type have no name: `-2147483648` is the smallest `i32`. Random numbers with a seed are a package, [`random-peras`](../../../packages/random-peras/README.md). Dates of the calendar and time zones are another, [`dates-peras`](../../../packages/dates-peras/README.md).
+
+```peras build
+const TAU: f64 = 2.0 * Math.PI;
+
+export fn smallest(xs: Array<f64>): f64 {
+  let low = Infinity;
+  for (const x of xs) {
+    low = Math.min(low, x);
+  }
+  return low;
+}
+
+export fn wave(t: f64): f64 {
+  return Math.sin(TAU * t);
+}
+```
 
 WebAssembly has no instruction for `round`, `exp`, `log`, the trigonometry, `pow` and `atan2`: a module that uses them imports them from JavaScript's `Math`, so they give exactly what JavaScript gives. An `f32` is computed as an `f64`, then rounded back.
 
 ## `Array<T>`
 
-| Member    | Gives                                                 | Status                                        |
-| --------- | ----------------------------------------------------- | --------------------------------------------- |
-| `length`  | the number of elements, an `i32`                      | <span class="status compiled">compiled</span> |
-| `push(x)` | adds `x` at the end                                   | <span class="status compiled">compiled</span> |
-| `pop()`   | removes and gives the last element, `None` when empty | <span class="status compiled">compiled</span> |
-| `copy()`  | a new array with the same elements                    | <span class="status compiled">compiled</span> |
+| Member       | Gives                                                                                                                                                                                                           | Status                                        |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `length`     | the number of elements, an `i32`                                                                                                                                                                                | <span class="status compiled">compiled</span> |
+| `push(x)`    | adds `x` at the end                                                                                                                                                                                             | <span class="status compiled">compiled</span> |
+| `pop()`      | removes and gives the last element, `None` when empty                                                                                                                                                           | <span class="status compiled">compiled</span> |
+| `shift()`    | removes the first element: `Option<T>`, `None` when empty; the others move seldom, so a long queue costs no more than a short one; in a managed module, where the array is only pushed to, shifted and measured | <span class="status compiled">compiled</span> |
+| `unshift(x)` | adds `x` at the front; the others move seldom, one place each time in a managed module                                                                                                                          | <span class="status compiled">compiled</span> |
+| `copy()`     | a new array with the same elements                                                                                                                                                                              | <span class="status compiled">compiled</span> |
+| `toText()`   | of an `Array<u8>`: the string its bytes write, `None` when they are not UTF-8                                                                                                                                   | <span class="status compiled">compiled</span> |
 
 ### Order, parts and search
 
@@ -110,7 +132,7 @@ Each of these methods takes an arrow function, written in place, `(x) => …`, a
 
 | Method                | Gives                                                                                                                                                      | Status                                        |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `map(f)`              | a new array of `f(x)` for each element                                                                                                                     | <span class="status compiled">compiled</span> |
+| `map(f)`              | a new array of `f(x)` for each element; the arrow of `map`, `filter`, `find`, `findIndex`, `some` and `every` may take the index too, `(x, i) => …`        | <span class="status compiled">compiled</span> |
 | `filter(f)`           | a new array of copies of the elements for which `f(x)` is `true`; on a temporary array, as `text.split(" ")`, the same array, kept in place without copies | <span class="status compiled">compiled</span> |
 | `reduce(f, start)`    | `f(acc, x)` folded over the elements, from `start`, of any type: numbers, strings, arrays, structures                                                      | <span class="status compiled">compiled</span> |
 | `find(f)`             | a copy of the first element for which `f(x)` is `true`, or `None`                                                                                          | <span class="status compiled">compiled</span> |
@@ -193,10 +215,12 @@ A comparison function, `sort((a, b) => …)`, is not offered: a key says the sam
 
 ## `String`
 
-| Member   | Gives                           | Status                                        |
-| -------- | ------------------------------- | --------------------------------------------- |
-| `length` | the length                      | <span class="status compiled">compiled</span> |
-| `copy()` | a new string with the same text | <span class="status compiled">compiled</span> |
+| Member                                             | Gives                                                                                                                                      | Status                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| `length`                                           | the length                                                                                                                                 | <span class="status compiled">compiled</span> |
+| `copy()`                                           | a new string with the same text                                                                                                            | <span class="status compiled">compiled</span> |
+| `toUtf8()`                                         | its UTF-8 bytes, an `Array<u8>` of its own, the same in both modes                                                                         | <span class="status compiled">compiled</span> |
+| `encodeURIComponent()`, or `encodeURIComponent(s)` | JavaScript's: every byte but the letters, the digits and `-_.!~*'()` as `%` and two digits; half a surrogate pair is `%EF%BF%BD`, no error | <span class="status compiled">compiled</span> |
 
 Indices and lengths count bytes of UTF-8, as `length` does. An index inside a character moves back to its start, so a slice is always valid text. Every method that gives a string gives a new one; the string it is called on does not change.
 

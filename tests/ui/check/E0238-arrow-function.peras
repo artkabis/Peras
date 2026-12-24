@@ -5,8 +5,8 @@ export fn values(xs: Array<i32>): i32 {
   const twice = (x) => x * 2;
   const a = xs.map(twice);
   const b = xs.map(2);
-  // The number of parameters, and their types, are the method's.
-  const c = xs.map((x, y) => x);
+  // The number of parameters, the index the last, and their types, are the method's.
+  const c = xs.map((x, i, all) => x);
   const d = xs.filter((x: f64) => x > 1.0);
   // A test gives a `bool`.
   const e = xs.filter((x) => x + 1);

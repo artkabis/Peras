@@ -18,43 +18,19 @@ pub(crate) enum Place {
 }
 
 impl Module<'_> {
-    /// `const x = e else { … };`, decision 0028's option 2c, prototyped:
-    /// the value of `Some` or `Ok`, or the block, which leaves.
-    fn local_else(&mut self, local: &perasc_syntax::ast::Local) {
-        let value = local.init.map(|init| self.expr(init)).unwrap_or_default();
-        let result = local
-            .init
-            .is_some_and(|i| matches!(self.ty(i), perasc_check::ty::Ty::Result(..)));
-        let name = self.declare(local.name.span, self.ast.name(local.name.symbol));
-        let held = format!("{name}$held");
-        self.line(format!("const {held} = {value};"));
-        let missing = if result {
-            format!("{held}.kind !== \"Ok\"")
-        } else {
-            format!("{held} === undefined")
-        };
-        self.line(format!("if ({missing}) {{"));
-        self.current.depth += 1;
-        if let Some(block) = &local.otherwise {
-            self.block_stmts(block);
-        }
-        self.current.depth -= 1;
-        self.line("}");
-        let taken = if result {
-            format!("{held}.values[0]")
-        } else {
-            held
-        };
-        self.line(format!("const {name} = {taken};"));
-    }
-
     pub(crate) fn stmt(&mut self, stmt: &Stmt) {
+        if self.vector_stmt(stmt) {
+            return;
+        }
         match &stmt.kind {
-            // Decision 0028's option 2c, prototyped: the value of `Some` or
-            // `Ok`, or the block, which leaves.
-            StmtKind::Local(local) if local.otherwise.is_some() => self.local_else(local),
             StmtKind::Local(local) => {
-                let value = local.init.map(|init| self.expr(init));
+                self.view_local(local);
+                let mut value = local.init.map(|init| self.taken(init));
+                if let Some(array) = &mut value
+                    && self.is_queue(local)
+                {
+                    *array = format!("new {}({array})", self.helper("$Queue"));
+                }
                 let name = self.declare(local.name.span, self.ast.name(local.name.symbol));
                 let keyword = if local.mutable { "let" } else { "const" };
                 match value {
@@ -64,7 +40,7 @@ impl Module<'_> {
             }
             StmtKind::Return(value) => match value {
                 Some(value) => {
-                    let value = self.expr(*value);
+                    let value = self.taken(*value);
                     self.line(format!("return {value};"));
                 }
                 None => self.line("return;"),
@@ -119,6 +95,7 @@ impl Module<'_> {
                 body,
                 ..
             } => {
+                self.view(*iterable);
                 let items = self.expr(*iterable);
                 let name = self.declare(name.span, self.ast.name(name.symbol));
                 let keyword = if *mutable { "let" } else { "const" };
@@ -342,7 +319,11 @@ impl Module<'_> {
     fn assignment(&mut self, target: ExprId, op: AssignOp, value: ExprId) -> String {
         let ty = self.ty(target);
         let place = self.place(target);
-        let value = self.expr(value);
+        let value = if matches!(op, AssignOp::Assign) {
+            self.taken(value)
+        } else {
+            self.expr(value)
+        };
         let op = match op {
             AssignOp::Assign => return self.write(&place, &value),
             AssignOp::Add => BinaryOp::Add,

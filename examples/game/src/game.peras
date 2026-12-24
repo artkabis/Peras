@@ -1,0 +1,583 @@
+// The game's lab (idea I051): the pigeons and the fireworks' sparks, the same
+// arithmetic in the same order as the JavaScript written for speed, so that
+// the three engines give the same bits. Every array is made in the module's
+// memory by the page and lent at each call.
+
+const BCELL = 6.0;
+const BGX = 34;
+const BGY = 14;
+const BGZ = 34;
+const BR2 = 25.0;
+const BMAX = 12;
+
+// The sparks: slowed, fallen, moved; the dead ones dropped, the living packed.
+@frame
+export fn sparks(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, vx: inout Array<f64>, vy: inout Array<f64>, vz: inout Array<f64>, life: inout Array<f64>, col: inout Array<u8>, n: i32, dt: f64): i32 {
+  const d = 1.0 - 1.1 * dt;
+  let w = 0;
+  for (let i = 0; i < n; i++) {
+    const nx = vx[i] * d;
+    const ny = vy[i] * d - 9.8 * dt;
+    const nz = vz[i] * d;
+    const l = life[i] - dt;
+    if (l > 0.0) {
+      x[w] = x[i] + nx * dt;
+      y[w] = y[i] + ny * dt;
+      z[w] = z[i] + nz * dt;
+      vx[w] = nx;
+      vy[w] = ny;
+      vz[w] = nz;
+      life[w] = l;
+      col[w] = col[i];
+      w++;
+    }
+  }
+  return w;
+}
+
+fn bcell(v: f64, o: f64, n: i32): i32 {
+  const c = Math.floor((v - o) / BCELL);
+  if (c < 0.0) {
+    return 0;
+  }
+  if (c >= n.toF64()) {
+    return n - 1;
+  }
+  return c.toI32();
+}
+
+// The pigeons: a grid of cells sorted by counting, then for each bird its
+// first twelve neighbours closer than five metres, then the steering, then
+// the move. cell, order, start and fill are the page's scratch arrays.
+@frame
+export fn flock(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, vx: inout Array<f64>, vy: inout Array<f64>, vz: inout Array<f64>, nvx: inout Array<f64>, nvy: inout Array<f64>, nvz: inout Array<f64>, cellOf: inout Array<i32>, order: inout Array<i32>, start: inout Array<i32>, fill: inout Array<i32>, n: i32, dt: f64, tx: f64, ty: f64, tz: f64, hx: f64, hz: f64): void {
+  const cells = BGX * BGY * BGZ;
+  const ox = tx - BGX.toF64() * BCELL / 2.0;
+  const oy = ty - BGY.toF64() * BCELL / 2.0;
+  const oz = tz - BGZ.toF64() * BCELL / 2.0;
+  for (let c = 0; c <= cells; c++) {
+    start[c] = 0;
+  }
+  for (let i = 0; i < n; i++) {
+    const c = (bcell(z[i], oz, BGZ) * BGY + bcell(y[i], oy, BGY)) * BGX + bcell(x[i], ox, BGX);
+    cellOf[i] = c;
+    start[c + 1] += 1;
+  }
+  for (let c = 0; c < cells; c++) {
+    start[c + 1] += start[c];
+  }
+  for (let c = 0; c < cells; c++) {
+    fill[c] = start[c];
+  }
+  for (let i = 0; i < n; i++) {
+    const c = cellOf[i];
+    order[fill[c]] = i;
+    fill[c] += 1;
+  }
+  for (let i = 0; i < n; i++) {
+    const px = x[i];
+    const py = y[i];
+    const pz = z[i];
+    const ix = bcell(px, ox, BGX);
+    const iy = bcell(py, oy, BGY);
+    const iz = bcell(pz, oz, BGZ);
+    let cnt = 0;
+    let avx = 0.0;
+    let avy = 0.0;
+    let avz = 0.0;
+    let apx = 0.0;
+    let apy = 0.0;
+    let apz = 0.0;
+    let sx = 0.0;
+    let sy = 0.0;
+    let sz = 0.0;
+    let full = false;
+    for (let dz = -1; dz <= 1 && !full; dz++) {
+      for (let dy = -1; dy <= 1 && !full; dy++) {
+        for (let dx = -1; dx <= 1 && !full; dx++) {
+          const cx = ix + dx;
+          const cy = iy + dy;
+          const cz = iz + dz;
+          if (cx >= 0 && cy >= 0 && cz >= 0 && cx < BGX && cy < BGY && cz < BGZ) {
+            const c = (cz * BGY + cy) * BGX + cx;
+            const e = start[c + 1];
+            for (let k = start[c]; k < e && !full; k++) {
+              const j = order[k];
+              if (j != i) {
+                const ex = x[j] - px;
+                const ey = y[j] - py;
+                const ez = z[j] - pz;
+                const d = ex * ex + ey * ey + ez * ez;
+                if (d < BR2) {
+                  cnt++;
+                  avx += vx[j];
+                  avy += vy[j];
+                  avz += vz[j];
+                  apx += x[j];
+                  apy += y[j];
+                  apz += z[j];
+                  if (d < 2.25) {
+                    sx -= ex / (d + 0.01);
+                    sy -= ey / (d + 0.01);
+                    sz -= ez / (d + 0.01);
+                  }
+                  if (cnt >= BMAX) {
+                    full = true;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    // The steering, as steer() writes it.
+    let ax = (tx - px) * 0.02;
+    let ay = (ty - py) * 0.02;
+    let az = (tz - pz) * 0.02;
+    let damp = 0.0;
+    if (cnt > 0) {
+      const m = cnt.toF64();
+      ax += (avx / m) * 0.6 + (apx / m - px) * 0.15 + sx * 1.5;
+      ay += (avy / m) * 0.6 + (apy / m - py) * 0.15 + sy * 1.5;
+      az += (avz / m) * 0.6 + (apz / m - pz) * 0.15 + sz * 1.5;
+      damp = 0.6;
+    }
+    const fx = px - hx;
+    const fz = pz - hz;
+    const fd = fx * fx + fz * fz;
+    if (fd < 100.0 && py < 12.0) {
+      ax += fx * 30.0 / (fd + 1.0);
+      ay += 12.0;
+      az += fz * 30.0 / (fd + 1.0);
+    }
+    let wx = vx[i] + (ax - vx[i] * damp) * dt;
+    let wy = vy[i] + (ay - vy[i] * damp) * dt;
+    let wz = vz[i] + (az - vz[i] * damp) * dt;
+    const s = Math.sqrt(wx * wx + wy * wy + wz * wz);
+    if (s > 12.0) {
+      wx *= 12.0 / s;
+      wy *= 12.0 / s;
+      wz *= 12.0 / s;
+    } else if (s < 4.0 && s > 0.0) {
+      wx *= 4.0 / s;
+      wy *= 4.0 / s;
+      wz *= 4.0 / s;
+    }
+    nvx[i] = wx;
+    nvy[i] = wy;
+    nvz[i] = wz;
+  }
+  for (let i = 0; i < n; i++) {
+    vx[i] = nvx[i];
+    vy[i] = nvy[i];
+    vz[i] = nvz[i];
+    x[i] += vx[i] * dt;
+    y[i] += vy[i] * dt;
+    z[i] += vz[i] * dt;
+    if (y[i] < 3.0) {
+      y[i] = 3.0;
+      vy[i] = Math.abs(vy[i]);
+    }
+  }
+}
+
+// The heights' map: a cell every 4 m from (-160, -160), 0 outside.
+const HFR = 4.0;
+const HX0 = -160.0;
+const HZ0 = -160.0;
+const SPAN = 360.0;
+const RTOP = 230.0;
+const MCELL = 6.0;
+const MNY = 16;
+
+fn ground(hf: Array<f64>, x: f64, z: f64, hw: i32, hd: i32): f64 {
+  const gi = Math.floor((x - HX0) / HFR);
+  const gj = Math.floor((z - HZ0) / HFR);
+  if (gi < 0.0 || gj < 0.0 || gi >= hw.toF64() || gj >= hd.toF64()) {
+    return 0.0;
+  }
+  return hf[gj.toI32() * hw + gi.toI32()];
+}
+
+// a >>> b, which Peras does not write yet.
+fn ushr(a: i32, b: i32): i32 {
+  return (a >> b) & ((1 << (32 - b)) - 1);
+}
+
+// The page's random numbers, mulberry32, its state in st[0].
+fn rnd(st: inout Array<i32>): f64 {
+  const a = st[0].wrappingAdd(1831565813);
+  st[0] = a;
+  let t = (a ^ ushr(a, 15)).wrappingMul(1 | a);
+  t = t.wrappingAdd((t ^ ushr(t, 7)).wrappingMul(61 | t)) ^ t;
+  const r = t ^ ushr(t, 14);
+  let f = r.toF64();
+  if (f < 0.0) {
+    f += 4294967296.0;
+  }
+  return f / 4294967296.0;
+}
+
+// The traffic: each car follows the one ahead, and stops at a red light.
+@frame
+export fn traffic(cnt: Array<i32>, start: Array<i32>, s: inout Array<f64>, v: inout Array<f64>, vm: Array<f64>, llen: Array<f64>, ldir: Array<i32>, lp: Array<f64>, lxw: Array<f64>, lave: Array<i32>, ln: i32, dt: f64, green: bool): void {
+  for (let l = 0; l < ln; l++) {
+    const n = cnt[l];
+    if (n > 0) {
+      const st = start[l];
+      const len = llen[l];
+      const dir = ldir[l];
+      const p = lp[l];
+      const xw = lxw[l];
+      let red = green;
+      if (lave[l] == 1) {
+        red = !green;
+      }
+      for (let i = 0; i < n; i++) {
+        const j = st + i;
+        let a = st;
+        if (i + 1 < n) {
+          a = j + 1;
+        }
+        let gap = 1e9;
+        if (n > 1) {
+          gap = (s[a] - s[j] + len) % len - 6.0;
+        }
+        if (red) {
+          let along = len - s[j];
+          let ds = 0.0;
+          if (dir > 0) {
+            along = s[j];
+            ds = Math.ceil((along + 0.5) / p) * p - 1.0 - along;
+          } else {
+            ds = along - (Math.floor((along - xw - 1.5) / p) * p + xw + 1.0);
+          }
+          if (ds >= 0.0 && ds < gap) {
+            gap = ds;
+          }
+        }
+        let vv = v[j];
+        if (gap < vv * 1.4 + 1.5) {
+          vv = Math.max(0.0, (gap - 1.5) / 1.4);
+        } else {
+          vv = Math.min(vm[j], vv + 3.0 * dt);
+        }
+        v[j] = vv;
+        let ns = s[j] + vv * dt;
+        if (ns >= len) {
+          ns -= len;
+        }
+        s[j] = ns;
+      }
+    }
+  }
+}
+
+// The rain: each drop falls and drifts; one that reaches a roof or the
+// street splashes and starts again near the player. st: seed, splashes.
+@frame
+export fn rain(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, vy: inout Array<f64>, hf: Array<f64>, st: inout Array<i32>, n: i32, dt: f64, cx: f64, cz: f64, wind: f64, vb: f64, vr: f64, hw: i32, hd: i32): void {
+  for (let i = 0; i < n; i++) {
+    let yy = y[i] - vy[i] * dt;
+    let xx = x[i] + wind * dt;
+    const g = ground(hf, xx, z[i], hw, hd);
+    if (yy <= g) {
+      st[1] += 1;
+      xx = cx + (rnd(&st) - 0.5) * SPAN;
+      z[i] = cz + (rnd(&st) - 0.5) * SPAN;
+      yy = RTOP * (0.7 + 0.3 * rnd(&st));
+      vy[i] = vb + rnd(&st) * vr;
+    }
+    x[i] = xx;
+    y[i] = yy;
+  }
+}
+
+// The mist: each cell takes the density the wind brings, read between the
+// eight cells around where it comes from; the vents feed it.
+@frame
+export fn mist(d: Array<f64>, out: inout Array<f64>, solid: Array<u8>, src: Array<i32>, nsrc: i32, n: i32, t: f64, dt: f64, ox: f64, oz: f64): void {
+  const plane = MNY * n;
+  const keep = 1.0 - 0.06 * dt;
+  const top = n.toF64() - 1.001;
+  const ytop = MNY.toF64() - 1.001;
+  for (let k = 0; k < n; k++) {
+    for (let j = 0; j < MNY; j++) {
+      for (let i = 0; i < n; i++) {
+        const c = k * plane + j * n + i;
+        if (solid[c] != 0) {
+          out[c] = 0.0;
+        } else {
+          const x0 = ox + i.toF64() * MCELL;
+          const z0 = oz + k.toF64() * MCELL;
+          const wx = 3.0 + Math.sin(z0 * 0.021 + t * 0.3) * 2.2;
+          const wy = 0.8 + Math.sin(x0 * 0.03 + z0 * 0.017 + t * 0.5) * 0.6;
+          const wz = Math.cos(x0 * 0.019 - t * 0.25) * 2.2;
+          let x = i.toF64() - wx * dt / MCELL;
+          let y = j.toF64() - wy * dt / MCELL;
+          let z = k.toF64() - wz * dt / MCELL;
+          x = Math.max(0.0, Math.min(top, x));
+          y = Math.max(0.0, Math.min(ytop, y));
+          z = Math.max(0.0, Math.min(top, z));
+          const fa = Math.floor(x);
+          const fb = Math.floor(y);
+          const fe = Math.floor(z);
+          const fx = x - fa;
+          const fy = y - fb;
+          const fz = z - fe;
+          const p = fe.toI32() * plane + fb.toI32() * n + fa.toI32();
+          const c00 = d[p] + (d[p + 1] - d[p]) * fx;
+          const c01 = d[p + n] + (d[p + n + 1] - d[p + n]) * fx;
+          const c10 = d[p + plane] + (d[p + plane + 1] - d[p + plane]) * fx;
+          const c11 = d[p + plane + n] + (d[p + plane + n + 1] - d[p + plane + n]) * fx;
+          const lo = c00 + (c01 - c00) * fy;
+          const hi = c10 + (c11 - c10) * fy;
+          out[c] = (lo + (hi - lo) * fz) * keep;
+        }
+      }
+    }
+  }
+  for (let q = 0; q < nsrc; q++) {
+    const c = src[q];
+    out[c] = Math.min(4.0, out[c] + 6.0 * dt);
+    out[c + n] = Math.min(4.0, out[c + n] + 3.0 * dt);
+  }
+}
+
+// The jet pack's powder: each grain falls and drifts; one that lands is
+// written in landed, (x, z) a grain, for the page to paint. st[0]: grains landed.
+@frame
+export fn dust(x: inout Array<f64>, y: inout Array<f64>, z: inout Array<f64>, vx: inout Array<f64>, vy: inout Array<f64>, vz: inout Array<f64>, hf: Array<f64>, landed: inout Array<f64>, st: inout Array<i32>, n: i32, dt: f64, hw: i32, hd: i32): i32 {
+  let w = 0;
+  let m = 0;
+  for (let i = 0; i < n; i++) {
+    const ny = vy[i] - 4.0 * dt;
+    const nx = vx[i] + 0.8 * dt;
+    const nz = vz[i];
+    const px = x[i] + nx * dt;
+    const py = y[i] + ny * dt;
+    const pz = z[i] + nz * dt;
+    if (py <= ground(hf, px, pz, hw, hd)) {
+      landed[2 * m] = px;
+      landed[2 * m + 1] = pz;
+      m++;
+    } else {
+      x[w] = px;
+      y[w] = py;
+      z[w] = pz;
+      vx[w] = nx;
+      vy[w] = ny;
+      vz[w] = nz;
+      w++;
+    }
+  }
+  st[0] = m;
+  return w;
+}
+
+// ---------- the endless shores (I053): a square of 120 m beyond the rivers,
+// four blocks of 51 m, their buildings drawn from the square's own seed. ----------
+
+// A box, nine numbers: x0, x1, z0, z1, y0, y1, seed, kind, top; none past maxb.
+fn cbox(out: inout Array<f32>, base: i32, k: i32, maxb: i32, x0: f64, x1: f64, z0: f64, z1: f64, y0: f64, y1: f64, seed: f64, kind: f64, top: f64): i32 {
+  if (k >= maxb) {
+    return k;
+  }
+  const o = base + k * 9;
+  out[o] = x0.toF32();
+  out[o + 1] = x1.toF32();
+  out[o + 2] = z0.toF32();
+  out[o + 3] = z1.toF32();
+  out[o + 4] = y0.toF32();
+  out[o + 5] = y1.toF32();
+  out[o + 6] = seed.toF32();
+  out[o + 7] = kind.toF32();
+  out[o + 8] = top.toF32();
+  return k + 1;
+}
+
+// A building: a tower in three setbacks, or a block of one box.
+fn cbuilding(out: inout Array<f32>, st: inout Array<i32>, base: i32, k: i32, maxb: i32, x0: f64, x1: f64, z0: f64, z1: f64, hf: f64): i32 {
+  const r = rnd(&st);
+  const seed = rnd(&st) * 997.0;
+  const tall = rnd(&st) < 0.07 + 0.55 * hf;
+  let h = 0.0;
+  let kind = 0.0;
+  if (tall) {
+    h = 60.0 + Math.pow(rnd(&st), 1.6) * (70.0 + 330.0 * hf);
+    if (r < 0.45) {
+      kind = 2.0;
+    } else if (r < 0.8) {
+      kind = 3.0;
+    } else {
+      kind = 1.0;
+    }
+  } else {
+    const r1 = rnd(&st);
+    const r2 = rnd(&st);
+    h = 12.0 + r1 * 20.0 + hf * 22.0 * r2;
+    if (r >= 0.62) {
+      kind = 1.0;
+    }
+  }
+  const w = x1 - x0;
+  const d = z1 - z0;
+  let n = k;
+  if (h > 85.0 && w > 14.0 && d > 14.0) {
+    const h1 = h * (0.28 + 0.2 * rnd(&st));
+    const h2 = h * (0.6 + 0.18 * rnd(&st));
+    const i1 = 2.0 + rnd(&st) * 3.0;
+    const i2 = i1 + 2.0 + rnd(&st) * 3.0;
+    n = cbox(&out, base, n, maxb, x0, x1, z0, z1, 0.0, h1, seed, kind, h);
+    n = cbox(&out, base, n, maxb, x0 + i1, x1 - i1, z0 + i1, z1 - i1, h1, h2, seed, kind, h);
+    if (w - 2.0 * i2 > 4.0 && d - 2.0 * i2 > 4.0) {
+      n = cbox(&out, base, n, maxb, x0 + i2, x1 - i2, z0 + i2, z1 - i2, h2, h, seed, kind, h);
+    } else {
+      n = cbox(&out, base, n, maxb, x0 + i1, x1 - i1, z0 + i1, z1 - i1, h2, h, seed, kind, h);
+    }
+  } else {
+    n = cbox(&out, base, n, maxb, x0, x1, z0, z1, 0.0, h, seed, kind, h);
+  }
+  return n;
+}
+
+// A square: its seed from its place, then its four blocks, each one or two
+// large buildings or two rows of narrow ones. Gives the number of boxes.
+@frame
+export fn city(out: inout Array<f32>, st: inout Array<i32>, base: i32, side: i32, ci: i32, cj: i32, maxb: i32, x0: f64, z0: f64, hf: f64): i32 {
+  let salt = 461845907;
+  if (side > 0) {
+    salt = 1540483477;
+  }
+  st[0] = ci.wrappingMul(668265261) ^ cj.wrappingMul(374761393) ^ salt;
+  let k = 0;
+  for (let a = 0; a < 2; a++) {
+    for (let b = 0; b < 2; b++) {
+      const bx0 = x0 + a.toF64() * 60.0 + 6.0;
+      const bx1 = bx0 + 51.0;
+      const bz0 = z0 + b.toF64() * 60.0 + 6.0;
+      const bz1 = bz0 + 51.0;
+      if (rnd(&st) < 0.2 + 0.35 * hf) {
+        if (rnd(&st) < 0.5) {
+          k = cbuilding(&out, &st, base, k, maxb, bx0, bx1, bz0, bz1, hf);
+        } else {
+          const cut = bx0 + (bx1 - bx0) * (0.35 + 0.3 * rnd(&st));
+          k = cbuilding(&out, &st, base, k, maxb, bx0, cut - 1.0, bz0, bz1, hf);
+          k = cbuilding(&out, &st, base, k, maxb, cut + 1.0, bx1, bz0, bz1, hf);
+        }
+      } else {
+        const mid = (bz0 + bz1) / 2.0;
+        for (let row = 0; row < 2; row++) {
+          let za = bz0;
+          let zb = mid - 0.5;
+          if (row == 1) {
+            za = mid + 0.5;
+            zb = bz1;
+          }
+          let x = bx0;
+          while (x < bx1 - 6.0) {
+            const wdt = Math.min(bx1 - x, 8.0 + rnd(&st) * 14.0);
+            k = cbuilding(&out, &st, base, k, maxb, x, x + wdt - 0.4, za, zb, hf);
+            x += wdt;
+          }
+        }
+      }
+    }
+  }
+  return k;
+}
+
+// ---------- the soundtrack (I055): a night-city lo-fi at 88 beats a minute,
+// four bars of chords; pads of u voices a note, bass, arpeggio, kick, snare,
+// hats. st keeps the phases and filters, seed the noise; freq holds the four
+// bars' pad notes (16) then their bass notes (4). Every version computes the
+// same numbers in the same order. ----------
+const UMAX = 64;
+
+@frame
+export fn music(outL: inout Array<f64>, outR: inout Array<f64>, st: inout Array<f64>, seed: inout Array<i32>, freq: Array<f64>, n: i32, s0: f64, sr: f64, u: i32): void {
+  const stepLen = sr * 60.0 / 88.0 / 4.0;
+  const uf = u.toF64();
+  for (let i = 0; i < n; i++) {
+    const s = s0 + i.toF64();
+    const step = Math.floor(s / stepLen);
+    const pos = s - step * stepLen;
+    const st64 = step - Math.floor(step / 64.0) * 64.0;
+    const bar = Math.floor(st64 / 16.0).toI32();
+    const sb = (st64 - Math.floor(st64 / 16.0) * 16.0).toI32();
+    // pads: u saws a note, slightly detuned, through a gentle lowpass
+    let pad = 0.0;
+    for (let k = 0; k < 4; k++) {
+      const f = freq[bar * 4 + k];
+      for (let j = 0; j < u; j++) {
+        const idx = k * UMAX + j;
+        const det = 1.0 + (j.toF64() - (uf - 1.0) / 2.0) * 0.004;
+        let ph = st[idx] + f * det / sr;
+        if (ph >= 1.0) {
+          ph -= 1.0;
+        }
+        st[idx] = ph;
+        pad += 2.0 * ph - 1.0;
+      }
+    }
+    pad = pad / (4.0 * uf);
+    st[256] += 0.06 * (pad - st[256]);
+    const padv = st[256];
+    // bass: a saw on the root, six notes a bar
+    let bph = st[257] + freq[16 + bar] / sr;
+    if (bph >= 1.0) {
+      bph -= 1.0;
+    }
+    st[257] = bph;
+    let benv = 0.0;
+    if (sb == 0 || sb == 3 || sb == 6 || sb == 8 || sb == 11 || sb == 14) {
+      benv = 1.0 - pos / stepLen * 0.7;
+    }
+    st[258] += 0.08 * ((2.0 * bph - 1.0) * benv - st[258]);
+    const bass = st[258] * 0.55;
+    // arpeggio: a square an octave up, a note each sixteenth
+    let aph = st[259] + freq[bar * 4 + sb % 4] * 2.0 / sr;
+    if (aph >= 1.0) {
+      aph -= 1.0;
+    }
+    st[259] = aph;
+    let sq = -1.0;
+    if (aph < 0.5) {
+      sq = 1.0;
+    }
+    let aenv = 1.0 - pos / stepLen;
+    aenv = aenv * aenv;
+    const arp = sq * aenv * 0.06;
+    // kick: a sine falling in pitch
+    let kenv = 0.0;
+    if (sb == 0 || sb == 8 || (sb == 10 && bar % 2 == 1)) {
+      kenv = Math.max(0.0, 1.0 - pos / (stepLen * 1.6));
+    }
+    let kph = st[260] + (42.0 + 120.0 * kenv * kenv * kenv) / sr;
+    if (kph >= 1.0) {
+      kph -= 1.0;
+    }
+    st[260] = kph;
+    const kick = Math.sin(6.283185307179586 * kph) * kenv * 0.8;
+    // noise for the snare and the hats, its low part removed
+    seed[0] = seed[0].wrappingMul(1664525).wrappingAdd(1013904223);
+    const nz = ushr(seed[0], 8).toF64() / 16777216.0 * 2.0 - 1.0;
+    st[261] += 0.3 * (nz - st[261]);
+    const hp = nz - st[261];
+    let senv = 0.0;
+    if (sb == 4 || sb == 12) {
+      senv = Math.max(0.0, 1.0 - pos / (stepLen * 0.9));
+    }
+    const snare = hp * senv * senv * 0.3;
+    let henv = 0.0;
+    if (sb % 2 == 0) {
+      henv = Math.max(0.0, 1.0 - pos / (stepLen * 0.25));
+    }
+    const hat = hp * henv * 0.07;
+    const l = padv * 0.8 + bass + arp * 0.6 + kick + snare + hat * 0.7;
+    const r = padv * 0.8 + bass + arp + kick + snare * 0.9 + hat;
+    outL[i] = l / (1.0 + Math.abs(l));
+    outR[i] = r / (1.0 + Math.abs(r));
+  }
+}

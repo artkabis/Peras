@@ -1,0 +1,30 @@
+// Decision 0082, P2, c2: the store keeps its slots, made once by `reserve`;
+// a managed policy passes it numbers only.
+import { city } from "./city.peras";
+
+const BF = 9;
+const MAXB = 160;
+
+let slots: Array<f32> = [];
+let st: Array<i32> = [0];
+
+export fn reserve(n: i32): i32 {
+  for (let i = 0; i < n * MAXB * BF; i++) {
+    slots.push(0.0);
+  }
+  return slots.length;
+}
+
+@frame
+export fn draw(slot: i32, ci: i32, cj: i32): i32 {
+  return city(&slots, &st, slot * MAXB * BF, 1, ci, cj, MAXB, ci.toF64() * 120.0, cj.toF64() * 120.0, 0.5);
+}
+
+@frame
+export fn checksum(): f64 {
+  let t = 0.0;
+  for (let i = 0; i < slots.length; i++) {
+    t += slots[i].toF64() * ((i % 7) + 1).toF64();
+  }
+  return t;
+}

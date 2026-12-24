@@ -12,11 +12,11 @@
   },
   "devDependencies": {
     "@types/node": "26.6.6",
-    "perasc": "0.5.0",
+    "perasc": "0.6.0",
     "typescript": "6.0.3",
-    "vite": "8.3.5",
-    "vite-plugin-peras": "0.5.0",
+    "vite": "8.4.4",
+    "vite-plugin-peras": "0.6.0",
     "vitest": "5.1.0",
-    "vitest-peras": "0.5.0"
+    "vitest-peras": "0.6.0"
   }
 }

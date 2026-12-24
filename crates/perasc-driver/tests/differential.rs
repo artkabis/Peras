@@ -89,23 +89,34 @@ const PADS: [&str; 3] = [
     "const pz = `(${(i - 4).toString().padStart(i % 5, \"0\")}|${acc.toString().padStart(acc % 13, \"é\")}|${(i * 7).toI64().toString().padStart(9, \"\")})`; acc += pz.length + pz.indexOf(\"0\") * 3 + pz.indexOf(\"-\") * 5;",
 ];
 
+/// Decision 0086: a text's bytes, and the text bytes write, whole, broken in
+/// the middle of a character or given a byte no character has.
+const BYTES: [&str; 6] = [
+    "const raw = `${k}é${i}🌊`.toUtf8(); for (const b of raw) { acc += b.toI32() % 7; } acc += raw.length + raw.toText().unwrapOr(\"\").length;",
+    "let cut: Array<u8> = []; for (const b of `${s}é${i % 5}`.toUtf8()) { if (cut.length != i % 4) { cut.push(b); } else { cut.push((acc % 256).toU8()); } } acc += cut.toText().unwrapOr(\"none\").length * 3; if (cut.toText().isNone()) { acc += 1; }",
+    // Decision 0087: percent-encoding, its bytes summed.
+    "for (const b of encodeURIComponent(`${k} é${i}/🌊~'(${s})`).toUtf8()) { acc = acc * 3 % 100003 + b.toI32(); } acc += k.encodeURIComponent().length;",
+    // Decision 0088: the index given to an arrow, over numbers and strings.
+    "const ws2 = `${k},${s},a${i}`.split(\",\").filter((w, j) => j % 2 == i % 2 || w.length > 3).map((w, j) => w.length * 3 + j); acc += ws2.reduce((a, x) => (a * 7 + x) % 10007, 1) + ws2.findIndex((x, j) => x == j * 4) * 5; if (ws2.some((x, j) => j > 1 && x > 9)) { acc += 2; }",
+    "let rows2 = new Array(i % 4 + 1).fill(`${k}-`); const from2 = Array.from({ length: i % 5 }, (_, j) => `${j}${s}`); for (let j = 0; j < rows2.length; j++) { rows2[j] += k; acc += rows2[j].length * (j + 1); } for (let j = i % 3; j < from2.length; j++) { acc += from2[j].length * 7; } const five = new Array(5).fill(acc % 9); acc += five.reduce((a, x) => a * 2 + x, 0) % 1000;",
+    // Decision 0089: a queue of numbers and one of strings.
+    "let line = [i, acc % 7, 3]; line.unshift(acc % 5); line.push(i * 2); const front = line.shift().unwrapOr(-1); acc += front * 3 + line.shift().unwrapOr(0) + line.length; let said = `${k},${s},b`.split(\",\"); said.unshift(`${i}`); const heard = said.shift().unwrapOr(\"\"); acc += heard.length * 5 + said.shift().unwrapOr(\"none\").length + said.length;",
+];
+
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
-    // Decision 0045: two statements more that narrow an option through
-    // `&&`, `||`, `!` and `else`, unless the compiler is built as before it.
-    let narrows = std::env::var("PERAS_PROTO_NARROW").as_deref() != Ok("n0");
     // Decision 0069: the three statements of `LENT`.
     let base = if depth == 0 { 66 } else { 67 };
     // Decision 0074: the three statements of `PADS`.
-    let choices = base + 3 + PADS.len() + 2 * usize::from(narrows);
+    // Decision 0045: the two statements that narrow an option through
+    // `&&`, `||`, `!` and `else`.
+    let choices = base + 3 + PADS.len() + BYTES.len() + 2;
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
         c if c >= base && c < base + 3 => LENT[c - base].to_owned(),
-        c if (base + 3..base + 3 + PADS.len()).contains(&c) => {
-            PADS[c - base - 3].to_owned()
-        }
-        c if narrows && c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
-        c if narrows && c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
+        c if (base + 3..choices - 2).contains(&c) => [&PADS[..], &BYTES].concat()[c - base - 3].to_owned(),
+        c if c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
+        c if c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),
         1 => format!("acc += m.get({k}).unwrapOr({v});"),
         2 => format!("if (m.has({k})) {{ acc += {v}; }}"),
@@ -227,7 +238,7 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
         // its loop run as written.
         51 => "let grid: Array<i32> = []; for (let j = 0; j < 12; j++) { grid.push(j * 3 + i % 4); } let got = 0; for (let j = 0; j < 6; j++) { const c = (acc + j * 7) & 3; got += grid[c * 3 + 2] + twice(j); } acc += got % 97;".to_owned(),
         52 => "let row: Array<i32> = []; for (let j = 0; j < 20; j++) { row.push(j + i % 3); } const base = (i % 3) * 5; for (let j = 0; j < 5; j++) { poke(&row, j, row[base + j] + mixed(j, acc % 7)); } acc += row[0] + row[4];".to_owned(),
-        53 => "let few: Array<i32> = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; for (let j = 0; j < 6; j++) { const c = (j + i) & 7; if (c < 4) { acc += few[c * 2 + 1] + inc(j); } } const lo = i % 3 - 1; for (let j = 0; j < 4; j++) { if (lo + j >= 0) { acc += few[lo + j]; } }".to_owned(),
+        53 => "let few: Array<i32> = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; for (let j = 0; j < 6; j++) { const c = (j + i) & 7; if (c < 4) { acc += few[c * 2 + 1] + inc(j); } } const lo = i % 3 - 1; for (let j = 0; j < 4; j++) { if (lo + j >= 0) { acc += few[lo + j]; } } let lanes: Array<i32> = []; for (let j = 0; j < i % 11; j++) { lanes.push(j * 3 - acc % 5); } let other: Array<i32> = []; for (let j = 0; j < i % 9; j++) { other.push(j + 1); } for (let j = 0; j + 3 < lanes.length; j += 4) { if (j + 3 < other.length) { lanes.setVec4(j, lanes.vec4(j) * i32x4.splat(2) + other.vec4(j)); } } for (let j = 0; j + 2 < lanes.length; j += 3) { acc += lanes[j] + lanes[j + 1] * 2 + lanes[j + 2] * 3; } for (let j = 0; j + 3 < lanes.length; j += 4) { if (j + 3 < other.length) { acc += (lanes.vec4(j) + other.vec4(j)).lane(1); } } const vq = i32x4(acc % 7, i % 5 - 2, -2147483, i); const wq = i32x4(3, i % 3, 0, 0 - i); const mq = vq.lt(wq); acc += i32x4.select(mq, vq.abs(), wq).sum() + mq.lane(1) + vq.ge(wq).lane(2); const gq = (vq.toF32x4() * f32x4.splat(0.5)).sqrt(); acc += gq.toI32x4().sum() + gq.ne(gq).lane(3) + f32x4.select(gq.gt(f32x4.splat(1.0)), gq, f32x4.splat(2.0)).toI32x4().lane(0);".to_owned(),
         c @ 54..=63 => put_back_case(c),
         // Decision 0051: calls in a loop to small functions that give
         // several results, return early, divide, read and write a lent

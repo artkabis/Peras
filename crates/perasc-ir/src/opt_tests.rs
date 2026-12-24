@@ -524,3 +524,64 @@ fn loops_that_change_a_length_assign_the_index_or_call_keep_their_checks() {
         assert_eq!(loops(&after), loops(&before), "{after}");
     }
 }
+
+/// Decision 0078's v1b: a loop written `i + 3 < xs.length; i += 4` proves its
+/// reads and writes of four lanes, and keeps every result and trap of the
+/// loop as written: a shorter second array still stops it where it did.
+#[test]
+fn a_loop_of_four_lanes_proves_its_bounds() {
+    let source = "export fn f(n: i32, m: i32): i32 {\n  \
+        let xs: Array<i32> = [];\n  for (let k = 0; k < n; k++) xs.push(k);\n  \
+        let ys: Array<i32> = [];\n  for (let k = 0; k < m; k++) ys.push(2 * k);\n  \
+        for (let i = 0; i + 3 < xs.length; i += 4) {\n    \
+          xs.setVec4(i, xs.vec4(i) + ys.vec4(i));\n  }\n  \
+        let total = 0;\n  for (let i = 0; i < xs.length; i++) total += xs[i];\n  \
+        return total;\n}\n";
+    // The loop of four lanes is versioned: under its guard, a copy with no
+    // check; the loop as written, its six checks kept, otherwise.
+    let (_, after) = same_results(source, &pairs(0..=9, 0..=9));
+    let text = after.to_string();
+    let fast = text
+        .split("2147483644")
+        .nth(1)
+        .and_then(|rest| rest.split("  else").next())
+        .unwrap_or_default();
+    assert!(!fast.is_empty() && !fast.contains("check_index"), "{after}");
+    // A step larger than the lanes the condition covers proves nothing.
+    let wide = source.replace("i += 4", "i += 5");
+    let (_, kept) = same_results(&wide, &pairs(0..=9, 0..=9));
+    assert!(!kept.to_string().contains("2147483644"), "{kept}");
+}
+
+/// Finding F391: what no exported function reaches is emptied, its texts
+/// too, and what is reached by any way stays: a call, a call with several
+/// results, a function value, itself.
+#[test]
+fn functions_no_call_reaches_are_emptied() {
+    let source = "struct Pair { a: i32; b: i32; }\n\
+                  fn lost(n: i32): String { return `lost ${n}`; }\n\
+                  fn losing(n: i32): String { return lost(n) + lost(n + 1); }\n\
+                  fn called(n: i32): i32 { return n * 3; }\n\
+                  fn pair(n: i32): Pair { return Pair(called(n), n); }\n\
+                  fn valued(n: i32): i32 { return deep(n, 4); }\n\
+                  fn deep(n: i32, d: i32): i32 { if (d == 0) { return n; } return deep(n, d - 1) * 2 + deep(1, d - 1); }\n\
+                  fn apply(f: (i32) => i32, n: i32): i32 { return f(n); }\n\
+                  export fn main(n: i32): i32 { const p = pair(n); return p.a + p.b + apply(valued, n); }\n";
+    let after = optimized(&compile(source));
+    let names = |empty: bool| -> Vec<&str> {
+        after
+            .functions
+            .iter()
+            .filter(|f| f.body.is_empty() == empty)
+            .map(|f| f.name.as_str())
+            .collect()
+    };
+    assert_eq!(names(true), ["lost", "losing"]);
+    assert_eq!(names(false).len(), after.functions.len() - 2);
+    assert!(after.data.iter().all(Vec::is_empty));
+    let seventh = after.functions.get(7).map(|f| f.name.as_str());
+    assert_eq!(seventh, Some("main"));
+    let id = FnId(7);
+    let args = [Value::I32(5)];
+    assert_eq!(run(&after, id, &args), run(&compile(source), id, &args));
+}

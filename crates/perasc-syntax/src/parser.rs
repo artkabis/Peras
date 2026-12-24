@@ -114,6 +114,8 @@ struct Parser<'src> {
     unterminated: Vec<u32>,
     /// Number of loops around the current statement, for `break` and `continue`.
     loop_depth: usize,
+    /// Whether `encodeURIComponent(x)` is JavaScript's (decision 0087).
+    encodes: bool,
 }
 
 const EOF: Token = Token {
@@ -133,7 +135,21 @@ impl<'src> Parser<'src> {
             recovering: false,
             unterminated: Vec::new(),
             loop_depth: 0,
+            encodes: Self::encodes(source, tokens),
         }
+    }
+
+    /// Whether `encodeURIComponent(x)` is JavaScript's: every use of the name
+    /// is a call or a method, so none gives it to something of the program.
+    fn encodes(source: &str, tokens: &[Token]) -> bool {
+        let near = |i: usize| tokens.get(i).map_or(TokenKind::Eof, |t| t.kind);
+        !tokens.iter().enumerate().any(|(i, t)| {
+            let before = near(i.wrapping_sub(1));
+            t.kind == TokenKind::Ident
+                && t.text(source) == "encodeURIComponent"
+                && before != TokenKind::Dot
+                && (before == TokenKind::Fn || near(i + 1) != TokenKind::LParen)
+        })
     }
 
     // --- Token navigation ---------------------------------------------------
@@ -624,12 +640,16 @@ impl<'src> Parser<'src> {
         if self.at_word("extern") {
             return self.extern_decl(start);
         }
-        let mut attributes = Vec::new();
-        while self.eat(TokenKind::At).is_some() {
-            attributes.extend(self.ident(NameOf::Attribute));
-        }
+        let attributes = self.attributes();
         let exported = self.eat(TokenKind::Export).is_some();
         let is_async = self.eat(TokenKind::Async).is_some();
+        // An attribute before what is not a function is read by nothing.
+        if !self.at(TokenKind::Fn)
+            && let Some(first) = attributes.first()
+        {
+            let name = self.ast.name(first.symbol).to_owned();
+            self.soft_error(errors::attribute(first.span, &name, false));
+        }
 
         if self.at_word("function") {
             let token = self.peek();
@@ -831,10 +851,7 @@ impl<'src> Parser<'src> {
         let mut methods = Vec::new();
         while !self.at(TokenKind::RBrace) && !self.at_eof() {
             self.recovering = false;
-            let mut attributes = Vec::new();
-            while self.eat(TokenKind::At).is_some() {
-                attributes.extend(self.ident(NameOf::Attribute));
-            }
+            let attributes = self.attributes();
             if !self.at(TokenKind::Fn) {
                 let found = self.peek();
                 self.expect(TokenKind::Fn, "fn");
@@ -1222,21 +1239,28 @@ impl<'src> Parser<'src> {
     }
 
     /// `let` or `const`, after which the caller expects `;`.
+    /// `@frame` and the attributes before an item; one the compiler does not
+    /// know is refused (decision 0081, finding F366).
+    fn attributes(&mut self) -> Vec<Ident> {
+        let mut attributes = Vec::new();
+        while self.eat(TokenKind::At).is_some() {
+            if let Some(name) = self.ident(NameOf::Attribute) {
+                let text = self.ast.name(name.symbol).to_owned();
+                if text != "frame" {
+                    self.soft_error(errors::attribute(name.span, &text, true));
+                }
+                attributes.push(name);
+            }
+        }
+        attributes
+    }
+
     fn local(&mut self) -> Option<Local> {
         let keyword = self.bump();
         let mutable = keyword.kind != TokenKind::Const;
         let name = self.ident(NameOf::Variable)?;
         let ty = self.eat(TokenKind::Colon).map(|_| self.ty());
         let init = self.eat(TokenKind::Eq).map(|_| self.expr());
-        // Decision 0028's option 2c, prototyped: `const x = e else { … };`.
-        let otherwise = if std::env::var("PERAS_PROTO_TAKE").as_deref() == Ok("c")
-            && init.is_some()
-            && self.eat(TokenKind::Else).is_some()
-        {
-            self.block()
-        } else {
-            None
-        };
         if !mutable && init.is_none() && !self.recovering {
             let text = self.text(keyword).to_owned();
             let name_text = self.ast.name(name.symbol).to_owned();
@@ -1248,7 +1272,6 @@ impl<'src> Parser<'src> {
             name,
             ty,
             init,
-            otherwise,
         })
     }
 
@@ -1277,6 +1300,17 @@ impl<'src> Parser<'src> {
             return StmtKind::Error;
         }
         let token = self.peek();
+        if let Some((operator, width)) = self.compound_bitwise() {
+            let start = token.span.start;
+            for _ in 0..width {
+                self.bump();
+            }
+            let span = self.since(start);
+            let binary = &operator[..operator.len() - 1];
+            self.error(errors::compound_bitwise(span, operator, binary));
+            self.expr();
+            return StmtKind::Error;
+        }
         if let Some(op) = errors::assign_op(token.kind) {
             self.bump();
             self.check_target(target);

@@ -240,33 +240,12 @@ fn a_match_left_from_an_arm_releases_the_value_it_matched() {
     }
 }
 
-/// Decision 0067's prototype j1w, `T.fromJson` read and `x.toJson()` written
-/// in the module: each case of the fixtures gives what the managed module gives, in the interpreter and
-/// in WebAssembly on the debug allocator, with nothing left on the heap. The
-/// option is read from the environment when the module is lowered: the test
-/// runs itself again with it set.
+/// Decision 0067's j1w, `T.fromJson` read and `x.toJson()` written in the
+/// module: each case of the fixtures gives what the managed module gives, in
+/// the interpreter and in WebAssembly on the debug allocator, with nothing
+/// left on the heap.
 #[test]
 fn json_in_an_owned_module_gives_what_the_managed_module_gives() {
-    const OPTION: &str = "PERAS_PROTO_JSON_OWNED";
-    if std::env::var(OPTION).as_deref() != Ok("j1w") {
-        let me = std::env::current_exe().unwrap_or_else(|e| unreachable!("{e}"));
-        let out = std::process::Command::new(me)
-            .args([
-                "--exact",
-                "json_in_an_owned_module_gives_what_the_managed_module_gives",
-                "--nocapture",
-            ])
-            .env(OPTION, "j1w")
-            .output()
-            .unwrap_or_else(|e| unreachable!("{e}"));
-        let text = String::from_utf8_lossy(&out.stdout);
-        assert!(
-            out.status.success() && text.contains("1 passed"),
-            "{text}{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        return;
-    }
     for source in [
         include_str!("fixtures/json_owned.peras"),
         include_str!("fixtures/json_owned_write.peras"),

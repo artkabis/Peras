@@ -1,0 +1,55 @@
+// Decision 0090, D1 to D4 with the package, d1 or d2.
+import { PlainDate, daysInMonth, instantToIso, parseInstant } from "dates-peras";
+
+// D1: a line an invoice, `2026-01-31,1250`, due 30 days later.
+export fn invoices(text: String, today: String): f64 {
+  const now = PlainDate.parse(today).unwrapOr(PlainDate.fromEpochDays(0));
+  let months = new Array(12).fill(0.0);
+  let late = 0;
+  for (const line of text.split("\n")) {
+    const parts = line.split(",");
+    const issued = PlainDate.parse(parts[0]);
+    if (issued.isNone()) continue;
+    const due = issued.addDays(30);
+    if (due.isBefore(now)) late += 1;
+    months[due.month() - 1] += parts[1].parseF64().unwrapOr(0.0);
+  }
+  let sum = late.toF64();
+  for (let m = 0; m < 12; m++) sum += months[m] * (m + 1).toF64();
+  return sum;
+}
+
+// D2: the weeks a month's page shows, for each month of `years` years.
+export fn calendar(years: i32): i32 {
+  let sum = 0;
+  for (let year = 1800; year < 1800 + years; year++) {
+    for (let month = 1; month <= 12; month++) {
+      const first = PlainDate.of(year, month, 1).unwrapOr(PlainDate.fromEpochDays(0));
+      sum = sum * 3 + (first.weekday() - 1 + daysInMonth(year, month) + 6) / 7;
+      sum %= 1000003;
+    }
+  }
+  return sum;
+}
+
+// D3: a log's timestamps written, then read back.
+export fn journal(lines: i32): f64 {
+  let sum = 0.0;
+  for (let i = 0; i < lines; i++) {
+    const text = instantToIso(1766500000000.0 + i.toF64() * 7654321.0);
+    sum += parseInstant(text).unwrapOr(0.0) % 1000.0;
+  }
+  return sum;
+}
+
+// D4: each subscription ends 1 to 24 months later, the last day of the month
+// when it has no such day.
+export fn subscriptions(count: i32): i32 {
+  let sum = 0;
+  const epoch = PlainDate.fromEpochDays(0);
+  for (let i = 0; i < count; i++) {
+    const start = epoch.addDays(19000 + i % 3000);
+    sum += epoch.daysUntil(start.addMonths(1 + i % 24));
+  }
+  return sum;
+}

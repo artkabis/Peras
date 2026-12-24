@@ -1,0 +1,551 @@
+import { expansion, growth } from "./clock.peras";
+
+// The universe's structure, computed as cosmologists do: a Gaussian field of
+// the measured spectrum, moved by Zel'dovich's approximation, then by gravity
+// on a mesh (particle-mesh), from the first hundred million years to today.
+// Lengths are in cells of the mesh, time is the scale factor `a`, 1 today,
+// momenta are a² dx/dt in units of Hubble's constant.
+
+// Planck 2018 (TT,TE,EE+lowE+lensing+BAO): matter, baryons, the expansion today, the spectrum's slope and its height.
+const MATTER = 0.3111;
+const BARYONS = 0.0490;
+const HUBBLE = 0.6766;
+const SLOPE = 0.9665;
+const SIGMA8 = 0.8102;
+const TAU = 2.0 * Math.PI;
+
+// --- The spectrum ----------------------------------------------------------
+
+// The transfer function of Eisenstein and Hu (1998), without the acoustic
+// oscillations, `k` in 1/Mpc.
+export fn transfer(k: f64): f64 {
+  const m = MATTER * HUBBLE * HUBBLE;
+  const b = BARYONS * HUBBLE * HUBBLE;
+  const ratio = BARYONS / MATTER;
+  const s = 44.5 * Math.log(9.83 / m) / (1.0 + 10.0 * b.pow(0.75)).sqrt();
+  const alpha = 1.0 -
+    0.328 * Math.log(431.0 * m) * ratio +
+    0.38 * Math.log(22.3 * m) * ratio * ratio;
+  const ks = 0.43 * k * s;
+  const shape = MATTER * HUBBLE * (alpha + (1.0 - alpha) / (1.0 + ks * ks * ks * ks));
+  const theta = 2.7255 / 2.7;
+  const q = k / HUBBLE * theta * theta / shape;
+  const l = Math.log(2.0 * Math.E + 1.8 * q);
+  const c = 14.2 + 731.0 / (1.0 + 62.5 * q);
+  return l / (l + c * q * q);
+}
+
+// The spectrum before it is given its height.
+fn shapeOf(k: f64): f64 {
+  const t = transfer(k);
+  return k.pow(SLOPE) * t * t;
+}
+
+// The height that gives the ripples measured in balls of 8 Mpc/h, sigma 8.
+export fn height(): f64 {
+  const radius = 8.0 / HUBBLE;
+  const steps = 2000;
+  const from = Math.log(1e-4);
+  const h = (Math.log(50.0) - from) / steps.toF64();
+  let sum = 0.0;
+  for (let i = 0; i <= steps; i++) {
+    const k = (from + h * i.toF64()).exp();
+    const x = k * radius;
+    const ball = 3.0 * (x.sin() - x * x.cos()) / (x * x * x);
+    let w = 1.0;
+    if (i == 0 || i == steps) w = 0.5;
+    sum += w * shapeOf(k) * ball * ball * k * k * k;
+  }
+  return SIGMA8 * SIGMA8 * 2.0 * Math.PI * Math.PI / (sum * h);
+}
+
+// --- Fourier ---------------------------------------------------------------
+
+// The cosines and sines of a transform of `n` points.
+export fn turns(cosine: inout Array<f32>, sine: inout Array<f32>, n: i32): void {
+  for (let i = 0; i < n / 2; i++) {
+    const angle = TAU * i.toF64() / n.toF64();
+    cosine[i] = angle.cos().toF32();
+    sine[i] = angle.sin().toF32();
+  }
+}
+
+// `n` transforms of `n` points at once, side by side: row after row, the
+// column `x` of `re` and `im` is one of them. `way` is -1 there, 1 back.
+@frame
+fn columns(
+  re: inout Array<f32>,
+  im: inout Array<f32>,
+  cosine: Array<f32>,
+  sine: Array<f32>,
+  n: i32,
+  way: f32,
+): void {
+  // The rows in the order of their bits reversed.
+  let j = 0;
+  for (let i = 0; i < n; i++) {
+    if (i < j) {
+      for (let x = 0; x < n; x += 4) {
+        const r = re.vec4(i * n + x);
+        const m = im.vec4(i * n + x);
+        re.setVec4(i * n + x, re.vec4(j * n + x));
+        im.setVec4(i * n + x, im.vec4(j * n + x));
+        re.setVec4(j * n + x, r);
+        im.setVec4(j * n + x, m);
+      }
+    }
+    let bit = n / 2;
+    while (bit > 0 && (j & bit) != 0) {
+      j -= bit;
+      bit = bit / 2;
+    }
+    j += bit;
+  }
+  for (let half = 1; half < n; half = half * 2) {
+    const step = n / (2 * half);
+    for (let k = 0; k < half; k++) {
+      const c = f32x4.splat(cosine[k * step]);
+      const s = f32x4.splat(sine[k * step] * way);
+      for (let i = k; i < n; i += 2 * half) {
+        const a = i * n;
+        const b = (i + half) * n;
+        for (let x = 0; x < n; x += 4) {
+          const br = re.vec4(b + x);
+          const bi = im.vec4(b + x);
+          const tr = br * c - bi * s;
+          const ti = br * s + bi * c;
+          const ar = re.vec4(a + x);
+          const ai = im.vec4(a + x);
+          re.setVec4(a + x, ar + tr);
+          im.setVec4(a + x, ai + ti);
+          re.setVec4(b + x, ar - tr);
+          im.setVec4(b + x, ai - ti);
+        }
+      }
+    }
+  }
+}
+
+// The transform of a cube, in place, an axis after the other, through two
+// buffers of `n` × `n`.
+@frame
+export fn fourier(
+  re: inout Array<f32>,
+  im: inout Array<f32>,
+  br: inout Array<f32>,
+  bi: inout Array<f32>,
+  cosine: Array<f32>,
+  sine: Array<f32>,
+  n: i32,
+  way: f32,
+): void {
+  const plane = n * n;
+  for (let z = 0; z < n; z++) {
+    const base = z * plane;
+    // Along x: the plane read across.
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        br[x * n + y] = re[base + y * n + x];
+        bi[x * n + y] = im[base + y * n + x];
+      }
+    }
+    columns(&br, &bi, cosine, sine, n, way);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        re[base + y * n + x] = br[x * n + y];
+        im[base + y * n + x] = bi[x * n + y];
+      }
+    }
+    // Along y.
+    for (let i = 0; i < plane; i += 4) {
+      br.setVec4(i, re.vec4(base + i));
+      bi.setVec4(i, im.vec4(base + i));
+    }
+    columns(&br, &bi, cosine, sine, n, way);
+    for (let i = 0; i < plane; i += 4) {
+      re.setVec4(base + i, br.vec4(i));
+      im.setVec4(base + i, bi.vec4(i));
+    }
+  }
+  // Along z.
+  for (let y = 0; y < n; y++) {
+    for (let z = 0; z < n; z++) {
+      for (let x = 0; x < n; x += 4) {
+        br.setVec4(z * n + x, re.vec4(z * plane + y * n + x));
+        bi.setVec4(z * n + x, im.vec4(z * plane + y * n + x));
+      }
+    }
+    columns(&br, &bi, cosine, sine, n, way);
+    for (let z = 0; z < n; z++) {
+      for (let x = 0; x < n; x += 4) {
+        re.setVec4(z * plane + y * n + x, br.vec4(z * n + x));
+        im.setVec4(z * plane + y * n + x, bi.vec4(z * n + x));
+      }
+    }
+  }
+}
+
+// The wave number of the row `i`, from -n/2 to n/2, times 2 pi / n.
+fn wave(i: i32, n: i32): f64 {
+  let k = i;
+  if (i > n / 2) k = i - n;
+  return TAU * k.toF64() / n.toF64();
+}
+
+// --- The first ripples -----------------------------------------------------
+
+// Numbers drawn at random from a seed, their mean 0 and their spread 1: what
+// inflation is thought to have left, the same in every engine.
+export fn draws(re: inout Array<f32>, im: inout Array<f32>, count: i32, seed: i32): void {
+  let state = seed.toU32();
+  for (let i = 0; i < count; i++) {
+    state = state.wrappingMul(1664525).wrappingAdd(1013904223);
+    let u = state ^ (state >>> 16);
+    u = u.wrappingMul(2146121005);
+    u = u ^ (u >>> 15);
+    state = state.wrappingMul(1664525).wrappingAdd(1013904223);
+    let v = state ^ (state >>> 16);
+    v = v.wrappingMul(2146121005);
+    v = v ^ (v >>> 15);
+    const radius = (-2.0 * Math.log((u.toF64() + 0.5) / 4294967296.0)).sqrt();
+    re[i] = (radius * (TAU * v.toF64() / 4294967296.0).cos()).toF32();
+    im[i] = 0.0;
+  }
+}
+
+// The waves of the density today, had it grown as small ripples do, from the
+// waves of the draws; `cell` is a cell's side in Mpc.
+export fn colour(re: inout Array<f32>, im: inout Array<f32>, n: i32, cell: f64): void {
+  const tall = height();
+  const volume = cell * cell * cell;
+  // Drawn once for each length of wave, `|k|²` a whole number.
+  const most = 3 * (n / 2) * (n / 2);
+  let scale = new Array(most + 1).fill(0.0);
+  for (let i = 1; i <= most; i++) {
+    const k = TAU * i.toF64().sqrt() / (n.toF64() * cell);
+    scale[i] = (tall * shapeOf(k) / volume).sqrt();
+  }
+  let at = 0;
+  for (let z = 0; z < n; z++) {
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const kx = x.min(n - x);
+        const ky = y.min(n - y);
+        const kz = z.min(n - z);
+        const s = scale[kx * kx + ky * ky + kz * kz].toF32();
+        re[at] *= s;
+        im[at] *= s;
+        at += 1;
+      }
+    }
+  }
+}
+
+// Two real fields made from the waves of the density in one transform: the
+// displacement along `first` and, in the other half, along `second`; 3 is
+// the density itself.
+export fn displace(
+  re: Array<f32>,
+  im: Array<f32>,
+  outR: inout Array<f32>,
+  outI: inout Array<f32>,
+  n: i32,
+  first: i32,
+  second: i32,
+): void {
+  const norm = 1.0 / (n * n * n).toF64();
+  let at = 0;
+  for (let z = 0; z < n; z++) {
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        let k = [wave(x, n), wave(y, n), wave(z, n), 0.0];
+        const k2 = k[0] * k[0] + k[1] * k[1] + k[2] * k[2];
+        const r = re[at].toF64() * norm;
+        const m = im[at].toF64() * norm;
+        let or = 0.0;
+        let oi = 0.0;
+        // At n/2 a wave and its opposite are one, and move nothing.
+        const edge = x * 2 == n || y * 2 == n || z * 2 == n;
+        if (at > 0 && !edge) {
+          // i k / k² times the wave.
+          const f = k[first] / k2;
+          or = -m * f;
+          oi = r * f;
+          if (second == 3) {
+            // plus i times the density
+            or -= m;
+            oi += r;
+          } else {
+            const g = k[second] / k2;
+            // i times (i k / k² times the wave)
+            or -= r * g;
+            oi -= m * g;
+          }
+        }
+        outR[at] = or.toF32();
+        outI[at] = oi.toF32();
+        at += 1;
+      }
+    }
+  }
+}
+
+// Each particle put at its place on the mesh, moved by the displacement as it
+// has grown at `a`, with the momentum that goes with it: Zel'dovich.
+export fn start(
+  x: inout Array<f32>,
+  p: inout Array<f32>,
+  moved: Array<f32>,
+  n: i32,
+  axis: i32,
+  a: f64,
+): void {
+  const d = growth(a);
+  const e = 1e-4;
+  const slope = (growth(a + e) - growth(a - e)) / (2.0 * e);
+  const push = a * a * a * expansion(a) * slope;
+  const size = n.toF64();
+  for (let i = 0; i < n * n * n; i++) {
+    let q = i % n;
+    if (axis == 1) q = i / n % n;
+    if (axis == 2) q = i / (n * n);
+    let at = q.toF64() + d * moved[i].toF64();
+    if (at < 0.0) at += size;
+    if (at >= size) at -= size;
+    x[i] = at.toF32();
+    p[i] = (push * moved[i].toF64()).toF32();
+  }
+}
+
+// --- Gravity ---------------------------------------------------------------
+
+// The density over its mean, less one: each particle shared between the eight
+// cells around it.
+@frame
+export fn deposit(
+  x: Array<f32>,
+  y: Array<f32>,
+  z: Array<f32>,
+  rho: inout Array<f32>,
+  im: inout Array<f32>,
+  count: i32,
+  n: i32,
+): void {
+  const cells = n * n * n;
+  const mean = cells.toF32() / count.toF32();
+  for (let i = 0; i < cells; i++) {
+    rho[i] = -1.0;
+    im[i] = 0.0;
+  }
+  const mask = n - 1;
+  for (let i = 0; i < count; i++) {
+    const ix = x[i].toI32();
+    const iy = y[i].toI32();
+    const iz = z[i].toI32();
+    const fx = x[i] - ix.toF32();
+    const fy = y[i] - iy.toF32();
+    const fz = z[i] - iz.toF32();
+    const x0 = ix & mask;
+    const x1 = (ix + 1) & mask;
+    const y0 = (iy & mask) * n;
+    const y1 = ((iy + 1) & mask) * n;
+    const z0 = (iz & mask) * n * n;
+    const z1 = ((iz + 1) & mask) * n * n;
+    const w1 = fz * mean;
+    const w0 = mean - w1;
+    const a = w0 * (1.0 - fy);
+    const b = w0 * fy;
+    const c = w1 * (1.0 - fy);
+    const d = w1 * fy;
+    const g = 1.0 - fx;
+    rho[z0 + y0 + x0] += a * g;
+    rho[z0 + y0 + x1] += a * fx;
+    rho[z0 + y1 + x0] += b * g;
+    rho[z0 + y1 + x1] += b * fx;
+    rho[z1 + y0 + x0] += c * g;
+    rho[z1 + y0 + x1] += c * fx;
+    rho[z1 + y1 + x0] += d * g;
+    rho[z1 + y1 + x1] += d * fx;
+  }
+}
+
+// The potential's waves from the density's: Poisson's equation on the mesh.
+export fn potential(re: inout Array<f32>, im: inout Array<f32>, n: i32, a: f64): void {
+  const factor = -1.5 * MATTER / a / (n * n * n).toF64();
+  let s2 = new Array(n).fill(0.0);
+  for (let i = 0; i < n; i++) {
+    const s = 2.0 * (Math.PI * i.toF64() / n.toF64()).sin();
+    s2[i] = s * s;
+  }
+  let at = 0;
+  for (let z = 0; z < n; z++) {
+    for (let y = 0; y < n; y++) {
+      const zy = s2[z] + s2[y];
+      for (let x = 0; x < n; x++) {
+        let g = 0.0;
+        if (at > 0) g = factor / (zy + s2[x]);
+        re[at] *= g.toF32();
+        im[at] *= g.toF32();
+        at += 1;
+      }
+    }
+  }
+}
+
+// The pull along each axis, less the potential's slope.
+@frame
+export fn pull(
+  phi: Array<f32>,
+  gx: inout Array<f32>,
+  gy: inout Array<f32>,
+  gz: inout Array<f32>,
+  n: i32,
+): void {
+  const mask = n - 1;
+  for (let z = 0; z < n; z++) {
+    const z0 = z * n * n;
+    const zp = ((z + 1) & mask) * n * n;
+    const zm = ((z - 1) & mask) * n * n;
+    for (let y = 0; y < n; y++) {
+      const y0 = y * n;
+      const yp = ((y + 1) & mask) * n;
+      const ym = ((y - 1) & mask) * n;
+      for (let x = 0; x < n; x++) {
+        const at = z0 + y0 + x;
+        gx[at] = 0.5 * (phi[z0 + y0 + ((x - 1) & mask)] - phi[z0 + y0 + ((x + 1) & mask)]);
+        gy[at] = 0.5 * (phi[z0 + ym + x] - phi[z0 + yp + x]);
+        gz[at] = 0.5 * (phi[zm + y0 + x] - phi[zp + y0 + x]);
+      }
+    }
+  }
+}
+
+// Each particle's momentum changed by the pull where it is, read as it was
+// shared; then the particle moved.
+@frame
+export fn move(
+  x: inout Array<f32>,
+  y: inout Array<f32>,
+  z: inout Array<f32>,
+  px: inout Array<f32>,
+  py: inout Array<f32>,
+  pz: inout Array<f32>,
+  gx: Array<f32>,
+  gy: Array<f32>,
+  gz: Array<f32>,
+  count: i32,
+  n: i32,
+  kick: f32,
+  drift: f32,
+): void {
+  const mask = n - 1;
+  const size = n.toF32();
+  for (let i = 0; i < count; i++) {
+    const ix = x[i].toI32();
+    const iy = y[i].toI32();
+    const iz = z[i].toI32();
+    const fx = x[i] - ix.toF32();
+    const fy = y[i] - iy.toF32();
+    const fz = z[i] - iz.toF32();
+    const x0 = ix & mask;
+    const x1 = (ix + 1) & mask;
+    const y0 = (iy & mask) * n;
+    const y1 = ((iy + 1) & mask) * n;
+    const z0 = (iz & mask) * n * n;
+    const z1 = ((iz + 1) & mask) * n * n;
+    const a = (1.0 - fz) * (1.0 - fy);
+    const b = (1.0 - fz) * fy;
+    const c = fz * (1.0 - fy);
+    const d = fz * fy;
+    const g = 1.0 - fx;
+    const near = f32x4(a * g, a * fx, b * g, b * fx);
+    const far = f32x4(c * g, c * fx, d * g, d * fx);
+    const i0 = z0 + y0;
+    const i1 = z0 + y1;
+    const i2 = z1 + y0;
+    const i3 = z1 + y1;
+    const ax = (
+      f32x4(gx[i0 + x0], gx[i0 + x1], gx[i1 + x0], gx[i1 + x1]) * near +
+        f32x4(gx[i2 + x0], gx[i2 + x1], gx[i3 + x0], gx[i3 + x1]) * far
+    ).sum();
+    const ay = (
+      f32x4(gy[i0 + x0], gy[i0 + x1], gy[i1 + x0], gy[i1 + x1]) * near +
+        f32x4(gy[i2 + x0], gy[i2 + x1], gy[i3 + x0], gy[i3 + x1]) * far
+    ).sum();
+    const az = (
+      f32x4(gz[i0 + x0], gz[i0 + x1], gz[i1 + x0], gz[i1 + x1]) * near +
+        f32x4(gz[i2 + x0], gz[i2 + x1], gz[i3 + x0], gz[i3 + x1]) * far
+    ).sum();
+    px[i] += ax * kick;
+    py[i] += ay * kick;
+    pz[i] += az * kick;
+    let nx = x[i] + px[i] * drift;
+    let ny = y[i] + py[i] * drift;
+    let nz = z[i] + pz[i] * drift;
+    if (nx < 0.0) nx += size;
+    if (nx >= size) nx -= size;
+    if (ny < 0.0) ny += size;
+    if (ny >= size) ny -= size;
+    if (nz < 0.0) nz += size;
+    if (nz >= size) nz -= size;
+    x[i] = nx;
+    y[i] = ny;
+    z[i] = nz;
+  }
+}
+
+// dt over da: what a step of `a` weighs on the momenta, and over a² on the
+// places.
+export fn weight(a: f64): f64 {
+  return 1.0 / (a * expansion(a));
+}
+
+// --- What the page draws ---------------------------------------------------
+
+// Four numbers of 16 bits a particle: its place, the box from 0 to 65535, and
+// the logarithm of the density around it, 4096 a doubling, 16384 the mean's.
+export fn pack(
+  x: Array<f32>,
+  y: Array<f32>,
+  z: Array<f32>,
+  rho: Array<f32>,
+  out: inout Array<u16>,
+  count: i32,
+  n: i32,
+): void {
+  const scale = 65536.0 / n.toF64();
+  for (let i = 0; i < count; i++) {
+    const cell = (z[i].toI32() * n + y[i].toI32()) * n + x[i].toI32();
+    out[4 * i] = (x[i].toF64() * scale).toU16();
+    out[4 * i + 1] = (y[i].toF64() * scale).toU16();
+    out[4 * i + 2] = (z[i].toF64() * scale).toU16();
+    const dense = Math.log((rho[cell].toF64() + 1.0).max(0.0625)) / Math.LN2;
+    out[4 * i + 3] = (16384.0 + 4096.0 * dense).max(0.0).min(65535.0).toU16();
+  }
+}
+
+// The cell that weighs most with its neighbours, a cluster of galaxies.
+export fn heaviest(rho: Array<f32>, n: i32): i32 {
+  const mask = n - 1;
+  let best = 0;
+  let most: f32 = -1.0;
+  for (let i = 0; i < n * n * n; i++) {
+    const x = i & mask;
+    const y = i / n & mask;
+    const z = i / (n * n);
+    if (rho[i] > 8.0) {
+      let sum: f32 = 0.0;
+      for (let k = 0; k < 27; k++) {
+        const cx = (x + k % 3 - 1) & mask;
+        const cy = (y + k / 3 % 3 - 1) & mask;
+        const cz = (z + k / 9 - 1) & mask;
+        sum += rho[(cz * n + cy) * n + cx];
+      }
+      if (sum > most) {
+        most = sum;
+        best = i;
+      }
+    }
+  }
+  return best;
+}

@@ -199,9 +199,64 @@ pub enum Ty {
     /// A type parameter of the function, structure or enumeration being
     /// checked: its index among them, and its name.
     Param(u32, String),
+    /// A vector of four `f32` or `i32`, or two `f64`, held in a register,
+    /// never on the heap (decision 0078, prototype).
+    Vector(VecTy),
     /// A type already reported as wrong: compatible with everything, so one
     /// mistake gives one error.
     Error,
+}
+
+/// The shapes of a vector (decision 0078, prototype): 128 bits, as
+/// WebAssembly's `v128`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VecTy {
+    /// `f32x4`
+    F32x4,
+    /// `i32x4`
+    I32x4,
+    /// `f64x2`
+    F64x2,
+}
+
+impl VecTy {
+    /// Every shape.
+    pub const ALL: [Self; 3] = [Self::F32x4, Self::I32x4, Self::F64x2];
+
+    /// Its name in source.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::F32x4 => "f32x4",
+            Self::I32x4 => "i32x4",
+            Self::F64x2 => "f64x2",
+        }
+    }
+
+    /// The type of one lane.
+    #[must_use]
+    pub const fn lane(self) -> Ty {
+        match self {
+            Self::F32x4 => Ty::Float(FloatTy::F32),
+            Self::I32x4 => Ty::Int(IntTy::I32),
+            Self::F64x2 => Ty::Float(FloatTy::F64),
+        }
+    }
+
+    /// How many lanes it has.
+    #[must_use]
+    pub const fn lanes(self) -> u32 {
+        match self {
+            Self::F32x4 | Self::I32x4 => 4,
+            Self::F64x2 => 2,
+        }
+    }
+
+    /// Whether its lanes are floats.
+    #[must_use]
+    pub const fn is_float(self) -> bool {
+        matches!(self, Self::F32x4 | Self::F64x2)
+    }
 }
 
 impl Ty {
@@ -271,6 +326,7 @@ impl fmt::Display for Ty {
             | Self::Opaque(_, name) => f.write_str(name),
             Self::Fn(_, name) => write!(f, "fn {name}"),
             Self::Host(h) => f.write_str(h.name()),
+            Self::Vector(v) => f.write_str(v.name()),
             Self::Callback(params, ret) => {
                 let params: Vec<String> = params.iter().map(ToString::to_string).collect();
                 write!(f, "({}) => {ret}", params.join(", "))
@@ -346,5 +402,49 @@ impl Bound {
                 Self::Float | Self::Numeric | Self::Ord | Self::Eq | Self::Copy
             ),
         }
+    }
+}
+
+/// The order of the instances an importing module asks (`Portable`), the
+/// order of their names as their `Debug` text gave it before (F231): the
+/// modules built stay the same.
+impl Ord for IntTy {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        let rank = |t: Self| match t {
+            Self::I16 => 0,
+            Self::I32 => 1,
+            Self::I64 => 2,
+            Self::I8 => 3,
+            Self::U16 => 4,
+            Self::U32 => 5,
+            Self::U64 => 6,
+            Self::U8 => 7,
+        };
+        rank(*self).cmp(&rank(*other))
+    }
+}
+
+impl PartialOrd for IntTy {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// As [`IntTy`]'s order: `Duration`, `F32`, `F64`, `Instant`.
+impl Ord for FloatTy {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        let rank = |t: Self| match t {
+            Self::Duration => 0,
+            Self::F32 => 1,
+            Self::F64 => 2,
+            Self::Instant => 3,
+        };
+        rank(*self).cmp(&rank(*other))
+    }
+}
+
+impl PartialOrd for FloatTy {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
     }
 }

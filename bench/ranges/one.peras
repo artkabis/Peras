@@ -1,0 +1,90 @@
+// Decision 0088, P1 to P5 under i1, f1 and r1.
+let prices: Array<f64> = [];
+let ids: Array<i32> = [];
+let left: Array<f64> = [];
+let right: Array<f64> = [];
+
+export fn setup(n: i32): i32 {
+  for (let i = 0; i < n; i++) {
+    prices.push(((i * 37) % 1001).toF64() / 4);
+    ids.push(i);
+    if (i + 1 < n) ids[i] = i + 1;
+  }
+  for (let i = 0; i < 40000; i++) {
+    left.push((i % 7).toF64());
+    right.push((i % 11).toF64());
+  }
+  return prices.length;
+}
+
+export fn weighted(n: i32): f64 {
+  const out = prices.map((x, i) => x * (i % 16 + 1).toF64());
+  return out[n - 1] + out.length.toF64();
+}
+
+export fn fixed(n: i32): i32 {
+  return ids.findIndex((x, i) => x == i) + n;
+}
+
+export fn third(n: i32): i32 {
+  const kept = ids.filter((x, i) => i % 3 == 0 && x < n);
+  return kept[kept.length - 1];
+}
+
+export fn zeros(n: i32): f64 {
+  let grid = Array.fill(n, 0.0);
+  grid[1] = 5.0;
+  return grid[n - 1] + grid[1] + grid.length.toF64();
+}
+
+export fn flags(n: i32): i32 {
+  let prime = Array.fill(n, true);
+  prime[1] = false;
+  let count = 0;
+  if (prime[n - 1]) count = prime.length;
+  return count;
+}
+
+export fn squares(n: i32): i32 {
+  const table = Array.from(n, (i) => (i % 1000) * (i % 1000) % 97);
+  return table[n - 1] + table.length;
+}
+
+export fn names(n: i32): i32 {
+  const all = Array.from(n / 10, (i) => `k${i}`);
+  return all[all.length - 1].length + all.length;
+}
+
+export fn small(n: i32): f64 {
+  let sum = 0.0;
+  for (let k = 0; k < n / 10; k++) {
+    let row = Array.fill(16, 0.0);
+    row[k % 16] = (k % 9).toF64();
+    sum += row[k % 5] + row.length.toF64();
+  }
+  return sum;
+}
+
+export fn product(n: i32): f64 {
+  let trace = 0.0;
+  for (const i of range(200)) {
+    for (const j of range(200)) {
+      let cell = 0.0;
+      for (const k of range(200)) {
+        cell += left[i * 200 + k] * right[k * 200 + j];
+      }
+      trace += cell;
+    }
+  }
+  return trace + n.toF64();
+}
+
+export fn triangle(n: i32): i32 {
+  let sum = 0;
+  for (const i of range(1400)) {
+    for (const j of range(i, 1400)) {
+      sum = (sum + i * j) % 65521;
+    }
+  }
+  return sum + n;
+}

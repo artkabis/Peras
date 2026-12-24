@@ -99,13 +99,14 @@ import { Rect } from "geometry/shapes.peras";
 
 - **Un build, un module** toujours : les fichiers d’un paquet sont compilés dans le module du fichier qui les importe, comme ceux du projet.
 - **Refusés**, avec ce qu’il faut faire ([E0244](../errors/E0244.md)) : un paquet non installé (`pnpm add` et son nom), un fichier que le paquet ne liste pas. Un paquet dont les fichiers ont changé sous la même version est refusé par pnpm lui-même, d’après l’intégrité que garde son fichier de verrou.
-- **Pas encore** : un paquet qui exporte une fonction générique (les fonctions génériques ne passent pas encore d’un fichier à l’autre), et un module managed (`.apeiron`) qui importe un paquet de Peras, dont Vite résout les imports nus comme du JavaScript.
+- **Pas encore** : un paquet qui exporte une fonction générique (les fonctions génériques ne passent pas encore d’un fichier à l’autre).
+
+Un module géré importe un paquet de la même façon ([décision 0091](../decisions/0091-packages-in-managed-modules.md)). Les méthodes d’une structure ne passent qu’entre fichiers d’un même mode : un paquet fait pour les deux a donc deux moitiés, que son `package.json` nomme, `"peras": "./src/index.peras"` et `"apeiron": "./src/index.apeiron"`. L’import ne change pas, `from "geometry"` : chaque module prend la moitié de son mode, et un module géré prend la moitié possédée, ses fonctions seules, quand il n’y en a pas d’autre.
 
 ## Pas encore
 
 - **Une structure ou une énumération générique** s’importe quand ses paramètres de type n’ont pas de contrainte, et elle est refaite pour chaque type où elle sert, avec ses méthodes, par le fichier qui la déclare : `Stack<i32>`, `Stack<String>`, `Stack<Array<f64>>` et `Stack<Stack<i32>>` fonctionnent, et `Stack<Point>` aussi quand `Point` est une structure ou une énumération du fichier qui importe : ce fichier la décrit par ses champs, et le fichier du générique fabrique l’instance pour une copie de celle-ci, la même valeur pour les deux ([décision 0059](../decisions/0059-generics-and-methods-across-files.md)). Une avec contrainte, `Box<T: Measured>`, et **les fonctions génériques** ne s’importent pas encore.
 - **Renommer un import**, `import { a as b }`, n’existe pas.
-- **Une fonction qu’aucun export n’atteint** est tout de même compilée dans le module : un fichier importé apporte toutes ses fonctions.
 
 ## Outillage
 

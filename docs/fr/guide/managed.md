@@ -151,6 +151,44 @@ Les deux modes donnent une structure à JavaScript comme un simple objet, et une
 
 Un module owned ne peut pas importer un module managed : le calcul n’appelle pas l’interface.
 
+## Importer des modules gérés
+
+Un module managed importe de la même façon les fonctions, structures et énumérations exportées d’un autre module managed, par son chemin relatif ([décision 0080](../decisions/0080-managed-modules-that-import-each-other.md)). Les deux sont du JavaScript : toute valeur d’un module managed passe, `Promise`, `Rc`, les fonctions et les types du navigateur compris, et les méthodes d’une structure ou d’une énumération déclarée `export` viennent avec elle.
+
+```apeiron build
+// notes.apeiron
+export struct Note {
+  title: String;
+  done: bool;
+}
+
+impl Note {
+  fn label(self): String {
+    if (self.done) {
+      return `[x] ${self.title}`;
+    }
+    return `[ ] ${self.title}`;
+  }
+}
+
+export fn note(title: String): Note {
+  return Note(title, false);
+}
+```
+
+```apeiron build
+// app.apeiron
+import { Note, note } from "./notes.apeiron";
+
+export fn first(titles: Array<String>): String {
+  let n = note(titles[0]);
+  n.done = true;
+  return n.label();
+}
+```
+
+Chaque fichier reste son propre module ES : `perasc build app.apeiron` écrit `app.js`, qui importe `./notes.js`, écrit à côté ; Vite charge `./notes.apeiron` par le plugin. Une structure reste une valeur d’un fichier à l’autre comme dans un seul : le fichier qui importe copie, à un appel des fonctions de l’autre, ce qu’il change sur place, si bien que l’autre ne le voit jamais changer. Deux fichiers ne peuvent pas s’importer l’un l’autre, directement ou par d’autres. Découpés ainsi, les programmes de la décision 0080 tournent à la vitesse du même programme en un fichier, et leur bundle pèse le même poids, à une centaine d’octets près.
+
 ## Compiler
 
 `perasc build app.apeiron` écrit `app.js` et `app.d.ts`, et compile chaque module owned qu’il importe au même chemin relatif : `./lib/stats.peras` devient `lib/stats.wasm`, `lib/stats.js` et `lib/stats.d.ts`, que `app.js` importe. `--imports source` garde les imports de fichiers `.peras` tels quels, pour un bundler qui les compile lui-même.
@@ -274,6 +312,8 @@ export fn plan(): String {
 
 `Duration.ms(x)`, `Duration.seconds(x)`, `Duration.minutes(x)` et `Duration.hours(x)` font une durée, `d.toMs()`, `d.toSeconds()`, `d.toMinutes()` et `d.toHours()` la lisent ; deux durées s’additionnent, une durée fois ou divisée par un nombre en est une, deux durées divisées donnent un nombre. `Instant.now()` lit l’horloge de la page ; deux instants se soustraient en une durée, un instant avance d’une durée. Un nombre là où une durée est attendue est une erreur dont le correctif dit l’unité, `setTimeout(Duration.ms(300), …)` ; deux instants additionnés sont refusés. Un temps coûte un nombre : compilé, `Duration.ms(x)` est `x`. Un module owned a des durées mais pas d’horloge.
 
+Une date du calendrier, `2026-12-24`, et l’heure que montrent les horloges d’un fuseau sont le paquet [`dates-peras`](../../../packages/dates-peras/README.fr.md) : le temps d’un `Instant` part avec la page, et ne connaît aucun calendrier.
+
 ## JSON
 
 Une structure ou une énumération du module se lit depuis un texte JSON, et toute valeur de l’une d’elles s’écrit en JSON ([décision 0038](../decisions/0038-json.md)) :
@@ -314,7 +354,7 @@ export fn save(s: Settings): String {
 
 `T.fromJson(text)` donne un `Result<T, String>`. Un texte qui n’est pas du JSON, ou dont la valeur n’est pas un `T`, est un `Err` que le programme teste, qui dit où et quoi : `servers[0].port: expected an integer from -2147483648 to 2147483647, found "80"`. Un champ manquant est une erreur, sauf s’il est une option ; un nombre qui ne tient pas dans son type entier est refusé, jamais arrondi. Une énumération s’écrit comme JSON en écrit une : une variante sans données par son nom, `"Dark"` ; une avec données par un objet d’une clé, `{ "Circle": [2.5] }`. Une table prend ses clés comme celles d’un objet ; un entier de 64 bits n’est lu que si un nombre JSON le tient exactement.
 
-Le lecteur de chaque type est fait une fois, la première fois qu’il sert : lire 100 000 enregistrements prend le temps de `JSON.parse` suivi des champs vérifiés à la main, `extern` ou non. Un module owned ne peut pas encore lire de JSON ([E0900](../errors/E0900.md)) : son application analyse le texte et passe l’objet, que le chargeur vérifie.
+Le lecteur de chaque type est fait une fois, la première fois qu’il sert : lire 100 000 enregistrements prend le temps de `JSON.parse` suivi des champs vérifiés à la main, `extern` ou non. Un module owned lit et écrit aussi du JSON, avec les mêmes `T.fromJson(text)` et `x.toJson()` ([décision 0067](../decisions/0067-json-in-owned-modules.md), j1w) : un lecteur et un écrivain faits pour chaque type en WebAssembly, les mêmes chemins et messages ; `u64` et les énumérations à données n’y sont pas encore lus ([E0900](../errors/E0900.md)). Il est plus rapide que `JSON.parse` et l’objet passé sur les grands textes ; sur beaucoup de petits textes lus un à un dans Chromium, un module géré reste plus rapide (constat F364).
 
 ## Pas encore
 

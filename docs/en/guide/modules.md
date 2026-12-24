@@ -99,13 +99,14 @@ import { Rect } from "geometry/shapes.peras";
 
 - **One build, one module** still: a package's files are compiled into the module of the file that imports them, as the project's own.
 - **Refused**, with what to do ([E0244](../errors/E0244.md)): a package not installed (`pnpm add` and its name), a file the package does not list. A package whose files changed under the same version is refused by pnpm itself, from the integrity its lockfile holds.
-- **Not yet**: a package that exports a generic function (generic functions do not cross files yet), and a managed module (`.apeiron`) importing a package of Peras, whose bare imports Vite resolves as JavaScript.
+- **Not yet**: a package that exports a generic function (generic functions do not cross files yet).
+
+A managed module imports a package the same way ([decision 0091](../decisions/0091-packages-in-managed-modules.md)). A structure's methods cross only between files of one mode, so a package for both has two halves, and its `package.json` names them: `"peras": "./src/index.peras"` and `"apeiron": "./src/index.apeiron"`. The import does not change, `from "geometry"`: each module takes the half of its mode, and a managed one takes the owned half, its functions alone, when there is no other.
 
 ## Not yet
 
 - **A generic structure or enumeration** is imported when its type parameters have no constraint, and made again for each type it is used with, with its methods, by the file that declares it: `Stack<i32>`, `Stack<String>`, `Stack<Array<f64>>` and `Stack<Stack<i32>>` work, and so does `Stack<Point>` where `Point` is a structure or an enumeration of the importing file: that file describes it by its fields, and the generic's file makes the instance for a copy of it, the same value to both ([decision 0059](../decisions/0059-generics-and-methods-across-files.md)). One with a constraint, `Box<T: Measured>`, and **generic functions** cannot be imported yet.
 - **Renaming an import**, `import { a as b }`, does not exist.
-- **A function no export reaches** is still compiled into the module: an imported file brings all its functions.
 
 ## Tooling
 

@@ -42,14 +42,26 @@ fn float_literal(value: f64) -> String {
 }
 
 /// Whether a JavaScript expression reads nothing that statements could
-/// change: a literal or a temporary.
-fn settled(js: &str) -> bool {
-    js.starts_with("$t")
-        || js.starts_with('"')
-        || js == "undefined"
-        || js == "true"
-        || js == "false"
-        || js.chars().next().is_some_and(|c| c.is_ascii_digit())
+/// change: a literal or a temporary, whole. A helper's call, `$text(xs)`, or
+/// a method of a literal, `"b".startsWith(s)`, starts as one does and reads
+/// what follows (finding F379).
+pub(crate) fn settled(js: &str) -> bool {
+    let bytes = js.as_bytes();
+    match bytes {
+        [b'$', b't', digits @ ..] => !digits.is_empty() && digits.iter().all(u8::is_ascii_digit),
+        [b'"', text @ .., b'"'] => {
+            let mut escaped = false;
+            text.iter().all(|&c| {
+                let closes = c == b'"' && !escaped;
+                escaped = c == b'\\' && !escaped;
+                !closes
+            })
+        }
+        [b'0'..=b'9', rest @ ..] => rest
+            .iter()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_')),
+        _ => matches!(js, "undefined" | "true" | "false"),
+    }
 }
 
 /// Whether a JavaScript expression can be read twice for the same value and
@@ -100,14 +112,11 @@ impl Module<'_> {
 
     /// An expression.
     pub(crate) fn expr(&mut self, id: ExprId) -> String {
-        // Decision 0030's option c, prototyped: an integer used as a float;
-        // a `BigInt` becomes a number.
-        if self.analysis.widened.contains_key(&id) {
-            let inner = self.expr_as_written(id);
-            return match self.analysis.types.get(&id) {
-                Some(Ty::Int(int)) if crate::is_big(*int) => format!("Number({inner})"),
-                _ => inner,
-            };
+        // Decision 0078: a vector is its lanes, never one JavaScript value.
+        if matches!(self.ty(id), Ty::Vector(_)) {
+            let span = self.ast.expr(id).span;
+            self.unsupported(span, "vector");
+            return "undefined".to_owned();
         }
         // A shared value read to be held once more (decision 0033).
         if self.is_rc_place(id) {
@@ -117,7 +126,20 @@ impl Module<'_> {
         self.expr_as_written(id)
     }
 
+    /// A constant the program names (decision 0085), under JavaScript's name.
+    fn named_constant(&self, id: ExprId, value: f64) -> String {
+        if let ExprKind::Field { base, name } = &self.ast.expr(id).kind
+            && let ExprKind::Name(owner) = self.ast.expr(*base).kind
+        {
+            return format!("{}.{}", self.ast.name(owner), self.ast.name(name.symbol));
+        }
+        float_literal(value)
+    }
+
     pub(crate) fn expr_as_written(&mut self, id: ExprId) -> String {
+        if let Some(constant) = self.analysis.constants.get(&id) {
+            return self.named_constant(id, *constant);
+        }
         let expr = self.ast.expr(id);
         let span = expr.span;
         match &expr.kind {
@@ -142,7 +164,14 @@ impl Module<'_> {
             ExprKind::String(text) => string_literal(text),
             ExprKind::Bool(value) => value.to_string(),
             ExprKind::Array(items) | ExprKind::Tuple(items) => {
-                format!("[{}]", self.exprs(items).join(", "))
+                // Decision 0077: each element is taken.
+                let values = self.exprs(items);
+                let values: Vec<String> = items
+                    .iter()
+                    .zip(values)
+                    .map(|(&i, v)| self.take_value(i, v))
+                    .collect();
+                format!("[{}]", values.join(", "))
             }
             ExprKind::Lambda { params, body, .. } => self.lambda(params, body),
             ExprKind::Name(_) => self.name(id),
@@ -269,7 +298,7 @@ impl Module<'_> {
             }
         };
         let outer = std::mem::replace(&mut self.current.in_lambda, true);
-        let (value, lines) = self.apart(|m| m.expr(body));
+        let (value, lines) = self.apart(|m| m.taken(body));
         self.current.in_lambda = outer;
         let params = format!("({})", names.join(", "));
         if lines.is_empty() {
@@ -360,6 +389,7 @@ impl Module<'_> {
             BinaryOp::BitXor => "^",
             BinaryOp::Shl => "<<",
             BinaryOp::Shr => ">>",
+            BinaryOp::ShrU => ">>>",
             BinaryOp::And => "&&",
             BinaryOp::Or => "||",
         };
@@ -422,6 +452,7 @@ impl Module<'_> {
                 let signed = !matches!(int, IntTy::U8 | IntTy::U16 | IntTy::U32 | IntTy::U64);
                 wrap(int, &format!("{helper}({a}, {b}, {signed})"))
             }
+            BinaryOp::ShrU => unsigned_shift(int, a, b),
             BinaryOp::Shl if big => wrap(int, &format!("{a} << ({b} & 63n)")),
             BinaryOp::Shr if big => format!("({a} >> ({b} & 63n))"),
             BinaryOp::Shl => wrap(int, &format!("{a} << {b}")),
@@ -510,13 +541,6 @@ impl Module<'_> {
         if let Some((_, NameKind::Enum(_))) = self.bound(base) {
             return format!("{{ kind: {}, values: [] }}", string_literal(text));
         }
-        // `Math.PI`, `Math.E` (decision 0035, a2).
-        if matches!(self.ast.expr(base).kind, ExprKind::Name(s) if self.ast.name(s) == "Math")
-            && self.bound(base).is_none()
-            && matches!(text, "PI" | "E")
-        {
-            return format!("Math.{text}");
-        }
         let ty = self.ty(base);
         // On the way to a write, the shared value is made its holder's own
         // first (decision 0033).
@@ -575,15 +599,29 @@ impl Module<'_> {
                 Some((_, NameKind::Fn(f))) => {
                     let name = self.callee_name(id, f.0);
                     let values = self.exprs(args);
-                    format!("{name}({})", values.join(", "))
+                    let values = self.seam_arguments(f, args, values);
+                    let call = format!("{name}({})", values.join(", "));
+                    self.seam_result(f, id, call)
                 }
                 Some((_, NameKind::Struct(_))) => {
                     let ty = self.ty(id);
                     let values = self.exprs(args);
+                    // Decision 0077: each field's value is taken.
+                    let values: Vec<String> = args
+                        .iter()
+                        .zip(values)
+                        .map(|(&a, v)| self.take_value(a, v))
+                        .collect();
                     self.construct(&ty, &values)
                 }
                 Some((_, NameKind::Some)) => {
                     let values = self.exprs(args);
+                    // Decision 0077: what `Some` holds is taken.
+                    let values: Vec<String> = args
+                        .iter()
+                        .zip(values)
+                        .map(|(&a, v)| self.take_value(a, v))
+                        .collect();
                     values
                         .into_iter()
                         .next()
@@ -663,7 +701,13 @@ impl Module<'_> {
         if let Some(js) = self.group_new(id, base, name) {
             return js;
         }
+        if let Some(js) = self.array_made(id) {
+            return js;
+        }
         if let Some(js) = self.library_call(id, base, args) {
+            return js;
+        }
+        if let Some(js) = self.vector_scalar(id, base, text, args) {
             return js;
         }
         // `Math.f(x, …)`, the method `f` of `x` (decision 0035, a2).
@@ -720,7 +764,11 @@ impl Module<'_> {
             }
             all.extend_from_slice(args);
             let values = self.exprs(&all);
-            return format!("{function}({})", values.join(", "));
+            let Some(&MethodCall::Fn { id: f, .. }) = self.analysis.method_calls.get(&id) else {
+                return format!("{function}({})", values.join(", "));
+            };
+            let values = self.seam_arguments(f, &all, values);
+            return self.seam_result(f, id, format!("{function}({})", values.join(", ")));
         }
         self.builtin(id, base, text, args)
     }
@@ -782,5 +830,15 @@ impl Module<'_> {
             });
         }
         None
+    }
+}
+
+/// Decision 0079: `a >>> b`, the bits shifted in as zeros, the result read
+/// unsigned.
+fn unsigned_shift(int: IntTy, a: &str, b: &str) -> String {
+    if is_big(int) {
+        format!("(BigInt.asUintN(64, {a}) >> (BigInt({b}) & 63n))")
+    } else {
+        format!("({a} >>> {b})")
     }
 }

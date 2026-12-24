@@ -1,0 +1,108 @@
+// Decision 0088, P1 to P5 as Peras writes them before it: i0, f0 and r0.
+let prices: Array<f64> = [];
+let ids: Array<i32> = [];
+let left: Array<f64> = [];
+let right: Array<f64> = [];
+
+export fn setup(n: i32): i32 {
+  for (let i = 0; i < n; i++) {
+    prices.push(((i * 37) % 1001).toF64() / 4);
+    ids.push(i);
+    if (i + 1 < n) ids[i] = i + 1;
+  }
+  for (let i = 0; i < 40000; i++) {
+    left.push((i % 7).toF64());
+    right.push((i % 11).toF64());
+  }
+  return prices.length;
+}
+
+export fn weighted(n: i32): f64 {
+  let out: Array<f64> = [];
+  for (let i = 0; i < prices.length; i++) {
+    out.push(prices[i] * (i % 16 + 1).toF64());
+  }
+  return out[n - 1] + out.length.toF64();
+}
+
+export fn fixed(n: i32): i32 {
+  let at = -1;
+  for (let i = 0; i < ids.length; i++) {
+    if (ids[i] == i) {
+      at = i;
+      break;
+    }
+  }
+  return at + n;
+}
+
+export fn third(n: i32): i32 {
+  let kept: Array<i32> = [];
+  for (let i = 0; i < ids.length; i++) {
+    if (i % 3 == 0 && ids[i] < n) kept.push(ids[i]);
+  }
+  return kept[kept.length - 1];
+}
+
+export fn zeros(n: i32): f64 {
+  let grid: Array<f64> = [];
+  for (let i = 0; i < n; i++) grid.push(0.0);
+  grid[1] = 5.0;
+  return grid[n - 1] + grid[1] + grid.length.toF64();
+}
+
+export fn flags(n: i32): i32 {
+  let prime: Array<bool> = [];
+  for (let i = 0; i < n; i++) prime.push(true);
+  prime[1] = false;
+  let count = 0;
+  if (prime[n - 1]) count = prime.length;
+  return count;
+}
+
+export fn squares(n: i32): i32 {
+  let table: Array<i32> = [];
+  for (let i = 0; i < n; i++) table.push((i % 1000) * (i % 1000) % 97);
+  return table[n - 1] + table.length;
+}
+
+export fn names(n: i32): i32 {
+  let all: Array<String> = [];
+  for (let i = 0; i < n / 10; i++) all.push(`k${i}`);
+  return all[all.length - 1].length + all.length;
+}
+
+export fn small(n: i32): f64 {
+  let sum = 0.0;
+  for (let k = 0; k < n / 10; k++) {
+    let row: Array<f64> = [];
+    for (let i = 0; i < 16; i++) row.push(0.0);
+    row[k % 16] = (k % 9).toF64();
+    sum += row[k % 5] + row.length.toF64();
+  }
+  return sum;
+}
+
+export fn product(n: i32): f64 {
+  let trace = 0.0;
+  for (let i = 0; i < 200; i++) {
+    for (let j = 0; j < 200; j++) {
+      let cell = 0.0;
+      for (let k = 0; k < 200; k++) {
+        cell += left[i * 200 + k] * right[k * 200 + j];
+      }
+      trace += cell;
+    }
+  }
+  return trace + n.toF64();
+}
+
+export fn triangle(n: i32): i32 {
+  let sum = 0;
+  for (let i = 0; i < 1400; i++) {
+    for (let j = i; j < 1400; j++) {
+      sum = (sum + i * j) % 65521;
+    }
+  }
+  return sum + n;
+}

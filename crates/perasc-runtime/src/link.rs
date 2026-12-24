@@ -348,10 +348,16 @@ fn tail(
     r_map: &mut Renumber,
     m_map: &mut Renumber,
 ) -> Result<(), PruneError> {
-    if let Some(start) = r.start {
-        out.section(&StartSection {
-            function_index: r_map.function_index(start).map_err(err)?,
-        });
+    // The runtime's start function, or the module's: the one that makes the
+    // arrays of its variables (decision 0082). Never both.
+    let start = match (r.start, m.start) {
+        (Some(_), Some(_)) => return Err("two start functions".to_owned()),
+        (Some(start), None) => Some(r_map.function_index(start).map_err(err)?),
+        (None, Some(start)) => Some(m_map.function_index(start).map_err(err)?),
+        (None, None) => None,
+    };
+    if let Some(function_index) = start {
+        out.section(&StartSection { function_index });
     }
     if let Some(section) = m.elements.clone() {
         let mut elements = ElementSection::new();

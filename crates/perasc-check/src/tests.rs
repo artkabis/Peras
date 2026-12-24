@@ -340,20 +340,19 @@ fn narrowing_through_conditions_is_sound() {
         let codes = codes_of(&wrap(refused));
         assert!(!codes.is_empty(), "accepted, and must not be: {refused}");
     }
-    let through = crate::narrows_through_conditions();
-    for (accepted, before) in [
-        ("if (x.isSome() && x > 3) { t += x; }", false),
-        ("if (x.isNone() || x > 3) { return 0; } t += x;", false),
-        ("if (c && x.isSome()) { t += x; }", false),
-        ("if (x.isSome()) { t += x; } else { t += 1; }", true),
-        ("if (x.isNone()) { t += 1; } else { t += x; }", false),
-        ("if (!x.isSome()) { return 0; } t += x;", false),
-        ("if (!(x.isSome() && c)) { return 0; } t += x;", false),
-        ("if (x.isNone() || c) { t += 1; } else { t += x; }", false),
-        ("while (x.isSome() && t < 5) { t += x; }", false),
+    for accepted in [
+        "if (x.isSome() && x > 3) { t += x; }",
+        "if (x.isNone() || x > 3) { return 0; } t += x;",
+        "if (c && x.isSome()) { t += x; }",
+        "if (x.isSome()) { t += x; } else { t += 1; }",
+        "if (x.isNone()) { t += 1; } else { t += x; }",
+        "if (!x.isSome()) { return 0; } t += x;",
+        "if (!(x.isSome() && c)) { return 0; } t += x;",
+        "if (x.isNone() || c) { t += 1; } else { t += x; }",
+        "while (x.isSome() && t < 5) { t += x; }",
     ] {
         let codes = codes_of(&wrap(accepted));
-        assert_eq!(codes.is_empty(), through || before, "{accepted}: {codes:?}");
+        assert_eq!(codes, [], "{accepted}");
     }
 }
 
@@ -399,4 +398,71 @@ fn a_copy_of_an_element_is_not_offered_let() {
     assert!(constant.is_some(), "no E0205: {own:?}");
     let Some(d) = constant else { return };
     assert_eq!(d.fix.message.id, "check-immutable-fix-const");
+}
+
+/// The instances an importing module asks are sorted by their types in the
+/// order their `Debug` text gave (F231): every variant, integer and float
+/// type, sorted both ways, in the same order.
+#[test]
+fn portable_types_sort_as_their_debug_text() {
+    use crate::Portable as P;
+    use crate::ty::{FloatTy, IntTy};
+    let s = |name: &str| name.to_owned();
+    let mut types: Vec<P> = IntTy::ALL.iter().map(|&t| P::Int(t)).collect();
+    types.extend(
+        [
+            FloatTy::F32,
+            FloatTy::F64,
+            FloatTy::Duration,
+            FloatTy::Instant,
+        ]
+        .map(P::Float),
+    );
+    types.extend([
+        P::Bool,
+        P::String,
+        P::Void,
+        P::Array(Box::new(P::Bool)),
+        P::Option(Box::new(P::Int(IntTy::I8))),
+        P::Set(Box::new(P::String)),
+        P::Map(Box::new(P::String), Box::new(P::Bool)),
+        P::Result(Box::new(P::Bool), Box::new(P::String)),
+        P::Struct(
+            s("a.peras"),
+            s("Point"),
+            Some(vec![(s("x"), P::Int(IntTy::I32))]),
+        ),
+        P::Struct(s("a.peras"), s("Mark"), None),
+        P::Enum(s("a.peras"), s("Mark"), Some(vec![(s("Empty"), vec![])])),
+    ]);
+    let mut by_order = types.clone();
+    by_order.sort();
+    let mut by_text = types;
+    by_text.sort_by_key(|t| format!("{t:?}"));
+    assert_eq!(by_order, by_text);
+}
+
+/// Decision 0091: `perasc build` writes a package's file under
+/// `peras_modules/`, never out of the output folder, one package's import of
+/// another inside its own.
+#[test]
+fn a_package_is_placed_in_the_output_folder() {
+    for (from, wanted) in [
+        ("./lib/a.apeiron", "./lib/a.apeiron"),
+        ("./node_modules/a/b.peras", "./peras_modules/a/b.peras"),
+        (
+            "./../../node_modules/.pnpm/a@1.0.0/node_modules/a/src/b.apeiron",
+            "./peras_modules/a/src/b.apeiron",
+        ),
+        (
+            "./../../packages/a/b.peras",
+            "./peras_modules/packages/a/b.peras",
+        ),
+        (
+            "./../node_modules/a/src/./../../c/d.apeiron",
+            "./peras_modules/a/src/peras_modules/c/d.apeiron",
+        ),
+    ] {
+        assert_eq!(crate::placed(from), wanted, "{from}");
+    }
 }

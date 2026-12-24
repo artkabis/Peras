@@ -8,7 +8,7 @@ use crate::{Module, is_big, range, round, wrap};
 
 /// Whether copying a collection of these needs a deep copy: its elements
 /// are objects, arrays or collections of their own.
-fn shallow(element: &Ty) -> bool {
+pub(crate) fn shallow(element: &Ty) -> bool {
     matches!(element, Ty::Int(_) | Ty::Float(_) | Ty::Bool | Ty::String)
 }
 
@@ -46,7 +46,10 @@ impl Module<'_> {
         };
         match ty {
             _ if shallow(ty) => value.to_owned(),
-            Ty::Array(t) if shallow(t) => format!("{value}.slice()"),
+            // Decision 0077: a structure no statement changes is shared.
+            _ if self.shares(ty) => value.to_owned(),
+            Ty::Array(t) if shallow(t) || self.shares(t) => format!("{value}.slice()"),
+            Ty::Option(t) if self.shares(t) => value.to_owned(),
             Ty::Array(t) => format!("{value}.map(({v}) => {})", self.copy_of(t, &v, depth + 1)),
             Ty::Option(t) if shallow(t) => value.to_owned(),
             Ty::Option(t) => bind(&|x| {
@@ -94,12 +97,16 @@ impl Module<'_> {
         name: &str,
         args: &[ExprId],
     ) -> String {
+        if let Some(js) = self.indexed(base, name, args) {
+            return js;
+        }
         let receiver = self.ty(base);
         let result = self.ty(id);
         let mut all = Vec::with_capacity(args.len() + 1);
         all.push(base);
         all.extend_from_slice(args);
         let values = self.exprs(&all);
+        let values = self.pushed(&receiver, name, &all, values);
         // A shared value as a receiver is lent, not held (decision 0033).
         let me = if self.is_rc_place(base) {
             self.lent(base)
@@ -135,6 +142,10 @@ impl Module<'_> {
             // A structure's copy: plain data, its arrays, maps and sets made
             // again (decision 0021, finding F102).
             Ty::Struct(..) if name == "copy" => Some(self.copy_of(&receiver, &me, 0)),
+            // Decision 0087: bytes only read are the encoder's own.
+            Ty::String if self.views.contains(&id) => {
+                Some(format!("{}({me})", self.helper("$bytes")))
+            }
             Ty::String => self.string_method(name, &me, rest),
             Ty::Map(_, value) => match name {
                 "copy" if shallow(value) => Some(format!("new Map({me})")),
@@ -154,27 +165,8 @@ impl Module<'_> {
             Ty::Option(_) => match name {
                 "isSome" => Some(format!("({me} !== undefined)")),
                 "isNone" => Some(format!("({me} === undefined)")),
-                // Decision 0028's options 3a and 3c, kept for the measure
-                // script only: the fallback evaluated first. A build follows
-                // 3b, `??`'s order: the fallback only when there is no value.
-                "unwrapOr"
-                    if matches!(
-                        perasc_check::proto("PERAS_PROTO_FALLBACK").as_str(),
-                        "a" | "c"
-                    ) =>
-                {
-                    Some(format!(
-                        "((v, f) => (v !== undefined ? v : f))({me}, {})",
-                        arg(0)
-                    ))
-                }
-                "unwrap" => Some(format!(
-                    "((v) => {{ if (v === undefined) throw new RangeError(\"unwrap() of None\"); return v; }})({me})"
-                )),
-                "unwrapOrElse" => {
-                    let me = self.spill(me);
-                    Some(format!("({me} !== undefined ? {me} : ({})())", arg(0)))
-                }
+                // Decision 0028's 3b, `??`'s order: the fallback only when
+                // there is no value.
                 "unwrapOr" => {
                     let me = self.spill(me);
                     Some(format!("({me} !== undefined ? {me} : {})", arg(0)))
@@ -290,6 +282,7 @@ impl Module<'_> {
                 round(&ty, format!("Math.{name}({me}, {})", arg(0)))
             }
             "clamp" => format!("Math.min(Math.max({me}, {}), {})", arg(0), arg(1)),
+            "isNaN" | "isFinite" => format!("Number.{name}({me})"),
             // A half to the even, as a `Uint8ClampedArray` stores it
             // (decision 0047, f3).
             "roundEven" => round(&ty, format!("{}({me})", self.helper("$roundEven"))),
@@ -345,13 +338,16 @@ impl Module<'_> {
     ) -> Option<String> {
         let arg = |i: usize| rest.get(i).cloned().unwrap_or_default();
         Some(match name {
-            "push" => format!("{me}.push({})", arg(0)),
-            "pop" => format!("{me}.pop()"),
+            "push" | "unshift" => format!("{me}.{name}({})", arg(0)),
+            "pop" | "shift" => format!("{me}.{name}()"),
             "copy" if shallow(element) => format!("{me}.slice()"),
             "copy" => self.copy_of(&Ty::Array(Box::new(element.clone())), me, 0),
-            "slice" => format!("{me}.slice({}, {})", arg(0), arg(1)),
-            "concat" | "join" => format!("{me}.{name}({})", arg(0)),
+            // Decision 0077: the elements an array gives back are taken.
+            "slice" => self.taken_elements(element, format!("{me}.slice({}, {})", arg(0), arg(1))),
+            "concat" => self.taken_elements(element, format!("{me}.concat({})", arg(0))),
+            "join" => format!("{me}.join({})", arg(0)),
             "reverse" => format!("{me}.reverse()"),
+            "toText" => format!("{}({me})", self.helper("$text")),
             "sort" => {
                 let typed = match element {
                     Ty::Int(IntTy::I64) => "BigInt64Array",
@@ -369,7 +365,12 @@ impl Module<'_> {
             }
             "includes" => format!("({me}.indexOf({}) >= 0)", arg(0)),
             "indexOf" => format!("{me}.indexOf({})", arg(0)),
-            "map" | "filter" | "find" | "findIndex" | "some" | "every" => {
+            "filter" => self.taken_elements(element, format!("{me}.filter({})", arg(0))),
+            "find" if self.copies(element) => {
+                let found = format!("{me}.find({})", arg(0));
+                self.copy_of(&Ty::Option(Box::new(element.clone())), &found, 1)
+            }
+            "map" | "find" | "findIndex" | "some" | "every" => {
                 format!("{me}.{name}({})", arg(0))
             }
             "reduce" => format!("{me}.reduce({}, {})", arg(0), arg(1)),
@@ -389,7 +390,7 @@ impl Module<'_> {
             // UTF-16 units, as `length` counts in a managed module.
             "padStart" => format!("{me}.padStart({}, {})", arg(0), arg(1)),
             "trim" | "toUpperCase" | "toLowerCase" | "split" | "parseI32" | "parseI64"
-            | "parseF64" | "repeat" => {
+            | "parseF64" | "repeat" | "toUtf8" | "encodeURIComponent" => {
                 let helper = self.helper(match name {
                     "trim" => "$trim",
                     "toUpperCase" => "$upper",
@@ -398,6 +399,8 @@ impl Module<'_> {
                     "parseI32" => "$parseI32",
                     "parseI64" => "$parseI64",
                     "parseF64" => "$parseF64",
+                    "toUtf8" => "$utf8",
+                    "encodeURIComponent" => "$encodeUri",
                     _ => "$repeat",
                 });
                 let args: Vec<String> = std::iter::once(me.to_owned())

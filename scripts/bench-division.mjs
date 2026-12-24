@@ -33,6 +33,7 @@ import { cpus } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { gzipSync } from "node:zlib";
+import { protoCompiler } from "./proto-compiler.mjs";
 
 const check = process.argv.includes("--check");
 const roundsAt = process.argv.indexOf("--rounds");
@@ -40,7 +41,8 @@ const ROUNDS = check ? 1 : Number(roundsAt > 0 ? process.argv[roundsAt + 1] : 21
 const root = join(import.meta.dirname, "..");
 const bench = join(root, "bench", "division");
 const work = join(root, "target", "bench-division");
-const perasc = join(root, "target", "release", "perasc");
+// perasc as it was with the options measured and not chosen (F328).
+const perasc = protoCompiler();
 const OPTIONS = ["d0", "d1"];
 
 rmSync(work, { recursive: true, force: true });

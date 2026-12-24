@@ -53,6 +53,7 @@ cli-hidden-errors = { $count ->
 cli-build-ok = { $file } compilé dans { $out } ({ $bytes } octets, { $ms } ms)
 cli-write-error = impossible d’écrire la sortie : { $reason }
 cli-tool-missing = `{ $tool }` est nécessaire au backend Rust mais n’est pas installé : installe-le, ou utilise `--backend direct`
+cli-vectors-simd-off = ce module calcule avec des vecteurs (`f32x4`, `i32x4`, `f64x2`), qui demandent le SIMD de WebAssembly : construis-le sans `--simd off`
 cli-tool-failed = `{ $tool }` a échoué sur du code généré par perasc : c’est un bug de perasc, signale-le avec la sortie ci-dessous
 cli-internal-error = le vérificateur d’IR a refusé le code produit par perasc : c’est un bug de perasc, signale-le avec les lignes ci-dessous
 cli-summary-ok = { $files ->
@@ -215,7 +216,18 @@ parse-unexpected-expected-label = `{ $expected }` attendu
 parse-unexpected-separator-label = `,` ou `{ $close }` attendu
 parse-unexpected-why = Chaque construction a une forme fixe, comme `fn nom(paramètre: Type): Type {"{"} … {"}"}` ou `let nom = valeur;`, et ce symbole n’y a pas sa place à cet endroit.
 parse-unexpected-fix = vérifie s’il manque un opérateur, un séparateur ou une parenthèse sur cette ligne
+parse-compound-bitwise = `{ $operator }` n’est pas un opérateur de Peras
+parse-compound-bitwise-label = pas de forme d’affectation de `{ $operator }`
+parse-compound-bitwise-why = Peras affecte avec `=`, `+=`, `-=`, `*=`, `/=` et `%=` ; les opérateurs bit à bit et de décalage n’ont pas de forme d’affectation.
+parse-compound-bitwise-fix = écris l’affectation en entier : `x = x { $operator } valeur`
 
+parse-attribute = { $reason ->
+    [unknown] `@{ $name }` n’est pas un attribut de Peras
+   *[place] `@{ $name }` se trouve devant ce qui n’est pas une fonction
+}
+parse-attribute-label = ici
+parse-attribute-why = Peras connaît un attribut, `@frame`, écrit devant une fonction : il prouve que la fonction ne fait ni n’agrandit aucun bloc du tas (décision 0081). Tout autre, ou un attribut devant une structure, une énumération ou une variable, ne serait lu par rien, et promettrait ce que rien ne tient.
+parse-attribute-fix = écrivez `@frame` devant une fonction, ou retirez l’attribut
 # E0105
 parse-expected-type = type attendu, trouvé { $eof ->
     [1] la fin du fichier
@@ -329,6 +341,8 @@ check-undefined = `{ $name }` n’est pas défini
 check-undefined-label = introuvable dans cette portée
 check-undefined-why = Un nom doit être déclaré avant d’être utilisé, dans cette portée ou une portée englobante : avec `let`, `const`, `fn` ou `struct`, ou comme paramètre.
 check-undefined-fix = déclare-le, ou vérifie son orthographe
+check-undefined-range = écrivez la boucle comptée, `for (let i = 0; i < n; i++)`
+check-undefined-array = écrivez `new Array(n).fill(value)`, ou `Array.from({"{"} length: n {"}"}, (_, i) => value)`
 
 # E0201
 check-shadowing = `{ $name }` masque une autre déclaration
@@ -678,7 +692,6 @@ check-parallel = cette boucle ne peut pas tourner en parallèle : { $reason ->
     [index] elle écrit un élément à un autre indice que celui de son compteur, hors des parts qu’elle prend
     [reads] elle lit, à un autre indice que celui de son compteur, un tableau qu’elle écrit
     [calls] elle appelle une valeur fonction
-    [direct] elle appelle une fonction
     [impure] elle appelle `{ $name }`, qui crée ou libère de la mémoire, écrit un élément ou une variable de module, ou appelle une valeur fonction
     [part] `part` se prend dans un tour de `parallel for`, à son compteur, d’une taille que le tour ne calcule pas
     [heap] elle crée, agrandit, déplace ou libère une chaîne, un tableau ou une table
@@ -724,12 +737,16 @@ check-owned-only = { $what ->
     [inout-assign] remplacer un paramètre `inout`
     [sink] `sink`
     [parallel] `parallel for`
+    [frame-array] une fonction `@frame` qui prend un tableau, appelée depuis un module géré,
+    [frame] `@frame`
    *[other] ceci
 } appartient aux modules owned (`.peras`)
 check-owned-only-label = seulement dans un module `.peras`
-check-owned-only-why = Les valeurs d’un module managed appartiennent au ramasse-miettes de JavaScript : rien n’est déplacé, rien n’est prêté. Un tableau, une table, un ensemble ou une structure est partagé avec l’appelant : un `inout` peut donc être changé, et l’appelant le voit ; un nombre, un booléen, une chaîne ou une option est copié, et un `inout` ne pourrait pas atteindre son appelant, pas plus qu’un paramètre remplacé par une autre valeur. Donner une valeur avec `sink`, et les boucles qui partagent le travail entre fils sur une mémoire commune, sont propres aux modules owned, compilés en WebAssembly.
+check-owned-only-why = Les valeurs d’un module managed appartiennent au ramasse-miettes de JavaScript : rien n’est déplacé, rien n’est prêté. Un tableau, une table, un ensemble ou une structure est partagé avec l’appelant : un `inout` peut donc être changé, et l’appelant le voit ; un nombre, un booléen, une chaîne ou une option est copié, et un `inout` ne pourrait pas atteindre son appelant, pas plus qu’un paramètre remplacé par une autre valeur. Donner une valeur avec `sink`, et les boucles qui partagent le travail entre fils sur une mémoire commune, sont propres aux modules owned, compilés en WebAssembly, tout comme `@frame`, la preuve qu’une fonction n’agrandit pas une mémoire que le ramasse-miettes ne tient pas.
 check-owned-only-fix = { $what ->
     [parallel] écrivez la boucle dans un module `.peras` et importez sa fonction
+    [frame-array] gardez le tableau dans le module `.peras`, dans une variable de module, et passez-lui des nombres
+    [frame] écrivez la fonction dans un module `.peras`, où `@frame` est prouvé, et importez-la
     [inout-assign] changez ses éléments ou ses champs, ou rendez la nouvelle valeur
    *[other] retirez la convention : rendez la nouvelle valeur au lieu de changer l’argument
 }
@@ -737,6 +754,7 @@ check-owned-only-fix = { $what ->
 # E0244
 check-import = { $reason ->
     [module] impossible d’importer depuis `{ $name }`
+    [managed-module] impossible d’importer depuis `{ $name }`
     [name] `{ $name }` n’est pas une fonction, une structure ou une énumération exportée de ce module
     [signature] `{ $name }` prend ou rend une valeur qui ne passe pas encore d’un module à l’autre
     [clash] `{ $name }` est déjà un nom de ce module, déclaré ici ou importé
@@ -749,6 +767,7 @@ check-import = { $reason ->
 }
 check-import-label = { $reason ->
     [module] pas un module owned qui se compile
+    [managed-module] pas un module managed qui se vérifie
     [name] non exporté ici
     [signature] importée ici
     [clash] importé ici
@@ -759,9 +778,10 @@ check-import-label = { $reason ->
     [exposed] pas exposé
    *[other] ici
 }
-check-import-why = Un module owned importe les fonctions, structures et énumérations que d’autres modules owned exportent, et ils sont compilés ensemble en un seul module WebAssembly (décision 0022), une structure ou une énumération avec ses méthodes ; une structure ou une énumération générique sans contrainte est refaite pour chaque type où elle sert, les structures et énumérations de ce fichier comprises, que son fichier reprend de leurs champs, et les fonctions génériques ne s’importent pas encore (décision 0059). Un nom nu, `"geometry"` ou `"geometry/shapes.peras"`, importe un paquet, trouvé comme Node en trouve un dans un dossier `node_modules`, depuis ce que son `package.json` liste sous `"peras"` (décision 0073). Un module managed importe des fonctions, des structures et des énumérations de modules owned (`.peras`), dans le même dossier ou en dessous, et appelle les fonctions à travers des conversions vérifiées : les nombres, les booléens, les chaînes, les structures et énumérations du module owned, et les tableaux, options, résultats, tables et ensembles de ceux-ci passent de l’un à l’autre. Une structure générique, une fonction ou un type du navigateur ne passe pas. Une structure ou une énumération importée est celle du module owned, sous son nom : ce module ne peut pas en déclarer une autre de ce nom.
+check-import-why = Un module owned importe les fonctions, structures et énumérations que d’autres modules owned exportent, et ils sont compilés ensemble en un seul module WebAssembly (décision 0022), une structure ou une énumération avec ses méthodes ; une structure ou une énumération générique sans contrainte est refaite pour chaque type où elle sert, les structures et énumérations de ce fichier comprises, que son fichier reprend de leurs champs, et les fonctions génériques ne s’importent pas encore (décision 0059). Un nom nu, `"geometry"` ou `"geometry/shapes.peras"`, importe un paquet, trouvé comme Node en trouve un dans un dossier `node_modules`, depuis ce que son `package.json` liste sous `"peras"` (décision 0073). Un module managed importe des fonctions, des structures et des énumérations de modules owned (`.peras`), dans le même dossier ou en dessous, et appelle les fonctions à travers des conversions vérifiées : les nombres, les booléens, les chaînes, les structures et énumérations du module owned, et les tableaux, options, résultats, tables et ensembles de ceux-ci passent de l’un à l’autre. Une structure générique, une fonction ou un type du navigateur ne passe pas. Une structure ou une énumération importée est celle du module owned, sous son nom : ce module ne peut pas en déclarer une autre de ce nom. Un module managed importe aussi les fonctions, structures, énumérations et leurs méthodes d’un autre module managed (`.apeiron`), JavaScript des deux côtés, si bien que toute valeur d’un module managed passe (décision 0080) ; les deux ne peuvent pas s’importer l’un l’autre, par d’autres fichiers ou non.
 check-import-fix = { $reason ->
     [module] importez un fichier `.peras` par son chemin relatif, comme `"./maths.peras"`, et corrigez d’abord ses erreurs
+    [managed-module] importez un fichier `.apeiron` ou `.peras` de ce dossier ou en dessous par son chemin relatif, comme `"./store.apeiron"`, et corrigez d’abord ses erreurs : `perasc check` les nomme
     [name] marquez-la `export` dans son module, ou vérifiez son orthographe
     [signature] donnez à la fonction des valeurs qui passent : des nombres, des chaînes, des structures et énumérations non génériques, et des tableaux de ceux-ci
     [clash] renommez la déclaration propre de ce module, ou n’importez que l’un des deux
@@ -870,10 +890,16 @@ check-sort-key-why = `sortBy` et `sortByDescending` calculent une clé par élé
 check-sort-key-fix = triez par un nombre ou une chaîne : un champ, `(o) => o.amount`, ou une clé construite en texte
 
 # E0900
+gen-frame-allocates = `{ $name }` est marquée `@frame`, et fait ou agrandit un bloc du tas
+gen-frame-allocates-through = `{ $name }` est marquée `@frame`, et fait ou agrandit un bloc du tas, par `{ $through }`, qu’elle appelle
+gen-frame-allocates-label = marquée `@frame`
+gen-frame-allocates-why = Une fonction marquée `@frame` dessine une image : la mémoire où elle dessine ne doit pas grandir pendant qu’elle le fait, sinon chaque vue que JavaScript tient sur cette mémoire devient périmée (décision 0081). Un tableau, une chaîne ou une table faits, un `push`, une copie, une valeur de fonction appelée, tous peuvent agrandir le tas ; toute fonction qu’une telle fonction appelle aussi.
+gen-frame-allocates-fix = faites ce dont l’image a besoin avant elle, une fois, et donnez-le comme tableau `inout` ; ou retirez `@frame` de cette fonction
 gen-unsupported = la génération de code ne prend pas encore en charge { $feature ->
     [struct] les structures
     [global] les constantes et variables de module
-    [global-heap] les variables de module qui tiennent une chaîne, un tableau, une table ou un ensemble
+    [global-heap] les variables de module qui tiennent une chaîne, une table, un ensemble, ou un tableau de ceux-ci
+    [global-replace] un nouveau tableau donné à une variable de module, qui garde le sien : changez ses éléments, ajoutez-les par `push` et retirez-les par `pop`
     [global-init] cette valeur initiale d’une variable de module
     [global-inout] une variable de module passée en `inout`
     [inout] les paramètres `inout`

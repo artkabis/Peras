@@ -1,0 +1,147 @@
+// Decision 0083, s1: a proximity score. Each square scored by its distance
+// to where the viewer will be, `p + v·τ`, `τ` the frames the squares missing
+// take to draw at six a frame, and by its angle to the heading, ahead counted
+// once and behind twice; the best drawn first, the worst kept given back if
+// it is worse than the one to draw.
+
+import { reserve, draw, same } from "./store.peras";
+import { World, world, advance, keep, probe, free, cellX, cellZ, key } from "./world.apeiron";
+
+let w: World = world(1, 1, 1);
+
+export fn start(budget: i32, journey: i32, seed: i32): i32 {
+  w = world(budget, journey, seed);
+  return reserve(budget);
+}
+
+// One frame: the viewer moves, the policy draws at most six squares (into
+// the store when `paint`), the probes read the view.
+export fn step(paint: bool): i32 {
+  advance(&w);
+  choose(paint);
+  probe(&w);
+  return w.drawn;
+}
+
+// In view, missed, drawn for nothing, drawn, the waits' count, median and
+// 95th percentile.
+export fn report(): Array<f64> {
+  let waits: Array<i32> = [];
+  for (const x of w.waits) {
+    waits.push(x);
+  }
+  waits.sort();
+  const n = waits.length;
+  let mid = 0;
+  let p95 = 0;
+  if (n > 0) {
+    mid = waits[n / 2];
+    p95 = waits[(n * 95) / 100];
+  }
+  return [w.inView.toF64(), w.missed.toF64(), w.forNothing.toF64(), w.drawn.toF64(), n.toF64(), mid.toF64(), p95.toF64()];
+}
+
+// Whether every square kept holds what the kernel gives it alone (K1).
+export fn check(): bool {
+  for (let s = 0; s < w.keys.length; s++) {
+    if (w.keys[s] >= 0 && !same(s, w.cis[s], w.cjs[s])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+fn put(s: i32, ci: i32, cj: i32, paint: bool): void {
+  keep(&w, s, ci, cj);
+  if (paint) {
+    draw(s, ci, cj);
+  }
+}
+
+const RANGE = 11;
+const CS = 120.0;
+
+// Where the viewer will be, in squares, once what is missing is drawn.
+let px = 0.0;
+let pz = 0.0;
+
+fn score(ci: i32, cj: i32): f64 {
+  const dx = ci.toF64() + 0.5 - px;
+  const dz = cj.toF64() + 0.5 - pz;
+  const d = Math.hypot(dx, dz);
+  const vx = (ci.toF64() + 0.5) * CS - w.x;
+  const vz = (cj.toF64() + 0.5) * CS - w.z;
+  const v = Math.hypot(vx, vz);
+  let ahead = 1.0;
+  if (v > 0.0) {
+    ahead = (vx * Math.cos(w.heading) + vz * Math.sin(w.heading)) / v;
+  }
+  return d * (1.5 - 0.5 * ahead);
+}
+
+fn choose(paint: bool): void {
+  const ci0 = cellX(w);
+  const cj0 = cellZ(w);
+  // The squares of the disc around the viewer not kept.
+  let missing = 0;
+  for (let dj = -RANGE; dj <= RANGE; dj++) {
+    for (let di = -RANGE; di <= RANGE; di++) {
+      if (di * di + dj * dj <= RANGE * RANGE && !w.where.has(key(ci0 + di, cj0 + dj))) {
+        missing++;
+      }
+    }
+  }
+  const tau = Math.min(missing.toF64() / 6.0, 600.0);
+  px = (w.x + Math.cos(w.heading) * w.speed * tau) / CS;
+  pz = (w.z + Math.sin(w.heading) * w.speed * tau) / CS;
+  // The squares of the disc not kept, and their scores.
+  let cis: Array<i32> = [];
+  let cjs: Array<i32> = [];
+  let scores: Array<f64> = [];
+  for (let dj = -RANGE; dj <= RANGE; dj++) {
+    for (let di = -RANGE; di <= RANGE; di++) {
+      const ci = ci0 + di;
+      const cj = cj0 + dj;
+      if (di * di + dj * dj <= RANGE * RANGE && !w.where.has(key(ci, cj))) {
+        cis.push(ci);
+        cjs.push(cj);
+        scores.push(score(ci, cj));
+      }
+    }
+  }
+  for (let built = 0; built < 6; built++) {
+    let best = -1;
+    for (let k = 0; k < scores.length; k++) {
+      if (scores[k] >= 0.0 && (best < 0 || scores[k] < scores[best])) {
+        best = k;
+      }
+    }
+    if (best < 0) {
+      return;
+    }
+    const s = pick(scores[best]);
+    if (s < 0) {
+      return;
+    }
+    put(s, cis[best], cjs[best], paint);
+    scores[best] = -1.0;
+  }
+}
+
+// A free slot, else the worst kept square's if worse than `than`.
+fn pick(than: f64): i32 {
+  const s = free(w);
+  if (s >= 0) {
+    return s;
+  }
+  let worst = -1;
+  let worstScore = than;
+  for (let k = 0; k < w.keys.length; k++) {
+    const sc = score(w.cis[k], w.cjs[k]);
+    if (sc > worstScore) {
+      worstScore = sc;
+      worst = k;
+    }
+  }
+  return worst;
+}

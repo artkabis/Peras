@@ -69,10 +69,10 @@ pub fn check_file(path: &Path, source: &str) -> Checked {
     if Mode::from_path(path) != Some(Mode::Managed) {
         return check(source);
     }
-    let parsed = perasc_syntax::parse(source);
-    if !parsed.diagnostics.is_empty() {
-        return Checked::capped(parsed.diagnostics);
-    }
+    let parsed = match parse_managed(path, source) {
+        Ok(parsed) => parsed,
+        Err(diagnostics) => return Checked::capped(diagnostics),
+    };
     let context = managed_context(path, &parsed.ast);
     Checked::capped(perasc_check::analyze_with(&parsed.ast, source, &context).diagnostics)
 }
@@ -150,9 +150,7 @@ pub fn import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
     let Some(relative) = from.strip_prefix("./") else {
         return packages::resolve(path, from);
     };
-    let inside = Path::new(relative)
-        .components()
-        .all(|c| matches!(c, std::path::Component::Normal(_)));
+    let inside = is_inside(relative);
     if !inside || Mode::from_path(Path::new(relative)) != Some(Mode::Owned) {
         return None;
     }
@@ -161,6 +159,31 @@ pub fn import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
             .unwrap_or_else(|| Path::new(""))
             .join(relative),
     )
+}
+
+/// Whether `relative`, after its `./`, stays in the folder or below it, or is
+/// the path of a package's file, `../`, which only [`packages::link`] writes.
+fn is_inside(relative: &str) -> bool {
+    relative.starts_with("../")
+        || !relative
+            .split(['/', '\\'])
+            .any(|name| matches!(name, "" | "." | ".."))
+}
+
+/// A managed module read, the packages it imports linked, or why one cannot
+/// be (decisions 0073 and 0091).
+fn parse_managed(path: &Path, source: &str) -> Result<perasc_syntax::Parsed, Vec<Diagnostic>> {
+    let mut parsed = perasc_syntax::parse(source);
+    if !parsed.diagnostics.is_empty() {
+        return Err(parsed.diagnostics);
+    }
+    packages::link(path, &mut parsed.ast);
+    let missing = parsed.ast.items.iter().find_map(|item| match &item.kind {
+        perasc_syntax::ast::ItemKind::Import(decl) => packages::failure(path, &decl.from)
+            .map(|why| package_problem(&why, &decl.from, decl.from_span)),
+        _ => None,
+    });
+    missing.map_or(Ok(parsed), |problem| Err(vec![problem]))
 }
 
 /// `E0244` for a package not found, or a file it does not expose
@@ -181,6 +204,52 @@ fn package_problem(failure: &packages::Failure, from: &str, span: perasc_diag::S
 /// owned module it imports, read and checked; `None` for one that cannot be.
 fn managed_context(path: &Path, ast: &perasc_syntax::ast::Ast) -> perasc_check::Context {
     imports_context(path, ast)
+}
+
+/// The path of a managed module an `import` of a managed module names:
+/// `./x.apeiron` or `./lib/x.apeiron`, never `../` (decision 0080).
+#[must_use]
+pub fn managed_import_path(path: &Path, from: &str) -> Option<std::path::PathBuf> {
+    let relative = from.strip_prefix("./")?;
+    let inside = is_inside(relative);
+    (inside && Mode::from_path(Path::new(relative)) == Some(Mode::Managed)).then(|| {
+        path.parent()
+            .unwrap_or_else(|| Path::new(""))
+            .join(relative)
+    })
+}
+
+thread_local! {
+    /// The managed modules being read for their exports, to stop at a cycle.
+    static READING: std::cell::RefCell<Vec<std::path::PathBuf>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The exports of the managed module at `file`, checked with the modules it
+/// imports; `None` when it does not check, or imports itself through others.
+fn managed_exports(
+    file: &Path,
+) -> Option<(Vec<perasc_check::ImportedFn>, perasc_check::ExportedTypes)> {
+    let key = canonical(file);
+    if READING.with(|r| r.borrow().contains(&key)) {
+        return None;
+    }
+    let text = read_source(file).ok()?;
+    let parsed = parse_managed(file, &text).ok()?;
+    // Its types are known by its path, one type through every file that gives
+    // it (finding F390).
+    let path = key.display().to_string();
+    READING.with(|r| r.borrow_mut().push(key));
+    let context = perasc_check::Context {
+        path,
+        ..imports_context(file, &parsed.ast)
+    };
+    READING.with(|r| r.borrow_mut().pop());
+    let analysis = perasc_check::analyze_with(&parsed.ast, &text, &context);
+    analysis
+        .diagnostics
+        .is_empty()
+        .then_some((analysis.exports, analysis.exported_types))
 }
 
 thread_local! {
@@ -225,7 +294,11 @@ fn imports_context(path: &Path, ast: &perasc_syntax::ast::Ast) -> perasc_check::
             _ => None,
         })
         .map(|from| {
-            let exports = import_path(path, &from).and_then(|file| owned_exports(&file));
+            let exports = if from.ends_with(".apeiron") {
+                managed_import_path(path, &from).and_then(|file| managed_exports(&file))
+            } else {
+                import_path(path, &from).and_then(|file| owned_exports(&file))
+            };
             let (functions, types) = match exports {
                 Some((functions, types)) => (Some(functions), types),
                 None => (None, perasc_check::ExportedTypes::default()),
@@ -317,7 +390,13 @@ fn instances_asked(units: &mut [GraphUnit]) -> Result<(), ToolError> {
         if let Some(unit) = units.get_mut(i)
             && !wanted.is_empty()
         {
-            wanted.sort_by_key(|(t, m, a)| format!("{t}.{m}{a:?}"));
+            // In the order their Debug text gave, `type.method[` then the
+            // types, without that text, which brought `Portable`'s whole
+            // Debug tree into the compiler (F231).
+            fn named(r: &perasc_check::Request) -> impl Iterator<Item = u8> + '_ {
+                r.0.bytes().chain(*b".").chain(r.1.bytes()).chain(*b"[")
+            }
+            wanted.sort_by(|x, y| named(x).cmp(named(y)).then_with(|| x.2.cmp(&y.2)));
             wanted.dedup();
             let analysis = perasc_check::analyze_with_requests(
                 &unit.ast,
@@ -503,6 +582,10 @@ pub struct ManagedOutput {
     pub dts: String,
     /// The owned modules it imports, as written, with their paths.
     pub imports: Vec<(String, std::path::PathBuf)>,
+    /// The managed modules it imports, as written, with their paths.
+    pub managed_imports: Vec<(String, std::path::PathBuf)>,
+    /// The JavaScript its `extern` blocks name, as written.
+    pub externs: Vec<String>,
 }
 
 /// Checks a managed module and compiles it to JavaScript. With
@@ -521,10 +604,8 @@ pub fn build_managed(
     debug: bool,
     localizer: &Localizer,
 ) -> Result<ManagedOutput, ToolError> {
-    let parsed = perasc_syntax::parse(source);
-    if !parsed.diagnostics.is_empty() {
-        return Err(ToolError::Diagnostics(Checked::capped(parsed.diagnostics)));
-    }
+    let parsed =
+        parse_managed(path, source).map_err(|d| ToolError::Diagnostics(Checked::capped(d)))?;
     let context = managed_context(path, &parsed.ast);
     let analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
     if !analysis.diagnostics.is_empty() {
@@ -553,10 +634,21 @@ pub fn build_managed(
     let dts = perasc_codegen_js::declarations(&parsed.ast, &analysis);
     let imports = context
         .imports
-        .into_iter()
+        .iter()
         .filter_map(|m| Some((m.from.clone(), import_path(path, &m.from)?)))
         .collect();
-    Ok(ManagedOutput { js, dts, imports })
+    let managed_imports = context
+        .imports
+        .iter()
+        .filter_map(|m| Some((m.from.clone(), managed_import_path(path, &m.from)?)))
+        .collect();
+    Ok(ManagedOutput {
+        js,
+        dts,
+        imports,
+        managed_imports,
+        externs: analysis.externs.iter().map(|e| e.from.clone()).collect(),
+    })
 }
 
 /// Checks a source and lowers it to the IR, verified, or returns its errors.
@@ -623,6 +715,9 @@ pub fn build_direct(
         perasc_ir::optimize(&mut module);
         perasc_ir::verify(&module).map_err(ToolError::Internal)?;
     }
+    if !options.simd && module.uses_vectors() {
+        return Err(ToolError::VectorsWithoutSimd);
+    }
     Ok(emit_direct_for(&module, wasm_file, options, localizer))
 }
 
@@ -643,6 +738,9 @@ pub fn build_direct_file(
     if options.optimize {
         perasc_ir::optimize(&mut module);
         perasc_ir::verify(&module).map_err(ToolError::Internal)?;
+    }
+    if !options.simd && module.uses_vectors() {
+        return Err(ToolError::VectorsWithoutSimd);
     }
     Ok((
         emit_direct_for(&module, wasm_file, options, localizer),
@@ -727,7 +825,8 @@ pub fn emit_direct_for(
     let compiled = perasc_codegen_wasm::compile_with(module, options.simd, threads);
     // SIMD is needed by the runtime of a module that uses the heap, and by
     // the loops that run several turns at once.
-    let needs_simd = options.simd && (module.needs_runtime() || compiled.vectors);
+    let needs_simd =
+        options.simd && (module.needs_runtime() || compiled.vectors || module.uses_vectors());
     let simd = localizer.message(&perasc_diag::Message::new("runtime-simd"));
     let faults = fault_messages(localizer);
     let bounds = localizer.message(
@@ -868,6 +967,9 @@ pub enum ToolError {
     Io(io::Error),
     /// `cargo` or `wasm-bindgen` is not installed.
     Missing(&'static str),
+    /// The module computes with vectors written by hand, and the build was
+    /// asked without WebAssembly SIMD (decision 0078, prototype).
+    VectorsWithoutSimd,
     /// `cargo` or `wasm-bindgen` failed on generated code: a bug in perasc.
     Failed {
         /// The tool.

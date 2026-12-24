@@ -11,7 +11,8 @@
 //! - `peras main`: compiled with the files it imports, into one module, as
 //!   `perasc build` does (decision 0022).
 //!
-//! An `apeiron` block is a managed module, importing `./stats.peras`:
+//! An `apeiron` block is a managed module, importing `./stats.peras`,
+//! `./shapes.peras` or the managed `./notes.apeiron` (decision 0080):
 //! `apeiron build` is checked and compiled to JavaScript, `apeiron error
 //! E0xxx` refused with that code, `apeiron planned` refused.
 //!
@@ -60,6 +61,27 @@ const SHAPES: &str = "export struct Size {\n  width: f64;\n  height: f64;\n}\n\
                       export fn area(s: Size): f64 {\n  return s.width * s.height;\n}\n";
 
 /// An owned module as a managed one imports it.
+/// The managed module the guide's blocks import (decision 0080).
+const NOTES: &str = "export struct Note {\n  title: String;\n  done: bool;\n}\n\n\
+impl Note {\n  fn label(self): String {\n    if (self.done) {\n      return `[x] ${self.title}`;\n    }\n    return `[ ] ${self.title}`;\n  }\n}\n\n\
+export fn note(title: String): Note {\n  return Note(title, false);\n}\n";
+
+/// A managed module, as another managed module imports it.
+fn imported_managed(from: &str, source: &str) -> perasc_check::ImportedModule {
+    let parsed = perasc_syntax::parse(source);
+    let context = perasc_check::Context {
+        managed: true,
+        imports: Vec::new(),
+        path: String::new(),
+    };
+    let analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
+    perasc_check::ImportedModule {
+        from: from.to_owned(),
+        functions: analysis.diagnostics.is_empty().then_some(analysis.exports),
+        types: analysis.exported_types,
+    }
+}
+
 fn imported(from: &str, source: &str) -> perasc_check::ImportedModule {
     perasc_check::ImportedModule {
         from: from.to_owned(),
@@ -81,6 +103,7 @@ fn compile_managed(source: &str) -> Vec<Diagnostic> {
         imports: vec![
             imported("./stats.peras", STATS),
             imported("./shapes.peras", SHAPES),
+            imported_managed("./notes.apeiron", NOTES),
         ],
         path: String::new(),
     };
@@ -399,6 +422,7 @@ fn the_method_reference_lists_exactly_the_built_in_methods() {
         Ty::Result(Box::new(Ty::Int(IntTy::I32)), Box::new(Ty::String)),
         Ty::Map(Box::new(Ty::String), Box::new(Ty::Int(IntTy::I32))),
         Ty::Set(Box::new(Ty::Int(IntTy::I32))),
+        Ty::Array(Box::new(Ty::Int(IntTy::U8))),
     ];
     let known: Vec<&str> = receivers.iter().flat_map(builtins::members).collect();
     for lang in ["en", "fr"] {

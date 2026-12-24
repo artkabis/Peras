@@ -212,7 +212,8 @@ const settingsBytes = encoder.encode(settingsText);
 const p2 = builtOwned("p2");
 const p1 = builtOwned("p1");
 // Decision 0067's prototype: the module reads the text itself.
-const j1w = { PERAS_PROTO_JSON_OWNED: "j1w" };
+// j1w is the compiler's own since decision 0067 landed (2026-12-21).
+const j1w = {};
 const p2w = builtOwned("p2-j1w", j1w);
 const p1w = builtOwned("p1-j1w", j1w);
 const floor = builtFloor();

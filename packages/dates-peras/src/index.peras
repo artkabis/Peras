@@ -1,0 +1,331 @@
+// dates-peras: dates of the calendar (decision 0090). A date is held as its
+// days since 1 January 1970; the names are those of `Temporal`: months from
+// 1, Monday the weekday 1. A date that does not exist is `None`.
+
+// The calendar repeats every 400 years, 146,097 days. A date is counted from
+// 1 March, 280,000 years before the year 0, so that no date JavaScript can
+// hold is negative and a leap day ends its year.
+const PERIOD: i32 = 146097;
+const SHIFT: i32 = 102987368;
+const YEARS: i32 = 280000;
+const DAY_MS: f64 = 86400000.0;
+
+// A date without a time nor a zone.
+export struct PlainDate {
+  days: i32;
+}
+
+// A date and the time of its day, without a zone.
+export struct PlainDateTime {
+  date: PlainDate;
+  // The milliseconds since midnight.
+  time: i32;
+}
+
+// A date's three numbers, read at once.
+export struct DateFields {
+  year: i32;
+  month: i32;
+  day: i32;
+}
+
+export fn isLeapYear(year: i32): bool {
+  return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+}
+
+// The days of a month, from 1 to 12.
+export fn daysInMonth(year: i32, month: i32): i32 {
+  if (month != 2) {
+    return 30 + ((month + (month >> 3)) & 1);
+  }
+  if (isLeapYear(year)) {
+    return 29;
+  }
+  return 28;
+}
+
+// The days since 1970 of a date that exists.
+fn daysOf(year: i32, month: i32, day: i32): i32 {
+  // 1 in January and February, which end the year before, 0 after them.
+  const early = (14 - month) / 12;
+  const y = year + YEARS - early;
+  const inYear = (153 * (month - 3 + 12 * early) + 2) / 5 + day;
+  return 365 * y + y / 4 - y / 100 + y / 400 + inYear - SHIFT - 1;
+}
+
+fn fieldsOf(days: i32): DateFields {
+  const z = days + SHIFT;
+  const d = z % PERIOD;
+  const y = (d - d / 1460 + d / 36524 - d / 146096) / 365;
+  const inYear = d - (365 * y + y / 4 - y / 100);
+  const m = (5 * inYear + 2) / 153;
+  // 1 in January and February, 0 in the ten months before them.
+  const late = m / 10;
+  return DateFields(
+    z / PERIOD * 400 + y - YEARS + late,
+    m + 3 - 12 * late,
+    inYear - (153 * m + 2) / 5 + 1,
+  );
+}
+
+fn two(n: i32): String {
+  if (n < 10) {
+    return `0${n}`;
+  }
+  return `${n}`;
+}
+
+fn yearText(year: i32): String {
+  if (year >= 0 && year < 10000) {
+    return `${year}`.padStart(4, "0");
+  }
+  const written = `${year.abs()}`.padStart(6, "0");
+  if (year < 0) {
+    return `-${written}`;
+  }
+  return `+${written}`;
+}
+
+// The number written by the digits of `bytes` from `from` to `to`, or -1.
+fn digits(bytes: Array<u8>, from: i32, to: i32): i32 {
+  let n = 0;
+  for (let i = from; i < to; i++) {
+    const b = bytes[i].toI32() - 48;
+    if (b < 0 || b > 9) {
+      return -1;
+    }
+    n = n * 10 + b;
+  }
+  return n;
+}
+
+// Where the date that begins `bytes` ends: a year out of 0 to 9999 has a sign
+// and six digits, `+012026-12-23`.
+fn dateEnd(bytes: Array<u8>): i32 {
+  if (bytes.length > 0 && (bytes[0] == 43 || bytes[0] == 45)) {
+    return 13;
+  }
+  return 10;
+}
+
+// The date written by the bytes before `end`, `2026-12-23`.
+fn readDate(bytes: Array<u8>, end: i32): Option<PlainDate> {
+  if (bytes.length < end || bytes[end - 6] != 45 || bytes[end - 3] != 45) {
+    return None;
+  }
+  let year = digits(bytes, end - 10, end - 6);
+  if (end == 13) {
+    year = digits(bytes, 1, 7);
+  }
+  if (year < 0) {
+    return None;
+  }
+  if (bytes[0] == 45) {
+    year = -year;
+  }
+  return PlainDate.of(year, digits(bytes, end - 5, end - 3), digits(bytes, end - 2, end));
+}
+
+// The milliseconds of the time written from the byte `from`, `09:30`,
+// `09:30:15` or `09:30:15.250`, to the byte `end`; -1 when it is not one.
+fn readTime(bytes: Array<u8>, from: i32, end: i32): i32 {
+  const size = end - from;
+  if ((size != 5 && size != 8 && size != 12) || bytes[from + 2] != 58) {
+    return -1;
+  }
+  const hour = digits(bytes, from, from + 2);
+  const minute = digits(bytes, from + 3, from + 5);
+  let second = 0;
+  let ms = 0;
+  if (size > 5) {
+    if (bytes[from + 5] != 58) {
+      return -1;
+    }
+    second = digits(bytes, from + 6, from + 8);
+  }
+  if (size > 8) {
+    if (bytes[from + 8] != 46) {
+      return -1;
+    }
+    ms = digits(bytes, from + 9, from + 12);
+  }
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59 || ms < 0) {
+    return -1;
+  }
+  return ((hour * 60 + minute) * 60 + second) * 1000 + ms;
+}
+
+impl PlainDate {
+  // The date of a year, a month from 1 to 12 and a day, if it exists; its
+  // year between -271,821 and 275,760, as JavaScript's dates.
+  fn of(year: i32, month: i32, day: i32): Option<PlainDate> {
+    if (year < -271821 || year > 275760 || month < 1 || month > 12 || day < 1) {
+      return None;
+    }
+    if (day > 28 && day > daysInMonth(year, month)) {
+      return None;
+    }
+    return Some(PlainDate(daysOf(year, month, day)));
+  }
+
+  // The date `2026-12-23` writes, and nothing else.
+  fn parse(text: String): Option<PlainDate> {
+    const bytes = text.toUtf8();
+    const end = dateEnd(bytes);
+    if (bytes.length != end) {
+      return None;
+    }
+    return readDate(bytes, end);
+  }
+
+  // The date some days after 1 January 1970, or before it.
+  fn fromEpochDays(days: i32): PlainDate {
+    return PlainDate(days);
+  }
+
+  fn toEpochDays(self): i32 {
+    return self.days;
+  }
+
+  // The year, the month and the day, at once.
+  fn fields(self): DateFields {
+    return fieldsOf(self.days);
+  }
+
+  fn year(self): i32 {
+    return fieldsOf(self.days).year;
+  }
+
+  // From 1 to 12.
+  fn month(self): i32 {
+    return fieldsOf(self.days).month;
+  }
+
+  fn day(self): i32 {
+    return fieldsOf(self.days).day;
+  }
+
+  // From 1, Monday, to 7, Sunday.
+  fn weekday(self): i32 {
+    return (self.days + SHIFT + 2) % 7 + 1;
+  }
+
+  fn addDays(self, days: i32): PlainDate {
+    return PlainDate(self.days + days);
+  }
+
+  // The same day `months` later; the month's last one when it has no such
+  // day: a month after 31 January is 28 or 29 February.
+  fn addMonths(self, months: i32): PlainDate {
+    const f = fieldsOf(self.days);
+    const count = (f.year + YEARS) * 12 + f.month - 1 + months;
+    const year = count / 12 - YEARS;
+    const month = count % 12 + 1;
+    let day = f.day;
+    if (day > 28) {
+      day = day.min(daysInMonth(year, month));
+    }
+    return PlainDate(daysOf(year, month, day));
+  }
+
+  // The days from this date to `other`, negative when it is before.
+  fn daysUntil(self, other: PlainDate): i32 {
+    return other.days - self.days;
+  }
+
+  fn isBefore(self, other: PlainDate): bool {
+    return self.days < other.days;
+  }
+
+  // `2026-12-23`; a year out of 0 to 9999 as JavaScript writes it, `+012026`.
+  fn toIso(self): String {
+    const f = fieldsOf(self.days);
+    return `${yearText(f.year)}-${two(f.month)}-${two(f.day)}`;
+  }
+}
+
+impl PlainDateTime {
+  // The date and time in UTC of an instant, in milliseconds since 1970.
+  fn fromEpochMs(ms: f64): PlainDateTime {
+    const days = (ms / DAY_MS).floor();
+    return PlainDateTime(PlainDate(days.toI32()), (ms - days * DAY_MS).toI32());
+  }
+
+  // The date and time `2026-12-23T09:30`, `…:15` or `…:15.250` writes.
+  fn parse(text: String): Option<PlainDateTime> {
+    const bytes = text.toUtf8();
+    const start = dateEnd(bytes);
+    const date = readDate(bytes, start)?;
+    if (bytes.length <= start || bytes[start] != 84) {
+      return None;
+    }
+    const time = readTime(bytes, start + 1, bytes.length);
+    if (time < 0) {
+      return None;
+    }
+    return Some(PlainDateTime(date, time));
+  }
+
+  // The milliseconds since 1970 of this date and time read in UTC.
+  fn toEpochMs(self): f64 {
+    return self.date.days.toF64() * DAY_MS + self.time.toF64();
+  }
+
+  fn hour(self): i32 {
+    return self.time / 3600000;
+  }
+
+  fn minute(self): i32 {
+    return self.time / 60000 % 60;
+  }
+
+  fn second(self): i32 {
+    return self.time / 1000 % 60;
+  }
+
+  fn millisecond(self): i32 {
+    return self.time % 1000;
+  }
+
+  // `2026-12-23T09:30:15.250`.
+  fn toIso(self): String {
+    const ms = `${self.millisecond()}`.padStart(3, "0");
+    return `${self.date.toIso()}T${two(self.hour())}:${two(self.minute())}:${two(self.second())}.${ms}`;
+  }
+}
+
+// An instant, in milliseconds since 1970, as `toISOString()` writes it.
+export fn instantToIso(ms: f64): String {
+  return `${PlainDateTime.fromEpochMs(ms).toIso()}Z`;
+}
+
+// The instant a text writes, in milliseconds since 1970. The text says its
+// offset, `Z` or `+01:00`: without one it is no instant, and gives `None`.
+export fn parseInstant(text: String): Option<f64> {
+  const bytes = text.toUtf8();
+  const start = dateEnd(bytes);
+  const date = readDate(bytes, start)?;
+  const size = bytes.length;
+  if (size < start + 7 || bytes[start] != 84) {
+    return None;
+  }
+  let end = size - 1;
+  let offset = 0;
+  if (bytes[end] != 90) {
+    end = size - 6;
+    const sign = bytes[end];
+    const shift = readTime(bytes, end + 1, size);
+    if ((sign != 43 && sign != 45) || shift < 0) {
+      return None;
+    }
+    offset = shift;
+    if (sign == 45) {
+      offset = -shift;
+    }
+  }
+  const time = readTime(bytes, start + 1, end);
+  if (time < 0) {
+    return None;
+  }
+  return Some(PlainDateTime(date, time).toEpochMs() - offset.toF64());
+}

@@ -5,6 +5,25 @@ use std::collections::BTreeSet;
 
 /// Each helper: its name, the helpers it calls, and its source.
 const HELPERS: &[(&str, &[&str], &str)] = &[
+    // Decision 0078: a lane's `min` and `max` of floats, as WebAssembly's
+    // SIMD gives them: NaN if either is, -0 below +0.
+    (
+        "$vmin",
+        &[],
+        "const $vmin = (a, b) => (a !== a || b !== b ? NaN : a === 0 && b === 0 ? (Object.is(a, -0) || Object.is(b, -0) ? -0 : 0) : a < b ? a : b);",
+    ),
+    // `f32x4.toI32x4()`: truncated, saturated, NaN to 0, as WebAssembly's
+    // `i32x4.trunc_sat_f32x4_s` gives it (decision 0078).
+    (
+        "$vtrunc",
+        &[],
+        "const $vtrunc = (x) => (x !== x ? 0 : x >= 2147483647 ? 2147483647 : x <= -2147483648 ? -2147483648 : Math.trunc(x) | 0);",
+    ),
+    (
+        "$vmax",
+        &[],
+        "const $vmax = (a, b) => (a !== a || b !== b ? NaN : a === 0 && b === 0 ? (Object.is(a, 0) || Object.is(b, 0) ? 0 : -0) : a > b ? a : b);",
+    ),
     // An index out of bounds throws the `RangeError` of owned modules,
     // its text given by the build (`BOUNDS`); a division traps as theirs do.
     (
@@ -179,6 +198,53 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         "$repeat",
         &[],
         "const $repeat = (s, n) => (n > 0 ? s.repeat(n) : \"\");",
+    ),
+    // Decision 0086: a text's bytes, and the text bytes write. Copied by a
+    // loop: `Array.from` takes seven times as long on a megabyte. A short
+    // ASCII text is read here, the encoder ten times as long (F381); looked
+    // at first, so that any other makes no array for nothing.
+    (
+        "$utf8",
+        &[],
+        "const $utf8 = (s) => { const n = s.length; if (n < 33) { let i = 0; while (i < n && s.charCodeAt(i) < 128) i++; if (i === n) { const a = []; for (i = 0; i < n; i++) a.push(s.charCodeAt(i)); return a; } } const b = new TextEncoder().encode(s), out = new Array(b.length); for (let i = 0; i < b.length; i++) out[i] = b[i]; return out; };",
+    ),
+    // Decision 0088: a small array by a loop, a third faster than `fill`,
+    // which is for the others; a length below zero is its error.
+    (
+        "$fill",
+        &[],
+        "const $fill = (n, v) => { if (n < 0 || n > 64) return new Array(n).fill(v); const out = []; for (let i = 0; i < n; i++) out.push(v); return out; };",
+    ),
+    // Decision 0089: a queue, its array cut once half of it is behind the
+    // index, so that each element moves once on average.
+    (
+        "$Queue",
+        &[],
+        "class $Queue { at = 0; constructor(xs) { this.xs = xs; } push(x) { this.xs.push(x); } shift() { const { xs } = this; if (this.at === xs.length) return; const x = xs[this.at++]; if (this.at > 1023 && this.at * 2 > xs.length) { this.xs = xs.slice(this.at); this.at = 0; } return x; } get length() { return this.xs.length - this.at; } }",
+    ),
+    // Decision 0088: an array made from its index.
+    (
+        "$make",
+        &[],
+        "const $make = (n, f) => { const out = new Array(n); for (let i = 0; i < n; i++) out[i] = f(0, i); return out; };",
+    ),
+    // Decision 0087: the bytes of a text, only read; a short ASCII one as
+    // `$utf8` reads it.
+    (
+        "$bytes",
+        &[],
+        "const $bytes = (s) => { const n = s.length; if (n < 33) { let i = 0; while (i < n && s.charCodeAt(i) < 128) i++; if (i === n) { const a = new Uint8Array(n); for (i = 0; i < n; i++) a[i] = s.charCodeAt(i); return a; } } return new TextEncoder().encode(s); };",
+    ),
+    // Half a pair is U+FFFD, as `TextEncoder` writes it: no error.
+    (
+        "$encodeUri",
+        &[],
+        "const $encodeUri = (s) => globalThis.encodeURIComponent(s.toWellFormed());",
+    ),
+    (
+        "$text",
+        &[],
+        "const $text = (xs) => { try { const b = new Uint8Array(xs.length); b.set(xs); return new TextDecoder(\"utf-8\", { fatal: true, ignoreBOM: true }).decode(b); } catch { return undefined; } };",
     ),
     (
         "$parseF64",

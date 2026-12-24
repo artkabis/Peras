@@ -112,6 +112,88 @@ fn an_arrow_function_making_a_structure_gives_it() {
     );
 }
 
+/// Vectors in a managed module, split into their lanes (decision 0078): each
+/// lane computed as WebAssembly's SIMD computes it, an `f32` rounded at
+/// each step, an `i32` wrapped, and an array read four at once.
+#[test]
+fn vectors_are_split_into_lanes() {
+    gives(
+        "export fn main(): String {\n  \
+           const f = f32x4(100000000.0, 1.0, -100000000.0, 1.0);\n  \
+           const i = i32x4.splat(2147483647) + i32x4(1, 2, 3, 4);\n  \
+           let xs: Array<i32> = [1, 2, 3, 4, 5];\n  \
+           xs.setVec4(1, xs.vec4(0) * i32x4.splat(10));\n  \
+           const third = (f / f32x4.splat(3.0)).lane(1);\n  \
+           return `${f.sum()} ${i.lane(0)} ${xs[4]} ${third}`;\n\
+         }\n",
+        r#""1 -2147483648 40 0.33333334""#,
+    );
+}
+
+/// Decision 0078's surface completed: `abs`, `sqrt`, the comparisons, a
+/// mask's `select` and the conversions, lane by lane, give what WebAssembly
+/// gives (the same probe built as an owned module): NaN equal to nothing,
+/// `-0` equal to `0`, a lane chosen whole where the mask is not zero, a
+/// conversion saturated, NaN to 0.
+#[test]
+fn the_vectors_surface_gives_what_webassembly_gives() {
+    gives(
+        "export fn main(): String {\n  \
+           const nan: f32 = 0.0 / 0.0;\n  \
+           const a = f32x4(1.0, -0.0, nan, 3.5);\n  \
+           const b = f32x4(2.0, 0.0, nan, 3.5);\n  \
+           const lt = a.lt(b);\n  \
+           const i = i32x4(-3, 4, 2147483647, 0);\n  \
+           const j = i32x4(4, 4, -1, 0);\n  \
+           const picked = f32x4.select(lt, a, b);\n  \
+           const odd = i32x4.select(i32x4(1, 0, -7, 0), i, j);\n  \
+           const t = f32x4(3.9, -2.7, 3.0e10, nan).toI32x4();\n  \
+           const f = i32x4(16777217, -5, 2147483647, 0).toF32x4();\n  \
+           const r = f32x4(-1.5, 2.25, -0.0, 9.0).abs().sqrt();\n  \
+           const k = i32x4(-5, 7, -2147483648, 0).abs();\n  \
+           return `${lt.lane(0)} ${lt.lane(2)} ${a.eq(b).lane(1)} ${a.eq(b).lane(2)} ${a.ne(b).lane(2)} ${a.ge(b).lane(3)} ${i.gt(j).lane(0)} ${i.gt(j).lane(2)} ${picked.lane(0)} ${picked.lane(3)} ${odd.lane(0)} ${odd.lane(1)} ${odd.lane(2)} ${t.lane(0)} ${t.lane(1)} ${t.lane(2)} ${t.lane(3)} ${f.lane(0)} ${f.lane(2)} ${r.lane(1)} ${r.lane(3)} ${k.lane(0)} ${k.lane(2)}`;\n\
+         }\n",
+        r#""-1 0 -1 0 -1 -1 0 -1 1 3.5 -3 4 2147483647 3 -2 2147483647 0 16777216 2147483600 1.5 3 5 -2147483648""#,
+    );
+}
+
+/// A structure taken from an array is a value: changing it, or the array
+/// a method gave back, never changes the array (decision 0077, F357).
+#[test]
+fn a_structure_taken_from_an_array_is_its_own() {
+    gives(
+        "struct S {\n  v: i32;\n}\n\
+         struct Named {\n  name: String;\n  tags: Array<String>;\n}\n\
+         export fn main(): String {\n  \
+           let a = [S(1), S(2)];\n  \
+           let f = a.filter((x) => x.v > 0);\n  \
+           f[0].v = 5;\n  \
+           let s = a.slice(0, 1);\n  \
+           s[0].v = 7;\n  \
+           let b = a[0];\n  \
+           b.v = 8;\n  \
+           let n = [Named(\"a\", [\"x\"])];\n  \
+           let g = n.filter((x) => x.tags.length > 0);\n  \
+           g[0].tags.push(\"y\");\n  \
+           return `${a[0].v} ${f[0].v} ${s[0].v} ${b.v} ${n[0].tags.length} ${g[0].tags.length}`;\n\
+         }\n",
+        r#""1 5 7 8 1 2""#,
+    );
+}
+
+/// A structure no statement changes is shared, and `copy()` of an array of
+/// it copies the array alone (decision 0077).
+#[test]
+fn a_structure_never_changed_is_shared() {
+    let js = js("struct Note {\n  id: i32;\n  tags: Array<String>;\n}\n\
+         export fn add(notes: Array<Note>, n: Note): Array<Note> {\n  \
+           let out = notes.copy();\n  \
+           out.push(n);\n  \
+           return out;\n\
+         }\n");
+    assert!(js.contains("notes.slice()"), "{js}");
+}
+
 /// A structure's copy is its own: changing it leaves the original as it was
 /// (decision 0021, finding F102).
 #[test]
@@ -909,4 +991,134 @@ fn durations_and_instants_compute_in_milliseconds() {
          }\n",
         "[2000,2000,120,1.5]",
     );
+}
+
+/// A helper's call or a method of a literal is no temporary nor literal,
+/// whatever it starts with: it is read before the statements that follow it
+/// change what it reads, and once (finding F379).
+#[test]
+fn a_call_is_read_before_what_follows_changes_it() {
+    let source = "struct Box { n: i32 }\n\
+         fn text(a: Option<String>, b: i32): String { return `${a.unwrapOr(\"?\")} ${b}`; }\n\
+         fn json(a: String, b: i32): String { return `${a} ${b}`; }\n\
+         fn at(a: bool, b: i32): String { return `${a} ${b}`; }\n\
+         export fn main(): Array<String> {\n  \
+           let xs: Array<u8> = [65, 66];\n  \
+           let ys = [1, 2];\n  \
+           let zs = [\"a\", \"b\"];\n  \
+           return [\n    \
+             text(xs.toText(), xs.pop().unwrapOr(0).toI32()),\n    \
+             json(ys.toJson(), ys.pop().unwrapOr(0)),\n    \
+             at(\"b\".startsWith(zs[zs.length - 1]), zs.pop().unwrapOr(\"\").length),\n    \
+             xs.toText().unwrapOr(\"\")\n  \
+           ];\n\
+         }\n";
+    gives(source, r#"["AB 66","[1,2] 2","true 1","A"]"#);
+    assert_eq!(js(source).matches("$text(xs)").count(), 2, "{}", js(source));
+}
+
+/// Bytes the program only reads are the encoder's own; any other use, one by
+/// one, keeps an array of the module's (decision 0087, v1).
+#[test]
+fn bytes_only_read_are_not_copied() {
+    let program = |body: &str| {
+        format!(
+            "struct Held {{ bytes: Array<u8> }}\n\
+             fn length(xs: Array<u8>): i32 {{ return xs.length; }}\n\
+             fn give(text: String): Array<u8> {{ const b = text.toUtf8(); return b; }}\n\
+             export fn main(): String {{ const text = \"né\"; {body} }}\n"
+        )
+    };
+    let reads = [
+        (
+            "let n = 0; for (const c of text.toUtf8()) n += c.toI32(); return `${n}`;",
+            "474",
+        ),
+        (
+            "const b = text.toUtf8(); let n = 0; for (let i = 0; i < b.length; i++) n += b[i].toI32(); return `${n}`;",
+            "474",
+        ),
+        (
+            "const b = (text.toUtf8()); let n = 0; for (const c of b) n += c.toI32(); return `${n}`;",
+            "474",
+        ),
+        (
+            "const b = text.toUtf8(); return `${b.includes(110)} ${b.indexOf(169)} ${b.toText().unwrapOr(\"\")}`;",
+            "true 2 né",
+        ),
+        (
+            "const b = text.toUtf8(); const at = (i: i32) => b[i].toI32(); return `${at(1)}`;",
+            "195",
+        ),
+    ];
+    for (body, expected) in reads {
+        let source = program(body);
+        assert_eq!(js(&source).matches("$bytes(").count(), 1, "{}", js(&source));
+        gives(&source, &format!("{expected:?}"));
+    }
+    let held = [
+        (
+            "let b = text.toUtf8(); b.push(33); return b.toText().unwrapOr(\"\");",
+            "né!",
+        ),
+        (
+            "let b = text.toUtf8(); b[0] = 78; return b.toText().unwrapOr(\"\");",
+            "Né",
+        ),
+        ("const b = text.toUtf8(); return `${length(b)}`;", "3"),
+        (
+            "const b = text.toUtf8(); const c = b; return `${c.length}`;",
+            "3",
+        ),
+        (
+            "const b = text.toUtf8(); const h = Held(b); return `${h.bytes.length}`;",
+            "3",
+        ),
+        (
+            "const b = text.toUtf8(); let c = b.copy(); c.push(33); return `${c.length}`;",
+            "4",
+        ),
+        (
+            "const b = text.toUtf8(); return `${b.map((x) => x.toI32() + 300).length} ${b.map((x) => x.toI32() + 300)[0]}`;",
+            "3 410",
+        ),
+        (
+            "const b = text.toUtf8(); let c = b.slice(0, 1); c.push(111); return c.toText().unwrapOr(\"\");",
+            "no",
+        ),
+        (
+            "let b = give(text); b.push(33); return b.toText().unwrapOr(\"\");",
+            "né!",
+        ),
+        ("return `${text.toUtf8().toJson()}`;", "[110,195,169]"),
+    ];
+    for (body, expected) in held {
+        let source = program(body);
+        assert!(!js(&source).contains("$bytes("), "{}", js(&source));
+        gives(&source, &format!("{expected:?}"));
+    }
+}
+
+/// A short ASCII text is read by the helper itself, any other by the encoder
+/// (finding F381): the same bytes on both sides of the bound, and when the
+/// last character alone is not ASCII, only read or held in an array.
+#[test]
+fn the_bytes_of_short_texts_are_the_encoders() {
+    let out = run(
+        "fn sum(xs: Array<u8>): i32 { return xs.reduce((a, x) => a * 3 % 9973 + x.toI32(), 0); }\n\
+         export fn main(): Array<i32> {\n  \
+         let all: Array<i32> = [];\n  \
+         for (const n of [0, 1, 31, 32, 33]) for (const end of [\"\", \"~\", \"é\", \"🌊\"]) {\n    \
+         const text = \"ab\".repeat(20).slice(0, n) + end;\n    \
+         let read = 0;\n    \
+         for (const b of text.toUtf8()) read = read * 3 % 9973 + b.toI32();\n    \
+         let held = text.toUtf8();\n    held.push(0);\n    held.pop();\n    \
+         all.push(held.length);\n    all.push(sum(held) - read);\n  \
+         }\n  return all;\n}\n",
+    );
+    if let Some(out) = out {
+        let bytes = [0, 1, 31, 32, 33].map(|n| [n, n + 1, n + 2, n + 4]);
+        let wanted: Vec<String> = bytes.iter().flatten().map(|n| format!("{n},0")).collect();
+        assert_eq!(out, format!("[{}]", wanted.join(",")));
+    }
 }

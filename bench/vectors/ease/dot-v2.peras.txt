@@ -1,0 +1,12 @@
+// Decision 0078, W4: the dot product as v2 would write it, one type `v128`
+// and a function for each instruction, as AssemblyScript and C's
+// wasm_simd128.h write them. v2 is not built (the decision's departure 5):
+// this text is counted, not compiled.
+
+export fn dot(a: Array<f32>, b: Array<f32>): f32 {
+  let s = f32x4_splat(0.0);
+  for (let i = 0; i + 3 < a.length; i += 4) {
+    s = f32x4_add(s, f32x4_mul(v128_load(a, i), v128_load(b, i)));
+  }
+  return f32x4_extract_lane(s, 0) + f32x4_extract_lane(s, 1) + f32x4_extract_lane(s, 2) + f32x4_extract_lane(s, 3);
+}

@@ -120,6 +120,9 @@ fn map_expr(e: Expr, f: &mut impl FnMut(Expr) -> Expr) -> Expr {
         ExprKind::Buf(op, args) => {
             ExprKind::Buf(op, args.into_iter().map(|a| map_expr(a, f)).collect())
         }
+        ExprKind::Vector(op, args) => {
+            ExprKind::Vector(op, args.into_iter().map(|a| map_expr(a, f)).collect())
+        }
         ExprKind::Env(op, args) => {
             ExprKind::Env(op, args.into_iter().map(|a| map_expr(a, f)).collect())
         }
@@ -301,7 +304,10 @@ fn count_expr_reads(e: &Expr, out: &mut HashMap<u32, usize>) {
             count_expr_reads(a, out);
             count_expr_reads(b, out);
         }
-        ExprKind::Call(_, args) | ExprKind::Buf(_, args) | ExprKind::Env(_, args) => {
+        ExprKind::Call(_, args)
+        | ExprKind::Buf(_, args)
+        | ExprKind::Env(_, args)
+        | ExprKind::Vector(_, args) => {
             for a in args {
                 count_expr_reads(a, out);
             }

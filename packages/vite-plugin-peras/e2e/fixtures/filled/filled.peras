@@ -1,0 +1,48 @@
+struct P {
+  x: i32;
+  name: String
+}
+fn twice(i: i32): i32 {
+  return i * 2;
+}
+export fn a(n: i32): Array<i32> {
+  return new Array(n).fill(7);
+}
+export fn b(n: i32): Array<i32> {
+  return new Array(n).fill(n + 1);
+}
+export fn c(n: i32): Array<i32> {
+  return Array.from({ length: n }, (_, i) => i * i % 97);
+}
+export fn d(n: i32): String {
+  return Array.from({ length: n }, (_, i) => `k${i}`).join(",");
+}
+export fn e(n: i32): String {
+  const word = "né".copy();
+  let ws = new Array(n).fill(word);
+  if (n > 1) {
+    ws[1] += "!";
+  }
+  return ws.join("|") + word;
+}
+export fn f(n: i32): i32 {
+  let grid = new Array(n).fill(new Array(3).fill(0));
+  let ps = new Array(n).fill(P(4, "p"));
+  let s = 0;
+  for (let i = 0; i < n; i++) {
+    grid[i][i % 3] = i;
+    ps[i].x += i;
+    ps[i].name += "q";
+  }
+  for (const row of grid) s = s * 5 + row.reduce((acc, v) => acc * 3 + v, 0);
+  for (const p of ps) s += p.x + p.name.length;
+  const zs: Array<f64> = new Array(n).fill(0.5);
+  const flags = new Array(n).fill(true);
+  const big: Array<i64> = Array.from({ length: n }, (_, i) => i.toI64());
+  const t = Array.from({ length: n }, (_, i) => twice(i));
+  return s +
+    zs.length +
+    flags.filter((x) => x).length +
+    big.length +
+    t.reduce((acc, v) => acc + v, 0);
+}

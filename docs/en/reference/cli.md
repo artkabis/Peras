@@ -6,15 +6,15 @@ perasc <command> [options]
 
 ## Commands
 
-| Command                         | Does                                                                                                                                                                             |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `perasc check <files…>`         | checks every file and reports every error, without building                                                                                                                      |
-| `perasc build <file>`           | checks, then compiles one `.peras` file to WebAssembly, or one `.apeiron` file to JavaScript with the owned modules it imports ([managed modules](../guide/managed.md#building)) |
-| `perasc fmt [--check] <files…>` | prints each file at a width of 100, in place; `--check` names those it would change ([formatting](../guide/formatting.md))                                                       |
-| `perasc serve`                  | answers the queries of an editor or a tool, JSON on its standard streams ([its protocol](serve.md))                                                                              |
-| `perasc explain <code>`         | shows the page of an error code, such as `E0006`                                                                                                                                 |
-| `perasc --version`, `-V`        | shows the version                                                                                                                                                                |
-| `perasc --help`, `-h`           | shows the help, in your language                                                                                                                                                 |
+| Command                         | Does                                                                                                                                                                                         |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `perasc check <files…>`         | checks every file and reports every error, without building                                                                                                                                  |
+| `perasc build <file>`           | checks, then compiles one `.peras` file to WebAssembly, or one `.apeiron` file to JavaScript with the owned and managed modules it imports ([managed modules](../guide/managed.md#building)) |
+| `perasc fmt [--check] <files…>` | prints each file at a width of 100, in place; `--check` names those it would change ([formatting](../guide/formatting.md))                                                                   |
+| `perasc serve`                  | answers the queries of an editor or a tool, JSON on its standard streams ([its protocol](serve.md))                                                                                          |
+| `perasc explain <code>`         | shows the page of an error code, such as `E0006`                                                                                                                                             |
+| `perasc --version`, `-V`        | shows the version                                                                                                                                                                            |
+| `perasc --help`, `-h`           | shows the help, in your language                                                                                                                                                             |
 
 ## Options
 
@@ -30,7 +30,7 @@ perasc <command> [options]
 | `--simd on\|off`              | `build`          | WebAssembly SIMD in loops and the runtime: `on`, the default, is faster; `off` loads in engines without it, such as Safari before 16.4 ([0004](../decisions/0004-strings-without-allocation.md))                                             |
 | `--threads on\|off`           | `build`          | `parallel for` loops on every core of a cross-origin isolated page, on one thread elsewhere; `off` by default ([0007](../decisions/0007-threads-over-shared-memory.md))                                                                      |
 | `--link on\|off`              | `build`          | the runtime linked into the module's `.wasm`, so that its calls are inside one module, which the engine inlines; `on` by default, never with threads ([0016](../decisions/0016-faster-from-the-literature.md))                               |
-| `--imports built\|source`     | `build`          | a `.apeiron` module's imports of `.peras` files: `built`, the default, builds each next to it and imports its loader; `source` keeps them for a bundler, such as Vite's plugin                                                               |
+| `--imports built\|source`     | `build`          | a `.apeiron` module's imports of `.peras` and `.apeiron` files: `built`, the default, builds each next to it and imports its `.js`; `source` keeps them for a bundler, such as Vite's plugin                                                 |
 
 ## Exit codes
 

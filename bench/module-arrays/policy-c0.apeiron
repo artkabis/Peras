@@ -1,0 +1,31 @@
+// Decision 0082, P2, c0: the policy keeps the slots and gives them at each
+// call, copied into the store's memory and back.
+import { draw, checksum } from "./store-c0.peras";
+import { Flight, flight, next } from "./flight.apeiron";
+
+let f: Flight = flight(200);
+let slots: Array<f32> = [];
+let st: Array<i32> = [0];
+
+export fn start(): i32 {
+  for (let i = 0; i < 200 * 160 * 9; i++) {
+    slots.push(0.0);
+  }
+  return slots.length;
+}
+
+let drawn = 0;
+
+export fn run(n: i32): i32 {
+  for (let i = 0; i < n; i++) {
+    const p = next(&f);
+    for (let k = 0; k + 2 < p.length; k += 3) {
+      drawn += draw(&slots, &st, p[k], p[k + 1], p[k + 2]);
+    }
+  }
+  return drawn;
+}
+
+export fn sum(): f64 {
+  return checksum(slots);
+}
