@@ -1,4 +1,4 @@
-import { expansion, growth } from "./clock.peras";
+import { expansionIn, growthIn, lambdaOf, matterOf, strengthOf } from "./clock.peras";
 
 // The universe's structure, computed as cosmologists do: a Gaussian field of
 // the measured spectrum, moved by Zel'dovich's approximation, then by gravity
@@ -19,15 +19,23 @@ const TAU = 2.0 * Math.PI;
 // The transfer function of Eisenstein and Hu (1998), without the acoustic
 // oscillations, `k` in 1/Mpc.
 export fn transfer(k: f64): f64 {
-  const m = MATTER * HUBBLE * HUBBLE;
+  return transferIn(k, MATTER);
+}
+
+// The same, in a universe with another amount of matter; with no dark matter
+// at all, the fit is rough.
+export fn transferIn(k: f64, matter: f64): f64 {
+  const m = matter * HUBBLE * HUBBLE;
   const b = BARYONS * HUBBLE * HUBBLE;
-  const ratio = BARYONS / MATTER;
+  const ratio = BARYONS / matter;
   const s = 44.5 * Math.log(9.83 / m) / (1.0 + 10.0 * b.pow(0.75)).sqrt();
-  const alpha = 1.0 -
-    0.328 * Math.log(431.0 * m) * ratio +
-    0.38 * Math.log(22.3 * m) * ratio * ratio;
+  // Below 0 only with almost no dark matter, where the fit has no sense: the
+  // small ripples are then gone, as the light of the time would have left them.
+  const alpha = (
+    1.0 - 0.328 * Math.log(431.0 * m) * ratio + 0.38 * Math.log(22.3 * m) * ratio * ratio
+  ).max(0.0);
   const ks = 0.43 * k * s;
-  const shape = MATTER * HUBBLE * (alpha + (1.0 - alpha) / (1.0 + ks * ks * ks * ks));
+  const shape = matter * HUBBLE * (alpha + (1.0 - alpha) / (1.0 + ks * ks * ks * ks));
   const theta = 2.7255 / 2.7;
   const q = k / HUBBLE * theta * theta / shape;
   const l = Math.log(2.0 * Math.E + 1.8 * q);
@@ -214,16 +222,26 @@ export fn draws(re: inout Array<f32>, im: inout Array<f32>, count: i32, seed: i3
 }
 
 // The waves of the density today, had it grown as small ripples do, from the
-// waves of the draws; `cell` is a cell's side in Mpc.
-export fn colour(re: inout Array<f32>, im: inout Array<f32>, n: i32, cell: f64): void {
+// waves of the draws; `cell` is a cell's side in Mpc. The first ripples are
+// ours, whatever the universe: `matter` and `lambda` only say how they grew.
+export fn colour(
+  re: inout Array<f32>,
+  im: inout Array<f32>,
+  n: i32,
+  cell: f64,
+  matter: f64,
+  lambda: f64,
+): void {
   const tall = height();
+  // 1 in ours, exactly.
+  const grown = strengthOf(matter, lambda) / strengthOf(matterOf(1.0), lambdaOf(1.0));
   const volume = cell * cell * cell;
   // Drawn once for each length of wave, `|k|²` a whole number.
   const most = 3 * (n / 2) * (n / 2);
   let scale = new Array(most + 1).fill(0.0);
   for (let i = 1; i <= most; i++) {
     const k = TAU * i.toF64().sqrt() / (n.toF64() * cell);
-    scale[i] = (tall * shapeOf(k) / volume).sqrt();
+    scale[i] = (tall * shapeOf(k) / volume).sqrt() * (transferIn(k, matter) / transfer(k)) * grown;
   }
   let at = 0;
   for (let z = 0; z < n; z++) {
@@ -299,11 +317,13 @@ export fn start(
   n: i32,
   axis: i32,
   a: f64,
+  matter: f64,
+  lambda: f64,
 ): void {
-  const d = growth(a);
+  const d = growthIn(a, matter, lambda);
   const e = 1e-4;
-  const slope = (growth(a + e) - growth(a - e)) / (2.0 * e);
-  const push = a * a * a * expansion(a) * slope;
+  const slope = (growthIn(a + e, matter, lambda) - growthIn(a - e, matter, lambda)) / (2.0 * e);
+  const push = a * a * a * expansionIn(a, matter, lambda) * slope;
   const size = n.toF64();
   for (let i = 0; i < n * n * n; i++) {
     let q = i % n;
@@ -500,8 +520,8 @@ export fn move(
 
 // dt over da: what a step of `a` weighs on the momenta, and over a² on the
 // places.
-export fn weight(a: f64): f64 {
-  return 1.0 / (a * expansion(a));
+export fn weight(a: f64, matter: f64, lambda: f64): f64 {
+  return 1.0 / (a * expansionIn(a, matter, lambda));
 }
 
 // --- What the page draws ---------------------------------------------------

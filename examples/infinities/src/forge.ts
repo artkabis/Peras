@@ -1,4 +1,4 @@
-import { COUNT, N, universe, type Fields } from "./cosmos.ts";
+import { COUNT, N, release, universe, type Content, type Fields } from "./cosmos.ts";
 import * as bend from "./bend.peras";
 import * as matter from "./matter.peras";
 import { race } from "./race.ts";
@@ -22,10 +22,14 @@ export type Order =
     }
   | { kind: "bend" }
   | { kind: "tear" }
-  | { kind: "race"; rounds: number };
+  | { kind: "race"; rounds: number }
+  /** Another universe, from the same first ripples: the `run`th asked. */
+  | ({ kind: "what"; run: number } & Content);
 export type News =
-  | { kind: "state"; index: number; a: number; data: Uint16Array; ms: number }
-  | { kind: "ready"; cluster: [number, number, number]; ms: number }
+  | { kind: "state"; index: number; a: number; data: Uint16Array; ms: number; run?: number }
+  | { kind: "ready"; cluster: [number, number, number]; gathered: number; ms: number }
+  /** The `run`th universe asked, followed to today. */
+  | { kind: "made"; run: number; gathered: number; ms: number }
   | { kind: "form"; id: string; small: boolean; data: Uint16Array }
   /** The ways of light around a black hole, `wide` columns of them. */
   | { kind: "bend"; data: Float32Array; wide: number }
@@ -113,13 +117,37 @@ async function follow(seed: number): Promise<void> {
       }
       say({ kind: "state", index: 0, a: 0, data: mesh, ms: spent }, [mesh.buffer]);
       fields = next.value.fields;
-      say({ kind: "ready", cluster: next.value.cluster, ms: spent });
+      say({ kind: "ready", cluster: next.value.cluster, gathered: next.value.gathered, ms: spent });
       return;
     }
     const { a, data } = next.value;
     say({ kind: "state", index, a, data, ms: spent }, [data.buffer]);
     await breathe();
   }
+}
+
+/** The universe asked last: the ones before it are left where they are. */
+let latest = 0;
+let drawnBy = 0;
+/** The universe of another content, its states sent as they come. */
+async function wonder(content: Content, run: number): Promise<void> {
+  latest = run;
+  const work = universe(drawnBy, 1, content);
+  let took = 0;
+  for (let index = 1; run === latest; index++) {
+    const from = performance.now();
+    const next = work.next();
+    took += performance.now() - from;
+    if (next.done === true) {
+      release(next.value.fields);
+      say({ kind: "made", run, gathered: next.value.gathered, ms: took });
+      return;
+    }
+    const { a, data } = next.value;
+    say({ kind: "state", index, a, data, ms: took, run }, [data.buffer]);
+    await breathe();
+  }
+  work.return(undefined as never);
 }
 
 /** The points in the order that makes each the neighbour, in one shape, of
@@ -188,7 +216,11 @@ addEventListener("message", (e: MessageEvent<Order>) => {
   try {
     switch (order.kind) {
       case "start":
+        drawnBy = order.seed;
         follow(order.seed).catch(fail);
+        break;
+      case "what":
+        wonder({ matter: order.matter, lambda: order.lambda }, order.run).catch(fail);
         break;
       case "form":
         form(order.id, order.count);

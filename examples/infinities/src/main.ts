@@ -4,7 +4,16 @@ import { COUNT } from "./cosmos.ts";
 import type { News, Order } from "./forge.ts";
 import Forge from "./forge.ts?worker&inline";
 import { hand } from "./hand.ts";
-import { matching, momentAt, placeOf, stops, told, word, type Moment } from "./journey.apeiron";
+import {
+  ageText,
+  matching,
+  momentAt,
+  placeOf,
+  stops,
+  told,
+  word,
+  type Moment,
+} from "./journey.apeiron";
 import { french, locale, tr } from "./lang.ts";
 import { glow } from "./light.ts";
 import { names } from "./names.ts";
@@ -122,6 +131,17 @@ let [at, eye] = [0, 0];
 let playing = !calm;
 let ready = false;
 let cluster: Vec3 = [0.5, 0.5, 0.5];
+/** Another universe asked about at the cosmic web: whether its panel is open,
+ * the run the page waits for, the last state of it that came, and how long its
+ * history has played again, or -1. */
+let wondering = false;
+let run = 0;
+let reached = 0;
+let replay = -1;
+/** Whether the states hold another universe than ours. */
+let changed = false;
+/** The matter in dense places in ours, told by the first computation. */
+let gatheredOurs = NaN;
 let [yaw, pitch, zoom] = [0.6, 0.2, 1];
 /** What the hand adds to a view that has a way of its own. */
 let [leanX, leanY] = [0, 0];
@@ -326,6 +346,14 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
   const news = e.data;
   switch (news.kind) {
     case "state":
+      // Another universe's states take the place of ours, while it is wanted.
+      if (news.run !== undefined) {
+        if (news.run !== run) break;
+        sky.state(news.index, news.data);
+        reached = news.index;
+        computing(`${String(Math.round((100 * reached) / (LAYERS - 1)))} %`);
+        break;
+      }
       sky.state(news.index, news.data);
       if (news.index === LAYERS - 1) latest = news.data;
       if (news.index > 0)
@@ -336,6 +364,7 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
       break;
     case "ready":
       cluster = news.cluster;
+      gatheredOurs = news.gathered;
       ready = true;
       if (latest !== null) solid.settle(settled(latest, cluster));
       latest = null;
@@ -349,6 +378,9 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
           "262 144 masses, 13,7 milliards d’années calculées ici en ",
         ) + `${(news.ms / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} s`;
       ($("measure") as HTMLButtonElement).disabled = false;
+      break;
+    case "made":
+      if (news.run === run) made(news.gathered, news.ms);
       break;
     case "form":
       if (news.small || asked.has(news.id)) sky.form(news.id, news.data, news.small);
@@ -482,8 +514,13 @@ function paint(m: Moment, place: number, dt: number): Picture {
   const heat: Vec3 = within.a > 0 ? heatColour(within.kelvin) : DAWN;
   const dawn = smooth(0.1, 0.122, then);
   const colour = heat.map((v, i) => mix(DAWN[i] ?? 1, v, dawn)) as Vec3;
+  // Another universe: its history as it is computed, or as it plays again,
+  // then its last state.
+  const other = replay >= 0 ? 1 + (replay / REPLAY) * (LAYERS - 2) : reached || LAYERS - 1;
+  const layer = wondering ? Math.min(LAYERS - 1.001, other) : layerOf(within.a);
+  const aShown = wondering ? START + (layer - 1) * BETWEEN : within.a;
   const web: Picture["web"] = {
-    layer: layerOf(within.a),
+    layer,
     target: cluster,
     reach: 0.5,
     lit: litOf(then),
@@ -491,7 +528,7 @@ function paint(m: Moment, place: number, dt: number): Picture {
     fog: fogOf(then),
     heat: colour,
     contrast: contrastOf(then),
-    lattice: 1 - smooth(START, 0.45, within.a),
+    lattice: 1 - smooth(START, 0.45, aShown),
     cold: 0.8 * smooth(0.398, 0.432, then),
     way: scaled(view, Math.exp(swell(then) + diveOf(then) + plunge(place))),
     from: [0, 0, nearOf(then) / zoom],
@@ -755,6 +792,95 @@ function say(m: Moment): void {
   slide(shown);
 }
 
+// --- What if ----------------------------------------------------------------
+
+const WEB = named("toile");
+/** Seconds a universe's history takes to play again. */
+const REPLAY = 5;
+const dark = $("dark") as HTMLInputElement;
+const energy = $("energy") as HTMLInputElement;
+/** What the sliders ask the universe to be made of. */
+const content = (): { matter: number; lambda: number } => ({
+  matter: clock.matterOf(Number(dark.value)),
+  lambda: clock.lambdaOf(Number(energy.value)),
+});
+const share = (part: number): string =>
+  `${(100 * part).toLocaleString(locale, { maximumFractionDigits: 0 })} %`;
+/** What is known of a content before any computation: its age today and the
+ * shape of its space. */
+function describe(): void {
+  const { matter, lambda } = content();
+  for (const [input, id] of [
+    [dark, "dark-times"],
+    [energy, "energy-times"],
+  ] as const)
+    $(id).textContent = `×${Number(input.value).toLocaleString(locale)}`;
+  $("w-age").textContent = ageText(clock.ageIn(1, matter, lambda) * 1e9 * 31557600, french);
+  const curve = clock.curvature(matter, lambda);
+  $("w-space").textContent =
+    curve === 0
+      ? tr("flat", "plat")
+      : curve < 0
+        ? tr("like a sphere", "comme une sphère")
+        : tr("like a saddle", "comme une selle");
+}
+function computing(words: string): void {
+  $("computing").textContent = words;
+}
+/** Asks the worker for the universe of the sliders, from the same first
+ * ripples. */
+function another(): void {
+  changed = dark.value !== "1" || energy.value !== "1";
+  run++;
+  [reached, replay] = [1, -1];
+  $("w-gathered").textContent = "–";
+  computing(tr("Computing…", "Calcul…"));
+  ask({ kind: "what", ...content(), run });
+}
+function made(gathered: number, ms: number): void {
+  $("w-gathered").textContent = share(gathered);
+  const took = (ms / 1000).toLocaleString(locale, { maximumFractionDigits: 1 });
+  computing(tr(`Computed here in ${took} s`, `Calculé ici en ${took} s`));
+}
+function wonder(on: boolean): void {
+  if (on === wondering) return;
+  wondering = on;
+  $("whatif").hidden = !on;
+  document.querySelector("main")?.classList.toggle("wondering", on);
+  [reached, replay] = [0, -1];
+  if (on) {
+    play(false);
+    if (reading) read(false);
+    dark.value = energy.value = "1";
+    describe();
+    $("w-gathered").textContent = share(gatheredOurs);
+    computing("");
+    dark.focus({ preventScroll: true });
+  } else if (changed) {
+    // Our universe back where it was.
+    dark.value = energy.value = "1";
+    another();
+  }
+}
+$("if").addEventListener("click", () => {
+  wonder(true);
+});
+$("unwonder").addEventListener("click", () => {
+  wonder(false);
+});
+for (const input of [dark, energy]) {
+  input.addEventListener("input", describe);
+  input.addEventListener("change", another);
+}
+$("ours").addEventListener("click", () => {
+  dark.value = energy.value = "1";
+  describe();
+  another();
+});
+$("replay").addEventListener("click", () => {
+  replay = 0;
+});
+
 // --- The hands --------------------------------------------------------------
 
 function read(on: boolean): void {
@@ -800,7 +926,10 @@ function jump(by: number): void {
 }
 addEventListener("keydown", (e) => {
   if (($("race") as HTMLDialogElement).open || e.target instanceof HTMLButtonElement) return;
-  if (e.key === "Escape") read(false);
+  if (e.key === "Escape") {
+    if (wondering) wonder(false);
+    else read(false);
+  } else if (e.target instanceof HTMLInputElement && e.target !== bar) return;
   else if (e.key === " ") play(!playing);
   else if (e.key === "ArrowRight" && e.target !== bar) jump(1);
   else if (e.key === "ArrowLeft" && e.target !== bar) jump(-1);
@@ -915,7 +1044,8 @@ function frame(now: number): void {
   const wide = (ring.held && !box.open) || Math.abs(left) > 0.06 || kept ? 1 : 0;
   cone += (wide - cone) * (1 - Math.exp(-dt * (wide === 1 ? 5 : 3)));
   if (cone < 0.001) cone = 0;
-  room = mix(reading ? 1 : 0, room, Math.exp(-dt * 5));
+  room = mix(reading || wondering ? 1 : 0, room, Math.exp(-dt * 5));
+  if (replay >= 0) replay = replay + dt < REPLAY ? replay + dt : -1;
   const titled = $("title").classList.contains("on");
   naming = mix(titled ? 0 : 1, naming, Math.exp(-dt * (titled ? 8 : 3)));
   far = mix(2.6, 1, smooth(0, 1, cone));
@@ -926,6 +1056,9 @@ function frame(now: number): void {
   if (stillFor < 6) flowed(dt, stillFor > 0 && Math.abs(left) > 0.004);
   const m = momentAt(eye);
   say(m);
+  if (wondering && m.stop !== WEB) wonder(false);
+  const offered = ready && !wondering && !reading && m.stop === WEB;
+  if ($("if").hidden === offered) $("if").hidden = !offered;
   sky.draw(paint(m, unrolled(eye), dt));
   ring.draw(eye, light, tie, cone);
   requestAnimationFrame(frame);

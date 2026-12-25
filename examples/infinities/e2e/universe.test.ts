@@ -85,6 +85,19 @@ function shaped(): void {
   };
 }
 
+/** Frames 50 ms apart whatever the machine, as on a phone at twenty pictures
+ * a second: the view turns with the time of its frames, and what is compared
+ * before and after would turn with it (finding M097). */
+function steady(): void {
+  const ask = window.requestAnimationFrame.bind(window);
+  let clock: number | null = null;
+  window.requestAnimationFrame = (f) =>
+    ask((time) => {
+      clock = (clock ?? time) + 50;
+      f(clock);
+    });
+}
+
 describe("the two infinities", { timeout: 120_000 }, () => {
   let server: ViteDevServer;
   let browser: Browser;
@@ -189,6 +202,42 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(own).toBeLessThan(1);
     // A mass so near to the edge of the box that 32 bits put it there (M095).
     expect(universe(54).next().done).toBe(false);
+  });
+
+  it("ages and grows a universe of any content, and weaves its web from it", async () => {
+    const c = (await server.ssrLoadModule(
+      "/src/clock.peras",
+    )) as typeof import("../src/clock.peras");
+    const { universe, release } = (await server.ssrLoadModule(
+      "/src/cosmos.ts",
+    )) as typeof import("../src/cosmos.ts");
+    // Matter alone, making space flat (Einstein and de Sitter): two thirds of
+    // 1 / H0, its ripples growing as the scale factor. Open, the closed form.
+    const hubble = 977.8 / 67.66;
+    expect(c.ageIn(1, 1, 0)).toBeCloseTo((2 / 3) * hubble, 2);
+    expect(c.growthIn(0.5, 1, 0)).toBeCloseTo(0.5, 3);
+    const open = 0.3;
+    const closed = 1 / (1 - open) - (open / (2 * (1 - open) ** 1.5)) * Math.acosh(2 / open - 1);
+    expect(c.ageIn(1, open, 0)).toBeCloseTo(hubble * closed, 2);
+    // Ours is what it was, to the last figure.
+    expect([c.matterOf(1), c.lambdaOf(1)]).toEqual([0.3111, 0.6889]);
+    expect(c.ageIn(1, c.matterOf(1), c.lambdaOf(1))).toBe(c.age(1));
+    expect(c.curvature(c.matterOf(1), c.lambdaOf(1))).toBe(0);
+    // From the same first ripples: no dark matter, no web; three times as much,
+    // twice as much gathered; no dark energy, space like a saddle, much less.
+    const gathered = (dark: number, energy: number): number => {
+      const run = universe(20261224, 1, { matter: c.matterOf(dark), lambda: c.lambdaOf(energy) });
+      let next = run.next();
+      while (next.done !== true) next = run.next();
+      release(next.value.fields);
+      return next.value.gathered;
+    };
+    const ours = gathered(1, 1);
+    expect(ours).toBeGreaterThan(0.2);
+    expect(ours).toBeLessThan(0.3);
+    expect(gathered(0, 1)).toBeLessThan(0.001);
+    expect(gathered(3, 1)).toBeGreaterThan(2 * ours);
+    expect(gathered(1, 0)).toBeLessThan(ours / 2);
   });
 
   it("draws each thing by its law", async () => {
@@ -926,6 +975,38 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(await seen("fr-CA")).toEqual(french);
   });
 
+  it("asks what if the universe were made otherwise, and gives ours back", async () => {
+    const own = await browser.newPage({ locale: "fr-FR", viewport: { width: 390, height: 844 } });
+    heard(own);
+    await own.route(/fonts\.g/, (route) => route.abort());
+    await own.addInitScript(thinned, 64);
+    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#toile`);
+    await own.locator("#if:not([hidden])").waitFor({ timeout: 90_000 });
+    await own.click("#if");
+    const facts = async (): Promise<(string | null)[]> =>
+      Promise.all(["w-age", "w-gathered", "w-space"].map((id) => own.textContent(`#${id}`)));
+    const ourAge = "13,8 milliards d’années";
+    expect(await facts()).toEqual([ourAge, expect.stringMatching(/^2\d %$/), "plat"]);
+    await own.locator("#dark").fill("0");
+    await own.locator("#computing", { hasText: "Calculé ici" }).waitFor({ timeout: 60_000 });
+    expect(await facts()).toEqual(["17,7 milliards d’années", "0 %", "comme une selle"]);
+    // Closed, ours is computed again and takes its place.
+    await own.keyboard.press("Escape");
+    await own.locator("#whatif").waitFor({ state: "hidden" });
+    await expect.poll(() => own.textContent("#w-gathered"), { timeout: 60_000 }).toMatch(/^2\d %$/);
+    // Turned away from the web, the panel and its button go.
+    await own.click("#if");
+    await own.locator("#time").evaluate((bar: HTMLInputElement) => {
+      bar.value = "0.38";
+      bar.dispatchEvent(new Event("input"));
+    });
+    await own.locator("#whatif").waitFor({ state: "hidden" });
+    await own.locator("#if").waitFor({ state: "hidden" });
+    await own.goto("about:blank");
+    await own.close();
+    expect(errors).toEqual([]);
+  });
+
   it("writes every figure whole on a small phone", async () => {
     const j = (await server.ssrLoadModule(
       "/src/journey.apeiron",
@@ -989,7 +1070,9 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     if (first !== undefined) await own.addInitScript(first);
     await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#${stop}`);
     await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
-    await own.addStyleTag({ content: "main, #names { display: none !important }" });
+    // The waiting screen fades for 0.7 s once the universe is ready: a picture
+    // taken then would have it over it (finding M097).
+    await own.addStyleTag({ content: "main, #names, #wait { display: none !important }" });
     // The universe is all there; a thing comes whole a moment later.
     const whole = stop === "toile" ? [] : stop === "trounoir" ? [stop, "tear"] : [stop];
     await own.waitForFunction(
@@ -1058,13 +1141,18 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   });
 
   it("parts matter around a finger, and lets it come back", async () => {
-    const { own, draws, light } = await alone("toile", [320, 320], 8, "no-preference");
+    const { own, draws, light } = await alone("toile", [320, 320], 8, "no-preference", steady);
     // The journey must wait.
     await own.evaluate(() => {
       document.getElementById("play")?.click();
     });
     await draws(12);
-    const [under, beside] = [() => light(160, 128, 14), () => light(236, 128, 8)];
+    // Beside: both sides of the finger, wide enough that few points do not
+    // decide it.
+    const [under, beside] = [
+      () => light(160, 128, 14),
+      async () => (await light(236, 128, 16)) + (await light(84, 128, 16)),
+    ];
     const before = [await under(), await beside()] as const;
     const finger = (type: string): Promise<void> =>
       own.evaluate((name) => {

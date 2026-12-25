@@ -266,6 +266,121 @@
         outline: 1.5px dashed var(--quiet);
         outline-offset: -1px;
       }
+      #if {
+        position: absolute;
+        left: 50%;
+        bottom: 214px;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        border-style: dashed;
+      }
+      #if[hidden],
+      #whatif[hidden] {
+        display: none;
+      }
+      .wondering :is(#label, dl, #title) {
+        visibility: hidden;
+      }
+      #whatif {
+        position: absolute;
+        /* Over the ring, which closes it when turned. */
+        z-index: 2;
+        left: 24px;
+        top: 50%;
+        width: min(400px, calc(100% - 48px));
+        max-height: calc(100% - 120px);
+        padding: 18px 20px;
+        overflow: auto;
+        border-radius: 20px;
+        background: rgb(10 10 12 / 0.82);
+        backdrop-filter: blur(16px);
+        pointer-events: auto;
+        text-shadow: none;
+        transform: translateY(-50%);
+      }
+      #whatif .head {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      #whatif h2 {
+        flex: 1;
+        margin: 0;
+        font:
+          400 24px/1.2 Marcellus,
+          serif;
+      }
+      #whatif .guess {
+        padding: 3px 10px;
+        border-radius: 16px;
+        outline: 1.5px dashed var(--quiet);
+        outline-offset: -1px;
+        font-size: 13px;
+      }
+      #unwonder {
+        flex: none;
+        width: 44px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        border-color: transparent;
+        background: none;
+      }
+      #unwonder svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+      .slider {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        margin-bottom: 8px;
+      }
+      .slider output {
+        font-variant-numeric: tabular-nums;
+      }
+      .slider input {
+        grid-column: 1 / -1;
+        width: 100%;
+        height: 32px;
+        accent-color: var(--light);
+      }
+      #whatif .fact {
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        margin: 0;
+        padding: 6px 0;
+        border-bottom: 1px solid rgb(255 255 255 / 0.12);
+        font-size: 15px;
+      }
+      #whatif .fact span {
+        color: var(--quiet);
+      }
+      #whatif .fact b {
+        font-weight: 600;
+        text-align: right;
+        white-space: nowrap;
+      }
+      #computing {
+        min-height: 1.4em;
+        margin: 8px 0;
+        font-size: 14px;
+      }
+      #whatif .note {
+        margin: 0 0 12px;
+        font-size: 13px;
+        color: var(--quiet);
+      }
+      #whatif .again {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
       #sheet {
         position: absolute;
         left: 24px;
@@ -535,6 +650,21 @@
         #label {
           bottom: 206px;
         }
+        #if {
+          bottom: 262px;
+        }
+        #whatif {
+          top: auto;
+          left: 12px;
+          right: 12px;
+          bottom: 12px;
+          width: auto;
+          max-height: 62%;
+          transform: none;
+        }
+        #whatif h2 {
+          font-size: 20px;
+        }
         dl {
           inset: auto 16px 158px;
           gap: 10px;
@@ -642,6 +772,49 @@
         <span id="standing"></span><span id="name"></span>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 12.5 10 6.5l6 6" /></svg>
       </button>
+      <button id="if" type="button" hidden data-fr="Et si ?">What if?</button>
+      <section id="whatif" hidden aria-labelledby="whatif-title">
+        <div class="head">
+          <h2 id="whatif-title" data-fr="Un autre univers ?">Another universe?</h2>
+          <span class="guess" data-fr="hypothèse">hypothesis</span>
+          <button id="unwonder" type="button" aria-label="Close" data-fr-label="Fermer">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+          </button>
+        </div>
+        <label class="slider">
+          <span data-fr="Matière noire">Dark matter</span>
+          <output id="dark-times" for="dark">×1</output>
+          <input id="dark" type="range" min="0" max="3" step="0.1" value="1" />
+        </label>
+        <label class="slider">
+          <span data-fr="Énergie sombre">Dark energy</span>
+          <output id="energy-times" for="energy">×1</output>
+          <input id="energy" type="range" min="0" max="1.3" step="0.1" value="1" />
+        </label>
+        <p class="fact"><span data-fr="Âge aujourd’hui">Age today</span><b id="w-age"></b></p>
+        <p class="fact">
+          <span data-fr="Matière dans des lieux dix fois plus denses que la moyenne"
+            >Matter in places ten times denser than average</span
+          ><b id="w-gathered">–</b>
+        </p>
+        <p class="fact">
+          <span data-fr="Forme de l’espace">Shape of space</span><b id="w-space"></b>
+        </p>
+        <p id="computing" role="status"></p>
+        <p
+          class="note"
+          data-fr="Mêmes premières ondulations et même expansion aujourd’hui ; seul le contenu change. Sans matière noire, la formule des ondulations est grossière."
+        >
+          Same first ripples and same expansion today; only the content changes. With no dark
+          matter, the formula of the ripples is rough.
+        </p>
+        <div class="again">
+          <button id="replay" type="button" data-fr="Revoir son histoire">
+            Replay its history
+          </button>
+          <button id="ours" type="button" data-fr="Notre univers">Our universe</button>
+        </div>
+      </section>
       <article id="sheet" hidden>
         <button
           id="fold"

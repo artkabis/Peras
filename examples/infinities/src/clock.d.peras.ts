@@ -17,8 +17,15 @@ export declare const __perasHeap: {
   checkLeaks(): void;
   array<K extends keyof PerasKinds>(kind: K, init: number | readonly (K extends "i64" | "u64" ? bigint : K extends "bool" ? boolean : number)[]): PerasArray<K>;
 };
+export declare function matterOf(dark: number): number;
+export declare function lambdaOf(energy: number): number;
+export declare function curvature(matter: number, lambda: number): number;
+export declare function expansionIn(a: number, matter: number, lambda: number): number;
 export declare function expansion(a: number): number;
 export declare function age(a: number): number;
+export declare function ageIn(a: number, matter: number, lambda: number): number;
 export declare function scaleAt(billions: number): number;
 export declare function growth(a: number): number;
+export declare function growthIn(a: number, matter: number, lambda: number): number;
+export declare function strengthOf(matter: number, lambda: number): number;
 export declare function strings(out: number[] | Float32Array | PerasArray<"f32">, count: number, points: number, time: number): void;
