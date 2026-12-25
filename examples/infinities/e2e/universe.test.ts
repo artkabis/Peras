@@ -1191,6 +1191,25 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(errors).toEqual([]);
   });
 
+  it("offers no tour where a browser has no speech at all", async () => {
+    // As in the Claude app on Android, whose view has none (finding M100).
+    const own = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    heard(own);
+    await own.route(/fonts\.g/, (route) => route.abort());
+    await own.addInitScript(thinned, 64);
+    await own.addInitScript(() => {
+      delete (window as unknown as { speechSynthesis?: unknown }).speechSynthesis;
+    });
+    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#lumiere`);
+    await own.locator("#wait").waitFor({ state: "hidden", timeout: 90_000 });
+    expect(await own.evaluate(() => "speechSynthesis" in window)).toBe(false);
+    expect(await own.locator("#cone").isVisible()).toBe(true);
+    expect(await own.locator("#voice").isVisible()).toBe(false);
+    await own.goto("about:blank");
+    await own.close();
+    expect(errors).toEqual([]);
+  });
+
   it("writes every figure whole on a small phone", async () => {
     const j = (await server.ssrLoadModule(
       "/src/journey.apeiron",
