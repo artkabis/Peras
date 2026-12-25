@@ -34,6 +34,23 @@ export interface Snapshot {
   data: Uint16Array;
 }
 
+/** How far the points of a state have gone from where they started, on
+ * average, in cells of the mesh: a sample of them tells. */
+export function apart(data: Uint16Array): number {
+  const cell = 65536 / N;
+  let [sum, seen] = [0, 0];
+  for (let i = 0; i < COUNT; i += 97) {
+    for (const [k, home] of [i % N, Math.floor(i / N) % N, Math.floor(i / N / N)].entries()) {
+      let d = (data[4 * i + k] ?? 0) / cell - home;
+      // The box goes round: the shorter way.
+      d -= N * Math.round(d / N);
+      sum += d * d;
+    }
+    seen++;
+  }
+  return Math.sqrt(sum / seen);
+}
+
 export interface Fields {
   x: Floats;
   y: Floats;

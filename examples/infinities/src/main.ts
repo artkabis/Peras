@@ -1,6 +1,6 @@
 import { care, levels } from "./care.ts";
 import * as clock from "./clock.peras";
-import { COUNT } from "./cosmos.ts";
+import { apart, COUNT } from "./cosmos.ts";
 import type { News, Order } from "./forge.ts";
 import Forge from "./forge.ts?worker&inline";
 import { hand } from "./hand.ts";
@@ -137,6 +137,10 @@ let cluster: Vec3 = [0.5, 0.5, 0.5];
 let wondering = false;
 let run = 0;
 let reached = 0;
+/** For each layer of the universe drawn, how much its points are still in the
+ * rows they started in, 0 to 1: told of another content only, whose matter may
+ * never leave them (finding M098). */
+const rows = new Float32Array(LAYERS);
 let replay = -1;
 /** Whether the states hold another universe than ours. */
 let changed = false;
@@ -349,6 +353,7 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
       // Another universe's states take the place of ours, while it is wanted.
       if (news.run !== undefined) {
         if (news.run !== run) break;
+        rows[news.index] = changed ? 1 - smooth(0.25, 2.7, apart(news.data)) : 0;
         sky.state(news.index, news.data);
         reached = news.index;
         computing(`${String(Math.round((100 * reached) / (LAYERS - 1)))} %`);
@@ -519,6 +524,8 @@ function paint(m: Moment, place: number, dt: number): Picture {
   const other = replay >= 0 ? 1 + (replay / REPLAY) * (LAYERS - 2) : reached || LAYERS - 1;
   const layer = wondering ? Math.min(LAYERS - 1.001, other) : layerOf(within.a);
   const aShown = wondering ? START + (layer - 1) * BETWEEN : within.a;
+  const under = Math.floor(layer);
+  const inRows = mix(rows[under] ?? 0, rows[under + 1] ?? 0, layer - under);
   const web: Picture["web"] = {
     layer,
     target: cluster,
@@ -528,7 +535,7 @@ function paint(m: Moment, place: number, dt: number): Picture {
     fog: fogOf(then),
     heat: colour,
     contrast: contrastOf(then),
-    lattice: 1 - smooth(START, 0.45, aShown),
+    lattice: Math.max(1 - smooth(START, 0.45, aShown), inRows),
     cold: 0.8 * smooth(0.398, 0.432, then),
     way: scaled(view, Math.exp(swell(then) + diveOf(then) + plunge(place))),
     from: [0, 0, nearOf(then) / zoom],

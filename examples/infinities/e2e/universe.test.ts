@@ -35,6 +35,24 @@ function thinned(many: number): void {
     draw.call(this, mode, first, mode === this.POINTS ? Math.ceil(count / many) : count);
   };
 }
+/** Notes in `window.lattice` how far aside of the mesh the page draws its
+ * points while they are in rows, as it tells its shaders. */
+function watched(): void {
+  const all = WebGL2RenderingContext.prototype;
+  /* eslint-disable @typescript-eslint/unbound-method -- each called on its own context below */
+  const [find, tell] = [all.getUniformLocation, all.uniform1f];
+  /* eslint-enable @typescript-eslint/unbound-method */
+  const lattice = new Set<WebGLUniformLocation>();
+  all.getUniformLocation = function (program, name) {
+    const place = find.call(this, program, name);
+    if (name === "lattice" && place !== null) lattice.add(place);
+    return place;
+  };
+  all.uniform1f = function (place, value) {
+    if (place !== null && lattice.has(place)) Object.assign(window, { lattice: value });
+    tell.call(this, place, value);
+  };
+}
 /** Gives the page `draws(n)`: n frames more, then none until it is asked
  * again, so that a picture of it is taken at leisure. */
 function counted(): void {
@@ -980,6 +998,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     heard(own);
     await own.route(/fonts\.g/, (route) => route.abort());
     await own.addInitScript(thinned, 64);
+    await own.addInitScript(watched);
     await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#toile`);
     await own.locator("#if:not([hidden])").waitFor({ timeout: 90_000 });
     await own.click("#if");
@@ -990,10 +1009,16 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await own.locator("#dark").fill("0");
     await own.locator("#computing", { hasText: "Calculé ici" }).waitFor({ timeout: 60_000 });
     expect(await facts()).toEqual(["17,7 milliards d’années", "0 %", "comme une selle"]);
+    // With no dark matter the points never leave the rows they started in: they
+    // are drawn aside of them, or the mesh of the computation shows (M098).
+    const aside = (): Promise<number> =>
+      own.evaluate(() => (window as unknown as { lattice: number }).lattice);
+    await expect.poll(aside).toBeGreaterThan(0.9);
     // Closed, ours is computed again and takes its place.
     await own.keyboard.press("Escape");
     await own.locator("#whatif").waitFor({ state: "hidden" });
     await expect.poll(() => own.textContent("#w-gathered"), { timeout: 60_000 }).toMatch(/^2\d %$/);
+    await expect.poll(aside).toBeLessThan(0.9);
     // Turned away from the web, the panel and its button go.
     await own.click("#if");
     await own.locator("#time").evaluate((bar: HTMLInputElement) => {
