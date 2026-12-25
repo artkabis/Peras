@@ -1032,6 +1032,40 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(errors).toEqual([]);
   });
 
+  it("offers another universe where matter gathers, and takes one to the web", async () => {
+    const own = await browser.newPage({
+      locale: "fr-FR",
+      viewport: { width: 390, height: 844 },
+      reducedMotion: "reduce",
+    });
+    heard(own);
+    await own.route(/fonts\.g/, (route) => route.abort());
+    await own.addInitScript(thinned, 64);
+    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#lumiere`);
+    await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
+    // From the first light on, stop by stop: offered where matter gathers.
+    for (const [name, offered] of [
+      ["Fond diffus", true],
+      ["Âges sombres", true],
+      ["Toile cosmique", true],
+      ["Quasar", false],
+      ["Trou noir", false],
+      ["Amas", true],
+    ] as const) {
+      await expect.poll(() => own.textContent("#name")).toBe(name);
+      await expect.poll(() => own.locator("#if").isVisible(), { message: name }).toBe(offered);
+      if (name !== "Amas") await own.keyboard.press("ArrowRight");
+    }
+    // Touched away from the web, it takes one there, and the panel stays.
+    await own.click("#if");
+    await expect.poll(() => own.textContent("#name")).toBe("Toile cosmique");
+    await own.waitForTimeout(500);
+    expect(await own.locator("#whatif").isVisible()).toBe(true);
+    await own.goto("about:blank");
+    await own.close();
+    expect(errors).toEqual([]);
+  });
+
   it("writes every figure whole on a small phone", async () => {
     const j = (await server.ssrLoadModule(
       "/src/journey.apeiron",

@@ -802,6 +802,9 @@ function say(m: Moment): void {
 // --- What if ----------------------------------------------------------------
 
 const WEB = named("toile");
+/** Where another universe is offered: where matter gathers, from its first
+ * ripples to a cluster of galaxies. */
+const ASKED = new Set(["lumiere", "sombres", "toile", "amas"].map(named));
 /** Seconds a universe's history takes to play again. */
 const REPLAY = 5;
 const dark = $("dark") as HTMLInputElement;
@@ -870,6 +873,9 @@ function wonder(on: boolean): void {
   }
 }
 $("if").addEventListener("click", () => {
+  // Another universe is seen on the web: one goes there.
+  const web = journey[WEB];
+  if (web !== undefined && momentAt(at).stop !== WEB) go((web.from + web.to) / 2);
   wonder(true);
 });
 $("unwonder").addEventListener("click", () => {
@@ -1063,8 +1069,9 @@ function frame(now: number): void {
   if (stillFor < 6) flowed(dt, stillFor > 0 && Math.abs(left) > 0.004);
   const m = momentAt(eye);
   say(m);
-  if (wondering && m.stop !== WEB) wonder(false);
-  const offered = ready && !wondering && !reading && m.stop === WEB;
+  // Left as soon as one moves away, and not while the eye comes to the web.
+  if (wondering && momentAt(at).stop !== WEB) wonder(false);
+  const offered = ready && !wondering && !reading && ASKED.has(m.stop);
   if ($("if").hidden === offered) $("if").hidden = !offered;
   sky.draw(paint(m, unrolled(eye), dt));
   ring.draw(eye, light, tie, cone);
