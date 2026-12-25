@@ -47,6 +47,7 @@ import Tide from "./tide.ts?worker&inline";
 import type { Delivery, Plan, Works } from "./yard.ts";
 import Yard from "./yard.ts?worker&inline";
 import { PARTS, PHOTOS, things, today } from "./today.ts";
+import { speak, spoken } from "./voice.ts";
 import { wheel } from "./wheel.ts";
 
 const $ = (id: string): HTMLElement => {
@@ -950,6 +951,58 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
 });
 
+// --- The tour read aloud ----------------------------------------------------
+
+const voice = "speechSynthesis" in window ? window.speechSynthesis : null;
+$("voice").hidden = voice === null;
+/** The stop being told while the tour goes, and what stops its voice. */
+let telling: { stop: number; hush: () => void } | null = null;
+let after: ReturnType<typeof setTimeout> | undefined;
+function tell(speech: SpeechSynthesis, stop: number): void {
+  const s = journey[stop];
+  if (s === undefined) return;
+  go((s.from + s.to) / 2);
+  const parts = spoken(`${s.name}. ${s.text}`, french);
+  const next = (): void => {
+    // A breath, then on to the next; unless one has moved elsewhere in it,
+    // before a picture could tell (finding M099).
+    after = setTimeout(() => {
+      if (elsewhere(stop)) listen(false);
+      else tell(speech, (stop + 1) % journey.length);
+    }, 1200);
+  };
+  const failed = (): void => {
+    listen(false);
+    $("hush").textContent = tr("No voice on this device", "Aucune voix sur cet appareil");
+    setTimeout(() => {
+      $("hush").textContent = "";
+    }, 5000);
+  };
+  const hush = speak(speech, parts, french ? "fr-FR" : "en-US", next, failed);
+  telling = { stop, hush };
+}
+/** Whether one does something else than listen to `stop`. */
+function elsewhere(stop: number): boolean {
+  return playing || reading || wondering || box.open || momentAt(at).stop !== stop;
+}
+function listen(on: boolean): void {
+  clearTimeout(after);
+  telling?.hush();
+  telling = null;
+  $("voice").setAttribute("aria-pressed", String(on));
+  if (!on || voice === null) return;
+  play(false);
+  if (reading) read(false);
+  if (wondering) wonder(false);
+  tell(voice, momentAt(at).stop);
+}
+$("voice").addEventListener("click", () => {
+  listen(telling === null);
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) listen(false);
+});
+
 // --- Peras beside JavaScript ------------------------------------------------
 
 const ROUNDS = 15;
@@ -1067,6 +1120,8 @@ function frame(now: number): void {
   // Six seconds after the last touch nothing is left of its wake, and the
   // fluid is no longer computed.
   if (stillFor < 6) flowed(dt, stillFor > 0 && Math.abs(left) > 0.004);
+  // The tour stops as soon as one does something else.
+  if (telling !== null && elsewhere(telling.stop)) listen(false);
   const m = momentAt(eye);
   say(m);
   // Left as soon as one moves away, and not while the eye comes to the web.

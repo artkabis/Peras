@@ -545,7 +545,22 @@
       #play[data-on="false"] .stop {
         display: none;
       }
-      #cone[aria-pressed="true"] {
+      #hush {
+        position: absolute;
+        right: 24px;
+        top: 126px;
+        margin: 0;
+        font-size: 13px;
+        color: var(--ink);
+      }
+      #voice .wave {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+      }
+      #cone[aria-pressed="true"],
+      #voice[aria-pressed="true"] {
         background: var(--light);
         border-color: var(--light);
         color: #0a0a0c;
@@ -633,6 +648,14 @@
         header p {
           font-size: 18px;
         }
+        /* The speaker alone: the header's words come to its left. */
+        #voice {
+          width: 44px;
+          padding: 0;
+        }
+        #voice span {
+          display: none;
+        }
         #computed {
           max-width: 24ch;
           font-size: 13px;
@@ -643,6 +666,10 @@
         nav {
           right: 16px;
           top: 72px;
+        }
+        #hush {
+          right: 16px;
+          top: 124px;
         }
         #cone span {
           display: none;
@@ -845,6 +872,19 @@
         </div>
       </dl>
       <nav aria-label="Journey" data-fr-label="Voyage">
+        <button
+          id="voice"
+          type="button"
+          aria-pressed="false"
+          aria-label="Hear the tour"
+          data-fr-label="Écouter la visite"
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M2.5 7.5H6L10.5 4v12L6 12.5H2.5z" />
+            <path class="wave" d="M13 7a4 4 0 0 1 0 6M15 4.5a7.5 7.5 0 0 1 0 11" />
+          </svg>
+          <span data-fr="Écouter">Listen</span>
+        </button>
         <button id="cone" type="button" aria-pressed="false" data-fr-text="Cône">
           Cone<span data-fr=" de lumière"> of light</span>
         </button>
@@ -853,6 +893,7 @@
           <svg class="stop" viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z" /></svg>
         </button>
       </nav>
+      <p id="hush" role="status"></p>
       <input
         id="time"
         type="range"
