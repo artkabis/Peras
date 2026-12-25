@@ -1052,6 +1052,8 @@ const SECONDS: Record<string, number> = {
   cern: 13,
   tunnel: 11,
   detecteur: 15,
+  main: 12,
+  peau: 11,
   higgs: 12,
   trame: 12,
 };

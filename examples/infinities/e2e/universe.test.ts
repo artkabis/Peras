@@ -1159,6 +1159,38 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(errors).toEqual([]);
   });
 
+  it("shows a hand, then the skin of a fingertip, before the first cell", async () => {
+    const own = await browser.newPage({
+      locale: "fr-FR",
+      viewport: { width: 390, height: 844 },
+      reducedMotion: "reduce",
+    });
+    heard(own);
+    await own.route(/fonts\.g/, (route) => route.abort());
+    await own.addInitScript(thinned, 64);
+    await own.addInitScript(shaped);
+    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#main`);
+    await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
+    await own.waitForFunction(
+      () => (window as unknown as { shapes: Set<string> }).shapes.has("main"),
+      undefined,
+      { polling: 100, timeout: 60_000 },
+    );
+    // From a hand's twenty centimetres to the ridges of one finger, then on.
+    for (const [name, width] of [
+      ["Main", "30 centimètres"],
+      ["Peau", "1,2 centimètre"],
+      ["Vous, au milieu", "0,3 millimètre"],
+    ] as const) {
+      await expect.poll(() => own.textContent("#name"), { timeout: 30_000 }).toBe(name);
+      await expect.poll(() => own.textContent("#second"), { timeout: 10_000 }).toBe(width);
+      if (name !== "Vous, au milieu") await own.keyboard.press("ArrowRight");
+    }
+    await own.goto("about:blank");
+    await own.close();
+    expect(errors).toEqual([]);
+  });
+
   it("writes every figure whole on a small phone", async () => {
     const j = (await server.ssrLoadModule(
       "/src/journey.apeiron",

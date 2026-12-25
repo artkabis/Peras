@@ -73,6 +73,8 @@ const makers: Record<string, Maker> = {
   cern: matter.country,
   tunnel: matter.beams,
   detecteur: matter.tracks,
+  main: matter.hand,
+  peau: matter.fingertip,
   vous: matter.egg,
   adn: matter.dna,
   atome: matter.atom,

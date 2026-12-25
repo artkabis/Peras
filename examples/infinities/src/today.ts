@@ -191,6 +191,43 @@ export const things: Record<string, Kind> = {
     play: 5,
     gas: 0.3,
   },
+  main: {
+    palette: rgb(
+      [0.22, 0.07, 0.05],
+      [0.58, 0.25, 0.17],
+      [0.92, 0.52, 0.38],
+      [1, 0.74, 0.55],
+      [1, 0.94, 0.84],
+    ),
+    sign: [1, 0.66, 0.5],
+    lit: 0.03,
+    size: 0.75,
+    tilt: 0,
+    roll: -0.1,
+    spin: 0,
+    play: 7,
+    beat: 0.0008,
+    gas: 0.3,
+    sharp: true,
+  },
+  peau: {
+    palette: rgb(
+      [0.22, 0.07, 0.05],
+      [0.58, 0.25, 0.17],
+      [0.92, 0.52, 0.38],
+      [1, 0.74, 0.55],
+      [1, 0.94, 0.84],
+    ),
+    sign: [0.95, 0.58, 0.44],
+    lit: 0.03,
+    size: 0.56,
+    tilt: -0.12,
+    roll: 0,
+    spin: 0,
+    play: 0,
+    gas: 0.2,
+    sharp: true,
+  },
   vous: {
     palette: rgb(
       [0.24, 0.5, 0.95],
@@ -653,6 +690,11 @@ export function today(
           const own = turned(t.tilt, time * 0.05 * t.spin, t.roll);
           const size = Math.exp(stretch(x)) * t.size * zoom;
           let from: Vec3 = [0, 0, AWAY];
+          if (id === "main") {
+            // The hand is left through the tip of its forefinger.
+            const there = scaled3(FINGERTIP, -size * smooth(0.55, 1, x));
+            from = plus(applied(times(view, own), there), [0, 0, AWAY]);
+          }
           if (id === "galaxie") {
             // The dive goes to the Sun, 8.2 kpc from the middle of 38.
             const there = scaled3(SUN_IN_GALAXY, -size * smooth(0.45, 0.95, x));
@@ -983,6 +1025,8 @@ export function today(
 
 /** Where the Sun is in the picture of the galaxy. */
 const SUN_IN_GALAXY: Vec3 = [0, 0, -0.2155];
+/** The pad of the hand's forefinger, as matter.peras lays it. */
+const FINGERTIP: Vec3 = [0.113, 0.295, -0.05];
 /** A collision every three seconds and a half: how far the last is gone. */
 const beat = (time: number): number => (time / 3.6) % 1;
 /** A ball whose first meridian looks at the eye. */
