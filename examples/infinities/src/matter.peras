@@ -1408,8 +1408,9 @@ fn skeleton(b: inout Array<f64>): void {
   bone(&b, 18, 0.237, -0.012, -0.052, 0.262, 0.058, -0.064, 0.034, 0.025);
 }
 
-// How far a point is from a bone, a capsule of two radii.
-fn capsule(b: Array<f64>, k: i32, x: f64, y: f64, z: f64): f64 {
+// How far a point is from the bone `k`, a capsule of two radii; into `g`, from
+// `n`, the way that distance grows.
+fn capsule(b: Array<f64>, k: i32, x: f64, y: f64, z: f64, g: inout Array<f64>, n: i32): f64 {
   const at = 8 * k;
   const ax = b[at];
   const ay = b[at + 1];
@@ -1427,41 +1428,53 @@ fn capsule(b: Array<f64>, k: i32, x: f64, y: f64, z: f64): f64 {
   // The palm and the wrist are flat: thinner from front to back.
   let flat = 1.0;
   if (k < 4) flat = 1.75;
-  return (dx * dx + dy * dy + dz * dz * flat * flat).sqrt() -
-    (b[at + 6] + (b[at + 7] - b[at + 6]) * t);
+  const long = (dx * dx + dy * dy + dz * dz * flat * flat).sqrt();
+  const unit = 1.0 / long.max(0.000001);
+  g[n] = dx * unit;
+  g[n + 1] = dy * unit;
+  g[n + 2] = dz * flat * flat * unit;
+  return long - (b[at + 6] + (b[at + 7] - b[at + 6]) * t);
 }
 
-fn melt(a: f64, c: f64, k: f64): f64 {
+// Two distances melted together within `k`; the ways they grow, at `n` and at
+// `m`, are blended as much, into `n`.
+fn melt(a: f64, c: f64, k: f64, g: inout Array<f64>, n: i32, m: i32): f64 {
   const h = (k - (a - c).abs()).max(0.0) / k;
+  let near = 1.0 - 0.5 * h;
+  let far = 0.5 * h;
+  if (c < a) {
+    near = 0.5 * h;
+    far = 1.0 - 0.5 * h;
+  }
+  for (let i = 0; i < 3; i++) g[n + i] = near * g[n + i] + far * g[m + i];
   return a.min(c) - h * h * k * 0.25;
 }
 
 // The distance to the skin: the palm's pads melted together, each finger's
-// bones melted, the fingers kept apart, then all melted to the palm.
-fn toSkin(b: Array<f64>, x: f64, y: f64, z: f64): f64 {
-  let palm = melt(capsule(b, 0, x, y, z), capsule(b, 1, x, y, z), 0.05);
-  palm = melt(palm, capsule(b, 2, x, y, z), 0.05);
-  palm = melt(palm, capsule(b, 3, x, y, z), 0.06);
+// bones melted, the fingers kept apart, then all melted to the palm. The way
+// it grows is left at the start of `g`, twelve numbers long.
+fn toSkin(b: Array<f64>, x: f64, y: f64, z: f64, g: inout Array<f64>): f64 {
+  let palm = capsule(b, 0, x, y, z, &g, 0);
+  let next = capsule(b, 1, x, y, z, &g, 9);
+  palm = melt(palm, next, 0.05, &g, 0, 9);
+  next = capsule(b, 2, x, y, z, &g, 9);
+  palm = melt(palm, next, 0.05, &g, 0, 9);
+  next = capsule(b, 3, x, y, z, &g, 9);
+  palm = melt(palm, next, 0.06, &g, 0, 9);
   let fingers = 1.0;
   for (let f = 0; f < 5; f++) {
     const k = 4 + 3 * f;
-    let one = melt(capsule(b, k, x, y, z), capsule(b, k + 1, x, y, z), 0.008);
-    one = melt(one, capsule(b, k + 2, x, y, z), 0.008);
-    fingers = fingers.min(one);
+    let one = capsule(b, k, x, y, z, &g, 6);
+    next = capsule(b, k + 1, x, y, z, &g, 9);
+    one = melt(one, next, 0.008, &g, 6, 9);
+    next = capsule(b, k + 2, x, y, z, &g, 9);
+    one = melt(one, next, 0.008, &g, 6, 9);
+    if (one < fingers) {
+      fingers = one;
+      for (let i = 0; i < 3; i++) g[3 + i] = g[6 + i];
+    }
   }
-  return melt(palm, fingers, 0.035);
-}
-
-fn slope(b: Array<f64>, x: f64, y: f64, z: f64): Way {
-  const e = 0.001;
-  const a = toSkin(b, x + e, y - e, z - e);
-  const c = toSkin(b, x - e, y - e, z + e);
-  const d = toSkin(b, x - e, y + e, z - e);
-  const f = toSkin(b, x + e, y + e, z + e);
-  const gx = a - c - d + f;
-  const gy = -a - c + d + f;
-  const gz = -a + c - d + f;
-  return Way(gx / (4.0 * e), gy / (4.0 * e), gz / (4.0 * e));
+  return melt(palm, fingers, 0.035, &g, 0, 3);
 }
 
 // How far a point is from a curve of three points, in the plane of the palm.
@@ -1515,6 +1528,8 @@ export fn hand(out: inout Array<u16>, count: i32): void {
   let dice = Dice(19);
   let b = new Array(8 * BONES).fill(0.0);
   skeleton(&b);
+  // Where the way the skin grows is worked out.
+  let g = new Array(12).fill(0.0);
   // Each bone is drawn as often as its skin is wide.
   let share = new Array(BONES).fill(0.0);
   let all = 0.0;
@@ -1547,23 +1562,23 @@ export fn hand(out: inout Array<u16>, count: i32): void {
       let deep = 1.0;
       if (k < 4) deep = 1.0 / 1.75;
       z = b[at + 2] + (b[at + 5] - b[at + 2]) * t + r * wz * deep;
-      let d = 1.0;
-      for (let step = 0; step < 3; step++) {
-        d = toSkin(b, x, y, z);
+      // Most are born on the skin already: only those the melting has left
+      // off it are brought there.
+      let d = toSkin(b, x, y, z, &g);
+      for (let step = 0; step < 3 && d.abs() > 0.001; step++) {
         // The palm is flat: its slope is not one, and the step heeds it.
-        const g = slope(b, x, y, z);
-        const steep = (g.x * g.x + g.y * g.y + g.z * g.z).max(0.000001);
-        x -= g.x * d / steep;
-        y -= g.y * d / steep;
-        z -= g.z * d / steep;
+        const steep = (g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).max(0.000001);
+        x -= g[0] * d / steep;
+        y -= g[1] * d / steep;
+        z -= g[2] * d / steep;
+        d = toSkin(b, x, y, z, &g);
       }
-      if (toSkin(b, x, y, z).abs() >= 0.004) continue;
+      if (d.abs() >= 0.004) continue;
       // Below the wrist the arm fades out.
       const whole = ((y + 0.52) / 0.22).max(0.0).min(1.0);
       if (dice.next() > whole * whole) continue;
-      const g = slope(b, x, y, z);
-      const long = (g.x * g.x + g.y * g.y + g.z * g.z).sqrt().max(0.000001);
-      const n = Way(g.x / long, g.y / long, g.z / long);
+      const long = (g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).sqrt().max(0.000001);
+      const n = Way(g[0] / long, g[1] / long, g[2] / long);
       // Seen edge on, the skin would hoard the light: fewer points there.
       if (dice.next() > 0.22 + 0.78 * n.z.abs()) continue;
       // Light from the upper left, in front; the edges glow.

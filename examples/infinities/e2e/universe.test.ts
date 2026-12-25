@@ -856,6 +856,31 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(Math.abs(degrees(at(365.256), 2) - degrees(at(0), 2))).toBeLessThan(0.1);
   });
 
+  it("draws the hand about as fast as the fingertip", async () => {
+    // Its skin's slope once cost four more measures of the whole hand at each
+    // step, twenty times what the other shapes take (finding F398).
+    const matter = (await server.ssrLoadModule(
+      "/src/matter.peras",
+    )) as typeof import("../src/matter.peras");
+    const out = matter.__perasHeap.array("u16", 4 * 65_536);
+    const best = (draw: () => void): number =>
+      Math.min(
+        ...[0, 1, 2].map(() => {
+          const from = performance.now();
+          draw();
+          return performance.now() - from;
+        }),
+      );
+    const hand = best(() => {
+      matter.hand(out, 65_536);
+    });
+    const tip = best(() => {
+      matter.fingertip(out, 65_536);
+    });
+    out.release();
+    expect(hand).toBeLessThan(3 * tip);
+  });
+
   it("keeps a person, a hand and a fingertip face to the eye as the journey runs", async () => {
     const { today, SWAY } = (await server.ssrLoadModule(
       "/src/today.ts",
