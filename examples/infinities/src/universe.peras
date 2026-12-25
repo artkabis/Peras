@@ -312,7 +312,11 @@ export fn start(
     let at = q.toF64() + d * moved[i].toF64();
     if (at < 0.0) at += size;
     if (at >= size) at -= size;
-    x[i] = at.toF32();
+    // Nearer to the edge than a number of 32 bits can tell, it is on it: that is
+    // the other side of the box.
+    let put = at.toF32();
+    if (put >= size.toF32()) put = 0.0;
+    x[i] = put;
     p[i] = (push * moved[i].toF64()).toF32();
   }
 }

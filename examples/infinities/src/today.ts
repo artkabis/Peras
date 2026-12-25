@@ -1,5 +1,6 @@
 import * as matter from "./matter.peras";
 import { eyeAt } from "./path.apeiron";
+import type { Passage } from "./forge.ts";
 import type { Name } from "./names.ts";
 import type { Picture, Thing, View } from "./scene.ts";
 import { EARTH, HOME, type Ball, type Solids } from "./solid.ts";
@@ -20,6 +21,7 @@ import {
   type Mat3,
   type Vec3,
 } from "./space.ts";
+import type { Plan } from "./yard.ts";
 
 // The things of today, from the Milky Way to the Higgs field: how each is
 // lit and turned, what of it is solid, and the one camera that falls from the
@@ -167,7 +169,7 @@ export const things: Record<string, Kind> = {
     gas: 0.25,
   },
   tunnel: {
-    palette: rgb([0.42, 0.78, 1], [0.4, 0.7, 1], [0.9, 0.84, 0.74], [1, 0.7, 0.5], [1, 0.62, 0.4]),
+    palette: rgb([0.42, 0.78, 1], [0.4, 0.7, 1], [0.34, 0.32, 0.28], [1, 0.7, 0.5], [1, 0.62, 0.4]),
     sign: [0.36, 0.52, 1],
     lit: 0.05,
     size: 1,
@@ -326,13 +328,19 @@ export const PHOTOS: Record<string, string[]> = {
     "geneva-wide",
     "geneva-shape",
   ],
-  cern: ["earth-day", "earth-shape", "europe", "alps", "geneva", "geneva-wide", "geneva-shape"],
+  cern: [
+    ...["earth-day", "earth-shape", "europe", "alps", "geneva", "geneva-wide", "geneva-shape"],
+    ...["cern-wide", "cern-near", "cern-foot", "light-tunnel", "people"],
+  ],
+  tunnel: ["light-tunnel", "light-hall", "light-spark", "people"],
+  detecteur: ["light-tunnel", "light-hall", "light-spark", "people"],
 };
 /** And the machines. */
-export const FACES: Record<string, ("tunnel" | "detector")[]> = {
-  cern: ["tunnel"],
-  tunnel: ["tunnel", "detector"],
-  detecteur: ["tunnel", "detector"],
+export const PARTS: Record<string, Plan[]> = {
+  terre: ["grain", "tunnel"],
+  cern: ["land", "grain", "tunnel", "hall"],
+  tunnel: ["grain", "tunnel", "hall"],
+  detecteur: ["grain", "tunnel", "hall"],
 };
 
 // --- The Solar System -------------------------------------------------------
@@ -375,19 +383,26 @@ export interface Hand {
   shut: number;
   /** Whether the screen is higher than wide. */
   tall: boolean;
+  /** Whether nothing may move: what passes is then seen halfway. */
+  still: boolean;
 }
 export interface Now {
   thing(id: string): Thing;
   /** How much of the picture is solid, 0 to 1. */
   solid: number;
   draw: Picture["solid"];
+  /** How much it is seen as a camera would, 0 to 1. */
+  film: number;
   names: Name[];
 }
 
 /** Whose place on the ring is asked by name, from and to. */
 export type Places = Record<string, readonly [number, number]>;
 
-export function today(solid: Solids, places: Places): (place: number, hand: Hand) => Now {
+export function today(
+  solid: Solids,
+  places: Places,
+): { now: (place: number, hand: Hand) => Now; passes: (star: Passage) => void } {
   const days = (Date.now() - Date.UTC(2000, 0, 1, 12)) / DAY;
   const sky = matter.__perasHeap.array("f32", 24);
   matter.planets(sky, days);
@@ -396,6 +411,15 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
     return [v[3 * i] ?? 0, v[3 * i + 1] ?? 0, v[3 * i + 2] ?? 0] as Vec3;
   });
   sky.release();
+  // The four letters of the rungs of the DNA, on one in two of them.
+  const told8 = matter.__perasHeap.array("f32", 216);
+  matter.rungs(told8);
+  const letters = Array.from(told8.view())
+    .flatMap((v, i, all) =>
+      i % 4 === 0 ? [["AGTC"[v] ?? "", [all[i + 1], all[i + 2], all[i + 3]] as Vec3] as const] : [],
+    )
+    .filter((_, i) => Math.floor(i / 2) % 2 === 1 && i > 8 && i < 44);
+  told8.release();
   const earthAt = planets[2] ?? [0, 0, 0];
 
   // Where the Sun is in the sky of Geneva: the season of the day, an hour of
@@ -454,8 +478,20 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
   const faced = Math.atan2(-earthAt[2], -earthAt[0]) - Math.atan2(lit[2], lit[0]);
 
   const stretch = curve([-0.36, Math.log(0.32)], [0.24, 0], [0.7, 0.1], [1.36, Math.log(7)]);
-  /** The hole is come to, then left backward: nothing goes through it. */
-  const depthOfHole = curve([-0.36, Math.log(0.1)], [0.22, 0], [0.72, 0.1], [1.36, Math.log(0.1)]);
+  /** The hole is come to, from far enough to see a star go round it, then
+   * left backward: nothing goes through it. */
+  const depthOfHole = curve(
+    [-0.36, Math.log(0.1)],
+    [0.1, Math.log(0.71)],
+    [0.5, Math.log(0.75)],
+    [0.8, 0],
+    [1.36, Math.log(0.1)],
+  );
+  let passage: Passage | null = null;
+  /** When the star of now set out, whether the reader is there, and the time
+   * of what turns around the hole. */
+  let [began, leant, there] = [0, 0, false];
+  let [spun, last] = [0, 0];
   /** The place of the ring, from 0 to 1 in a stop, less or more around it. */
   const inside = (place: number, id: string): number => {
     const [from, to] = places[id] ?? [0, 1];
@@ -464,7 +500,7 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
     return (near - from) / (to - from);
   };
 
-  return (place, hand) => {
+  const now = (place: number, hand: Hand): Now => {
     const { time, zoom, lean, view, shut, tall } = hand;
     const e = eyeAt(place);
     const wide = e.wide / zoom;
@@ -475,7 +511,9 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
     const aside = 0.42 - lean[0];
     const above = aboveGlobe(over, aside);
     const globeView = facing(scaled3(above, -1), POLE);
-    const groundView = turned(-(0.43 + lean[1] * 0.8), -(2.24 + lean[0]), 0);
+    // Then it falls, ever steeper, on the roofs over the detector.
+    const falls = 0.43 + 0.5 * smooth(0.4265, 0.4335, place);
+    const groundView = turned(-(falls + lean[1] * 0.8), -(2.24 + lean[0]), 0);
     const pastMouth = Math.max(0, -26.5 - e.along);
     const beamWay = Math.atan2(BEAM[0], BEAM[2]) + pastMouth / 4243;
     const tunnelView = turned(
@@ -529,7 +567,25 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
     );
     const reachOfJets = Math.exp(stretch(xq)) * 0.8 * zoom;
     const rs = 0.033 * Math.exp(depthOfHole(xh)) * zoom;
-
+    // A star sets out when the reader comes, then another as soon as nothing
+    // is left of it. It always comes from the same side of the picture.
+    const span = passage?.span ?? 1;
+    const near = xh > -0.04 && xh < 1.2;
+    if (near && (!there || time - began >= span)) [began, leant] = [time, lean[0]];
+    there = near;
+    const gone = hand.still ? 13.2 : time - began;
+    const row = Math.max(0, Math.min(1, gone / span)) * ((passage?.high ?? 1) - 1);
+    const told = (list: Float32Array | undefined, each: number, k: number): number => {
+      const [i, g] = [Math.floor(row), row % 1];
+      const [a, b] = [list?.[each * i + k] ?? 0, list?.[each * (i + 1) + k]];
+      return a + ((b ?? a) - a) * g;
+    };
+    const fed = passage === null ? 0 : told(passage.feast, 1, 0);
+    // What turns there turns faster than it did, and faster still when fed.
+    spun += Math.max(0, time - last) * (3 + 2 * fed);
+    last = time;
+    const from = turned(0, (hand.still ? time : began) * 0.012 + leant, 0);
+    const starway = scaled(times(axis, from), rs);
     const thing = (id: string): Thing => {
       const t = things[id];
       if (t === undefined) throw new Error(id);
@@ -538,7 +594,13 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
         case "quasar":
           return { ...base, way: scaled(axis, reachOfJets), from: [0, 0, AWAY] };
         case "trounoir":
-          return { ...base, way: scaled(axis, 120 * rs), from: [0, 0, AWAY], beat: rs };
+          return {
+            ...base,
+            way: scaled(axis, 120 * rs),
+            from: [0, 0, AWAY],
+            beat: rs,
+            star: { way: starway, at: gone / span },
+          };
         case "soleil":
           return { ...base, way: scaled(orbitView, sizeOfAll), from: inOrbit([0, 0, 0]) };
         case "terre": {
@@ -619,9 +681,11 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
     const firstly = smooth(0.02, 0.34, xl) * (1 - smooth(0.68, 0.96, xl)) * shut;
     const starry = smooth(0.312, 0.332, place) * (1 - smooth(0.396, 0.408, place)) * shut;
     const system = smooth(0.318, 0.333, place) * (1 - smooth(0.358, 0.372, place)) * shut;
-    const earthly = smooth(0.32, 0.334, place) * (1 - smooth(0.4285, 0.4345, place)) * shut;
-    const country = smooth(0.396, 0.409, place) * (1 - smooth(0.4305, 0.4372, place)) * shut;
-    const tunnelled = smooth(0.428, 0.4365, place) * (1 - smooth(0.4625, 0.4685, place)) * shut;
+    // The globe has the sky of the country: both go together.
+    const entered = 1 - smooth(0.4325, 0.4352, place);
+    const earthly = smooth(0.32, 0.334, place) * entered * shut;
+    const country = smooth(0.396, 0.409, place) * entered * shut;
+    const tunnelled = smooth(0.4305, 0.4365, place) * (1 - smooth(0.4625, 0.4685, place)) * shut;
     const hall = smooth(0.4585, 0.4675, place) * (1 - smooth(0.4895, 0.4945, place)) * shut;
     const any = Math.max(
       starry * 0.5,
@@ -661,9 +725,28 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
       // The side of the disc that comes toward the eye.
       const eye = applied(back(axis), [0, 0, -1]);
       const side = unit([-eye[2], 0, eye[0]]);
-      names.push({ text: "Ombre", at: at([0, 0, 0]), seen: n });
-      names.push({ text: "Vient vers nous", at: at(scaled3(side, 10.5)), seen: n });
-      names.push({ text: "S’éloigne", at: at(scaled3(side, -10.5)), seen: n });
+      // The star first; what is always there is named once it is gone.
+      const quiet = passage === null ? n : n * smooth(15, 16.5, gone);
+      names.push({ text: "Ombre", at: at([0, 0, 0]), seen: quiet });
+      names.push({ text: "Vient vers nous", at: at(scaled3(side, 10.5)), seen: quiet });
+      names.push({ text: "S’éloigne", at: at(scaled3(side, -10.5)), seen: quiet });
+      const starAt = (k: number, below: number): Vec3 =>
+        plus(applied(starway, [0, 1, 2].map((x) => told(passage?.ways, 6, 3 * k + x)) as Vec3), [
+          0,
+          -below * rs,
+          AWAY,
+        ]);
+      const starred = passage === null ? 0 : smooth(-0.1, 0.1, xh) * (1 - smooth(0.8, 0.95, xh));
+      names.push({
+        text: "Étoile géante",
+        at: starAt(0, 2.6),
+        seen: starred * smooth(0.6, 1.6, gone) * (1 - smooth(3.6, 4.4, gone)),
+      });
+      names.push({
+        text: "Étoile déchirée",
+        at: starAt(0, 2.6),
+        seen: starred * smooth(6, 7, gone) * (1 - smooth(9.4, 10.4, gone)),
+      });
     }
     const calmly = (from: number, to: number): number =>
       smooth(from, from + 0.006, place) * (1 - smooth(to - 0.006, to, place));
@@ -710,9 +793,16 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
       const n = calmly(0.4685, 0.482);
       const at = (x: number, y: number, z: number): Vec3 =>
         seenAt(plus(plus(plus(HALL, BEAM, x), [0, 1, 0], y), INWARD, z));
-      names.push({ text: "Vous", at: at(-13.6, -2.4, 0.12), seen: n });
+      names.push({ text: "Vous", at: at(-13.1, -2.5, 0.12), seen: n });
       names.push({ text: "Collision", at: at(0, 0.9, 0), seen: n });
-      names.push({ text: "Aimant toroïdal", at: at(-10.9, 7.6, 7.6), seen: n });
+      names.push({ text: "Aimant toroïdal", at: at(-11.4, 3.6, 8.7), seen: n });
+    }
+
+    const written = held(inside(place, "adn")) * shut;
+    if (written > 0) {
+      const { from, way } = thing("adn");
+      for (const [text, p] of letters)
+        names.push({ text, at: plus(applied(way, p), from), seen: written });
     }
 
     const draw = (v: View): void => {
@@ -728,7 +818,7 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
         solid.first(v, firstly, l.from, 0.419 * size, back(scaled(l.way, 1 / size)));
       }
       if (jetted > 0.003) solid.jets(v, jetted, scaled(axis, reachOfJets), [0, 0, AWAY]);
-      if (holed > 0.003) solid.hole(v, holed, [0, 0, AWAY], rs, back(axis), time);
+      if (holed > 0.003) solid.hole(v, holed, [0, 0, AWAY], rs, back(axis), spun, fed);
       if (disc > 0.003) {
         const g = thing("galaxie");
         solid.plate(v, disc, g.way, g.from);
@@ -782,20 +872,40 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
           };
           solid.ball(v, moonly, moon, plus(centre, daylight, 1000));
         }
+        // Under the country it sinks: a lake or a valley is lower than the
+        // detector's ground, and the globe would hide it.
+        const round = big - (700 * smooth(0.396, 0.403, place)) / wide;
         solid.globe(
           v,
           {
             seen: earthly,
-            at: plus(globe, upward, big),
+            at: plus(globe, upward, round),
             up: upward,
             east: applied(camera, [1, 0, 0]),
             north: applied(camera, [0, 0, 1]),
             sun: daylight,
-            big,
+            big: round,
             cloudy: 1 - smooth(0.392, 0.402, place),
             low: smooth(0.39, 0.405, place),
           },
           time,
+        );
+      }
+      // Along the tunnel and across it. The rock is seen from the ground to the
+      // tunnel, then beside the cavern, whose near wall is left out.
+      const along = back(MACHINE);
+      const before = -26.5 - applied(along, plus(eyeOnGround, HALL, -1))[0];
+      const buried = Math.max(
+        smooth(0.4335, 0.4352, place) * (1 - smooth(0.4375, 0.4395, place)) * shut,
+        hall * smooth(0, 1.5, before),
+      );
+      if (buried > 0.003) {
+        solid.rock(
+          v,
+          buried,
+          times(along, back(camera)),
+          applied(along, eyeOnGround),
+          applied(along, HALL),
         );
       }
       if (country > 0.003)
@@ -819,22 +929,32 @@ export function today(solid: Solids, places: Places): (place: number, hand: Hand
         shift: applied(back(local), seenAt(HALL)),
         scale: 1 / wide,
         eye: applied(back(MACHINE), plus(eyeOnGround, HALL, -1)),
-        flash: 1.6 * Math.exp(-6 * beat(time)),
+        flash: 90 * Math.exp(-7 * beat(time)),
       };
-      if (hall > 0.003)
-        solid.machine(v, "detector", { ...machine, seen: hall, under: false }, time);
+      if (hall > 0.003) solid.machine.draw(v, "hall", { ...machine, seen: hall, under: false });
       if (tunnelled > 0.003)
-        solid.machine(v, "tunnel", { ...machine, seen: tunnelled, under: country > 0.003 }, time);
+        solid.machine.draw(v, "tunnel", {
+          ...machine,
+          seen: tunnelled,
+          under: country > 0.003,
+        });
     };
     return {
       thing,
       solid: any,
+      film: Math.max(tunnelled, hall),
       names,
       draw:
         Math.max(any, disc, jetted) > 0.003
           ? { draw, fine: Math.max(country, tunnelled, hall) > 0.003 }
           : null,
     };
+  };
+  return {
+    now,
+    passes: (star) => {
+      passage = star;
+    },
   };
 }
 

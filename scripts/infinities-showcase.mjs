@@ -1,7 +1,8 @@
 // The two infinities, animated for the READMEs: once round the ring of
 // examples/infinities, drawn frame by frame by the page itself, then put
-// together by ffmpeg. On the way a hand goes through the black hole's disc,
-// the galaxy and the cell, and matter parts. The ring has no end, nor has the image: its last frames
+// together by ffmpeg. On the way the black hole tears a star, faster than on
+// the page, and a hand goes through the galaxy and the cell: matter parts. The
+// ring has no end, nor has the image: its last frames
 // melt into its first, in the fog before the first light. Nothing is measured
 // here.
 // Usage: PERAS_CHROMIUM=… node scripts/infinities-showcase.mjs [--check]
@@ -31,22 +32,24 @@ const mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number
   a + (b - a) * t;
 
 /** Where the ring stops, and for how many seconds; between two, so many more.
- * Where a hand goes through the picture, from where to where, in parts of it. */
+ * Where a hand goes through the picture, from where to where, in parts of it;
+ * and how many times faster the page's clock goes there. */
 const TRAVEL = 0.36;
 /** @typedef {[x: number, y: number]} At */
-/** @type {[place: number, seconds: number, from?: At, to?: At][]} */
+/** @type {[place: number, seconds: number, first?: At | null, to?: At | null, fast?: number][]} */
 const STOPS = [
   [0.05, 0.1],
   [0.086, 0.8],
   [0.15, 0.3],
-  [0.183, 0.6],
-  [0.222, 1.6, [0.3, 0.52], [0.72, 0.3]],
+  [0.183, 0.5],
+  [0.219, 4.2, null, null, 4],
   [0.258, 0.4],
-  [0.302, 1.3, [0.36, 0.24], [0.56, 0.5]],
+  [0.302, 1.1, [0.36, 0.24], [0.56, 0.5]],
   [0.342, 0.4],
-  [0.383, 0.7],
-  [0.42, 0.7],
-  [0.448, 0.3],
+  [0.383, 0.5],
+  [0.42, 0.5],
+  [0.4326, 0.6],
+  [0.448, 0.4],
   [0.474, 0.7],
   [0.51, 1.1, [0.38, 0.5], [0.6, 0.3]],
   [0.56, 0.4],
@@ -60,15 +63,15 @@ const STOPS = [
 ];
 /** The ring's place at each frame, eased from a stop to the next, and the hand's. */
 function places() {
-  /** @type {{ place: number, hand?: At }[]} */
+  /** @type {{ place: number, hand?: At, fast?: number }[]} */
   const out = [];
   let clock = 0;
-  for (const [i, [place, seconds, first, to]] of STOPS.entries()) {
+  for (const [i, [place, seconds, first, to, fast = 1]] of STOPS.entries()) {
     const next = STOPS[i + 1];
     for (const start = clock; clock < start + seconds - 1e-9; clock += 1 / FPS) {
       // It leaves a little before the ring does.
       const t = (clock - start) / (0.72 * seconds);
-      if (first === undefined || to === undefined || t > 1) out.push({ place });
+      if (!first || !to || t > 1) out.push({ place, fast });
       else out.push({ place, hand: [mix(first[0], to[0], t), mix(first[1], to[1], t)] });
     }
     if (next === undefined) continue;
@@ -179,10 +182,10 @@ try {
     // What the first stops need comes while the eye goes to them.
     await drawn(all[0]?.place ?? 0, 40);
     await page.waitForTimeout(2000);
-    for (const [i, { place, hand }] of all.entries())
+    for (const [i, { place, hand, fast = 1 }] of all.entries())
       writeFileSync(
         join(frames, `${String(i).padStart(4, "0")}.png`),
-        await drawn(place, TICKS, hand),
+        await drawn(place, TICKS * fast, hand),
       );
     const length = all.length / FPS;
     for (const quality of [52, 48, 44, 40, 34]) {

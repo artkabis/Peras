@@ -347,13 +347,24 @@ export fn jets(out: inout Array<u16>, count: i32, picture: Array<u8>, wide: i32,
 
 // Around the black hole, in a box of 120 of its radii (Schwarzschild's), y
 // its axis: the outer disc, which its inner one is fed by, matter that falls
-// from it, and the feet of the jets.
+// from it, and the feet of the jets. And the star that comes too near: a ball
+// in a corner of the box, which the rest leaves empty. Where it is, and what
+// becomes of it, is a table of tear.peras.
 export fn vortex(out: inout Array<u16>, count: i32): void {
   let dice = Dice(1916);
   const one = 1.0 / 120.0;
   for (let i = 0; i < count; i++) {
-    const kind = dice.next();
+    const any = dice.next();
     const w = way(&dice);
+    if (any < 0.44) {
+      // A third of it at its face, which is what is seen until it is torn.
+      let deep = dice.next().pow(1.0 / 3.0);
+      if (dice.next() < 0.34) deep = 0.90 + 0.10 * dice.next();
+      const r = 0.12 * deep;
+      put(&out, i, 0.375 + r * w.x, 0.375 + r * w.y, 0.375 + r * w.z, 1.0);
+      continue;
+    }
+    const kind = (any - 0.44) / 0.56;
     if (kind < 0.74) {
       // More of it near the hole, in two arms and in rings.
       let r = 9.0 + 49.0 * dice.next().pow(1.7);
@@ -524,12 +535,42 @@ export fn egg(out: inout Array<u16>, count: i32): void {
 
 // DNA in its usual form, B: two strands 1 nm from the axis, a turn of 10.5
 // pairs every 3.4 nm, the grooves between them unequal. The box is 9 nm.
+const RUNGS = 27;
+const NM = 1.0 / 9.0;
+// The molecule at the first strand's end of rung `n`, drawn once: 0 adenine,
+// 1 guanine, and those they pair with, 2 thymine, 3 cytosine.
+fn letter(n: i32): i32 {
+  let own = Dice(n.toU32().wrappingMul(2654435).wrappingAdd(11));
+  const _mixed = own.next();
+  return (own.next() * 4.0).toI32();
+}
+fn paired(one: i32): i32 {
+  return (one + 2) % 4;
+}
+// Where the letters are: four numbers each, two to a rung, the letter then
+// the middle of its plate.
+export fn rungs(out: inout Array<f32>): void {
+  for (let n = 0; n < RUNGS; n++) {
+    const angle = TAU * n.toF64() / 10.5;
+    const other = angle + 140.0 * Math.PI / 180.0;
+    const mx = 0.40 * (angle.cos() + other.cos());
+    const mz = 0.40 * (angle.sin() + other.sin());
+    for (let strand = 0; strand < 2; strand++) {
+      const at = if_(strand == 0, angle, other);
+      const o = 8 * n + 4 * strand;
+      out[o] = letter(n).toF32();
+      if (strand == 1) out[o] = paired(letter(n)).toF32();
+      out[o + 1] = ((0.80 * at.cos() + mx) / 2.0 * NM).toF32();
+      out[o + 2] = ((n.toF64() - 13.0) * 0.34 * NM).toF32();
+      out[o + 3] = ((0.80 * at.sin() + mz) / 2.0 * NM).toF32();
+    }
+  }
+}
+
 export fn dna(out: inout Array<u16>, count: i32): void {
   let dice = Dice(1953);
-  const nm = 1.0 / 9.0;
-  const pairs = 27;
   for (let i = 0; i < count; i++) {
-    const n = (dice.next() * pairs.toF64()).floor();
+    const n = (dice.next() * RUNGS.toF64()).floor();
     const high = (n - 13.0) * 0.34;
     const angle = TAU * n / 10.5;
     const strand = (dice.next() * 2.0).floor();
@@ -562,11 +603,8 @@ export fn dna(out: inout Array<u16>, count: i32): void {
     } else {
       // The base: a plate that reaches for its pair. Four letters, drawn
       // once for each step.
-      let own = Dice(n.toI32().toU32().wrappingMul(2654435).wrappingAdd(11));
-      const _mixed = own.next();
-      const letter = (own.next() * 4.0).floor();
-      const paired = if_(letter < 2.0, letter, letter - 2.0);
-      const mine = if_(strand == 0.0, letter, if_(letter < 2.0, letter + 2.0, paired));
+      let mine = letter(n.toI32());
+      if (strand > 0.0) mine = paired(mine);
       const to = 0.70 * dice.next();
       const ax = 0.80 * at.cos();
       const az = 0.80 * at.sin();
@@ -580,9 +618,9 @@ export fn dna(out: inout Array<u16>, count: i32): void {
       x = ax + dx * to / 0.72 - dz / long * side;
       z = az + dz * to / 0.72 + dx / long * side;
       y = high + 0.035 * dice.normal();
-      value = 0.48 + 0.15 * mine;
+      value = 0.48 + 0.15 * mine.toF64();
     }
-    put(&out, i, x * nm, y * nm, z * nm, value);
+    put(&out, i, x * NM, y * NM, z * NM, value);
   }
 }
 
@@ -620,7 +658,8 @@ export fn atom(out: inout Array<u16>, count: i32): void {
 
 // A proton, 4 fm of box: three quarks, the gluons in tubes that meet between
 // them, as computed on a lattice, and pairs that come and go in a cloud whose
-// charge falls by e every 0.234 fm, as electrons measured it.
+// charge falls by e every 0.2427 fm: 0.8408 fm in the mean of squares, as
+// electrons and muons measured it.
 export fn proton(out: inout Array<u16>, count: i32): void {
   let dice = Dice(1968);
   const fm = 1.0 / 4.0;
@@ -652,7 +691,7 @@ export fn proton(out: inout Array<u16>, count: i32): void {
       const v = wide * twist.sin() + 0.012 * dice.normal();
       put(&out, i, (qx * t + sx * u) * fm, (qy * t + sy * u) * fm, (qz * t + v) * fm, 0.93);
     } else {
-      const r = 0.234 * dice.waits(3);
+      const r = 0.2427 * dice.waits(3);
       put(&out, i, w.x * r * fm, w.y * r * fm, w.z * r * fm, 0.03 * dice.next());
     }
   }

@@ -39,6 +39,8 @@ export function names(box: HTMLElement): Names {
         }
         if (said[used] !== n.text) {
           span.textContent = n.text;
+          // A letter is written on what it names, not beside it.
+          span.className = n.text.length === 1 ? "letter" : "";
           said[used] = n.text;
           long[used] = span.offsetWidth;
         }

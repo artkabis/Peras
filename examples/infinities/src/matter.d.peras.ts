@@ -24,6 +24,7 @@ export declare function jets(out: number[] | Uint16Array | PerasArray<"u16">, co
 export declare function vortex(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function weave(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function egg(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
+export declare function rungs(out: number[] | Float32Array | PerasArray<"f32">): void;
 export declare function dna(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function atom(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function proton(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;

@@ -1,7 +1,11 @@
+import { Buffer } from "node:buffer";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { chromium, type Browser, type Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Vec3 } from "../src/space.ts";
 
 // The infinities (idea I077): the physics against what is measured or known
 // in closed form, then the page itself.
@@ -69,9 +73,14 @@ function shaped(): void {
   window.Worker = class extends True {
     constructor(...given: ConstructorParameters<typeof Worker>) {
       super(...given);
-      this.addEventListener("message", (e: MessageEvent<{ id?: string; small?: boolean }>) => {
-        if (e.data.small === false && e.data.id !== undefined) shapes.add(e.data.id);
-      });
+      this.addEventListener(
+        "message",
+        (e: MessageEvent<{ kind?: string; id?: string; small?: boolean; name?: string }>) => {
+          if (e.data.small === false && e.data.id !== undefined) shapes.add(e.data.id);
+          if (e.data.kind === "tear" || e.data.kind === "grain") shapes.add(e.data.kind);
+          if (e.data.kind === "solid" && e.data.name !== undefined) shapes.add(e.data.name);
+        },
+      );
     }
   };
 }
@@ -124,7 +133,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     };
     // 13.787 ± 0.020 billion years, 372,900 ± 1,000 years at z = 1089.8.
     expect(m.age(1)).toBeCloseTo(13.787, 2);
-    expect(Math.abs(m.age(1 / 1090.8) * 1e9 - 372_900)).toBeLessThan(2000);
+    expect(Math.abs(m.age(1 / 1090.8) * 1e9 - 372_900)).toBeLessThan(1500);
     expect(m.age(m.scaleAt(5))).toBeCloseTo(5, 6);
     // While matter leads, ripples grow as the scale factor.
     expect(m.growth(0.02) / m.growth(0.01)).toBeCloseTo(2, 2);
@@ -152,22 +161,33 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       }
       return Math.sqrt(power);
     };
-    const states = universe(7);
-    let next = states.next();
-    if (next.done === true) throw new Error("no state");
-    const first = long(next.value.data);
-    let last = first;
-    let a = START;
-    for (; next.done !== true; next = states.next()) {
-      last = long(next.value.data);
-      a = next.value.a;
-    }
-    expect(a).toBeCloseTo(1, 9);
-    expect(last / first / (kernel.growth(1) / kernel.growth(START))).toBeGreaterThan(0.85);
-    expect(last / first / (kernel.growth(1) / kernel.growth(START))).toBeLessThan(1.15);
-    const { x, y, z } = next.value.fields;
-    for (const v of [x.view(), y.view(), z.view()])
-      expect(v.every((p) => p >= 0 && p <= N)).toBe(true);
+    // How much they have grown by today, over what small ripples do.
+    const grown = (seed: number, height?: number): number => {
+      const states = universe(seed, height);
+      let next = states.next();
+      if (next.done === true) throw new Error("no state");
+      const first = long(next.value.data);
+      let last = first;
+      let a = START;
+      for (; next.done !== true; next = states.next()) {
+        last = long(next.value.data);
+        a = next.value.a;
+      }
+      expect(a).toBeCloseTo(1, 9);
+      const { x, y, z } = next.value.fields;
+      for (const v of [x.view(), y.view(), z.view()])
+        expect(v.every((p) => p >= 0 && p < N)).toBe(true);
+      return last / first / (kernel.growth(1) / kernel.growth(START));
+    };
+    // Fifty times lower, ripples stay small: the theory is exact, and what is
+    // missing is the computation's own error (M093).
+    expect(Math.abs(grown(20261224, 0.02) - 1)).toBeLessThan(0.01);
+    // At their own height the small ones take a little from the large ones.
+    const own = grown(20261224);
+    expect(own).toBeGreaterThan(0.95);
+    expect(own).toBeLessThan(1);
+    // A mass so near to the edge of the box that 32 bits put it there (M095).
+    expect(universe(54).next().done).toBe(false);
   });
 
   it("draws each thing by its law", async () => {
@@ -195,7 +215,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     const atom = mean(drawn(matter.atom), (x, y, z, v) =>
       v > 0.99 ? 10.5 : Math.hypot(x, y, z) * 60,
     );
-    expect(atom).toBeCloseTo(10.5, 0);
+    expect(Math.abs(atom - 10.5)).toBeLessThan(0.05);
     // The phosphates of DNA are about 0.95 nm from its axis.
     let [far, phosphates] = [0, 0];
     mean(drawn(matter.dna), (x, _y, z, v) => {
@@ -205,7 +225,18 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       }
       return 0;
     });
-    expect(far / phosphates).toBeCloseTo(0.95, 1);
+    expect(Math.abs(far / phosphates - 0.95)).toBeLessThan(0.01);
+    // The charge of a proton spreads over 0.8408 fm (CODATA 2022), in the mean
+    // of squares: its cloud, in a box of 4 fm (M094).
+    let [square, cloud] = [0, 0];
+    mean(drawn(matter.proton), (x, y, z, v) => {
+      if (v <= 0.031) {
+        square += 16 * (x * x + y * y + z * z);
+        cloud++;
+      }
+      return 0;
+    });
+    expect(Math.abs(Math.sqrt(square / cloud) / 0.8408 - 1)).toBeLessThan(0.02);
     // The Higgs field has settled on a ring: the lowest is not the middle.
     const higgs = drawn(matter.higgs);
     let [low, where] = [1, 0];
@@ -248,6 +279,32 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       "/src/bend.peras",
     )) as typeof import("../src/bend.peras");
     const bent = (b: number): number => 2 * turnedBy(b) - Math.PI;
+    // The same turn by another way, at sixty distances: the cubic by its roots,
+    // then Simpson's rule, after a change that leaves nothing infinite.
+    const other = (b: number): number => {
+      let [low, high] = [0, 2 / 3];
+      for (let i = 0; i < 100; i++) {
+        const middle = (low + high) / 2;
+        if (middle ** 2 - middle ** 3 < 1 / b ** 2) low = middle;
+        else high = middle;
+      }
+      const near = (low + high) / 2;
+      const apart = Math.sqrt((1 - near) ** 2 + 4 * near * (1 - near));
+      const [first, last] = [(1 - near - apart) / 2, (1 - near + apart) / 2];
+      const value = (t: number): number => {
+        const u = near * (1 - t * t);
+        return (2 * Math.sqrt(near)) / Math.sqrt((u - first) * (last - u));
+      };
+      const parts = 4000;
+      let sum = value(0) + value(1);
+      for (let i = 1; i < parts; i++) sum += value(i / parts) * (i % 2 === 1 ? 4 : 2);
+      return sum / parts / 3;
+    };
+    for (let i = 0; i < 60; i++) {
+      const b = (Math.sqrt(27) / 2) * (1 + 10 ** (-4 + (i / 59) * 7.5));
+      // The whole turn is twice this; the gap, in degrees.
+      expect(Math.abs(turnedBy(b) - other(b)) * (360 / Math.PI)).toBeLessThan(0.001);
+    }
     // Far from it, twice its radius over the distance: Einstein's angle.
     expect((bent(1e4) * 1e4) / 2).toBeCloseTo(1, 3);
     // At the edge of the shadow light goes round the hole before it leaves, by
@@ -266,6 +323,65 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       const whole = i < wide / 2 ? last : last ** 2 * (1 - last / passing(i, wide));
       expect(Math.abs(whole - 1)).toBeLessThan(0.001);
     }
+  });
+
+  it("tears a star as the law of the hole has it, and feeds the disc with it", async () => {
+    const { around, span, tear } = (await server.ssrLoadModule(
+      "/src/tear.peras",
+    )) as typeof import("../src/tear.peras");
+    // From one nearest place to the next a way turns by more than a circle:
+    // the integral of Schwarzschild's law, here by the rule of trapezoids.
+    const whole = (near: number, away: number): number => {
+      const [low, high] = [1 / away, 1 / near];
+      let sum = 0;
+      for (let i = 0; i < 2000; i++) {
+        const u = (low + high) / 2 + ((high - low) / 2) * Math.sin((Math.PI * (i + 0.5)) / 1000);
+        sum += Math.PI / 1000 / Math.sqrt(1 - low - high - u);
+      }
+      return sum;
+    };
+    for (const [near, away] of [
+      [7.5, 26.5],
+      [30, 45],
+      [800, 1700],
+    ] as const)
+      expect(Math.abs(around(near, away) / whole(near, away) - 1)).toBeLessThan(1e-5);
+    // Einstein's formula far from it: 6π GM / (c² p), GM being a half here.
+    const p = (2 * 800 * 1700) / 2500;
+    expect(((around(800, 1700) - 2 * Math.PI) * p) / (3 * Math.PI)).toBeCloseTo(1, 1);
+
+    const [wide, high] = [64, 512];
+    const [out, feast] = [new Float32Array(12 * wide * high), new Float32Array(high)];
+    tear(out, feast, wide, high);
+    expect(out.every(Number.isFinite)).toBe(true);
+    const at = (layer: number, second: number, slice: number, k: number): number =>
+      out[
+        4 * (wide * high * layer + Math.round((second / span()) * (high - 1)) * wide + slice) + k
+      ] ?? 0;
+    const far = (second: number, slice: number): number =>
+      Math.hypot(at(0, second, slice, 0), at(0, second, slice, 1), at(0, second, slice, 2));
+    const apart = (second: number, a: number, b: number): number =>
+      Math.hypot(...[0, 1, 2].map((k) => at(0, second, a, k) - at(0, second, b, k)));
+    // Whole while it comes, its two ends as far apart as it is wide; then four
+    // times, ten times farther.
+    const size = apart(1, 0, wide - 1);
+    expect(apart(3, 0, wide - 1) / size).toBeCloseTo(1, 2);
+    expect(apart(5.4, 0, wide - 1) / size).toBeGreaterThan(4);
+    expect(apart(9, 0, wide - 1) / size).toBeGreaterThan(10);
+    // What was nearest to the hole is held by it the most: it comes back first.
+    expect(far(11, wide - 1)).toBeLessThan(0.5 * far(11, 0));
+    // In the end all of it turns with the disc, almost flat where it came by a
+    // tilted way, and shines no more by itself.
+    const last = span() - 0.1;
+    for (const slice of [0, 20, 40, wide - 1]) {
+      expect(far(last, slice)).toBeLessThan(13);
+      expect(Math.abs(at(0, last, slice, 1))).toBeLessThan(0.2 * far(last, slice));
+      expect(at(0, last, slice, 3)).toBeCloseTo(0, 3);
+    }
+    const most = feast.indexOf(Math.max(...feast)) / (high - 1);
+    expect(Math.max(...feast)).toBeCloseTo(1, 5);
+    expect(most * span()).toBeGreaterThan(14);
+    expect(feast[0]).toBe(0);
   });
 
   it("gives each point a neighbour's place in the next shape, and loses none", async () => {
@@ -322,8 +438,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       all((x, y) => at(x, y, 2) ** 2),
       all((x, y) => at(x, y, 2) ** 2 * Math.hypot(x - 31.5, y - 31.5)),
     ];
-    expect(reach / mass / ((1.4 * n * 14) / 60)).toBeGreaterThan(0.8);
-    expect(reach / mass / ((1.4 * n * 14) / 60)).toBeLessThan(1.2);
+    expect(reach / mass / ((1.4 * n * 14) / 60)).toBeGreaterThan(0.95);
+    expect(reach / mass / ((1.4 * n * 14) / 60)).toBeLessThan(1.1);
     // A finger drawn through it leaves whirls, one each way on each side of its
     // way; once the sound is gone they push nothing apart or together.
     const wake = flow(n);
@@ -401,6 +517,244 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(thirty.level).toBe(0);
   });
 
+  /** The people of the collider, as the page unpacks them. */
+  const people = (): Uint8Array<ArrayBuffer> => {
+    const packed: unknown = JSON.parse(readFileSync(`${app}public/people.json`, "utf8"));
+    return Uint8Array.from(gunzipSync(Buffer.from(String(packed), "base64")));
+  };
+
+  it("pairs the letters of the DNA, two to a rung, A with T and G with C", async () => {
+    const { rungs, __perasHeap: heap } = (await server.ssrLoadModule(
+      "/src/matter.peras",
+    )) as typeof import("../src/matter.peras");
+    const out = heap.array("f32", 27 * 8);
+    rungs(out);
+    const told = out.view().slice();
+    out.release();
+    const met = new Set<number>();
+    for (let n = 0; n < 27; n++) {
+      const [a = 9, ax = 0, ay = 0, az = 0, b = 9, bx = 0, by = 0, bz = 0] = told.subarray(
+        8 * n,
+        8 * n + 8,
+      );
+      // 0 adenine, 1 guanine, 2 thymine, 3 cytosine.
+      expect((a + 2) % 4).toBe(b);
+      met.add(a);
+      // On one level, 0.34 nm over the last, and near enough to hold hands.
+      expect(ay).toBe(by);
+      expect(ay * 9).toBeCloseTo((n - 13) * 0.34, 5);
+      expect(Math.hypot(ax - bx, az - bz) * 9).toBeLessThan(1.1);
+    }
+    expect(met.size).toBe(4);
+  });
+
+  it("puts people where they stand, their hands on the rail", async () => {
+    const { bodies, raised } = (await server.ssrLoadModule(
+      "/src/yard.ts",
+    )) as typeof import("../src/yard.ts");
+    const { corners, faces, starts } = bodies(people());
+    for (let who = 0; who < 2; who++) {
+      const [from = 0, face = 0, to = 0, last = 0] = starts.subarray(2 * who, 2 * who + 4);
+      const own = Array.from({ length: to - from }, (_, i) => corners.subarray(9 * (from + i)));
+      const [low, high] = [Math.min, Math.max].map((f) => own.reduce((v, c) => f(v, c[1] ?? 0), 1));
+      expect(low).toBeCloseTo(0, 2);
+      expect(high).toBeGreaterThan(1.65);
+      expect(high).toBeLessThan(1.8);
+      // Each way is a way, each face three of its own corners.
+      for (const c of own) expect(Math.hypot(c[3] ?? 0, c[4] ?? 0, c[5] ?? 0)).toBeCloseTo(1, 1);
+      expect(Math.max(...faces.subarray(3 * face, 3 * last))).toBe(own.length - 1);
+    }
+    // The reader's hands are on the rail at the end of the bridge, not in it
+    // nor over it.
+    const hall = raised("hall", people());
+    let nearest = 9;
+    for (let c = 0; c < hall.corners.length; c += 16) {
+      const [x = 0, y = 0, z = 0] = hall.corners.subarray(c, c + 3);
+      if (hall.corners[c + 6] !== 14 || Math.abs(z - 0.12) > 0.5 || x < -13.6 || x > -12) continue;
+      nearest = Math.min(nearest, Math.hypot(x + 12.7, y + 3.57));
+    }
+    expect(nearest).toBeGreaterThan(0.005);
+    expect(nearest).toBeLessThan(0.05);
+  });
+
+  it("keeps in pictures the light that rays bring to the collider", async () => {
+    const { raised, places, thicket, PLANS, SPOT } = (await server.ssrLoadModule(
+      "/src/yard.ts",
+    )) as typeof import("../src/yard.ts");
+    const { KEPT } = (await server.ssrLoadModule(
+      "/src/machine.ts",
+    )) as typeof import("../src/machine.ts");
+    const rays = (await server.ssrLoadModule(
+      "/src/rays.peras",
+    )) as typeof import("../src/rays.peras");
+    const heap = rays.__perasHeap;
+    for (const name of ["tunnel", "hall"] as const) {
+      const { side } = PLANS[name];
+      const solid = raised(name, people());
+      const { spots, back } = places(solid, side);
+      const wood = thicket(solid, name, false);
+      // What shines shows the ground and the walls: each of the sheets it reads
+      // is the one it takes it for, by what it is made of and where it is.
+      const shown = [0, 1, 2, 3].map((i) => {
+        const [x, y] = solid.marks.slice(5 * i, 5 * i + 2);
+        for (let k = 0; k < solid.sheets.length; k += 9) {
+          const c = solid.corners.subarray(16 * (solid.sheets[k] ?? 0));
+          if (Math.round(c[8] ?? 0) === x && Math.round(c[9] ?? 0) === y)
+            return [c[6], Math.sign(c[2] ?? 0)];
+        }
+        return [];
+      });
+      const [WALL, GROUND, PIPE, PANEL, FLOOR] = [0, 1, 3, 9, 10];
+      if (name === "tunnel")
+        expect(shown.slice(0, 3)).toEqual([
+          [WALL, 1],
+          [GROUND, -1],
+          [PIPE, -1],
+        ]);
+      else
+        expect(shown).toEqual([
+          [FLOOR, -1],
+          [PANEL, -1],
+          [PANEL, 1],
+          [PANEL, 1],
+        ]);
+      // The picture, as a browser reads it.
+      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}light-${name}.webp`);
+      const picture = Buffer.from(
+        await page.evaluate(async () => {
+          const image = await createImageBitmap(await (await fetch(location.href)).blob());
+          const paper = new OffscreenCanvas(image.width, image.height);
+          const pen = paper.getContext("2d");
+          pen?.drawImage(image, 0, 0);
+          const all = pen?.getImageData(0, 0, image.width, image.height).data ?? [];
+          let text = "";
+          for (let i = 0; i < all.length; i += 4)
+            text += String.fromCharCode(all[i] ?? 0, all[i + 1] ?? 0, all[i + 2] ?? 0);
+          return btoa(text);
+        }),
+        "base64",
+      );
+      expect(picture.length).toBe(3 * side * solid.rows);
+      const light = (texel: number, n: number): number =>
+        KEPT.dark * (2 ** (((picture[3 * texel + n] ?? 0) / 255) * KEPT.stops) - 1);
+      // Four hundred places, but the lamps themselves.
+      const all = spots[0] ?? [];
+      const step = Math.floor(all.length / SPOT / 400);
+      const some = Array.from({ length: 400 }, (_, i) =>
+        all.slice(SPOT * i * step, SPOT * (i * step + 1)),
+      ).filter((s) => ![5, 6, 19].includes(s[7] ?? 0));
+      const reals = (data: ArrayLike<number>): ReturnType<typeof heap.array<"f32">> => {
+        const made = heap.array("f32", data.length);
+        made.view().set(data);
+        return made;
+      };
+      const count = wood.faces.length / 3;
+      const [corners, lamps, mine] = [reals(wood.corners), reals(wood.lamps), reals(some.flat())];
+      const faces = heap.array("i32", 3 * count);
+      faces.view().set(wood.faces);
+      const [boxes, packs] = [heap.array("f32", 24 * count), heap.array("f32", 36 * count)];
+      const [kids, names] = [heap.array("i32", 4 * count), heap.array("i32", 4 * count)];
+      rays.grow(corners, faces, count, boxes, kids, packs, names);
+      const BEYOND = 192;
+      const [got, seen] = [
+        heap.array("f32", 4 * some.length),
+        heap.array("i32", BEYOND * some.length),
+      ];
+      rays.shine(
+        ...([corners, faces, boxes, kids, packs, names, lamps, lamps.length / 12] as const),
+        ...([mine, 0, some.length, side, 128, 4, BEYOND, got, seen] as const),
+      );
+      // What comes straight, and what each face seen sends on of its own light
+      // is the light of the place: the picture agrees with itself.
+      const [straight, met] = [got.view(), seen.view()];
+      const off = some.map((s, i) => {
+        let sum = straight[4 * i + 1] ?? 0;
+        for (let j = 0; j < BEYOND; j++) {
+          const t = met[BEYOND * i + j] ?? -1;
+          if (t >= 0) sum += ((back[3 * t + 1] ?? 0) * light(t, 1)) / BEYOND;
+        }
+        return Math.abs(Math.log2((sum + KEPT.dark) / (light(s[6] ?? 0, 1) + KEPT.dark)));
+      });
+      off.sort((a, b) => a - b);
+      expect(off[Math.floor(off.length / 2)]).toBeLessThan(0.08);
+      expect(off[Math.floor(off.length * 0.9)]).toBeLessThan(0.3);
+      for (const l of [corners, lamps, mine, boxes, packs, got]) l.release();
+      for (const l of [faces, kids, names, seen]) l.release();
+    }
+  });
+
+  it("draws the land over the collider with few faces, each where the ground is", async () => {
+    const { landed } = (await server.ssrLoadModule(
+      "/src/yard.ts",
+    )) as typeof import("../src/yard.ts");
+    const { LAND } = (await server.ssrLoadModule(
+      "/src/land.ts",
+    )) as typeof import("../src/land.ts");
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}cern-shape.webp`);
+    const read = await page.evaluate(async () => {
+      const image = await createImageBitmap(await (await fetch(location.href)).blob());
+      const paper = new OffscreenCanvas(image.width, image.height);
+      const pen = paper.getContext("2d");
+      pen?.drawImage(image, 0, 0);
+      const all = pen?.getImageData(0, 0, image.width, image.height).data ?? [];
+      let text = "";
+      for (let i = 0; i < all.length; i += 4) text += String.fromCharCode(all[i] ?? 0);
+      return btoa(text);
+    });
+    const heights = Buffer.from(read, "base64");
+    expect(heights.length).toBe(1024 * 1280);
+    const picture = new Uint8Array(4 * heights.length);
+    for (const [i, v] of heights.entries()) picture[4 * i] = v;
+    const { corners, faces } = landed(picture);
+    // One in fifteen of the two million of the whole.
+    expect(faces.length / 3).toBeLessThan((2 * 1024 * 1024) / 15);
+    // No crack: a side is that of two faces, or lies at the edge.
+    const [half, sides] = [LAND.half, new Map<number, number>()];
+    const many = corners.length / 4;
+    const place = (i: number): [number, number, number] => [
+      ((corners[4 * i] ?? 0) - LAND.middle[0] + half) / 2,
+      (LAND.middle[1] + half - (corners[4 * i + 1] ?? 0)) / 2,
+      (corners[4 * i + 2] ?? 0) + (corners[4 * i + 3] ?? 0),
+    ];
+    const off: number[] = [];
+    const metres: number[] = [];
+    for (let f = 0; f < faces.length; f += 3) {
+      const own = [0, 1, 2].map((k) => faces[f + k] ?? 0);
+      for (const [k, a] of own.entries()) {
+        const b = own[(k + 1) % 3] ?? 0;
+        const side = many * Math.min(a, b) + Math.max(a, b);
+        sides.set(side, (sides.get(side) ?? 0) + 1);
+      }
+      // The height in the middle of the face, against that of the ground there.
+      if (f % 21 > 0) continue;
+      const [a, b, c] = own.map(place) as [Vec3, Vec3, Vec3];
+      const [x, y, h] = [0, 1, 2].map((k) => ((a[k] ?? 0) + (b[k] ?? 0) + (c[k] ?? 0)) / 3) as Vec3;
+      const at = (n: number): number => Math.min(1023, Math.round(n));
+      const stands = (heights[1024 * at(y) + at(x)] ?? 0) / 4;
+      const [i, j] = [Math.min(254, Math.floor(x / 4)), Math.min(254, Math.floor(y / 4))];
+      const ground = 405 + (heights[1024 * (1024 + j) + i] ?? 0) / 4;
+      const far = Math.hypot(x - 512 + 26.5, y - 512 + 26.5);
+      off.push(Math.abs(h - ground - stands) / (0.5 + 0.0075 * far));
+      // A cell of the ground is two metres wide.
+      if (2 * far < 100) metres.push(Math.abs(h - ground - stands));
+    }
+    for (const [side, times] of sides) {
+      if (times === 2) continue;
+      const [a, b] = [place(Math.floor(side / many)), place(side % many)];
+      expect([0, 1].some((k) => a[k] === b[k] && (a[k] === 0 || a[k] === 1024))).toBe(true);
+    }
+    off.sort((a, b) => a - b);
+    // In tolerances: what is cut is never judged but at the middle of a side.
+    const nth = (part: number): number => off[Math.floor(part * off.length)] ?? 9;
+    expect(nth(0.5)).toBeLessThan(0.5);
+    expect(nth(0.9)).toBeLessThan(1.4);
+    expect(nth(0.99)).toBeLessThan(4);
+    // In metres, within a hundred of where the eye comes down.
+    metres.sort((a, b) => a - b);
+    expect(metres[Math.floor(metres.length / 2)]).toBeLessThan(0.5);
+    expect(metres[Math.floor(metres.length * 0.9)]).toBeLessThan(2);
+  });
+
   it("puts the planets where they are", async () => {
     const matter = (await server.ssrLoadModule(
       "/src/matter.peras",
@@ -425,7 +779,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     ] as const) {
       const day = at((Date.parse(seen) - Date.UTC(2000, 0, 1, 12)) / 86_400_000);
       const apart = Math.abs(((degrees(day, i) - degrees(day, 2) + 540) % 360) - 180);
-      expect(apart).toBeLessThan(1);
+      expect(apart).toBeLessThan(0.1);
     }
     // A year later the Earth is back.
     expect(Math.abs(degrees(at(365.256), 2) - degrees(at(0), 2))).toBeLessThan(0.1);
@@ -557,6 +911,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     own: Page;
     draws: (frames: number) => Promise<void>;
     light: (x: number, y: number, half: number) => Promise<number>;
+    /** The same, red, green and blue apart. */
+    colour: (x: number, y: number, half: number) => Promise<Vec3>;
   }
   const alone = async (
     stop: string,
@@ -576,12 +932,30 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
     await own.addStyleTag({ content: "main, #names { display: none !important }" });
     // The universe is all there; a thing comes whole a moment later.
-    if (stop !== "toile")
-      await own.waitForFunction(
-        (id) => (window as unknown as { shapes: Set<string> }).shapes.has(id),
-        stop,
-        { polling: 100, timeout: 60_000 },
+    const whole = stop === "toile" ? [] : stop === "trounoir" ? [stop, "tear"] : [stop];
+    await own.waitForFunction(
+      (ids) => ids.every((id) => (window as unknown as { shapes: Set<string> }).shapes.has(id)),
+      whole,
+      { polling: 100, timeout: 60_000 },
+    );
+    const colour = async (x: number, y: number, half: number): Promise<Vec3> => {
+      const clip = { x: x - half, y: y - half, width: 2 * half, height: 2 * half };
+      const shot = (await own.screenshot({ clip })).toString("base64");
+      return own.evaluate(
+        async ([data, side]) => {
+          const image = await createImageBitmap(await (await fetch(data)).blob());
+          const pen = new OffscreenCanvas(side, side).getContext("2d");
+          if (pen === null) throw new Error("2d");
+          pen.drawImage(image, 0, 0);
+          const { data: all } = pen.getImageData(0, 0, side, side);
+          const sum: [number, number, number] = [0, 0, 0];
+          for (let i = 0; i < all.length; i++)
+            if (i % 4 < 3) sum[i % 4] = (sum[i % 4] ?? 0) + ((all[i] ?? 0) / 255) ** 2.2;
+          return sum.map((v) => v / (all.length / 4)) as typeof sum;
+        },
+        [`data:image/png;base64,${shot}`, 2 * half] as const,
       );
+    };
     return {
       own,
       draws: (frames) =>
@@ -589,23 +963,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
           (many) => (window as unknown as { draws(many: number): Promise<void> }).draws(many),
           frames,
         ),
-      light: async (x, y, half) => {
-        const clip = { x: x - half, y: y - half, width: 2 * half, height: 2 * half };
-        const shot = (await own.screenshot({ clip })).toString("base64");
-        return own.evaluate(
-          async ([data, side]) => {
-            const image = await createImageBitmap(await (await fetch(data)).blob());
-            const pen = new OffscreenCanvas(side, side).getContext("2d");
-            if (pen === null) throw new Error("2d");
-            pen.drawImage(image, 0, 0);
-            const { data: all } = pen.getImageData(0, 0, side, side);
-            let sum = 0;
-            for (let i = 0; i < all.length; i += 4) sum += ((all[i + 1] ?? 0) / 255) ** 2.2;
-            return sum / (all.length / 4);
-          },
-          [`data:image/png;base64,${shot}`, 2 * half] as const,
-        );
-      },
+      light: async (x, y, half) => (await colour(x, y, half))[1],
+      colour,
     };
   };
 
@@ -698,6 +1057,35 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(comes).toBeGreaterThan(3 * goes);
   });
 
+  it("shows the thread of the star the black hole tears", async () => {
+    // Where nothing may move it is seen halfway, the thread come back over the
+    // right of the hole. The same page, its star kept from it, is dark there.
+    const seen: number[] = [];
+    for (const kept of [false, true]) {
+      const { own, draws, light } = await alone(
+        "trounoir",
+        [320, 320],
+        1,
+        "reduce",
+        kept
+          ? () => {
+              // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own worker below
+              const send = Worker.prototype.postMessage as (what: unknown) => void;
+              Worker.prototype.postMessage = function (what: { kind?: string }) {
+                if (what.kind !== "tear") send.call(this, what);
+                else (window as unknown as { shapes: Set<string> }).shapes.add("tear");
+              };
+            }
+          : undefined,
+      );
+      await draws(4);
+      seen.push(await light(292, 84, 8));
+      await own.close();
+    }
+    expect(seen[0]).toBeGreaterThan(5 * (seen[1] ?? 1));
+    expect(errors).toEqual([]);
+  });
+
   it("shows the photographs of the Earth, and lets go of them far away", async () => {
     const asked: string[] = [];
     const note = (request: { url(): string }): void => {
@@ -716,6 +1104,55 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await page.waitForTimeout(3000);
     const shot = await page.screenshot({ clip: { x: 200, y: 220, width: 60, height: 60 } });
     expect(shot.length).toBeGreaterThan(1500);
+    expect(errors).toEqual([]);
+    // Left there it would go on drawing the Earth beside the tests that follow.
+    await page.goto("about:blank");
+  });
+
+  it("draws no star that is behind the eye", async () => {
+    // They were all drawn in the corner of the picture, a white glow there.
+    const { own, draws, light } = await alone("soleil", [320, 240], 1, "reduce", () => {
+      // One point in sixty-four of matter, but every star.
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own context below
+      const draw = WebGL2RenderingContext.prototype.drawArrays;
+      WebGL2RenderingContext.prototype.drawArrays = function (mode, first, count) {
+        draw.call(this, mode, first, mode === this.POINTS && count > 20_000 ? count >> 6 : count);
+      };
+    });
+    await draws(6);
+    const corner = await light(316, 4, 4);
+    await own.close();
+    expect(corner).toBeLessThan(0.05);
+  });
+
+  it("shows the lake of Geneva and its plain, both lower than the globe's level there", async () => {
+    // The globe goes through the ground of the detector, 83 metres over the
+    // lake: it lay on the lake, brown, and on every plain as low (M091).
+    const { own, draws, colour } = await alone("cern", [240, 150], 64);
+    // Once its pictures have come, the plain of the Rhône has its fields, one
+    // unlike the other, and the end of the lake is blue.
+    const fields = async (): Promise<number> => {
+      await draws(1);
+      const plain = await Promise.all([165, 172, 180, 188].map((x) => colour(x, 46, 2)));
+      const greens = plain.map(([r, g]) => g / r);
+      return Math.max(...greens) - Math.min(...greens);
+    };
+    await expect.poll(fields, { timeout: 60_000 }).toBeGreaterThan(0.18);
+    const [r, , b] = await colour(100, 39, 2);
+    expect(b / r).toBeGreaterThan(1.5);
+    await own.close();
+    expect(errors).toEqual([]);
+  });
+
+  it("lights the tunnel as its rays do", async () => {
+    const { own, draws, light } = await alone("tunnel", [240, 150], 64);
+    const lit = async (): Promise<number> => {
+      await draws(1);
+      return (await light(108, 118, 3)) / (await light(161, 117, 3));
+    };
+    // The ground one walks on, and the shadow under the magnets.
+    await expect.poll(lit, { timeout: 90_000 }).toBeGreaterThan(4);
+    await own.close();
     expect(errors).toEqual([]);
   });
 

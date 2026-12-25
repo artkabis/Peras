@@ -1,0 +1,339 @@
+// A star that comes too near a black hole: the tide tears it, its matter goes
+// away in a thread, comes back, winds around the hole, and the disc takes it.
+//
+// Lengths are in radii of the hole, times in what light takes to cross one,
+// told by a clock far away. What falls follows the exact law of a hole that
+// does not turn (Schwarzschild, 1916): by its own clock, Newton's pull, times
+// one and three times the square of its turning over that of its distance. The
+// star holds together until the tide wins; from there each part of it falls
+// alone, with the speed the star had (Rees, 1988). What stops matter where it
+// meets the disc is a friction: the shocks are not computed.
+
+// Its way: the nearest and the farthest it comes, how large it is, and where
+// the tide wins.
+const NEAREST = 7.5;
+const FARTHEST = 26.5;
+const SIZE = 1.1;
+const TIDE = 12.0;
+// Seconds of a whole passage as the page plays it, and when it begins, in the
+// hole's time, before the star is nearest.
+const SPAN = 31.0;
+const BEGIN = -300.0;
+// How soon the disc takes the speed of what meets it, and how fast what turns
+// in it sinks to the hole.
+const RUB = 0.0042;
+const FALL = 0.02;
+
+// Four parts of the star at once: their places, and their speeds by their own
+// clocks. Its axis is y, and the disc turns from z to x.
+struct Four {
+  x: f32x4;
+  y: f32x4;
+  z: f32x4;
+  u: f32x4;
+  v: f32x4;
+  w: f32x4;
+}
+struct Way {
+  x: f64;
+  y: f64;
+  z: f64;
+}
+
+fn dot(a: Way, b: Way): f64 {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+fn along(a: Way, b: Way, by: f64): Way {
+  return Way(a.x + b.x * by, a.y + b.y * by, a.z + b.z * by);
+}
+fn cross(a: Way, b: Way): Way {
+  return Way(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+}
+fn unit(a: Way): Way {
+  const long = dot(a, a).sqrt();
+  return Way(a.x / long, a.y / long, a.z / long);
+}
+fn eased(from: f64, to: f64, x: f64): f64 {
+  const t = ((x - from) / (to - from)).max(0.0).min(1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+
+// How places and speeds change, by the clock far away; `rub` is how much the
+// disc holds them, where it is.
+fn rate(s: Four, rub: f32): Four {
+  const one = f32x4.splat(1.0);
+  const two = f32x4.splat(2.0);
+  const three = f32x4.splat(3.0);
+  const r2 = s.x * s.x + s.y * s.y + s.z * s.z;
+  const r = r2.sqrt();
+  const lx = s.y * s.w - s.z * s.v;
+  const ly = s.z * s.u - s.x * s.w;
+  const lz = s.x * s.v - s.y * s.u;
+  const turning = (lx * lx + ly * ly + lz * lz) / r2;
+  const pull = f32x4.splat(0.5) / (r2 * r) * (one + three * turning);
+  // The disc's own flow: a circle, and a little toward the hole.
+  const flat = (s.x * s.x + s.z * s.z).max(f32x4.splat(1e-6)).sqrt();
+  const circle = one / (two * r - three).max(f32x4.splat(1.2)).sqrt();
+  const inward = circle * f32x4.splat(FALL.toF32()) / r;
+  const out = ((r - f32x4.splat(10.5)) / f32x4.splat(8.25)).max(f32x4.splat(0.0)).min(one);
+  const held = f32x4.splat(rub) * (one - out * out * (three - two * out));
+  const du = held * (s.z / flat * circle - s.x * inward - s.u) - s.x * pull;
+  const dv = held * (-s.y * inward - s.v) - s.y * pull;
+  const dw = held * (-s.x / flat * circle - s.z * inward - s.w) - s.z * pull;
+  // How slowly its own clock goes, seen from far.
+  const deep = (one - one / r).max(f32x4.splat(0.02));
+  const climb = (s.x * s.u + s.y * s.v + s.z * s.w) / r;
+  const slow = (deep / (one + turning + climb * climb / deep)).sqrt();
+  return Four(s.u * slow, s.v * slow, s.w * slow, du * slow, dv * slow, dw * slow);
+}
+fn moved(s: Four, by: Four, time: f32): Four {
+  const h = f32x4.splat(time);
+  return Four(
+    s.x + by.x * h,
+    s.y + by.y * h,
+    s.z + by.z * h,
+    s.u + by.u * h,
+    s.v + by.v * h,
+    s.w + by.w * h,
+  );
+}
+// Runge and Kutta's step of `h`.
+fn step(s: Four, rub: f32, h: f32): Four {
+  const half: f32 = 0.5 * h;
+  const two = f32x4.splat(2.0);
+  const a = rate(s, rub);
+  const b = rate(moved(s, a, half), rub);
+  const c = rate(moved(s, b, half), rub);
+  const d = rate(moved(s, c, h), rub);
+  const sixth = f32x4.splat(h / 6.0);
+  return Four(
+    s.x + sixth * (a.x + two * (b.x + c.x) + d.x),
+    s.y + sixth * (a.y + two * (b.y + c.y) + d.y),
+    s.z + sixth * (a.z + two * (b.z + c.z) + d.z),
+    s.u + sixth * (a.u + two * (b.u + c.u) + d.u),
+    s.v + sixth * (a.v + two * (b.v + c.v) + d.v),
+    s.w + sixth * (a.w + two * (b.w + c.w) + d.w),
+  );
+}
+fn far(s: Four): f64 {
+  const x = s.x.lane(0).toF64();
+  const y = s.y.lane(0).toF64();
+  const z = s.z.lane(0).toF64();
+  return (x * x + y * y + z * z).sqrt();
+}
+// `time` later, in steps the finer the nearer it is.
+fn later(from: Four, rub: f32, time: f64): Four {
+  let s = from;
+  let left = time;
+  while (left > 1e-6) {
+    const r = far(s);
+    // What has gone in is seen no more.
+    if (r < 1.5) return s;
+    const h = (0.03 * r * r.sqrt()).min(left);
+    s = step(s, rub, h.toF32());
+    left -= h;
+  }
+  return s;
+}
+
+// The turning, squared, of what goes between two distances and no farther.
+fn turningOf(near: f64, away: f64): f64 {
+  const a = 1.0 - 1.0 / near;
+  const b = 1.0 - 1.0 / away;
+  return (b - a) / (a / (near * near) - b / (away * away));
+}
+// Four alike, at `at`, going at `speed`.
+fn four(at: Way, speed: Way): Four {
+  return Four(
+    f32x4.splat(at.x.toF32()),
+    f32x4.splat(at.y.toF32()),
+    f32x4.splat(at.z.toF32()),
+    f32x4.splat(speed.x.toF32()),
+    f32x4.splat(speed.y.toF32()),
+    f32x4.splat(speed.z.toF32()),
+  );
+}
+
+// The angle, from one nearest place to the next, of what goes between two
+// distances: more than a turn, for near a hole no way closes on itself
+// (Einstein, 1915).
+export fn around(near: f64, away: f64): f64 {
+  const l2 = turningOf(near, away);
+  let s = four(Way(near, 0.0, 0.0), Way(0.0, 0.0, l2.sqrt() / near));
+  let angle = 0.0;
+  let falling = false;
+  while (true) {
+    const x = s.x.lane(0).toF64();
+    const z = s.z.lane(0).toF64();
+    const climb = x * s.u.lane(0).toF64() + z * s.w.lane(0).toF64();
+    if (falling && climb >= 0.0) {
+      // It has just been nearest: how far past it is, from how fast its
+      // climb grows there.
+      const r = (x * x + z * z).sqrt();
+      const grows = l2 / (r * r) - 0.5 / r * (1.0 + 3.0 * l2 / (r * r));
+      return angle - l2.sqrt() / (r * r) * climb / grows;
+    }
+    if (climb < 0.0) falling = true;
+    s = later(s, 0.0, 0.01 * near * near.sqrt());
+    let more = s.z.lane(0).toF64().atan2(s.x.lane(0).toF64()) - z.atan2(x);
+    if (more < -Math.PI) more += 2.0 * Math.PI;
+    angle += more;
+  }
+}
+
+export fn span(): f64 {
+  return SPAN;
+}
+// The hole's time that passes in a second of the page: slow while the star is
+// torn, for that is quick, and fast while its matter is far.
+export fn pace(t: f64): f64 {
+  const calm = 92.0 - 54.0 * eased(-170.0, -45.0, t);
+  const away = 58.0 * eased(35.0, 190.0, t);
+  return calm + away - 26.0 * eased(400.0, 700.0, t) - 24.0 * eased(850.0, 1300.0, t);
+}
+
+// The whole passage, `high` moments of it, evenly apart as the page plays them,
+// for `wide` slices of the star, from its side that is farthest from the hole
+// when the tide wins to the nearest. Three layers: where the middle of a slice
+// is, and its light; how far from it is what was one radius of the star ahead,
+// and how torn it is; and what was one radius beside the plane it goes in.
+// `feast` is how much the disc shines of it, 1 at the most.
+export fn tear(out: inout Array<f32>, feast: inout Array<f32>, wide: i32, high: i32): void {
+  const layer = 4 * wide * high;
+  // Its far end is up, on the left and behind, where the page first looks from.
+  const top = unit(Way(-0.4894, 0.3949, 0.7776));
+  const nearWay = Way(-0.9713, -0.2350, -0.0355);
+  const course = unit(along(nearWay, top, -dot(nearWay, top)));
+  const l = turningOf(NEAREST, FARTHEST).sqrt();
+  // Back from its nearest place, where its way is known, to where it begins.
+  const nearest = along(Way(0.0, 0.0, 0.0), top, -NEAREST);
+  let star = later(four(nearest, along(Way(0.0, 0.0, 0.0), course, -l / NEAREST)), 0.0, -BEGIN);
+  star = Four(star.x, star.y, star.z, -star.u, -star.v, -star.w);
+
+  let times: Array<f64> = new Array(high).fill(0.0);
+  const second = SPAN / (high - 1).toF64();
+  times[0] = BEGIN;
+  for (let j = 1; j < high; j++) {
+    const half = times[j - 1] + 0.5 * second * pace(times[j - 1]);
+    times[j] = times[j - 1] + second * pace(half);
+  }
+  // The star alone, until the tide wins.
+  let ways: Array<f64> = new Array(3 * high).fill(0.0);
+  let torn = 0;
+  while (torn < high - 1 && far(star) > TIDE) {
+    ways[3 * torn] = star.x.lane(0).toF64();
+    ways[3 * torn + 1] = star.y.lane(0).toF64();
+    ways[3 * torn + 2] = star.z.lane(0).toF64();
+    star = later(star, 0.0, times[torn + 1] - times[torn]);
+    torn += 1;
+  }
+  const at = Way(star.x.lane(0).toF64(), star.y.lane(0).toF64(), star.z.lane(0).toF64());
+  const speed = Way(star.u.lane(0).toF64(), star.v.lane(0).toF64(), star.w.lane(0).toF64());
+  // Its three axes there: away from the hole, ahead, and beside its plane.
+  const up = unit(at);
+  const beside = unit(cross(up, speed));
+  const ahead = cross(beside, up);
+  for (let j = 0; j < high; j++) feast[j] = 0.0;
+
+  for (let i = 0; i < wide; i++) {
+    const q = 1.0 - 2.0 * i.toF64() / (wide - 1).toF64();
+    const middle = along(at, up, q * SIZE);
+    const before = along(middle, ahead, SIZE);
+    const behind = along(middle, ahead, -SIZE);
+    const over = along(middle, beside, SIZE);
+    let s = four(middle, speed);
+    s = Four(
+      f32x4(middle.x.toF32(), before.x.toF32(), behind.x.toF32(), over.x.toF32()),
+      f32x4(middle.y.toF32(), before.y.toF32(), behind.y.toF32(), over.y.toF32()),
+      f32x4(middle.z.toF32(), before.z.toF32(), behind.z.toF32(), over.z.toF32()),
+      s.u,
+      s.v,
+      s.w,
+    );
+    // As much matter in a slice as it is wide.
+    const much = 1.0 - q * q;
+    let left = false;
+    let back = 1e9;
+    let shone = 1.0;
+    let glow = 0.0;
+    for (let j = 0; j < high; j++) {
+      const place = 4 * (j * wide + i);
+      const whole = j < torn;
+      const seconds = j.toF64() * second;
+      let light = eased(0.0, 1.6, seconds);
+      if (whole) {
+        const c = along(Way(ways[3 * j], ways[3 * j + 1], ways[3 * j + 2]), up, q * SIZE);
+        out[place] = c.x.toF32();
+        out[place + 1] = c.y.toF32();
+        out[place + 2] = c.z.toF32();
+        out[layer + place] = (ahead.x * SIZE).toF32();
+        out[layer + place + 1] = (ahead.y * SIZE).toF32();
+        out[layer + place + 2] = (ahead.z * SIZE).toF32();
+        out[layer + place + 3] = 0.0;
+        out[2 * layer + place] = (beside.x * SIZE).toF32();
+        out[2 * layer + place + 1] = (beside.y * SIZE).toF32();
+        out[2 * layer + place + 2] = (beside.z * SIZE).toF32();
+      } else {
+        const since = times[j] - back;
+        const r = far(s);
+        // The disc has it, in the end; or the hole.
+        light *= 1.0 - eased(300.0, 860.0, since);
+        light *= eased(2.4, 3.8, r) * (1.0 - eased(SPAN - 3.0, SPAN - 0.6, seconds));
+        // Two parts of a slice go on circles of their own, one before the
+        // other: what is between them is no longer on a line.
+        const narrow = 1.0 - 0.3 * eased(0.0, 260.0, since);
+        let ax = 0.5 * (s.x.lane(1) - s.x.lane(2)).toF64();
+        let ay = 0.5 * (s.y.lane(1) - s.y.lane(2)).toF64();
+        let az = 0.5 * (s.z.lane(1) - s.z.lane(2)).toF64();
+        let bx = (s.x.lane(3) - s.x.lane(0)).toF64();
+        let by = (s.y.lane(3) - s.y.lane(0)).toF64();
+        let bz = (s.z.lane(3) - s.z.lane(0)).toF64();
+        if (since > 0.0) {
+          const most = 1.3 + 2.0 * (1.0 - eased(0.0, 200.0, since));
+          const a = narrow * (most / (ax * ax + ay * ay + az * az).sqrt().max(1e-6)).min(1.0);
+          const b = narrow * (most / (bx * bx + by * by + bz * bz).sqrt().max(1e-6)).min(1.0);
+          ax *= a;
+          ay *= a;
+          az *= a;
+          bx *= b;
+          by *= b;
+          bz *= b;
+        }
+        out[place] = s.x.lane(0);
+        out[place + 1] = s.y.lane(0);
+        out[place + 2] = s.z.lane(0);
+        out[layer + place] = ax.toF32();
+        out[layer + place + 1] = ay.toF32();
+        out[layer + place + 2] = az.toF32();
+        out[layer + place + 3] = eased(0.0, 70.0, times[j] - times[torn]).toF32();
+        out[2 * layer + place] = bx.toF32();
+        out[2 * layer + place + 1] = by.toF32();
+        out[2 * layer + place + 2] = bz.toF32();
+        if (j + 1 < high) {
+          const x = s.x.lane(0).toF64() * s.u.lane(0).toF64();
+          const y = s.y.lane(0).toF64() * s.v.lane(0).toF64();
+          const z = s.z.lane(0).toF64() * s.w.lane(0).toF64();
+          const climb = x + y + z;
+          if (climb > 0.0) left = true;
+          // It meets the disc once it has been away.
+          if (left && climb < 0.0 && back > 1e8) back = times[j];
+          let rub = 0.0;
+          if (back < 1e8) rub = RUB * eased(0.0, 60.0, times[j] - back);
+          s = later(s, rub.toF32(), times[j + 1] - times[j]);
+        }
+      }
+      out[place + 3] = light.toF32();
+      out[2 * layer + place + 3] = 0.0;
+      // What the disc has just taken shines, then cools.
+      if (!whole) {
+        const taken = (shone - light).max(0.0);
+        glow = glow * (-second / 3.2).exp() + taken;
+        feast[j] += (glow * much).toF32();
+      }
+      shone = light;
+    }
+  }
+  let most = 1e-6;
+  for (let j = 0; j < high; j++) most = most.max(feast[j].toF64());
+  for (let j = 0; j < high; j++) feast[j] = (feast[j].toF64() / most).toF32();
+}

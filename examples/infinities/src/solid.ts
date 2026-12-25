@@ -1,7 +1,9 @@
+import { machines, type Machines } from "./machine.ts";
 import type { Pictures } from "./pictures.ts";
 import { glow } from "./light.ts";
 import { NEAR, programs, type Program, type View } from "./scene.ts";
 import type { Mat3, Vec3 } from "./space.ts";
+import { LAND } from "./land.ts";
 
 // What is solid in the journey, each drawn by its own law under the points:
 // the sky as it is, the Sun, the planets, the Earth and its air, the country
@@ -31,6 +33,9 @@ vec2 gathered(vec3 p, float seen) {
   float s = seen * 1.5 - 0.25;
   return vec2(smoothstep(n - 0.25, n + 0.25, s), smoothstep(0.10, 0.0, abs(n - s)) * seen * (1.0 - seen) * 4.0);
 }`;
+/** Outside the picture. `vec4(2.0)` is not: divided by its last number, it is
+ * the picture's corner, where every star behind the eye once shone. */
+const NOWHERE = "vec4(2.0, 2.0, 2.0, 1.0)";
 const WINDOW = `#version 300 es
 precision highp float;
 uniform vec2 focal, aside;
@@ -89,7 +94,7 @@ void main() {
   float size = clamp(pow(light, 0.34) * narrow / 420.0, 1.5, narrow / 90.0);
   tint = c * seen * beat * min(light * 0.55, 0.12 * pow(light, 0.45) + 0.10) * 2.4 / max(size / 1.8, 1.0);
   gl_PointSize = size;
-  gl_Position = q.z < 0.01 ? vec4(2.0) : vec4(q.xy * focal + aside * q.z, q.z * 0.99999, q.z);
+  gl_Position = q.z < 0.01 ? ${NOWHERE} : vec4(q.xy * focal + aside * q.z, q.z * 0.99999, q.z);
 }`;
 const STAR = `#version 300 es
 precision mediump float;
@@ -125,7 +130,7 @@ void main() {
   uv = (vec2(cell % 4, cell / 4) + 0.5 + vec2(c.x, -c.y) * 0.485) / vec2(4.0, 3.0);
   vec3 old = vec3(1.0, 0.80, 0.55), young = vec3(1.0, 0.98, 1.0);
   tint = (cell >= 7 && cell <= 9 ? old : young) * smoothstep(0.02, 0.10, q.z) * (0.6 + 0.8 * fract(id * 0.387));
-  gl_Position = q.z < 0.02 ? vec4(2.0) : vec4((q.xy + d) * focal + aside * q.z, 0.0, q.z);
+  gl_Position = q.z < 0.02 ? ${NOWHERE} : vec4((q.xy + d) * focal + aside * q.z, 0.0, q.z);
 }`;
 const GALAXY = `#version 300 es
 precision mediump float;
@@ -215,6 +220,8 @@ uniform float rs;
 uniform mat3 back;
 uniform sampler2D ways;
 uniform vec3 heat[24];
+// How much the disc shines of a star it has just taken.
+uniform float fed;
 // The colour of what glows at a heat, from 1,000 to 40,000 kelvins.
 vec3 hot(float kelvin) {
   float x = clamp(log(kelvin / 1000.0) / 3.6889, 0.0, 0.9999) * 23.0;
@@ -257,9 +264,9 @@ vec4 disc(vec3 c, float r, float turn) {
   float power = warm * shift;
   power *= power;
   float cover = smoothstep(2.95, 3.35, r) * smoothstep(15.0, 8.5, r);
-  vec3 light = hot(5400.0 * warm * shift) * power * power * (0.10 + 3.4 * n * n * n) * 4.2;
+  vec3 light = hot(5400.0 * warm * shift * (1.0 + 0.22 * fed)) * power * power * (0.10 + 3.4 * n * n * n) * 4.2 * (1.0 + 1.5 * fed);
   // Held where white is white: more would only fog the shadow beside it.
-  return vec4(min(light * (0.42 + 0.55 * n), 4.0), 0.80 + 0.20 * n) * cover;
+  return vec4(min(light * (0.42 + 0.55 * n), 4.0 + 3.0 * fed), 0.80 + 0.20 * n) * cover;
 }
 // The table: a column for each distance a ray would pass at, those that fall
 // in then those that pass by; the angle turned goes down it, and the whole
@@ -563,13 +570,27 @@ void main() {
   }
   vec3 all = ground * mix(through, sqrt(through), low) * mix(1.0, 1.75, low) * cover + sky;
   float solid = max(cover, 1.0 - through.g);
-  vec2 g = gathered((up + rd * min(far, 4.0) - a) * 9.0, seen);
+  // From afar it gathers; near the ground its sky only fades, as the country.
+  vec2 g = low > 0.5 ? vec2(seen, 0.0) : gathered((up + rd * min(far, 4.0) - a) * 9.0, seen);
   colour = vec4(all * g.x + vec3(0.5, 0.75, 1.0) * g.y * cover * 0.10, solid * g.x);
   gl_FragDepth = cover > 0.5 && g.x > 0.5 ? deep(t * big * rd.z) : 1.0;
 }`;
 /** The country of Geneva, 240 km of it, its middle finer: heights and two
- * pictures from above. The collider's ring glows through its ground. */
+ * pictures from above, then two more, from a plane, around the detector. The
+ * collider's ring glows through its ground. */
 const SIDES = 288;
+/** The height over the sea the collider's beams are counted at: the ground
+ * over the detector is some ninety metres higher, as in truth. */
+const LYING = `
+uniform sampler2D heights;
+// Metres over the collider: 48 km in the middle, 240 km around.
+float height(vec2 p) {
+  vec2 a = p / 48000.0, b = p / 240000.0;
+  vec4 near = texture(heights, vec2(a.x + 0.5, 0.5 - a.y));
+  vec4 wide = texture(heights, vec2(b.x + 0.5, 0.5 - b.y));
+  float inside = smoothstep(0.5, 0.42, max(abs(a.x), abs(a.y)));
+  return mix(wide.g * 5000.0, near.r * 2000.0, inside) - 380.0;
+}`;
 const COUNTRY = `#version 300 es
 precision highp float;
 precision highp int;
@@ -577,17 +598,8 @@ uniform vec2 focal, aside;
 uniform mat3 turn;
 uniform vec3 shift;
 uniform float scale, tall;
-uniform sampler2D heights;
 out vec3 place;
-out vec3 before;
-// Metres above the detector's ground: 48 km in the middle, 240 km around.
-float height(vec2 p) {
-  vec2 a = p / 48000.0, b = p / 240000.0;
-  vec4 near = texture(heights, vec2(a.x + 0.5, 0.5 - a.y));
-  vec4 wide = texture(heights, vec2(b.x + 0.5, 0.5 - b.y));
-  float inside = smoothstep(0.5, 0.42, max(abs(a.x), abs(a.y)));
-  return mix(wide.g * 5000.0, near.r * 2000.0, inside) - 455.0;
-}
+${LYING}
 void main() {
   ivec2 g = ivec2(gl_VertexID % ${String(SIDES + 1)}, gl_VertexID / ${String(SIDES + 1)});
   vec2 u = vec2(g) / ${String(SIDES / 2)}.0 - 1.0;
@@ -596,224 +608,142 @@ void main() {
   float h = height(p);
   place = vec3(p.x, h, p.y);
   vec3 q = turn * (vec3(p.x, h * tall - dot(p, p) / 12742000.0, p.y) * scale + shift);
-  before = q;
   gl_Position = vec4(q.xy * focal + aside * q.z, q.z - ${String(2 * NEAR)}, q.z);
 }`;
-const COUNTRYSIDE = `#version 300 es
+/** The land over the detector, as ground.peras cut it: its ground, and what
+ * stands on it, which is not made taller as the relief is. At its edge it
+ * comes down to the country's. */
+const [MIDDLE, FOOT] = [LAND.middle, LAND.foot].map(
+  (at) => `vec2(${at.map((v) => v.toFixed(1)).join(", ")})`,
+) as [string, string];
+const LANDED = `#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec4 corner;
+uniform vec2 focal, aside;
+uniform mat3 turn;
+uniform vec3 shift;
+uniform float scale, tall, risen;
+out vec3 place;
+${LYING}
+void main() {
+  vec2 p = corner.xy, off = abs(p - ${MIDDLE});
+  float within = risen * smoothstep(${LAND.half.toFixed(1)}, ${(LAND.half - 160).toFixed(1)}, max(off.x, off.y));
+  float h = corner.z - 380.0 + corner.w / max(tall, 0.1);
+  if (within < 1.0) h = mix(height(p), h, within);
+  place = vec3(p.x, h, p.y);
+  vec3 q = turn * (vec3(p.x, h * tall - dot(p, p) / 12742000.0, p.y) * scale + shift);
+  gl_Position = vec4(q.xy * focal + aside * q.z, q.z - ${String(2 * NEAR)}, q.z);
+}`;
+const countryside = (standing: boolean): string => `#version 300 es
 precision highp float;
 precision highp int;
 in vec3 place;
-in vec3 before;
 out vec4 colour;
-uniform float seen, time, scale, tall, ringed;
+uniform float seen, time, scale, tall, ringed, apart, has;
 uniform vec3 sun, eye;
-uniform vec2 has;
-uniform sampler2D heights, near, wide_;
+uniform vec3 flown;
+uniform sampler2D near, wide_, plane0, plane1, plane2;
 ${NOISE}
-float height(vec2 p) {
-  vec2 a = p / 48000.0, b = p / 240000.0;
-  float inside = smoothstep(0.5, 0.42, max(abs(a.x), abs(a.y)));
-  return mix(texture(heights, vec2(b.x + 0.5, 0.5 - b.y)).g * 5000.0, texture(heights, vec2(a.x + 0.5, 0.5 - a.y)).r * 2000.0, inside);
+${LYING}
+// A square of a picture whose middle is a place, so many metres wide.
+vec3 of(sampler2D picture, vec2 off, float wide) {
+  return texture(picture, vec2(off.x / wide + 0.5, 0.5 - off.y / wide)).rgb;
 }
+float in_(vec2 off, float half_, float soft) { return smoothstep(half_, half_ - soft, max(abs(off.x), abs(off.y))); }
 void main() {
-  vec2 p = place.xz;
-  vec2 a = p / 48000.0, b = p / 240000.0;
-  float inside = smoothstep(0.5, 0.42, max(abs(a.x), abs(a.y))) * has.x;
-  vec3 c = mix(texture(wide_, vec2(b.x + 0.5, 0.5 - b.y)).rgb, texture(near, vec2(a.x + 0.5, 0.5 - a.y)).rgb, inside);
-  // Under 30 m the satellite saw nothing: fields and trees are drawn there.
-  float close = smoothstep(2.0e-4, 1.6e-3, scale);
-  c *= 1.0 + close * (0.9 * clouded(vec3(p / 60.0, 1.0)) + 0.5 * noise(vec3(p / 7.0, 3.0)) - 0.70);
+  vec2 p = place.xz, off = p - ${MIDDLE};
+  vec3 own, c, n = vec3(0.0, 1.0, 0.0);
+  float water = 0.0;
+${
+  standing
+    ? `  // Seen from a plane, two kilometres of it, then five hundred metres. Under
+  // its roofs the land is flat.
+  own = mix(of(plane1, off, ${(2 * LAND.half).toFixed(1)}), of(plane2, p - ${FOOT}, 512.0), in_(p - ${FOOT}, 256.0, 52.0) * flown.z);`
+    : `  // Its middle is drawn apart, with its roofs and its trees.
+  if (apart > 0.5 && in_(off, ${(LAND.half - 16).toFixed(1)}, 0.1) > 0.0) discard;
+  float inside = in_(p, 24000.0, 3840.0);
+  c = mix(of(wide_, p, 240000.0), of(near, p, 48000.0), inside * has);
+  // From a plane, ten kilometres around.
+  own = of(plane0, p - vec2(-2200.0, -3000.0), 10240.0);
+  if (apart < 0.5) own = mix(own, of(plane1, off, ${(2 * LAND.half).toFixed(1)}), in_(off, ${LAND.half.toFixed(1)}, 80.0) * flown.y);
   float reach = mix(420.0, 110.0, inside);
   float hx = height(p + vec2(reach, 0.0)) - height(p - vec2(reach, 0.0));
   float hz = height(p + vec2(0.0, reach)) - height(p - vec2(0.0, reach));
-  vec3 n = normalize(vec3(-hx, 2.0 * reach / max(tall, 0.3), -hz));
-  float water = texture(heights, vec2(a.x + 0.5, 0.5 - a.y)).b * inside;
-  vec3 toEye = normalize(eye - vec3(p.x, place.y * tall, p.y));
+  n = normalize(vec3(-hx, 2.0 * reach / max(tall, 0.3), -hz));
+  water = texture(heights, vec2(p.x / 48000.0 + 0.5, 0.5 - p.y / 48000.0)).b * inside;`
+}
+  // The satellite's colours are kept while both are seen; from near they are
+  // the plane's own.
+  own *= mix(vec3(0.52, 0.57, 0.36), (0.40 + 0.62 * own) * vec3(1.02, 1.0, 0.94), smoothstep(9e-5, 5e-4, scale));
+  c = ${standing ? "own" : "mix(c, own, in_(p - vec2(-2200.0, -3000.0), 5120.0, 1420.0) * flown.x)"};
+  vec3 at = vec3(p.x, place.y * tall, p.y);
+  vec3 toEye = normalize(eye - at);
   float day = max(dot(n, sun), 0.0) / max(sun.y, 0.2);
   // The picture has the light of its own hour: only a part is added.
   vec3 lit = c * (0.55 + 0.75 * day) * 2.5;
-  vec3 up = mix(n, vec3(0.0, 1.0, 0.0), water);
-  float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(up, toEye), 0.0), 5.0);
-  vec3 h = normalize(sun + toEye);
-  lit = mix(lit, lit * 0.8 + vec3(0.30, 0.46, 0.72) * fresnel * 1.6, water);
-  lit += water * pow(max(dot(up, h), 0.0), 260.0) * 3.0;
+${
+  standing
+    ? `  // A wall has the colour of the edge of its roof, and its own side of the Sun.
+  vec3 side = normalize(cross(dFdx(at), dFdy(at)));
+  side *= sign(dot(side, toEye));
+  lit *= mix(1.0, 0.42 + 0.70 * max(dot(side, sun), 0.0), smoothstep(0.80, 0.35, side.y));`
+    : ""
+}
+  if (water > 0.004) {
+    // The dark of its depth, the sky it mirrors, the Sun broken by its waves,
+    // more of them where the wind passes.
+    vec3 up = mix(n, vec3(0.0, 1.0, 0.0), water), h = normalize(sun + toEye);
+    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(up, toEye), 0.0), 5.0);
+    float wind = clouded(vec3(p / vec2(2600.0, 900.0), time * 0.01));
+    vec3 lake = vec3(0.012, 0.046, 0.078) * (0.7 + 0.6 * wind) + vec3(0.30, 0.46, 0.72) * fresnel * (1.1 + 0.8 * wind);
+    lake += vec3(1.0, 0.86, 0.66) * pow(max(h.y, 0.0), mix(900.0, 160.0, wind)) * 2.2;
+    lit = mix(lit, lake, water);
+  }
   // The air between, by how much of it the look goes through: a little from
   // straight above, much toward the horizon.
-  vec3 at = vec3(p.x, place.y * tall, p.y);
   float far = length(at - eye);
   vec3 heavy = exp(-max(vec3(at.y, 0.5 * (at.y + eye.y), eye.y), 0.0) / 8000.0);
   float air = 1.0 - exp(-1.1e-5 * far * dot(heavy, vec3(1.0, 4.0, 1.0)) / 6.0);
   lit = mix(lit, vec3(0.40, 0.57, 0.88) * 1.1, air);
-  // The ring, 26,659 m around, seen through the ground; its two beams.
+  // The ring, 26,659 m around, seen through the ground: as one comes down on
+  // the detector it goes under the roofs, where it is. Its two beams.
   float metre = fwidth(p.x) + fwidth(p.y);
-  float off = abs(length(p) - 4242.9);
+  vec2 deep = p - toEye.xz * at.y * in_(off, 1000.0, 500.0) / max(toEye.y, 0.2);
+  float ring = abs(length(deep) - 4242.9);
   float thin = clamp(metre * 1.2, 2.2, 1e4);
-  float line = exp(-off * off / (thin * thin)) + 0.16 * exp(-off / (thin * 7.0));
-  float round_ = atan(p.y, p.x);
+  float line = exp(-ring * ring / (thin * thin)) + 0.16 * exp(-ring / (thin * 7.0));
+  float round_ = atan(deep.y, deep.x);
   float beams = pow(0.5 + 0.5 * cos(round_ * 14.0 - time * 2.2), 26.0) + pow(0.5 + 0.5 * cos(round_ * 14.0 + time * 2.2), 26.0);
   lit += line * (vec3(0.55, 0.85, 1.0) * 0.9 + vec3(0.8, 0.95, 1.0) * beams * 1.6) * ringed;
-  float edge = smoothstep(0.5, 0.20, length(b));
+  float edge = smoothstep(120000.0, 48000.0, length(p));
   float cover = edge * seen;
   colour = vec4(lit, 1.0) * cover;
 }`;
-/** The machine: what each face is made of, under lamps. */
-const MACHINE = `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 place;
-layout(location = 1) in vec3 way;
-layout(location = 2) in vec2 made;
-uniform vec2 focal, aside;
-uniform mat3 turn;
-uniform vec3 shift;
-uniform float scale;
-out vec3 where;
-out vec3 normal;
-out vec2 kind;
+/** Between the ground and the tunnel, ninety metres of molasse, a rock of old
+ * sands in beds that lie almost flat: as the eye would see it go by, had it a
+ * lamp. The tunnel shines through what is near it. */
+const ROCK = `${DRAWN}
+uniform mat3 back;
+uniform vec3 eye, from;
 void main() {
-  where = place;
-  normal = way;
-  kind = made;
-  vec3 q = turn * (place * scale + shift);
-  gl_Position = vec4(q.xy * focal + aside * q.z, q.z - ${String(2 * NEAR)}, q.z);
-}`;
-const MACHINERY = `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 where;
-in vec3 normal;
-in vec2 kind;
-out vec4 colour;
-uniform float seen, time, flash, scale, tunnel;
-uniform vec3 eye;
-${NOISE}
-// One lamp, a small ball of light: Lambert and the gloss of GGX.
-vec3 lamp(vec3 at, vec3 light, vec3 p, vec3 n, vec3 v, vec3 base, vec3 gloss, float rough) {
-  vec3 to = at - p;
-  float d2 = dot(to, to);
-  vec3 l = to / sqrt(d2);
-  float nl = max(dot(n, l), 0.0);
-  if (nl <= 0.0) return vec3(0.0);
-  vec3 h = normalize(l + v);
-  float nh = max(dot(n, h), 0.0), nv = max(dot(n, v), 0.05), vh = max(dot(v, h), 0.0);
-  float a2 = rough * rough * rough * rough;
-  float d = nh * nh * (a2 - 1.0) + 1.0;
-  float g = 1.0 / mix(4.0 * nl * nv, 2.0, rough);
-  vec3 f = gloss + (1.0 - gloss) * pow(1.0 - vh, 5.0);
-  return (base * 0.318 + f * min(a2 / (3.1416 * d * d) * g, 24.0)) * light * nl / d2;
-}
-void main() {
-  vec3 p = where;
-  vec3 v = normalize(eye - p);
-  vec3 n = normalize(normal);
-  // A face has one side: from behind, one sees through.
-  if (dot(n, v) < 0.0) discard;
-  int as = int(kind.x + 0.5);
-  float own = kind.y;
-  float worn = clouded(p * 1.7);
-  float fine = noise(p * 22.0);
-  vec3 base = vec3(0.4);
-  vec3 gloss = vec3(0.04);
-  float rough = 0.6;
-  vec3 shine = vec3(0.0);
-  if (as == 0) {
-    base = vec3(0.34, 0.33, 0.315) * (0.72 + 0.5 * worn) * (0.92 + 0.16 * fine);
-    // The joints of the cast rings.
-    float joint = abs(fract(p.x / 2.61 + 0.5) - 0.5) * 2.61;
-    if (tunnel > 0.5) base *= 0.62 + 0.38 * smoothstep(0.012, 0.03, joint);
-    rough = 0.85;
-  } else if (as == 1) {
-    base = vec3(0.012, 0.075, 0.42) * (0.9 + 0.2 * worn);
-    rough = 0.34;
-    gloss = vec3(0.05);
-  } else if (as == 2) {
-    base = vec3(0.10);
-    gloss = vec3(0.62, 0.61, 0.59);
-    rough = 0.30 + 0.18 * worn;
-  } else if (as == 3) {
-    // Aluminium, banded in orange.
-    float band = smoothstep(0.0, 0.03, abs(fract(own / 2.4) - 0.5) - 0.34);
-    base = mix(vec3(0.42, 0.42, 0.43), vec3(0.86, 0.20, 0.02), band);
-    gloss = mix(vec3(0.42), vec3(0.05), band);
-    rough = 0.42 + 0.15 * worn;
-  } else if (as == 4) {
-    base = vec3(0.30, 0.12, 0.05);
-    gloss = vec3(0.90, 0.56, 0.36);
-    rough = 0.34;
-    float leaf = 0.7 + 0.3 * smoothstep(0.2, 0.5, abs(fract(length(p.yz) * 26.0) - 0.5) * 2.0);
-    base *= leaf;
-    gloss *= leaf;
-  } else if (as == 5) {
-    base = vec3(0.035, 0.035, 0.04);
-    if (own > 0.5 && own < 1.5) base = vec3(0.30, 0.04, 0.03);
-    if (own > 1.5 && own < 2.5) base = vec3(0.04, 0.14, 0.06);
-    rough = 0.55;
-  } else if (as == 6) shine = vec3(1.0, 0.95, 0.86) * 7.0;
-  else if (as == 7) {
-    float part = floor(own / 10.0 + 0.01);
-    float who = own - part * 10.0;
-    base = part < 1.5 ? vec3(0.05, 0.06, 0.10) : part < 2.5 ? (who < 0.5 ? vec3(0.62, 0.16, 0.05) : who < 1.5 ? vec3(0.06, 0.16, 0.36) : who < 2.5 ? vec3(0.5, 0.45, 0.1) : vec3(0.10, 0.30, 0.20)) : (who < 0.5 ? vec3(0.80, 0.80, 0.78) : who < 1.5 ? vec3(0.75, 0.55, 0.06) : vec3(0.08, 0.20, 0.55));
-    rough = part > 2.5 ? 0.35 : 0.85;
-  } else if (as == 8) {
-    // Iron and plastic that shines, tile by tile.
-    float r = length(p.yz);
-    float a = atan(p.y, p.z) / 6.2831853 * 64.0;
-    float seam = smoothstep(0.46, 0.49, abs(fract(a) - 0.5));
-    float row = smoothstep(0.30, 0.42, abs(fract(r * 5.0) - 0.5));
-    base = mix(vec3(0.20, 0.045, 0.035), vec3(0.30, 0.29, 0.28), row) * (1.0 - 0.75 * seam);
-    gloss = vec3(0.10);
-    rough = 0.5;
-  } else if (as == 9) {
-    float cell = smoothstep(0.42, 0.48, max(abs(fract(p.x * 7.0) - 0.5), abs(fract(atan(p.y, p.z) * 7.0) - 0.5)));
-    base = mix(vec3(0.05, 0.06, 0.16), vec3(0.35, 0.28, 0.10), cell);
-    gloss = vec3(0.32, 0.36, 0.55);
-    rough = 0.22;
-  } else if (as == 10) {
-    base = vec3(0.68, 0.68, 0.66) * (0.85 + 0.2 * worn);
-    rough = 0.42;
-  } else if (as == 12) {
-    base = vec3(0.78, 0.47, 0.03);
-    rough = 0.45;
-  } else if (as == 13) {
-    base = vec3(0.12, 0.17, 0.22) * (0.8 + 0.4 * worn);
-    gloss = vec3(0.09);
-    rough = 0.5;
-  } else if (as == 14) base = vec3(0.52, 0.31, 0.21);
-  vec3 c = shine;
-  if (tunnel > 0.5) {
-    // Lamps every 7.83 m, on the curve of the ring.
-    float k = floor((-26.5 - p.x) / 7.83);
-    for (float i = -1.0; i <= 1.0; i += 1.0) {
-      float x = -26.5 - (k + i + 0.5) * 7.83;
-      float past = -26.5 - x;
-      if (past < 0.0) continue;
-      c += lamp(vec3(x, 1.86, 0.52 + past * past / 8486.0), vec3(1.0, 0.93, 0.80) * 9.0, p, n, v, base, gloss, rough);
-    }
-    // The light that has already met a wall.
-    c += base * mix(vec3(0.16, 0.15, 0.14), vec3(0.30, 0.29, 0.27), 0.5 + 0.5 * n.y);
-    // Dark under and behind the magnets.
-    float under = smoothstep(0.0, 0.55, length(vec2(p.y + 0.35, p.z - (p.x < -26.5 ? pow(-26.5 - p.x, 2.0) / 8486.0 : 0.0))) - 0.30);
-    c *= as == 0 ? 0.45 + 0.55 * under : 1.0;
-    // The far end is lost in its own light.
-    float far = length(eye - p);
-    c = mix(c, vec3(0.30, 0.27, 0.22), 1.0 - exp(-far * far / 14000.0));
-  } else {
-    c += lamp(vec3(-19.0, 14.0, 9.0), vec3(1.0, 0.92, 0.80) * 640.0, p, n, v, base, gloss, rough);
-    c += lamp(vec3(-21.0, 6.0, -13.0), vec3(0.72, 0.84, 1.0) * 460.0, p, n, v, base, gloss, rough);
-    c += lamp(vec3(8.0, 16.0, -6.0), vec3(1.0, 0.92, 0.80) * 420.0, p, n, v, base, gloss, rough);
-    c += lamp(vec3(-30.0, -3.0, 2.0), vec3(1.0, 0.95, 0.90) * 260.0, p, n, v, base, gloss, rough);
-    // What the collision lights.
-    c += lamp(vec3(0.0), vec3(0.62, 0.84, 1.0) * 90.0 * flash, p, n, v, base, gloss, rough);
-    vec3 r = reflect(-v, n);
-    c += gloss * (0.10 + 0.55 * smoothstep(0.1, 0.9, r.y) + 0.25 * smoothstep(0.5, 0.9, -r.x)) * (1.0 - 0.6 * rough);
-    c += base * mix(vec3(0.02, 0.022, 0.03), vec3(0.09, 0.09, 0.095), 0.5 + 0.5 * n.y);
-    float deep = length(p.yz);
-    c *= mix(0.55, 1.0, smoothstep(0.0, 5.0, deep));
-    float far = length(eye - p);
-    c = mix(c, vec3(0.018, 0.024, 0.036), 1.0 - exp(-far * far / 6000.0));
+  vec3 d = back * normalize(ray), all = vec3(0.0);
+  float left = 1.0;
+  for (int i = 0; i < 4; i++) {
+    float far = 3.0 * pow(2.1, float(i));
+    vec3 p = eye + d * far, q = p / far;
+    // Beds a few metres thick, some of them harder; the sand in each.
+    float lies = p.y * 0.42 + 0.9 * noise(p * 0.035) + 0.10 * noise(q * 9.0);
+    float bed = noise(vec3(7.0, floor(lies), 3.0)), edge = smoothstep(0.0, 0.10, abs(fract(lies) - 0.5));
+    float sand = 0.5 * noise(q * vec3(3.0, 7.0, 3.0)) + 0.3 * noise(q * vec3(9.0, 24.0, 9.0)) + 0.2 * noise(q * vec3(31.0, 60.0, 31.0));
+    float solid = smoothstep(0.34, 0.62, 0.40 * bed + 0.62 * sand) * 0.60;
+    vec3 c = mix(vec3(0.085, 0.068, 0.050), vec3(0.215, 0.185, 0.140), bed) * (0.30 + 1.4 * sand) * (0.55 + 0.45 * edge);
+    vec3 off = p - from;
+    all += left * solid * c * (0.40 + 1.8 * exp(-length(off.yz) / 26.0));
+    left *= 1.0 - solid;
   }
-  vec2 g = gathered(p * (tunnel > 0.5 ? 1.1 : 0.33), seen);
-  if (g.x < 0.02) discard;
-  colour = vec4(c * g.x + vec3(0.7, 0.85, 1.0) * g.y * 0.10, g.x);
+  colour = vec4(all, 1.0) * seen;
+  gl_FragDepth = 1.0;
 }`;
 /** The Milky Way's own light between its stars: a picture of its disc, in
  * several sheets, thick in the middle, thin at the edge. */
@@ -887,33 +817,36 @@ export interface Country {
   sun: Vec3;
   eye: Vec3;
 }
-export interface Machine {
-  seen: number;
-  turn: Mat3;
-  shift: Vec3;
-  scale: number;
-  eye: Vec3;
-  flash: number;
-  under: boolean;
-}
 export interface Solids {
   sky(view: View, seen: number, turn: Mat3, back: Mat3, time: number): void;
   sun(view: View, seen: number, centre: Vec3, r: number, back: Mat3, time: number): void;
   ball(view: View, seen: number, ball: Ball, sun: Vec3): void;
   globe(view: View, globe: Globe, time: number): void;
   country(view: View, country: Country, time: number): void;
-  machine(view: View, name: string, machine: Machine, time: number): void;
+  /** The rock between the ground and the tunnel: from before the eye to its
+   * own frame, where the eye is in it, and a place of the tunnel. */
+  rock(view: View, seen: number, back: Mat3, eye: Vec3, from: Vec3): void;
+  /** The land over the detector: four numbers a corner, three corners a face,
+   * as ground.peras cuts it. */
+  land(corners: Float32Array<ArrayBuffer>, faces: Uint32Array<ArrayBuffer>): void;
+  machine: Machines;
   plate(view: View, seen: number, way: Mat3, at: Vec3): void;
   /** The ways of light around a hole, from bend.peras: `wide` columns. */
   bent(data: Float32Array, wide: number): void;
   /** A black hole of radius `rs`, its axis along the y of its frame. */
-  hole(view: View, seen: number, centre: Vec3, rs: number, back: Mat3, time: number): void;
+  /** `fed` is how much its disc shines of a star it has taken. */
+  hole(
+    view: View,
+    seen: number,
+    centre: Vec3,
+    rs: number,
+    back: Mat3,
+    time: number,
+    fed: number,
+  ): void;
   jets(view: View, seen: number, way: Mat3, at: Vec3): void;
   /** The ball of the first light. */
   first(view: View, seen: number, centre: Vec3, r: number, back: Mat3): void;
-  /** The faces of a machine, once they are built. */
-  faces(name: string, data: Float32Array): void;
-  has(name: string): boolean;
   /** The stars, six bytes each: where, how bright, how warm. */
   stars(data: Uint8Array): void;
   /** Where the galaxies are, five numbers each. */
@@ -974,16 +907,8 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
 
   let sky: { array: WebGLVertexArrayObject; count: number } | null = null;
   let grid: { array: WebGLVertexArrayObject; count: number } | null = null;
-  const machines = new Map<string, { array: WebGLVertexArrayObject; count: number }>();
-  /** Two triangles for each four corners. */
-  const quads = (many: number): Uint32Array => {
-    const out = new Uint32Array(6 * many);
-    for (let i = 0; i < many; i++)
-      out.set([4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 2, 4 * i + 1, 4 * i + 3], 6 * i);
-    return out;
-  };
-
   let people: { array: WebGLVertexArrayObject; count: number } | null = null;
+  let land: { array: WebGLVertexArrayObject; count: number } | null = null;
   return {
     settle(data) {
       const array = gl.createVertexArray();
@@ -1140,65 +1065,73 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
         grid = { array, count: index.length };
       }
-      const p = program("country", COUNTRY, COUNTRYSIDE);
-      seenBy(p, view);
-      gl.uniformMatrix3fv(p("turn"), false, c.turn);
-      threes(p, { shift: c.shift, sun: c.sun, eye: c.eye });
       const rise = pictures.here("geneva-shape");
-      numbers(p, {
-        scale: c.scale,
-        tall: c.tall * rise,
-        seen: c.seen * rise * pictures.here("geneva-wide"),
-        ringed: c.ringed,
-        time,
-      });
-      gl.uniform2f(p("has"), pictures.here("geneva"), 1);
-      photos(p, { heights: "geneva-shape", near: "geneva", wide_: "geneva-wide" });
-      gl.bindVertexArray(grid.array);
-      gl.drawElements(gl.TRIANGLES, grid.count, gl.UNSIGNED_INT, 0);
-    },
-    faces(name, data) {
-      const many = data.length / 32;
-      const array = gl.createVertexArray();
-      gl.bindVertexArray(array);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      for (const [place, size, from] of [
-        [0, 3, 0],
-        [1, 3, 12],
-        [2, 2, 24],
-      ] as const) {
-        gl.enableVertexAttribArray(place);
-        gl.vertexAttribPointer(place, size, gl.FLOAT, false, 32, from);
+      const seen = c.seen * rise * pictures.here("geneva-wide");
+      // The land with its roofs, which come up with its photograph as one comes
+      // near: from farther than nine kilometres nobody could tell them.
+      const close = Math.max(0, Math.min(1, (c.scale * 9000 - 1) / 0.6));
+      const risen = land === null || c.tall * rise < 1.4 ? 0 : close * pictures.here("cern-near");
+      const shown = (vertex: string, count: number, standing: boolean): void => {
+        const p = program(standing ? "land" : "country", vertex, countryside(standing));
+        seenBy(p, view);
+        gl.uniformMatrix3fv(p("turn"), false, c.turn);
+        threes(p, {
+          ...{ shift: c.shift, sun: c.sun, eye: c.eye },
+          flown: ["cern-wide", "cern-near", "cern-foot"].map((n) => pictures.here(n)) as Vec3,
+        });
+        numbers(p, {
+          ...{ scale: c.scale, tall: c.tall * rise, seen, ringed: c.ringed, time },
+          ...{ has: pictures.here("geneva"), risen },
+          apart: risen > 0 ? 1 : 0,
+        });
+        photos(p, {
+          ...{ heights: "geneva-shape", near: "geneva", wide_: "geneva-wide" },
+          ...{ plane0: "cern-wide", plane1: "cern-near", plane2: "cern-foot" },
+        });
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+      };
+      const { array, count } = grid;
+      const whole = (): void => {
+        if (risen > 0 && land !== null) {
+          gl.bindVertexArray(land.array);
+          shown(LANDED, land.count, true);
+        }
+        gl.bindVertexArray(array);
+        shown(COUNTRY, count, false);
+      };
+      if (c.seen < 1) {
+        // Half gone, it must not show a mountain through another.
+        gl.colorMask(false, false, false, false);
+        whole();
+        gl.colorMask(true, true, true, true);
       }
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, quads(many), gl.STATIC_DRAW);
-      gl.bindVertexArray(null);
-      machines.set(name, { array, count: 6 * many });
+      whole();
+      gl.activeTexture(gl.TEXTURE0);
     },
-    has: (name) => machines.has(name),
-    machine(view, name, m, time) {
-      const held = machines.get(name);
-      if (held === undefined) return;
+    rock(view, seen, back, eye, from) {
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
       over();
-      // Under the ground, and seen through it.
-      if (m.under) gl.clear(gl.DEPTH_BUFFER_BIT);
-      const p = program("machine", MACHINE, MACHINERY);
+      const p = program("rock", WINDOW, ROCK);
       seenBy(p, view);
-      gl.uniformMatrix3fv(p("turn"), false, m.turn);
-      threes(p, { shift: m.shift, eye: m.eye });
-      numbers(p, {
-        scale: m.scale,
-        seen: m.seen,
-        time,
-        flash: m.flash,
-        tunnel: name === "tunnel" ? 1 : 0,
-      });
-      gl.bindVertexArray(held.array);
-      gl.drawElements(gl.TRIANGLES, held.count, gl.UNSIGNED_INT, 0);
+      threes(p, { centre: [0, 0, 1], eye, from });
+      numbers(p, { reach: 9, seen, time: 0 });
+      gl.uniformMatrix3fv(p("back"), false, back);
+      square();
     },
+    land(corners, faces) {
+      const array = gl.createVertexArray();
+      gl.bindVertexArray(array);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      land = { array, count: faces.length };
+    },
+    machine: machines(gl, make, pictures, NOISE, 2 * NEAR),
     bent(data, wide) {
       ways = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0);
@@ -1210,7 +1143,7 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
       for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
         gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
     },
-    hole(view, seen, centre, rs, back, time) {
+    hole(view, seen, centre, rs, back, time, fed) {
       if (ways === null) return;
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
@@ -1218,7 +1151,7 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
       const p = program("hole", WINDOW, HOLE);
       seenBy(p, view);
       threes(p, { centre });
-      numbers(p, { reach: 26 * rs, rs, seen, time });
+      numbers(p, { reach: 26 * rs, rs, seen, time, fed });
       gl.uniformMatrix3fv(p("back"), false, back);
       gl.uniform3fv(p("heat"), HEAT);
       gl.activeTexture(gl.TEXTURE0);

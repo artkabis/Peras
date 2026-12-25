@@ -34,7 +34,9 @@ import {
 } from "./space.ts";
 import type { Wish } from "./tide.ts";
 import Tide from "./tide.ts?worker&inline";
-import { FACES, PHOTOS, things, today } from "./today.ts";
+import type { Delivery, Plan, Works } from "./yard.ts";
+import Yard from "./yard.ts?worker&inline";
+import { PARTS, PHOTOS, things, today } from "./today.ts";
 import { wheel } from "./wheel.ts";
 
 const $ = (id: string): HTMLElement => {
@@ -190,11 +192,11 @@ function slide(stop: number): void {
       if (id in DRAWN) portrait(id);
       else ask({ kind: "form", id, count: TOTAL });
     }
-    for (const name of FACES[id] ?? [])
-      if (!built.has(name)) {
-        built.add(name);
-        ask({ kind: "faces", name });
-      }
+    for (const part of PARTS[id] ?? []) raise(part);
+  }
+  if (wanted.has("trounoir") && !built.has("tear")) {
+    built.add("tear");
+    ask({ kind: "tear" });
   }
   const pictured = [...wanted].flatMap((id) => PHOTOS[id] ?? []);
   photos.want(pictured);
@@ -210,6 +212,58 @@ function slide(stop: number): void {
       });
   }
 }
+/** The people of the collider, asked for once: with none it is empty, and
+ * still there. */
+let crowd: Promise<Uint8Array<ArrayBuffer>> | null = null;
+const people = async (): Promise<Uint8Array<ArrayBuffer>> => {
+  const answer = await fetch(new URL("./people.json", document.baseURI));
+  if (!answer.ok) throw new Error(String(answer.status));
+  const packed = Uint8Array.from(atob((await answer.json()) as string), (c) => c.charCodeAt(0));
+  const plain = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(plain).arrayBuffer());
+};
+/** What of a photograph a computation reads, four numbers a point. */
+async function pixels(name: string, wide: number, high: number): Promise<Uint8Array<ArrayBuffer>> {
+  const answer = await fetch(new URL(`./${name}.webp`, document.baseURI));
+  if (!answer.ok) throw new Error(String(answer.status));
+  const image = await createImageBitmap(await answer.blob(), {
+    resizeWidth: wide,
+    resizeHeight: high,
+    resizeQuality: "high",
+  });
+  const paper = document.createElement("canvas");
+  [paper.width, paper.height] = [wide, high];
+  const pen = paper.getContext("2d", { willReadFrequently: true });
+  if (pen === null) throw new Error("2d");
+  pen.drawImage(image, 0, 0);
+  image.close();
+  return new Uint8Array(pen.getImageData(0, 0, wide, high).data.buffer);
+}
+/** Has a part of the collider built, in a worker of its own. */
+function raise(part: Plan): void {
+  if (built.has(part)) return;
+  built.add(part);
+  const yard = new Yard();
+  yard.addEventListener("message", (e: MessageEvent<Delivery>) => {
+    const told = e.data;
+    if (told.kind === "solid") solid.machine.built(told);
+    else if (told.kind === "grain") solid.machine.grain(told.data, told.side);
+    else if (told.kind === "land") solid.land(told.corners, told.faces);
+    else dispatchEvent(new ErrorEvent("error", { message: told.why }));
+  });
+  const send = (given: Uint8Array<ArrayBuffer>): void => {
+    yard.postMessage({ plan: part, given } satisfies Works);
+  };
+  if (part === "land") {
+    // With no heights the country stays as the satellite has it, flat there.
+    pixels("cern-shape", 1024, 1280).then(send, () => {
+      yard.terminate();
+    });
+    return;
+  }
+  crowd ??= people().catch(() => new Uint8Array(32));
+  void crowd.then(send);
+}
 /** Shapes whose points are born in a photograph, and how much of it is read:
  * the map of the first light, the jets of a quasar, the Milky Way. */
 const DRAWN: Record<string, readonly [string, number, number]> = {
@@ -220,25 +274,13 @@ const DRAWN: Record<string, readonly [string, number, number]> = {
 /** Without its photograph, such a shape is drawn from laws alone. */
 function portrait(id: string): void {
   const [name, wide, high] = DRAWN[id] ?? ["", 1, 1];
-  const read = async (): Promise<void> => {
-    const answer = await fetch(new URL(`./${name}.webp`, document.baseURI));
-    if (!answer.ok) throw new Error(String(answer.status));
-    const image = await createImageBitmap(await answer.blob(), {
-      resizeWidth: wide,
-      resizeHeight: high,
-      resizeQuality: "high",
+  pixels(name, wide, high)
+    .then((picture) => {
+      ask({ kind: "portrait", id, count: TOTAL, picture, wide, high });
+    })
+    .catch(() => {
+      ask({ kind: "form", id, count: TOTAL });
     });
-    const paper = document.createElement("canvas");
-    [paper.width, paper.height] = [wide, high];
-    const pen = paper.getContext("2d", { willReadFrequently: true });
-    if (pen === null) throw new Error("2d");
-    pen.drawImage(image, 0, 0);
-    const picture = new Uint8Array(pen.getImageData(0, 0, wide, high).data.buffer);
-    ask({ kind: "portrait", id, count: TOTAL, picture, wide, high });
-  };
-  read().catch(() => {
-    ask({ kind: "form", id, count: TOTAL });
-  });
 }
 function progress(part: number, words: string): void {
   $("done").style.strokeDasharray = `${String(part)} 100`;
@@ -303,11 +345,12 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
     case "form":
       if (news.small || asked.has(news.id)) sky.form(news.id, news.data, news.small);
       break;
-    case "faces":
-      solid.faces(news.name, news.data);
-      break;
     case "bend":
       solid.bent(news.data, news.wide);
+      break;
+    case "tear":
+      sky.fall(news.data, news.wide, news.high);
+      passes(news);
       break;
     case "round":
       $("verdict").textContent = `Tour ${String(news.done)} sur ${String(ROUNDS)}…`;
@@ -322,7 +365,7 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
 
 // --- The things of today ----------------------------------------------------
 
-const seenNow = today(
+const { now: seenNow, passes } = today(
   solid,
   Object.fromEntries(journey.map((s) => [s.id, [s.from, s.to] as const])),
 );
@@ -460,6 +503,7 @@ function paint(m: Moment, place: number, dt: number): Picture {
     view,
     shut: (1 - open) ** 2,
     tall: portrait,
+    still: calm,
   });
   const shapeOf = (stop: number): Shape => {
     if (universal(stop)) return { web: true };
@@ -512,7 +556,8 @@ function paint(m: Moment, place: number, dt: number): Picture {
           Math.min(0.9, Math.abs(h) * 3) *
           open *
           (1 + 1.6 * Math.exp(-((place - middle) ** 2) * 900)),
-        play: 0,
+        // Seen from so far, no star passes there.
+        play: id === "trounoir" ? 14 : 0,
         beat: 0,
         over: 1,
       });
@@ -560,7 +605,7 @@ function paint(m: Moment, place: number, dt: number): Picture {
     blur: mix(0.0032 * (1 - solidity) * mix(focused(from), focused(to), same ? 0 : done), 0, open),
     aside,
     gas,
-    floor: 0.9 * solidity,
+    floor: mix(0.9, 3, now.film) * solidity,
     time: clockTime,
     part: level.part,
     finger: touch.finger,
@@ -583,6 +628,7 @@ function paint(m: Moment, place: number, dt: number): Picture {
           }
         : now.draw,
     loose: mix(loosely(from), loosely(to), same ? 0 : done),
+    film: now.film * (1 - open),
   };
 }
 function vibrated(): Float32Array {
@@ -792,7 +838,7 @@ const SECONDS: Record<string, number> = {
   lumiere: 11,
   toile: 13,
   quasar: 13,
-  trounoir: 17,
+  trounoir: 27,
   amas: 15,
   galaxie: 11,
   soleil: 13,

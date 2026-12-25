@@ -1,0 +1,627 @@
+// The light of the collider's solids. From each place of their faces rays go
+// to the lamps, then from face to face, as light does: what comes there is
+// kept in a picture, which the page then only reads.
+
+const TAU = 2.0 * Math.PI;
+// Faces in a leaf of the tree, and parts a box is cut in to find where to cut.
+const LEAF = 4;
+const PARTS = 16;
+const FAR: f32 = 1e30;
+// Numbers of a corner, of a lamp and of a place, as machine.peras writes them.
+const CORNER = 16;
+const LAMP = 12;
+// Where the collision's light is, along the beam.
+const AHEAD: f32 = -7.1;
+
+// Four numbers at once, for the four children of a knot or the four faces of
+// a leaf.
+struct Ray {
+  ox: f32x4;
+  oy: f32x4;
+  oz: f32x4;
+  dx: f32x4;
+  dy: f32x4;
+  dz: f32x4;
+  ix: f32x4;
+  iy: f32x4;
+  iz: f32x4;
+}
+
+struct Hit {
+  t: f32;
+  face: i32;
+  u: f32;
+  v: f32;
+}
+
+fn least(a: f32, b: f32): f32 {
+  if (a < b) return a;
+  return b;
+}
+fn most(a: f32, b: f32): f32 {
+  if (a > b) return a;
+  return b;
+}
+
+// --- The tree -----------------------------------------------------------------
+
+struct Pile {
+  // The box of each face, low then high, and their order.
+  box: Array<f32>;
+  order: Array<i32>;
+}
+
+// Puts order[from..to) in two groups whose boxes cost the least to look into;
+// gives where the second begins.
+fn parted(pile: inout Pile, from: i32, to: i32): i32 {
+  let bestCost: f32 = FAR;
+  let bestAxis = -1;
+  let bestCut: f32 = 0.0;
+  let low: Array<f32> = new Array(PARTS * 3).fill(0.0);
+  let high: Array<f32> = new Array(PARTS * 3).fill(0.0);
+  let many: Array<i32> = new Array(PARTS).fill(0);
+  let after: Array<f32> = new Array(PARTS).fill(0.0);
+  for (let axis = 0; axis < 3; axis++) {
+    let first: f32 = FAR;
+    let last: f32 = -FAR;
+    for (let i = from; i < to; i++) {
+      const f = 6 * pile.order[i];
+      const m = pile.box[f + axis] + pile.box[f + 3 + axis];
+      first = least(first, m);
+      last = most(last, m);
+    }
+    if (last - first < 1e-6) continue;
+    const by: f32 = (PARTS.toF32() - 0.001) / (last - first);
+    for (let b = 0; b < PARTS; b++) {
+      many[b] = 0;
+      for (let k = 0; k < 3; k++) {
+        low[3 * b + k] = FAR;
+        high[3 * b + k] = -FAR;
+      }
+    }
+    for (let i = from; i < to; i++) {
+      const f = 6 * pile.order[i];
+      const b = ((pile.box[f + axis] + pile.box[f + 3 + axis] - first) * by).toI32();
+      many[b] += 1;
+      for (let k = 0; k < 3; k++) {
+        low[3 * b + k] = least(low[3 * b + k], pile.box[f + k]);
+        high[3 * b + k] = most(high[3 * b + k], pile.box[f + 3 + k]);
+      }
+    }
+    // What the parts after each cut cost, then those before it.
+    let l0: f32 = FAR;
+    let l1: f32 = FAR;
+    let l2: f32 = FAR;
+    let h0: f32 = -FAR;
+    let h1: f32 = -FAR;
+    let h2: f32 = -FAR;
+    let count = 0;
+    for (let b = PARTS - 1; b > 0; b--) {
+      if (many[b] > 0) {
+        l0 = least(l0, low[3 * b]);
+        l1 = least(l1, low[3 * b + 1]);
+        l2 = least(l2, low[3 * b + 2]);
+        h0 = most(h0, high[3 * b]);
+        h1 = most(h1, high[3 * b + 1]);
+        h2 = most(h2, high[3 * b + 2]);
+        count += many[b];
+      }
+      after[b] = skin(h0 - l0, h1 - l1, h2 - l2, count);
+    }
+    l0 = FAR;
+    l1 = FAR;
+    l2 = FAR;
+    h0 = -FAR;
+    h1 = -FAR;
+    h2 = -FAR;
+    count = 0;
+    for (let b = 0; b + 1 < PARTS; b++) {
+      if (many[b] > 0) {
+        l0 = least(l0, low[3 * b]);
+        l1 = least(l1, low[3 * b + 1]);
+        l2 = least(l2, low[3 * b + 2]);
+        h0 = most(h0, high[3 * b]);
+        h1 = most(h1, high[3 * b + 1]);
+        h2 = most(h2, high[3 * b + 2]);
+        count += many[b];
+      }
+      if (count == 0 || count == to - from) continue;
+      const cost = skin(h0 - l0, h1 - l1, h2 - l2, count) + after[b + 1];
+      if (cost < bestCost) {
+        bestCost = cost;
+        bestAxis = axis;
+        bestCut = first + (b + 1).toF32() / by;
+      }
+    }
+  }
+  if (bestAxis < 0) return (from + to) / 2;
+  let i = from;
+  let j = to - 1;
+  while (i <= j) {
+    const f = 6 * pile.order[i];
+    if (pile.box[f + bestAxis] + pile.box[f + 3 + bestAxis] < bestCut) {
+      i++;
+    } else {
+      const other = pile.order[j];
+      pile.order[j] = pile.order[i];
+      pile.order[i] = other;
+      j--;
+    }
+  }
+  if (i == from || i == to) return (from + to) / 2;
+  return i;
+}
+// The faces of a box by those it holds.
+fn skin(x: f32, y: f32, z: f32, count: i32): f32 {
+  if (count == 0) return 0.0;
+  return (x * y + y * z + z * x) * count.toF32();
+}
+
+// The tree of `faces`, three corners each. `boxes` takes 24 numbers a knot,
+// `kids` 4: another knot, or -1 less a leaf's number; `packs` 36 a leaf and
+// `names` 4, the faces it holds. Gives how many knots there are.
+export fn grow(
+  corners: Array<f32>,
+  faces: Array<i32>,
+  many: i32,
+  boxes: inout Array<f32>,
+  kids: inout Array<i32>,
+  packs: inout Array<f32>,
+  names: inout Array<i32>,
+): i32 {
+  let pile = Pile(new Array(6 * many).fill(0.0), new Array(many).fill(0));
+  for (let f = 0; f < many; f++) {
+    pile.order[f] = f;
+    for (let k = 0; k < 3; k++) {
+      const a = corners[CORNER * faces[3 * f] + k];
+      const b = corners[CORNER * faces[3 * f + 1] + k];
+      const c = corners[CORNER * faces[3 * f + 2] + k];
+      pile.box[6 * f + k] = least(a, least(b, c)) - 1e-5;
+      pile.box[6 * f + 3 + k] = most(a, most(b, c)) + 1e-5;
+    }
+  }
+  let todo: Array<i32> = [0, 0, many];
+  let top = 1;
+  let knots = 1;
+  let leaves = 0;
+  let cuts: Array<i32> = [0, 0, 0, 0, 0];
+  while (top > 0) {
+    top--;
+    const knot = todo[3 * top];
+    const from = todo[3 * top + 1];
+    const to = todo[3 * top + 2];
+    let parts = 1;
+    cuts[0] = from;
+    if (to - from > LEAF) {
+      const middle = parted(&pile, from, to);
+      if (middle - from > LEAF) {
+        cuts[parts] = parted(&pile, from, middle);
+        parts++;
+      }
+      cuts[parts] = middle;
+      parts++;
+      if (to - middle > LEAF) {
+        cuts[parts] = parted(&pile, middle, to);
+        parts++;
+      }
+    }
+    cuts[parts] = to;
+    for (let c = 0; c < 4; c++) {
+      // Where there is no child, a point no ray comes to.
+      let low: Array<f32> = [1e34, 1e34, 1e34];
+      let high: Array<f32> = [1e34, 1e34, 1e34];
+      let kid = 0;
+      if (c < parts) {
+        high = [-FAR, -FAR, -FAR];
+        const a = cuts[c];
+        const b = cuts[c + 1];
+        for (let i = a; i < b; i++) {
+          const f = 6 * pile.order[i];
+          for (let k = 0; k < 3; k++) {
+            low[k] = least(low[k], pile.box[f + k]);
+            high[k] = most(high[k], pile.box[f + 3 + k]);
+          }
+        }
+        if (b - a <= LEAF) {
+          for (let k = 0; k < LEAF; k++) {
+            const at = 36 * leaves + k;
+            if (a + k >= b) {
+              names[4 * leaves + k] = -1;
+              for (let n = 0; n < 9; n++) packs[at + 4 * n] = 0.0;
+              continue;
+            }
+            const f = pile.order[a + k];
+            names[4 * leaves + k] = f;
+            for (let n = 0; n < 3; n++) {
+              const p = corners[CORNER * faces[3 * f] + n];
+              packs[at + 4 * n] = p;
+              packs[at + 4 * (3 + n)] = corners[CORNER * faces[3 * f + 1] + n] - p;
+              packs[at + 4 * (6 + n)] = corners[CORNER * faces[3 * f + 2] + n] - p;
+            }
+          }
+          kid = -1 - leaves;
+          leaves++;
+        } else {
+          kid = knots;
+          knots++;
+          while (todo.length < 3 * top + 3) todo.push(0);
+          todo[3 * top] = kid;
+          todo[3 * top + 1] = a;
+          todo[3 * top + 2] = b;
+          top++;
+        }
+      }
+      kids[4 * knot + c] = kid;
+      for (let k = 0; k < 3; k++) {
+        boxes[24 * knot + 4 * k + c] = low[k];
+        boxes[24 * knot + 12 + 4 * k + c] = high[k];
+      }
+    }
+  }
+  return knots;
+}
+
+// --- A ray --------------------------------------------------------------------
+
+fn aimed(ox: f32, oy: f32, oz: f32, dx: f32, dy: f32, dz: f32): Ray {
+  return Ray(
+    f32x4.splat(ox),
+    f32x4.splat(oy),
+    f32x4.splat(oz),
+    f32x4.splat(dx),
+    f32x4.splat(dy),
+    f32x4.splat(dz),
+    f32x4.splat(over(dx)),
+    f32x4.splat(over(dy)),
+    f32x4.splat(over(dz)),
+  );
+}
+fn over(d: f32): f32 {
+  const small: f32 = 1e-9;
+  if (d >= 0.0 && d < small) return 1e9;
+  if (d < 0.0 && d > -small) return -1e9;
+  return 1.0 / d;
+}
+
+// The first face a ray meets before `far`, or any where that is enough.
+fn cast(
+  boxes: Array<f32>,
+  kids: Array<i32>,
+  packs: Array<f32>,
+  names: Array<i32>,
+  stack: inout Array<i32>,
+  reach: inout Array<f32>,
+  ray: Ray,
+  far: f32,
+  any: bool,
+): Hit {
+  let best = Hit(far, -1, 0.0, 0.0);
+  const zero = f32x4.splat(0.0);
+  const one = f32x4.splat(1.0);
+  stack[0] = 0;
+  reach[0] = 0.0;
+  let top = 1;
+  while (top > 0) {
+    top--;
+    if (reach[top] > best.t) continue;
+    const knot = stack[top];
+    const k = 24 * knot;
+    const ax = (boxes.vec4(k) - ray.ox) * ray.ix;
+    const ay = (boxes.vec4(k + 4) - ray.oy) * ray.iy;
+    const az = (boxes.vec4(k + 8) - ray.oz) * ray.iz;
+    const bx = (boxes.vec4(k + 12) - ray.ox) * ray.ix;
+    const by = (boxes.vec4(k + 16) - ray.oy) * ray.iy;
+    const bz = (boxes.vec4(k + 20) - ray.oz) * ray.iz;
+    const near = ax.min(bx).max(ay.min(by)).max(az.min(bz)).max(zero);
+    const away = ax.max(bx).min(ay.max(by)).min(az.max(bz)).min(f32x4.splat(best.t));
+    const open = near.le(away);
+    const first = top;
+    for (let c = 0; c < 4; c++) {
+      let seen = 0;
+      let t: f32 = 0.0;
+      if (c == 0) {
+        seen = open.lane(0);
+        t = near.lane(0);
+      } else if (c == 1) {
+        seen = open.lane(1);
+        t = near.lane(1);
+      } else if (c == 2) {
+        seen = open.lane(2);
+        t = near.lane(2);
+      } else {
+        seen = open.lane(3);
+        t = near.lane(3);
+      }
+      if (seen == 0) continue;
+      const kid = kids[4 * knot + c];
+      if (kid >= 0) {
+        // The nearest on top, to be looked into first.
+        let at = top;
+        while (at > first && reach[at - 1] < t) {
+          reach[at] = reach[at - 1];
+          stack[at] = stack[at - 1];
+          at--;
+        }
+        reach[at] = t;
+        stack[at] = kid;
+        top++;
+        continue;
+      }
+      // Four faces at once (Möller and Trumbore, 1997).
+      const g = 36 * (-1 - kid);
+      const ex = packs.vec4(g + 12);
+      const ey = packs.vec4(g + 16);
+      const ez = packs.vec4(g + 20);
+      const fx = packs.vec4(g + 24);
+      const fy = packs.vec4(g + 28);
+      const fz = packs.vec4(g + 32);
+      const px = ray.dy * fz - ray.dz * fy;
+      const py = ray.dz * fx - ray.dx * fz;
+      const pz = ray.dx * fy - ray.dy * fx;
+      const part = one / (ex * px + ey * py + ez * pz);
+      const sx = ray.ox - packs.vec4(g);
+      const sy = ray.oy - packs.vec4(g + 4);
+      const sz = ray.oz - packs.vec4(g + 8);
+      const u = (sx * px + sy * py + sz * pz) * part;
+      const qx = sy * ez - sz * ey;
+      const qy = sz * ex - sx * ez;
+      const qz = sx * ey - sy * ex;
+      const v = (ray.dx * qx + ray.dy * qy + ray.dz * qz) * part;
+      const to = (fx * qx + fy * qy + fz * qz) * part;
+      const less = f32x4.splat(-1e-5);
+      const met = u
+        .ge(less) & v
+        .ge(less) & (u + v)
+        .le(f32x4.splat(1.00001)) & to
+        .gt(zero) & to
+        .lt(f32x4.splat(best.t));
+      if (met.sum() == 0) continue;
+      const n = 4 * (-1 - kid);
+      if (met.lane(0) != 0 && to.lane(0) < best.t) best = Hit(
+        to.lane(0),
+        names[n],
+        u.lane(0),
+        v.lane(0),
+      );
+      if (met.lane(1) != 0 && to.lane(1) < best.t) best = Hit(
+        to.lane(1),
+        names[n + 1],
+        u.lane(1),
+        v.lane(1),
+      );
+      if (met.lane(2) != 0 && to.lane(2) < best.t) best = Hit(
+        to.lane(2),
+        names[n + 2],
+        u.lane(2),
+        v.lane(2),
+      );
+      if (met.lane(3) != 0 && to.lane(3) < best.t) best = Hit(
+        to.lane(3),
+        names[n + 3],
+        u.lane(3),
+        v.lane(3),
+      );
+      if (any && best.face >= 0) return best;
+    }
+  }
+  return best;
+}
+
+// --- The light ----------------------------------------------------------------
+
+// Numbers between 0 and 1 that look like chance, each place its own.
+fn chance(seed: u32): f32 {
+  let x = seed;
+  x = (x ^ (x >> 16)).wrappingMul(0x45d9f3b);
+  x = (x ^ (x >> 16)).wrappingMul(0x45d9f3b);
+  x = x ^ (x >> 16);
+  return (x >> 8).toF32() / 16777216.0;
+}
+fn wrapped(x: f32): f32 {
+  return x - x.floor();
+}
+
+// What comes to the places `from` to `to` of `spots`, eight numbers each: where,
+// the way it looks, then the texel it paints and one that is not read. `light`
+// takes four numbers a place: the lamps' three colours, straight, and the
+// collision's; `seen` the texel each of `rays` rays meets, or -1.
+export fn shine(
+  corners: Array<f32>,
+  faces: Array<i32>,
+  boxes: Array<f32>,
+  kids: Array<i32>,
+  packs: Array<f32>,
+  names: Array<i32>,
+  lamps: Array<f32>,
+  lampCount: i32,
+  spots: Array<f32>,
+  from: i32,
+  to: i32,
+  wide: i32,
+  tries: i32,
+  sparks: i32,
+  rays: i32,
+  light: inout Array<f32>,
+  seen: inout Array<i32>,
+): void {
+  let stack: Array<i32> = new Array(512).fill(0);
+  let reach: Array<f32> = new Array(512).fill(0.0);
+  let shares: Array<f32> = new Array(lampCount + 1).fill(0.0);
+  for (let i = from; i < to; i++) {
+    const s = 8 * i;
+    const nx = spots[s + 3];
+    const ny = spots[s + 4];
+    const nz = spots[s + 5];
+    const off: f32 = 0.0015;
+    const x = spots[s] + nx * off;
+    const y = spots[s + 1] + ny * off;
+    const z = spots[s + 2] + nz * off;
+    const own = i.toU32().wrappingMul(7919);
+    const c0 = chance(own);
+    const c1 = chance(own + 1);
+    const c2 = chance(own + 2);
+    // How much each lamp would give, were nothing between.
+    let all: f32 = 0.0;
+    for (let l = 0; l < lampCount; l++) {
+      const a = LAMP * l;
+      const dx = lamps[a] - x;
+      const dy = lamps[a + 1] - y;
+      const dz = lamps[a + 2] - z;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      // Its own size, so that no lamp near by is forgotten.
+      const size = (
+          lamps[a + 3] * lamps[a + 3] + lamps[a + 4] * lamps[a + 4] + lamps[a + 5] * lamps[a + 5]
+        ).sqrt() +
+        (
+          lamps[a + 6] * lamps[a + 6] + lamps[a + 7] * lamps[a + 7] + lamps[a + 8] * lamps[a + 8]
+        ).sqrt();
+      const d = d2.sqrt();
+      const facing = (dx * nx + dy * ny + dz * nz + size) / (d + size);
+      let share: f32 = 0.0;
+      if (facing > 0.0) share = facing * (lamps[a + 9] + lamps[a + 10] + lamps[a + 11]) / (
+        d2 + size * size
+      );
+      all += share;
+      shares[l] = all;
+    }
+    let red: f32 = 0.0;
+    let green: f32 = 0.0;
+    let blue: f32 = 0.0;
+    if (all > 0.0) {
+      let l = 0;
+      for (let j = 0; j < tries; j++) {
+        const pick = (j.toF32() + c0) / tries.toF32() * all;
+        while (l < lampCount - 1 && shares[l] < pick) l++;
+        const a = LAMP * l;
+        let share = shares[l];
+        if (l > 0) share -= shares[l - 1];
+        if (share <= 0.0) continue;
+        const p = 2.0 * wrapped(j.toF32() * 0.7548777 + c1) - 1.0;
+        const q = 2.0 * wrapped(j.toF32() * 0.5698403 + c2) - 1.0;
+        const dx = lamps[a] + p * lamps[a + 3] + q * lamps[a + 6] - x;
+        const dy = lamps[a + 1] + p * lamps[a + 4] + q * lamps[a + 7] - y;
+        const dz = lamps[a + 2] + p * lamps[a + 5] + q * lamps[a + 8] - z;
+        // The way it shines: across both of its sides.
+        const wx = lamps[a + 4] * lamps[a + 8] - lamps[a + 5] * lamps[a + 7];
+        const wy = lamps[a + 5] * lamps[a + 6] - lamps[a + 3] * lamps[a + 8];
+        const wz = lamps[a + 3] * lamps[a + 7] - lamps[a + 4] * lamps[a + 6];
+        const d2 = dx * dx + dy * dy + dz * dz;
+        const d = d2.sqrt();
+        const here = (dx * nx + dy * ny + dz * nz) / d;
+        // Four times the area of a quarter: `w` is as long as a quarter's.
+        const there = -(dx * wx + dy * wy + dz * wz) / d * 4.0;
+        if (here <= 0.0 || there <= 0.0) continue;
+        const ray = aimed(x, y, z, dx / d, dy / d, dz / d);
+        const hit = cast(boxes, kids, packs, names, &stack, &reach, ray, d - 0.004, true);
+        if (hit.face >= 0) continue;
+        // No place gets more than from a sky of that light.
+        const much = least(here * there / d2 * all / share, 3.1416) / tries.toF32();
+        red += much * lamps[a + 9];
+        green += much * lamps[a + 10];
+        blue += much * lamps[a + 11];
+      }
+    }
+    // What the collision gives, as if its sparks shone before the heart: a
+    // ball of light half a metre wide.
+    let spark: f32 = 0.0;
+    for (let j = 0; j < sparks; j++) {
+      const h = 2.0 * wrapped(j.toF32() * 0.7548777 + c1) - 1.0;
+      const angle = TAU.toF32() * wrapped(j.toF32() * 0.5698403 + c2);
+      const r = (1.0 - h * h).sqrt() * 0.25;
+      const dx = AHEAD + r * angle.cos() - x;
+      const dy = h * 0.25 - y;
+      const dz = r * angle.sin() - z;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      const d = d2.sqrt();
+      const here = (dx * nx + dy * ny + dz * nz) / d;
+      if (here <= 0.0) continue;
+      const ray = aimed(x, y, z, dx / d, dy / d, dz / d);
+      const hit = cast(boxes, kids, packs, names, &stack, &reach, ray, d - 0.004, true);
+      if (hit.face < 0) spark += here / most(d2, 0.25) / sparks.toF32();
+    }
+    const o = 4 * (i - from);
+    light[o] = red;
+    light[o + 1] = green;
+    light[o + 2] = blue;
+    light[o + 3] = spark;
+    // Then where one sees from there: as many rays as they weigh.
+    let ux: f32 = 0.0;
+    let uy: f32 = 0.0;
+    let uz: f32 = 0.0;
+    if (ny.abs() < 0.9) {
+      const long = (nx * nx + nz * nz).sqrt();
+      ux = -nz / long;
+      uz = nx / long;
+    } else {
+      const long = (ny * ny + nz * nz).sqrt();
+      uy = nz / long;
+      uz = -ny / long;
+    }
+    const vx = ny * uz - nz * uy;
+    const vy = nz * ux - nx * uz;
+    const vz = nx * uy - ny * ux;
+    for (let j = 0; j < rays; j++) {
+      const r2 = (j.toF32() + chance(own + 3)) / rays.toF32();
+      const angle = TAU.toF32() * wrapped(j.toF32() * 0.61803399 + c0);
+      const r = r2.sqrt();
+      const a = r * angle.cos();
+      const b = r * angle.sin();
+      const c = most(1.0 - r2, 1e-6).sqrt();
+      const dx = ux * a + vx * b + nx * c;
+      const dy = uy * a + vy * b + ny * c;
+      const dz = uz * a + vz * b + nz * c;
+      const ray = aimed(x, y, z, dx, dy, dz);
+      const hit = cast(boxes, kids, packs, names, &stack, &reach, ray, FAR, false);
+      let texel = -1;
+      if (hit.face >= 0) {
+        const p = CORNER * faces[3 * hit.face];
+        // From behind, a face is dark.
+        if (corners[p + 3] * dx + corners[p + 4] * dy + corners[p + 5] * dz < 0.0) {
+          const loose = corners[p + 6] > 13.5 && corners[p + 6] < 16.5;
+          const q = CORNER * faces[3 * hit.face + 1];
+          const w = CORNER * faces[3 * hit.face + 2];
+          const k = 1.0 - hit.u - hit.v;
+          const tx = corners[p + 8] * k + corners[q + 8] * hit.u + corners[w + 8] * hit.v;
+          const ty = corners[p + 9] * k + corners[q + 9] * hit.u + corners[w + 9] * hit.v;
+          texel = (ty + 0.5).toI32() * wide + (tx + 0.5).toI32();
+          if (loose) texel = corners[p + 9].toI32() * wide + corners[p + 8].toI32();
+        }
+      }
+      seen[rays * (i - from) + j] = texel;
+    }
+  }
+}
+
+// One more bounce: `now`, four numbers a texel, is what comes straight from
+// the lamps and what all the faces seen gave back of `last`. `back` is the
+// part of each colour a texel gives back, three numbers.
+export fn bounce(
+  from: i32,
+  to: i32,
+  rays: i32,
+  light: Array<f32>,
+  seen: Array<i32>,
+  back: Array<f32>,
+  last: Array<f32>,
+  now: inout Array<f32>,
+): void {
+  for (let i = from; i < to; i++) {
+    let red: f32 = 0.0;
+    let green: f32 = 0.0;
+    let blue: f32 = 0.0;
+    let spark: f32 = 0.0;
+    for (let j = 0; j < rays; j++) {
+      const t = seen[rays * (i - from) + j];
+      if (t < 0) continue;
+      red += last[4 * t] * back[3 * t];
+      green += last[4 * t + 1] * back[3 * t + 1];
+      blue += last[4 * t + 2] * back[3 * t + 2];
+      spark += last[4 * t + 3] * back[3 * t + 1];
+    }
+    const o = 4 * (i - from);
+    now[o] = light[o] + red / rays.toF32();
+    now[o + 1] = light[o + 1] + green / rays.toF32();
+    now[o + 2] = light[o + 2] + blue / rays.toF32();
+    now[o + 3] = light[o + 3] + spark / rays.toF32();
+  }
+}
