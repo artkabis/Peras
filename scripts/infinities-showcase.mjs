@@ -28,37 +28,44 @@ const [WIDE, HIGH, KEPT, SHOWN] = [960, 600, 480, 540];
 const TICKS = 5;
 const MELT = 0.5;
 const LIMIT = 1024 * 1024;
+/** Tried in turn until the film fits. */
+const QUALITIES = [52, 48, 44, 40, 34];
 const mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ t) =>
   a + (b - a) * t;
 
 /** Where the ring stops, and for how many seconds; between two, so many more.
  * Where a hand goes through the picture, from where to where, in parts of it;
  * and how many times faster the page's clock goes there. */
-const TRAVEL = 0.36;
+const TRAVEL = 0.3;
 /** @typedef {[x: number, y: number]} At */
 /** @type {[place: number, seconds: number, first?: At | null, to?: At | null, fast?: number][]} */
 const STOPS = [
   [0.05, 0.1],
-  [0.086, 0.8],
+  [0.086, 0.6],
   [0.15, 0.3],
   [0.183, 0.5],
   [0.219, 4.2, null, null, 4],
   [0.258, 0.4],
-  [0.302, 1.1, [0.36, 0.24], [0.56, 0.5]],
+  [0.302, 1.0, [0.36, 0.24], [0.56, 0.5]],
   [0.342, 0.4],
   [0.383, 0.5],
-  [0.42, 0.5],
-  [0.4326, 0.6],
-  [0.448, 0.4],
-  [0.474, 0.7],
-  [0.51, 1.1, [0.38, 0.5], [0.6, 0.3]],
-  [0.56, 0.4],
-  [0.63, 0.3],
-  [0.7, 0.3],
-  [0.765, 0.3],
-  [0.84, 0.4],
+  // A person by the lake, a hand, its skin, the first cell, down to a proton.
+  [0.422, 0.5],
+  [0.452, 0.4],
+  [0.476, 0.4],
+  [0.5, 1.1, [0.38, 0.5], [0.6, 0.3]],
+  [0.5345, 0.4],
+  [0.5845, 0.3],
+  [0.6395, 0.3],
+  // Then the greatest machine, to see smaller still.
+  [0.682, 0.4],
+  [0.6946, 0.3],
+  [0.71, 0.4],
+  [0.736, 0.6],
+  [0.78, 0.3],
+  [0.845, 0.4],
   [0.915, 0.2],
-  [1.0, 0.4],
+  [1.0, 0.3],
   [1.05, 0.1],
 ];
 /** The ring's place at each frame, eased from a stop to the next, and the hand's. */
@@ -170,7 +177,7 @@ try {
     return Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
   };
   if (check) {
-    for (const place of [0.086, 0.222, 0.42]) {
+    for (const place of [0.086, 0.222, 0.682]) {
       await drawn(place, 8);
       const size = (await drawn(place, 1, [0.5, 0.4])).length;
       if (size < 60_000) errors.push(`the frame at ${String(place)} is ${String(size)} bytes`);
@@ -188,7 +195,7 @@ try {
         await drawn(place, TICKS * fast, hand),
       );
     const length = all.length / FPS;
-    for (const quality of [52, 48, 44, 40, 34]) {
+    for (const quality of QUALITIES) {
       const out = join(root, "docs", "assets", "infinities.webp");
       const film = spawnSync(
         "ffmpeg",
@@ -224,6 +231,8 @@ try {
         `docs/assets/infinities.webp: ${String(all.length)} frames, ${length.toFixed(1)} s, quality ${String(quality)}, ${String(size)} bytes`,
       );
       if (size <= LIMIT) break;
+      if (quality === QUALITIES.at(-1))
+        errors.push(`the film is ${String(size)} bytes at the lowest quality: it must be shorter`);
     }
   }
   if (errors.length > 0) throw new Error(errors.join("\n"));
