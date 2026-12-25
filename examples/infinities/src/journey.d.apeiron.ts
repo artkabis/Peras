@@ -2,10 +2,11 @@
 export type Moment = { stop: number; inside: number; seconds: number; a: number; kelvin: number };
 export type Stop = { id: string; name: string; short: string; standing: string; from: number; to: number; text: string; why: string; size: number; fact: string; factName: string; credit: string };
 export type Told = { first: string; firstName: string; second: string; secondName: string; third: string; thirdName: string };
-export declare function stops(): Stop[];
+export declare function word(standing: string, french: boolean): string;
+export declare function stops(french: boolean): Stop[];
 export declare function momentAt(at: number): Moment;
 export declare function matching(size: number): number;
 export declare function placeOf(seconds: number): number;
-export declare function ageText(seconds: number): string;
-export declare function sizeText(metres: number): string;
-export declare function told(m: Moment, side: number, shown: number): Told;
+export declare function ageText(seconds: number, french: boolean): string;
+export declare function sizeText(metres: number, french: boolean): string;
+export declare function told(m: Moment, side: number, shown: number, french: boolean): Told;

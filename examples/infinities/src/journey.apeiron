@@ -1,8 +1,9 @@
 // The journey, in Apeiron: its stops around the ring, what is said at each,
-// and where a place on the ring is in time and in size. The ring goes from 0
-// at its foot, where the smallest and the first are one, up its left side,
-// the time, to 0.5 at its top, the reader today, then down its right side,
-// the sizes, back to 1.
+// in English or, where the reader's browser is in French, in French, and where
+// a place on the ring is in time and in size. The ring goes from 0 at its
+// foot, where the smallest and the first are one, up its left side, the time,
+// to 0.5 at its top, the reader today, then down its right side, the sizes,
+// back to 1.
 import { age, scaleAt } from "./clock.peras";
 
 export struct Stop {
@@ -10,6 +11,7 @@ export struct Stop {
   name: String;
   // Its name on the ring.
   short: String;
+  // How it is known: "observed", "model" or "guess"; `word` says it.
   standing: String;
   from: number;
   to: number;
@@ -47,21 +49,41 @@ const YEAR = 31557600.0;
 const START = 0.04;
 // The scale factor when quasars shone most, 3.3 billion years after the start.
 const QUASARS = 0.33;
-const SEEN = "observé";
-const MODEL = "modèle";
-const GUESS = "hypothèse";
+const SEEN = "observed";
+const MODEL = "model";
+const GUESS = "guess";
 
-export fn stops(): Array<Stop> {
+// The one that is said.
+fn say(french: bool, english: String, francais: String): String {
+  if (french) return francais;
+  return english;
+}
+
+export fn word(standing: String, french: bool): String {
+  if (standing == MODEL) return say(french, "model", "modèle");
+  if (standing == GUESS) return say(french, "hypothesis", "hypothèse");
+  return say(french, "observed", "observé");
+}
+
+export fn stops(french: bool): Array<Stop> {
   return [
     Stop(
       "cordes",
-      "Au plus petit, peut‑être des cordes",
-      "Cordes",
+      say(french, "At the smallest, perhaps strings", "Au plus petit, peut‑être des cordes"),
+      say(french, "Strings", "Cordes"),
       GUESS,
       -0.05,
       0.02,
-      "Vous arrivez du plus petit, et c’est aussi le commencement : tout l’univers visible est parti d’une taille infime. Ici, les deux infinis se touchent. À cette échelle, la matière serait faite de cordes, et chaque façon de vibrer serait une particule.",
-      "Aucune expérience ne l’a encore montré. Les boucles sont des solutions exactes de l’équation d’une corde relativiste ; leur taille à l’écran, elle, est inventée.",
+      say(
+        french,
+        "You arrive from the smallest, and it is also the beginning: the whole visible universe set out from a tiny size. Here the two infinities touch. At this scale, matter would be made of strings, and each way of vibrating would be a particle.",
+        "Vous arrivez du plus petit, et c’est aussi le commencement : tout l’univers visible est parti d’une taille infime. Ici, les deux infinis se touchent. À cette échelle, la matière serait faite de cordes, et chaque façon de vibrer serait une particule.",
+      ),
+      say(
+        french,
+        "No experiment has shown it yet. The loops are exact solutions of the equation of a relativistic string; their size on the screen is invented.",
+        "Aucune expérience ne l’a encore montré. Les boucles sont des solutions exactes de l’équation d’une corde relativiste ; leur taille à l’écran, elle, est inventée.",
+      ),
       0.0,
       "",
       "",
@@ -69,13 +91,21 @@ export fn stops(): Array<Stop> {
     ),
     Stop(
       "inflation",
-      "Un frisson quantique, étiré",
+      say(french, "A quantum shiver, stretched", "Un frisson quantique, étiré"),
       "Inflation",
       MODEL,
       0.02,
       0.043,
-      "Le vide n’est jamais tranquille. En une fraction de seconde, l’espace s’étire démesurément et fige ses frissons : des zones à peine plus denses, d’autres à peine moins.",
-      "« Quantique » : aux plus petites tailles, rien ne reste jamais tout à fait immobile. C’est ici que l’infiniment petit devient l’infiniment grand. Ces points gardent leur place jusqu’à aujourd’hui : les zones claires deviendront les amas de galaxies.",
+      say(
+        french,
+        "The void is never quiet. In a fraction of a second, space stretches beyond measure and freezes its shivers: some regions barely denser, others barely less.",
+        "Le vide n’est jamais tranquille. En une fraction de seconde, l’espace s’étire démesurément et fige ses frissons : des zones à peine plus denses, d’autres à peine moins.",
+      ),
+      say(
+        french,
+        "“Quantum”: at the smallest sizes, nothing is ever quite still. This is where the infinitely small becomes the infinitely large. These points keep their place until today: the bright regions will become clusters of galaxies.",
+        "« Quantique » : aux plus petites tailles, rien ne reste jamais tout à fait immobile. C’est ici que l’infiniment petit devient l’infiniment grand. Ces points gardent leur place jusqu’à aujourd’hui : les zones claires deviendront les amas de galaxies.",
+      ),
       0.0,
       "",
       "",
@@ -83,13 +113,21 @@ export fn stops(): Array<Stop> {
     ),
     Stop(
       "plasma",
-      "Un brouillard brûlant",
+      say(french, "A scorching fog", "Un brouillard brûlant"),
       "Plasma",
       MODEL,
       0.043,
       0.068,
-      "Tout l’univers est plus chaud qu’une étoile. La lumière rebondit sur les électrons libres : rien n’est transparent. En trois minutes naissent les noyaux d’hydrogène et d’hélium.",
-      "Un plasma est une matière si chaude que ses atomes sont défaits, électrons d’un côté, noyaux de l’autre. Les proportions d’hydrogène et d’hélium mesurées dans les plus vieux nuages de gaz sont celles que ce modèle prédit.",
+      say(
+        french,
+        "The whole universe is hotter than a star. Light bounces off free electrons: nothing is transparent. Within three minutes, the nuclei of hydrogen and helium are born.",
+        "Tout l’univers est plus chaud qu’une étoile. La lumière rebondit sur les électrons libres : rien n’est transparent. En trois minutes naissent les noyaux d’hydrogène et d’hélium.",
+      ),
+      say(
+        french,
+        "A plasma is matter so hot that its atoms come apart, electrons on one side, nuclei on the other. The amounts of hydrogen and helium measured in the oldest clouds of gas are those this model predicts.",
+        "Un plasma est une matière si chaude que ses atomes sont défaits, électrons d’un côté, noyaux de l’autre. Les proportions d’hydrogène et d’hélium mesurées dans les plus vieux nuages de gaz sont celles que ce modèle prédit.",
+      ),
       0.0,
       "",
       "",
@@ -97,27 +135,47 @@ export fn stops(): Array<Stop> {
     ),
     Stop(
       "lumiere",
-      "Le fond diffus, première lumière",
-      "Fond diffus",
+      say(french, "The cosmic background, first light", "Le fond diffus, première lumière"),
+      say(french, "Background", "Fond diffus"),
       SEEN,
       0.068,
       0.1,
-      "À 3 000 degrés, les électrons rejoignent les noyaux, le brouillard se lève et la lumière part enfin. Elle voyage encore, et nous arrive de tout le ciel : c’est le fond diffus cosmologique, la plus vieille image qui soit. Voici sa vraie carte, roulée en boule autour de nous.",
-      "Cette carte est celle du satellite Planck. Ses taches ne diffèrent que d’un cent‑millième, amplifié ici : en orange, un peu plus chaud. C’est de ces écarts que naîtront les amas. Étirée 1 090 fois depuis, cette lumière est devenue des micro‑ondes.",
+      say(
+        french,
+        "At 3,000 degrees, electrons join the nuclei, the fog lifts and light sets off at last. It is still travelling, and reaches us from the whole sky: the cosmic microwave background, the oldest picture there is. Here is its true map, rolled into a ball around us.",
+        "À 3 000 degrés, les électrons rejoignent les noyaux, le brouillard se lève et la lumière part enfin. Elle voyage encore, et nous arrive de tout le ciel : c’est le fond diffus cosmologique, la plus vieille image qui soit. Voici sa vraie carte, roulée en boule autour de nous.",
+      ),
+      say(
+        french,
+        "This map is from the Planck satellite. Its patches differ by only one part in a hundred thousand, amplified here: in orange, a little warmer. Clusters will be born from these differences. Stretched 1,090 times since, this light has become microwaves.",
+        "Cette carte est celle du satellite Planck. Ses taches ne diffèrent que d’un cent‑millième, amplifié ici : en orange, un peu plus chaud. C’est de ces écarts que naîtront les amas. Étirée 1 090 fois depuis, cette lumière est devenue des micro‑ondes.",
+      ),
       7.9e23,
-      "−270,42 °C",
-      "Ce qu’il reste de sa chaleur",
-      "Carte : ESA et collaboration Planck, par NASA/JPL‑Caltech.",
+      say(french, "−270.42 °C", "−270,42 °C"),
+      say(french, "What is left of its heat", "Ce qu’il reste de sa chaleur"),
+      say(
+        french,
+        "Map: ESA and the Planck Collaboration, by NASA/JPL‑Caltech.",
+        "Carte : ESA et collaboration Planck, par NASA/JPL‑Caltech.",
+      ),
     ),
     Stop(
       "sombres",
-      "Les âges sombres",
-      "Âges sombres",
+      say(french, "The dark ages", "Les âges sombres"),
+      say(french, "Dark ages", "Âges sombres"),
       MODEL,
       0.1,
       0.122,
-      "La lumière refroidit et quitte le visible. Aucune étoile ne brille encore. Dans le noir, la gravité travaille : ce qui était un peu plus dense attire le reste.",
-      "Cette période n’a jamais été vue directement. Des radiotélescopes cherchent son signal, une onde de l’hydrogène étirée à plusieurs mètres.",
+      say(
+        french,
+        "The light cools and leaves the visible. No star shines yet. In the dark, gravity works: what was a little denser draws in the rest.",
+        "La lumière refroidit et quitte le visible. Aucune étoile ne brille encore. Dans le noir, la gravité travaille : ce qui était un peu plus dense attire le reste.",
+      ),
+      say(
+        french,
+        "This period has never been seen directly. Radio telescopes are looking for its signal, a wave of hydrogen stretched to several metres.",
+        "Cette période n’a jamais été vue directement. Des radiotélescopes cherchent son signal, une onde de l’hydrogène étirée à plusieurs mètres.",
+      ),
       0.0,
       "",
       "",
@@ -125,13 +183,21 @@ export fn stops(): Array<Stop> {
     ),
     Stop(
       "toile",
-      "La toile cosmique",
-      "Toile cosmique",
+      say(french, "The cosmic web", "La toile cosmique"),
+      say(french, "Cosmic web", "Toile cosmique"),
       SEEN,
       0.122,
       0.165,
-      "La matière se vide des creux, glisse le long de filaments et s’entasse à leurs croisements. Les étoiles s’allument, les galaxies s’assemblent, les amas grandissent.",
-      "Chaque point pèse environ 500 milliards de soleils. Leur chute est calculée en Peras, sur votre appareil, avec la matière et l’énergie sombre mesurées par Planck.",
+      say(
+        french,
+        "Matter drains out of the voids, slides along filaments and piles up where they cross. Stars light up, galaxies come together, clusters grow.",
+        "La matière se vide des creux, glisse le long de filaments et s’entasse à leurs croisements. Les étoiles s’allument, les galaxies s’assemblent, les amas grandissent.",
+      ),
+      say(
+        french,
+        "Each point weighs about 500 billion suns. Their fall is computed in Peras, on your device, with the dark matter and dark energy that Planck measured.",
+        "Chaque point pèse environ 500 milliards de soleils. Leur chute est calculée en Peras, sur votre appareil, avec la matière et l’énergie sombre mesurées par Planck.",
+      ),
       0.0,
       "",
       "",
@@ -139,153 +205,285 @@ export fn stops(): Array<Stop> {
     ),
     Stop(
       "quasar",
-      "Un quasar, phare de l’univers jeune",
+      say(
+        french,
+        "A quasar, lighthouse of the young universe",
+        "Un quasar, phare de l’univers jeune",
+      ),
       "Quasar",
       SEEN,
       0.165,
       0.202,
-      "Au croisement des filaments, le cœur d’une jeune galaxie s’allume : la matière qui y tombe chauffe et brille plus que mille galaxies réunies. Deux jets en jaillissent, presque à la vitesse de la lumière, sur plus d’un million d’années‑lumière.",
-      "La forme est celle d’un objet réel, Hercule A, vu par Hubble et par les radiotélescopes du VLA. Les quasars ont surtout brillé quand l’univers avait environ trois milliards d’années ; un sur dix lance de tels jets. Le gaz qui arrive en spirale est ajouté.",
+      say(
+        french,
+        "Where filaments cross, the heart of a young galaxy lights up: the matter falling in heats and outshines a thousand galaxies together. Two jets burst from it, almost at the speed of light, over more than a million light‑years.",
+        "Au croisement des filaments, le cœur d’une jeune galaxie s’allume : la matière qui y tombe chauffe et brille plus que mille galaxies réunies. Deux jets en jaillissent, presque à la vitesse de la lumière, sur plus d’un million d’années‑lumière.",
+      ),
+      say(
+        french,
+        "The shape is that of a real object, Hercules A, seen by Hubble and by the radio telescopes of the VLA. Quasars shone most when the universe was about three billion years old; one in ten throws such jets. The gas spiralling in is added.",
+        "La forme est celle d’un objet réel, Hercule A, vu par Hubble et par les radiotélescopes du VLA. Les quasars ont surtout brillé quand l’univers avait environ trois milliards d’années ; un sur dix lance de tels jets. Le gaz qui arrive en spirale est ajouté.",
+      ),
       1.9e22,
-      "1 000 galaxies",
-      "Sa lumière, comparée à la nôtre",
-      "Image : NASA, ESA, S. Baum et C. O’Dea (RIT), R. Perley et W. Cotton (NRAO/AUI/NSF), Hubble Heritage (STScI/AURA).",
+      say(french, "1,000 galaxies", "1 000 galaxies"),
+      say(french, "Its light, compared with ours", "Sa lumière, comparée à la nôtre"),
+      say(
+        french,
+        "Image: NASA, ESA, S. Baum and C. O’Dea (RIT), R. Perley and W. Cotton (NRAO/AUI/NSF), Hubble Heritage (STScI/AURA).",
+        "Image : NASA, ESA, S. Baum et C. O’Dea (RIT), R. Perley et W. Cotton (NRAO/AUI/NSF), Hubble Heritage (STScI/AURA).",
+      ),
     ),
     Stop(
       "trounoir",
-      "Le trou noir, moteur du quasar",
-      "Trou noir",
+      say(french, "The black hole, engine of the quasar", "Le trou noir, moteur du quasar"),
+      say(french, "Black hole", "Trou noir"),
       SEEN,
       0.202,
       0.24,
-      "2,5 milliards de soleils, dont rien ne ressort, pas même la lumière : c’est l’ombre noire. Autour tourne un seul disque plat ; s’il semble se dresser au‑dessus de l’ombre, c’est que la gravité courbe la lumière venue de derrière. Une étoile géante passe trop près : le trou tire plus fort sur son côté proche, l’étire en un long fil, puis s’en nourrit, et son disque s’embrase.",
-      "Rien n’est dessiné à la main : Peras calcule, dans l’espace courbé décrit par Schwarzschild en 1916, les chemins de la lumière et la chute de chaque tranche de l’étoile. En vrai, elle serait cent fois plus petite, et ses restes mettraient des milliers d’années à revenir ; le Soleil, lui, tomberait entier. Des dizaines de ces festins ont été vus, autour de trous plus légers : en 2019, le satellite TESS de la NASA en a suivi un dès son début. La même année, une telle ombre a été photographiée dans la galaxie M87. Les couleurs, ultraviolettes en vrai, sont ramenées au visible.",
+      say(
+        french,
+        "2.5 billion suns from which nothing comes out, not even light: that is the black shadow. Around it turns a single flat disc; if it seems to rise above the shadow, it is because gravity bends the light coming from behind. A giant star passes too close: the hole pulls harder on its near side, stretches it into a long thread, then feeds on it, and its disc flares.",
+        "2,5 milliards de soleils, dont rien ne ressort, pas même la lumière : c’est l’ombre noire. Autour tourne un seul disque plat ; s’il semble se dresser au‑dessus de l’ombre, c’est que la gravité courbe la lumière venue de derrière. Une étoile géante passe trop près : le trou tire plus fort sur son côté proche, l’étire en un long fil, puis s’en nourrit, et son disque s’embrase.",
+      ),
+      say(
+        french,
+        "Nothing is drawn by hand: Peras computes, in the curved space Schwarzschild described in 1916, the ways of light and the fall of each slice of the star. In truth the star would be a hundred times smaller, and its remains would take thousands of years to come back; the Sun would fall in whole. Dozens of such feasts have been seen, around lighter holes: in 2019, NASA’s TESS satellite followed one from its very beginning. The same year, such a shadow was photographed in the galaxy M87. The colours, ultraviolet in truth, are brought back to what an eye sees.",
+        "Rien n’est dessiné à la main : Peras calcule, dans l’espace courbé décrit par Schwarzschild en 1916, les chemins de la lumière et la chute de chaque tranche de l’étoile. En vrai, elle serait cent fois plus petite, et ses restes mettraient des milliers d’années à revenir ; le Soleil, lui, tomberait entier. Des dizaines de ces festins ont été vus, autour de trous plus légers : en 2019, le satellite TESS de la NASA en a suivi un dès son début. La même année, une telle ombre a été photographiée dans la galaxie M87. Les couleurs, ultraviolettes en vrai, sont ramenées au visible.",
+      ),
       2.2e14,
-      "2,5 milliards de soleils",
-      "Sa masse",
+      say(french, "2.5 billion suns", "2,5 milliards de soleils"),
+      say(french, "Its mass", "Sa masse"),
       "",
     ),
     Stop(
       "amas",
-      "Un amas de galaxies",
-      "Amas",
+      say(french, "A cluster of galaxies", "Un amas de galaxies"),
+      say(french, "Cluster", "Amas"),
       SEEN,
       0.24,
       0.28,
-      "Dix milliards d’années passent. Au croisement le plus dense de ce cube, des centaines de galaxies se rassemblent, retenues par une matière que personne n’a encore vue.",
-      "Les galaxies sont de vraies photos de Hubble, posées là où la matière calculée est la plus dense. En bleu, la matière que personne ne voit. Ce lieu n’est sur aucune carte : le hasard de départ est tiré ici.",
+      say(
+        french,
+        "Ten billion years go by. At the densest crossing of this cube, hundreds of galaxies gather, held by a matter nobody has seen yet.",
+        "Dix milliards d’années passent. Au croisement le plus dense de ce cube, des centaines de galaxies se rassemblent, retenues par une matière que personne n’a encore vue.",
+      ),
+      say(
+        french,
+        "The galaxies are real Hubble photographs, put where the computed matter is densest. In blue, the matter nobody sees. This place is on no map: the chance it started from is drawn here.",
+        "Les galaxies sont de vraies photos de Hubble, posées là où la matière calculée est la plus dense. En bleu, la matière que personne ne voit. Ce lieu n’est sur aucune carte : le hasard de départ est tiré ici.",
+      ),
       0.0,
       "",
       "",
-      "Galaxies : NASA, ESA, Hubble Heritage (STScI/AURA), ESA/Hubble.",
+      say(
+        french,
+        "Galaxies: NASA, ESA, Hubble Heritage (STScI/AURA), ESA/Hubble.",
+        "Galaxies : NASA, ESA, Hubble Heritage (STScI/AURA), ESA/Hubble.",
+      ),
     ),
     Stop(
       "galaxie",
-      "La Voie lactée, notre galaxie",
-      "Voie lactée",
+      say(french, "The Milky Way, our galaxy", "La Voie lactée, notre galaxie"),
+      say(french, "Milky Way", "Voie lactée"),
       SEEN,
       0.28,
       0.32,
-      "Des centaines de milliards d’étoiles en un disque mince, traversé d’une barre. Le Soleil est à mi‑chemin du bord, sur un bras discret : c’est là que nous allons. Au centre dort un trou noir de quatre millions de soleils.",
-      "Personne ne l’a jamais vue de dehors. Cette carte de la NASA est tirée des étoiles comptées par le télescope Spitzer ; chaque point est né là où elle est lumineuse.",
+      say(
+        french,
+        "Hundreds of billions of stars in a thin disc, crossed by a bar. The Sun is halfway to the edge, on a modest arm: that is where we are going. At the centre sleeps a black hole of four million suns.",
+        "Des centaines de milliards d’étoiles en un disque mince, traversé d’une barre. Le Soleil est à mi‑chemin du bord, sur un bras discret : c’est là que nous allons. Au centre dort un trou noir de quatre millions de soleils.",
+      ),
+      say(
+        french,
+        "Nobody has ever seen it from outside. This NASA map is drawn from the stars the Spitzer telescope counted; each point is born where the map is bright.",
+        "Personne ne l’a jamais vue de dehors. Cette carte de la NASA est tirée des étoiles comptées par le télescope Spitzer ; chaque point est né là où elle est lumineuse.",
+      ),
       1.17e21,
-      "230 millions d’années",
-      "Un tour du Soleil",
-      "Carte : NASA/JPL‑Caltech, R. Hurt (SSC).",
+      say(french, "230 million years", "230 millions d’années"),
+      say(french, "One turn of the Sun", "Un tour du Soleil"),
+      say(
+        french,
+        "Map: NASA/JPL‑Caltech, R. Hurt (SSC).",
+        "Carte : NASA/JPL‑Caltech, R. Hurt (SSC).",
+      ),
     ),
     Stop(
       "soleil",
-      "Le Système solaire, aujourd’hui",
-      "Soleil",
+      say(french, "The Solar System, today", "Le Système solaire, aujourd’hui"),
+      say(french, "Sun", "Soleil"),
       SEEN,
       0.32,
       0.36,
-      "Huit planètes autour d’une étoile ordinaire. Chacune est à sa place du jour, calculée par les lois de Kepler. Notre chemin mène à la troisième, le point bleu.",
-      "Les directions sont justes à une fraction de degré. Le Soleil est vu en ultraviolet par la sonde SDO. Les distances sont resserrées et les planètes très grossies : à la vraie échelle, on ne verrait rien.",
+      say(
+        french,
+        "Eight planets around an ordinary star. Each is where it is today, computed by Kepler’s laws. Our way leads to the third, the blue dot.",
+        "Huit planètes autour d’une étoile ordinaire. Chacune est à sa place du jour, calculée par les lois de Kepler. Notre chemin mène à la troisième, le point bleu.",
+      ),
+      say(
+        french,
+        "The directions are right to a fraction of a degree. The Sun is seen in ultraviolet by the SDO probe. The distances are drawn closer and the planets far too large: at true scale, one would see nothing.",
+        "Les directions sont justes à une fraction de degré. Le Soleil est vu en ultraviolet par la sonde SDO. Les distances sont resserrées et les planètes très grossies : à la vraie échelle, on ne verrait rien.",
+      ),
       9.0e12,
-      "8,3 minutes",
-      "La lumière du Soleil jusqu’à nous",
-      "Photos : NASA/SDO, NASA/JPL‑Caltech. Étoiles : catalogue Hipparcos, NASA.",
+      say(french, "8.3 minutes", "8,3 minutes"),
+      say(french, "Sunlight’s way to us", "La lumière du Soleil jusqu’à nous"),
+      say(
+        french,
+        "Photographs: NASA/SDO, NASA/JPL‑Caltech. Stars: Hipparcos catalogue, NASA.",
+        "Photos : NASA/SDO, NASA/JPL‑Caltech. Étoiles : catalogue Hipparcos, NASA.",
+      ),
     ),
     Stop(
       "terre",
-      "La Terre, et ce qui la protège",
-      "Terre",
+      say(french, "The Earth, and what protects it", "La Terre, et ce qui la protège"),
+      say(french, "Earth", "Terre"),
       SEEN,
       0.36,
       0.405,
-      "Un océan mince comme une peau, un peu d’air, et un champ magnétique qui détourne le vent du Soleil. Il allume les aurores là où il touche le sol. Sous Genève, des aimants détournent des protons de la même façon.",
-      "Le sol, les villes et les nuages du 22 septembre 2026 sont vus par satellite. Les lignes du champ, invisibles en vrai, sont celles d’un aimant que le vent solaire étire. L’heure est choisie, et la Lune rapprochée : sa face cachée n’a rien d’obscur, le Soleil l’éclaire autant que l’autre.",
+      say(
+        french,
+        "An ocean thin as a skin, a little air, and a magnetic field that turns aside the wind of the Sun. It lights the auroras where it touches the ground. Under Geneva, magnets turn protons aside in the same way.",
+        "Un océan mince comme une peau, un peu d’air, et un champ magnétique qui détourne le vent du Soleil. Il allume les aurores là où il touche le sol. Sous Genève, des aimants détournent des protons de la même façon.",
+      ),
+      say(
+        french,
+        "The ground, the cities and the clouds of 22 September 2026 are seen by satellite. The lines of the field, invisible in truth, are those of a magnet stretched by the solar wind. The hour is chosen, and the Moon brought closer: its far side is not dark at all, the Sun lights it as much as the other.",
+        "Le sol, les villes et les nuages du 22 septembre 2026 sont vus par satellite. Les lignes du champ, invisibles en vrai, sont celles d’un aimant que le vent solaire étire. L’heure est choisie, et la Lune rapprochée : sa face cachée n’a rien d’obscur, le Soleil l’éclaire autant que l’autre.",
+      ),
       2.6e7,
-      "30 km par seconde",
-      "Vitesse autour du Soleil",
-      "Images : NASA EOSDIS GIBS (Blue Marble, Black Marble, VIIRS). Lune : NASA/JPL/USGS.",
+      say(french, "30 km a second", "30 km par seconde"),
+      say(french, "Speed around the Sun", "Vitesse autour du Soleil"),
+      say(
+        french,
+        "Images: NASA EOSDIS GIBS (Blue Marble, Black Marble, VIIRS). Moon: NASA/JPL/USGS.",
+        "Images : NASA EOSDIS GIBS (Blue Marble, Black Marble, VIIRS). Lune : NASA/JPL/USGS.",
+      ),
     ),
     Stop(
       "cern",
-      "Sous Genève, un anneau de 27 kilomètres",
+      say(
+        french,
+        "Under Geneva, a ring of 27 kilometres",
+        "Sous Genève, un anneau de 27 kilomètres",
+      ),
       "CERN",
       SEEN,
       0.405,
       0.437,
-      "Entre le lac et le Jura, cent mètres sous terre, passe le grand collisionneur de hadrons. Deux faisceaux de protons y tournent en sens contraire, 11 245 fois par seconde.",
-      "Un hadron est une particule faite de quarks : le proton en est un. Le paysage est réel, vu par satellite, puis d’avion au-dessus d’ATLAS, avec ses toits et ses arbres ; son relief est grossi une fois et demie. L’anneau est à sa vraie place ; sa lumière est ajoutée : du dehors, on ne voit rien.",
+      say(
+        french,
+        "Between the lake and the Jura, a hundred metres underground, runs the Large Hadron Collider. Two beams of protons turn in it in opposite ways, 11,245 times a second.",
+        "Entre le lac et le Jura, cent mètres sous terre, passe le grand collisionneur de hadrons. Deux faisceaux de protons y tournent en sens contraire, 11 245 fois par seconde.",
+      ),
+      say(
+        french,
+        "A hadron is a particle made of quarks: the proton is one. The landscape is real, seen by satellite, then from planes above ATLAS, with its roofs and trees; its relief is raised one and a half times. The ring is in its true place; its light is added: from outside, nothing is seen.",
+        "Un hadron est une particule faite de quarks : le proton en est un. Le paysage est réel, vu par satellite, puis d’avion au-dessus d’ATLAS, avec ses toits et ses arbres ; son relief est grossi une fois et demie. L’anneau est à sa vraie place ; sa lumière est ajoutée : du dehors, on ne voit rien.",
+      ),
       2.3e4,
-      "26 659 mètres",
-      "Longueur de l’anneau",
-      "Images : NASA EOSDIS GIBS, HLS (Landsat et Sentinel‑2), été 2026 ; IGN, BD ORTHO 2024 ; swisstopo, SWISSIMAGE 2023. Relief : ASTER GDEM, NASA et METI ; IGN, RGE ALTI et MNS.",
+      say(french, "26,659 metres", "26 659 mètres"),
+      say(french, "Length of the ring", "Longueur de l’anneau"),
+      say(
+        french,
+        "Images: NASA EOSDIS GIBS, HLS (Landsat and Sentinel‑2), summer 2026; IGN, BD ORTHO 2024; swisstopo, SWISSIMAGE 2023. Relief: ASTER GDEM, NASA and METI; IGN, RGE ALTI and MNS.",
+        "Images : NASA EOSDIS GIBS, HLS (Landsat et Sentinel‑2), été 2026 ; IGN, BD ORTHO 2024 ; swisstopo, SWISSIMAGE 2023. Relief : ASTER GDEM, NASA et METI ; IGN, RGE ALTI et MNS.",
+      ),
     ),
     Stop(
       "tunnel",
-      "Dans le tunnel, plus froid que l’espace",
+      say(french, "In the tunnel, colder than space", "Dans le tunnel, plus froid que l’espace"),
       "Tunnel",
       SEEN,
       0.437,
       0.46,
-      "1 232 aimants bleus courbent la route des protons. Dedans, il fait −271 °C, plus froid que le vide entre les étoiles. Les deux faisceaux passent dans des tubes de cinq centimètres.",
-      "Les dimensions sont les vraies, à quelques centimètres près : quinze mètres par aimant, un tunnel de 3,8 mètres. Un aimant est ouvert pour montrer ses deux tubes. Les protons, invisibles, vont ici cent millions de fois trop lentement.",
+      say(
+        french,
+        "1,232 blue magnets bend the way of the protons. Inside, it is −271 °C, colder than the void between the stars. The two beams run in pipes five centimetres wide.",
+        "1 232 aimants bleus courbent la route des protons. Dedans, il fait −271 °C, plus froid que le vide entre les étoiles. Les deux faisceaux passent dans des tubes de cinq centimètres.",
+      ),
+      say(
+        french,
+        "The sizes are the true ones, to a few centimetres: fifteen metres a magnet, a tunnel of 3.8 metres. One magnet is cut open to show its two pipes. The protons, invisible, go here a hundred million times too slowly.",
+        "Les dimensions sont les vraies, à quelques centimètres près : quinze mètres par aimant, un tunnel de 3,8 mètres. Un aimant est ouvert pour montrer ses deux tubes. Les protons, invisibles, vont ici cent millions de fois trop lentement.",
+      ),
       6.3,
-      "99,999999 %",
-      "De la vitesse de la lumière",
-      "Personnage : MakeHuman, domaine public (CC0).",
+      say(french, "99.999999%", "99,999999 %"),
+      say(french, "Of the speed of light", "De la vitesse de la lumière"),
+      say(
+        french,
+        "Figure: MakeHuman, public domain (CC0).",
+        "Personnage : MakeHuman, domaine public (CC0).",
+      ),
     ),
     Stop(
       "detecteur",
-      "Le détecteur, une cathédrale à protons",
-      "Détecteur",
+      say(
+        french,
+        "The detector, a cathedral for protons",
+        "Le détecteur, une cathédrale à protons",
+      ),
+      say(french, "Detector", "Détecteur"),
       SEEN,
       0.46,
       0.488,
-      "Au cœur de cette machine de 46 mètres, des protons se heurtent un milliard de fois par seconde. Chaque trace est une particule née à l’instant ; un aimant courbe sa route et la trahit. Sur la passerelle, une personne donne l’échelle : vous.",
-      "C’est ATLAS, simplifié. Le boson de Higgs y a été vu en 2012, et dans CMS de l’autre côté de l’anneau. Une collision ne fait aucune lumière visible : les traces sont dessinées, selon la loi des aimants, à 2 teslas, quarante mille fois le champ qui oriente une boussole. La lumière de la salle est calculée, rayon par rayon.",
+      say(
+        french,
+        "At the heart of this machine, 46 metres long, protons collide a billion times a second. Each track is a particle born that instant; a magnet bends its way and gives it away. On the gangway, a person gives the scale: you.",
+        "Au cœur de cette machine de 46 mètres, des protons se heurtent un milliard de fois par seconde. Chaque trace est une particule née à l’instant ; un aimant courbe sa route et la trahit. Sur la passerelle, une personne donne l’échelle : vous.",
+      ),
+      say(
+        french,
+        "This is ATLAS, simplified. The Higgs boson was seen there in 2012, and in CMS on the other side of the ring. A collision gives no visible light: the tracks are drawn, by the law of magnets, at 2 teslas, forty thousand times the field that turns a compass. The light of the cavern is computed, ray by ray.",
+        "C’est ATLAS, simplifié. Le boson de Higgs y a été vu en 2012, et dans CMS de l’autre côté de l’anneau. Une collision ne fait aucune lumière visible : les traces sont dessinées, selon la loi des aimants, à 2 teslas, quarante mille fois le champ qui oriente une boussole. La lumière de la salle est calculée, rayon par rayon.",
+      ),
       55.0,
-      "1 milliard par seconde",
-      "Collisions en son centre",
-      "Personnages : MakeHuman, domaine public (CC0).",
+      say(french, "1 billion a second", "1 milliard par seconde"),
+      say(french, "Collisions at its centre", "Collisions en son centre"),
+      say(
+        french,
+        "Figures: MakeHuman, public domain (CC0).",
+        "Personnages : MakeHuman, domaine public (CC0).",
+      ),
     ),
     Stop(
       "vous",
-      "Vous, exactement au milieu",
-      "Vous",
+      say(french, "You, exactly in the middle", "Vous, exactement au milieu"),
+      say(french, "You", "Vous"),
       SEEN,
       0.488,
       0.53,
-      "Voici votre première cellule, un ovule : un dixième de millimètre. Il est autant de fois plus grand que la plus petite longueur qu’il est plus petit que l’univers visible.",
-      "Le calcul est une moyenne géométrique : la racine du produit de la longueur de Planck et de la largeur de l’univers visible donne 0,12 millimètre.",
+      say(
+        french,
+        "Here is your first cell, an egg: a tenth of a millimetre. It is as many times larger than the smallest length as it is smaller than the visible universe.",
+        "Voici votre première cellule, un ovule : un dixième de millimètre. Il est autant de fois plus grand que la plus petite longueur qu’il est plus petit que l’univers visible.",
+      ),
+      say(
+        french,
+        "The sum is a geometric mean: the root of the Planck length times the width of the visible universe gives 0.12 millimetre.",
+        "Le calcul est une moyenne géométrique : la racine du produit de la longueur de Planck et de la largeur de l’univers visible donne 0,12 millimètre.",
+      ),
       0.00026,
-      "10³¹ fois de chaque côté",
-      "Écart avec les deux infinis",
+      say(french, "10³¹ times each way", "10³¹ fois de chaque côté"),
+      say(french, "Distance from each infinity", "Écart avec les deux infinis"),
       "",
     ),
     Stop(
       "adn",
-      "L’ADN, la recette de votre corps",
-      "ADN",
+      say(french, "DNA, the recipe of your body", "L’ADN, la recette de votre corps"),
+      say(french, "DNA", "ADN"),
       SEEN,
       0.53,
       0.595,
-      "Une échelle enroulée. Chaque barreau unit deux petites molécules, choisies parmi quatre : A, T, G et C. A va toujours avec T, G avec C. Lus dans l’ordre, comme les lettres d’un livre, trois milliards de barreaux disent à votre corps comment se construire.",
-      "A, T, G et C sont les initiales de l’adénine, la thymine, la guanine et la cytosine. Déplié, l’ADN d’une seule cellule mesure deux mètres. Les distances sont celles de sa forme B, mesurée aux rayons X. Ses atomes de carbone ont été forgés dans des étoiles.",
+      say(
+        french,
+        "A twisted ladder. Each rung joins two small molecules, chosen from four: A, T, G and C. A always goes with T, G with C. Read in order, like the letters of a book, three billion rungs tell your body how to build itself.",
+        "Une échelle enroulée. Chaque barreau unit deux petites molécules, choisies parmi quatre : A, T, G et C. A va toujours avec T, G avec C. Lus dans l’ordre, comme les lettres d’un livre, trois milliards de barreaux disent à votre corps comment se construire.",
+      ),
+      say(
+        french,
+        "A, T, G and C are the initials of adenine, thymine, guanine and cytosine. Unrolled, the DNA of a single cell is two metres long. The distances are those of its B form, measured by X‑rays. Its carbon atoms were forged in stars.",
+        "A, T, G et C sont les initiales de l’adénine, la thymine, la guanine et la cytosine. Déplié, l’ADN d’une seule cellule mesure deux mètres. Les distances sont celles de sa forme B, mesurée aux rayons X. Ses atomes de carbone ont été forgés dans des étoiles.",
+      ),
       9.0e-9,
       "",
       "",
@@ -293,13 +491,21 @@ export fn stops(): Array<Stop> {
     ),
     Stop(
       "atome",
-      "Un atome, surtout du vide",
-      "Atome",
+      say(french, "An atom, mostly empty", "Un atome, surtout du vide"),
+      say(french, "Atom", "Atome"),
       SEEN,
       0.595,
       0.665,
-      "L’électron n’est pas une bille sur une orbite : c’est une onde, et chaque point est un endroit où l’on pourrait le trouver. Le noyau est là, au centre, dessiné dix mille fois trop gros. C’est lui, un proton, que le LHC accélère.",
-      "Voici l’hydrogène, une fois excité : son onde prend cette forme, deux lobes et un anneau, que les physiciens notent 3d. Les points sont tirés exactement selon la chance d’y trouver l’électron ; les deux couleurs sont les crêtes et les creux de l’onde.",
+      say(
+        french,
+        "The electron is not a marble on an orbit: it is a wave, and each point is a place where it could be found. The nucleus is there, at the centre, drawn ten thousand times too large. It is this, a proton, that the LHC speeds up.",
+        "L’électron n’est pas une bille sur une orbite : c’est une onde, et chaque point est un endroit où l’on pourrait le trouver. Le noyau est là, au centre, dessiné dix mille fois trop gros. C’est lui, un proton, que le LHC accélère.",
+      ),
+      say(
+        french,
+        "This is hydrogen, once excited: its wave takes this shape, two lobes and a ring, which physicists call 3d. The points are drawn exactly by the chance of finding the electron there; the two colours are the crests and troughs of the wave.",
+        "Voici l’hydrogène, une fois excité : son onde prend cette forme, deux lobes et un anneau, que les physiciens notent 3d. Les points sont tirés exactement selon la chance d’y trouver l’électron ; les deux couleurs sont les crêtes et les creux de l’onde.",
+      ),
       3.17e-9,
       "",
       "",
@@ -307,13 +513,21 @@ export fn stops(): Array<Stop> {
     ),
     Stop(
       "proton",
-      "Un proton, en ébullition",
+      say(french, "A proton, boiling", "Un proton, en ébullition"),
       "Proton",
       SEEN,
       0.665,
       0.73,
-      "Trois quarks, reliés par des tubes de gluons qui les tirent comme des élastiques. Les quarks ne font qu’un centième de sa masse : le reste est l’énergie de leur agitation.",
-      "Les quarks sont les plus petits morceaux de matière connus ; les gluons, ce qui les colle. L’étalement de la charge est celui mesuré par des électrons. La forme des tubes vient de calculs où l’espace est une grille ; les couleurs sont une convention.",
+      say(
+        french,
+        "Three quarks, tied by tubes of gluons that pull them like rubber bands. The quarks make only a hundredth of its mass: the rest is the energy of their stirring.",
+        "Trois quarks, reliés par des tubes de gluons qui les tirent comme des élastiques. Les quarks ne font qu’un centième de sa masse : le reste est l’énergie de leur agitation.",
+      ),
+      say(
+        french,
+        "Quarks are the smallest known pieces of matter; gluons, what glues them. The spread of the charge is the one measured with electrons and muons. The shape of the tubes comes from computations where space is a grid; the colours are a convention.",
+        "Les quarks sont les plus petits morceaux de matière connus ; les gluons, ce qui les colle. L’étalement de la charge est celui mesuré avec des électrons et des muons. La forme des tubes vient de calculs où l’espace est une grille ; les couleurs sont une convention.",
+      ),
       4.0e-15,
       "",
       "",
@@ -321,13 +535,21 @@ export fn stops(): Array<Stop> {
     ),
     Stop(
       "collision",
-      "Deux protons se percutent",
+      say(french, "Two protons collide", "Deux protons se percutent"),
       "Collision",
       SEEN,
       0.73,
       0.8,
-      "Retour au cœur du détecteur, à l’instant du choc. Lancés presque à la vitesse de la lumière, les deux protons sont aplatis comme des crêpes. Leur énergie devient matière : des gerbes de particules qui n’existaient pas un instant plus tôt.",
-      "L’aplatissement est celui de la relativité : 7 000 fois, dessiné 30 fois. Les gerbes sont celles que les détecteurs voient, tirées ici au hasard.",
+      say(
+        french,
+        "Back to the heart of the detector, at the instant of the shock. Thrown almost at the speed of light, the two protons are flattened like pancakes. Their energy becomes matter: sprays of particles that did not exist a moment before.",
+        "Retour au cœur du détecteur, à l’instant du choc. Lancés presque à la vitesse de la lumière, les deux protons sont aplatis comme des crêpes. Leur énergie devient matière : des gerbes de particules qui n’existaient pas un instant plus tôt.",
+      ),
+      say(
+        french,
+        "The flattening is that of relativity: 7,000 times, drawn 30 times. The sprays are those the detectors see, drawn here at random.",
+        "L’aplatissement est celui de la relativité : 7 000 fois, dessiné 30 fois. Les gerbes sont celles que les détecteurs voient, tirées ici au hasard.",
+      ),
       2.0e-15,
       "",
       "",
@@ -335,13 +557,21 @@ export fn stops(): Array<Stop> {
     ),
     Stop(
       "higgs",
-      "Le champ de Higgs",
+      say(french, "The Higgs field", "Le champ de Higgs"),
       "Higgs",
       SEEN,
       0.8,
       0.88,
-      "Un choc sur des milliards fait vibrer le champ qui emplit tout l’espace : c’est le boson de Higgs. Au début, ce champ était au sommet de ce chapeau. En tombant dans le creux, il a donné leur masse aux particules.",
-      "Un boson est la vibration d’un champ, comme une note est celle d’une corde. Celui‑ci a été vu au CERN en 2012. La forme du chapeau est celle du modèle standard ; les mesures en cours cherchent à la vérifier.",
+      say(
+        french,
+        "One shock in billions makes the field that fills all space vibrate: that is the Higgs boson. At the beginning, this field sat on top of this hat. Falling into the hollow, it gave particles their mass.",
+        "Un choc sur des milliards fait vibrer le champ qui emplit tout l’espace : c’est le boson de Higgs. Au début, ce champ était au sommet de ce chapeau. En tombant dans le creux, il a donné leur masse aux particules.",
+      ),
+      say(
+        french,
+        "A boson is the vibration of a field, as a note is that of a string. This one was seen at CERN in 2012. The shape of the hat is that of the standard model; measurements now under way seek to check it.",
+        "Un boson est la vibration d’un champ, comme une note est celle d’une corde. Celui‑ci a été vu au CERN en 2012. La forme du chapeau est celle du modèle standard ; les mesures en cours cherchent à la vérifier.",
+      ),
       1.6e-18,
       "",
       "",
@@ -349,13 +579,21 @@ export fn stops(): Array<Stop> {
     ),
     Stop(
       "trame",
-      "Plus petit que tout ce qu’on a vu",
-      "Inconnu",
+      say(french, "Smaller than anything ever seen", "Plus petit que tout ce qu’on a vu"),
+      say(french, "Unknown", "Inconnu"),
       GUESS,
       0.88,
       0.95,
-      "Du Higgs aux cordes, il faut encore diviser la taille par dix, dix‑sept fois de suite : personne n’a exploré ces échelles. Voir plus petit demande plus d’énergie, et l’univers n’a eu cette énergie qu’à sa naissance : à mesure que la taille descend, l’âge remonte. Les deux arrivent ensemble au pied de l’anneau.",
-      "Ce filet est une image : si près du fond, l’espace lui‑même bouillonnerait. La boucle est celle des tailles et des énergies ; le temps, lui, ne recommence pas.",
+      say(
+        french,
+        "From the Higgs to the strings, the size must be divided by ten, seventeen times over: nobody has explored these scales. Seeing smaller takes more energy, and the universe had that energy only at its birth: as the size goes down, the age goes back. The two arrive together at the foot of the ring.",
+        "Du Higgs aux cordes, il faut encore diviser la taille par dix, dix‑sept fois de suite : personne n’a exploré ces échelles. Voir plus petit demande plus d’énergie, et l’univers n’a eu cette énergie qu’à sa naissance : à mesure que la taille descend, l’âge remonte. Les deux arrivent ensemble au pied de l’anneau.",
+      ),
+      say(
+        french,
+        "This net is a picture: so near the bottom, space itself would seethe. The loop is one of sizes and energies; time does not begin again.",
+        "Ce filet est une image : si près du fond, l’espace lui‑même bouillonnerait. La boucle est celle des tailles et des énergies ; le temps, lui, ne recommence pas.",
+      ),
       1.0e-19,
       "",
       "",
@@ -366,7 +604,7 @@ export fn stops(): Array<Stop> {
 
 // Where the ring is at `at`, from 0 to 1.
 export fn momentAt(at: number): Moment {
-  const all = stops();
+  const all = stops(false);
   let place = at;
   if (place >= 0.95) place -= 1.0;
   let stop = 0;
@@ -418,31 +656,33 @@ export fn placeOf(seconds: number): number {
   return high;
 }
 
-// --- Numbers as French writes them -----------------------------------------
+// --- Numbers as each language writes them ----------------------------------
 
-fn grouped(n: number): String {
+// Thousands parted: by a comma in English, by a space in French.
+fn grouped(n: number, french: bool): String {
   let rest = n.round();
   let out = "";
   while (rest >= 1000.0) {
     const last = rest % 1000.0;
-    out = ` ${`${last}`.padStart(3, "0")}${out}`;
+    out = `${say(french, ",", " ")}${`${last}`.padStart(3, "0")}${out}`;
     rest = ((rest - last) / 1000.0).round();
   }
   return `${rest}${out}`;
 }
 
 // Three figures that count, or two.
-fn figures(x: number, count: i32): String {
+fn figures(x: number, count: i32, french: bool): String {
   if (x >= 100.0) {
     const step = (10.0).pow((Math.log(x) / Math.LN10 + 1e-9).floor() + 1.0 - count.toF64());
-    return grouped((x / step).round() * step.max(1.0));
+    return grouped((x / step).round() * step.max(1.0), french);
   }
   let digits = count - 1;
   if (x >= 10.0) digits -= 1;
   let text = x.toFixed(digits);
   while (text.includes(".") && text.endsWith("0")) text = text.slice(0, text.length - 1);
   if (text.endsWith(".")) text = text.slice(0, text.length - 1);
-  return text.replaceAll(".", ",");
+  if (french) return text.replaceAll(".", ",");
+  return text;
 }
 
 fn power(x: number): String {
@@ -455,108 +695,183 @@ fn power(x: number): String {
   return out + raised[size % 10];
 }
 
-// French counts from two: 1,9 million, 2 millions.
-fn counted(x: number, count: i32, one: String, more: String): String {
-  if (x >= 1.95) return `${figures(x, count)} ${more}`;
-  return `${figures(x, count)} ${one}`;
+// French counts from two (1,9 million, 2 millions); English says one for
+// exactly one.
+fn counted(x: number, count: i32, one: String, more: String, french: bool): String {
+  const text = figures(x, count, french);
+  if (french) {
+    if (x >= 1.95) return `${text} ${more}`;
+    return `${text} ${one}`;
+  }
+  if (text == "1") return `${text} ${one}`;
+  return `${text} ${more}`;
 }
 
-export fn ageText(seconds: number): String {
-  if (seconds < 0.001) return `${power(seconds)} seconde`;
-  if (seconds < 120.0) return counted(seconds, 2, "seconde", "secondes");
-  if (seconds < 7200.0) return `${figures(seconds / 60.0, 2)} minutes`;
-  if (seconds < 172800.0) return `${figures(seconds / 3600.0, 2)} heures`;
+export fn ageText(seconds: number, french: bool): String {
+  if (seconds < 0.001) return `${power(seconds)} ${say(french, "second", "seconde")}`;
+  if (seconds < 120.0) return counted(
+    seconds,
+    2,
+    say(french, "second", "seconde"),
+    say(french, "seconds", "secondes"),
+    french,
+  );
+  if (seconds < 7200.0) return `${figures(seconds / 60.0, 2, french)} minutes`;
+  if (
+    seconds < 172800.0
+  ) return `${figures(seconds / 3600.0, 2, french)} ${say(french, "hours", "heures")}`;
   const years = seconds / YEAR;
-  if (years < 2.0) return `${figures(seconds / 86400.0, 2)} jours`;
-  if (years < 1e6) return `${figures(years, 2)} ans`;
+  if (
+    years < 2.0
+  ) return `${figures(seconds / 86400.0, 2, french)} ${say(french, "days", "jours")}`;
+  if (years < 1e6) return `${figures(years, 2, french)} ${say(french, "years", "ans")}`;
   let count = 2;
   if (years >= 1e10 || (years >= 1e7 && years < 1e9)) count = 3;
-  if (years < 1e9) return counted(years / 1e6, count, "million d’années", "millions d’années");
-  return counted(years / 1e9, count, "milliard d’années", "milliards d’années");
+  if (years < 1e9) return counted(
+    years / 1e6,
+    count,
+    say(french, "million years", "million d’années"),
+    say(french, "million years", "millions d’années"),
+    french,
+  );
+  return counted(
+    years / 1e9,
+    count,
+    say(french, "billion years", "milliard d’années"),
+    say(french, "billion years", "milliards d’années"),
+    french,
+  );
 }
 
-export fn sizeText(metres: number): String {
+export fn sizeText(metres: number, french: bool): String {
   const light = metres / 9.4607e15;
   if (light >= 1e6) return counted(
     light / 1e6,
     2,
-    "million d’années‑lumière",
-    "millions d’années‑lumière",
+    say(french, "million light‑years", "million d’années‑lumière"),
+    say(french, "million light‑years", "millions d’années‑lumière"),
+    french,
   );
-  if (light >= 1.0) return counted(light, 2, "année‑lumière", "années‑lumière");
+  if (light >= 1.0) return counted(
+    light,
+    2,
+    say(french, "light‑year", "année‑lumière"),
+    say(french, "light‑years", "années‑lumière"),
+    french,
+  );
   if (metres >= 1.8e10 * 1440.0) return counted(
     light * 365.25,
     2,
-    "jour de lumière",
-    "jours de lumière",
+    say(french, "light‑day", "jour de lumière"),
+    say(french, "light‑days", "jours de lumière"),
+    french,
   );
   if (metres >= 1.8e10 * 60.0) return counted(
     light * 8766.0,
     2,
-    "heure de lumière",
-    "heures de lumière",
+    say(french, "light‑hour", "heure de lumière"),
+    say(french, "light‑hours", "heures de lumière"),
+    french,
   );
   if (metres >= 1.8e10) return counted(
     light * 525960.0,
     2,
-    "minute de lumière",
-    "minutes de lumière",
+    say(french, "light‑minute", "minute de lumière"),
+    say(french, "light‑minutes", "minutes de lumière"),
+    french,
   );
-  if (metres >= 1e9) return counted(metres / 1e9, 2, "million de km", "millions de km");
-  if (metres >= 1000.0) return `${figures(metres / 1000.0, 2)} km`;
-  if (metres >= 1.0) return counted(metres, 2, "mètre", "mètres");
-  if (metres >= 0.01) return counted(metres * 100.0, 2, "centimètre", "centimètres");
-  if (metres >= 1e-5) return counted(metres * 1000.0, 2, "millimètre", "millimètres");
-  if (metres >= 1e-10) return counted(metres * 1e9, 2, "nanomètre", "nanomètres");
-  return `${power(metres)} mètre`;
+  if (metres >= 1e9) return counted(
+    metres / 1e9,
+    2,
+    say(french, "million km", "million de km"),
+    say(french, "million km", "millions de km"),
+    french,
+  );
+  if (metres >= 1000.0) return `${figures(metres / 1000.0, 2, french)} km`;
+  if (metres >= 1.0) return counted(
+    metres,
+    2,
+    say(french, "metre", "mètre"),
+    say(french, "metres", "mètres"),
+    french,
+  );
+  if (metres >= 0.01) return counted(
+    metres * 100.0,
+    2,
+    say(french, "centimetre", "centimètre"),
+    say(french, "centimetres", "centimètres"),
+    french,
+  );
+  if (metres >= 1e-5) return counted(
+    metres * 1000.0,
+    2,
+    say(french, "millimetre", "millimètre"),
+    say(french, "millimetres", "millimètres"),
+    french,
+  );
+  if (metres >= 1e-10) return counted(
+    metres * 1e9,
+    2,
+    say(french, "nanometre", "nanomètre"),
+    say(french, "nanometres", "nanomètres"),
+    french,
+  );
+  return `${power(metres)} ${say(french, "metre", "mètre")}`;
 }
 
-fn heatText(kelvin: number): String {
-  if (kelvin > 100000.0) return `${power(kelvin)} degrés`;
-  if (kelvin > 400.0) return `${figures(kelvin, 2)} degrés`;
-  return `−${figures(273.15 - kelvin, 3)} °C`;
+fn heatText(kelvin: number, french: bool): String {
+  const degrees = say(french, "degrees", "degrés");
+  if (kelvin > 100000.0) return `${power(kelvin)} ${degrees}`;
+  if (kelvin > 400.0) return `${figures(kelvin, 2, french)} ${degrees}`;
+  return `−${figures(273.15 - kelvin, 3, french)} °C`;
 }
 
 // The three figures under a stop. For the times, `shown` is the part of the
 // box seen, `side` its side in millions of parsecs; for the things of today,
 // `shown` is the width itself, in metres.
-export fn told(m: Moment, side: number, shown: number): Told {
-  const s = stops()[m.stop];
+export fn told(m: Moment, side: number, shown: number, french: bool): Told {
+  const s = stops(french)[m.stop];
+  const universe = say(french, "Age of the universe", "Âge de l’univers");
+  const width = say(french, "Width of what is shown", "Largeur de ce qui est montré");
   if (s.size > 0.0) {
-    let first = ageText(m.seconds);
-    let firstName = "Âge de l’univers";
+    let first = ageText(m.seconds, french);
+    let firstName = universe;
     let fact = s.fact;
     let name = s.factName;
     // To see as small as this takes an energy the universe had at that age.
     if (fact == "") {
-      fact = ageText(matching(shown));
-      name = "L’univers avait cette énergie à l’âge de";
+      fact = ageText(matching(shown), french);
+      name = say(
+        french,
+        "The universe had this energy at age",
+        "L’univers avait cette énergie à l’âge de",
+      );
     }
     // Where the ring closes, that age is the first figure: it goes back as
     // the size goes down, and both come together to the first instant.
     if (s.id == "trame") {
       first = fact;
-      firstName = "Âge à cette énergie";
-      fact = "hors de portée";
-      name = "Énergie pour le voir";
+      firstName = say(french, "Age at that energy", "Âge à cette énergie");
+      fact = say(french, "out of reach", "hors de portée");
+      name = say(french, "Energy needed to see it", "Énergie pour le voir");
     }
-    return Told(first, firstName, sizeText(shown), "Largeur de ce qui est montré", fact, name);
+    return Told(first, firstName, sizeText(shown, french), width, fact, name);
   }
   // The foot of the ring, where the smallest and the first are one.
   if (m.stop == 0) return Told(
-    "10⁻⁴³ seconde",
-    "Premier instant",
-    "10⁻³⁵ mètre",
-    "Plus petite longueur",
-    "10³² degrés",
-    "Température",
+    say(french, "10⁻⁴³ second", "10⁻⁴³ seconde"),
+    say(french, "First instant", "Premier instant"),
+    say(french, "10⁻³⁵ metre", "10⁻³⁵ mètre"),
+    say(french, "Smallest length", "Plus petite longueur"),
+    say(french, "10³² degrees", "10³² degrés"),
+    say(french, "Temperature", "Température"),
   );
-  const first = ageText(m.seconds);
-  let heat = "hors de portée";
-  let wide = "au‑delà de toute mesure";
+  const first = ageText(m.seconds, french);
+  let heat = say(french, "out of reach", "hors de portée");
+  let wide = say(french, "beyond any measure", "au‑delà de toute mesure");
   if (m.stop >= 2) {
-    heat = heatText(m.kelvin);
-    wide = sizeText(m.a * side * 3.0857e22 * shown);
+    heat = heatText(m.kelvin, french);
+    wide = sizeText(m.a * side * 3.0857e22 * shown, french);
   }
-  return Told(first, "Âge de l’univers", wide, "Largeur de ce qui est montré", heat, "Température");
+  return Told(first, universe, wide, width, heat, say(french, "Temperature", "Température"));
 }

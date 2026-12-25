@@ -1,4 +1,5 @@
 import * as matter from "./matter.peras";
+import { french, tr } from "./lang.ts";
 import { eyeAt } from "./path.apeiron";
 import type { Passage } from "./forge.ts";
 import type { Name } from "./names.ts";
@@ -358,7 +359,9 @@ const PLAIN: Vec3[] = [
   [0.42, 0.66, 0.7],
   [0.16, 0.3, 0.72],
 ];
-const FRENCH = ["Mercure", "Vénus", "Terre", "Mars", "Jupiter", "Saturne", "Uranus", "Neptune"];
+const PLANET_NAMES = french
+  ? ["Mercure", "Vénus", "Terre", "Mars", "Jupiter", "Saturne", "Uranus", "Neptune"]
+  : ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"];
 /** The Earth's axis on its orbit. */
 const LEANS = 23.4393 * (Math.PI / 180);
 
@@ -706,7 +709,7 @@ export function today(
       const r = 0.419 * Math.hypot(way[0] ?? 0, way[1] ?? 0, way[2] ?? 0);
       const limb = (r * AWAY) / Math.sqrt(Math.max(AWAY * AWAY - r * r, 0.01));
       names.push({
-        text: "Carte du satellite Planck",
+        text: tr("Map by the Planck satellite", "Carte du satellite Planck"),
         at: plus(from, tall ? [-0.17, -limb - 0.035, 0] : [limb * 0.8, -limb * 0.62, 0]),
         seen: held(xl),
       });
@@ -715,9 +718,13 @@ export function today(
       const n = held(xq);
       const at = (y: number, z: number): Vec3 =>
         plus(scaled3(applied(axis, [0, y, 0]), reachOfJets), [0, z, AWAY]);
-      names.push({ text: "Trou noir", at: at(0, -0.035), seen: n });
+      names.push({ text: tr("Black hole", "Trou noir"), at: at(0, -0.035), seen: n });
       names.push({ text: "Jet", at: at(0.19, 0), seen: n });
-      names.push({ text: "Nuage de 500 000 années‑lumière", at: at(-0.37, 0), seen: n });
+      names.push({
+        text: tr("Cloud of 500,000 light‑years", "Nuage de 500 000 années‑lumière"),
+        at: at(-0.37, 0),
+        seen: n,
+      });
     }
     if (holed > 0) {
       const n = held(xh);
@@ -727,9 +734,17 @@ export function today(
       const side = unit([-eye[2], 0, eye[0]]);
       // The star first; what is always there is named once it is gone.
       const quiet = passage === null ? n : n * smooth(15, 16.5, gone);
-      names.push({ text: "Ombre", at: at([0, 0, 0]), seen: quiet });
-      names.push({ text: "Vient vers nous", at: at(scaled3(side, 10.5)), seen: quiet });
-      names.push({ text: "S’éloigne", at: at(scaled3(side, -10.5)), seen: quiet });
+      names.push({ text: tr("Shadow", "Ombre"), at: at([0, 0, 0]), seen: quiet });
+      names.push({
+        text: tr("Comes toward us", "Vient vers nous"),
+        at: at(scaled3(side, 10.5)),
+        seen: quiet,
+      });
+      names.push({
+        text: tr("Moves away", "S’éloigne"),
+        at: at(scaled3(side, -10.5)),
+        seen: quiet,
+      });
       const starAt = (k: number, below: number): Vec3 =>
         plus(applied(starway, [0, 1, 2].map((x) => told(passage?.ways, 6, 3 * k + x)) as Vec3), [
           0,
@@ -738,12 +753,12 @@ export function today(
         ]);
       const starred = passage === null ? 0 : smooth(-0.1, 0.1, xh) * (1 - smooth(0.8, 0.95, xh));
       names.push({
-        text: "Étoile géante",
+        text: tr("Giant star", "Étoile géante"),
         at: starAt(0, 2.6),
         seen: starred * smooth(0.6, 1.6, gone) * (1 - smooth(3.6, 4.4, gone)),
       });
       names.push({
-        text: "Étoile déchirée",
+        text: tr("Torn star", "Étoile déchirée"),
         at: starAt(0, 2.6),
         seen: starred * smooth(6, 7, gone) * (1 - smooth(9.4, 10.4, gone)),
       });
@@ -752,10 +767,10 @@ export function today(
       smooth(from, from + 0.006, place) * (1 - smooth(to - 0.006, to, place));
     if (system > 0) {
       const s = calmly(0.326, 0.351);
-      names.push({ text: "Soleil", at: inOrbit([0, -0.045, 0]), seen: s });
+      names.push({ text: tr("Sun", "Soleil"), at: inOrbit([0, -0.045, 0]), seen: s });
       for (const [i, p] of planets.entries())
         names.push({
-          text: FRENCH[i] ?? "",
+          text: PLANET_NAMES[i] ?? "",
           at: plus(inOrbit(p), [0, -((RADII[i] ?? 0) + 0.016) * sizeOfAll, 0]),
           seen: s,
         });
@@ -763,18 +778,18 @@ export function today(
     if (disc > 0)
       names.push(
         {
-          text: "Trou noir central",
+          text: tr("Central black hole", "Trou noir central"),
           at: thing("galaxie").from,
           seen: calmly(0.292, 0.31),
         },
         {
-          text: "Nous sommes ici",
+          text: tr("We are here", "Nous sommes ici"),
           at: plus(thing("galaxie").from, applied(thing("galaxie").way, SUN_IN_GALAXY)),
           seen: calmly(0.292, 0.316),
         },
       );
     if (earthly > 0) {
-      names.push({ text: "Genève", at: seenAt([0, 0, 0]), seen: calmly(0.385, 0.4) });
+      names.push({ text: tr("Geneva", "Genève"), at: seenAt([0, 0, 0]), seen: calmly(0.385, 0.4) });
       const n = calmly(0.4125, 0.4275);
       for (const [text, x, y, z] of PLACES) names.push({ text, at: seenAt([x, y, z]), seen: n });
     }
@@ -786,16 +801,24 @@ export function today(
           plus(plus(plus(HALL, BEAM, x), [0, 1, 0], y), INWARD, z + (gone * gone) / 8486),
         );
       };
-      names.push({ text: "Aimant, −271 °C", at: at(e.along + 5.5, 0.52, 0), seen: n });
-      names.push({ text: "Hélium", at: at(e.along + 7, 0.85, -0.82), seen: n });
+      names.push({
+        text: tr("Magnet, −271 °C", "Aimant, −271 °C"),
+        at: at(e.along + 5.5, 0.52, 0),
+        seen: n,
+      });
+      names.push({ text: tr("Helium", "Hélium"), at: at(e.along + 7, 0.85, -0.82), seen: n });
     }
     if (hall > 0) {
       const n = calmly(0.4685, 0.482);
       const at = (x: number, y: number, z: number): Vec3 =>
         seenAt(plus(plus(plus(HALL, BEAM, x), [0, 1, 0], y), INWARD, z));
-      names.push({ text: "Vous", at: at(-13.1, -2.5, 0.12), seen: n });
+      names.push({ text: tr("You", "Vous"), at: at(-13.1, -2.5, 0.12), seen: n });
       names.push({ text: "Collision", at: at(0, 0.9, 0), seen: n });
-      names.push({ text: "Aimant toroïdal", at: at(-11.4, 3.6, 8.7), seen: n });
+      names.push({
+        text: tr("Toroid magnet", "Aimant toroïdal"),
+        at: at(-11.4, 3.6, 8.7),
+        seen: n,
+      });
     }
 
     const written = held(inside(place, "adn")) * shut;
@@ -974,8 +997,8 @@ const PLACES: [string, number, number, number][] = [
   ["CMS", 840, 340, 4120],
   ["ALICE", -3530, 280, -2330],
   ["LHCb", 2360, 210, -3460],
-  ["Genève", 6200, 200, -7700],
-  ["Lac Léman", 11800, 0, 700],
+  [tr("Geneva", "Genève"), 6200, 200, -7700],
+  [tr("Lake Geneva", "Lac Léman"), 11800, 0, 700],
   ["Salève", 9000, 1700, -17500],
   ["Mont Blanc", 61600, 6900, -49000],
 ];

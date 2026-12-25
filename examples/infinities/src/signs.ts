@@ -3,6 +3,8 @@
 // the magnets and on the wall, of which only the ink is read; on its right
 // the plates, whole.
 
+import { tr } from "./lang.ts";
+
 const SIDE = 1024;
 const [WIDE, HIGH] = [SIDE / 2, SIDE / 8];
 
@@ -45,12 +47,13 @@ export function signs(): HTMLCanvasElement {
     pen.stroke();
   };
 
-  for (const [i, text] of ["DIPÔLE  0731", "DIPÔLE  0732", "DIPÔLE  0733"].entries())
+  const dipole = tr("DIPOLE", "DIPÔLE");
+  for (const [i, number] of ["0731", "0732", "0733"].entries())
     cell(0, i * HIGH, WIDE, HIGH, () => {
-      words(text, 74, "#fff", [14, HIGH / 2 + 4, WIDE - 28]);
+      words(`${dipole}  ${number}`, 74, "#fff", [14, HIGH / 2 + 4, WIDE - 28]);
     });
   cell(0, 4 * HIGH, WIDE, HIGH, () => {
-    words("SECTEUR 8‑1", 88, "#fff", [10, HIGH / 2 + 4, WIDE - 20], 800);
+    words(tr("SECTOR 8‑1", "SECTEUR 8‑1"), 88, "#fff", [10, HIGH / 2 + 4, WIDE - 20], 800);
   });
 
   // The way out, how far, and somebody who goes there.
@@ -103,8 +106,8 @@ export function signs(): HTMLCanvasElement {
         [290, 132],
       ],
     );
-    words("SORTIE", 46, pale, [356, 94, 130], 800);
-    words("1 650 m", 62, pale, [206, 190, 280]);
+    words(tr("EXIT", "SORTIE"), 46, pale, [356, 94, 130], 800);
+    words(tr("1,650 m", "1 650 m"), 62, pale, [206, 190, 280]);
   });
 
   // Beware of the cold.
@@ -134,8 +137,8 @@ export function signs(): HTMLCanvasElement {
       for (const side of [-0.5, 0.5])
         line(9, [fork, [fork[0] + 18 * Math.sin(a + side), fork[1] + 18 * Math.cos(a + side)]]);
     }
-    words("FROID", 52, "#17181a", [46, 62, w - 92], 800);
-    words("HÉLIUM −271 °C", 30, "#17181a", [16, 440, w - 32], 700);
+    words(tr("COLD", "FROID"), 52, "#17181a", [46, 62, w - 92], 800);
+    words(tr("HELIUM −271 °C", "HÉLIUM −271 °C"), 30, "#17181a", [16, 440, w - 32], 700);
   });
   return paper;
 }

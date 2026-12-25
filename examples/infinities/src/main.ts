@@ -4,7 +4,8 @@ import { COUNT } from "./cosmos.ts";
 import type { News, Order } from "./forge.ts";
 import Forge from "./forge.ts?worker&inline";
 import { hand } from "./hand.ts";
-import { matching, momentAt, placeOf, stops, told, type Moment } from "./journey.apeiron";
+import { matching, momentAt, placeOf, stops, told, word, type Moment } from "./journey.apeiron";
+import { french, locale, tr } from "./lang.ts";
 import { glow } from "./light.ts";
 import { names } from "./names.ts";
 import { wideAt } from "./path.apeiron";
@@ -60,7 +61,7 @@ const LOOP = 420;
 /** The side of the sheet of fluid, in cells: a finger covers five of them. */
 const CELLS = TOTAL > COUNT ? 256 : 128;
 
-const journey = stops();
+const journey = stops(french);
 const sky = scene(canvas, TOTAL, LOOP);
 const photos = pictures(sky.gl, TOTAL > COUNT ? 4096 : 2048);
 const solid = solids(sky.gl, photos);
@@ -288,7 +289,11 @@ function progress(part: number, words: string): void {
   $("doing").textContent = words;
 }
 forge.addEventListener("error", (e) => {
-  dispatchEvent(new ErrorEvent("error", { message: e.message || "le calcul n’a pas pu démarrer" }));
+  dispatchEvent(
+    new ErrorEvent("error", {
+      message: e.message || tr("the computation could not start", "le calcul n’a pas pu démarrer"),
+    }),
+  );
 });
 /** The last state of the universe, kept until its galaxies are placed. */
 let latest: Uint16Array | null = null;
@@ -326,7 +331,7 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
       if (news.index > 0)
         progress(
           Math.round(news.a * 100),
-          `Gravité de 262 144 masses : ${told(momentAt(placeOf(clock.age(news.a) * 3.15576e16)), SIDE, 1).first}`,
+          `${tr("Gravity on 262,144 masses", "Gravité de 262 144 masses")}${tr(": ", " : ")}${told(momentAt(placeOf(clock.age(news.a) * 3.15576e16)), SIDE, 1, french).first}`,
         );
       break;
     case "ready":
@@ -339,7 +344,10 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
         $("wait").hidden = true;
       }, 700);
       $("computed").textContent =
-        `262 144 masses, 13,7 milliards d’années calculées ici en ${(news.ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} s`;
+        tr(
+          "262,144 masses, 13.7 billion years computed here in ",
+          "262 144 masses, 13,7 milliards d’années calculées ici en ",
+        ) + `${(news.ms / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} s`;
       ($("measure") as HTMLButtonElement).disabled = false;
       break;
     case "form":
@@ -353,7 +361,8 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
       passes(news);
       break;
     case "round":
-      $("verdict").textContent = `Tour ${String(news.done)} sur ${String(ROUNDS)}…`;
+      $("verdict").textContent =
+        `${tr("Round", "Tour")} ${String(news.done)} ${tr("of", "sur")} ${String(ROUNDS)}…`;
       break;
     case "race":
       raced?.(news);
@@ -698,7 +707,7 @@ function say(m: Moment): void {
   const s0 = journey[m.stop];
   const dived = nearOf(was(place)) / 0.62 / Math.exp(diveOf(was(place)) + plunge(place));
   const wide = (s0 !== undefined && s0.size > 0 ? wideAt(place) : dived) / zoom;
-  const t = told(m, SIDE, wide);
+  const t = told(m, SIDE, wide, french);
   for (const [id, text] of [
     ["first", t.first],
     ["second", t.second],
@@ -734,12 +743,12 @@ function say(m: Moment): void {
     },
     opening ? 0 : 350,
   );
-  $("name").textContent = s.short === "Vous" ? "Vous, au milieu" : s.short;
+  $("name").textContent = s.id === "vous" ? tr("You, in the middle", "Vous, au milieu") : s.short;
   $("said").textContent = s.name;
   write("text", s.text);
   write("why", s.why);
   $("credit").textContent = s.credit;
-  $("standing").textContent = s.standing;
+  $("standing").textContent = word(s.standing, french);
   $("standing").dataset.kind = s.standing;
   bar.setAttribute("aria-valuetext", s.name);
   tie = s.size > 0 && s.fact === "" ? placeOf(matching(s.size)) : null;
@@ -768,7 +777,7 @@ $("fold").addEventListener("click", () => {
 
 function play(on: boolean): void {
   playing = on;
-  $("play").setAttribute("aria-label", on ? "Pause" : "Lecture");
+  $("play").setAttribute("aria-label", on ? "Pause" : tr("Play", "Lecture"));
   $("play").dataset.on = String(on);
 }
 $("play").addEventListener("click", () => {
@@ -818,14 +827,16 @@ $("run").addEventListener("click", () => {
     for (const name of ["peras", "plain"] as const) {
       $(`${name}-bar`).style.width = `${String((ms[name] / most) * 100)}%`;
       $(`${name}-ms`).textContent =
-        `${ms[name].toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ms`;
+        `${ms[name].toLocaleString(locale, { maximumFractionDigits: 1 })} ms`;
+      $(`${name}-run`).hidden = false;
     }
     const ratio = ms.plain / ms.peras;
-    const by = Math.max(ratio, 1 / ratio).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-    $("verdict").textContent =
-      `Sur cet appareil, Peras est ${by} fois plus ${ratio >= 1 ? "rapide" : "lent"}.`;
+    const by = Math.max(ratio, 1 / ratio).toLocaleString(locale, { maximumFractionDigits: 2 });
+    $("verdict").textContent = french
+      ? `Sur cet appareil, Peras est ${by} fois plus ${ratio >= 1 ? "rapide" : "lent"}.`
+      : `On this device, Peras is ${by} times ${ratio >= 1 ? "faster" : "slower"}.`;
     button.disabled = false;
-    button.textContent = "Mesurer de nouveau";
+    button.textContent = tr("Measure again", "Mesurer de nouveau");
   };
   ask({ kind: "race", rounds: ROUNDS });
 });

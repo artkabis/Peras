@@ -112,7 +112,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
       ...(executablePath !== undefined && { executablePath }),
     });
-    page = await browser.newPage({ viewport: { width: 480, height: 640 } });
+    // In French, as the owner reads it; English has its own test.
+    page = await browser.newPage({ locale: "fr-FR", viewport: { width: 480, height: 640 } });
     heard(page);
     await page.route(/fonts\.g/, (route) => route.abort());
     await page.addInitScript(thinned, 64);
@@ -812,21 +813,36 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     const j = (await server.ssrLoadModule(
       "/src/journey.apeiron",
     )) as typeof import("../src/journey.apeiron");
-    const stops = j.stops();
+    const stops = j.stops(true);
+    expect(j.stops(false).map((s) => [s.id, s.from, s.to, s.standing])).toEqual(
+      stops.map((s) => [s.id, s.from, s.to, s.standing]),
+    );
     for (const [i, s] of stops.entries()) {
       if (i > 0) expect(s.from).toBe(stops[i - 1]?.to);
       expect(j.momentAt((((s.from + s.to) / 2) % 1) + (s.from + s.to < 0 ? 1 : 0)).stop).toBe(i);
     }
     // The ring has no end: 0.95 and -0.05 are one place.
     expect(stops[0]?.from).toBeCloseTo((stops.at(-1)?.to ?? 0) - 1, 9);
-    expect(j.ageText(13.787e9 * 31557600)).toBe("13,8 milliards d’années");
-    expect(j.sizeText(9e-9)).toBe("9 nanomètres");
-    expect(j.sizeText(2.4e4)).toBe("24 km");
-    expect(j.sizeText(6.3)).toBe("6,3 mètres");
-    expect(j.sizeText(9e12)).toBe("8,3 heures de lumière");
-    // As French counts: from two.
-    expect(j.sizeText(1.5 * 9.4607e21)).toBe("1,5 million d’années‑lumière");
-    expect(j.ageText(1.96e9 * 31557600)).toBe("2 milliards d’années");
+    for (const [seconds, english, french] of [
+      [13.787e9 * 31557600, "13.8 billion years", "13,8 milliards d’années"],
+      [1.96e9 * 31557600, "2 billion years", "2 milliards d’années"],
+      [1, "1 second", "1 seconde"],
+    ] as const) {
+      expect(j.ageText(seconds, false)).toBe(english);
+      expect(j.ageText(seconds, true)).toBe(french);
+    }
+    // French counts from two; English says one for exactly one.
+    for (const [metres, english, french] of [
+      [9e-9, "9 nanometres", "9 nanomètres"],
+      [2.4e4, "24 km", "24 km"],
+      [6.3, "6.3 metres", "6,3 mètres"],
+      [1, "1 metre", "1 mètre"],
+      [9e12, "8.3 light‑hours", "8,3 heures de lumière"],
+      [1.5 * 9.4607e21, "1.5 million light‑years", "1,5 million d’années‑lumière"],
+    ] as const) {
+      expect(j.sizeText(metres, false)).toBe(english);
+      expect(j.sizeText(metres, true)).toBe(french);
+    }
     // Every photograph shown is credited where it is explained.
     const pictured = ["lumiere", "quasar", "amas", "galaxie", "soleil", "terre", "cern"];
     for (const s of stops) expect(s.credit.includes("NASA")).toBe(pictured.includes(s.id));
@@ -862,12 +878,52 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       [size, age] = [wide, tied];
     }
     // And they come to the figures the first stop begins with.
-    const told = (place: number): (string | undefined)[] => {
-      const t = j.told(j.momentAt(place), 150, wideAt(Math.min(place, 0.9499)));
+    const told = (place: number, french: boolean): (string | undefined)[] => {
+      const t = j.told(j.momentAt(place), 150, wideAt(Math.min(place, 0.9499)), french);
       return [t.first, t.second];
     };
-    expect(told(0.9499)).toEqual(["10⁻⁴³ seconde", "10⁻³⁵ mètre"]);
-    expect(told(0.9501)).toEqual(told(0.9499));
+    expect(told(0.9499, true)).toEqual(["10⁻⁴³ seconde", "10⁻³⁵ mètre"]);
+    expect(told(0.9499, false)).toEqual(["10⁻⁴³ second", "10⁻³⁵ metre"]);
+    for (const french of [true, false]) expect(told(0.9501, french)).toEqual(told(0.9499, french));
+  });
+
+  it("speaks English, and French where the browser's main language is French", async () => {
+    const seen = async (locale: string): Promise<(string | null)[]> => {
+      const own = await browser.newPage({ locale, viewport: { width: 360, height: 640 } });
+      heard(own);
+      await own.route(/fonts\.g/, (route) => route.abort());
+      await own.addInitScript(thinned, 64);
+      await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#terre`);
+      await own.locator("#name", { hasText: /\S/ }).waitFor({ timeout: 90_000 });
+      const said = [await own.evaluate(() => document.documentElement.lang), await own.title()];
+      for (const id of ["measure", "standing", "name", "second-name"])
+        said.push((await own.textContent(`#${id}`)) ?? "");
+      said.push((await own.locator("#measured a").getAttribute("href")) ?? "");
+      await own.goto("about:blank");
+      await own.close();
+      return said;
+    };
+    const english = [
+      "en",
+      "The two infinities",
+      "Measure Peras",
+      "observed",
+      "Earth",
+      "Width of what is shown",
+      expect.stringContaining("/docs/en/"),
+    ];
+    const french = [
+      "fr",
+      "Les deux infinis",
+      "Mesurer Peras",
+      "observé",
+      "Terre",
+      "Largeur de ce qui est montré",
+      expect.stringContaining("/docs/fr/"),
+    ];
+    expect(await seen("en-US")).toEqual(english);
+    expect(await seen("de-DE")).toEqual(english);
+    expect(await seen("fr-CA")).toEqual(french);
   });
 
   it("writes every figure whole on a small phone", async () => {
@@ -877,11 +933,14 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     const { wideAt } = (await server.ssrLoadModule(
       "/src/path.apeiron",
     )) as typeof import("../src/path.apeiron");
-    const figures = Array.from({ length: 1000 }, (_, i) => {
-      const [m, place] = [j.momentAt(i / 1000), i / 1000 >= 0.95 ? i / 1000 - 1 : i / 1000];
-      const t = j.told(m, 150, (j.stops()[m.stop]?.size ?? 0) > 0 ? wideAt(place) : 0.7);
-      return [t.first, t.second, t.firstName, t.secondName];
-    });
+    const sizes = j.stops(false).map((s) => s.size);
+    const figures = [true, false].flatMap((french) =>
+      Array.from({ length: 1000 }, (_, i) => {
+        const [m, place] = [j.momentAt(i / 1000), i / 1000 >= 0.95 ? i / 1000 - 1 : i / 1000];
+        const t = j.told(m, 150, (sizes[m.stop] ?? 0) > 0 ? wideAt(place) : 0.7, french);
+        return [t.first, t.second, t.firstName, t.secondName];
+      }),
+    );
     const small = await browser.newPage({ viewport: { width: 360, height: 740 } });
     await small.route(/fonts\.g|main\.ts/, (route) => route.abort());
     await small.goto(server.resolvedUrls?.local[0] ?? "");
@@ -1198,8 +1257,13 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await page.locator("#sheet").waitFor({ state: "hidden" });
     expect(Number(await page.inputValue("#time"))).toBeLessThan(0.838);
     await page.click("#measure");
+    // Two empty bars of one length read as two equal speeds (M096).
+    expect(await page.locator("#peras-run").isVisible()).toBe(false);
+    expect(await page.locator("#plain-run").isVisible()).toBe(false);
     await page.click("#run");
     await page.locator("#verdict", { hasText: "Sur cet appareil" }).waitFor({ timeout: 60_000 });
+    expect(await page.locator("#peras-run").isVisible()).toBe(true);
+    expect(await page.locator("#plain-run").isVisible()).toBe(true);
     // What was measured on two computers is told beside, from their files, to
     // two figures, with where it comes from (decision 0092).
     const computers = ["results.json", "second/results.json"].map(
