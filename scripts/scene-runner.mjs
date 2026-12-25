@@ -74,7 +74,7 @@ function filled([corners, faces, lamps, sheets], told) {
     sheets.slice(0, 9 * many),
   ]);
 }
-/** The people of the tunnel, as examples/infinities/src/yard.ts unpacks them. */
+/** The people of the tunnel, as examples/infinities/src/people.ts unpacks them. */
 const people = () => ({
   corners: new Float32Array(bytes("people-corners.raw").buffer),
   faces: new Int32Array(bytes("people-faces.raw").buffer),

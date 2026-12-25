@@ -40,3 +40,4 @@ export declare function collision(out: number[] | Uint16Array | PerasArray<"u16"
 export declare function arrange(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function hand(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
 export declare function fingertip(out: number[] | Uint16Array | PerasArray<"u16">, count: number): void;
+export declare function person(out: number[] | Uint16Array | PerasArray<"u16">, count: number, corners: readonly number[] | Float32Array | PerasArray<"f32">, faces: readonly number[] | Int32Array | PerasArray<"i32">): void;

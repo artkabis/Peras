@@ -1651,3 +1651,121 @@ export fn fingertip(out: inout Array<u16>, count: i32): void {
     put(&out, i, x, y, z, value);
   }
 }
+
+// A number of the mesh of a body, at the precision the points are laid in.
+fn read(numbers: Array<f32>, at: i32): f64 {
+  return numbers[at].toF64();
+}
+
+// A person, a body of the people of the collider (MakeHuman, CC0) as points of
+// light: the hands on the rail of a quay of Lake Geneva, seen from the water,
+// which lies before them. The view starts 0.6 radians round: the body turns
+// back by 0.25 of them, to be met three quarters face. `corners` are nine numbers each, its
+// place in metres from the feet and the way it faces first; `faces` three
+// corners each.
+export fn person(out: inout Array<u16>, count: i32, corners: Array<f32>, faces: Array<i32>): void {
+  let dice = Dice(1977);
+  const many = faces.length / 3;
+  let sums: Array<f64> = new Array(many).fill(0.0);
+  let sum = 0.0;
+  for (let f = 0; f < many; f++) {
+    const a = 9 * faces[3 * f];
+    const b = 9 * faces[3 * f + 1];
+    const c = 9 * faces[3 * f + 2];
+    const ux = read(corners, b) - read(corners, a);
+    const uy = read(corners, b + 1) - read(corners, a + 1);
+    const uz = read(corners, b + 2) - read(corners, a + 2);
+    const vx = read(corners, c) - read(corners, a);
+    const vy = read(corners, c + 1) - read(corners, a + 1);
+    const vz = read(corners, c + 2) - read(corners, a + 2);
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    sum += 0.5 * (nx * nx + ny * ny + nz * nz).sqrt();
+    sums[f] = sum;
+  }
+  const cs = (-0.25).cos();
+  const sn = (-0.25).sin();
+  // From metres to the box: the head stays in view on a wide screen.
+  const size = 0.45;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    let x = 0.0;
+    let y = 0.0;
+    let z = 0.0;
+    let value = 0.0;
+    if (kind < 0.035 || many == 0) {
+      // The rail under the hands, and its two posts.
+      const turn = TAU * dice.next();
+      if (dice.next() < 0.75) {
+        x = 1.7 * dice.next() - 0.85;
+        y = 1.055 + 0.022 * turn.sin();
+      } else {
+        x = 0.8 * if_(dice.next() < 0.5, -1.0, 1.0) + 0.018 * turn.sin();
+        y = 1.05 * dice.next();
+      }
+      z = 0.4 + 0.022 * turn.cos();
+      value = 0.42 + 0.1 * turn.sin();
+    } else if (kind < 0.11) {
+      // The water of the lake, in ripples.
+      x = 1.8 * dice.next() - 0.9;
+      z = 0.5 + 0.42 * dice.next();
+      const ripple = (26.0 * z + 2.2 * (3.3 * x).sin()).sin();
+      y = -0.02 + 0.012 * ripple;
+      value = 0.01 + 0.08 * ripple.max(0.0) * dice.next();
+    } else if (kind < 0.135) {
+      // The hair: under the hard hat the skull was left out of the mesh, so
+      // the head is closed by a dome, over its top and down its back.
+      let d = way(&dice);
+      for (let tries = 0; tries < 8; tries++) {
+        if (d.y > 0.2 || (d.z < -0.3 && d.y > -0.6)) break;
+        d = way(&dice);
+      }
+      x = -0.01 + 0.086 * d.x;
+      y = 1.565 + 0.095 * d.y.max(-0.6);
+      z = 0.095 + 0.11 * d.z.min(0.55);
+      const lit = (-0.45 * (d.x * cs + d.z * sn) + 0.55 * d.y + 0.7 * (d.z * cs - d.x * sn)).max(
+        0.0,
+      );
+      const rim = (1.0 - (d.z * cs - d.x * sn).abs()).pow(1.6);
+      value = 0.12 + 0.16 * lit + 0.3 * rim;
+    } else {
+      for (let tries = 0; tries < 4; tries++) {
+        const f = born(sums, &dice);
+        const a = 9 * faces[3 * f];
+        const b = 9 * faces[3 * f + 1];
+        const c = 9 * faces[3 * f + 2];
+        let u = dice.next();
+        let v = dice.next();
+        if (u + v > 1.0) {
+          u = 1.0 - u;
+          v = 1.0 - v;
+        }
+        const w = 1.0 - u - v;
+        x = w * read(corners, a) + u * read(corners, b) + v * read(corners, c);
+        y = w * read(corners, a + 1) + u * read(corners, b + 1) + v * read(corners, c + 1);
+        z = w * read(corners, a + 2) + u * read(corners, b + 2) + v * read(corners, c + 2);
+        const nx = w * read(corners, a + 3) + u * read(corners, b + 3) + v * read(corners, c + 3);
+        const ny = w * read(corners, a + 4) + u * read(corners, b + 4) + v * read(corners, c + 4);
+        const nz = w * read(corners, a + 5) + u * read(corners, b + 5) + v * read(corners, c + 5);
+        const long = (nx * nx + ny * ny + nz * nz).sqrt().max(0.000001);
+        // Turned as the body is, toward the eye.
+        const mx = (nx * cs + nz * sn) / long;
+        const mz = (nz * cs - nx * sn) / long;
+        const my = ny / long;
+        // Seen edge on, the skin would hoard the light: fewer points there.
+        if (tries < 3 && dice.next() > 0.3 + 0.7 * mz.abs()) continue;
+        const lit = (-0.45 * mx + 0.55 * my + 0.7 * mz).max(0.0);
+        const rim = (1.0 - mz.abs()).pow(1.6);
+        value = 0.3 + 0.32 * lit + 0.36 * rim;
+        // The face and the hands stand out: one is about to go into them.
+        if (y > 1.45 || (y < 1.2 && y > 1.0 && z > 0.28)) value += 0.14;
+        if (mz < -0.25) value *= 0.55;
+        break;
+      }
+    }
+    const tx = x * cs + z * sn;
+    const tz = z * cs - x * sn;
+    put(&out, i, tx * size, (y - 0.95) * size, -tz * size, value);
+  }
+}

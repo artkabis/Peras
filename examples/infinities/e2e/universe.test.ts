@@ -617,7 +617,10 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   });
 
   it("puts people where they stand, their hands on the rail", async () => {
-    const { bodies, raised } = (await server.ssrLoadModule(
+    const { bodies } = (await server.ssrLoadModule(
+      "/src/people.ts",
+    )) as typeof import("../src/people.ts");
+    const { raised } = (await server.ssrLoadModule(
       "/src/yard.ts",
     )) as typeof import("../src/yard.ts");
     const { corners, faces, starts } = bodies(people());
@@ -853,7 +856,47 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(Math.abs(degrees(at(365.256), 2) - degrees(at(0), 2))).toBeLessThan(0.1);
   });
 
-  it("falls from the galaxy to the visitor's cell with no cut", async () => {
+  it("keeps a person, a hand and a fingertip face to the eye as the journey runs", async () => {
+    const { today, SWAY } = (await server.ssrLoadModule(
+      "/src/today.ts",
+    )) as typeof import("../src/today.ts");
+    const { turned } = (await server.ssrLoadModule(
+      "/src/space.ts",
+    )) as typeof import("../src/space.ts");
+    const { now } = today({} as Parameters<typeof today>[0], {
+      humain: [0.405, 0.44],
+      main: [0.44, 0.464],
+      peau: [0.464, 0.488],
+    });
+    for (const [id, place] of [
+      ["humain", 0.42],
+      ["main", 0.452],
+      ["peau", 0.476],
+    ] as const) {
+      // How it lies before the eye, as the page turns its view (main.ts).
+      const lies = (time: number): number[] => {
+        const view = turned(-0.2, -(0.6 + SWAY * time), 0);
+        const at = now(place, {
+          yaw: 0.6,
+          pitch: 0.2,
+          zoom: 1,
+          lean: [0, 0],
+          time,
+          view,
+          shut: 1,
+          tall: true,
+          still: false,
+        });
+        const way = Array.from(at.thing(id).way);
+        const long = Math.hypot(...way);
+        return way.map((v) => v / long);
+      };
+      const [first, later] = [lies(0), lies(60)];
+      expect(Math.hypot(...first.map((v, i) => v - (later[i] ?? 0))), id).toBeLessThan(0.01);
+    }
+  });
+
+  it("falls from the galaxy into the machine with no cut", async () => {
     const { eyeAt, wideAt } = (await server.ssrLoadModule(
       "/src/path.apeiron",
     )) as typeof import("../src/path.apeiron");
@@ -1067,7 +1110,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(errors).toEqual([]);
   });
 
-  it("shows a hand, then the skin of a fingertip, before the first cell", async () => {
+  it("goes from the Earth to a person, a hand, its skin and the first cell", async () => {
     const own = await browser.newPage({
       locale: "fr-FR",
       viewport: { width: 390, height: 844 },
@@ -1077,15 +1120,16 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await own.route(/fonts\.g/, (route) => route.abort());
     await own.addInitScript(thinned, 64);
     await own.addInitScript(shaped);
-    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#main`);
+    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#humain`);
     await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
     await own.waitForFunction(
-      () => (window as unknown as { shapes: Set<string> }).shapes.has("main"),
+      () => (window as unknown as { shapes: Set<string> }).shapes.has("humain"),
       undefined,
       { polling: 100, timeout: 60_000 },
     );
-    // From a hand's twenty centimetres to the ridges of one finger, then on.
+    // From a person to a hand, to the ridges of one finger, then on.
     for (const [name, width] of [
+      ["Humain", "2,1 mètres"],
       ["Main", "30 centimètres"],
       ["Peau", "1,2 centimètre"],
       ["Vous, au milieu", "0,3 millimètre"],
@@ -1213,6 +1257,18 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await own.close();
     expect(upright / wide).toBeGreaterThan(0.9);
     expect(upright / wide).toBeLessThan(1.1);
+  });
+
+  it("draws the person whole on a wide screen, in four times the points", async () => {
+    // The page asks a large screen for four times the points, which the forge
+    // must still take for the whole shape: alone() waits for it.
+    const { own, draws, light } = await alone("humain", [700, 200], 64);
+    await draws(2);
+    // Lit where the person stands, dark beside.
+    const [there, beside] = [await light(350, 100, 60), await light(80, 100, 60)];
+    expect(there).toBeGreaterThan(0.0005);
+    expect(there).toBeGreaterThan(5 * beside);
+    await own.close();
   });
 
   it("keeps the light of matter as one comes close to it", async () => {
@@ -1412,10 +1468,11 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       ["0.221", "Trou noir", "observé"],
       ["0.302", "Voie lactée", "observé"],
       ["0.38", "Terre", "observé"],
-      ["0.42", "CERN", "observé"],
-      ["0.448", "Tunnel", "observé"],
-      ["0.474", "Détecteur", "observé"],
-      ["0.56", "ADN", "observé"],
+      ["0.42", "Humain", "observé"],
+      ["0.535", "ADN", "observé"],
+      ["0.682", "CERN", "observé"],
+      ["0.71", "Tunnel", "observé"],
+      ["0.736", "Détecteur", "observé"],
       ["0.915", "Inconnu", "hypothèse"],
       ["0.84", "Higgs", "observé"],
     ] as const) {

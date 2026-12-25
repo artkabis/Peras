@@ -1,6 +1,7 @@
 import { COUNT, N, release, universe, type Content, type Fields } from "./cosmos.ts";
 import * as bend from "./bend.peras";
 import * as matter from "./matter.peras";
+import { bodies } from "./people.ts";
 import { race } from "./race.ts";
 import * as star from "./tear.peras";
 import { __perasHeap as heap } from "./matter.peras";
@@ -52,11 +53,41 @@ export interface Passage {
   ways: Float32Array;
 }
 type Maker = typeof matter.galaxy;
-/** Those that a photograph draws; without it, by laws alone. */
-const drawn: Record<string, typeof matter.portrait> = {
+/** What draws a shape from a picture's bytes, sent with the order. */
+type Drawing = (
+  out: ReturnType<typeof heap.array<"u16">>,
+  count: number,
+  picture: ReturnType<typeof heap.array<"u8">>,
+  wide: number,
+  high: number,
+) => void;
+/** Those that a picture draws: a photograph, or the people's mesh. */
+const drawn: Record<string, Drawing> = {
   galaxie: matter.portrait,
   lumiere: matter.firstLight,
   quasar: matter.jets,
+  // The person, drawn on the mesh of the first of the people, its hard hat
+  // left at the detector: the hat's corners are painted, high up, from one
+  // corner of the people's picture.
+  humain: (out, count, packed) => {
+    const { corners, faces, starts } = bodies(packed.view());
+    const own = corners.subarray(9 * (starts[0] ?? 0), 9 * (starts[2] ?? 0));
+    const hat = (i: number): boolean => {
+      const v = own[9 * i + 7] ?? 0;
+      return v > 0.89 && v < 0.95 && (own[9 * i + 1] ?? 0) > 1.45;
+    };
+    const kept: number[] = [];
+    for (let f = starts[1] ?? 0; f < (starts[3] ?? 0); f++) {
+      const three = [faces[3 * f] ?? 0, faces[3 * f + 1] ?? 0, faces[3 * f + 2] ?? 0];
+      if (!three.every(hat)) kept.push(...three);
+    }
+    const [at, of] = [heap.array("f32", own.length), heap.array("i32", kept.length)];
+    at.view().set(own);
+    of.view().set(kept);
+    matter.person(out, count, at, of);
+    at.release();
+    of.release();
+  },
 };
 const makers: Record<string, Maker> = {
   lumiere: (out, count) => {
@@ -233,7 +264,12 @@ addEventListener("message", (e: MessageEvent<Order>) => {
         pixels.view().set(picture);
         drawn[id]?.(out, count, pixels, wide, high);
         pixels.release();
-        deal(id, out, count);
+        // A large screen asks four times the points of a small one.
+        if (count < COUNT) {
+          const data = out.view().slice();
+          out.release();
+          say({ kind: "form", id, small: true, data }, [data.buffer]);
+        } else deal(id, out, count);
         break;
       }
       case "bend": {

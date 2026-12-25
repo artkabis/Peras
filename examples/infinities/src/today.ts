@@ -26,7 +26,7 @@ import type { Plan } from "./yard.ts";
 
 // The things of today, from the Milky Way to the Higgs field: how each is
 // lit and turned, what of it is solid, and the one camera that falls from the
-// Solar System to the visitor of the detector.
+// Solar System to the heart of the detector.
 
 export interface Kind {
   palette: Float32Array;
@@ -38,6 +38,9 @@ export interface Kind {
   tilt: number;
   roll: number;
   spin: number;
+  /** Stays face to the eye: turns back against the slow turn of the view,
+   * which would show a face from behind and a flat thing on its edge. */
+  facing?: boolean;
   /** How its points move, by a number `thing` of scene.ts knows. */
   play: number;
   beat?: number;
@@ -47,6 +50,9 @@ export interface Kind {
   sharp?: boolean;
 }
 const rgb = (...c: Vec3[]): Float32Array => Float32Array.from(c.flat());
+
+/** How fast the view turns around what it sees, in radians a second. */
+export const SWAY = 0.035;
 
 export const things: Record<string, Kind> = {
   lumiere: {
@@ -191,6 +197,26 @@ export const things: Record<string, Kind> = {
     play: 5,
     gas: 0.3,
   },
+  humain: {
+    palette: rgb(
+      [0.12, 0.32, 0.62],
+      [0.42, 0.3, 0.3],
+      [0.85, 0.6, 0.48],
+      [1, 0.8, 0.62],
+      [1, 0.95, 0.88],
+    ),
+    sign: [1, 0.7, 0.55],
+    lit: 0.03,
+    size: 0.75,
+    tilt: 0,
+    roll: 0,
+    spin: 0,
+    facing: true,
+    play: 7,
+    beat: 0.0006,
+    gas: 0.3,
+    sharp: true,
+  },
   main: {
     palette: rgb(
       [0.22, 0.07, 0.05],
@@ -205,6 +231,7 @@ export const things: Record<string, Kind> = {
     tilt: 0,
     roll: -0.1,
     spin: 0,
+    facing: true,
     play: 7,
     beat: 0.0008,
     gas: 0.3,
@@ -224,6 +251,7 @@ export const things: Record<string, Kind> = {
     tilt: -0.12,
     roll: 0,
     spin: 0,
+    facing: true,
     play: 0,
     gas: 0.2,
     sharp: true,
@@ -366,6 +394,9 @@ export const PHOTOS: Record<string, string[]> = {
     "geneva-wide",
     "geneva-shape",
   ],
+  humain: [
+    ...["earth-day", "earth-shape", "europe", "alps", "geneva", "geneva-wide", "geneva-shape"],
+  ],
   cern: [
     ...["earth-day", "earth-shape", "europe", "alps", "geneva", "geneva-wide", "geneva-shape"],
     ...["cern-wide", "cern-near", "cern-foot", "light-tunnel", "people"],
@@ -376,6 +407,7 @@ export const PHOTOS: Record<string, string[]> = {
 /** And the machines. */
 export const PARTS: Record<string, Plan[]> = {
   terre: ["grain", "tunnel"],
+  humain: ["land"],
   cern: ["land", "grain", "tunnel", "hall"],
   tunnel: ["grain", "tunnel", "hall"],
   detecteur: ["grain", "tunnel", "hall"],
@@ -411,6 +443,9 @@ const INWARD: Vec3 = [0.197, 0, 0.98];
 const HALL: Vec3 = [-836, 0, -4160];
 const MACHINE: Mat3 = [...BEAM, 0, 1, 0, ...INWARD];
 const AWAY = 0.62;
+/** The machine is come to after the proton: its story, seen from the ground,
+ * is told this much later on the ring than where its camera keeps it. */
+const LATER = 0.262;
 
 export interface Hand {
   yaw: number;
@@ -542,7 +577,13 @@ export function today(
 
   const now = (place: number, hand: Hand): Now => {
     const { time, zoom, lean, view, shut, tall } = hand;
-    const e = eyeAt(place);
+    // The ground is told twice: the fall from the Earth to the shore of the
+    // lake, where a person takes over; then, after the proton, the machine that
+    // sees smaller, come to on the ring later than its camera keeps it.
+    const later = place > 0.645 && place < 0.78;
+    const on = later ? Math.max(0.405, place - LATER) : Math.min(place, 0.425);
+    const come = later ? smooth(0.657, 0.677, place) : 1 - smooth(0.403, 0.416, place);
+    const e = eyeAt(on);
     const wide = e.wide / zoom;
     const anchor: Vec3 = [e.x, e.y, e.z];
 
@@ -552,7 +593,7 @@ export function today(
     const above = aboveGlobe(over, aside);
     const globeView = facing(scaled3(above, -1), POLE);
     // Then it falls, ever steeper, on the roofs over the detector.
-    const falls = 0.43 + 0.5 * smooth(0.4265, 0.4335, place);
+    const falls = 0.43 + 0.5 * smooth(0.4265, 0.4335, on);
     const groundView = turned(-(falls + lean[1] * 0.8), -(2.24 + lean[0]), 0);
     const pastMouth = Math.max(0, -26.5 - e.along);
     const beamWay = Math.atan2(BEAM[0], BEAM[2]) + pastMouth / 4243;
@@ -587,14 +628,14 @@ export function today(
     const inOrbit = (p: Vec3): Vec3 =>
       plus(scaled3(applied(orbitView, plus(p, focus, -1)), sizeOfAll), [0, 0, AWAY]);
     const sunBall = inOrbit([0, 0, 0]);
-    const landing = smooth(0.35, 0.362, place);
+    const landing = smooth(0.35, 0.362, on);
 
     // --- The Earth.
     const big = EARTH / wide;
     const globe = mixed(inOrbit(earthAt), seenAt([0, -EARTH, 0]), landing);
     const upward = applied(camera, [0, 1, 0]);
     const fromSun = unit(plus(sunBall, globe, -1));
-    const daylight = unit(mixed(fromSun, applied(camera, sun), smooth(0.342, 0.368, place)));
+    const daylight = unit(mixed(fromSun, applied(camera, sun), smooth(0.342, 0.368, on)));
 
     // --- The quasar and its hole, one axis for both: along the jets as they
     // were seen, then upright, the disc almost edge on.
@@ -654,7 +695,7 @@ export function today(
             ...base,
             way: scaled(times(camera, own), 16 * big),
             from: globe,
-            lit: t.lit * (1 - 0.8 * smooth(0.39, 0.404, place)),
+            lit: t.lit * (1 - 0.8 * smooth(0.39, 0.404, on)),
           };
         }
         case "cern":
@@ -687,9 +728,18 @@ export function today(
           };
         default: {
           const x = inside(place, id);
-          const own = turned(t.tilt, time * 0.05 * t.spin, t.roll);
+          const own = t.facing
+            ? times(turned(0, time * SWAY, 0), turned(t.tilt, 0, t.roll))
+            : turned(t.tilt, time * 0.05 * t.spin, t.roll);
           const size = Math.exp(stretch(x)) * t.size * zoom;
           let from: Vec3 = [0, 0, AWAY];
+          if (id === "humain") {
+            // The person is left through a hand, brought to the middle; its
+            // depth is kept, or the dive would push the person back.
+            const there = scaled3(PERSON_HAND, -size * smooth(0.55, 1, x));
+            const [right, up] = applied(times(view, own), there);
+            from = [right, up, AWAY];
+          }
           if (id === "main") {
             // The hand is left through the tip of its forefinger.
             const there = scaled3(FINGERTIP, -size * smooth(0.55, 1, x));
@@ -727,11 +777,11 @@ export function today(
     const starry = smooth(0.312, 0.332, place) * (1 - smooth(0.396, 0.408, place)) * shut;
     const system = smooth(0.318, 0.333, place) * (1 - smooth(0.358, 0.372, place)) * shut;
     // The globe has the sky of the country: both go together.
-    const entered = 1 - smooth(0.4325, 0.4352, place);
-    const earthly = smooth(0.32, 0.334, place) * entered * shut;
-    const country = smooth(0.396, 0.409, place) * entered * shut;
-    const tunnelled = smooth(0.4305, 0.4365, place) * (1 - smooth(0.4625, 0.4685, place)) * shut;
-    const hall = smooth(0.4585, 0.4675, place) * (1 - smooth(0.4895, 0.4945, place)) * shut;
+    const entered = 1 - smooth(0.4325, 0.4352, on);
+    const earthly = smooth(0.32, 0.334, on) * entered * come * shut;
+    const country = smooth(0.396, 0.409, on) * entered * come * shut;
+    const tunnelled = smooth(0.4305, 0.4365, on) * (1 - smooth(0.4625, 0.4685, on)) * come * shut;
+    const hall = smooth(0.4585, 0.4675, on) * (1 - smooth(0.4895, 0.4945, on)) * come * shut;
     const any = Math.max(
       starry * 0.5,
       system,
@@ -806,7 +856,7 @@ export function today(
       });
     }
     const calmly = (from: number, to: number): number =>
-      smooth(from, from + 0.006, place) * (1 - smooth(to - 0.006, to, place));
+      smooth(from, from + 0.006, on) * (1 - smooth(to - 0.006, to, on));
     if (system > 0) {
       const s = calmly(0.326, 0.351);
       names.push({ text: tr("Sun", "Soleil"), at: inOrbit([0, -0.045, 0]), seen: s });
@@ -832,8 +882,10 @@ export function today(
       );
     if (earthly > 0) {
       names.push({ text: tr("Geneva", "Genève"), at: seenAt([0, 0, 0]), seen: calmly(0.385, 0.4) });
-      const n = calmly(0.4125, 0.4275);
-      for (const [text, x, y, z] of PLACES) names.push({ text, at: seenAt([x, y, z]), seen: n });
+      const n = later ? calmly(0.4125, 0.4275) : calmly(0.396, 0.41);
+      // On the way down, the country alone: the machine is come to later.
+      for (const [text, x, y, z] of later ? [...DETECTORS, ...LANDMARKS] : LANDMARKS)
+        names.push({ text, at: seenAt([x, y, z]), seen: n });
     }
     if (tunnelled > 0) {
       const n = calmly(0.443, 0.456);
@@ -854,7 +906,7 @@ export function today(
       const n = calmly(0.4685, 0.482);
       const at = (x: number, y: number, z: number): Vec3 =>
         seenAt(plus(plus(plus(HALL, BEAM, x), [0, 1, 0], y), INWARD, z));
-      names.push({ text: tr("You", "Vous"), at: at(-13.1, -2.5, 0.12), seen: n });
+      names.push({ text: tr("A person", "Une personne"), at: at(-13.1, -2.5, 0.12), seen: n });
       names.push({ text: "Collision", at: at(0, 0.9, 0), seen: n });
       names.push({
         text: tr("Toroid magnet", "Aimant toroïdal"),
@@ -874,7 +926,7 @@ export function today(
       const fromSky = between(
         times(orbitView, toOrbit),
         times(camera, toGround),
-        smooth(0.345, 0.372, place),
+        smooth(0.345, 0.372, on),
       );
       if (starry > 0.003) solid.sky(v, starry, fromSky, back(fromSky), time);
       if (firstly > 0.003) {
@@ -921,7 +973,7 @@ export function today(
       }
       if (earthly > 0.003) {
         // The Moon, its size true, nearer than it is.
-        const moonly = smooth(0.358, 0.37, place) * (1 - smooth(0.392, 0.4, place)) * shut;
+        const moonly = smooth(0.358, 0.37, on) * (1 - smooth(0.392, 0.4, on)) * come * shut;
         if (moonly > 0.003) {
           const r = 0.2725 * big;
           const centre = plus(globe, [-1.75 * big, 0.95 * big, 2.6 * big]);
@@ -939,7 +991,7 @@ export function today(
         }
         // Under the country it sinks: a lake or a valley is lower than the
         // detector's ground, and the globe would hide it.
-        const round = big - (700 * smooth(0.396, 0.403, place)) / wide;
+        const round = big - (700 * smooth(0.396, 0.403, on)) / wide;
         solid.globe(
           v,
           {
@@ -950,8 +1002,8 @@ export function today(
             north: applied(camera, [0, 0, 1]),
             sun: daylight,
             big: round,
-            cloudy: 1 - smooth(0.392, 0.402, place),
-            low: smooth(0.39, 0.405, place),
+            cloudy: 1 - smooth(0.392, 0.402, on),
+            low: smooth(0.39, 0.405, on),
           },
           time,
         );
@@ -961,7 +1013,7 @@ export function today(
       const along = back(MACHINE);
       const before = -26.5 - applied(along, plus(eyeOnGround, HALL, -1))[0];
       const buried = Math.max(
-        smooth(0.4335, 0.4352, place) * (1 - smooth(0.4375, 0.4395, place)) * shut,
+        smooth(0.4335, 0.4352, on) * (1 - smooth(0.4375, 0.4395, on)) * come * shut,
         hall * smooth(0, 1.5, before),
       );
       if (buried > 0.003) {
@@ -981,8 +1033,8 @@ export function today(
             turn: camera,
             shift: plus(applied(back(camera), [0, 0, AWAY]), anchor, -1 / wide),
             scale: 1 / wide,
-            tall: 1.5 * smooth(0.396, 0.41, place),
-            ringed: smooth(0.4, 0.409, place),
+            tall: 1.5 * smooth(0.396, 0.41, on),
+            ringed: later ? smooth(0.4, 0.409, on) : 0,
             sun,
             eye: eyeOnGround,
           },
@@ -1027,6 +1079,8 @@ export function today(
 const SUN_IN_GALAXY: Vec3 = [0, 0, -0.2155];
 /** The pad of the hand's forefinger, as matter.peras lays it. */
 const FINGERTIP: Vec3 = [0.113, 0.295, -0.05];
+/** The person's right hand, as matter.peras lays it. */
+const PERSON_HAND: Vec3 = [-0.135, 0.077, -0.14];
 /** A collision every three seconds and a half: how far the last is gone. */
 const beat = (time: number): number => (time / 3.6) % 1;
 /** A ball whose first meridian looks at the eye. */
@@ -1036,11 +1090,15 @@ function shown(centre: Vec3): Mat3 {
 }
 const scaled3 = (a: Vec3, by: number): Vec3 => [a[0] * by, a[1] * by, a[2] * by];
 /** Names of the country, in metres east, up, north of the ring's middle. */
-const PLACES: [string, number, number, number][] = [
+/** The experiments around the ring, named when the machine is come to. */
+const DETECTORS: [string, number, number, number][] = [
   ["ATLAS", -820, 260, -4080],
   ["CMS", 840, 340, 4120],
   ["ALICE", -3530, 280, -2330],
   ["LHCb", 2360, 210, -3460],
+];
+/** The country around Geneva, seen at both passes. */
+const LANDMARKS: [string, number, number, number][] = [
   [tr("Geneva", "Genève"), 6200, 200, -7700],
   [tr("Lake Geneva", "Lac Léman"), 11800, 0, 700],
   ["Salève", 9000, 1700, -17500],

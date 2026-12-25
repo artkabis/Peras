@@ -46,7 +46,7 @@ import type { Wish } from "./tide.ts";
 import Tide from "./tide.ts?worker&inline";
 import type { Delivery, Plan, Works } from "./yard.ts";
 import Yard from "./yard.ts?worker&inline";
-import { PARTS, PHOTOS, things, today } from "./today.ts";
+import { PARTS, PHOTOS, SWAY, things, today } from "./today.ts";
 import { wheel } from "./wheel.ts";
 
 const $ = (id: string): HTMLElement => {
@@ -214,7 +214,7 @@ function slide(stop: number): void {
   for (const id of wanted) {
     if (id in things && !asked.has(id)) {
       asked.add(id);
-      if (id in DRAWN) portrait(id);
+      if (id in DRAWN || id === "humain") portrait(id);
       else ask({ kind: "form", id, count: TOTAL });
     }
     for (const part of PARTS[id] ?? []) raise(part);
@@ -298,6 +298,16 @@ const DRAWN: Record<string, readonly [string, number, number]> = {
 };
 /** Without its photograph, such a shape is drawn from laws alone. */
 function portrait(id: string): void {
+  // The person is drawn on the mesh of the people of the detector, whole and,
+  // for the cone, small.
+  if (id === "humain") {
+    crowd ??= people().catch(() => new Uint8Array(32));
+    void crowd.then((given) => {
+      for (const count of [TOTAL, SMALL])
+        ask({ kind: "portrait", id, count, picture: given, wide: 0, high: 0 });
+    });
+    return;
+  }
   const [name, wide, high] = DRAWN[id] ?? ["", 1, 1];
   pixels(name, wide, high)
     .then((picture) => {
@@ -507,7 +517,7 @@ function paint(m: Moment, place: number, dt: number): Picture {
   const open = smooth(0, 1, cone);
   const portrait = innerHeight > innerWidth;
   const aside = asideNow();
-  const sway = clockTime * 0.035;
+  const sway = clockTime * SWAY;
   const view = turned(-pitch, -(yaw + sway), 0);
   const most = (v: number): number => Math.max(-6, Math.min(6, v));
   const swing: Vec3 =
@@ -999,6 +1009,7 @@ const SECONDS: Record<string, number> = {
   cern: 13,
   tunnel: 11,
   detecteur: 15,
+  humain: 12,
   main: 12,
   peau: 11,
   higgs: 12,
