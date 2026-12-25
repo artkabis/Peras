@@ -1200,6 +1200,39 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await page.click("#measure");
     await page.click("#run");
     await page.locator("#verdict", { hasText: "Sur cet appareil" }).waitFor({ timeout: 60_000 });
+    // What was measured on two computers is told beside, from their files, to
+    // two figures, with where it comes from (decision 0092).
+    const computers = ["results.json", "second/results.json"].map(
+      (file) =>
+        JSON.parse(
+          readFileSync(new URL(`../../../bench/scene/${file}`, import.meta.url), "utf8"),
+        ) as {
+          verdicts: Record<string, { told: Record<string, { all: { middle: number } }> }>;
+        },
+    );
+    const range = (names: readonly string[], quantities: string[]): string => {
+      const all = computers.flatMap((c) =>
+        names.flatMap((n) => quantities.map((q) => c.verdicts[n]?.told[q]?.all.middle ?? NaN)),
+      );
+      const [low, high] = [Math.min(...all), Math.max(...all)].map((v) =>
+        v.toPrecision(2).replace(".", ","),
+      );
+      return `${low ?? ""} à ${high ?? ""} fois plus`;
+    };
+    const measured = page.locator("#measured");
+    for (const [row, names] of [
+      ["speed", ["land speed", "gravity speed"]],
+      ["usual", ["land usual"]],
+      ["managed", ["land managed", "tunnel managed"]],
+    ] as const)
+      expect(await measured.locator(`tr[data-row="${row}"] td`).allTextContents()).toEqual([
+        range(names, ["memory"]),
+        range(names, ["cpuFirst", "cpuWarm"]),
+      ]);
+    expect(await measured.locator("a").getAttribute("href")).toContain("0092-what-a-scene-costs");
+    await page.setViewportSize({ width: 320, height: 640 });
+    const over = await page.locator("#race").evaluate((d) => d.scrollWidth - d.clientWidth);
+    expect(over).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
   });
 });

@@ -482,6 +482,31 @@
         text-align: right;
         font-variant-numeric: tabular-nums;
       }
+      #measured {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid rgb(255 255 255 / 0.2);
+        font-size: 14px;
+      }
+      #measured table {
+        width: 100%;
+        margin-bottom: 12px;
+        border-collapse: collapse;
+      }
+      #measured th,
+      #measured td {
+        padding: 6px 4px;
+        border-bottom: 1px solid rgb(255 255 255 / 0.12);
+        text-align: left;
+        vertical-align: top;
+        font-weight: 400;
+      }
+      #measured tbody th {
+        color: var(--quiet);
+      }
+      #measured a {
+        color: inherit;
+      }
       dialog footer {
         display: flex;
         gap: 10px;
@@ -667,6 +692,49 @@
           <button id="run" type="button">Lancer la mesure</button>
           <button id="close" type="button">Fermer</button>
         </footer>
+        <section id="measured">
+          <p>
+            Sur deux ordinateurs différents, les 24 et 25 décembre 2026, trois calculs de la scène,
+            63 fois chacun. Ce que chaque version prend de plus que Peras :
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <td></td>
+                <th scope="col">Mémoire</th>
+                <th scope="col">Processeur</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-row="speed">
+                <th scope="row">JavaScript écrit pour la vitesse</th>
+                <td>1,5 à 2,9 fois plus</td>
+                <td>1,4 à 2,0 fois plus</td>
+              </tr>
+              <tr data-row="usual">
+                <th scope="row">JavaScript écrit comme d’habitude</th>
+                <td>4,0 à 5,5 fois plus</td>
+                <td>5,6 à 10 fois plus</td>
+              </tr>
+              <tr data-row="managed">
+                <th scope="row">Le même code, compilé en JavaScript</th>
+                <td>3,1 à 8,2 fois plus</td>
+                <td>4,1 à 6,5 fois plus</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Pour la vitesse : le relief et la gravité ; comme d’habitude : le relief seul ; compilé
+            : le relief et le tunnel. Mesuré avec Node, pas sur cet appareil ni sur sa carte
+            graphique.
+            <a
+              href="https://github.com/artkabis/Peras/blob/main/docs/fr/decisions/0092-what-a-scene-costs.md"
+              target="_blank"
+              rel="noopener"
+              >Le protocole et tous les tours</a
+            >.
+          </p>
+        </section>
       </dialog>
     </main>
     <script type="module" src="/src/main.ts"></script>

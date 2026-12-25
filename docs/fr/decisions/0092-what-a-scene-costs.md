@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0092-what-a-scene-costs.md](../../en/decisions/0092-what-a-scene-costs.md)._
 
-_Statut : protocole enregistré le 24 décembre 2026, avant toute mesure ; ses définitions essayées sur une première version, `--check`, où toutes les versions d’un travail donnent le même résultat (constat M003). Demandé par le propriétaire le même jour (idée I089). Une étude, pas un changement du compilateur : rien n’y atterrit, et les verdicts disent ce qui est montré, ce qui ne l’est pas, et ce qui reste indéterminé. Mesuré sur une première machine le même jour : moins de mémoire et moins de processeur, montrés pour les trois travaux ; une seconde machine est attendue avant de rien dire dans la page._
+_Statut : protocole enregistré le 24 décembre 2026, avant toute mesure ; ses définitions essayées sur une première version, `--check`, où toutes les versions d’un travail donnent le même résultat (constat M003). Demandé par le propriétaire le même jour (idée I089). Une étude, pas un changement du compilateur : rien n’y atterrit, et les verdicts disent ce qui est montré, ce qui ne l’est pas, et ce qui reste indéterminé. Mesuré sur une première machine le même jour et sur celle de GitHub le 25 décembre 2026 : moins de mémoire et moins de processeur, montrés pour les trois travaux, sur les deux ; la page le dit dans sa fenêtre de mesure._
 
 ## Contexte
 
@@ -74,8 +74,29 @@ Ce que prend chaque version, `owned` valant 1 :
 - **C1, mémoire : montré sur cette machine**, pour chaque travail et chaque version, dans les trois séries. Le sol prend 59 Mo en Peras, 96 en JavaScript écrit pour la vitesse, 327 écrit comme d’habitude ; un pas de gravité, 6 et 18.
 - **C2, déchets : aucun passage pour la gravité**, dans aucun tour de `owned`. Pour le sol il y en a un, et pour le tunnel treize ou quatorze en dix travaux : ce sont les copies de la page elle-même, les listes qu’elle sort de la mémoire du module pour les envoyer, car le module ne donne rien au ramasse-miettes de JavaScript. Le JavaScript écrit pour la vitesse en a 181 pour le sol, et 25 pour la gravité.
 - **C3, processeur : montré sur cette machine**, la première fois comme à chaud, pour chaque travail et chaque version, dans les trois séries.
-- **C4, la page : rien n’y est encore écrit.** La seconde machine est celle de GitHub, par le workflow `Measure`, que seul le propriétaire peut lancer.
+- **C4, la page :** rien n’y a été écrit après cette première machine ; voir la seconde.
 - À côté de la question : le mode géré est le plus lourd de tous, car ses listes de nombres sont celles de JavaScript (constat F397).
+
+**Après la première machine, le 24 décembre 2026.** `universe()` de `cosmos.ts`, dont le dernier état est le départ du travail de gravité, fait désormais 42 pas de gravité, et non 40 (constat M093) : les masses partent de places un peu différentes. Le nombre de masses, le code chronométré et le protocole ne changent pas, et les chiffres ci‑dessus restent ceux du commit `ff51bf7`. `bench-scene.mjs --check` passe avec ce changement ; une seconde machine part du nouvel état.
+
+### La seconde machine, le 25 décembre 2026
+
+Celle de GitHub, lancée par le propriétaire : l’exécution 51767338793 de `Measure` au commit `537c77a`, `main` ; AMD EPYC 9V74, 4 cœurs, Node 26.13.0 (V8 14.6) : un autre processeur, et un moteur plus récent. De nouveau soixante‑trois tours par version, tous gardés : [`bench/scene/second/RESULTS.md`](../../../bench/scene/second/RESULTS.md) et [`results.json`](../../../bench/scene/second/results.json). Le plus petit effet qu’on puisse dire est de 0,000 pour la mémoire du sol, 0,041 pour celle de la gravité, 0,002 pour celle du tunnel, et entre 0,006 et 0,048 pour le processeur.
+
+| Travail, version  | Mémoire            | Processeur, `first` | Processeur, `warm` |
+| ----------------- | ------------------ | ------------------- | ------------------ |
+| sol, `speed`      | 1,54 (1,54 à 1,54) | 1,58 (1,57 à 1,60)  | 1,43 (1,42 à 1,44) |
+| sol, `usual`      | 4,04 (4,02 à 4,07) | 5,59 (5,49 à 5,63)  | 9,46 (9,40 à 9,58) |
+| sol, `managed`    | 6,53 (6,51 à 6,55) | 4,09 (4,06 à 4,20)  | 5,45 (5,38 à 5,47) |
+| gravité, `speed`  | 2,41 (2,39 à 2,45) | 1,91 (1,86 à 1,95)  | 1,70 (1,69 à 1,71) |
+| tunnel, `managed` | 3,12 (3,11 à 3,12) | 4,26 (4,20 à 4,29)  | 6,54 (6,48 à 6,59) |
+
+Sur les deux machines, donc :
+
+- **C1, mémoire : montré**, pour chaque travail et chaque version, dans les trois séries de chacune. Ici le sol prend 63 Mo en Peras, 96 en JavaScript écrit pour la vitesse, 253 écrit comme d’habitude ; un pas de gravité, 8 et 18.
+- **C2, déchets : aucun passage pour la gravité**, dans aucun tour de `owned`, sur aucune des deux. Le sol n’en a pas ici mais en avait un sur la première, et le tunnel en a douze à quatorze en dix travaux : les copies de la page elle‑même, donc rien n’est affirmé pour eux.
+- **C3, processeur : montré**, au premier calcul comme à chaud, pour chaque travail et chaque version.
+- **C4, la page :** « Mesurer Peras » donne désormais la mémoire et le temps du processeur des trois versions de JavaScript face à ceux de Peras, l’étendue sur les deux machines, avec leurs dates, ce qu’elles couvrent, et un lien vers ici ; le temps reste celui mesuré sur l’appareil du lecteur. Aucun travail n’est perdu. Non mesurés : un navigateur sur téléphone, une carte graphique.
 
 | Ligne | Remplie par                                                                                                                                                                                                                        |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -88,6 +109,4 @@ Ce que prend chaque version, `owned` valant 1 :
 | G7    | l’ordre avancé d’un cran à chaque tour ; `first` et `warm` distingués ; rien d’autre ne tournait                                                                                                                                   |
 | G8    | les mêmes octets pour le sol et le tunnel, un millième pour la gravité, vérifiés au début du passage                                                                                                                               |
 | G9    | [`bench/scene/`](../../../bench/scene/), et [`plain.ts`](../../../examples/infinities/src/plain.ts) pour la gravité                                                                                                                |
-| G10   | pas encore : le propriétaire lance `Measure` sur GitHub                                                                                                                                                                            |
-
-**Après la première machine, le 24 décembre 2026.** `universe()` de `cosmos.ts`, dont le dernier état est le départ du travail de gravité, fait désormais 42 pas de gravité, et non 40 (constat M093) : les masses partent de places un peu différentes. Le nombre de masses, le code chronométré et le protocole ne changent pas, et les chiffres ci‑dessus restent ceux du commit `ff51bf7`. `bench-scene.mjs --check` passe avec ce changement ; une seconde machine part du nouvel état.
+| G10   | la seconde machine, ci‑dessous : AMD EPYC 9V74, 4 cœurs ; Node 26.13.0, V8 14.6.202.34                                                                                                                                             |
