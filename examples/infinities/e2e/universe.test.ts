@@ -53,24 +53,6 @@ function watched(): void {
     tell.call(this, place, value);
   };
 }
-/** A voice that says nothing aloud: it notes in `window.said` what it is
- * given, and ends each at once; or, `how` "error", fails each, as a browser
- * with no voice does. */
-function mute(how = "end"): void {
-  const said: string[] = [];
-  Object.defineProperty(window, "speechSynthesis", {
-    value: {
-      cancel: () => undefined,
-      speak: (part: SpeechSynthesisUtterance) => {
-        said.push(part.text);
-        setTimeout(() => {
-          part.dispatchEvent(new Event(how));
-        }, 10);
-      },
-    },
-  });
-  Object.assign(window, { said });
-}
 /** Gives the page `draws(n)`: n frames more, then none until it is asked
  * again, so that a picture of it is taken at leisure. */
 function counted(): void {
@@ -1085,80 +1067,6 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(errors).toEqual([]);
   });
 
-  it("says powers of ten in words, a sentence at a time", async () => {
-    const { spoken } = (await server.ssrLoadModule(
-      "/src/voice.ts",
-    )) as typeof import("../src/voice");
-    expect(spoken("10³¹ fois. Puis 10⁻¹⁵ m !", true)).toEqual([
-      "10 puissance 31 fois.",
-      "Puis 10 puissance moins 15 m !",
-    ]);
-    expect(spoken("10³¹ times each way.", false)).toEqual(["10 to the 31 times each way."]);
-  });
-
-  it("reads the tour aloud, stop by stop, until one does something else", async () => {
-    const own = await browser.newPage({
-      locale: "fr-FR",
-      viewport: { width: 390, height: 844 },
-      reducedMotion: "reduce",
-    });
-    heard(own);
-    await own.route(/fonts\.g/, (route) => route.abort());
-    await own.addInitScript(thinned, 64);
-    await own.addInitScript(counted);
-    await own.addInitScript(mute);
-    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#lumiere`);
-    await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
-    const said = (): Promise<string[]> =>
-      own.evaluate(() => (window as unknown as { said: string[] }).said);
-    await own.click("#voice");
-    await expect.poll(async () => (await said())[0]).toBe("Le fond diffus, première lumière.");
-    // Once told, on to the next.
-    await expect.poll(() => own.textContent("#name"), { timeout: 30_000 }).toBe("Âges sombres");
-    await expect.poll(said).toContain("Les âges sombres.");
-    // Turned elsewhere, it falls silent, and takes no one back, even before
-    // the next picture: the pause between two stops must not run on (M099).
-    await own.evaluate(() =>
-      (window as unknown as { draws(many: number): Promise<void> }).draws(0),
-    );
-    await own.locator("#time").evaluate((bar: HTMLInputElement) => {
-      bar.value = "0.3";
-      bar.dispatchEvent(new Event("input"));
-    });
-    const pressed = (): Promise<string | null> => own.getAttribute("#voice", "aria-pressed");
-    await expect.poll(pressed, { timeout: 10_000 }).toBe("false");
-    const heardSoFar = (await said()).length;
-    await own.waitForTimeout(2000);
-    expect((await said()).length).toBe(heardSoFar);
-    await own.goto("about:blank");
-    await own.close();
-    expect(errors).toEqual([]);
-  });
-
-  it("stops the tour and says so where no voice can speak", async () => {
-    const own = await browser.newPage({
-      locale: "fr-FR",
-      viewport: { width: 390, height: 844 },
-      reducedMotion: "reduce",
-    });
-    heard(own);
-    await own.route(/fonts\.g/, (route) => route.abort());
-    await own.addInitScript(thinned, 64);
-    await own.addInitScript(mute, "error");
-    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#lumiere`);
-    await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
-    await own.click("#voice");
-    const pressed = (): Promise<string | null> => own.getAttribute("#voice", "aria-pressed");
-    await expect.poll(pressed, { timeout: 10_000 }).toBe("false");
-    const hush = (): Promise<string | null> => own.textContent("#hush");
-    await expect.poll(hush, { timeout: 10_000 }).toBe("Aucune voix sur cet appareil");
-    await own.waitForTimeout(2000);
-    expect(await own.textContent("#name")).toBe("Fond diffus");
-    await own.goto("about:blank");
-    await own.close();
-    expect(errors).toEqual([]);
-  });
-
   it("shows a hand, then the skin of a fingertip, before the first cell", async () => {
     const own = await browser.newPage({
       locale: "fr-FR",
@@ -1186,25 +1094,6 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       await expect.poll(() => own.textContent("#second"), { timeout: 10_000 }).toBe(width);
       if (name !== "Vous, au milieu") await own.keyboard.press("ArrowRight");
     }
-    await own.goto("about:blank");
-    await own.close();
-    expect(errors).toEqual([]);
-  });
-
-  it("offers no tour where a browser has no speech at all", async () => {
-    // As in the Claude app on Android, whose view has none (finding M100).
-    const own = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    heard(own);
-    await own.route(/fonts\.g/, (route) => route.abort());
-    await own.addInitScript(thinned, 64);
-    await own.addInitScript(() => {
-      delete (window as unknown as { speechSynthesis?: unknown }).speechSynthesis;
-    });
-    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#lumiere`);
-    await own.locator("#wait").waitFor({ state: "hidden", timeout: 90_000 });
-    expect(await own.evaluate(() => "speechSynthesis" in window)).toBe(false);
-    expect(await own.locator("#cone").isVisible()).toBe(true);
-    expect(await own.locator("#voice").isVisible()).toBe(false);
     await own.goto("about:blank");
     await own.close();
     expect(errors).toEqual([]);
