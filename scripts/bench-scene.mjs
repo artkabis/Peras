@@ -82,11 +82,11 @@ const written = (name, ...lists) => {
     server: { middlewareMode: true, hmr: false },
   });
   // The people of the tunnel, as the page unpacks them.
-  const yard = /** @type {typeof import("../examples/infinities/src/yard.ts")} */ (
-    await vite.ssrLoadModule("/src/yard.ts")
+  const people = /** @type {typeof import("../examples/infinities/src/people.ts")} */ (
+    await vite.ssrLoadModule("/src/people.ts")
   );
   const packed = String(JSON.parse(readFileSync(join(app, "public", "people.json"), "utf8")));
-  const crowd = yard.bodies(new Uint8Array(gunzipSync(Buffer.from(packed, "base64"))));
+  const crowd = people.bodies(new Uint8Array(gunzipSync(Buffer.from(packed, "base64"))));
   written("people-corners.raw", crowd.corners);
   written("people-faces.raw", crowd.faces);
   written("people-starts.raw", crowd.starts);

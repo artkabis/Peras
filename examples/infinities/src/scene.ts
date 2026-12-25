@@ -1,4 +1,5 @@
 import { COUNT, N } from "./cosmos.ts";
+import { tr } from "./lang.ts";
 import type { Mat3, Vec3 } from "./space.ts";
 
 // The picture: points of light added to one another at half precision, over
@@ -1039,7 +1040,8 @@ export function scene(canvas: HTMLCanvasElement, total: number, loopPoints: numb
     alpha: false,
     powerPreference: "high-performance",
   });
-  if (context === null) throw new Error("ce navigateur n’a pas WebGL 2");
+  if (context === null)
+    throw new Error(tr("this browser has no WebGL 2", "ce navigateur n’a pas WebGL 2"));
   const gl = context;
   const half =
     gl.getExtension("EXT_color_buffer_float") !== null ||

@@ -1326,3 +1326,461 @@ export fn arrange(out: inout Array<u16>, count: i32): void {
     out[4 * i + 3] = old[from + 3];
   }
 }
+
+// The bones of the hand, each a capsule of 8 numbers: its ends and their
+// radii. The first four are the wrist and the palm; then three a finger, from
+// the index to the little one; then the thumb's three.
+const BONES = 4 + 4 * 3 + 3;
+
+fn bone(
+  b: inout Array<f64>,
+  k: i32,
+  ax: f64,
+  ay: f64,
+  az: f64,
+  bx: f64,
+  by: f64,
+  bz: f64,
+  ra: f64,
+  rb: f64,
+): void {
+  const at = 8 * k;
+  b[at] = ax;
+  b[at + 1] = ay;
+  b[at + 2] = az;
+  b[at + 3] = bx;
+  b[at + 4] = by;
+  b[at + 5] = bz;
+  b[at + 6] = ra;
+  b[at + 7] = rb;
+}
+
+fn skeleton(b: inout Array<f64>): void {
+  // The wrist, going down out of the picture, and three pads of the palm.
+  bone(&b, 0, -0.005, -0.22, 0.005, -0.02, -0.56, 0.01, 0.105, 0.11);
+  bone(&b, 1, 0.075, -0.235, -0.008, 0.125, -0.115, -0.015, 0.068, 0.05);
+  bone(&b, 2, -0.085, -0.21, -0.002, -0.105, -0.02, 0.0, 0.052, 0.038);
+  bone(&b, 3, -0.02, -0.17, 0.008, 0.02, -0.04, 0.006, 0.085, 0.078);
+  // Each finger: where it starts, which way it goes, how long its three
+  // bones are, how thick.
+  let base: Array<f64> = [0.096, 0.0, 0.031, 0.01, -0.038, 0.0, -0.102, -0.022];
+  let lean: Array<f64> = [0.075, 0.005, -0.07, -0.19];
+  let long: Array<f64> = [
+    0.115,
+    0.074,
+    0.058,
+    0.128,
+    0.084,
+    0.061,
+    0.118,
+    0.08,
+    0.059,
+    0.09,
+    0.058,
+    0.052,
+  ];
+  let thick: Array<f64> = [0.0335, 0.0345, 0.033, 0.029];
+  for (let f = 0; f < 4; f++) {
+    let x = base[2 * f];
+    let y = base[2 * f + 1];
+    let z = 0.0;
+    const dx = lean[f].sin();
+    const dy = lean[f].cos();
+    const r = thick[f];
+    for (let s = 0; s < 3; s++) {
+      const l = long[3 * f + s];
+      // Each bone curls a little toward the eye.
+      const curl = 0.05 + 0.09 * s.toF64();
+      const nx = x + dx * l * curl.cos();
+      const ny = y + dy * l * curl.cos();
+      const nz = z - l * curl.sin();
+      const ra = r * (1.0 - 0.09 * s.toF64());
+      const rb = r * (1.0 - 0.09 * (s.toF64() + 1.0));
+      bone(&b, 4 + 3 * f + s, x, y, z, nx, ny, nz, ra, rb);
+      x = nx;
+      y = ny;
+      z = nz;
+    }
+  }
+  // The thumb.
+  bone(&b, 16, 0.085, -0.205, -0.012, 0.19, -0.1, -0.035, 0.062, 0.042);
+  bone(&b, 17, 0.19, -0.1, -0.035, 0.237, -0.012, -0.052, 0.04, 0.034);
+  bone(&b, 18, 0.237, -0.012, -0.052, 0.262, 0.058, -0.064, 0.034, 0.025);
+}
+
+// How far a point is from the bone `k`, a capsule of two radii; into `g`, from
+// `n`, the way that distance grows.
+fn capsule(b: Array<f64>, k: i32, x: f64, y: f64, z: f64, g: inout Array<f64>, n: i32): f64 {
+  const at = 8 * k;
+  const ax = b[at];
+  const ay = b[at + 1];
+  const az = b[at + 2];
+  const ux = b[at + 3] - ax;
+  const uy = b[at + 4] - ay;
+  const uz = b[at + 5] - az;
+  const px = x - ax;
+  const py = y - ay;
+  const pz = z - az;
+  const t = ((px * ux + py * uy + pz * uz) / (ux * ux + uy * uy + uz * uz)).max(0.0).min(1.0);
+  const dx = px - ux * t;
+  const dy = py - uy * t;
+  const dz = pz - uz * t;
+  // The palm and the wrist are flat: thinner from front to back.
+  let flat = 1.0;
+  if (k < 4) flat = 1.75;
+  const long = (dx * dx + dy * dy + dz * dz * flat * flat).sqrt();
+  const unit = 1.0 / long.max(0.000001);
+  g[n] = dx * unit;
+  g[n + 1] = dy * unit;
+  g[n + 2] = dz * flat * flat * unit;
+  return long - (b[at + 6] + (b[at + 7] - b[at + 6]) * t);
+}
+
+// Two distances melted together within `k`; the ways they grow, at `n` and at
+// `m`, are blended as much, into `n`.
+fn melt(a: f64, c: f64, k: f64, g: inout Array<f64>, n: i32, m: i32): f64 {
+  const h = (k - (a - c).abs()).max(0.0) / k;
+  let near = 1.0 - 0.5 * h;
+  let far = 0.5 * h;
+  if (c < a) {
+    near = 0.5 * h;
+    far = 1.0 - 0.5 * h;
+  }
+  for (let i = 0; i < 3; i++) g[n + i] = near * g[n + i] + far * g[m + i];
+  return a.min(c) - h * h * k * 0.25;
+}
+
+// The distance to the skin: the palm's pads melted together, each finger's
+// bones melted, the fingers kept apart, then all melted to the palm. The way
+// it grows is left at the start of `g`, twelve numbers long.
+fn toSkin(b: Array<f64>, x: f64, y: f64, z: f64, g: inout Array<f64>): f64 {
+  let palm = capsule(b, 0, x, y, z, &g, 0);
+  let next = capsule(b, 1, x, y, z, &g, 9);
+  palm = melt(palm, next, 0.05, &g, 0, 9);
+  next = capsule(b, 2, x, y, z, &g, 9);
+  palm = melt(palm, next, 0.05, &g, 0, 9);
+  next = capsule(b, 3, x, y, z, &g, 9);
+  palm = melt(palm, next, 0.06, &g, 0, 9);
+  let fingers = 1.0;
+  for (let f = 0; f < 5; f++) {
+    const k = 4 + 3 * f;
+    let one = capsule(b, k, x, y, z, &g, 6);
+    next = capsule(b, k + 1, x, y, z, &g, 9);
+    one = melt(one, next, 0.008, &g, 6, 9);
+    next = capsule(b, k + 2, x, y, z, &g, 9);
+    one = melt(one, next, 0.008, &g, 6, 9);
+    if (one < fingers) {
+      fingers = one;
+      for (let i = 0; i < 3; i++) g[3 + i] = g[6 + i];
+    }
+  }
+  return melt(palm, fingers, 0.035, &g, 0, 3);
+}
+
+// How far a point is from a curve of three points, in the plane of the palm.
+fn line(x: f64, y: f64, ax: f64, ay: f64, mx: f64, my: f64, bx: f64, by: f64): f64 {
+  let best = 1.0;
+  for (let i = 0; i <= 40; i++) {
+    const t = i.toF64() / 40.0;
+    const u = 1.0 - t;
+    const px = u * u * ax + 2.0 * u * t * mx + t * t * bx;
+    const py = u * u * ay + 2.0 * u * t * my + t * t * by;
+    best = best.min((x - px) * (x - px) + (y - py) * (y - py));
+  }
+  return best.sqrt();
+}
+
+// How much a point of the palm's side is in a fold, 0 to 1: the three lines
+// of the palm, the folds of the joints, and the prints of the tips.
+fn folds(b: Array<f64>, x: f64, y: f64): f64 {
+  let most = 0.0;
+  if (y < 0.03 && y > -0.3) {
+    const heart = line(x, y, -0.135, -0.04, -0.01, -0.03, 0.07, 0.008);
+    const head = line(x, y, 0.13, -0.045, 0.01, -0.085, -0.095, -0.115);
+    const life = line(x, y, 0.128, -0.042, 0.0, -0.105, 0.02, -0.25);
+    most = (1.0 - heart.min(head).min(life) / 0.0075).max(0.0);
+  }
+  for (let f = 0; f < 5; f++) {
+    for (let s = 0; s < 3; s++) {
+      if (f == 4 && s == 0) continue;
+      const k = 8 * (4 + 3 * f + s);
+      const ux = b[k + 3] - b[k];
+      const uy = b[k + 4] - b[k + 1];
+      const l = (ux * ux + uy * uy).sqrt();
+      const along = ((x - b[k]) * ux + (y - b[k + 1]) * uy) / l;
+      const aside = ((x - b[k]) * uy - (y - b[k + 1]) * ux).abs() / l;
+      if (aside > 1.25 * b[k + 6]) continue;
+      let near = (along - 0.004).abs();
+      if (s == 0) near = near.min((along - 0.022).abs());
+      if (s == 1) near = near.min((along + 0.006).abs());
+      most = most.max((1.0 - near / 0.0048).max(0.0));
+    }
+    const k = 8 * (4 + 3 * f + 2);
+    const cx = b[k] + 0.62 * (b[k + 3] - b[k]);
+    const cy = b[k + 1] + 0.62 * (b[k + 4] - b[k + 1]);
+    const r = ((x - cx) * (x - cx) + 0.6 * (y - cy) * (y - cy)).sqrt();
+    if (r < 0.03) most = most.max(0.45 * (0.5 - 0.5 * (r / 0.0052 * TAU).cos()));
+  }
+  return most;
+}
+
+export fn hand(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(19);
+  let b = new Array(8 * BONES).fill(0.0);
+  skeleton(&b);
+  // Where the way the skin grows is worked out.
+  let g = new Array(12).fill(0.0);
+  // Each bone is drawn as often as its skin is wide.
+  let share = new Array(BONES).fill(0.0);
+  let all = 0.0;
+  for (let k = 0; k < BONES; k++) {
+    const at = 8 * k;
+    const ux = b[at + 3] - b[at];
+    const uy = b[at + 4] - b[at + 1];
+    const uz = b[at + 5] - b[at + 2];
+    const r = 0.5 * (b[at + 6] + b[at + 7]);
+    all += TAU * r * ((ux * ux + uy * uy + uz * uz).sqrt() + r);
+    share[k] = all;
+  }
+  for (let i = 0; i < count; i++) {
+    let x = 0.0;
+    let y = 0.0;
+    let z = 0.0;
+    let value = 0.0;
+    for (let tries = 0; tries < 16; tries++) {
+      const wanted = dice.next() * all;
+      let k = 0;
+      while (k < BONES - 1 && share[k] < wanted) k++;
+      const at = 8 * k;
+      const t = dice.next();
+      const r = b[at + 6] + (b[at + 7] - b[at + 6]) * t;
+      const wz = 2.0 * dice.next() - 1.0;
+      const around = TAU * dice.next();
+      const flat = (1.0 - wz * wz).sqrt();
+      x = b[at] + (b[at + 3] - b[at]) * t + r * flat * around.cos();
+      y = b[at + 1] + (b[at + 4] - b[at + 1]) * t + r * flat * around.sin();
+      let deep = 1.0;
+      if (k < 4) deep = 1.0 / 1.75;
+      z = b[at + 2] + (b[at + 5] - b[at + 2]) * t + r * wz * deep;
+      // Most are born on the skin already: only those the melting has left
+      // off it are brought there.
+      let d = toSkin(b, x, y, z, &g);
+      for (let step = 0; step < 3 && d.abs() > 0.001; step++) {
+        // The palm is flat: its slope is not one, and the step heeds it.
+        const steep = (g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).max(0.000001);
+        x -= g[0] * d / steep;
+        y -= g[1] * d / steep;
+        z -= g[2] * d / steep;
+        d = toSkin(b, x, y, z, &g);
+      }
+      if (d.abs() >= 0.004) continue;
+      // Below the wrist the arm fades out.
+      const whole = ((y + 0.52) / 0.22).max(0.0).min(1.0);
+      if (dice.next() > whole * whole) continue;
+      const long = (g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).sqrt().max(0.000001);
+      const n = Way(g[0] / long, g[1] / long, g[2] / long);
+      // Seen edge on, the skin would hoard the light: fewer points there.
+      if (dice.next() > 0.22 + 0.78 * n.z.abs()) continue;
+      // Light from the upper left, in front; the edges glow.
+      const rim = (1.0 - n.z.abs()).pow(1.6);
+      const lit = (-0.45 * n.x + 0.55 * n.y - 0.7 * n.z).max(0.0);
+      value = 0.26 + 0.40 * lit + 0.42 * rim + 0.08 * (-n.z).max(0.0);
+      let fold = 0.0;
+      if (n.z < -0.25) fold = folds(b, x, y);
+      else if (n.z > 0.25) value *= 0.5;
+      // In a fold there is less skin to the eye, and darker.
+      if (dice.next() < 0.8 * fold) continue;
+      value *= (1.0 - 0.6 * fold) * (0.35 + 0.65 * whole);
+      break;
+    }
+    put(&out, i, x, y + 0.075, z, value);
+  }
+}
+
+// The phase of the ridges of a fingertip at a point, one more a ridge: a loop,
+// which comes from below and turns back about its core, with its ends and
+// forks, each a turn of phase about a point.
+fn ridge(x: f64, y: f64, forks: Array<f64>): f64 {
+  const cx = 0.03;
+  const cy = 0.02;
+  const dx = x - cx - 0.12 * (y - cy);
+  let far = 0.0;
+  if (y > cy) far = (dx * dx + (y - cy) * (y - cy) * 1.5).sqrt();
+  else far = dx.abs() + 0.05 * (cy - y) * (cy - y);
+  let turns = far / 0.043 +
+    0.16 * (19.0 * x + 7.0 * y).sin() +
+    0.12 * (11.0 * y - 23.0 * x + 1.0).sin();
+  for (let i = 0; i < forks.length; i += 3) turns += forks[i + 2] * (y - forks[i + 1]).atan2(
+    x - forks[i],
+  ) / TAU;
+  return turns;
+}
+
+// The skin of a fingertip, a centimetre across: ridges half a millimetre
+// apart, pores of sweat along them, on the round of the tip.
+export fn fingertip(out: inout Array<u16>, count: i32): void {
+  let dice = Dice(71);
+  let forks = new Array(3 * 9).fill(0.0);
+  for (let i = 0; i < 9; i++) {
+    forks[3 * i] = 0.7 * (dice.next() - 0.5);
+    forks[3 * i + 1] = 0.7 * (dice.next() - 0.5);
+    let sense = 1.0;
+    if (i % 2 == 1) sense = -1.0;
+    forks[3 * i + 2] = sense;
+  }
+  for (let i = 0; i < count; i++) {
+    let x = 0.0;
+    let y = 0.0;
+    let h = 0.0;
+    let value = 0.0;
+    for (let tries = 0; tries < 64; tries++) {
+      x = dice.next() - 0.5;
+      y = dice.next() - 0.5;
+      const edge = (x * x / 0.22 + y * y / 0.235).sqrt();
+      if (dice.next() > ((1.0 - edge) / 0.25).max(0.0).min(1.0)) continue;
+      const turns = ridge(x, y, forks);
+      h = (turns * TAU).cos();
+      // More skin to the eye on the crests than in the furrows.
+      if (dice.next() > 0.10 + 0.90 * ((h + 1.0) / 2.0).pow(1.4)) continue;
+      const e = 0.002;
+      const gx = ((ridge(x + e, y, forks) - turns) / e);
+      const gy = ((ridge(x, y + e, forks) - turns) / e);
+      const steep = (gx * gx + gy * gy).sqrt().max(0.000001);
+      // A pore every so often along the crest.
+      const along = (x * gy - y * gx) / steep;
+      const here = (turns + 0.5).floor();
+      const pore = ((along / 0.046 + 0.37 * here) * TAU).cos();
+      // Round: near the crest, and near its own place along it.
+      if (h + pore > 1.86) {
+        if (dice.next() < 0.9) continue;
+        value = 0.05;
+        break;
+      }
+      // Lit from the upper left: the side of a ridge that faces it shines.
+      const slant = (turns * TAU).sin() * (-0.6 * gx + 0.8 * gy) / steep;
+      value = 0.24 + 0.22 * h + 0.30 * slant.max(0.0) - 0.08 * (-slant).max(0.0);
+      break;
+    }
+    const dome = 0.42 * (x * x + 0.55 * y * y);
+    const z = dome - 0.016 * h + 0.003 * (dice.next() - 0.5) - 0.05;
+    put(&out, i, x, y, z, value);
+  }
+}
+
+// A number of the mesh of a body, at the precision the points are laid in.
+fn read(numbers: Array<f32>, at: i32): f64 {
+  return numbers[at].toF64();
+}
+
+// A person, a body of the people of the collider (MakeHuman, CC0) as points of
+// light: the hands on the rail of a quay of Lake Geneva, seen from the water,
+// which lies before them. The view starts 0.6 radians round: the body turns
+// back by 0.25 of them, to be met three quarters face. `corners` are nine numbers each, its
+// place in metres from the feet and the way it faces first; `faces` three
+// corners each.
+export fn person(out: inout Array<u16>, count: i32, corners: Array<f32>, faces: Array<i32>): void {
+  let dice = Dice(1977);
+  const many = faces.length / 3;
+  let sums: Array<f64> = new Array(many).fill(0.0);
+  let sum = 0.0;
+  for (let f = 0; f < many; f++) {
+    const a = 9 * faces[3 * f];
+    const b = 9 * faces[3 * f + 1];
+    const c = 9 * faces[3 * f + 2];
+    const ux = read(corners, b) - read(corners, a);
+    const uy = read(corners, b + 1) - read(corners, a + 1);
+    const uz = read(corners, b + 2) - read(corners, a + 2);
+    const vx = read(corners, c) - read(corners, a);
+    const vy = read(corners, c + 1) - read(corners, a + 1);
+    const vz = read(corners, c + 2) - read(corners, a + 2);
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    sum += 0.5 * (nx * nx + ny * ny + nz * nz).sqrt();
+    sums[f] = sum;
+  }
+  const cs = (-0.25).cos();
+  const sn = (-0.25).sin();
+  // From metres to the box: the head stays in view on a wide screen.
+  const size = 0.45;
+  for (let i = 0; i < count; i++) {
+    const kind = dice.next();
+    let x = 0.0;
+    let y = 0.0;
+    let z = 0.0;
+    let value = 0.0;
+    if (kind < 0.035 || many == 0) {
+      // The rail under the hands, and its two posts.
+      const turn = TAU * dice.next();
+      if (dice.next() < 0.75) {
+        x = 1.7 * dice.next() - 0.85;
+        y = 1.055 + 0.022 * turn.sin();
+      } else {
+        x = 0.8 * if_(dice.next() < 0.5, -1.0, 1.0) + 0.018 * turn.sin();
+        y = 1.05 * dice.next();
+      }
+      z = 0.4 + 0.022 * turn.cos();
+      value = 0.42 + 0.1 * turn.sin();
+    } else if (kind < 0.11) {
+      // The water of the lake, in ripples.
+      x = 1.8 * dice.next() - 0.9;
+      z = 0.5 + 0.42 * dice.next();
+      const ripple = (26.0 * z + 2.2 * (3.3 * x).sin()).sin();
+      y = -0.02 + 0.012 * ripple;
+      value = 0.01 + 0.08 * ripple.max(0.0) * dice.next();
+    } else if (kind < 0.135) {
+      // The hair: under the hard hat the skull was left out of the mesh, so
+      // the head is closed by a dome, over its top and down its back.
+      let d = way(&dice);
+      for (let tries = 0; tries < 8; tries++) {
+        if (d.y > 0.2 || (d.z < -0.3 && d.y > -0.6)) break;
+        d = way(&dice);
+      }
+      x = -0.01 + 0.086 * d.x;
+      y = 1.565 + 0.095 * d.y.max(-0.6);
+      z = 0.095 + 0.11 * d.z.min(0.55);
+      const lit = (-0.45 * (d.x * cs + d.z * sn) + 0.55 * d.y + 0.7 * (d.z * cs - d.x * sn)).max(
+        0.0,
+      );
+      const rim = (1.0 - (d.z * cs - d.x * sn).abs()).pow(1.6);
+      value = 0.12 + 0.16 * lit + 0.3 * rim;
+    } else {
+      for (let tries = 0; tries < 4; tries++) {
+        const f = born(sums, &dice);
+        const a = 9 * faces[3 * f];
+        const b = 9 * faces[3 * f + 1];
+        const c = 9 * faces[3 * f + 2];
+        let u = dice.next();
+        let v = dice.next();
+        if (u + v > 1.0) {
+          u = 1.0 - u;
+          v = 1.0 - v;
+        }
+        const w = 1.0 - u - v;
+        x = w * read(corners, a) + u * read(corners, b) + v * read(corners, c);
+        y = w * read(corners, a + 1) + u * read(corners, b + 1) + v * read(corners, c + 1);
+        z = w * read(corners, a + 2) + u * read(corners, b + 2) + v * read(corners, c + 2);
+        const nx = w * read(corners, a + 3) + u * read(corners, b + 3) + v * read(corners, c + 3);
+        const ny = w * read(corners, a + 4) + u * read(corners, b + 4) + v * read(corners, c + 4);
+        const nz = w * read(corners, a + 5) + u * read(corners, b + 5) + v * read(corners, c + 5);
+        const long = (nx * nx + ny * ny + nz * nz).sqrt().max(0.000001);
+        // Turned as the body is, toward the eye.
+        const mx = (nx * cs + nz * sn) / long;
+        const mz = (nz * cs - nx * sn) / long;
+        const my = ny / long;
+        // Seen edge on, the skin would hoard the light: fewer points there.
+        if (tries < 3 && dice.next() > 0.3 + 0.7 * mz.abs()) continue;
+        const lit = (-0.45 * mx + 0.55 * my + 0.7 * mz).max(0.0);
+        const rim = (1.0 - mz.abs()).pow(1.6);
+        value = 0.3 + 0.32 * lit + 0.36 * rim;
+        // The face and the hands stand out: one is about to go into them.
+        if (y > 1.45 || (y < 1.2 && y > 1.0 && z > 0.28)) value += 0.14;
+        if (mz < -0.25) value *= 0.55;
+        break;
+      }
+    }
+    const tx = x * cs + z * sn;
+    const tz = z * cs - x * sn;
+    put(&out, i, tx * size, (y - 0.95) * size, -tz * size, value);
+  }
+}

@@ -1,7 +1,7 @@
 // The path of the eye through what has a size of its own: how wide it
 // sees at each place of the ring, and the point it looks at. Between the
-// Earth and the visitor of the detector nothing is cut: one camera falls from
-// 26,000 km to a metre, along one line.
+// Earth and the heart of the detector nothing is cut: one camera falls from
+// 26,000 km to the point where the protons meet, along one line.
 
 // The point looked at, in metres: x to the east, y up, z to the north, from
 // the ground at the middle of the collider's ring.
@@ -89,43 +89,55 @@ export fn wideAt(place: number): number {
         7.46,
         0.388,
         7.4,
-        0.415,
-        4.36,
-        0.425,
-        4.3,
-        0.443,
-        0.8,
-        0.452,
-        0.76,
-        0.469,
-        1.7,
+        0.406,
+        5.0,
+        0.421,
+        0.32,
+        0.428,
+        0.3,
+        0.449,
+        -0.52,
+        0.455,
+        -0.52,
+        0.473,
+        -1.92,
         0.479,
-        1.66,
-        0.4895,
-        0.65,
-        0.501,
+        -1.92,
+        0.496,
         -3.58,
-        0.518,
+        0.504,
         -3.62,
-        0.55,
+        0.526,
         -8.04,
-        0.577,
+        0.543,
         -8.08,
-        0.613,
+        0.571,
         -8.49,
-        0.646,
+        0.598,
         -8.53,
-        0.685,
+        0.628,
         -14.4,
-        0.712,
+        0.65,
         -14.44,
-        0.75,
+        0.668,
+        4.36,
+        0.689,
+        4.3,
+        0.705,
+        0.8,
+        0.715,
+        0.76,
+        0.731,
+        1.7,
+        0.741,
+        1.66,
+        0.766,
         -14.7,
-        0.78,
+        0.795,
         -14.74,
-        0.822,
+        0.826,
         -17.8,
-        0.862,
+        0.865,
         -17.84,
         0.946,
         -35.0,
@@ -177,14 +189,6 @@ export fn eyeAt(place: number): Eye {
   let x = (HALLX + EAST * along - NORTH * aside) * near;
   let y = 0.5 * inside * near - deep;
   let z = (HALLZ + NORTH * along + EAST * aside) * near;
-  // Then the visitor on the bridge.
-  if (place > 0.479) {
-    const left = (wide / 50.0).min(1.0).pow(0.9);
-    const there = 1.0 - left;
-    x += (EAST * -13.6 - NORTH * 0.12) * there;
-    y += -3.42 * there;
-    z += (NORTH * -13.6 + EAST * 0.12) * there;
-  }
   return Eye(
     wide,
     x,

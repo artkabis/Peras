@@ -35,6 +35,24 @@ function thinned(many: number): void {
     draw.call(this, mode, first, mode === this.POINTS ? Math.ceil(count / many) : count);
   };
 }
+/** Notes in `window.lattice` how far aside of the mesh the page draws its
+ * points while they are in rows, as it tells its shaders. */
+function watched(): void {
+  const all = WebGL2RenderingContext.prototype;
+  /* eslint-disable @typescript-eslint/unbound-method -- each called on its own context below */
+  const [find, tell] = [all.getUniformLocation, all.uniform1f];
+  /* eslint-enable @typescript-eslint/unbound-method */
+  const lattice = new Set<WebGLUniformLocation>();
+  all.getUniformLocation = function (program, name) {
+    const place = find.call(this, program, name);
+    if (name === "lattice" && place !== null) lattice.add(place);
+    return place;
+  };
+  all.uniform1f = function (place, value) {
+    if (place !== null && lattice.has(place)) Object.assign(window, { lattice: value });
+    tell.call(this, place, value);
+  };
+}
 /** Gives the page `draws(n)`: n frames more, then none until it is asked
  * again, so that a picture of it is taken at leisure. */
 function counted(): void {
@@ -85,6 +103,19 @@ function shaped(): void {
   };
 }
 
+/** Frames 50 ms apart whatever the machine, as on a phone at twenty pictures
+ * a second: the view turns with the time of its frames, and what is compared
+ * before and after would turn with it (finding M097). */
+function steady(): void {
+  const ask = window.requestAnimationFrame.bind(window);
+  let clock: number | null = null;
+  window.requestAnimationFrame = (f) =>
+    ask((time) => {
+      clock = (clock ?? time) + 50;
+      f(clock);
+    });
+}
+
 describe("the two infinities", { timeout: 120_000 }, () => {
   let server: ViteDevServer;
   let browser: Browser;
@@ -112,7 +143,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
       ...(executablePath !== undefined && { executablePath }),
     });
-    page = await browser.newPage({ viewport: { width: 480, height: 640 } });
+    // In French, as the owner reads it; English has its own test.
+    page = await browser.newPage({ locale: "fr-FR", viewport: { width: 480, height: 640 } });
     heard(page);
     await page.route(/fonts\.g/, (route) => route.abort());
     await page.addInitScript(thinned, 64);
@@ -188,6 +220,42 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(own).toBeLessThan(1);
     // A mass so near to the edge of the box that 32 bits put it there (M095).
     expect(universe(54).next().done).toBe(false);
+  });
+
+  it("ages and grows a universe of any content, and weaves its web from it", async () => {
+    const c = (await server.ssrLoadModule(
+      "/src/clock.peras",
+    )) as typeof import("../src/clock.peras");
+    const { universe, release } = (await server.ssrLoadModule(
+      "/src/cosmos.ts",
+    )) as typeof import("../src/cosmos.ts");
+    // Matter alone, making space flat (Einstein and de Sitter): two thirds of
+    // 1 / H0, its ripples growing as the scale factor. Open, the closed form.
+    const hubble = 977.8 / 67.66;
+    expect(c.ageIn(1, 1, 0)).toBeCloseTo((2 / 3) * hubble, 2);
+    expect(c.growthIn(0.5, 1, 0)).toBeCloseTo(0.5, 3);
+    const open = 0.3;
+    const closed = 1 / (1 - open) - (open / (2 * (1 - open) ** 1.5)) * Math.acosh(2 / open - 1);
+    expect(c.ageIn(1, open, 0)).toBeCloseTo(hubble * closed, 2);
+    // Ours is what it was, to the last figure.
+    expect([c.matterOf(1), c.lambdaOf(1)]).toEqual([0.3111, 0.6889]);
+    expect(c.ageIn(1, c.matterOf(1), c.lambdaOf(1))).toBe(c.age(1));
+    expect(c.curvature(c.matterOf(1), c.lambdaOf(1))).toBe(0);
+    // From the same first ripples: no dark matter, no web; three times as much,
+    // twice as much gathered; no dark energy, space like a saddle, much less.
+    const gathered = (dark: number, energy: number): number => {
+      const run = universe(20261224, 1, { matter: c.matterOf(dark), lambda: c.lambdaOf(energy) });
+      let next = run.next();
+      while (next.done !== true) next = run.next();
+      release(next.value.fields);
+      return next.value.gathered;
+    };
+    const ours = gathered(1, 1);
+    expect(ours).toBeGreaterThan(0.2);
+    expect(ours).toBeLessThan(0.3);
+    expect(gathered(0, 1)).toBeLessThan(0.001);
+    expect(gathered(3, 1)).toBeGreaterThan(2 * ours);
+    expect(gathered(1, 0)).toBeLessThan(ours / 2);
   });
 
   it("draws each thing by its law", async () => {
@@ -549,7 +617,10 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   });
 
   it("puts people where they stand, their hands on the rail", async () => {
-    const { bodies, raised } = (await server.ssrLoadModule(
+    const { bodies } = (await server.ssrLoadModule(
+      "/src/people.ts",
+    )) as typeof import("../src/people.ts");
+    const { raised } = (await server.ssrLoadModule(
       "/src/yard.ts",
     )) as typeof import("../src/yard.ts");
     const { corners, faces, starts } = bodies(people());
@@ -785,7 +856,72 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(Math.abs(degrees(at(365.256), 2) - degrees(at(0), 2))).toBeLessThan(0.1);
   });
 
-  it("falls from the galaxy to the visitor's cell with no cut", async () => {
+  it("draws the hand about as fast as the fingertip", async () => {
+    // Its skin's slope once cost four more measures of the whole hand at each
+    // step, twenty times what the other shapes take (finding F398).
+    const matter = (await server.ssrLoadModule(
+      "/src/matter.peras",
+    )) as typeof import("../src/matter.peras");
+    const out = matter.__perasHeap.array("u16", 4 * 65_536);
+    const best = (draw: () => void): number =>
+      Math.min(
+        ...[0, 1, 2].map(() => {
+          const from = performance.now();
+          draw();
+          return performance.now() - from;
+        }),
+      );
+    const hand = best(() => {
+      matter.hand(out, 65_536);
+    });
+    const tip = best(() => {
+      matter.fingertip(out, 65_536);
+    });
+    out.release();
+    expect(hand).toBeLessThan(3 * tip);
+  });
+
+  it("keeps a person, a hand and a fingertip face to the eye as the journey runs", async () => {
+    const { today, SWAY } = (await server.ssrLoadModule(
+      "/src/today.ts",
+    )) as typeof import("../src/today.ts");
+    const { turned } = (await server.ssrLoadModule(
+      "/src/space.ts",
+    )) as typeof import("../src/space.ts");
+    const { now } = today({} as Parameters<typeof today>[0], {
+      humain: [0.405, 0.44],
+      main: [0.44, 0.464],
+      peau: [0.464, 0.488],
+    });
+    for (const [id, place] of [
+      ["humain", 0.42],
+      ["main", 0.452],
+      ["peau", 0.476],
+    ] as const) {
+      // How it lies before the eye, as the page turns its view (main.ts).
+      const lies = (time: number): number[] => {
+        const view = turned(-0.2, -(0.6 + SWAY * time), 0);
+        const at = now(place, {
+          yaw: 0.6,
+          pitch: 0.2,
+          zoom: 1,
+          lean: [0, 0],
+          time,
+          view,
+          shut: 1,
+          tall: true,
+          still: false,
+        });
+        const way = Array.from(at.thing(id).way);
+        const long = Math.hypot(...way);
+        return way.map((v) => v / long);
+      };
+      const [first, later] = [lies(0), lies(60)];
+      expect(Math.hypot(...first.map((v, i) => v - (later[i] ?? 0))), id).toBeLessThan(0.01);
+    }
+  });
+
+  it("falls from the galaxy into the machine with no cut", async () => {
     const { eyeAt, wideAt } = (await server.ssrLoadModule(
       "/src/path.apeiron",
     )) as typeof import("../src/path.apeiron");
@@ -812,21 +948,36 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     const j = (await server.ssrLoadModule(
       "/src/journey.apeiron",
     )) as typeof import("../src/journey.apeiron");
-    const stops = j.stops();
+    const stops = j.stops(true);
+    expect(j.stops(false).map((s) => [s.id, s.from, s.to, s.standing])).toEqual(
+      stops.map((s) => [s.id, s.from, s.to, s.standing]),
+    );
     for (const [i, s] of stops.entries()) {
       if (i > 0) expect(s.from).toBe(stops[i - 1]?.to);
       expect(j.momentAt((((s.from + s.to) / 2) % 1) + (s.from + s.to < 0 ? 1 : 0)).stop).toBe(i);
     }
     // The ring has no end: 0.95 and -0.05 are one place.
     expect(stops[0]?.from).toBeCloseTo((stops.at(-1)?.to ?? 0) - 1, 9);
-    expect(j.ageText(13.787e9 * 31557600)).toBe("13,8 milliards d’années");
-    expect(j.sizeText(9e-9)).toBe("9 nanomètres");
-    expect(j.sizeText(2.4e4)).toBe("24 km");
-    expect(j.sizeText(6.3)).toBe("6,3 mètres");
-    expect(j.sizeText(9e12)).toBe("8,3 heures de lumière");
-    // As French counts: from two.
-    expect(j.sizeText(1.5 * 9.4607e21)).toBe("1,5 million d’années‑lumière");
-    expect(j.ageText(1.96e9 * 31557600)).toBe("2 milliards d’années");
+    for (const [seconds, english, french] of [
+      [13.787e9 * 31557600, "13.8 billion years", "13,8 milliards d’années"],
+      [1.96e9 * 31557600, "2 billion years", "2 milliards d’années"],
+      [1, "1 second", "1 seconde"],
+    ] as const) {
+      expect(j.ageText(seconds, false)).toBe(english);
+      expect(j.ageText(seconds, true)).toBe(french);
+    }
+    // French counts from two; English says one for exactly one.
+    for (const [metres, english, french] of [
+      [9e-9, "9 nanometres", "9 nanomètres"],
+      [2.4e4, "24 km", "24 km"],
+      [6.3, "6.3 metres", "6,3 mètres"],
+      [1, "1 metre", "1 mètre"],
+      [9e12, "8.3 light‑hours", "8,3 heures de lumière"],
+      [1.5 * 9.4607e21, "1.5 million light‑years", "1,5 million d’années‑lumière"],
+    ] as const) {
+      expect(j.sizeText(metres, false)).toBe(english);
+      expect(j.sizeText(metres, true)).toBe(french);
+    }
     // Every photograph shown is credited where it is explained.
     const pictured = ["lumiere", "quasar", "amas", "galaxie", "soleil", "terre", "cern"];
     for (const s of stops) expect(s.credit.includes("NASA")).toBe(pictured.includes(s.id));
@@ -862,12 +1013,159 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       [size, age] = [wide, tied];
     }
     // And they come to the figures the first stop begins with.
-    const told = (place: number): (string | undefined)[] => {
-      const t = j.told(j.momentAt(place), 150, wideAt(Math.min(place, 0.9499)));
+    const told = (place: number, french: boolean): (string | undefined)[] => {
+      const t = j.told(j.momentAt(place), 150, wideAt(Math.min(place, 0.9499)), french);
       return [t.first, t.second];
     };
-    expect(told(0.9499)).toEqual(["10⁻⁴³ seconde", "10⁻³⁵ mètre"]);
-    expect(told(0.9501)).toEqual(told(0.9499));
+    expect(told(0.9499, true)).toEqual(["10⁻⁴³ seconde", "10⁻³⁵ mètre"]);
+    expect(told(0.9499, false)).toEqual(["10⁻⁴³ second", "10⁻³⁵ metre"]);
+    for (const french of [true, false]) expect(told(0.9501, french)).toEqual(told(0.9499, french));
+  });
+
+  it("speaks English, and French where the browser's main language is French", async () => {
+    const seen = async (locale: string): Promise<(string | null)[]> => {
+      const own = await browser.newPage({ locale, viewport: { width: 360, height: 640 } });
+      heard(own);
+      await own.route(/fonts\.g/, (route) => route.abort());
+      await own.addInitScript(thinned, 64);
+      await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#terre`);
+      await own.locator("#name", { hasText: /\S/ }).waitFor({ timeout: 90_000 });
+      const said = [await own.evaluate(() => document.documentElement.lang), await own.title()];
+      for (const id of ["measure", "standing", "name", "second-name"])
+        said.push((await own.textContent(`#${id}`)) ?? "");
+      said.push((await own.locator("#measured a").getAttribute("href")) ?? "");
+      await own.goto("about:blank");
+      await own.close();
+      return said;
+    };
+    const english = [
+      "en",
+      "The two infinities",
+      "Measure Peras",
+      "observed",
+      "Earth",
+      "Width of what is shown",
+      expect.stringContaining("/docs/en/"),
+    ];
+    const french = [
+      "fr",
+      "Les deux infinis",
+      "Mesurer Peras",
+      "observé",
+      "Terre",
+      "Largeur de ce qui est montré",
+      expect.stringContaining("/docs/fr/"),
+    ];
+    expect(await seen("en-US")).toEqual(english);
+    expect(await seen("de-DE")).toEqual(english);
+    expect(await seen("fr-CA")).toEqual(french);
+  });
+
+  it("asks what if the universe were made otherwise, and gives ours back", async () => {
+    const own = await browser.newPage({ locale: "fr-FR", viewport: { width: 390, height: 844 } });
+    heard(own);
+    await own.route(/fonts\.g/, (route) => route.abort());
+    await own.addInitScript(thinned, 64);
+    await own.addInitScript(watched);
+    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#toile`);
+    await own.locator("#if:not([hidden])").waitFor({ timeout: 90_000 });
+    await own.click("#if");
+    const facts = async (): Promise<(string | null)[]> =>
+      Promise.all(["w-age", "w-gathered", "w-space"].map((id) => own.textContent(`#${id}`)));
+    const ourAge = "13,8 milliards d’années";
+    expect(await facts()).toEqual([ourAge, expect.stringMatching(/^2\d %$/), "plat"]);
+    await own.locator("#dark").fill("0");
+    await own.locator("#computing", { hasText: "Calculé ici" }).waitFor({ timeout: 60_000 });
+    expect(await facts()).toEqual(["17,7 milliards d’années", "0 %", "comme une selle"]);
+    // With no dark matter the points never leave the rows they started in: they
+    // are drawn aside of them, or the mesh of the computation shows (M098).
+    const aside = (): Promise<number> =>
+      own.evaluate(() => (window as unknown as { lattice: number }).lattice);
+    await expect.poll(aside).toBeGreaterThan(0.9);
+    // Closed, ours is computed again and takes its place.
+    await own.keyboard.press("Escape");
+    await own.locator("#whatif").waitFor({ state: "hidden" });
+    await expect.poll(() => own.textContent("#w-gathered"), { timeout: 60_000 }).toMatch(/^2\d %$/);
+    await expect.poll(aside).toBeLessThan(0.9);
+    // Turned away from the web, the panel and its button go.
+    await own.click("#if");
+    await own.locator("#time").evaluate((bar: HTMLInputElement) => {
+      bar.value = "0.38";
+      bar.dispatchEvent(new Event("input"));
+    });
+    await own.locator("#whatif").waitFor({ state: "hidden" });
+    await own.locator("#if").waitFor({ state: "hidden" });
+    await own.goto("about:blank");
+    await own.close();
+    expect(errors).toEqual([]);
+  });
+
+  it("offers another universe where matter gathers, and takes one to the web", async () => {
+    const own = await browser.newPage({
+      locale: "fr-FR",
+      viewport: { width: 390, height: 844 },
+      reducedMotion: "reduce",
+    });
+    heard(own);
+    await own.route(/fonts\.g/, (route) => route.abort());
+    await own.addInitScript(thinned, 64);
+    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#lumiere`);
+    await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
+    // From the first light on, stop by stop: offered where matter gathers.
+    for (const [name, offered] of [
+      ["Fond diffus", true],
+      ["Âges sombres", true],
+      ["Toile cosmique", true],
+      ["Quasar", false],
+      ["Trou noir", false],
+      ["Amas", true],
+    ] as const) {
+      await expect.poll(() => own.textContent("#name"), { timeout: 30_000 }).toBe(name);
+      const shown = (): Promise<boolean> => own.locator("#if").isVisible();
+      await expect.poll(shown, { message: name, timeout: 10_000 }).toBe(offered);
+      if (name !== "Amas") await own.keyboard.press("ArrowRight");
+    }
+    // Touched away from the web, it takes one there, and the panel stays.
+    await own.click("#if");
+    await expect.poll(() => own.textContent("#name"), { timeout: 30_000 }).toBe("Toile cosmique");
+    await own.waitForTimeout(500);
+    expect(await own.locator("#whatif").isVisible()).toBe(true);
+    await own.goto("about:blank");
+    await own.close();
+    expect(errors).toEqual([]);
+  });
+
+  it("goes from the Earth to a person, a hand, its skin and the first cell", async () => {
+    const own = await browser.newPage({
+      locale: "fr-FR",
+      viewport: { width: 390, height: 844 },
+      reducedMotion: "reduce",
+    });
+    heard(own);
+    await own.route(/fonts\.g/, (route) => route.abort());
+    await own.addInitScript(thinned, 64);
+    await own.addInitScript(shaped);
+    await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#humain`);
+    await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
+    await own.waitForFunction(
+      () => (window as unknown as { shapes: Set<string> }).shapes.has("humain"),
+      undefined,
+      { polling: 100, timeout: 60_000 },
+    );
+    // From a person to a hand, to the ridges of one finger, then on.
+    for (const [name, width] of [
+      ["Humain", "2,1 mètres"],
+      ["Main", "30 centimètres"],
+      ["Peau", "1,2 centimètre"],
+      ["Vous, au milieu", "0,3 millimètre"],
+    ] as const) {
+      await expect.poll(() => own.textContent("#name"), { timeout: 30_000 }).toBe(name);
+      await expect.poll(() => own.textContent("#second"), { timeout: 10_000 }).toBe(width);
+      if (name !== "Vous, au milieu") await own.keyboard.press("ArrowRight");
+    }
+    await own.goto("about:blank");
+    await own.close();
+    expect(errors).toEqual([]);
   });
 
   it("writes every figure whole on a small phone", async () => {
@@ -877,11 +1175,14 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     const { wideAt } = (await server.ssrLoadModule(
       "/src/path.apeiron",
     )) as typeof import("../src/path.apeiron");
-    const figures = Array.from({ length: 1000 }, (_, i) => {
-      const [m, place] = [j.momentAt(i / 1000), i / 1000 >= 0.95 ? i / 1000 - 1 : i / 1000];
-      const t = j.told(m, 150, (j.stops()[m.stop]?.size ?? 0) > 0 ? wideAt(place) : 0.7);
-      return [t.first, t.second, t.firstName, t.secondName];
-    });
+    const sizes = j.stops(false).map((s) => s.size);
+    const figures = [true, false].flatMap((french) =>
+      Array.from({ length: 1000 }, (_, i) => {
+        const [m, place] = [j.momentAt(i / 1000), i / 1000 >= 0.95 ? i / 1000 - 1 : i / 1000];
+        const t = j.told(m, 150, (sizes[m.stop] ?? 0) > 0 ? wideAt(place) : 0.7, french);
+        return [t.first, t.second, t.firstName, t.secondName];
+      }),
+    );
     const small = await browser.newPage({ viewport: { width: 360, height: 740 } });
     await small.route(/fonts\.g|main\.ts/, (route) => route.abort());
     await small.goto(server.resolvedUrls?.local[0] ?? "");
@@ -930,7 +1231,9 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     if (first !== undefined) await own.addInitScript(first);
     await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#${stop}`);
     await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
-    await own.addStyleTag({ content: "main, #names { display: none !important }" });
+    // The waiting screen fades for 0.7 s once the universe is ready: a picture
+    // taken then would have it over it (finding M097).
+    await own.addStyleTag({ content: "main, #names, #wait { display: none !important }" });
     // The universe is all there; a thing comes whole a moment later.
     const whole = stop === "toile" ? [] : stop === "trounoir" ? [stop, "tear"] : [stop];
     await own.waitForFunction(
@@ -981,6 +1284,18 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(upright / wide).toBeLessThan(1.1);
   });
 
+  it("draws the person whole on a wide screen, in four times the points", async () => {
+    // The page asks a large screen for four times the points, which the forge
+    // must still take for the whole shape: alone() waits for it.
+    const { own, draws, light } = await alone("humain", [700, 200], 64);
+    await draws(2);
+    // Lit where the person stands, dark beside.
+    const [there, beside] = [await light(350, 100, 60), await light(80, 100, 60)];
+    expect(there).toBeGreaterThan(0.0005);
+    expect(there).toBeGreaterThan(5 * beside);
+    await own.close();
+  });
+
   it("keeps the light of matter as one comes close to it", async () => {
     // Brought five times closer, the same cloud fills twenty-five times more of
     // the picture: it used to fall apart in dots, a seventh of its light left.
@@ -999,13 +1314,18 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   });
 
   it("parts matter around a finger, and lets it come back", async () => {
-    const { own, draws, light } = await alone("toile", [320, 320], 8, "no-preference");
+    const { own, draws, light } = await alone("toile", [320, 320], 8, "no-preference", steady);
     // The journey must wait.
     await own.evaluate(() => {
       document.getElementById("play")?.click();
     });
     await draws(12);
-    const [under, beside] = [() => light(160, 128, 14), () => light(236, 128, 8)];
+    // Beside: both sides of the finger, wide enough that few points do not
+    // decide it.
+    const [under, beside] = [
+      () => light(160, 128, 14),
+      async () => (await light(236, 128, 16)) + (await light(84, 128, 16)),
+    ];
     const before = [await under(), await beside()] as const;
     const finger = (type: string): Promise<void> =>
       own.evaluate((name) => {
@@ -1173,10 +1493,11 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       ["0.221", "Trou noir", "observé"],
       ["0.302", "Voie lactée", "observé"],
       ["0.38", "Terre", "observé"],
-      ["0.42", "CERN", "observé"],
-      ["0.448", "Tunnel", "observé"],
-      ["0.474", "Détecteur", "observé"],
-      ["0.56", "ADN", "observé"],
+      ["0.42", "Humain", "observé"],
+      ["0.535", "ADN", "observé"],
+      ["0.682", "CERN", "observé"],
+      ["0.71", "Tunnel", "observé"],
+      ["0.736", "Détecteur", "observé"],
       ["0.915", "Inconnu", "hypothèse"],
       ["0.84", "Higgs", "observé"],
     ] as const) {
@@ -1198,8 +1519,46 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await page.locator("#sheet").waitFor({ state: "hidden" });
     expect(Number(await page.inputValue("#time"))).toBeLessThan(0.838);
     await page.click("#measure");
+    // Two empty bars of one length read as two equal speeds (M096).
+    expect(await page.locator("#peras-run").isVisible()).toBe(false);
+    expect(await page.locator("#plain-run").isVisible()).toBe(false);
     await page.click("#run");
     await page.locator("#verdict", { hasText: "Sur cet appareil" }).waitFor({ timeout: 60_000 });
+    expect(await page.locator("#peras-run").isVisible()).toBe(true);
+    expect(await page.locator("#plain-run").isVisible()).toBe(true);
+    // What was measured on two computers is told beside, from their files, to
+    // two figures, with where it comes from (decision 0092).
+    const computers = ["results.json", "second/results.json"].map(
+      (file) =>
+        JSON.parse(
+          readFileSync(new URL(`../../../bench/scene/${file}`, import.meta.url), "utf8"),
+        ) as {
+          verdicts: Record<string, { told: Record<string, { all: { middle: number } }> }>;
+        },
+    );
+    const range = (names: readonly string[], quantities: string[]): string => {
+      const all = computers.flatMap((c) =>
+        names.flatMap((n) => quantities.map((q) => c.verdicts[n]?.told[q]?.all.middle ?? NaN)),
+      );
+      const [low, high] = [Math.min(...all), Math.max(...all)].map((v) =>
+        v.toPrecision(2).replace(".", ","),
+      );
+      return `${low ?? ""} à ${high ?? ""} fois plus`;
+    };
+    const measured = page.locator("#measured");
+    for (const [row, names] of [
+      ["speed", ["land speed", "gravity speed"]],
+      ["usual", ["land usual"]],
+      ["managed", ["land managed", "tunnel managed"]],
+    ] as const)
+      expect(await measured.locator(`tr[data-row="${row}"] td`).allTextContents()).toEqual([
+        range(names, ["memory"]),
+        range(names, ["cpuFirst", "cpuWarm"]),
+      ]);
+    expect(await measured.locator("a").getAttribute("href")).toContain("0092-what-a-scene-costs");
+    await page.setViewportSize({ width: 320, height: 640 });
+    const over = await page.locator("#race").evaluate((d) => d.scrollWidth - d.clientWidth);
+    expect(over).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
-import { COUNT, N, universe, type Fields } from "./cosmos.ts";
+import { COUNT, N, release, universe, type Content, type Fields } from "./cosmos.ts";
 import * as bend from "./bend.peras";
 import * as matter from "./matter.peras";
+import { bodies } from "./people.ts";
 import { race } from "./race.ts";
 import * as star from "./tear.peras";
 import { __perasHeap as heap } from "./matter.peras";
@@ -22,10 +23,14 @@ export type Order =
     }
   | { kind: "bend" }
   | { kind: "tear" }
-  | { kind: "race"; rounds: number };
+  | { kind: "race"; rounds: number }
+  /** Another universe, from the same first ripples: the `run`th asked. */
+  | ({ kind: "what"; run: number } & Content);
 export type News =
-  | { kind: "state"; index: number; a: number; data: Uint16Array; ms: number }
-  | { kind: "ready"; cluster: [number, number, number]; ms: number }
+  | { kind: "state"; index: number; a: number; data: Uint16Array; ms: number; run?: number }
+  | { kind: "ready"; cluster: [number, number, number]; gathered: number; ms: number }
+  /** The `run`th universe asked, followed to today. */
+  | { kind: "made"; run: number; gathered: number; ms: number }
   | { kind: "form"; id: string; small: boolean; data: Uint16Array }
   /** The ways of light around a black hole, `wide` columns of them. */
   | { kind: "bend"; data: Float32Array; wide: number }
@@ -48,11 +53,41 @@ export interface Passage {
   ways: Float32Array;
 }
 type Maker = typeof matter.galaxy;
-/** Those that a photograph draws; without it, by laws alone. */
-const drawn: Record<string, typeof matter.portrait> = {
+/** What draws a shape from a picture's bytes, sent with the order. */
+type Drawing = (
+  out: ReturnType<typeof heap.array<"u16">>,
+  count: number,
+  picture: ReturnType<typeof heap.array<"u8">>,
+  wide: number,
+  high: number,
+) => void;
+/** Those that a picture draws: a photograph, or the people's mesh. */
+const drawn: Record<string, Drawing> = {
   galaxie: matter.portrait,
   lumiere: matter.firstLight,
   quasar: matter.jets,
+  // The person, drawn on the mesh of the first of the people, its hard hat
+  // left at the detector: the hat's corners are painted, high up, from one
+  // corner of the people's picture.
+  humain: (out, count, packed) => {
+    const { corners, faces, starts } = bodies(packed.view());
+    const own = corners.subarray(9 * (starts[0] ?? 0), 9 * (starts[2] ?? 0));
+    const hat = (i: number): boolean => {
+      const v = own[9 * i + 7] ?? 0;
+      return v > 0.89 && v < 0.95 && (own[9 * i + 1] ?? 0) > 1.45;
+    };
+    const kept: number[] = [];
+    for (let f = starts[1] ?? 0; f < (starts[3] ?? 0); f++) {
+      const three = [faces[3 * f] ?? 0, faces[3 * f + 1] ?? 0, faces[3 * f + 2] ?? 0];
+      if (!three.every(hat)) kept.push(...three);
+    }
+    const [at, of] = [heap.array("f32", own.length), heap.array("i32", kept.length)];
+    at.view().set(own);
+    of.view().set(kept);
+    matter.person(out, count, at, of);
+    at.release();
+    of.release();
+  },
 };
 const makers: Record<string, Maker> = {
   lumiere: (out, count) => {
@@ -69,6 +104,8 @@ const makers: Record<string, Maker> = {
   cern: matter.country,
   tunnel: matter.beams,
   detecteur: matter.tracks,
+  main: matter.hand,
+  peau: matter.fingertip,
   vous: matter.egg,
   adn: matter.dna,
   atome: matter.atom,
@@ -113,13 +150,37 @@ async function follow(seed: number): Promise<void> {
       }
       say({ kind: "state", index: 0, a: 0, data: mesh, ms: spent }, [mesh.buffer]);
       fields = next.value.fields;
-      say({ kind: "ready", cluster: next.value.cluster, ms: spent });
+      say({ kind: "ready", cluster: next.value.cluster, gathered: next.value.gathered, ms: spent });
       return;
     }
     const { a, data } = next.value;
     say({ kind: "state", index, a, data, ms: spent }, [data.buffer]);
     await breathe();
   }
+}
+
+/** The universe asked last: the ones before it are left where they are. */
+let latest = 0;
+let drawnBy = 0;
+/** The universe of another content, its states sent as they come. */
+async function wonder(content: Content, run: number): Promise<void> {
+  latest = run;
+  const work = universe(drawnBy, 1, content);
+  let took = 0;
+  for (let index = 1; run === latest; index++) {
+    const from = performance.now();
+    const next = work.next();
+    took += performance.now() - from;
+    if (next.done === true) {
+      release(next.value.fields);
+      say({ kind: "made", run, gathered: next.value.gathered, ms: took });
+      return;
+    }
+    const { a, data } = next.value;
+    say({ kind: "state", index, a, data, ms: took, run }, [data.buffer]);
+    await breathe();
+  }
+  work.return(undefined as never);
 }
 
 /** The points in the order that makes each the neighbour, in one shape, of
@@ -188,7 +249,11 @@ addEventListener("message", (e: MessageEvent<Order>) => {
   try {
     switch (order.kind) {
       case "start":
+        drawnBy = order.seed;
         follow(order.seed).catch(fail);
+        break;
+      case "what":
+        wonder({ matter: order.matter, lambda: order.lambda }, order.run).catch(fail);
         break;
       case "form":
         form(order.id, order.count);
@@ -199,7 +264,12 @@ addEventListener("message", (e: MessageEvent<Order>) => {
         pixels.view().set(picture);
         drawn[id]?.(out, count, pixels, wide, high);
         pixels.release();
-        deal(id, out, count);
+        // A large screen asks four times the points of a small one.
+        if (count < COUNT) {
+          const data = out.view().slice();
+          out.release();
+          say({ kind: "form", id, small: true, data }, [data.buffer]);
+        } else deal(id, out, count);
         break;
       }
       case "bend": {

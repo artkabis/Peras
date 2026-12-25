@@ -5,6 +5,7 @@
 // Planck 2018 (TT,TE,EE+lowE+lensing+BAO): matter, dark energy, light, the
 // expansion today.
 const MATTER = 0.3111;
+const BARYONS = 0.0490;
 const LAMBDA = 0.6889;
 const LIGHT = 0.0000914;
 const HUBBLE = 0.6766;
@@ -12,21 +13,52 @@ const TAU = 2.0 * Math.PI;
 
 // --- The expansion ---------------------------------------------------------
 
-// The rate of expansion at `a`, over today's.
+// Our universe's matter with `dark` times our dark matter, the ordinary matter
+// as it is, and its dark energy at `energy` times ours: a universe that is
+// not ours, to ask "what if".
+export fn matterOf(dark: f64): f64 {
+  if (dark == 1.0) return MATTER;
+  return BARYONS + dark * (MATTER - BARYONS);
+}
+
+export fn lambdaOf(energy: f64): f64 {
+  return LAMBDA * energy;
+}
+
+// The curvature of space that takes up what matter and dark energy leave: 0 in
+// ours; under 0 like a sphere, over 0 like a saddle.
+export fn curvature(matter: f64, lambda: f64): f64 {
+  const rest = 1.0 - matter - lambda;
+  if (rest.abs() < 1e-9) return 0.0;
+  return rest;
+}
+
+// The rate of expansion at `a`, over today's, in a universe of its own.
+export fn expansionIn(a: f64, matter: f64, lambda: f64): f64 {
+  return (matter / (a * a * a) + curvature(matter, lambda) / (a * a) + lambda).sqrt();
+}
+
 export fn expansion(a: f64): f64 {
-  return (MATTER / (a * a * a) + LAMBDA).sqrt();
+  return expansionIn(a, MATTER, LAMBDA);
 }
 
 // The age at `a`, in billions of years: the integral of da / (a E), by
 // Simpson's rule on a = u², light's weight counted, which led at first.
 export fn age(a: f64): f64 {
+  return ageIn(a, MATTER, LAMBDA);
+}
+
+export fn ageIn(a: f64, matter: f64, lambda: f64): f64 {
+  const curve = curvature(matter, lambda);
   const steps = 400;
   const h = a.sqrt() / steps.toF64();
   let sum = 0.0;
   for (let i = 1; i <= steps; i++) {
     const u = h * i.toF64();
     const u2 = u * u;
-    const f = 2.0 * u * u2 / (LIGHT + MATTER * u2 + LAMBDA * u2 * u2 * u2 * u2).sqrt();
+    const f = 2.0 * u * u2 / (
+      LIGHT + matter * u2 + curve * u2 * u2 + lambda * u2 * u2 * u2 * u2
+    ).sqrt();
     let w = 2.0;
     if (i % 2 == 1) w = 4.0;
     if (i == steps) w = 1.0;
@@ -50,22 +82,32 @@ export fn scaleAt(billions: f64): f64 {
 
 // The growth of small ripples in the density, 1 today (Heath's integral).
 export fn growth(a: f64): f64 {
-  return growing(a) / growing(1.0);
+  return growthIn(a, MATTER, LAMBDA);
 }
 
-fn growing(a: f64): f64 {
+export fn growthIn(a: f64, matter: f64, lambda: f64): f64 {
+  return growing(a, matter, lambda) / growing(1.0, matter, lambda);
+}
+
+// How high the same first ripples stand today: what the growth gives over the
+// matter it is made of, up to a factor common to all universes.
+export fn strengthOf(matter: f64, lambda: f64): f64 {
+  return growing(1.0, matter, lambda);
+}
+
+fn growing(a: f64, matter: f64, lambda: f64): f64 {
   const steps = 200;
   const h = a / steps.toF64();
   let sum = 0.0;
   for (let i = 1; i <= steps; i++) {
     const x = h * i.toF64();
-    const y = 1.0 / (x * expansion(x));
+    const y = 1.0 / (x * expansionIn(x, matter, lambda));
     let w = 2.0;
     if (i % 2 == 1) w = 4.0;
     if (i == steps) w = 1.0;
     sum += w * y * y * y;
   }
-  return expansion(a) * sum * h / 3.0;
+  return expansionIn(a, matter, lambda) * sum * h / 3.0;
 }
 
 // Closed strings that vibrate, exact solutions of the equation of a

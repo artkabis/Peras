@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0092-what-a-scene-costs.md](../../fr/decisions/0092-what-a-scene-costs.md)._
 
-_Status: protocol registered on 2026-12-24, before any measure; its definitions tried on a first version, `--check`, where every version of a work gives the same result (finding M003). Asked by the owner the same day (idea I089). A study, not a change of the compiler: nothing lands in it, and the verdicts say what is shown, what is not, and what is undetermined. Measured on a first machine the same day: less memory and less of the processor shown for the three works; a second machine is awaited before anything is said in the page._
+_Status: protocol registered on 2026-12-24, before any measure; its definitions tried on a first version, `--check`, where every version of a work gives the same result (finding M003). Asked by the owner the same day (idea I089). A study, not a change of the compiler: nothing lands in it, and the verdicts say what is shown, what is not, and what is undetermined. Measured on a first machine the same day and on GitHub's on 2026-12-25: less memory and less of the processor shown for the three works, on both; the page's panel says so._
 
 ## Context
 
@@ -74,8 +74,29 @@ What each version takes, `owned` being 1:
 - **C1, memory: shown on this machine**, for every work and every version, in the three series. The land takes 59 MB in Peras, 96 in JavaScript written for speed, 327 as usually written; a step of gravity 6 and 18.
 - **C2, garbage: no collection for gravity**, in any round of `owned`. For the land there is one and for the tunnel thirteen or fourteen in ten works: the page's own copies, the lists it takes out of the module's memory to send them, for the module gives nothing to JavaScript's collector. JavaScript written for speed has 181 on the land, and 25 on gravity.
 - **C3, processor: shown on this machine**, first time and warm, for every work and every version, in the three series.
-- **C4, the page: nothing is written there yet.** The second machine is GitHub's, through the workflow `Measure`, which the owner alone can start.
+- **C4, the page:** nothing was written there after this first machine; see the second.
 - Beside the question: the managed mode is the heaviest of all, for its lists of numbers are JavaScript's (finding F397).
+
+**After the first machine, 24 December 2026.** `universe()` of `cosmos.ts`, whose last state is the gravity work's start, now takes 42 steps of gravity, not 40 (finding M093): the masses start from places a little different. The number of masses, the code timed and the protocol do not change, and the figures above stay those of commit `ff51bf7`. `bench-scene.mjs --check` passes on the change; a second machine starts from the new state.
+
+### The second machine, on 2026-12-25
+
+GitHub's, started by the owner: run 51767338793 of `Measure` at `537c77a`, `main`; AMD EPYC 9V74, 4 cores, Node 26.13.0 (V8 14.6): another processor, and a newer engine. Sixty-three rounds a version again, every one kept: [`bench/scene/second/RESULTS.md`](../../../bench/scene/second/RESULTS.md) and [`results.json`](../../../bench/scene/second/results.json). The smallest effect that can be told is 0.000 for the memory of the land, 0.041 of gravity, 0.002 of the tunnel, and between 0.006 and 0.048 for the processor.
+
+| Work, version     | Memory              | Processor, `first`  | Processor, `warm`   |
+| ----------------- | ------------------- | ------------------- | ------------------- |
+| land, `speed`     | 1.54 (1.54 to 1.54) | 1.58 (1.57 to 1.60) | 1.43 (1.42 to 1.44) |
+| land, `usual`     | 4.04 (4.02 to 4.07) | 5.59 (5.49 to 5.63) | 9.46 (9.40 to 9.58) |
+| land, `managed`   | 6.53 (6.51 to 6.55) | 4.09 (4.06 to 4.20) | 5.45 (5.38 to 5.47) |
+| gravity, `speed`  | 2.41 (2.39 to 2.45) | 1.91 (1.86 to 1.95) | 1.70 (1.69 to 1.71) |
+| tunnel, `managed` | 3.12 (3.11 to 3.12) | 4.26 (4.20 to 4.29) | 6.54 (6.48 to 6.59) |
+
+On both machines, then:
+
+- **C1, memory: shown**, for every work and every version, in the three series of each. Here the land takes 63 MB in Peras, 96 in JavaScript written for speed, 253 as usually written; a step of gravity 8 and 18.
+- **C2, garbage: no collection for gravity**, in any round of `owned` on either. The land has none here but one on the first machine, and the tunnel has twelve to fourteen in ten works: the page's own copies, so nothing is claimed for them.
+- **C3, processor: shown**, first time and warm, for every work and every version.
+- **C4, the page:** "Mesurer Peras" now gives the memory and the processor's time of the three versions of JavaScript over Peras's, the range over both machines, with their dates, what they cover, and a link here; the time stays the one measured on the reader's device. No work is lost. Not measured: a browser on a phone, a graphics card.
 
 | Line | Met by                                                                                                                                                                                                                          |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -88,6 +109,4 @@ What each version takes, `owned` being 1:
 | G7   | the order turned by one each round; `first` and `warm` told apart; nothing else ran                                                                                                                                             |
 | G8   | the same bytes for the land and the tunnel, a thousandth for gravity, checked at the start of the run                                                                                                                           |
 | G9   | [`bench/scene/`](../../../bench/scene/), and [`plain.ts`](../../../examples/infinities/src/plain.ts) for gravity                                                                                                                |
-| G10  | not yet: the owner starts `Measure` on GitHub                                                                                                                                                                                   |
-
-**After the first machine, 24 December 2026.** `universe()` of `cosmos.ts`, whose last state is the gravity work's start, now takes 42 steps of gravity, not 40 (finding M093): the masses start from places a little different. The number of masses, the code timed and the protocol do not change, and the figures above stay those of commit `ff51bf7`. `bench-scene.mjs --check` passes on the change; a second machine starts from the new state.
+| G10  | the second machine, below: AMD EPYC 9V74, 4 cores; Node 26.13.0, V8 14.6.202.34                                                                                                                                                 |
