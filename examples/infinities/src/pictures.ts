@@ -63,7 +63,8 @@ export function pictures(gl: WebGL2RenderingContext, most: number): Pictures {
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     // What is measured is read as it is, what is seen as light.
-    const kind = exact || name.endsWith("-shape") ? gl.RGBA8 : gl.SRGB8_ALPHA8;
+    const measured = exact || name.endsWith("-shape") || name.endsWith("-normals");
+    const kind = measured ? gl.RGBA8 : gl.SRGB8_ALPHA8;
     gl.texImage2D(gl.TEXTURE_2D, 0, kind, gl.RGBA, gl.UNSIGNED_BYTE, image);
     image.close();
     if (!exact) gl.generateMipmap(gl.TEXTURE_2D);

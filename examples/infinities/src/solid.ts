@@ -2,6 +2,7 @@ import { machines, type Machines } from "./machine.ts";
 import type { Pictures } from "./pictures.ts";
 import { glow } from "./light.ts";
 import { NEAR, programs, type Program, type View } from "./scene.ts";
+import { shores, type Shore } from "./shore.ts";
 import type { Mat3, Vec3 } from "./space.ts";
 import { LAND } from "./land.ts";
 
@@ -830,6 +831,8 @@ export interface Solids {
    * as ground.peras cuts it. */
   land(corners: Float32Array<ArrayBuffer>, faces: Uint32Array<ArrayBuffer>): void;
   machine: Machines;
+  /** The person on her quay, and the camera that closes on her hand. */
+  shore: Shore;
   plate(view: View, seen: number, way: Mat3, at: Vec3): void;
   /** The ways of light around a hole, from bend.peras: `wide` columns. */
   bent(data: Float32Array, wide: number): void;
@@ -1132,6 +1135,7 @@ export function solids(gl: WebGL2RenderingContext, pictures: Pictures): Solids {
       land = { array, count: faces.length };
     },
     machine: machines(gl, make, pictures, NOISE, 2 * NEAR),
+    shore: shores(gl, pictures),
     bent(data, wide) {
       ways = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0);

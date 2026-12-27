@@ -368,13 +368,13 @@ export fn stops(french: bool): Array<Stop> {
       0.44,
       say(
         french,
-        "About a metre seventy, hands on the rail of the quay. Everything here, the water, the mountains, this body, is made of atoms born in the first minutes and in the stars. Come closer to a hand.",
-        "Environ un mètre soixante‑dix, les mains sur la rambarde du quai. Tout ici, l’eau, les montagnes, ce corps, est fait d’atomes nés dans les premières minutes et dans les étoiles. Approchez d’une main.",
+        "About a metre seventy, on the quay, one hand raised. Everything here, the water, the mountains, this body, is made of atoms born in the first minutes and in the stars. Come closer to that hand.",
+        "Environ un mètre soixante‑dix, sur le quai, une main levée. Tout ici, l’eau, les montagnes, ce corps, est fait d’atomes nés dans les premières minutes et dans les étoiles. Approchez de cette main.",
       ),
       say(
         french,
-        "No one in particular: a figure of MakeHuman, public domain, drawn as points of light. A body holds some 30,000 billion cells of its own (Sender and others, 2016).",
-        "Personne en particulier : une figure de MakeHuman, du domaine public, dessinée en points de lumière. Un corps compte environ 30 000 milliards de cellules à lui (Sender et coll., 2016).",
+        "No one in particular: a figure of MakeHuman, public domain, posed and smoothed here; the sky, the lake and the mountains are computed. A body holds some 30,000 billion cells of its own (Sender and others, 2016).",
+        "Personne en particulier : une figure de MakeHuman, du domaine public, mise en pose et lissée ici ; le ciel, le lac et les montagnes sont calculés. Un corps compte environ 30 000 milliards de cellules à lui (Sender et coll., 2016).",
       ),
       2.0,
       say(french, "30,000 billion", "30 000 milliards"),
@@ -399,8 +399,8 @@ export fn stops(french: bool): Array<Stop> {
       ),
       say(
         french,
-        "This hand is no one’s: the page draws it, capsules for its bones melted into one skin, its lines where a palm folds.",
-        "Cette main n’est à personne : la page la dessine, des capsules pour ses os fondues en une peau, ses lignes là où une paume plie.",
+        "This hand is no one’s: it is MakeHuman’s, made finer here, its lines drawn where its joints fold it.",
+        "Cette main n’est à personne : c’est celle de MakeHuman, affinée ici, ses lignes tracées là où ses articulations la plient.",
       ),
       0.3,
       say(french, "27", "27"),

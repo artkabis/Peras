@@ -22,7 +22,7 @@ const frames = join(root, "target", "infinities-showcase");
 const FPS = 10;
 /** Drawn larger than shown: a point of light is then a point, not a pixel. The
  * page leaves its foot to the ring, which an image cannot turn: it is cut. */
-const [WIDE, HIGH, KEPT, SHOWN] = [960, 600, 480, 540];
+const [WIDE, HIGH, KEPT, SHOWN] = [960, 600, 480, 480];
 /** Steps of the page's clock in a frame: under a fortieth of a second each, or
  * the page would believe the machine slow and draw less. */
 const TICKS = 5;
