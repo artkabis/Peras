@@ -159,7 +159,7 @@ export fn summary(xs: Array<i32>, words: Array<String>): i32 {
 
 `xs.filter(f).map(g).reduce(h, 0)` ne crée aucun tableau entre ses étapes : le compilateur écrit la seule boucle qu’on écrirait à la main, dans les deux modes ([décision 0094](../decisions/0094-chains-walks-and-pairs.md)). Il le fait quand personne ne peut distinguer les deux :
 
-- **chaque étape est calme** : elle ne change rien hors d’elle, finit toujours, et ne peut pas arrêter le programme, comme le peuvent un indice ou une division par une variable ; elle peut appeler une fonction du programme dont le corps est calme aussi ;
+- **chaque étape est calme** : elle ne change rien hors d’elle, finit toujours, et ne peut pas arrêter le programme, comme le peuvent un indice ou un entier divisé par une variable ; elle peut appeler une fonction du programme dont le corps est calme aussi ;
 - **ce qui s’exécute entre deux éléments**, la dernière fonction ou le corps de la boucle, ne change rien de ce que la chaîne lit, n’attend rien, et n’appelle rien que le compilateur ne puisse lire, une valeur de fonction ou JavaScript.
 
 Sinon chaque étape crée son tableau avant que la suivante commence, comme en JavaScript. Ce que le programme donne est le même dans les deux cas. Une chaîne qui finit par un nombre ne crée alors aucun bloc de mémoire, et une fonction marquée `@frame` peut en contenir une ([guide](../guide/frame.md)) :

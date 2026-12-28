@@ -159,7 +159,7 @@ export fn summary(xs: Array<i32>, words: Array<String>): i32 {
 
 `xs.filter(f).map(g).reduce(h, 0)` makes no array between its steps: the compiler writes the one loop a person would, in both modes ([decision 0094](../decisions/0094-chains-walks-and-pairs.md)). It does so when nobody can tell the two apart:
 
-- **each step is quiet**: it changes nothing outside itself, always ends, and cannot stop the program, as an index or a division by a variable can; it may call a function of the program whose body is quiet too;
+- **each step is quiet**: it changes nothing outside itself, always ends, and cannot stop the program, as an index or an integer divided by a variable can; it may call a function of the program whose body is quiet too;
 - **what runs between two elements**, the last function or the body of the loop, changes nothing the chain reads, waits for nothing, and calls nothing the compiler cannot read, a function value or JavaScript.
 
 Otherwise each step makes its array before the next one starts, as in JavaScript. What the program gives is the same either way. A chain that ends in a number then makes no block of memory, and a function marked `@frame` may hold one ([guide](../guide/frame.md)):
