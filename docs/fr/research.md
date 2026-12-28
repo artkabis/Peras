@@ -249,6 +249,41 @@ Demandé par le propriétaire le 2026-12-15 (idée I039) : des travaux récents 
 - **JavaScript Promise Integration** (JSPI), phase 4, dans Chrome 137 (mai 2025) ; Firefox entend la livrer dans sa version 153 ([V8](https://v8.dev/blog/jspi-newapi), [web features](https://web-platform-dx.github.io/web-features-explorer/features/wasm-jspi)) : un module attend une promesse sans que son code soit découpé en rappels. Dans Peras : la réactivité d’un module owned qui appelle le navigateur. Pas mesuré.
 - **WebGPU** dans Chrome, Edge, Safari 26 et Firefox (Windows depuis la 141, Apple silicon depuis la 145, le reste en cours), novembre 2025 ([web.dev](https://web.dev/blog/webgpu-supported-major-browsers)) : les liaisons WebGPU de la phase 6 peuvent atteindre chaque grand navigateur, et non un seul.
 
+### Lus le 2026-12-28, pour le langage
+
+Demandé par le propriétaire le 2026-12-28 (idée I039) : ce que des articles récents pourraient améliorer dans le langage lui-même. **Lus par leurs résumés et par des extraits que donne une recherche, pas en entier** : les sites qui les gardent sont fermés à la machine où ceci a été écrit. Chacun est lu en entier avant de devenir une option d’une décision ; aucun n’est mesuré dans Peras.
+
+**Des itérateurs qui ne font rien entre deux, prouvés.** Kiselyov, Kobayashi et Palladinos, _Complete Fusion for Stateful Streams: Equational Theory of Stateful Streams and Fusion as Normalization-by-Evaluation_, 2024, révisé en 2026 ([arXiv 2412.15768](https://arxiv.org/abs/2412.15768)).
+
+- **Montre** : des chaînes de combinateurs simples, `zip` et `flat_map` compris, compilées en machines à états sans structure intermédiaire ni appel de fonction, avec une théorie qui énonce la fusion et la prouve correcte.
+- **Ne montre pas** : une mesure en WebAssembly, ni ce que pèse le code une fois la chaîne devenue une boucle.
+- **Dans Peras** : les itérateurs sont le dernier point de la phase 3 ([feuille de route](reference/roadmap.md)). Seul `filter(…).length` est fusionné aujourd’hui ([décision 0004](decisions/0004-strings-without-allocation.md)) ; `xs.map(…).filter(…).reduce(…)` fait un tableau à chaque étape sauf la dernière, deux blocs de plus pour 10 éléments et quatre pour 1 000. `@frame` ([décision 0081](decisions/0081-the-frame-rule.md)) prouve déjà qu’une fonction ne fait aucun bloc : il pourrait y tenir une chaîne.
+
+**Une fonction recopiée dans une autre peut la ralentir.** Romano et Wang, _When Function Inlining Meets WebAssembly: Counterintuitive Impacts on Runtime Performance_, ESEC/FSE 2023 ([DOI 10.1145/3611643.3616311](https://doi.org/10.1145/3611643.3616311)).
+
+- **Montre** : sur 127 échantillons des tests de LLVM, 66 où l’intégration des fonctions a un effet contraire à celui attendu, le plus souvent une fonction très appelée recopiée dans une autre qui dure longtemps : le navigateur continue d’exécuter celle-ci dans le code de son compilateur rapide, le plus lent de ses deux codes.
+- **Ne montre pas** : à quelle fréquence cela arrive dans un module appelé de nombreuses fois, où chaque appel peut prendre le code optimisé.
+- **Dans Peras** : les décisions [0036](decisions/0036-inlining-and-invariants.md) et [0064](decisions/0064-bounded-inlining.md) ont mesuré l’intégration et n’en ont rien gardé, le jardin 5 % plus lent d’une cause non montrée. En voici une à vérifier, par le compilateur dont vient le code de chaque fonction, avant de rouvrir le constat F222.
+
+**Les appels par la valeur d’une fonction, devinés.** V8, _Speculative Optimizations for WebAssembly using Deopts and Inlining_, 2025, une note de l’équipe du moteur, pas un article ([v8.dev](https://v8.dev/blog/wasm-speculative-optimizations)).
+
+- **Montre** : depuis Chrome 137, un `call_indirect` dont la cible est toujours une des mêmes fonctions, peu nombreuses, est remplacé par leur code, et défait quand la supposition échoue ; sur le micro-test des auteurs, 200 millions d’appels, 90 ms, là où sans rien il en faut 675.
+- **Ne montre pas** : un gain sur un programme entier qui n’est pas fait de tels appels.
+- **Dans Peras** : une fonction donnée comme valeur est appelée ainsi (décisions [0025](decisions/0025-moved-fields-and-function-values.md) et [0026](decisions/0026-closures.md)) : elle est peut-être plus rapide que ce que ces décisions ont mesuré, sans rien changer. Pas mesuré.
+
+**La propriété, entièrement déduite.** Lorenzen, White, Dolan, Eisenberg et Lindley, _Oxidizing OCaml with Modal Memory Management_, ICFP 2024, Proc. ACM Program. Lang. 8 ([DOI 10.1145/3674642](https://doi.org/10.1145/3674642)).
+
+- **Montre** : des modes d’affinité, d’unicité et de localité ajoutés aux types d’OCaml, compatibles avec le code déjà écrit et déduits sans une annotation, pour de la mémoire réemployée sur place et des valeurs sur la pile.
+- **Ne montre pas** : un langage sans ramasse-miettes derrière lui, comme l’est un module owned.
+- **Dans Peras** : `sink`, `inout` et `copy()` s’écrivent à la main, une friction que le propriétaire a demandé de réduire (idée I007). Ce qui peut être déduit dans un fichier, les signatures de ses exports restant écrites, est la question à lui poser.
+
+**Un assistant tenu par les types.** Mündler, He, Wang, Sen, Song et Vechev, _Type-Constrained Code Generation with Language Models_, PLDI 2025, Proc. ACM Program. Lang. 9 ([DOI 10.1145/3729274](https://doi.org/10.1145/3729274)) ; Giagnorio, Martin-Lopez et Bavota, _No Resource, No Benchmarks, No Problem? Evaluating and Improving LLMs for Code Generation in No-Resource Languages_, accepté par IEEE TSE, 2026 ([arXiv 2606.16827](https://arxiv.org/abs/2606.16827)).
+
+- **Montrent** : le premier, les erreurs de compilation réduites de plus de moitié en TypeScript quand un modèle ne peut écrire que ce que les types permettent, ce qui demande un modèle dont on conduit le décodage ; le second, ce que font les modèles en Gleam et en MoonBit, des langages trop jeunes pour être dans leurs données, et ce qu’apporte un entraînement de plus sur le peu qui existe.
+- **Pour Peras** : le même cas que MoonBit. Un assistant qui lance `perasc check` sur ce qu’il écrit et lit la correction que donne chaque erreur est ce que Peras a aujourd’hui ; ses erreurs, comptées, diraient ce qu’il reste à gagner (idée I019).
+
+**Mis de côté** : une table de hachage deux fois plus rapide que celle de Rust sur un processeur d’Apple ([arXiv 2609.39233](https://arxiv.org/abs/2609.39233)), non mesurée en WebAssembly, où un changement de la disposition des maps a gagné 4 à 11 %, et à 4 000 000 lignes seulement ([décision 0018](decisions/0018-large-maps.md)) ; et des entiers écrits en texte en moins de 2 ns ([arXiv 2604.26019](https://arxiv.org/abs/2604.26019)), par AVX-512, que WebAssembly n’a pas.
+
 ## L’adoption et ses risques
 
 Ces travaux vont contre certaines parties du projet, ou bornent là où il convient.

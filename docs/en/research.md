@@ -249,6 +249,41 @@ Asked by the owner on 2026-12-15 (idea I039): recent work that could make what r
 - **JavaScript Promise Integration** (JSPI), phase 4, in Chrome 137 (May 2025); Firefox intends to ship it in version 153 ([V8](https://v8.dev/blog/jspi-newapi), [web features](https://web-platform-dx.github.io/web-features-explorer/features/wasm-jspi)): a module waits on a promise without its code cut into callbacks. In Peras: the responsiveness of an owned module that calls the browser. Not measured.
 - **WebGPU** in Chrome, Edge, Safari 26 and Firefox (Windows from 141, Apple silicon from 145, the rest in progress), November 2025 ([web.dev](https://web.dev/blog/webgpu-supported-major-browsers)): the WebGPU bindings of phase 6 can reach every major browser, not one.
 
+### Read on 2026-12-28, for the language
+
+Asked by the owner on 2026-12-28 (idea I039): what recent papers could improve in the language itself. **Read by their abstracts and by excerpts a search gives, not whole**: the sites that hold them are closed to the machine this was written on. Each is read whole before it becomes an option of a decision; none is measured in Peras.
+
+**Iterators that make nothing in between, proved.** Kiselyov, Kobayashi and Palladinos, _Complete Fusion for Stateful Streams: Equational Theory of Stateful Streams and Fusion as Normalization-by-Evaluation_, 2024, revised in 2026 ([arXiv 2412.15768](https://arxiv.org/abs/2412.15768)).
+
+- **Shows**: pipelines of simple combinators, `zip` and `flat_map` among them, compiled to state machines with no intermediate structure and no function call, with a theory that states the fusion and proves it correct.
+- **Does not show**: a measure in WebAssembly, nor what the code weighs once a pipeline is one loop.
+- **In Peras**: iterators are the last item of phase 3 ([roadmap](reference/roadmap.md)). Only `filter(…).length` is fused today ([decision 0004](decisions/0004-strings-without-allocation.md)); `xs.map(…).filter(…).reduce(…)` makes an array at each step but the last, two blocks more for 10 elements and four for 1,000. `@frame` ([decision 0081](decisions/0081-the-frame-rule.md)) already proves that a function makes no block: it could hold a chain to it.
+
+**A function copied into another can slow it down.** Romano and Wang, _When Function Inlining Meets WebAssembly: Counterintuitive Impacts on Runtime Performance_, ESEC/FSE 2023 ([DOI 10.1145/3611643.3616311](https://doi.org/10.1145/3611643.3616311)).
+
+- **Shows**: of 127 samples of LLVM's tests, 66 for which inlining has an effect contrary to the one expected, mostly a hot function copied into one that runs long: the browser keeps running that one in its fast compiler's code, the slower of its two.
+- **Does not show**: how often it happens in a module called many times, where each call may take the optimized code.
+- **In Peras**: decisions [0036](decisions/0036-inlining-and-invariants.md) and [0064](decisions/0064-bounded-inlining.md) measured inlining and kept none, the garden 5 % slower with a cause not shown. This is a cause to test, by the tier each function runs in, before finding F222 is opened again.
+
+**Calls through a function's value, guessed.** V8, _Speculative Optimizations for WebAssembly using Deopts and Inlining_, 2025, a note of the engine's team, not a paper ([v8.dev](https://v8.dev/blog/wasm-speculative-optimizations)).
+
+- **Shows**: since Chrome 137, a `call_indirect` whose target is always the same few functions is replaced by their code, and undone when the guess fails; on the authors' micro-benchmark of 200 million calls, 90 ms, where neither takes 675.
+- **Does not show**: a gain on a whole program that is not made of such calls.
+- **In Peras**: a function given as a value is called this way (decisions [0025](decisions/0025-moved-fields-and-function-values.md) and [0026](decisions/0026-closures.md)): it may be faster than what those decisions measured, with nothing to change. Not measured.
+
+**Ownership inferred whole.** Lorenzen, White, Dolan, Eisenberg and Lindley, _Oxidizing OCaml with Modal Memory Management_, ICFP 2024, Proc. ACM Program. Lang. 8 ([DOI 10.1145/3674642](https://doi.org/10.1145/3674642)).
+
+- **Shows**: modes of affinity, uniqueness and locality added to OCaml's types, compatible with the code already written and inferred without an annotation, for memory reused in place and values on the stack.
+- **Does not show**: a language with no garbage collector behind it, as an owned module is.
+- **In Peras**: `sink`, `inout` and `copy()` are written by hand, a friction the owner asked to lower (idea I007). What can be inferred inside a file, with the signatures of its exports still written, is the question to put to it.
+
+**An assistant held to the types.** Mündler, He, Wang, Sen, Song and Vechev, _Type-Constrained Code Generation with Language Models_, PLDI 2025, Proc. ACM Program. Lang. 9 ([DOI 10.1145/3729274](https://doi.org/10.1145/3729274)); Giagnorio, Martin-Lopez and Bavota, _No Resource, No Benchmarks, No Problem? Evaluating and Improving LLMs for Code Generation in No-Resource Languages_, accepted by IEEE TSE, 2026 ([arXiv 2606.16827](https://arxiv.org/abs/2606.16827)).
+
+- **Show**: the first, compilation errors cut by more than half in TypeScript when a model may only write what the types allow, which asks for a model whose decoding one drives; the second, how models do in Gleam and MoonBit, languages too young to be in their data, and what more training on the little there is gives.
+- **For Peras**: the same case as MoonBit's. An assistant that runs `perasc check` on what it writes and reads the fix each error gives is what Peras has today; its errors, counted, would say what is left to gain (idea I019).
+
+**Put aside**: a hash table twice as fast as Rust's on one Apple processor ([arXiv 2609.39233](https://arxiv.org/abs/2609.39233)), not measured in WebAssembly, where a change of the maps' layout gained 4 to 11 %, and at 4,000,000 rows only ([decision 0018](decisions/0018-large-maps.md)); and integers written as text in under 2 ns ([arXiv 2604.26019](https://arxiv.org/abs/2604.26019)), by AVX-512, which WebAssembly does not have.
+
 ## Adoption and its risks
 
 This research argues against parts of the project, or bounds where it fits.
