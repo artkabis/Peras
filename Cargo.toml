@@ -54,3 +54,7 @@ print_stdout = "deny"
 [profile.release]
 lto = true
 codegen-units = 1
+# Neither read by anyone who runs `perasc`: the table of its symbols, and the
+# tables that unwind a panic, which nothing here catches (finding F404).
+strip = "symbols"
+panic = "abort"

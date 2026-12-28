@@ -23,6 +23,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 - **Les octets d’un texte ASCII court dans un module géré** sont lus sans encodeur, en 0,28 du temps d’avant (F381).
 - **Trois erreurs qui ne se taisent plus** ([décision 0093](docs/fr/decisions/0093-errors-no-longer-silent.md)) : dans un build de débogage, une valeur que JavaScript donne et que son type ne peut pas contenir est refusée, son chemin nommé, dans les deux modes ; un appel qu’une erreur arrête rend la mémoire qu’il avait prise ; l’usage d’un bloc libéré se voit aussitôt.
 - **Une fonction exportée ou un paramètre peut prendre un nom que JavaScript garde**, `delete` ou `new`, qui donnait un fichier qu’aucun moteur ne lit (F400).
+- **Le compilateur est 23 % plus petit**, 4,2 Mo au lieu de 5,4, et celui du bac à sable de 9 % : une compilation optimisée n’emporte plus ses symboles ni de quoi dérouler une panique (F404).
 
 ## 0.6.0 — 23 décembre 2026
 

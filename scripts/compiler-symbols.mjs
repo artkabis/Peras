@@ -9,6 +9,8 @@
 // The old build is made in a worktree of the commit before, with its own
 // target folder (M009): git worktree add target/wt-old <ref>, then
 // CARGO_TARGET_DIR=target/size-old cargo build --release -p perasc there.
+// A release build keeps no symbols (finding F404): both builds are made with
+// CARGO_PROFILE_RELEASE_STRIP=none, and weigh more than what ships.
 import { execFileSync } from "node:child_process";
 
 const [oldPath, newPath, countArg] = process.argv.slice(2);
