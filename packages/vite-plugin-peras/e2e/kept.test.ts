@@ -24,8 +24,28 @@ enum Shape {
   Words(Array<String>),
 }
 
+struct Row {
+  name: String,
+  tags: Array<String>,
+}
+
+struct Table {
+  rows: Array<Row>,
+  names: Array<String>,
+}
+
 fn add(a: f64, b: f64): f64 {
   return a + b;
+}
+
+export fn inside(): String {
+  let t = Table([Row("a", ["x"]), Row("b", ["y"])], ["", ""]);
+  for (const [i, r] of t.rows.entries()) {
+    t.rows[0].tags[0] = "z";
+    t.rows[1].name = "c";
+    t.names[i] = r.name + r.tags[0];
+  }
+  return t.names.join(",");
 }
 
 export fn texts(names: Array<String>): String {
@@ -148,6 +168,7 @@ export fn sums(xs: Array<f64>, ns: Array<i32>, words: Array<String>): Array<f64>
 `;
 
 interface Module {
+  inside(): string;
   texts(names: string[]): string;
   trimmed(names: string[]): string;
   rows(n: number): number;
@@ -170,6 +191,8 @@ async function importCode(code: string): Promise<Module> {
 
 function check(m: Module): void {
   const before = m.__perasHeap?.live();
+  // A field of the element is changed: the name and the array share it.
+  expect(m.inside()).toBe("az,cy");
   expect(m.texts(["a", "b", "c"])).toBe("a,b,c,");
   expect(m.trimmed([" a", "b"])).toBe(" a!b!< a!>< a!>kkkk");
   expect(m.rows(5)).toBe(102);

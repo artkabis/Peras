@@ -242,13 +242,17 @@ impl Chains<'_> {
     /// value it was given, as in JavaScript (finding F409).
     fn outlives(&self, source: ExprId, name: Span, body: &Stmt) -> bool {
         let held = matches!(self.ty(source), Ty::Array(element) if !plain(&element));
-        let root = self.path(source).map(|(root, _)| root);
-        let Some(root) = root.filter(|_| held) else {
+        let Some((root, mut place)) = self.path(source).filter(|_| held) else {
             return false;
         };
+        // An element of this very array: neither one of another field, nor a
+        // field of the element, which the name shares.
+        place.extend(self.ast.interner_symbol("[]"));
         let element = |target: ExprId| {
             matches!(self.ast.expr(target).kind, ExprKind::Index { .. })
-                && self.path(target).is_some_and(|(r, _)| r == root)
+                && self
+                    .path(target)
+                    .is_some_and(|(r, path)| r == root && place.starts_with(&path))
         };
         let mut names = vec![name];
         if let StmtKind::Block(block) = &body.kind {
