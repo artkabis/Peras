@@ -70,3 +70,9 @@ For the compiler: 5 KiB for a1, 9 KiB for b1, 4.5 KiB for c2, 2.5 KiB for the na
 ## Departure: rounds of production too short (2026-12-28, before the second run)
 
 The first run ([kept as it is](../../../bench/errors/first/RESULTS.md)) decided everything but one line. In production, a round of `words` was 0.35 ms: today's version differed from itself by up to 10 %, and a1's 1.085 (1.048 to 1.103) of its time was on neither side of the bound. Looked at alone, in rounds of 3.7 ms and four orders of loading, the same two modules give 0.988 to 1.009. A round of each of the four programs of production is therefore made some 5 ms long; nothing else changes, and the whole is run again, at the same commit of the compiler.
+
+## Departure: a1 written anew (2026-12-28, after the second run)
+
+The second run ([kept](../../../bench/errors/second/RESULTS.md)) held K2: a1 at most 1.040 of a0's time, the interval's upper end, and less than 1 ns more a call on `tiny`. **K3 did not hold.** Every module of the repository was weighed in production, and 6 of the 215 whose calls may leave a block grew by more than the 1 KiB registered, 1,607 bytes at most: they export 9 to 34 functions, and a1 wrote a `try` and a `catch` around the call of each.
+
+The bound stays; a1 changes. The `try` is written once, in `$call`, which each export gives its function and its arguments: `export const past = (i) => $call($wasm.past, i);`. Four ways were tried on twenty functions, and this one costs no time (24.8 ns a call, the first a1 24.7, the function called with nothing around it 26.3), where a guard made once for each name costs 6 ns more and a function given to `$call` 8. The heaviest of the 215 now grows by 875 bytes, 259 compressed. The options not chosen leave the compiler with it; the whole is run a third time, the compiler that lands beside the one that held them.

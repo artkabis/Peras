@@ -356,23 +356,6 @@ fn exports(
     Ok(exports)
 }
 
-/// Prototype c1 of decision 0093, `PERAS_PROTO_READS=all`: whether an
-/// instruction reads the memory at all.
-const fn reads(op: &Operator<'_>) -> bool {
-    matches!(
-        op,
-        Operator::I32Load { .. }
-            | Operator::I64Load { .. }
-            | Operator::F32Load { .. }
-            | Operator::F64Load { .. }
-            | Operator::I32Load8S { .. }
-            | Operator::I32Load8U { .. }
-            | Operator::I32Load16S { .. }
-            | Operator::I32Load16U { .. }
-            | Operator::V128Load { .. }
-    )
-}
-
 /// Adds a function of type `ty`, of the `module` or of its runtime. With
 /// `live`, the debug allocator's, what each use of a block reads first, a word
 /// of its header or a slot of a closure, is looked at (decision 0093). A word
@@ -402,17 +385,14 @@ fn function(
         locals.push((2, ValType::I32));
     }
     let word = address + 1;
-    let every = live.is_some() && std::env::var_os("PERAS_PROTO_READS").is_some();
     let mut f = Function::new(locals);
     let mut reader = body.get_operators_reader()?;
     let mut element = false;
     while !reader.eof() {
         let op = reader.read()?;
-        let (header, slot) = match op {
-            Operator::I32Load { .. } if !element => (live, None),
-            Operator::I64Load { memarg } if memarg.offset >= 16 => (None, live),
-            _ => (None, live.filter(|_| every && reads(&op))),
-        };
+        let header = live.filter(|_| !element && matches!(op, Operator::I32Load { .. }));
+        let slot =
+            live.filter(|_| matches!(op, Operator::I64Load { memarg } if memarg.offset >= 16));
         element = matches!(op, Operator::I32Add);
         if header.is_some() {
             f.instruction(&I::LocalTee(address));

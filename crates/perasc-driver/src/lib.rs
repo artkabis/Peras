@@ -747,9 +747,7 @@ pub fn build_direct_file(
     if !options.simd && module.uses_vectors() {
         return Err(ToolError::VectorsWithoutSimd);
     }
-    // Prototype b2 of decision 0093, `PERAS_PROTO_GIVEN=both`.
-    let held = options.overflow_checks || std::env::var_os("PERAS_PROTO_GIVEN").is_some();
-    let root = graph.units.last().filter(|_| held);
+    let root = graph.units.last().filter(|_| options.overflow_checks);
     let given = root.map(|u| perasc_codegen_js::given(&u.ast, &u.analysis, misfit(localizer)));
     Ok((
         emit(&module, wasm_file, options, localizer, given.as_deref()),

@@ -1893,13 +1893,6 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
     js
 }
 
-/// What a function that may leave blocks does with an error that stops it.
-macro_rules! caught {
-    () => {
-        " catch ($x) { throw $stopped($x); }"
-    };
-}
-
 /// The exported functions, as a loader gives them to JavaScript, `given` where
 /// it holds what they are given to its types; whether one borrows a string,
 /// for which it keeps a block (decision 0065), and whether one may leave blocks
@@ -1933,14 +1926,13 @@ fn function_exports(module: &Module, heap: bool, given: bool, js: &mut String) -
 }
 
 /// An exported function JavaScript cannot call as it is: its values looked at
-/// (`given`), changed to what WebAssembly takes, its result back, and the
-/// errors that stop a call which `leaves` blocks told to `$stopped`.
+/// (`given`), changed to what WebAssembly takes, and its result back.
 fn wrapper(f: &Function, leaves: bool, given: bool, slots: &mut usize) -> String {
-    let (params, body, told) = if let Some(shape) = &f.shape {
+    let (params, body) = if let Some(shape) = &f.shape {
         object_wrapper(&f.name, shape, leaves)
     } else {
-        // Named one by one where a call is caught or its values looked at:
-        // spread, they would slow a small one.
+        // Named one by one where a call may leave blocks or its values are
+        // looked at: spread, they would slow a small one.
         let params = if leaves || given {
             let names: Vec<String> = f.params().map(|l| safe(&l.name)).collect();
             names.join(", ")
@@ -1948,28 +1940,33 @@ fn wrapper(f: &Function, leaves: bool, given: bool, slots: &mut usize) -> String
             "...args".to_owned()
         };
         let flag = if f.ret == Ty::Bool { " !== 0" } else { "" };
-        let body = ["$wasm.", &f.name, "(", &params, ")", flag].concat();
-        (params, body, false)
+        let body = [&call(&f.name, &params, leaves), flag].concat();
+        (params, body)
     };
     let mut body = strings::number_slots(&body, slots);
-    let caught = leaves && !told;
-    if caught || given {
+    if given {
         if !body.starts_with('{') {
             body = ["{ return ", &body, "; }"].concat();
         }
-        if caught {
-            body = ["try ", &body, caught!()].concat();
-        }
-        if given {
-            body = ["$given($shapes.", &f.name, ", { ", &params, " }); ", &body].concat();
-        }
-        body = ["{ ", &body, " }"].concat();
+        let shapes = ["{ $given($shapes.", &f.name, ", { ", &params, " }); "].concat();
+        body = [&shapes, body.as_str(), " }"].concat();
     }
     ["(", &params, ") => ", &body].concat()
 }
 
+/// A call of a function of the module; through `$call` where it may leave
+/// blocks when an error stops it (finding F319).
+fn call(name: &str, args: &str, leaves: bool) -> String {
+    let (open, comma) = match (leaves, args.is_empty()) {
+        (false, _) => ("$wasm.", "("),
+        (true, true) => ("$call($wasm.", ""),
+        (true, false) => ("$call($wasm.", ", "),
+    };
+    [open, name, comma, args, ")"].concat()
+}
+
 /// The heap's helpers, piece by piece. Where a call may be stopped with
-/// blocks of its own (`stops`), `$stopped` has them given back once its stack
+/// blocks of its own (`stops`), `$call` has them given back once its stack
 /// is gone, by `$settle`: every block but the arrays the page holds, noted as
 /// they are made, and those of the module's variables, noted by `$variables`
 /// as it starts, each a handle and the data it points to. After a memory bug
@@ -2067,9 +2064,8 @@ fn used_helpers(helpers: &str, rest: &str) -> String {
 /// An exported function taking or returning structures, as JavaScript objects:
 /// a parameter object is passed field by field, and the results, which
 /// WebAssembly returns as an array when there are several, become an object.
-/// Its parameters, its body, and whether the errors that stop a call which
-/// `leaves` blocks are told to `$stopped`.
-fn object_wrapper(name: &str, shape: &JsShape, leaves: bool) -> (String, String, bool) {
+/// Its parameters and its body.
+fn object_wrapper(name: &str, shape: &JsShape, leaves: bool) -> (String, String) {
     let params: Vec<String> = shape.params.iter().map(|(n, _)| safe(n)).collect();
     let mut marshal = Marshal {
         frame: shape.frame,
@@ -2078,7 +2074,7 @@ fn object_wrapper(name: &str, shape: &JsShape, leaves: bool) -> (String, String,
     for (param, (_, value)) in params.iter().zip(&shape.params) {
         flatten(param, value, false, &mut marshal);
     }
-    let call = format!("$wasm.{name}({})", marshal.args.join(", "));
+    let call = call(name, &marshal.args.join(", "), leaves);
     // WebAssembly returns the result, then the numbers of the `inout` objects.
     let back: usize = shape.writeback.iter().map(|(_, s)| numbers(s)).sum();
     let given = shape.result.as_ref().map_or(0, |r| r.scalars().len());
@@ -2108,11 +2104,10 @@ fn object_wrapper(name: &str, shape: &JsShape, leaves: bool) -> (String, String,
         } else {
             body
         };
-        return (params, body, false);
+        return (params, body);
     }
     // Arrays are copied into buffers first, and released afterwards, also when
     // the call throws.
-    let caught = if leaves { caught!() } else { "" };
     let pre = marshal.pre.join(" ");
     let post = marshal.post.join(" ");
     let body = if post.is_empty() {
@@ -2120,13 +2115,11 @@ fn object_wrapper(name: &str, shape: &JsShape, leaves: bool) -> (String, String,
     } else if post.contains("$copyBack") {
         // A copy back that cannot be made is thrown after every buffer is
         // released, so that none is left alive.
-        format!(
-            "{{ {pre} let $e; try {{ {body} }}{caught} finally {{ {post} if ($e) throw $e; }} }}"
-        )
+        format!("{{ {pre} let $e; try {{ {body} }} finally {{ {post} if ($e) throw $e; }} }}")
     } else {
-        format!("{{ {pre} try {{ {body} }}{caught} finally {{ {post} }} }}")
+        format!("{{ {pre} try {{ {body} }} finally {{ {post} }} }}")
     };
-    (params, body, !post.is_empty())
+    (params, body)
 }
 
 /// The columns of an array of structures: their kinds as JavaScript reads
@@ -3118,12 +3111,16 @@ const HEAP_HELPERS: [&str; 6] = [
          };\n\
          const $arrays = new Set();\n\
          const $stop = { due: false };\n\
-         const $stopped = (e) => {\n  \
-         if (!$stop.due && !(e.kind > 2)) {\n    \
-         $stop.due = true;\n    \
-         Promise.resolve().then($settle);\n  \
-         }\n  \
-         return e;\n\
+         const $call = (f, ...args) => {\n  \
+         try {\n    \
+         return f(...args);\n  \
+         } catch (e) {\n    \
+         if (!$stop.due && !(e.kind > 2)) {\n      \
+         $stop.due = true;\n      \
+         Promise.resolve().then($settle);\n    \
+         }\n    \
+         throw e;\n  \
+         }\n\
          };\n\
          const $settle = () => {\n  ",
     "if (!$stop.due) return;\n  \

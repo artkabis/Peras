@@ -181,8 +181,8 @@ fn a_function_that_may_leave_blocks_is_caught() {
                   export fn plain(x: i32): i32 { return x / 2; }\n";
     let js = loader(source);
     for caught in [
-        "export const past = (i) => { try { return $wasm.past(i); } catch ($x) { throw $stopped($x); } };",
-        "export const through = (i, b) => { try { return $wasm.through(i, b) !== 0; } catch ($x) { throw $stopped($x); } };",
+        "export const past = (i) => $call($wasm.past, i);",
+        "export const through = (i, b) => $call($wasm.through, i, b) !== 0;",
         "export const plain = $wasm.plain;",
         "$arrays.add(h)",
         "live: () => ($settle(), $runtime.live_count())",
@@ -194,7 +194,7 @@ fn a_function_that_may_leave_blocks_is_caught() {
         "export fn first(xs: Array<f64>): f64 { return xs[0]; }\n\
          export fn add(xs: inout Array<f64>): void { xs.push(1.0); }\n",
     );
-    for absent in ["$stopped", "$settle", "$arrays", "catch"] {
+    for absent in ["$call", "$settle", "$arrays", "catch"] {
         assert!(!js.contains(absent), "{absent}\n{js}");
     }
 }
@@ -210,7 +210,7 @@ fn what_javascript_gives_is_looked_at_first() {
     let js = loader_with(source, Some("const $shapes = {};\n"));
     for checked in [
         "export const id = (x) => { $given($shapes.id, { x }); { return $wasm.id(x); } };",
-        "export const past = (i) => { $given($shapes.past, { i }); try { return $wasm.past(i); } catch ($x) { throw $stopped($x); } };",
+        "export const past = (i) => { $given($shapes.past, { i }); { return $call($wasm.past, i); } };",
         "export const sum = (xs) => { $given($shapes.sum, { xs }); { const $a0 = ",
         "export const one = $wasm.one;",
     ] {
