@@ -115,9 +115,7 @@ impl Module<'_> {
         };
         self.view(*iterable);
         let items = self.expr(*iterable);
-        let counted = written.end == 0
-            && matches!(self.ty(*iterable), Ty::Array(_))
-            && (place.is_some() || std::env::var("PERAS_PROTO_LOOP").as_deref() == Ok("w2"));
+        let counted = written.end == 0 && matches!(self.ty(*iterable), Ty::Array(_));
         // Read by its name where no other array can take it: V8 then knows
         // what it is, as in the loop one writes by hand.
         let items = if counted && !self.still(*iterable, body) {

@@ -27,7 +27,7 @@ use perasc_syntax::ast::{
     Pattern, PatternKind, StepOp, Stmt, StmtKind, Symbol, UnaryOp,
 };
 
-use crate::quiet::{Does, Fusion, Step};
+use crate::quiet::{Does, Step};
 use crate::ty::{IntTy, StructId, Ty};
 use crate::{Analysis, Bound, NameKind};
 
@@ -38,7 +38,6 @@ pub fn unroll(ast: &mut Ast, analysis: &mut Analysis, managed: bool) {
     Chains {
         ast,
         analysis,
-        how: Fusion::chosen(),
         managed,
         at: Span::new(0, 0),
     }
@@ -118,7 +117,6 @@ struct Turn {
 struct Chains<'a> {
     ast: &'a mut Ast,
     analysis: &'a mut Analysis,
-    how: Fusion,
     /// In a managed module, a value moves by being read.
     managed: bool,
     /// Where the chain being written is.
@@ -333,7 +331,7 @@ impl Chains<'_> {
     }
 
     fn chain(&self, id: ExprId, last: Option<Span>, first: Option<ExprId>) -> (ExprId, Vec<Step>) {
-        self.analysis.chain(self.ast, id, (last, first), self.how)
+        self.analysis.chain(self.ast, id, (last, first))
     }
 
     /// Whether a step is a map's `keys()` or `values()` in a managed module,

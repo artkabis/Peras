@@ -56,38 +56,11 @@ pub struct Step {
     pub f: ExprId,
 }
 
-/// What a step may do and still be one with the others.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Fusion {
-    /// Nothing is one loop: an array at each step (c0).
-    None,
-    /// A step that calls no function of the program (c1).
-    Alone,
-    /// One that calls quiet functions of the program too (c2).
-    Calls,
-    /// Any step: the ceiling, which changes what a program does (c3).
-    Any,
-}
-
-impl Fusion {
-    /// The option the prototype is built under.
-    #[must_use]
-    pub fn chosen() -> Self {
-        match std::env::var("PERAS_PROTO_CHAIN").as_deref() {
-            Ok("c1") => Self::Alone,
-            Ok("c2") => Self::Calls,
-            Ok("c3") => Self::Any,
-            _ => Self::None,
-        }
-    }
-}
-
 /// What reading a step needs.
 #[derive(Clone, Copy)]
 struct Reader<'a> {
     ast: &'a Ast,
     analysis: &'a Analysis,
-    fusion: Fusion,
 }
 
 /// A function called at most this deep from a step is read: deeper, and a
@@ -105,26 +78,22 @@ impl Analysis {
         ast: &Ast,
         id: ExprId,
         (last, first): (Option<Span>, Option<ExprId>),
-        fusion: Fusion,
     ) -> (ExprId, Vec<Step>) {
         let reader = Reader {
             ast,
             analysis: self,
-            fusion,
         };
-        let any = fusion == Fusion::Any;
         let mut steps = Vec::new();
         let mut at = id;
         while let Some(step) = self.step(ast, at) {
-            let quiet = any || (fusion != Fusion::None && reader.function(step.f, 0));
-            if !(quiet || step.does.walks()) {
+            if !(step.does.walks() || reader.function(step.f, 0)) {
                 break;
             }
             at = step.on;
             steps.push(step);
         }
         let walks = steps.iter().all(|step| step.does.walks());
-        let fine = any || walks || {
+        let fine = walks || {
             let read = reader.read_in(ast.expr(id).span);
             last.is_none_or(|last| reader.whole(last, &read))
                 && first.is_none_or(|first| {
@@ -410,9 +379,9 @@ impl Reader<'_> {
     }
 
     /// Whether a function of the program, by its name, is quiet: its body
-    /// changes nothing but its own variables, and always ends (c2).
+    /// changes nothing but its own variables, and always ends.
     fn callee(&self, name: ExprId, depth: usize) -> bool {
-        if self.fusion != Fusion::Calls || depth >= DEPTH {
+        if depth >= DEPTH {
             return false;
         }
         let bound = self

@@ -1,6 +1,6 @@
 {
-  "bytes": 3629384,
-  "commit": "6a07999",
+  "bytes": 3627816,
+  "commit": "f89d26a",
   "finding": "F413",
   "platform": "linux-x64",
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"

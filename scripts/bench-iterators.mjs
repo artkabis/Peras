@@ -20,11 +20,17 @@
 //      version loaded again at each, in a drawn order too (M061); a sample as
 //      many calls as make three milliseconds, each call's result checked; a
 //      bootstrap's 95 % interval (scripts/stats.mjs).
-//   5. The bounds registered, K3 and K4, and the choice, judged here.
+//   5. The bounds registered, K3 and K4, and the choice, judged here; a
+//      program one of whose references spreads wider than a bound's margin is
+//      timed again in more runs, up to twice as many.
+// c2, counted in a managed module, is perasc's own; the options measured and
+// not chosen left it when the decision landed, and are built with perasc at
+// PROTO, the last commit that held them.
 //
 // Usage: node scripts/bench-iterators.mjs [--check] [--rounds N] [--runs N]
 //          [--seeds N] [--perasc path]
-//        --check: 10^4 elements, 200 seeds, one round, nothing written.
+//        --check: 10^4 elements, 200 seeds, one round, today's compiler alone
+//        under every name, nothing written.
 // Writes bench/iterators/results.json (every round's time) and RESULTS.md,
 // unless --check.
 import { spawnSync } from "node:child_process";
@@ -36,7 +42,10 @@ import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import ts from "typescript";
 import { minify } from "vite";
+import { protoCompiler } from "./proto-compiler.mjs";
 import { bootstrapMedian, draws, median, ratios } from "./stats.mjs";
+
+const PROTO = "f89d26aca79750d72bb968060e97e6611999f1f5";
 
 const argv = process.argv.slice(2);
 const valued = ["--rounds", "--runs", "--seeds", "--perasc"];
@@ -54,6 +63,7 @@ const SEEDS = Number(arg("--seeds", check ? "200" : "2000"));
 const SIZE = check ? 10000 : 1000000;
 const root = join(import.meta.dirname, "..");
 const perasc = arg("--perasc", join(root, "target", "release", "perasc"));
+const proto = check ? perasc : protoCompiler(PROTO);
 const dir = join(root, "bench", "iterators");
 const work = join(root, "target", "bench-iterators");
 rmSync(work, { recursive: true, force: true });
@@ -108,15 +118,16 @@ const js = ts.transpileModule(read("programs.ts"), {
 }).outputText;
 for (const name of ["ts", "ts-again"]) writeFileSync(join(work, `${name}.mjs`), js);
 
-/** @typedef {{ chain?: string, loop?: string }} Option */
+/** What PROTO is told to build; nothing for today's compiler. @typedef {{ chain?: string, loop?: string }} Option */
 /** The module's JavaScript. @param {string} tag @param {string} text @param {string} ext @param {string} allocator @param {Option} [option] */
 function build(tag, text, ext, allocator, option = {}) {
   const out = join(work, tag);
   mkdirSync(out, { recursive: true });
   const file = join(out, `m${ext}`);
   writeFileSync(file, text);
-  sh(perasc, ["build", file, "--out", out, "--color", "never", "--allocator", allocator], {
-    PERAS_PROTO_CHAIN: option.chain ?? "c0",
+  const by = option.chain === undefined ? perasc : proto;
+  sh(by, ["build", file, "--out", out, "--color", "never", "--allocator", allocator], {
+    PERAS_PROTO_CHAIN: option.chain ?? "",
     PERAS_PROTO_LOOP: option.loop ?? "w1",
   });
   return join(out, "m.js");
@@ -132,9 +143,9 @@ const BUILDS = /** @type {[string, string, string][]} */ ([
 ]);
 /** What is built of each: the port, its option. @type {[string, string, Option][]} */
 const FORMS = [
-  ["today", today, {}],
+  ["today", today, { chain: "c0" }],
   ["c1", brought, { chain: "c1" }],
-  ["c2", brought, { chain: "c2", loop: "w2" }],
+  ["c2", brought, {}],
   ["loops", byHand, {}],
 ];
 
@@ -323,7 +334,7 @@ for (let from = 0; from < SEEDS; from += PER_MODULE) {
       /** @type {string} */
       let out;
       try {
-        out = build(tag, text, ext, allocator, { chain, loop: "w2" });
+        out = build(tag, text, ext, allocator, chain === "c2" ? {} : { chain, loop: "w2" });
       } catch (error) {
         // One loop that gives a text away before its steps read it: refused
         // whole by the verifier, one more way the ceiling is wrong.
@@ -352,13 +363,14 @@ for (let from = 0; from < SEEDS; from += PER_MODULE) {
       if (m.__perasHeap?.live() !== before) throw new Error(`${tag}: a block is left`);
     }
 }
-for (const [mode] of BUILDS)
+for (const [mode] of check ? [] : BUILDS)
   if (differ[`c3, ${mode}`] === undefined)
     throw new Error(
       `the ceiling, ${mode}: no drawn chain differs, the draw does not reach the rule`,
     );
-right["chains drawn"] =
-  `${String(SEEDS)} equal to JavaScript's under c0, c1 and c2, in the four builds; under c3, ${BUILDS.map(([m]) => `${String(differ[`c3, ${m}`])} differ or are refused (${m})`).join(", ")}`;
+right["chains drawn"] = check
+  ? `${String(SEEDS)} equal to JavaScript's in the four builds`
+  : `${String(SEEDS)} equal to JavaScript's under c0, c1 and c2, in the four builds; under c3, ${BUILDS.map(([m]) => `${String(differ[`c3, ${m}`])} differ or are refused (${m})`).join(", ")}`;
 
 // 2. Ease, and 3. memory and bytes.
 /** @param {string} text */
@@ -437,8 +449,8 @@ for (const p of PROGRAMS) {
   /** @type {Record<string, number>} */
   const grows = {};
   for (const [name, text, option] of /** @type {[string, string, Option][]} */ ([
-    ["today", today, {}],
-    ["c2", brought, { chain: "c2" }],
+    ["today", today, { chain: "c0" }],
+    ["c2", brought, {}],
     ["loops", byHand, {}],
   ])) {
     const file = build(`size-${name}-${p}`, alone(text, p), ".peras", "tlsf", option);
@@ -447,9 +459,9 @@ for (const p of PROGRAMS) {
   }
   grown[p] = grows;
   for (const [name, text, option] of /** @type {[string, string, Option][]} */ ([
-    ["managed today", today, {}],
+    ["managed today", today, { chain: "c0" }],
     ["managed w1", brought, { chain: "c2", loop: "w1" }],
-    ["managed w2", brought, { chain: "c2", loop: "w2" }],
+    ["managed w2", brought, {}],
   ])) {
     const tag = `size-${name.replace(" ", "-")}-${p}`;
     const file = build(tag, alone(text, p), ".apeiron", "tlsf", option);
@@ -461,7 +473,8 @@ for (const p of PROGRAMS) {
 /** Whether the frame rule takes the chains, under an option. @param {string} chain */
 const framed = (chain) => {
   try {
-    build(`frame-${chain}`, read("frame.peras"), ".peras", "tlsf", { chain });
+    const option = chain === "c2" ? {} : { chain };
+    build(`frame-${chain}`, read("frame.peras"), ".peras", "tlsf", option);
     return "builds";
   } catch (error) {
     return String(error).includes("E0252") ? "refused, E0252" : `fails: ${String(error)}`;
@@ -477,16 +490,16 @@ const versions = [
   ["TypeScript′", join(work, "ts-again.mjs")],
 ];
 for (const [name, text, ext, option] of /** @type {[string, string, string, Option][]} */ ([
-  ["c0", today, ".peras", {}],
-  ["c0′", today, ".peras", {}],
+  ["c0", today, ".peras", { chain: "c0" }],
+  ["c0′", today, ".peras", { chain: "c0" }],
   ["c1", brought, ".peras", { chain: "c1" }],
-  ["c2", brought, ".peras", { chain: "c2" }],
+  ["c2", brought, ".peras", {}],
   ["loop", byHand, ".peras", {}],
   ["loop′", byHand, ".peras", {}],
-  ["managed c0", today, ".apeiron", {}],
-  ["managed c0′", today, ".apeiron", {}],
+  ["managed c0", today, ".apeiron", { chain: "c0" }],
+  ["managed c0′", today, ".apeiron", { chain: "c0" }],
   ["managed c2, w1", brought, ".apeiron", { chain: "c2", loop: "w1" }],
-  ["managed c2, w2", brought, ".apeiron", { chain: "c2", loop: "w2" }],
+  ["managed c2, w2", brought, ".apeiron", {}],
   ["managed loop", byHand, ".apeiron", {}],
   ["managed loop′", byHand, ".apeiron", {}],
 ])) {
@@ -514,14 +527,17 @@ const shuffled = (xs) =>
     .map((x) => ({ x, at: order() }))
     .sort((a, b) => a.at - b.at)
     .map(({ x }) => x);
-for (let run = 0; run < RUNS; run++) {
-  // Every version loaded again: two instances of one module do not time
-  // alike, by their place in the loading (M061).
+let runs = 0;
+/** One run of `programs`, every version loaded again: two instances of one
+ * module do not time alike, by their place in the loading (M061).
+ * @param {readonly Program[]} programs */
+async function timedRun(programs) {
+  runs += 1;
   /** @type {Record<string, Module>} */
   const timed = {};
   for (const [name, file] of shuffled(versions))
-    timed[name] = await loadPrograms(file, `?run=${String(run)}`);
-  for (const p of PROGRAMS) {
+    timed[name] = await loadPrograms(file, `?run=${String(runs)}`);
+  for (const p of programs) {
     const t = times[p] ?? {};
     for (const n of names) t[n]?.push([]);
     // The calls of a sample, as many as make three milliseconds, the same for
@@ -539,7 +555,7 @@ for (let run = 0; run < RUNS; run++) {
         for (let i = 0; i < k; i++) equal = call(m, p) === wanted[p] && equal;
         const ms = (performance.now() - from) / k;
         if (!equal) throw new Error(`${n}: ${p} differs, round ${String(round)}`);
-        if (round >= 0) t[n]?.[run]?.push(ms);
+        if (round >= 0) t[n]?.at(-1)?.push(ms);
         else if (round === -3 && !n.endsWith("′"))
           calls[n] = Math.min(64, Math.max(1, Math.ceil(3 / ms)));
       }
@@ -555,6 +571,22 @@ const ratio = (p, a, b) => {
     runs: x.map((r, i) => median(ratios(r, y[i] ?? []))),
   };
 };
+/** How far a reference timed twice is from itself, its A/A. @param {string} p @param {string} of */
+const spread = (p, of) => {
+  const twin = ratio(p, `${of}′`, of);
+  return Math.max(twin.high - 1, 1 - twin.low);
+};
+for (let run = 0; run < RUNS; run++) await timedRun(PROGRAMS);
+// "Undetermined there and measured again with more rounds": while a reference
+// spreads wider than the bounds' margin, and at most twice as many runs.
+const wide = (/** @type {readonly Program[]} */ ps) =>
+  ps.filter((p) =>
+    ["TypeScript", "c0", "loop", "managed c0", "managed loop"].some((of) => spread(p, of) > 0.05),
+  );
+for (let again = check ? [] : wide(PROGRAMS); again.length > 0 && runs < 2 * RUNS;) {
+  await timedRun(again);
+  again = wide(again);
+}
 const OWNED = /** @type {[string, string][]} */ ([
   ["c0′", "c0"],
   ["c1", "c0"],
@@ -595,8 +627,7 @@ const WALKED = [...PARTS["P5, walks and pairs"], ...PARTS["P6, forEach"]];
 /** @param {Program} p @param {string} a @param {string} b @param {number} most */
 function judged(p, a, b, most) {
   const { low, high } = ratio(p, a, b);
-  const twin = ratio(p, `${b}′`, b);
-  const noise = Math.max(twin.high - 1, 1 - twin.low);
+  const noise = spread(p, b);
   const said = `${p} ${f3(high)}, A/A ${f3(noise)}`;
   if (noise > (most > 1 ? most - 1 : most - high))
     return /** @type {const} */ ([low > most + noise ? "fails" : "undetermined", said]);
@@ -665,7 +696,13 @@ const report = [
   "",
   `Generated by \`node scripts/bench-iterators.mjs\`${check ? " --check" : ""}; ${cpus()[0]?.model ?? "?"}, ${String(cpus().length)} cores, Node ${process.versions.node}; commit \`${sh("git", ["rev-parse", "--short", "HEAD"]).trim()}\`; ${String(RUNS)} runs of ${String(ROUNDS)} rounds; ${String(SIZE)} elements, a tenth of them for texts and structures; production builds.`,
   "",
-  "c0 is today's writing; c1 and c2 the new one; loop, the same work written by hand in Peras.",
+  "c0 is the writing before the decision; c1 and c2 the new one; loop, the same work written by hand in Peras.",
+  "",
+  `Timed in more runs, while a reference timed twice spread wider than 0.05 from itself: ${
+    PROGRAMS.filter((p) => (times[p]?.c2?.length ?? 0) > RUNS)
+      .map((p) => `${p} (${String(times[p]?.c2?.length)} runs)`)
+      .join(", ") || "none"
+  }.`,
   "",
   "## Right",
   "",

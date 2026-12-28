@@ -6,7 +6,8 @@
 // PROTO_REF, the last commit that held them all, built once in a worktree
 // of its own under target/proto, with its own target folder (M009). Every
 // option of these scripts, chosen or not, is measured by that one compiler,
-// as their decisions measured them.
+// as their decisions measured them. A later decision names its own commit,
+// `protoCompiler(ref)`, built the same way beside it (decision 0094).
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -22,9 +23,9 @@ function run(command, args, cwd = root) {
   return done.stdout;
 }
 
-/** perasc at PROTO_REF, built once; its path. */
-export function protoCompiler() {
-  const work = join(root, "target", "proto");
+/** perasc at `ref`, a whole commit id, built once; its path. */
+export function protoCompiler(ref = PROTO_REF) {
+  const work = join(root, "target", ref === PROTO_REF ? "proto" : `proto-${ref.slice(0, 7)}`);
   const tree = join(work, "src");
   const target = join(work, "cargo");
   const perasc = join(target, "release", "perasc");
@@ -32,17 +33,17 @@ export function protoCompiler() {
   mkdirSync(work, { recursive: true });
   if (!existsSync(tree)) {
     // A shallow clone (the CI's) holds no history: fetch the one commit.
-    const has = spawnSync("git", ["cat-file", "-e", `${PROTO_REF}^{commit}`], { cwd: root });
-    if (has.status !== 0) run("git", ["fetch", "--depth=1", "origin", PROTO_REF]);
-    run("git", ["worktree", "add", "--detach", tree, PROTO_REF]);
+    const has = spawnSync("git", ["cat-file", "-e", `${ref}^{commit}`], { cwd: root });
+    if (has.status !== 0) run("git", ["fetch", "--depth=1", "origin", ref]);
+    run("git", ["worktree", "add", "--detach", tree, ref]);
   }
-  console.log(`building perasc at ${PROTO_REF.slice(0, 7)}, the options not chosen (F328)…`);
+  console.log(`building perasc at ${ref.slice(0, 7)}, the options not chosen (F328)…`);
   const built = spawnSync("cargo", ["build", "--release", "-q", "-p", "perasc"], {
     cwd: tree,
     env: { ...process.env, CARGO_TARGET_DIR: target },
     encoding: "utf8",
     stdio: ["ignore", "inherit", "inherit"],
   });
-  if (built.status !== 0) throw new Error(`perasc at ${PROTO_REF}: build failed`);
+  if (built.status !== 0) throw new Error(`perasc at ${ref}: build failed`);
   return perasc;
 }
