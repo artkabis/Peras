@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - **A managed module imports a package of Peras by its name** ([decision 0091](docs/en/decisions/0091-packages-in-managed-modules.md)): `"apeiron"` beside `"peras"` in its `package.json` names the half written for managed modules. A type received through a second managed file keeps its methods (F390).
 - **An owned module ships only what an export reaches** (F391): the functions never called, of the file or of a package, are left out with the texts and the runtime they use.
 - **The bytes of a short ASCII text in a managed module** are read without an encoder, in 0.28 of the time before (F381).
+- **Three errors no longer silent** ([decision 0093](docs/en/decisions/0093-errors-no-longer-silent.md)): in a debug build, a value JavaScript gives that its type cannot hold is refused, its path named, in both modes; a call an error stops gives back the memory it had taken; a use of a released block is seen at once.
+- **An exported function or a parameter may take a name JavaScript keeps**, `delete` or `new`, which gave a file no engine reads (F400).
 
 ## 0.6.0 — 2026-12-23
 

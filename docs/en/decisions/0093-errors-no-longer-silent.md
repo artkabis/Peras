@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0093-errors-no-longer-silent.md](../../fr/decisions/0093-errors-no-longer-silent.md)._
 
-_Status: protocol registered on 2026-12-28, before any measure; asked by the owner the same day ("Oui, commence par les trois bugs"). Three findings, F319, F326 and F331, each of which asked for a measure before it was closed; the second changes a line of [decision 0024](0024-integer-types.md), which asked for a decision of its own. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression._
+_Status: landed on 2026-12-28, by its rule: a1, b1 and c2, every criterion met at the third run ([record](#record)). Protocol registered the same day, before any measure; asked by the owner ("Oui, commence par les trois bugs"). Three findings, F319, F326 and F331, each of which asked for a measure before it was closed; the second changes a line of [decision 0024](0024-integer-types.md), which asked for a decision of its own. Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression._
 
 ## Context
 
@@ -76,3 +76,21 @@ The first run ([kept as it is](../../../bench/errors/first/RESULTS.md)) decided 
 The second run ([kept](../../../bench/errors/second/RESULTS.md)) held K2: a1 at most 1.040 of a0's time, the interval's upper end, and less than 1 ns more a call on `tiny`. **K3 did not hold.** Every module of the repository was weighed in production, and 6 of the 215 whose calls may leave a block grew by more than the 1 KiB registered, 1,607 bytes at most: they export 9 to 34 functions, and a1 wrote a `try` and a `catch` around the call of each.
 
 The bound stays; a1 changes. The `try` is written once, in `$call`, which each export gives its function and its arguments: `export const past = (i) => $call($wasm.past, i);`. Four ways were tried on twenty functions, and this one costs no time (24.8 ns a call, the first a1 24.7, the function called with nothing around it 26.3), where a guard made once for each name costs 6 ns more and a function given to `$call` 8. The heaviest of the 215 now grows by 875 bytes, 259 compressed. The options not chosen leave the compiler with it; the whole is run a third time, the compiler that lands beside the one that held them.
+
+## Record
+
+_Measured on 2026-12-28 at `0cedca3` ([results](../../../bench/errors/RESULTS.md)), on one machine and one engine: line G10 of [decision 0054](0054-method-of-the-benchmarks.md)'s grid is not met, and no public claim is made of these figures._
+
+- **K1, right: met.** Four tests that failed before: `stops.test.ts`, eight cases of a stopped call, on both allocators; `given.test.ts`, 17 calls taken and 26 refused, in both modes; `names.test.ts`, 46 names; `linked.rs`, a release written one statement too early stopped at a length, an element and a text, and numbers that hold the poison's bytes read as any other. The pages of the examples, tested in a debug build, had nothing refused.
+- **K2, production not slower: met.** `piece` 1.005 (1.003 to 1.009) of its time, `words` 1.034 (1.028 to 1.037), `render` 1.011 (1.005 to 1.019); `tiny` 24 ns a call for 23.
+- **K3, production no heavier where nothing is asked: met.** Of the 297 owned modules of the repository, 40 are identical; 42 that use the heap and leave nothing keep their `.wasm`, their loader 168 bytes smaller; 215 grow, by 483 to 875 bytes of loader, 195 to 259 compressed, and 97 to 101 of `.wasm`. That is what the first bug costs every program that makes a block, whether it meets an error or not. A managed module is identical in production.
+- **K4, a debug build one can work with: met.** 1.056 on the median of eleven programs, 1.244 (1.231 to 1.258) on the worst, `sorted`. Given values, `id` takes 17 ns for 8, `count` 204 for 11, `sum` 4.1 ms for 1.8. c1 passes neither bound: 1.197 and 2.075 (2.053 to 2.151).
+- **K5, the compiler: met.** 18,264 bytes more, within the 19 KiB, an open finding (F402); its time 1.005 (0.962 to 1.095).
+
+**a1, b1 and c2 land, by the rule**, with the names of F400. F319, F326, F331 and F400 are closed.
+
+**b2, for the owner to ask for.** Refused in production too, `id` takes 20 ns for 10, `count` 207 for 14, `sum` 3.7 ms for 1.6, and the loader of `calls.peras` is 892 bytes heavier, compressed.
+
+**What changes for a program.** In a debug build alone, a page that gave 1.5 to an `i32` and lived with 1 is stopped, and told where: it says `Math.trunc(x)`, or the parameter becomes an `f64`. A production build takes what it took.
+
+**What is left.** A module built with threads, whose runtime is not linked, looks at no read (c). A call whose second argument cannot be copied keeps the copy of the first, in production (F403). A shared value does not cross to JavaScript (F401).

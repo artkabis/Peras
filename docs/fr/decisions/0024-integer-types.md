@@ -41,7 +41,7 @@ Ce que fait le code aujourd’hui (lu avant d’écrire ceci, après le constat 
 
 ## Non retenu
 
-- **Vérifier les valeurs que donne JavaScript**, une `RangeError` pour 300 donné comme `u8`. Cela rendrait `u8` plus strict que ne l’est `i32` aujourd’hui. Si on le veut, cela devrait venir pour tous les types entiers à la fois, dans sa propre décision.
+- **Vérifier les valeurs que donne JavaScript**, une `RangeError` pour 300 donné comme `u8`. Cela rendrait `u8` plus strict que ne l’est `i32` aujourd’hui. Si on le veut, cela devrait venir pour tous les types entiers à la fois, dans sa propre décision. Elle est venue, pour un build de débogage : la [décision 0093](0093-errors-no-longer-silent.md), le 28 décembre 2026.
 - **De nouveaux types dans l’IR,** pour la raison donnée au point 1.
 
 ## Critères, enregistrés avant tout code

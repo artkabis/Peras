@@ -21,6 +21,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 - **Un module géré importe un paquet de Peras par son nom** ([décision 0091](docs/fr/decisions/0091-packages-in-managed-modules.md)) : `"apeiron"` à côté de `"peras"` dans son `package.json` nomme la moitié écrite pour les modules gérés. Un type reçu à travers un second fichier géré garde ses méthodes (F390).
 - **Un module possédé ne livre que ce qu’un export atteint** (F391) : les fonctions jamais appelées, du fichier ou d’un paquet, sont laissées de côté avec les textes et le runtime qu’elles utilisent.
 - **Les octets d’un texte ASCII court dans un module géré** sont lus sans encodeur, en 0,28 du temps d’avant (F381).
+- **Trois erreurs qui ne se taisent plus** ([décision 0093](docs/fr/decisions/0093-errors-no-longer-silent.md)) : dans un build de débogage, une valeur que JavaScript donne et que son type ne peut pas contenir est refusée, son chemin nommé, dans les deux modes ; un appel qu’une erreur arrête rend la mémoire qu’il avait prise ; l’usage d’un bloc libéré se voit aussitôt.
+- **Une fonction exportée ou un paramètre peut prendre un nom que JavaScript garde**, `delete` ou `new`, qui donnait un fichier qu’aucun moteur ne lit (F400).
 
 ## 0.6.0 — 23 décembre 2026
 

@@ -143,7 +143,7 @@ Ici, `xs` est libéré par `total` sur le chemin qui sort par `break`, et dès l
 Libérer la mémoire à la main est là où les programmes C se trompent : libérer deux fois, utiliser une mémoire après l’avoir libérée, oublier de libérer. En Peras, le compilateur insère chaque libération, et trois vérifications surveillent le compilateur lui-même :
 
 1. **Un vérificateur de libérations.** Avant de générer le moindre code, il prouve que chaque valeur sur le tas est libérée exactement une fois sur chaque chemin : `return`, `break` et `continue` compris. Un programme qui libérerait deux fois ou fuirait n’est pas compilé ; c’est un bug de `perasc`, signalé comme tel.
-2. **Un allocateur de débogage.** En développement, la mémoire libérée est empoisonnée et mise en quarantaine, chaque bloc a une zone rouge, et les fuites sont comptées. Un bug mémoire lève une `PerasMemoryError` qui nomme où le bloc a été alloué et libéré :
+2. **Un allocateur de débogage.** En développement, la mémoire libérée est empoisonnée et mise en quarantaine, l’usage d’un bloc libéré se voit à la lecture de son en-tête, chaque bloc a une zone rouge, et les fuites sont comptées. Un bug mémoire lève une `PerasMemoryError` qui nomme où le bloc a été alloué et libéré :
 
    ```text
    PerasMemoryError: le bloc alloué à parse (alloc 1) est libéré une seconde fois, à parse (release 2)

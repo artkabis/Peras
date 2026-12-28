@@ -2,14 +2,14 @@
 
 _Version anglaise : [../../en/decisions/0093-errors-no-longer-silent.md](../../en/decisions/0093-errors-no-longer-silent.md)._
 
-_Statut : protocole enregistré le 28 décembre 2026, avant toute mesure ; demandé par le propriétaire le même jour (« Oui, commence par les trois bugs »). Trois constats, F319, F326 et F331, dont chacun demandait une mesure avant d’être fermé ; le second change une ligne de la [décision 0024](0024-integer-types.md), qui demandait pour cela une décision à part. Selon la règle du propriétaire du 17 novembre 2026, ce qui atterrit doit être une amélioration, jamais une régression._
+_Statut : atterrie le 28 décembre 2026, par sa règle : a1, b1 et c2, tous les critères tenus à la troisième passe ([compte rendu](#compte-rendu)). Protocole enregistré le même jour, avant toute mesure ; demandé par le propriétaire (« Oui, commence par les trois bugs »). Trois constats, F319, F326 et F331, dont chacun demandait une mesure avant d’être fermé ; le second change une ligne de la [décision 0024](0024-integer-types.md), qui demandait pour cela une décision à part. Selon la règle du propriétaire du 17 novembre 2026, ce qui atterrit doit être une amélioration, jamais une régression._
 
 ## Contexte
 
 Trois choses vont mal dans un module sans qu’un mot soit dit :
 
 - **Un appel arrêté par une erreur garde ce qu’il avait fait (F319).** `fail(5)` fait un tableau, lit au-delà de sa fin et lève une `RangeError`. La page l’attrape et continue ; le tableau reste, un de plus à chaque appel.
-- **Un nombre que son type ne peut pas contenir est pris quand même (F326).** `id(3e9)`, où `id` prend un `i32`, lit -1294967296 ; `id(1.5)` lit 1 ; un champ absent lit 0. La décision 0024 l’avait choisi, comme fait un tableau typé, et avait écarté le contrôle de ce que donne JavaScript : « si on le veut, il doit venir pour tous les types entiers à la fois, dans sa propre décision ».
+- **Un nombre que son type ne peut pas contenir est pris quand même (F326).** `id(3e9)`, où `id` prend un `i32`, lit -1294967296 ; `id(1.5)` lit 1 ; un champ absent lit 0. La décision 0024 l’avait choisi, comme fait un tableau typé, et avait écarté le contrôle de ce que donne JavaScript : « si on le veut, cela devrait venir pour tous les types entiers à la fois, dans sa propre décision ».
 - **Une lecture dans un bloc libéré donne ce que la libération a écrit dessus (F331).** L’allocateur de débogage attrape une seconde libération, une écriture après la libération, une écriture au-delà de la fin, une fuite ; pas une lecture. Seule une faute du compilateur en produit une : le vérificateur des libérations est là pour la refuser.
 
 Une quatrième a été trouvée en chemin et se corrige avec elles, sans option à choisir : une fonction ou un paramètre nommé par un mot que JavaScript garde, `delete` ou `new`, donnait un fichier qu’aucun moteur ne lit (F400).
@@ -76,3 +76,21 @@ La première passe ([gardée telle quelle](../../../bench/errors/first/RESULTS.m
 La deuxième passe ([gardée](../../../bench/errors/second/RESULTS.md)) tenait K2 : a1 au plus à 1,040 du temps d’a0, borne haute de l’intervalle, et moins de 1 ns de plus par appel sur `tiny`. **K3 ne tenait pas.** Chaque module du dépôt a été pesé en production, et 6 des 215 dont les appels peuvent laisser un bloc grossissaient de plus que le Kio enregistré, 1 607 octets au plus : ils exportent de 9 à 34 fonctions, et a1 écrivait un `try` et un `catch` autour de l’appel de chacune.
 
 Le seuil reste ; a1 change. Le `try` est écrit une fois, dans `$call`, à qui chaque export donne sa fonction et ses arguments : `export const past = (i) => $call($wasm.past, i);`. Quatre façons ont été essayées sur vingt fonctions, et celle-ci ne coûte pas de temps (24,8 ns par appel, la première a1 24,7, la fonction appelée sans rien autour 26,3), là où un garde fait une fois par nom coûte 6 ns de plus et une fonction donnée à `$call`, 8. Le plus lourd des 215 grossit désormais de 875 octets, 259 une fois compressé. Les options non choisies quittent le compilateur avec elle ; le tout est refait une troisième fois, le compilateur qui atterrit à côté de celui qui les portait.
+
+## Compte rendu
+
+_Mesuré le 28 décembre 2026 à `0cedca3` ([résultats](../../../bench/errors/RESULTS.md)), sur une machine et un moteur : la ligne G10 de la grille de la [décision 0054](0054-method-of-the-benchmarks.md) n’est pas tenue, et rien n’est affirmé en public de ces chiffres._
+
+- **K1, juste : tenu.** Quatre tests qui échouaient avant : `stops.test.ts`, huit cas d’un appel arrêté, sur les deux allocateurs ; `given.test.ts`, 17 appels pris et 26 refusés, dans les deux modes ; `names.test.ts`, 46 noms ; `linked.rs`, une libération écrite une instruction trop tôt arrêtée à une longueur, un élément et un texte, et des nombres qui portent les octets de la marque lus comme les autres. Les pages des exemples, testées en build de débogage, n’ont eu aucun refus.
+- **K2, une production pas plus lente : tenu.** `piece` 1,005 (1,003 à 1,009) fois son temps, `words` 1,034 (1,028 à 1,037), `render` 1,011 (1,005 à 1,019) ; `tiny` 24 ns par appel pour 23.
+- **K3, une production pas plus lourde là où rien n’est demandé : tenu.** Des 297 modules owned du dépôt, 40 sont identiques ; 42 qui utilisent le tas et ne laissent rien gardent leur `.wasm`, leur chargeur plus léger de 168 octets ; 215 grossissent, de 483 à 875 octets de chargeur, 195 à 259 une fois compressé, et de 97 à 101 de `.wasm`. C’est ce que le premier bug coûte à tout programme qui fait un bloc, qu’il rencontre une erreur ou non. Un module managé est identique en production.
+- **K4, un build de débogage avec lequel on peut travailler : tenu.** 1,056 sur la médiane de onze programmes, 1,244 (1,231 à 1,258) sur le pire, `sorted`. Avec des valeurs, `id` prend 17 ns pour 8, `count` 204 pour 11, `sum` 4,1 ms pour 1,8. c1 ne passe aucun des deux seuils : 1,197 et 2,075 (2,053 à 2,151).
+- **K5, le compilateur : tenu.** 18 264 octets de plus, dans les 19 Kio, un constat ouvert (F402) ; son temps 1,005 (0,962 à 1,095).
+
+**a1, b1 et c2 atterrissent, par la règle**, avec les noms de F400. F319, F326, F331 et F400 sont fermés.
+
+**b2, que le propriétaire peut demander.** Refusée en production aussi, `id` prend 20 ns pour 10, `count` 207 pour 14, `sum` 3,7 ms pour 1,6, et le chargeur de `calls.peras` pèse 892 octets de plus, compressé.
+
+**Ce qui change pour un programme.** Dans un build de débogage seulement, une page qui donnait 1.5 à un `i32` et vivait avec 1 est arrêtée, et sait où : elle écrit `Math.trunc(x)`, ou le paramètre devient un `f64`. Un build de production prend ce qu’il prenait.
+
+**Ce qui reste.** Un module construit avec des threads, dont le runtime n’est pas lié, ne regarde aucune lecture (c). Un appel dont le second argument ne peut pas être copié garde la copie du premier, en production (F403). Une valeur partagée ne passe pas vers JavaScript (F401).

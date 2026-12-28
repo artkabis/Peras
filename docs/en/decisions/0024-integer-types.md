@@ -41,7 +41,7 @@ What the code does today (read before writing this, after finding M020):
 
 ## Not chosen
 
-- **Checking the values JavaScript gives**, a `RangeError` for 300 given as a `u8`. It would make `u8` stricter than `i32` is today. If it is wanted, it should come for every integer type at once, in its own decision.
+- **Checking the values JavaScript gives**, a `RangeError` for 300 given as a `u8`. It would make `u8` stricter than `i32` is today. If it is wanted, it should come for every integer type at once, in its own decision. It did, for a debug build: [decision 0093](0093-errors-no-longer-silent.md), on 2026-12-28.
 - **New types in the IR,** for the reason given in point 1.
 
 ## Criteria, registered before any code

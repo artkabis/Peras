@@ -33,7 +33,7 @@ import { gzipSync } from "node:zlib";
 import { bootstrapMedian, median, ratios } from "./stats.mjs";
 
 const BEFORE = "f13aaad";
-const NOW = "HEAD";
+const NOW = "0cedca3";
 const PROTO = "9637898";
 const args = process.argv.slice(2);
 const known = ["--check", "--run"];
