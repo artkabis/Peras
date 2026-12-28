@@ -152,6 +152,8 @@ impl Module<'_> {
                 "copy" => Some(format!("structuredClone({me})")),
                 "set" => Some(format!("{me}.set({}, {})", arg(0), arg(1))),
                 "get" | "has" | "delete" => Some(format!("{me}.{name}({})", arg(0))),
+                // Left where a loop walks them (decision 0094).
+                "keys" | "values" => Some(format!("{me}.{name}()")),
                 "clear" => Some(format!("{me}.clear()")),
                 _ => None,
             },

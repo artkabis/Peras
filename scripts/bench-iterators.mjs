@@ -14,11 +14,12 @@
 //      alone, and what running it makes its memory grow by; its managed module
 //      minified and compressed.
 //   4. Speed, production builds: TypeScript, today's, each option and the
-//      loops, TypeScript, today's and the loops twice (the A/A), the order
-//      alternated, --rounds rounds (21) in --runs runs (3), every version
-//      loaded again at each, in another order (M061), a sample as many calls
-//      as make three milliseconds, each call's result checked, a bootstrap's
-//      95 % interval (scripts/stats.mjs).
+//      loops, TypeScript, today's and the loops twice (the A/A), in an order
+//      drawn at each round, so that no version always follows the same one and
+//      collects its garbage; --rounds rounds (21) in --runs runs (3), every
+//      version loaded again at each, in a drawn order too (M061); a sample as
+//      many calls as make three milliseconds, each call's result checked; a
+//      bootstrap's 95 % interval (scripts/stats.mjs).
 //   5. The bounds registered, K3 and K4, and the choice, judged here.
 //
 // Usage: node scripts/bench-iterators.mjs [--check] [--rounds N] [--runs N]
@@ -506,15 +507,20 @@ const times = Object.fromEntries(
   PROGRAMS.map((p) => [p, Object.fromEntries(names.map((n) => [n, []]))]),
 );
 const wanted = Object.fromEntries(PROGRAMS.map((p) => [p, call(reference, p)]));
+const order = draws(94);
+/** @template T @param {readonly T[]} xs @returns {T[]} */
+const shuffled = (xs) =>
+  xs
+    .map((x) => ({ x, at: order() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ x }) => x);
 for (let run = 0; run < RUNS; run++) {
-  // Every version loaded again, each run from another one: two instances of
-  // one module do not time alike, by their place in the loading (M061).
+  // Every version loaded again: two instances of one module do not time
+  // alike, by their place in the loading (M061).
   /** @type {Record<string, Module>} */
   const timed = {};
-  for (let i = 0; i < versions.length; i++) {
-    const [name, file] = versions[(i + run * 5) % versions.length] ?? ["", ""];
+  for (const [name, file] of shuffled(versions))
     timed[name] = await loadPrograms(file, `?run=${String(run)}`);
-  }
   for (const p of PROGRAMS) {
     const t = times[p] ?? {};
     for (const n of names) t[n]?.push([]);
@@ -524,10 +530,7 @@ for (let run = 0; run < RUNS; run++) {
     /** @type {Record<string, number>} */
     const calls = {};
     for (let round = -4; round < ROUNDS; round++) {
-      const turn = ((round + 4 + run * 7) * 5) % names.length;
-      const order = names.map((_, i) => names[(i + turn) % names.length] ?? "");
-      if (round % 2 === 0) order.reverse();
-      for (const n of order) {
+      for (const n of shuffled(names)) {
         const m = timed[n];
         if (m === undefined) continue;
         const k = calls[n.replace("′", "")] ?? 1;

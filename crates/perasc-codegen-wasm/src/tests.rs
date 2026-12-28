@@ -5,7 +5,7 @@ fn module(source: &str) -> perasc_ir::Module {
     assert_eq!(parsed.diagnostics, []);
     let mut analysis = perasc_check::analyze(&parsed.ast, source);
     assert_eq!(analysis.diagnostics, []);
-    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false, false);
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false);
     perasc_ir::lower(&parsed.ast, &analysis).unwrap_or_else(|e| unreachable!("{e:?}"))
 }
 

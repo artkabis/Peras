@@ -31,8 +31,7 @@ fn js(source: &str) -> String {
     } else {
         Options::default()
     };
-    let checked = options.debug.is_some();
-    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, checked, true);
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, true);
     generate(&parsed.ast, &analysis, &options).unwrap_or_else(|errors| {
         assert!(errors.is_empty(), "{errors:?}");
         String::new()
@@ -370,6 +369,40 @@ fn arrays_strings_maps_and_sets() {
     );
 }
 
+/// Spaces, tabs and line breaks, as an owned module does, where JavaScript's
+/// own `trim` takes a no-break space and a form feed too (finding F414).
+#[test]
+fn trim_takes_the_same_blanks_in_both_modes() {
+    gives(
+        "export fn main(): Array<i32> {
+           return [
+             \"\\u{A0} a b\\t\\r\\n \".trim().length, \" \\u{A0}\\u{C} \".trim().length,
+             \" \\t\\n \".trim().length, \"\".trim().length, \"ab\".trim().length,
+           ];
+         }",
+        "[5,2,0,0,2]",
+    );
+}
+
+/// A map's keys and values are walked by JavaScript's own iterators, no pair
+/// made (decision 0094).
+#[test]
+fn a_map_is_walked_by_its_own_iterators() {
+    let source = "export fn main(): f64 {
+           let m: Map<String, f64> = Map.new();
+           m.set(\"a\", 1.5);
+           m.set(\"bcd\", 2.0);
+           let n = 0.0;
+           for (const v of m.values()) { n += v; }
+           for (const k of m.keys()) { n += k.length.toF64(); }
+           return n + m.keys().length.toF64() + m.values().reduce((a, v) => a + v, 0);
+         }";
+    let out = js(source);
+    assert!(out.contains("for (const v of m.values()) {"), "{out}");
+    assert!(out.contains("for (const k of m.keys()) {"), "{out}");
+    gives(source, "13");
+}
+
 #[test]
 fn parse_f64_is_strict() {
     gives(
@@ -547,7 +580,7 @@ fn every_valid_source_gives_valid_javascript() {
         if !analysis.diagnostics.is_empty() {
             continue;
         }
-        perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false, true);
+        perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, true);
         let js = match generate(&parsed.ast, &analysis, &Options::default()) {
             Ok(js) => js,
             Err(errors) => {

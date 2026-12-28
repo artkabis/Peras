@@ -19,7 +19,7 @@ fn compile(source: &str) -> Result<perasc_ir::Module, Vec<Diagnostic>> {
     if !analysis.diagnostics.is_empty() {
         return Err(analysis.diagnostics);
     }
-    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false, false);
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false);
     perasc_ir::lower(&parsed.ast, &analysis)
 }
 

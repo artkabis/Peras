@@ -204,7 +204,7 @@ fn compile(source: &str) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
     if !analysis.diagnostics.is_empty() {
         return (analysis.diagnostics, Vec::new());
     }
-    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, true, false);
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false);
     // Overflow checked, as `perasc build` lowers by default (finding F333).
     match perasc_ir::lower_with(&parsed.ast, &analysis, true) {
         Ok(module) => {
@@ -235,7 +235,7 @@ fn compile_main(source: &str, files: &std::collections::HashMap<String, String>)
         if !lib.diagnostics.is_empty() || !analysis.diagnostics.is_empty() {
             return vec![format!("`{}` does not compile", decl.from)];
         }
-        perasc_check::chains::unroll(&mut lib.ast, &mut analysis, false, false);
+        perasc_check::chains::unroll(&mut lib.ast, &mut analysis, false);
         libs.push((decl.from.clone(), lib.ast, analysis));
     }
     let context = perasc_check::Context {
@@ -254,7 +254,7 @@ fn compile_main(source: &str, files: &std::collections::HashMap<String, String>)
     if !analysis.diagnostics.is_empty() {
         return codes(&analysis.diagnostics);
     }
-    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false, false);
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false);
     let mut units: Vec<perasc_ir::Unit<'_>> = libs
         .iter()
         .map(|(_, ast, analysis)| perasc_ir::Unit {

@@ -6,10 +6,10 @@ export fn squares(xs: Array<f64>): f64 {
 }
 
 @frame
-export fn evens(xs: Array<i32>): f64 {
+export fn evens(xs: Array<i32>): i32 {
   return xs
     .filter((x) => x % 2 == 0)
-    .map((x) => x.toF64() * 1.5)
+    .map((x) => x * 3 + 1)
     .reduce((a, x) => a + x, 0);
 }
 

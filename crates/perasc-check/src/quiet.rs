@@ -6,6 +6,10 @@
 //! _quiet_, they change nothing, cannot stop the program and always end, and
 //! when what runs between two elements, `h` or a loop's body, is _seen
 //! whole_: it calls nothing unknown and changes nothing the chain reads.
+//!
+//! An integer that overflows stops a debug build alone, where it is an error
+//! found: `h` may have run on the elements before it. A chain is so the same
+//! loop in both builds, and `@frame` holds in one as in the other.
 
 use perasc_diag::Span;
 use perasc_syntax::ast::{
@@ -78,13 +82,11 @@ impl Fusion {
     }
 }
 
-/// What reading a step needs: the module, and whether an integer that
-/// overflows stops the program, as in a debug build.
+/// What reading a step needs.
 #[derive(Clone, Copy)]
 struct Reader<'a> {
     ast: &'a Ast,
     analysis: &'a Analysis,
-    checked: bool,
     fusion: Fusion,
 }
 
@@ -103,12 +105,11 @@ impl Analysis {
         ast: &Ast,
         id: ExprId,
         (last, first): (Option<Span>, Option<ExprId>),
-        (checked, fusion): (bool, Fusion),
+        fusion: Fusion,
     ) -> (ExprId, Vec<Step>) {
         let reader = Reader {
             ast,
             analysis: self,
-            checked,
             fusion,
         };
         let any = fusion == Fusion::Any;
@@ -268,11 +269,6 @@ impl Reader<'_> {
         matches!(self.ty(id), Some(Ty::Int(_) | Ty::IntLit | Ty::Param(..)))
     }
 
-    /// Whether an integer computed here could stop the program.
-    fn stops(&self, id: ExprId) -> bool {
-        self.checked && self.whole_number(id)
-    }
-
     fn quiet(&self, id: ExprId, depth: usize) -> bool {
         match &self.ast.expr(id).kind {
             ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::String(_) | ExprKind::Bool(_) => true,
@@ -280,21 +276,12 @@ impl Reader<'_> {
             ExprKind::Array(items) | ExprKind::Tuple(items) => self.all(items, depth),
             ExprKind::Template { exprs, .. } => self.all(exprs, depth),
             ExprKind::Paren(inner) | ExprKind::Lent(inner) => self.quiet(*inner, depth),
-            ExprKind::Unary { op, operand } => {
-                *op != UnaryOp::Await
-                    && !(*op == UnaryOp::Neg && self.stops(*operand))
-                    && self.quiet(*operand, depth)
-            }
+            ExprKind::Unary { op, operand } => *op != UnaryOp::Await && self.quiet(*operand, depth),
             ExprKind::Binary { op, lhs, rhs } => {
-                let whole = self.whole_number(*lhs);
-                let fine = match op {
-                    BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul => !self.stops(*lhs),
-                    // By a number written in the program, other than zero.
-                    BinaryOp::Div | BinaryOp::Rem => {
-                        !whole || matches!(self.ast.expr(*rhs).kind, ExprKind::Int(n) if n != 0)
-                    }
-                    _ => true,
-                };
+                // By a number written in the program, other than zero.
+                let fine = !matches!(op, BinaryOp::Div | BinaryOp::Rem)
+                    || !self.whole_number(*lhs)
+                    || matches!(self.ast.expr(*rhs).kind, ExprKind::Int(n) if n != 0);
                 fine && self.quiet(*lhs, depth) && self.quiet(*rhs, depth)
             }
             ExprKind::Field { base, .. } => {
@@ -389,12 +376,7 @@ impl Reader<'_> {
                 Some(ExprKind::Int(n)) if *n <= 100)
         };
         match ty {
-            Ty::Int(_) | Ty::IntLit => match name {
-                "toFixed" => small(),
-                "abs" => !self.checked,
-                _ => true,
-            },
-            Ty::Float(_) | Ty::FloatLit => name != "toFixed" || small(),
+            Ty::Int(_) | Ty::IntLit | Ty::Float(_) | Ty::FloatLit => name != "toFixed" || small(),
             Ty::String => match name {
                 "repeat" | "padStart" => small(),
                 _ => true,
@@ -468,11 +450,10 @@ impl Reader<'_> {
             StmtKind::Return(value) => value.is_none_or(|value| self.quiet(value, depth)),
             StmtKind::Assign { target, value, op } => {
                 self.own(*target, of)
-                    && (matches!(op, AssignOp::Assign) || !self.stops(*target))
                     && !matches!(op, AssignOp::Div | AssignOp::Rem)
                     && self.quiet(*value, depth)
             }
-            StmtKind::Step { target, .. } => self.own(*target, of) && !self.stops(*target),
+            StmtKind::Step { target, .. } => self.own(*target, of),
             StmtKind::Block(block) => self.block(block, of, depth),
             StmtKind::If {
                 cond,

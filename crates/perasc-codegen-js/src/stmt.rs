@@ -118,12 +118,20 @@ impl Module<'_> {
         let counted = written.end == 0
             && matches!(self.ty(*iterable), Ty::Array(_))
             && (place.is_some() || std::env::var("PERAS_PROTO_LOOP").as_deref() == Ok("w2"));
-        let items = if counted { self.spill(items) } else { items };
+        // Read by its name where no other array can take it: V8 then knows
+        // what it is, as in the loop one writes by hand.
+        let items = if counted && !self.still(*iterable, body) {
+            self.spill(items)
+        } else {
+            items
+        };
         let name = self.declare(name.span, self.ast.name(name.symbol));
         let keyword = if *mutable { "let" } else { "const" };
         if counted {
             let i = self.temp();
-            self.line(format!("for (let {i} = 0; {i} < {items}.length; {i}++) {{"));
+            self.line(format!(
+                "for (let {i} = 0; {i} < {items}.length; {i} = ({i} + 1) | 0) {{"
+            ));
             self.inner(&format!("const {name} = {items}[{i}];"));
             if let Some(place) = place {
                 self.stands_for(place.span, i);

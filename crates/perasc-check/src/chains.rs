@@ -33,13 +33,12 @@ use crate::{Analysis, Bound, NameKind};
 
 const I32: Ty = Ty::Int(IntTy::I32);
 
-/// Rewrites every chain of a module, `checked` when an integer that overflows
-/// stops the program, as in a debug build.
-pub fn unroll(ast: &mut Ast, analysis: &mut Analysis, checked: bool, managed: bool) {
+/// Rewrites every chain of a module.
+pub fn unroll(ast: &mut Ast, analysis: &mut Analysis, managed: bool) {
     Chains {
         ast,
         analysis,
-        how: (checked, Fusion::chosen()),
+        how: Fusion::chosen(),
         managed,
         at: Span::new(0, 0),
     }
@@ -119,7 +118,7 @@ struct Turn {
 struct Chains<'a> {
     ast: &'a mut Ast,
     analysis: &'a mut Analysis,
-    how: (bool, Fusion),
+    how: Fusion,
     /// In a managed module, a value moves by being read.
     managed: bool,
     /// Where the chain being written is.
@@ -212,17 +211,19 @@ impl Chains<'_> {
                 self.stmt(body);
                 let (source, steps) = self.chain(*iterable, Some(body.span), None);
                 let kept = !self.managed && self.outlives(source, name.span, body);
-                if steps.is_empty() && !kept {
+                if !kept && matches!(&steps[..], [] | [_] if steps.iter().all(|s| self.own_walk(s)))
+                {
                     return;
                 }
                 self.at = stmt.span;
+                let (source, steps) = self.over(source, &steps);
                 let mut turn = self.turn(source);
                 let mut value = Value::Element;
                 if kept {
                     let first = self.lent(&mut value, &mut turn);
                     value = Value::Body(self.own(first));
                 }
-                for step in &steps {
+                for step in steps {
                     self.step(step, &mut value, &mut turn);
                 }
                 self.named(*name, &mut value, &mut turn);
@@ -335,10 +336,37 @@ impl Chains<'_> {
         self.analysis.chain(self.ast, id, (last, first), self.how)
     }
 
+    /// Whether a step is a map's `keys()` or `values()` in a managed module,
+    /// which walks them by JavaScript's own iterator: the map's would make
+    /// each pair, three times as long.
+    fn own_walk(&self, step: &Step) -> bool {
+        self.managed
+            && matches!(step.does, Does::Keys | Does::Values)
+            && matches!(self.ty(step.on), Ty::Map(..))
+    }
+
+    /// What the loop is over, and the steps it takes.
+    fn over<'s>(&mut self, source: ExprId, steps: &'s [Step]) -> (ExprId, &'s [Step]) {
+        let Some(walk) = steps.first().filter(|step| self.own_walk(step)) else {
+            return (source, steps);
+        };
+        // Its values one after the other, not an array of them.
+        let given = match self.ty(walk.call) {
+            Ty::Array(given) => Ty::Set(given),
+            other => other,
+        };
+        let walked = self.ast.take(walk.call);
+        (self.expr(walked, given), &steps[1..])
+    }
+
     /// `xs.map(f).reduce(g, s)` and the others: the loop, then what it leaves.
     #[inline(never)]
     fn expression(&mut self, id: ExprId) {
         let last_step = self.analysis.step(self.ast, id);
+        // Walked as it is.
+        if last_step.is_some_and(|s| self.own_walk(&s)) && self.analysis.walked.contains(&id) {
+            return;
+        }
         let (callee, args, call) = match &self.ast.expr(id).kind {
             ExprKind::Call { callee, args, .. } => (*callee, args.clone(), true),
             _ => (id, Vec::new(), false),
@@ -394,6 +422,7 @@ impl Chains<'_> {
         (f, first): (Option<ExprId>, Option<ExprId>),
         (source, steps): (ExprId, &[Step]),
     ) -> ExprKind {
+        let (source, steps) = self.over(source, steps);
         let mut turn = self.turn(source);
         let mut value = Value::Element;
         for step in steps {

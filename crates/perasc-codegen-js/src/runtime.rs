@@ -175,9 +175,15 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         "const $eq = (a, b) => { if (a === b) return true; if (typeof a !== \"object\" || typeof b !== \"object\" || a === null || b === null) return false; if (a instanceof Map || a instanceof Set) { if (!(b instanceof a.constructor) || a.size !== b.size) return false; for (const [k, v] of a.entries()) if (!b.has(k) || !$eq(v, a instanceof Map ? b.get(k) : k)) return false; return true; } const ka = Object.keys(a); if (ka.length !== Object.keys(b).length) return false; for (const k of ka) if (!$eq(a[k], b[k])) return false; return true; };",
     ),
     (
-        "$trim",
+        "$blank",
         &[],
-        "const $trim = (s) => s.replace(/^[ \\t\\n\\r]+|[ \\t\\n\\r]+$/g, \"\");",
+        "const $blank = (c) => c === 32 || c === 9 || c === 10 || c === 13;",
+    ),
+    // By its characters: a regular expression took four times as long (F414).
+    (
+        "$trim",
+        &["$blank"],
+        "const $trim = (s) => { let i = 0, j = s.length; while (i < j && $blank(s.charCodeAt(i))) i++; while (j > i && $blank(s.charCodeAt(j - 1))) j--; return s.slice(i, j); };",
     ),
     (
         "$upper",

@@ -105,7 +105,7 @@ fn check_owned(path: &Path, source: &str) -> Checked {
 /// is reported by a check of that file.
 fn not_compiled_yet(graph: &mut Graph) -> Vec<perasc_diag::Diagnostic> {
     let checked = DirectOptions::default().overflow_checks;
-    let units = lowered_units(graph, checked);
+    let units = lowered_units(graph);
     let root = units.len().saturating_sub(1);
     // Lowered as the default `perasc build` lowers, overflow checked: a
     // refusal that only the checks cause is reported too (finding F333).
@@ -545,9 +545,9 @@ pub fn compile_graph_ir(
 
 /// The files of a graph as the lowering takes them, their chains and walks
 /// written as loops (decision 0094).
-fn lowered_units(graph: &mut Graph, overflow_checks: bool) -> Vec<perasc_ir::Unit<'_>> {
+fn lowered_units(graph: &mut Graph) -> Vec<perasc_ir::Unit<'_>> {
     let units = graph.units.iter_mut().map(|u| {
-        perasc_check::chains::unroll(&mut u.ast, &mut u.analysis, overflow_checks, false);
+        perasc_check::chains::unroll(&mut u.ast, &mut u.analysis, false);
         perasc_ir::Unit {
             ast: &u.ast,
             analysis: &u.analysis,
@@ -559,7 +559,7 @@ fn lowered_units(graph: &mut Graph, overflow_checks: bool) -> Vec<perasc_ir::Uni
 
 /// The files of a graph lowered into one module of the IR, verified.
 fn lower_graph(graph: &mut Graph, overflow_checks: bool) -> Result<perasc_ir::Module, ToolError> {
-    let units = lowered_units(graph, overflow_checks);
+    let units = lowered_units(graph);
     let root = units.len().saturating_sub(1);
     let lowered = perasc_ir::lower_units(&units, overflow_checks);
     let module = lowered.map_err(|failed| {
@@ -618,7 +618,7 @@ pub fn build_managed(
             analysis.diagnostics,
         )));
     }
-    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, debug, true);
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, true);
     let bounds = run_time(localizer, "runtime-index", &["index", "length"]);
     let file = path.file_name().map_or_else(
         || path.display().to_string(),
@@ -684,7 +684,7 @@ pub fn compile_ir_with(
             analysis.diagnostics,
         )));
     }
-    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, overflow_checks, false);
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false);
     let module = perasc_ir::lower_with(&parsed.ast, &analysis, overflow_checks)
         .map_err(|d| ToolError::Diagnostics(Checked::capped(d)))?;
     perasc_ir::verify(&module).map_err(ToolError::Internal)?;
