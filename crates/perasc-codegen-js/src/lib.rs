@@ -608,6 +608,13 @@ impl<'a> Module<'a> {
         name
     }
 
+    /// Gives the binding declared at `span` the text of a place, for a name.
+    fn stands_for(&mut self, span: Span, place: String) {
+        if let Some(&binding) = self.declared.get(&(span.start, span.end)) {
+            self.current.locals.insert(binding, place);
+        }
+    }
+
     /// The name of the binding declared at `span`: a module variable's.
     fn binding_name(&self, span: Span) -> String {
         self.declared

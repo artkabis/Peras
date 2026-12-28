@@ -1,10 +1,11 @@
 use super::{RUST_TOOLCHAIN, WASM_BINDGEN_VERSION, crate_files, source};
 
 fn module(text: &str) -> perasc_ir::Module {
-    let parsed = perasc_syntax::parse(text);
+    let mut parsed = perasc_syntax::parse(text);
     assert_eq!(parsed.diagnostics, []);
-    let analysis = perasc_check::analyze(&parsed.ast, text);
+    let mut analysis = perasc_check::analyze(&parsed.ast, text);
     assert_eq!(analysis.diagnostics, []);
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false, false);
     perasc_ir::lower(&parsed.ast, &analysis).unwrap_or_else(|e| unreachable!("{e:?}"))
 }
 

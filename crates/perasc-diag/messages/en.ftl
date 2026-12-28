@@ -319,6 +319,10 @@ parse-jump-outside-loop = `{ $keyword }` outside a loop
 parse-jump-outside-loop-label = no loop around this `{ $keyword }`
 parse-jump-outside-loop-why = `{ $keyword }` only works inside `for` or `while`, in the same function.
 parse-jump-outside-loop-fix = remove `{ $keyword }`, or use `return` to leave the function
+parse-return-in-each = `return` in a loop inside `forEach`
+parse-return-in-each-label = leaves the function given to `forEach`, and this loop with it
+parse-return-in-each-why = `forEach` is compiled as the loop it is, where `return` goes on to the next element. From a loop inside it, two loops would have to be left at once.
+parse-return-in-each-fix = write the outer loop as a `for…of`, with a variable tested after the inner one
 
 # E0118
 parse-optional-marker = `?:` does not exist in Peras
@@ -384,16 +388,19 @@ check-moved-part-fix = give `{ $field }` a new value first, or use the other fie
 # E0205
 check-immutable = cannot modify { $kind ->
     [parameter] the parameter
+    [given] what a `match` gives,
    *[other] the constant
 } `{ $name }`
 check-immutable-label = modified here
 check-immutable-declared-label = { $kind ->
     [parameter] read-only parameter
+    [given] given by this pattern
    *[other] declared with `const`
 }
-check-immutable-why = A `const` never changes, and a parameter is read-only unless it is passed `inout`, which shows the caller that the function modifies it.
+check-immutable-why = A `const` never changes, and a parameter is read-only unless it is passed `inout`, which shows the caller that the function modifies it. A name a pattern gives stands for a part of the value matched, which would stay as it was.
 check-immutable-fix-const = declare `{ $name }` with `let`
 check-immutable-fix-parameter = pass `{ $name }` as `inout`
+check-immutable-fix-given = change a copy, in a variable of its own: `let changed = { $name };`
 check-immutable-fix-copy = `{ $name }` is a copy of `{ $place }`: changed, it would leave `{ $place }` as it is; write to `{ $place }` itself, as `{ $place }.x = …`
 
 # E0206
@@ -491,6 +498,12 @@ check-unknown-member = `{ $type }` has no field or method `{ $member }`
 check-unknown-member-label = not a member of `{ $type }`
 check-unknown-member-why = The fields of a structure come from its declaration; built-in types have a fixed set of members, such as `length` or `toF64()`.
 check-unknown-member-fix = check the name of the field or method
+check-each = `forEach` is a loop, not a value
+check-each-label = written as a statement, its function takes the element, and its place or its key
+check-each-fix = write `xs.forEach((x) => {"{"} … {"}"});` alone on its line, or a `for…of`; to make an array, `map`
+check-no-pair = `{ $type }` cannot be taken apart by `[a, b]`
+check-no-pair-label = no part { $count } in it
+check-no-pair-fix = take apart only a pair, as a map's entries, `xs.entries()` or `(a, b)` give; read an element of an array by its index, `x[{ $count }]`
 
 # E0216
 check-type-argument-count = `{ $name }` takes { $expected } type arguments, found { $found }

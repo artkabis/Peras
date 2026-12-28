@@ -58,3 +58,29 @@ codegen-units = 1
 # tables that unwind a panic, which nothing here catches (finding F404).
 strip = "symbols"
 panic = "abort"
+
+# Built for size (finding F408): 14.6 % less of `perasc`, whose builds take 1.025
+# of their time. `perasc` itself stays built for speed: for size, it grows.
+[profile.release.package.perasc-check]
+opt-level = "s"
+
+[profile.release.package.perasc-codegen-js]
+opt-level = "z"
+
+[profile.release.package.perasc-codegen-rs]
+opt-level = "z"
+
+[profile.release.package.perasc-codegen-wasm]
+opt-level = "s"
+
+[profile.release.package.perasc-diag]
+opt-level = "z"
+
+[profile.release.package.perasc-driver]
+opt-level = "z"
+
+[profile.release.package.perasc-ir]
+opt-level = "s"
+
+[profile.release.package.perasc-syntax]
+opt-level = "s"

@@ -1,0 +1,222 @@
+// Decision 0094's programs as loops written by hand.
+struct Row {
+  id: i32,
+  score: f64,
+  active: bool,
+}
+
+let prices: Array<f64> = [];
+let ids: Array<i32> = [];
+let few: Array<i32> = [];
+let rows: Array<Row> = [];
+
+export fn setup(n: i32): i32 {
+  for (let i = 0; i < n; i++) {
+    prices.push(((i * 37) % 1001).toF64() / 4);
+    ids.push((i * 7) % 100003);
+  }
+  for (let i = 0; i < n / 10; i++) {
+    few.push(i % 5000);
+    rows.push(Row(i, ((i * 37) % 1001).toF64() / 4, i % 3 != 0));
+  }
+  return prices.length;
+}
+
+export fn squares(): f64 {
+  let a = 0.0;
+  for (const x of prices) {
+    a += x * x;
+  }
+  return a;
+}
+
+export fn evens(): f64 {
+  let a = 0.0;
+  for (const x of ids) {
+    if (x % 2 == 0) {
+      a += x.toF64() * 1.5;
+    }
+  }
+  return a;
+}
+
+export fn maps(): f64 {
+  let a = 0.0;
+  for (const x of prices) {
+    a += (((x + 1) * 2 + 3) * 4 + 5) * 6 + 7;
+  }
+  return a;
+}
+
+export fn filters(): i32 {
+  let n = 0;
+  for (const x of prices) {
+    if (x > 1 && x > 2 && x > 3 && x > 4 && x > 5 && x > 6 && x > 7) {
+      n++;
+    }
+  }
+  return n;
+}
+
+export fn tags(): i32 {
+  let out = "";
+  for (const x of few) {
+    out += "<li>" + x.toString() + "</li>";
+  }
+  return out.length;
+}
+
+export fn named(): i32 {
+  let out = "";
+  let more = false;
+  for (const r of rows) {
+    if (r.active) {
+      if (more) {
+        out += ", ";
+      }
+      more = true;
+      out += "n" + r.id.toString();
+    }
+  }
+  return out.length;
+}
+
+export fn kept(): f64 {
+  let dear: Array<f64> = [];
+  for (const x of prices) {
+    if (x > 100) {
+      dear.push(x * 1.2);
+    }
+  }
+  return dear[dear.length - 1] + dear.length.toF64();
+}
+
+export fn lines(text: String): i32 {
+  let full: Array<String> = [];
+  for (const l of text.split("\n")) {
+    const line = l.trim();
+    if (line.length > 0) {
+      full.push(line);
+    }
+  }
+  return full.length + full[full.length - 1].length;
+}
+
+export fn first(): i32 {
+  for (const r of rows) {
+    if (r.active && r.id * 2 > (rows.length * 13) / 10) {
+      return r.id * 2;
+    }
+  }
+  return 0;
+}
+
+export fn twice(): f64 {
+  let sold: Array<f64> = [];
+  for (const x of prices) {
+    sold.push(x * 1.2 + 3);
+  }
+  return sold[sold.length - 1] + sold.length.toF64();
+}
+
+export fn small(): i32 {
+  const window = [3, 1, 4, 1, 5, 9, 2, 6];
+  let total = 0;
+  for (let r = 0; r < few.length; r++) {
+    const least = r % 4;
+    let a = 0;
+    for (const x of window) {
+      if (x > least) {
+        a += x * 2;
+      }
+    }
+    total += a;
+  }
+  return total;
+}
+
+fn even(x: i32): bool {
+  return x % 2 == 0;
+}
+
+fn taxed(x: i32): f64 {
+  if (x > 50000) {
+    return x.toF64() * 1.2;
+  }
+  return x.toF64() * 1.5;
+}
+
+export fn called(): f64 {
+  let a = 0.0;
+  for (const x of ids) {
+    if (even(x)) {
+      a += taxed(x);
+    }
+  }
+  return a;
+}
+
+fn stock(): Map<String, f64> {
+  let m: Map<String, f64> = Map.new();
+  for (let i = 0; i < 1000; i++) {
+    m.set("k" + i.toString(), i.toF64() * 0.5);
+  }
+  return m;
+}
+
+export fn values(): f64 {
+  const m = stock();
+  let total = 0.0;
+  for (let r = 0; r < few.length / 200; r++) {
+    for (const e of m) {
+      total += e.1;
+    }
+  }
+  return total;
+}
+
+export fn keys(): i32 {
+  const m = stock();
+  let total = 0;
+  for (let r = 0; r < few.length / 1000; r++) {
+    let long: Array<String> = [];
+    for (const e of m) {
+      if (e.0.length > 3) {
+        long.push(e.0.copy());
+      }
+    }
+    total += long.join(",").length;
+  }
+  return total;
+}
+
+export fn pairs(): f64 {
+  const m = stock();
+  let total = 0.0;
+  for (let r = 0; r < few.length / 200; r++) {
+    for (const e of m) {
+      total += e.1 * e.0.length.toF64();
+    }
+  }
+  return total;
+}
+
+export fn places(): f64 {
+  let total = 0.0;
+  for (let i = 0; i < prices.length; i++) {
+    total += prices[i] * (i % 16).toF64();
+  }
+  return total;
+}
+
+export fn each(): f64 {
+  let total = 0.0;
+  for (let i = 0; i < prices.length; i++) {
+    const x = prices[i];
+    if (x > 200) {
+      continue;
+    }
+    total += x * (i % 8).toF64();
+  }
+  return total;
+}

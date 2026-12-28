@@ -787,6 +787,8 @@ impl<'a> Checker<'a> {
             | ExprKind::Float(_)
             | ExprKind::String(_)
             | ExprKind::Bool(_)
+            | ExprKind::Made(..)
+            | ExprKind::Lent(_)
             | ExprKind::Error => {}
             // `2.0 * Math.PI`, `Infinity` (decision 0085).
             _ if self.constants.contains_key(&id) => {}

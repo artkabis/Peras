@@ -254,6 +254,13 @@ impl Checker<'_> {
             keyword: local.keyword,
         };
         self.declare(local.name.symbol, Some(local.name.span), kind, ty);
+        // A name of a pair, which stands where it is: read or not.
+        if let Some(ExprKind::Lent(_)) = local.init.map(|init| &self.ast.expr(init).kind) {
+            if let Some(binding) = self.scopes.bindings.last_mut() {
+                binding.used = true;
+            }
+            return;
+        }
         // A `const` read from an element: a copy of it (F122).
         if !local.mutable
             && let Some(init) = local.init
@@ -338,6 +345,7 @@ impl Checker<'_> {
                 name,
                 ty,
                 iterable,
+                place: _,
                 body,
             } => {
                 self.walked.insert(*iterable);
@@ -491,6 +499,7 @@ impl Checker<'_> {
     /// The type of an assignment target, checking its root variable can be modified.
     /// Assigning a variable is not reading it: a variable only ever written is unused.
     fn place(&mut self, target: ExprId) -> Ty {
+        self.given_by_match(target);
         let expr = self.ast.expr(target);
         match &expr.kind {
             ExprKind::Name(symbol) => {
@@ -555,6 +564,36 @@ impl Checker<'_> {
         }
     }
 
+    /// `E0205` on a name a `match` gives, changed: it stands for a part of the
+    /// value matched, which would stay as it was (finding F407). Its elements
+    /// change in place, in both modes, and in a managed module its fields.
+    pub(crate) fn given_by_match(&mut self, target: ExprId) {
+        let expr = self.ast.expr(target);
+        match &expr.kind {
+            ExprKind::Paren(inner) => self.given_by_match(*inner),
+            ExprKind::Field { base, .. } if !self.managed => self.given_by_match(*base),
+            ExprKind::Name(symbol) => {
+                let Some(index) = self.scopes.lookup(*symbol) else {
+                    return;
+                };
+                // A parameter of an arrow function is one of these names too.
+                let parameter = self.arrows.iter().any(|&(arrow, first, _)| {
+                    matches!(&self.ast.expr(arrow).kind, ExprKind::Lambda { params, .. }
+                        if (first..first + params.len()).contains(&index))
+                });
+                let binding = self.scopes.bindings.get(index);
+                if let Some(b) = binding.filter(|b| b.kind == Kind::Pattern && !parameter)
+                    && let Some(declared) = b.span
+                {
+                    let (name, why) = (b.name.clone(), Immutable::Given("given"));
+                    let d = errors::assign_to_immutable(expr.span, &name, declared, &why);
+                    self.report(d);
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// The binding a field or element access starts from: `buf` in `buf.samples[0]`.
     pub(crate) fn root(&self, mut expr: ExprId) -> Option<usize> {
         loop {
@@ -611,6 +650,8 @@ impl Checker<'_> {
                 keyword,
             } => match self.element_copies.get(&index) {
                 Some(place) => Immutable::Copy(place.clone()),
+                // No keyword written: a parameter given to `forEach`.
+                None if keyword.start == keyword.end => Immutable::Given("parameter"),
                 None => Immutable::Const(keyword),
             },
             Kind::Param {

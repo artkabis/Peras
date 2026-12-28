@@ -1,0 +1,36 @@
+---
+source: crates/perasc-syntax/tests/ui.rs
+expression: render_parsed(&source)
+input_file: tests/ui/parser/E0117-return-in-each.peras
+---
+ast:
+  (fn check (params (xs Array<i32>)) -> void
+    (for-of (const x) (call (. xs values))
+      (block
+        (if (< x 0)
+          (block
+            (continue)
+          )
+        )
+        (for (let i 0) (< i x) (++ i)
+          (block
+            (if (> i 3)
+              (block
+                (continue)
+              )
+            )
+          )
+        )
+        (break)
+      )
+    )
+  )
+diagnostics:
+  error[E0117] parse-return-in-each
+    primary 7:20-7:27: parse-return-in-each-label
+    cause: parse-return-in-each-why
+    fix: parse-return-in-each-fix
+  error[E0117] parse-jump-outside-loop { keyword: "break" }
+    primary 9:5-9:10: parse-jump-outside-loop-label { keyword: "break" }
+    cause: parse-jump-outside-loop-why { keyword: "break" }
+    fix: parse-jump-outside-loop-fix { keyword: "break" }

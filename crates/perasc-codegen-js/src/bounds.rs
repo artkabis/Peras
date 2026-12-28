@@ -185,7 +185,9 @@ impl Module<'_> {
                     && self.quiet(*base, proof)
                     && args.iter().all(|&e| self.quiet(e, proof))
             }
-            ExprKind::Lambda { .. } | ExprKind::Error => false,
+            ExprKind::Lambda { .. } | ExprKind::Made(..) | ExprKind::Lent(_) | ExprKind::Error => {
+                false
+            }
         }
     }
 

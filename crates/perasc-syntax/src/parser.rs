@@ -100,6 +100,17 @@ impl NameOf {
     }
 }
 
+/// Where the parser is of an arrow function given to `forEach`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Each {
+    /// In none, or in another function inside it.
+    Out,
+    /// The function read next is one.
+    Next,
+    /// In its statements: `return` goes on to the next element.
+    In,
+}
+
 struct Parser<'src> {
     source: &'src str,
     tokens: &'src [Token],
@@ -116,6 +127,11 @@ struct Parser<'src> {
     loop_depth: usize,
     /// Whether `encodeURIComponent(x)` is JavaScript's (decision 0087).
     encodes: bool,
+    /// Whether `xs.forEach(f)` is a loop: the module has no method of that
+    /// name (decision 0094).
+    eaches: bool,
+    /// Where the parser is of an arrow function given to `forEach`.
+    each: Each,
 }
 
 const EOF: Token = Token {
@@ -136,6 +152,10 @@ impl<'src> Parser<'src> {
             unterminated: Vec::new(),
             loop_depth: 0,
             encodes: Self::encodes(source, tokens),
+            eaches: !tokens
+                .windows(2)
+                .any(|t| t[0].kind == TokenKind::Fn && t[1].text(source) == "forEach"),
+            each: Each::Out,
         }
     }
 
@@ -1192,6 +1212,7 @@ impl<'src> Parser<'src> {
                         name,
                         ty,
                         iterable,
+                        place: None,
                         body,
                     },
                     other => other,
@@ -1211,7 +1232,11 @@ impl<'src> Parser<'src> {
                 ))
                 .then(|| self.expr());
                 self.expect_semicolon();
-                StmtKind::Return(value)
+                if self.each == Each::In {
+                    self.next_element(value, start)
+                } else {
+                    StmtKind::Return(value)
+                }
             }
             TokenKind::Semicolon => {
                 self.bump(); // An empty statement.
@@ -1322,7 +1347,7 @@ impl<'src> Parser<'src> {
             self.check_target(target);
             return StmtKind::Step { target, op };
         }
-        StmtKind::Expr(target)
+        self.each_loop(target)
     }
 
     /// Only names, fields and elements can be assigned.

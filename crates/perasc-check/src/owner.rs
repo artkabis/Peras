@@ -232,7 +232,12 @@ impl<'c, 'a> Owner<'c, 'a> {
         if let Some(init) = local.init {
             // A lending arrow function may be kept in a variable,
             // which then only lends it.
-            if self.is_lending(init) {
+            if let ExprKind::Lent(place) = self.checker.ast.expr(init).kind {
+                self.expr(place, Use::Read, path);
+                if let Some(&binding) = self.checker.declared.get(&local.name.span.start) {
+                    self.lent.insert(binding);
+                }
+            } else if self.is_lending(init) {
                 self.expr(init, Use::Read, path);
                 if let Some(&binding) = self.checker.declared.get(&local.name.span.start) {
                     self.lending.insert(binding, init);
@@ -306,10 +311,11 @@ impl<'c, 'a> Owner<'c, 'a> {
                     give_back(&mut path.moved, binding, &[]);
                     self.lent.insert(binding);
                 }
-                let root = self.root(*iterable);
-                let span = self.checker.ast.expr(*iterable).span;
+                let iterable = self.walked(*iterable);
+                let root = self.root(iterable);
+                let span = self.checker.ast.expr(iterable).span;
                 if let Some(root) = root {
-                    let place = self.field_path(*iterable);
+                    let place = self.field_path(iterable);
                     self.iterated.push((root, place, span));
                 }
                 self.loop_(None, body, None, path);
@@ -330,6 +336,25 @@ impl<'c, 'a> Owner<'c, 'a> {
             }
             StmtKind::Error => {}
         }
+    }
+
+    /// What a loop over `id` walks: `m` for `m.keys()` and its kin.
+    fn walked(&self, id: ExprId) -> ExprId {
+        if let ExprKind::Call { callee, args, .. } = &self.checker.ast.expr(id).kind
+            && let ExprKind::Field { base, name } = &self.checker.ast.expr(*callee).kind
+            && args.is_empty()
+            && matches!(
+                self.checker.name(name.symbol),
+                "keys" | "values" | "entries"
+            )
+            && matches!(
+                self.checker.expr_types.get(base),
+                Some(Ty::Array(_) | Ty::Map(..) | Ty::Set(_))
+            )
+        {
+            return *base;
+        }
+        id
     }
 
     /// A loop. A first, silent pass learns what one turn moves; the second
@@ -455,6 +480,11 @@ impl<'c, 'a> Owner<'c, 'a> {
         match &expr.kind {
             ExprKind::Name(_) => self.name(id, span, mode, path),
             ExprKind::Paren(inner) => self.expr(*inner, mode, path),
+            ExprKind::Lent(place) => self.expr(*place, Use::Read, path),
+            ExprKind::Made(block, value) => {
+                self.stmts(&block.stmts, path);
+                self.expr(*value, mode, path);
+            }
             ExprKind::Match { scrutinee, arms } => {
                 // The value matched is lent to the arms; each arm is a path.
                 self.expr(*scrutinee, Use::Read, path);
@@ -550,6 +580,11 @@ impl<'c, 'a> Owner<'c, 'a> {
         let Some(&binding) = self.checker.resolved.get(&id) else {
             return;
         };
+        // `None` is a value, made each time it is written (finding F411).
+        let known = self.checker.scopes.bindings.get(binding);
+        if known.is_some_and(|b| b.kind == Kind::None) {
+            return;
+        }
         if let Some(uses) = self.uses.last_mut()
             && !uses.inside.contains(&id)
         {
@@ -967,8 +1002,15 @@ impl<'c, 'a> Owner<'c, 'a> {
                     self.iterated.push((root, place, span));
                 }
                 let mode = if consume { Use::Consume } else { Use::Read };
-                let items: Vec<(ExprId, Use)> = args.iter().map(|&a| (a, mode)).collect();
-                self.ordered_arguments(&items, path);
+                if let ("reduce", &[f, start]) = (method, args) {
+                    // The sum has its start before its function runs, which
+                    // cannot read what was given away (finding F412).
+                    self.expr(start, mode, path);
+                    self.expr(f, mode, path);
+                } else {
+                    let items: Vec<(ExprId, Use)> = args.iter().map(|&a| (a, mode)).collect();
+                    self.ordered_arguments(&items, path);
+                }
                 if root.is_some() {
                     self.iterated.pop();
                 }

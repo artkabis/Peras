@@ -1,0 +1,190 @@
+// Decision 0094's programs as Peras writes them before it: c0, k0, p0 and e0.
+struct Row {
+  id: i32,
+  score: f64,
+  active: bool,
+}
+
+let prices: Array<f64> = [];
+let ids: Array<i32> = [];
+let few: Array<i32> = [];
+let rows: Array<Row> = [];
+
+export fn setup(n: i32): i32 {
+  for (let i = 0; i < n; i++) {
+    prices.push(((i * 37) % 1001).toF64() / 4);
+    ids.push((i * 7) % 100003);
+  }
+  for (let i = 0; i < n / 10; i++) {
+    few.push(i % 5000);
+    rows.push(Row(i, ((i * 37) % 1001).toF64() / 4, i % 3 != 0));
+  }
+  return prices.length;
+}
+
+export fn squares(): f64 {
+  return prices.map((x) => x * x).reduce((a, x) => a + x, 0);
+}
+
+export fn evens(): f64 {
+  return ids
+    .filter((x) => x % 2 == 0)
+    .map((x) => x.toF64() * 1.5)
+    .reduce((a, x) => a + x, 0);
+}
+
+export fn maps(): f64 {
+  return prices
+    .map((x) => x + 1)
+    .map((x) => x * 2)
+    .map((x) => x + 3)
+    .map((x) => x * 4)
+    .map((x) => x + 5)
+    .map((x) => x * 6)
+    .map((x) => x + 7)
+    .reduce((a, x) => a + x, 0);
+}
+
+export fn filters(): i32 {
+  return prices
+    .filter((x) => x > 1)
+    .filter((x) => x > 2)
+    .filter((x) => x > 3)
+    .filter((x) => x > 4)
+    .filter((x) => x > 5)
+    .filter((x) => x > 6)
+    .filter((x) => x > 7).length;
+}
+
+export fn tags(): i32 {
+  return few.map((x) => "<li>" + x.toString() + "</li>").join("").length;
+}
+
+export fn named(): i32 {
+  return rows
+    .filter((r) => r.active)
+    .map((r) => "n" + r.id.toString())
+    .join(", ").length;
+}
+
+export fn kept(): f64 {
+  const dear = prices.filter((x) => x > 100).map((x) => x * 1.2);
+  return dear[dear.length - 1] + dear.length.toF64();
+}
+
+export fn lines(text: String): i32 {
+  const full = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  return full.length + full[full.length - 1].length;
+}
+
+export fn first(): i32 {
+  const found = rows
+    .filter((r) => r.active)
+    .map((r) => r.id * 2)
+    .find((x) => x > (rows.length * 13) / 10);
+  return found.unwrapOr(0);
+}
+
+export fn twice(): f64 {
+  const sold = prices.map((x) => x * 1.2).map((x) => x + 3);
+  return sold[sold.length - 1] + sold.length.toF64();
+}
+
+export fn small(): i32 {
+  const window = [3, 1, 4, 1, 5, 9, 2, 6];
+  let total = 0;
+  for (let r = 0; r < few.length; r++) {
+    const least = r % 4;
+    total += window
+      .filter((x) => x > least)
+      .map((x) => x * 2)
+      .reduce((a, x) => a + x, 0);
+  }
+  return total;
+}
+
+fn even(x: i32): bool {
+  return x % 2 == 0;
+}
+
+fn taxed(x: i32): f64 {
+  if (x > 50000) {
+    return x.toF64() * 1.2;
+  }
+  return x.toF64() * 1.5;
+}
+
+export fn called(): f64 {
+  return ids
+    .filter((x) => even(x))
+    .map((x) => taxed(x))
+    .reduce((a, x) => a + x, 0);
+}
+
+fn stock(): Map<String, f64> {
+  let m: Map<String, f64> = Map.new();
+  for (let i = 0; i < 1000; i++) {
+    m.set("k" + i.toString(), i.toF64() * 0.5);
+  }
+  return m;
+}
+
+export fn values(): f64 {
+  const m = stock();
+  let total = 0.0;
+  for (let r = 0; r < few.length / 200; r++) {
+    for (const e of m) {
+      total += e.1;
+    }
+  }
+  return total;
+}
+
+export fn keys(): i32 {
+  const m = stock();
+  let total = 0;
+  for (let r = 0; r < few.length / 1000; r++) {
+    let long: Array<String> = [];
+    for (const e of m) {
+      if (e.0.length > 3) {
+        long.push(e.0.copy());
+      }
+    }
+    total += long.join(",").length;
+  }
+  return total;
+}
+
+export fn pairs(): f64 {
+  const m = stock();
+  let total = 0.0;
+  for (let r = 0; r < few.length / 200; r++) {
+    for (const e of m) {
+      total += e.1 * e.0.length.toF64();
+    }
+  }
+  return total;
+}
+
+export fn places(): f64 {
+  let total = 0.0;
+  for (let i = 0; i < prices.length; i++) {
+    total += prices[i] * (i % 16).toF64();
+  }
+  return total;
+}
+
+export fn each(): f64 {
+  let total = 0.0;
+  for (let i = 0; i < prices.length; i++) {
+    const x = prices[i];
+    if (x > 200) {
+      continue;
+    }
+    total += x * (i % 8).toF64();
+  }
+  return total;
+}

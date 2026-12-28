@@ -440,6 +440,17 @@ pub(super) fn for_in(span: Span) -> Diagnostic {
 }
 
 /// `E0117`
+pub(super) fn return_in_each(span: Span) -> Diagnostic {
+    Diagnostic {
+        code: codes::JUMP_OUTSIDE_LOOP,
+        message: Message::new("parse-return-in-each"),
+        labels: vec![primary(span, Message::new("parse-return-in-each-label"))],
+        cause: Message::new("parse-return-in-each-why"),
+        fix: fix(Message::new("parse-return-in-each-fix"), Vec::new()),
+    }
+}
+
+/// `E0117`
 pub(super) fn jump_outside_loop(span: Span, keyword: &str) -> Diagnostic {
     Diagnostic {
         code: codes::JUMP_OUTSIDE_LOOP,

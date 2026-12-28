@@ -1,0 +1,7 @@
+// E0204: the start of a reduce is given away before its function runs
+// (finding F412).
+fn f(ts: Array<String>, k: i32): String {
+  const p = k.toString() + "p";
+  const _whole = ts.map((t) => t + p).reduce((a, t) => a + t, p.copy());
+  return ts.reduce((a, t) => a + t + p, p);
+}

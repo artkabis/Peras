@@ -2,7 +2,7 @@
 
 use perasc_check::ty::{IntTy, Ty};
 use perasc_syntax::ast::{
-    Arm, ArmBody, AssignOp, BinaryOp, ExprId, ExprKind, Pattern, PatternKind, StepOp, Stmt,
+    Arm, ArmBody, AssignOp, BinaryOp, ExprId, ExprKind, Local, Pattern, PatternKind, StepOp, Stmt,
     StmtKind,
 };
 
@@ -24,6 +24,9 @@ impl Module<'_> {
         }
         match &stmt.kind {
             StmtKind::Local(local) => {
+                if self.also(local) {
+                    return;
+                }
                 self.view_local(local);
                 let mut value = local.init.map(|init| self.taken(init));
                 if let Some(array) = &mut value
@@ -88,25 +91,59 @@ impl Module<'_> {
                 body,
                 ..
             } => self.for_(stmt, init.as_deref(), *cond, update.as_deref(), body),
-            StmtKind::ForOf {
-                mutable,
-                name,
-                iterable,
-                body,
-                ..
-            } => {
-                self.view(*iterable);
-                let items = self.expr(*iterable);
-                let name = self.declare(name.span, self.ast.name(name.symbol));
-                let keyword = if *mutable { "let" } else { "const" };
-                self.line(format!("for ({keyword} {name} of {items}) {{"));
-                self.body(body);
-                self.line("}");
-            }
+            StmtKind::ForOf { .. } => self.for_of(stmt),
             StmtKind::Break => self.line("break;"),
             StmtKind::Continue => self.line("continue;"),
             StmtKind::Error => self.unsupported(stmt.span, "other"),
         }
+    }
+
+    /// `for (const x of xs) { … }`, counted where the compiler wrote it over an
+    /// array (decision 0094): V8 runs that three to six times faster.
+    fn for_of(&mut self, stmt: &Stmt) {
+        let StmtKind::ForOf {
+            mutable,
+            keyword: written,
+            name,
+            iterable,
+            place,
+            body,
+            ..
+        } = &stmt.kind
+        else {
+            return;
+        };
+        self.view(*iterable);
+        let items = self.expr(*iterable);
+        let counted = written.end == 0
+            && matches!(self.ty(*iterable), Ty::Array(_))
+            && (place.is_some() || std::env::var("PERAS_PROTO_LOOP").as_deref() == Ok("w2"));
+        let items = if counted { self.spill(items) } else { items };
+        let name = self.declare(name.span, self.ast.name(name.symbol));
+        let keyword = if *mutable { "let" } else { "const" };
+        if counted {
+            let i = self.temp();
+            self.line(format!("for (let {i} = 0; {i} < {items}.length; {i}++) {{"));
+            self.inner(&format!("const {name} = {items}[{i}];"));
+            if let Some(place) = place {
+                self.stands_for(place.span, i);
+            }
+        } else {
+            self.line(format!("for ({keyword} {name} of {items}) {{"));
+        }
+        self.body(body);
+        self.line("}");
+    }
+
+    /// Another name of a place, read where it is (decision 0094).
+    #[inline(never)]
+    fn also(&mut self, local: &Local) -> bool {
+        let Some(ExprKind::Lent(place)) = local.init.map(|i| &self.ast.expr(i).kind) else {
+            return false;
+        };
+        let place = self.expr(*place);
+        self.stands_for(local.name.span, place);
+        true
     }
 
     /// A line one level deeper than the current one.

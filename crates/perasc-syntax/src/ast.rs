@@ -93,6 +93,28 @@ impl Ast {
             .unwrap_or(&MISSING)
     }
 
+    /// Every expression's id, a part before what holds it.
+    pub fn ids(&self) -> impl DoubleEndedIterator<Item = ExprId> + use<> {
+        (0..u32::try_from(self.exprs.len()).unwrap_or(u32::MAX)).map(ExprId)
+    }
+
+    /// Gives an expression another shape, in place.
+    pub fn set(&mut self, id: ExprId, kind: ExprKind) {
+        let at = usize::try_from(id.0).ok();
+        if let Some(expr) = at.and_then(|i| self.exprs.get_mut(i)) {
+            expr.kind = kind;
+        }
+    }
+
+    /// Takes an expression's shape away, leaving an error in its place.
+    pub fn take(&mut self, id: ExprId) -> ExprKind {
+        let at = usize::try_from(id.0).ok();
+        at.and_then(|i| self.exprs.get_mut(i))
+            .map_or(ExprKind::Error, |expr| {
+                std::mem::replace(&mut expr.kind, ExprKind::Error)
+            })
+    }
+
     /// The name of a symbol.
     #[must_use]
     pub fn name(&self, symbol: Symbol) -> &str {
@@ -559,6 +581,9 @@ pub enum StmtKind {
         ty: Option<Type>,
         /// What is iterated.
         iterable: ExprId,
+        /// A name of the compiler's for the place of the element, counted from
+        /// 0 (decision 0094). Never parsed.
+        place: Option<Ident>,
         /// The loop body.
         body: Box<Stmt>,
     },
@@ -713,6 +738,12 @@ pub enum ExprKind {
         /// The arms, tried in order.
         arms: Vec<Arm>,
     },
+    /// Statements the compiler writes, then the value they leave, of its own:
+    /// a copy, when it is a place that keeps it (decision 0094). Never parsed.
+    Made(Box<Block>, ExprId),
+    /// A place, read where it is: what a name the compiler gives it stands
+    /// for (decision 0094). Never parsed.
+    Lent(ExprId),
     /// An expression that failed to parse, already reported.
     Error,
 }
@@ -1130,6 +1161,7 @@ impl Ast {
                 name,
                 ty,
                 iterable,
+                place: _,
                 body,
             } => {
                 let keyword = if *mutable { "let" } else { "const" };
@@ -1280,6 +1312,7 @@ impl Ast {
                 out.push(')');
                 out
             }
+            ExprKind::Made(_, value) | ExprKind::Lent(value) => self.sexpr(*value),
             ExprKind::Error => "<error>".to_owned(),
         }
     }

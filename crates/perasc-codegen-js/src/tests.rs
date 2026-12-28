@@ -9,14 +9,14 @@ use crate::{Options, generate};
 
 /// The JavaScript of a managed module; panics on any error.
 fn js(source: &str) -> String {
-    let parsed = perasc_syntax::parse(source);
+    let mut parsed = perasc_syntax::parse(source);
     assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
     let context = perasc_check::Context {
         managed: true,
         imports: Vec::new(),
         path: String::new(),
     };
-    let analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
+    let mut analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
     assert!(
         analysis.diagnostics.is_empty(),
         "{:?}",
@@ -31,6 +31,8 @@ fn js(source: &str) -> String {
     } else {
         Options::default()
     };
+    let checked = options.debug.is_some();
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, checked, true);
     generate(&parsed.ast, &analysis, &options).unwrap_or_else(|errors| {
         assert!(errors.is_empty(), "{errors:?}");
         String::new()
@@ -532,7 +534,7 @@ fn every_valid_source_gives_valid_javascript() {
     let dir = std::env::temp_dir().join(format!("perasc-js-syntax-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     for (i, source) in corpus().iter().enumerate() {
-        let parsed = perasc_syntax::parse(source);
+        let mut parsed = perasc_syntax::parse(source);
         if !parsed.diagnostics.is_empty() {
             continue;
         }
@@ -541,10 +543,11 @@ fn every_valid_source_gives_valid_javascript() {
             imports: Vec::new(),
             path: String::new(),
         };
-        let analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
+        let mut analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
         if !analysis.diagnostics.is_empty() {
             continue;
         }
+        perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false, true);
         let js = match generate(&parsed.ast, &analysis, &Options::default()) {
             Ok(js) => js,
             Err(errors) => {

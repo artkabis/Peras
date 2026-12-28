@@ -1,0 +1,11 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0205-given-by-match.apeiron
+---
+diagnostics:
+  error[E0205] check-immutable { kind: "given", name: "q" }
+    primary 6:27-6:28: check-immutable-label
+    secondary 6:10-6:11: check-immutable-declared-label { kind: "given" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-given { name: "q" }

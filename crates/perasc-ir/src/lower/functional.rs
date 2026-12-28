@@ -873,7 +873,7 @@ impl Lowering<'_> {
 
 /// A buffer to be kept: the value itself when it is owned, a copy when it is
 /// lent.
-fn owned(value: Expr) -> Expr {
+pub(super) fn owned(value: Expr) -> Expr {
     if value.ty == Ty::Borrowed {
         Expr {
             kind: ExprKind::Buf(BufOp::Clone, vec![value]),

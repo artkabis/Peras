@@ -1,0 +1,11 @@
+// E0207: what a loop walks does not change in it, by `keys()` or `forEach`
+// either (decision 0094).
+fn f(m: Map<i32, i32>): i32 {
+  let kept = m.copy();
+  for (const k of kept.keys()) { kept.delete(k); }
+  let xs = kept.keys();
+  xs.forEach((x) => { xs.push(x); });
+  for (const [i, x] of xs.entries()) { xs[i] = x; }
+  for (const x of xs.filter((y) => y > 1)) { xs.push(x); }
+  return xs.length;
+}

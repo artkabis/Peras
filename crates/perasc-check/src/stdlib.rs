@@ -107,9 +107,8 @@ impl Checker<'_> {
             }
             // `reduce((acc, x) => …, start)`: the start gives the type.
             _ => {
-                let start = args
-                    .get(1)
-                    .map_or(Ty::Error, |&s| self.infer(s, None).defaulted());
+                let start = args.get(1).map_or(Ty::Error, |&s| self.infer(s, None));
+                let start = self.summed(f, start, element).defaulted();
                 if let Some(&s) = args.get(1) {
                     self.coerce(
                         s,
@@ -125,6 +124,61 @@ impl Checker<'_> {
             self.infer(extra, None);
         }
         Some(ty)
+    }
+
+    /// The type of the start of a `reduce`: a number written alone, `0`, takes
+    /// the type the function gives with it, as any literal takes the type it
+    /// is used as (decision 0030, finding F406); the element's when that says
+    /// nothing, `(m, x) => Math.max(m, x)`.
+    fn summed(&mut self, f: ExprId, start: Ty, element: &Ty) -> Ty {
+        if !matches!(start, Ty::IntLit | Ty::FloatLit) {
+            return start;
+        }
+        if *element == Ty::Error {
+            return Ty::Error;
+        }
+        // Read once for its type alone: nothing it reports is kept.
+        let reported = self.diagnostics.len();
+        let given = match &self.ast.expr(f).kind {
+            ExprKind::Lambda { .. } => self.arrow(f, &[start.clone(), element.clone()], None),
+            _ => match self.infer(f, None) {
+                Ty::Callback(_, given) => *given,
+                other => other,
+            },
+        };
+        let clear = self.diagnostics.len() == reported;
+        self.diagnostics.truncate(reported);
+        if clear && given.is_numeric() {
+            given
+        } else if element.is_numeric() {
+            element.clone()
+        } else {
+            start
+        }
+    }
+
+    /// `m.keys()`, `m.values()` and `m.entries()`: what a walk of `m` gives, as
+    /// an array, which a loop over it does not make (decision 0094).
+    pub(crate) fn walk(&mut self, receiver: &Ty, name: &str) -> Option<Ty> {
+        let i32_ty = Ty::Int(IntTy::I32);
+        if !matches!(name, "keys" | "values" | "entries") {
+            return None;
+        }
+        // The pair a loop over the map gives, of which these are parts.
+        let pair = match receiver {
+            Ty::Map(key, value) => vec![(**key).clone(), (**value).clone()],
+            Ty::Array(element) => vec![i32_ty.clone(), (**element).clone()],
+            _ => Vec::new(),
+        };
+        let pair = (!pair.is_empty()).then(|| self.tuple_type(pair));
+        let given = match (receiver, name) {
+            (Ty::Array(element) | Ty::Set(element) | Ty::Map(_, element), "values")
+            | (Ty::Set(element) | Ty::Map(element, _), "keys") => (**element).clone(),
+            (Ty::Array(_), "keys") => i32_ty,
+            (_, "entries") => pair?,
+            _ => return None,
+        };
+        Some(Ty::Array(Box::new(given)))
     }
 
     /// `new Array(n).fill(value)`, a copy of the value in each place, and

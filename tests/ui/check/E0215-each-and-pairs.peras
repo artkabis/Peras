@@ -1,0 +1,13 @@
+// E0215: `forEach` is a loop, and only a pair is taken apart (decision 0094).
+fn f(xs: Array<i32>, rows: Array<Array<i32>>, n: i32): i32 {
+  let total = 0;
+  const made = xs.forEach((x) => x + 1);
+  xs.forEach((x, i, all) => { total += x + i + all.length; });
+  n.forEach((x) => { total += x; });
+  for (const [a, b] of xs) { total += a + b; }
+  for (const [a, b] of rows) { total += a + b; }
+  for (const [a, b, c] of xs.entries()) { total += a + b + c; }
+  xs.forEach((x) => { x = x + 1; total += x; });
+  for (const [i, x] of xs.entries()) { i = 0; total += x; }
+  return total + made;
+}
