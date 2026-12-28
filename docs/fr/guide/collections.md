@@ -268,11 +268,11 @@ export fn half_or(n: i32, fallback: i32): i32 {
 }
 ```
 
-| Méthode ou opérateur       | Donne                                                                       |
-| -------------------------- | --------------------------------------------------------------------------- |
-| `o.isSome()`, `o.isNone()` | si une valeur est présente                                                  |
-| `o.unwrapOr(secours)`      | la valeur, ou `secours` si elle est absente ; `secours` est toujours évalué |
-| `o?`                       | la valeur ; si elle est absente, la fonction renvoie `None` aussitôt        |
+| Méthode ou opérateur       | Donne                                                                |
+| -------------------------- | -------------------------------------------------------------------- |
+| `o.isSome()`, `o.isNone()` | si une valeur est présente                                           |
+| `o.unwrapOr(secours)`      | la valeur, ou `secours`, évalué seulement quand il n’y en a pas      |
+| `o?`                       | la valeur ; si elle est absente, la fonction renvoie `None` aussitôt |
 
 `?` est permis dans une fonction qui renvoie une option. L’arithmétique vérifiée renvoie aussi une option : `a.checkedAdd(b)` vaut `None` en cas de dépassement, là où `a + b` reboucle.
 
@@ -323,10 +323,10 @@ export fn index(text: String): Map<String, Array<i32>> {
 export fn cheapest(stocks: Map<String, Stock>): String {
   let best = "";
   let low = Infinity;
-  for (const entry of stocks) {
-    if (entry.1.price < low) {
-      low = entry.1.price;
-      best = entry.0.copy();
+  for (const [name, stock] of stocks) {
+    if (stock.price < low) {
+      low = stock.price;
+      best = name.copy();
     }
   }
   return best;
@@ -335,17 +335,19 @@ export fn cheapest(stocks: Map<String, Stock>): String {
 
 Une table se crée avec `Map.new()`, ses types écrits sur sa variable. `m.set(k, v)` prend sa clé et sa valeur, comme `push` : une chaîne tenue ailleurs se donne en `word.copy()`.
 
-| Méthode ou boucle         | Donne                                                          |
-| ------------------------- | -------------------------------------------------------------- |
-| `m.set(k, v)`, `s.add(k)` | rien ; une clé posée de nouveau garde sa place                 |
-| `m.get(k)`                | `Some(valeur)`, une copie, ou `None`                           |
-| `m.has(k)`                | si la clé y est                                                |
-| `m.delete(k)`             | si la clé y était, retirée désormais                           |
-| `m.clear()`               | rien ; retire toutes les clés                                  |
-| `m.copy()`                | une table à elle, clés et valeurs copiées                      |
-| `m.size`                  | combien de clés, un `i32`                                      |
-| `for (const e of m)`      | chaque entrée en `(clé, valeur)`, `e.0` et `e.1`, dans l’ordre |
-| `for (const k of s)`      | chaque clé d’un ensemble, dans l’ordre                         |
+| Méthode ou boucle                       | Donne                                                                                           |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `m.set(k, v)`, `s.add(k)`               | rien ; une clé posée de nouveau garde sa place                                                  |
+| `m.get(k)`                              | `Some(valeur)`, une copie, ou `None`                                                            |
+| `m.has(k)`                              | si la clé y est                                                                                 |
+| `m.delete(k)`                           | si la clé y était, retirée désormais                                                            |
+| `m.clear()`                             | rien ; retire toutes les clés                                                                   |
+| `m.copy()`                              | une table à elle, clés et valeurs copiées                                                       |
+| `m.size`                                | combien de clés, un `i32`                                                                       |
+| `for (const [k, v] of m)`               | chaque entrée, sa clé et sa valeur, dans l’ordre ; sous un seul nom `e`, ce sont `e.0` et `e.1` |
+| `for (const k of s)`                    | chaque clé d’un ensemble, dans l’ordre                                                          |
+| `m.keys()`, `m.values()`, `m.entries()` | leur tableau, dans l’ordre ; une boucle ou une chaîne qui les parcourt n’en crée aucun          |
+| `m.forEach((v, k) => { … })`            | la boucle sur ses entrées                                                                       |
 
 - **Les clés** sont des entiers, des booléens ou des chaînes ; toute autre clé est refusée ([E0240](../errors/E0240.md)).
 - **Les valeurs** sont de n’importe quel type : nombres, chaînes, tableaux, structures, options, énumérations, autres tables. La table les possède, et les libère quand une clé est posée de nouveau, retirée, vidée, ou la table libérée.

@@ -20,7 +20,11 @@
 //      version loaded again at each, in a drawn order too (M061); a sample as
 //      many calls as make three milliseconds, each call's result checked; a
 //      bootstrap's 95 % interval (scripts/stats.mjs).
-//   5. The bounds registered, K3 and K4, and the choice, judged here; a
+//   5. The instructions V8 writes for each owned program, beside those of the
+//      loop by hand: where they are the same, one is the other's time, which
+//      no clock can say to 5 %, a loop of 1 ms taking 0.9 to 1.6 from one
+//      instance to the next (M108).
+//   6. The bounds registered, K3 and K4, and the choice, judged here; a
 //      program one of whose references spreads wider than a bound's margin is
 //      timed again in more runs, up to twice as many.
 // c2, counted in a managed module, is perasc's own; the options measured and
@@ -28,9 +32,10 @@
 // PROTO, the last commit that held them.
 //
 // Usage: node scripts/bench-iterators.mjs [--check] [--rounds N] [--runs N]
-//          [--seeds N] [--perasc path]
+//          [--seeds N] [--perasc path] [--report]
 //        --check: 10^4 elements, 200 seeds, one round, today's compiler alone
-//        under every name, nothing written.
+//        under every name, nothing written. --report: the report written again
+//        from the rounds of results.json, nothing timed.
 // Writes bench/iterators/results.json (every round's time) and RESULTS.md,
 // unless --check.
 import { spawnSync } from "node:child_process";
@@ -50,7 +55,12 @@ const PROTO = "f89d26aca79750d72bb968060e97e6611999f1f5";
 const argv = process.argv.slice(2);
 const valued = ["--rounds", "--runs", "--seeds", "--perasc"];
 for (const [i, a] of argv.entries())
-  if (a !== "--check" && !valued.includes(a) && !valued.includes(argv[i - 1] ?? ""))
+  if (
+    a !== "--check" &&
+    a !== "--report" &&
+    !valued.includes(a) &&
+    !valued.includes(argv[i - 1] ?? "")
+  )
     throw new Error(`bench-iterators: unknown argument ${a}`);
 const arg = (/** @type {string} */ name, /** @type {string} */ fallback) => {
   const i = argv.indexOf(name);
@@ -69,6 +79,10 @@ const work = join(root, "target", "bench-iterators");
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 const read = (/** @type {string} */ name) => readFileSync(join(dir, name), "utf8");
+/** A run already made. @typedef {{ commit: string, machine: string, node: string, runs: number, rounds: number, right: Record<string, string>, frame: Record<"c0" | "c1" | "c2", string>, ease: Record<string, Record<string, { changed: number, written: number }>>, bytes: Record<string, Record<string, number>>, grown: Record<string, Record<string, number>>, times: Record<string, Record<string, number[][]>> }} Saved */
+const saved = argv.includes("--report")
+  ? /** @type {Saved} */ (JSON.parse(read("results.json")))
+  : undefined;
 
 /** @param {string} cmd @param {string[]} args @param {Record<string, string>} [env] */
 function sh(cmd, args, env = {}) {
@@ -153,7 +167,7 @@ const FORMS = [
 const reference = await loadPrograms(join(work, "ts.mjs"));
 /** @type {Record<string, string>} */
 const right = {};
-for (const [mode, allocator, ext] of BUILDS)
+for (const [mode, allocator, ext] of saved === undefined ? BUILDS : [])
   for (const [name, text, option] of FORMS) {
     const tag = `right-${name}-${mode.replace(", ", "-")}`;
     const m = await loadPrograms(build(tag, text, ext, allocator, option));
@@ -315,7 +329,7 @@ const told = (m, name, owned) =>
   }).join("\n");
 /** @type {Record<string, number>} */
 const differ = {};
-for (let from = 0; from < SEEDS; from += PER_MODULE) {
+for (let from = 0; saved === undefined && from < SEEDS; from += PER_MODULE) {
   const seeds = Array.from({ length: Math.min(PER_MODULE, SEEDS - from) }, (_, i) => from + i + 1);
   const bodies = seeds.map(drawn);
   const file = join(work, `drawn-${String(from)}.mjs`);
@@ -363,7 +377,7 @@ for (let from = 0; from < SEEDS; from += PER_MODULE) {
       if (m.__perasHeap?.live() !== before) throw new Error(`${tag}: a block is left`);
     }
 }
-for (const [mode] of check ? [] : BUILDS)
+for (const [mode] of check || saved !== undefined ? [] : BUILDS)
   if (differ[`c3, ${mode}`] === undefined)
     throw new Error(
       `the ceiling, ${mode}: no drawn chain differs, the draw does not reach the rule`,
@@ -371,6 +385,7 @@ for (const [mode] of check ? [] : BUILDS)
 right["chains drawn"] = check
   ? `${String(SEEDS)} equal to JavaScript's in the four builds`
   : `${String(SEEDS)} equal to JavaScript's under c0, c1 and c2, in the four builds; under c3, ${BUILDS.map(([m]) => `${String(differ[`c3, ${m}`])} differ or are refused (${m})`).join(", ")}`;
+Object.assign(right, saved?.right);
 
 // 2. Ease, and 3. memory and bytes.
 /** @param {string} text */
@@ -436,7 +451,7 @@ async function growth(file, p) {
   if (call(m, p) !== call(reference, p)) throw new Error(`${file}: ${p} differs`);
   return Math.max(0, Math.round((memory.buffer.byteLength - before) / 1024));
 }
-for (const p of PROGRAMS) {
+for (const p of saved === undefined ? PROGRAMS : []) {
   const wanted = tokensOf(program(typescript, p));
   ease[p] = Object.fromEntries(
     Object.entries({ today, new: brought, loops: byHand }).map(([name, text]) => {
@@ -480,7 +495,10 @@ const framed = (chain) => {
     return String(error).includes("E0252") ? "refused, E0252" : `fails: ${String(error)}`;
   }
 };
-const frame = { c0: framed("c0"), c1: framed("c1"), c2: framed("c2") };
+Object.assign(ease, saved?.ease);
+Object.assign(bytes, saved?.bytes);
+Object.assign(grown, saved?.grown);
+const frame = saved?.frame ?? { c0: framed("c0"), c1: framed("c1"), c2: framed("c2") };
 if (frame.c2 !== "builds") throw new Error(`frame.peras under c2: ${frame.c2}`);
 
 // 4. Speed.
@@ -516,9 +534,9 @@ for (const [name, text, ext, option] of /** @type {[string, string, string, Opti
 }
 const names = versions.map(([n]) => n);
 /** @type {Record<string, Record<string, number[][]>>} */
-const times = Object.fromEntries(
-  PROGRAMS.map((p) => [p, Object.fromEntries(names.map((n) => [n, []]))]),
-);
+const times =
+  saved?.times ??
+  Object.fromEntries(PROGRAMS.map((p) => [p, Object.fromEntries(names.map((n) => [n, []]))]));
 const wanted = Object.fromEntries(PROGRAMS.map((p) => [p, call(reference, p)]));
 const order = draws(94);
 /** @template T @param {readonly T[]} xs @returns {T[]} */
@@ -562,28 +580,37 @@ async function timedRun(programs) {
     }
   }
 }
+/** Each ratio once for the rounds it has.
+ * @type {Map<string, ReturnType<typeof bootstrapMedian> & { runs: number[] }>} */
+const known = new Map();
 /** @param {string} p @param {string} a @param {string} b */
 const ratio = (p, a, b) => {
   const x = times[p]?.[a] ?? [];
   const y = times[p]?.[b] ?? [];
-  return {
+  const key = [p, a, b, x.length].join("|");
+  const found = known.get(key) ?? {
     ...bootstrapMedian(ratios(x.flat(), y.flat())),
     runs: x.map((r, i) => median(ratios(r, y[i] ?? []))),
   };
+  known.set(key, found);
+  return found;
 };
 /** How far a reference timed twice is from itself, its A/A. @param {string} p @param {string} of */
 const spread = (p, of) => {
   const twin = ratio(p, `${of}′`, of);
   return Math.max(twin.high - 1, 1 - twin.low);
 };
-for (let run = 0; run < RUNS; run++) await timedRun(PROGRAMS);
+for (let run = 0; saved === undefined && run < RUNS; run++) await timedRun(PROGRAMS);
 // "Undetermined there and measured again with more rounds": while a reference
 // spreads wider than the bounds' margin, and at most twice as many runs.
 const wide = (/** @type {readonly Program[]} */ ps) =>
   ps.filter((p) =>
     ["TypeScript", "c0", "loop", "managed c0", "managed loop"].some((of) => spread(p, of) > 0.05),
   );
-for (let again = check ? [] : wide(PROGRAMS); again.length > 0 && runs < 2 * RUNS;) {
+for (
+  let again = check || saved !== undefined ? [] : wide(PROGRAMS);
+  again.length > 0 && runs < 2 * RUNS;
+) {
   await timedRun(again);
   again = wide(again);
 }
@@ -613,7 +640,63 @@ const speed = Object.fromEntries(
 
 const f3 = (/** @type {number} */ v) => v.toFixed(3);
 
-// 5. The bounds registered, K3 and K4: "at most" is of the interval's upper
+// 5. The instructions.
+/** The index of a function a module exports. @param {Buffer} wasm @param {string} name */
+function exported(wasm, name) {
+  let at = 8;
+  const number = () => {
+    let value = 0;
+    for (let shift = 0; ; shift += 7) {
+      const byte = wasm[at++] ?? 0;
+      value |= (byte & 127) << shift;
+      if (byte < 128) return value >>> 0;
+    }
+  };
+  while (at < wasm.length) {
+    const section = wasm[at++];
+    const end = number() + at;
+    if (section === 7)
+      for (let left = number(); left > 0; left--) {
+        const length = number();
+        const called = wasm.toString("utf8", at, at + length);
+        at += length + 1;
+        const index = number();
+        if (called === name) return index;
+      }
+    at = end;
+  }
+  throw new Error(`${name}: not exported`);
+}
+/** What V8's optimizing compiler writes for a program, its addresses left out.
+ * @param {string} file @param {Program} p */
+function instructions(file, p) {
+  const index = String(exported(readFileSync(file.replace(/js$/, "wasm")), p));
+  const run = `const m = await import(${JSON.stringify(pathToFileURL(file).href)}); m.setup(1000); m.${p}("a\\nb");`;
+  const flags = ["--no-wasm-tier-up", "--no-liftoff", "--print-wasm-code"];
+  const all = sh(process.execPath, [...flags, "--input-type=module", "-e", run]);
+  const code = all.split("--- WebAssembly code ---").find((c) => c.includes(`\nindex: ${index}\n`));
+  return (code ?? "")
+    .split("\n")
+    .filter((l) => /^0x[0-9a-f]+ /.test(l))
+    .map((l) =>
+      l
+        .replace(/^0x\S+\s+\S+\s+\S+\s+/, "")
+        .replace(/0x[0-9a-f]{6,}/g, "")
+        .replace(/<\+0x[0-9a-f]+>/g, "")
+        .trim(),
+    );
+}
+const code = Object.fromEntries(
+  PROGRAMS.map((p) => {
+    const [chain, loop] = ["c2", "loop"].map((n) =>
+      instructions(versions.find(([name]) => name === n)?.[1] ?? "", p),
+    );
+    const same = chain !== undefined && chain.length > 0 && chain.join("\n") === loop?.join("\n");
+    return [p, { chain: chain?.length ?? 0, loop: loop?.length ?? 0, same }];
+  }),
+);
+
+// 6. The bounds registered, K3 and K4: "at most" is of the interval's upper
 // end; undetermined where the reference's A/A spreads wider than the bound's
 // margin, unless the whole interval is beyond both.
 const NUMBER = /** @type {const} */ ([
@@ -626,6 +709,8 @@ const MADE = /** @type {const} */ (["tags", "named", "kept", "lines", "twice"]);
 const WALKED = [...PARTS["P5, walks and pairs"], ...PARTS["P6, forEach"]];
 /** @param {Program} p @param {string} a @param {string} b @param {number} most */
 function judged(p, a, b, most) {
+  if (a === "c2" && b === "loop" && code[p]?.same === true)
+    return /** @type {const} */ (["holds", `${p}, the same instructions`]);
   const { low, high } = ratio(p, a, b);
   const noise = spread(p, b);
   const said = `${p} ${f3(high)}, A/A ${f3(noise)}`;
@@ -691,15 +776,31 @@ const sum = (
   /** @type {"changed" | "written"} */ k,
 ) => String(ps.reduce((s, p) => s + (ease[p]?.[v]?.[k] ?? 0), 0));
 const SIZES = ["today", "c2", "loops", "managed today", "managed w1", "managed w2"];
+/** Where and how the rounds were timed. */
+const made = saved ?? {
+  commit: sh("git", ["rev-parse", "--short", "HEAD"]).trim(),
+  machine: `${cpus()[0]?.model ?? "?"}, ${String(cpus().length)} cores`,
+  node: process.versions.node,
+  runs: RUNS,
+  rounds: ROUNDS,
+};
+/** @param {Pick<Saved, "commit" | "machine" | "node" | "runs" | "rounds">} of */
+const pick = ({ commit, machine, node, runs, rounds }) => ({
+  commit,
+  machine,
+  node,
+  runs,
+  rounds,
+});
 const report = [
   "# Decision 0094: chains, walks and pairs",
   "",
-  `Generated by \`node scripts/bench-iterators.mjs\`${check ? " --check" : ""}; ${cpus()[0]?.model ?? "?"}, ${String(cpus().length)} cores, Node ${process.versions.node}; commit \`${sh("git", ["rev-parse", "--short", "HEAD"]).trim()}\`; ${String(RUNS)} runs of ${String(ROUNDS)} rounds; ${String(SIZE)} elements, a tenth of them for texts and structures; production builds.`,
+  `Generated by \`node scripts/bench-iterators.mjs\`${check ? " --check" : ""}; ${made.machine}, Node ${made.node}; commit \`${made.commit}\`; ${String(made.runs)} runs of ${String(made.rounds)} rounds; ${String(SIZE)} elements, a tenth of them for texts and structures; production builds.`,
   "",
   "c0 is the writing before the decision; c1 and c2 the new one; loop, the same work written by hand in Peras.",
   "",
   `Timed in more runs, while a reference timed twice spread wider than 0.05 from itself: ${
-    PROGRAMS.filter((p) => (times[p]?.c2?.length ?? 0) > RUNS)
+    PROGRAMS.filter((p) => (times[p]?.c2?.length ?? 0) > made.runs)
       .map((p) => `${p} (${String(times[p]?.c2?.length)} runs)`)
       .join(", ") || "none"
   }.`,
@@ -733,6 +834,15 @@ const report = [
   "## Speed in an owned module: ratios of times, 95 % intervals",
   "",
   ...table(OWNED),
+  "",
+  "## The instructions V8 writes for each owned program: the chain's, the loop's by hand",
+  "",
+  line(["", "c2", "loop", ""]),
+  "| --- | --: | --: | --- |",
+  ...PROGRAMS.map((p) => {
+    const c = code[p];
+    return line([p, String(c?.chain), String(c?.loop), c?.same === true ? "the same" : ""]);
+  }),
   "",
   "## Speed in a managed module: ratios of times, 95 % intervals",
   "",
@@ -788,7 +898,11 @@ if (!check) {
   writeFileSync(join(dir, "RESULTS.md"), report.join("\n"));
   writeFileSync(
     join(dir, "results.json"),
-    `${JSON.stringify({ machine: cpus()[0]?.model, node: process.versions.node, right, frame, ease, bytes, grown, speed, bounds, choice, times })}\n`,
+    // Six digits: every round is kept, in a file a repository can hold.
+    `${JSON.stringify(
+      { ...pick(made), right, frame, ease, bytes, grown, code, speed, bounds, choice, times },
+      (_, v) => (typeof v === "number" ? Number(v.toPrecision(6)) : /** @type {unknown} */ (v)),
+    )}\n`,
   );
   sh("pnpm", ["exec", "prettier", "--write", join(dir, "RESULTS.md"), join(dir, "results.json")]);
 }

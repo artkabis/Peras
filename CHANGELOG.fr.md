@@ -6,8 +6,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 ## Non publié
 
+## 0.7.0 — 28 décembre 2026
+
+La phase 3 de la feuille de route, la bibliothèque standard, est faite : les sept phases le sont. La version est celle du dépôt ; elle ne publie rien sur npm.
+
 ### Langage et compilateur
 
+- **Une chaîne de `map` et de `filter` est une seule boucle** ([décision 0094](docs/fr/decisions/0094-chains-walks-and-pairs.md)), dans les deux modes, quand personne ne peut distinguer les deux : aucun tableau entre ses étapes. Sur un million de nombres ou cent mille textes, 0,06 à 0,88 du temps d’avant dans un module possédé, 0,03 à 0,77 dans un module géré. Une chaîne qui finit par un nombre ne crée aucun bloc de mémoire, et une fonction `@frame` peut en contenir une.
+- **Clés, valeurs, rangs et paires** : `keys()`, `values()` et `entries()` d’un tableau ou d’une table, les clés d’un ensemble ; `for (const [k, v] of m)` et `([k, v]) => …`, chaque nom lu là où il est, rien de copié.
+- **`forEach`**, comme instruction : la boucle qu’il dit, dont le `return` passe à l’élément suivant.
+- **Un nom garde la valeur reçue**, une fois qu’une boucle remplace l’élément qu’elle parcourt (F409) ou un bras ce qu’il a filtré (F410), comme en JavaScript ; un nom que donne un `match` ne peut plus être changé en silence (F407). Un `reduce` depuis `0` additionne des flottants (F406), `None` peut s’écrire deux fois (F411), et un `reduce` dont la fonction lit le texte que son départ donne est une erreur qui le dit (F412).
+- **`trim()` dans un module géré** prend un quart de son temps (F414).
 - **Les constantes de JavaScript** ([décision 0085](docs/fr/decisions/0085-constants-and-seeded-random.md), n1) : `Infinity` et `NaN`, un `f32` là où il en faut un ; `Math.SQRT2` et les autres de `Math` ; `Number.EPSILON`, `MAX_SAFE_INTEGER` et les autres de `Number` ; les tests `Number.isNaN(x)` et `Number.isFinite(x)`, ou `x.isNaN()` et `x.isFinite()`. Chacune peut être la valeur d’une `const` de module, `const TAU = 2.0 * Math.PI;`, ce qui était refusé (F374). Un module qui n’en nomme aucune est inchangé.
 - **`random-peras`**, un paquet de l’espace de travail, non publié : des nombres aléatoires avec une graine, les mêmes dans tous les moteurs, par sfc32 ([README](packages/random-peras/README.fr.md)).
 - **Un texte et ses octets** ([décision 0086](docs/fr/decisions/0086-text-and-its-bytes.md), b1) : `text.toUtf8()` donne un `Array<u8>`, `bytes.toText()` une `Option<String>`, `None` quand les octets ne sont pas de l’UTF-8 ; pareil dans les deux modes.
@@ -23,7 +32,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 - **Les octets d’un texte ASCII court dans un module géré** sont lus sans encodeur, en 0,28 du temps d’avant (F381).
 - **Trois erreurs qui ne se taisent plus** ([décision 0093](docs/fr/decisions/0093-errors-no-longer-silent.md)) : dans un build de débogage, une valeur que JavaScript donne et que son type ne peut pas contenir est refusée, son chemin nommé, dans les deux modes ; un appel qu’une erreur arrête rend la mémoire qu’il avait prise ; l’usage d’un bloc libéré se voit aussitôt.
 - **Une fonction exportée ou un paramètre peut prendre un nom que JavaScript garde**, `delete` ou `new`, qui donnait un fichier qu’aucun moteur ne lit (F400).
-- **Le compilateur est 23 % plus petit**, 4,2 Mo au lieu de 5,4, et celui du bac à sable de 9 % : une compilation optimisée n’emporte plus ses symboles ni de quoi dérouler une panique (F404).
+- **Le compilateur est un tiers plus petit**, 3,6 Mo au lieu de 5,4, et celui du bac à sable de 21 % : une compilation optimisée n’emporte plus ses symboles ni de quoi dérouler une panique (F404), et les crates qui ne pèsent pas sur la durée d’une compilation sont construits pour la taille (F408).
 
 ## 0.6.0 — 23 décembre 2026
 

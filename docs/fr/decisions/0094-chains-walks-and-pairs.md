@@ -2,7 +2,7 @@
 
 [English version](../../en/decisions/0094-chains-walks-and-pairs.md)
 
-_Statut : protocole enregistré le 2026-12-28, avant toute mesure. Le dernier point de la phase 3, « itérateurs » ([feuille de route](../reference/roadmap.md)). Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression ; une partie qui n’en est pas une n’atterrit pas, et la décision le dit._
+_Statut : atterrie le 2026-12-28, c2, w2, k1, p1 et e1, toutes les bornes de sa règle tenues à la dernière série ([plus bas](#la-dernière-série--ce-que-dit-la-règle-2026-12-28)) : une chaîne de `map` et de `filter` est une seule boucle, dans les deux modes. Protocole enregistré le même jour, avant toute mesure. Le dernier point de la phase 3, « itérateurs » ([feuille de route](../reference/roadmap.md)). Selon la règle du propriétaire du 2026-11-17, ce qui atterrit doit être une amélioration, jamais une régression._
 
 ## Contexte
 
@@ -89,3 +89,64 @@ Un squelette des quatre parties a été construit pour les peser, avant ce proto
 | tables et alignement                                                                 |  4 912 |
 
 Deux squelettes plus anciens pesaient davantage : une réécriture des boucles déjà abaissées, pour les modules possédés seuls, 50 112 ; et une réécriture sur l’arbre qui renommait chaque usage, 72 088 pour les chaînes seules. La réécriture est une seule passe sur l’arbre vérifié, avant les deux générateurs : les deux modes la reçoivent du même code.
+
+## Ce qui a été construit, et une règle corrigée avant le verdict (2026-12-28)
+
+Un seul passage sur l’arbre vérifié, avant l’un ou l’autre générateur (`crates/perasc-check/src/chains.rs`) : il écrit la boucle étape après étape, et chaque nom du programme désigne la valeur qu’il lit, si bien qu’un nom ne copie rien. `quiet.rs`, à côté, tient la règle : quelles étapes sont calmes, ce qui est vu en entier. `forEach` est lu par l’analyseur syntaxique comme le `for…of` qu’il est. Un ensemble a `keys()` et `values()`, et pas `entries()`, qui donnerait chacune de ses clés deux fois.
+
+**Un dépassement n’est pas un effet.** Le protocole écartait une étape qui calcule des entiers partout où un dépassement arrête le programme, donc dans une version de débogage. Une fonction `@frame` qui contenait une telle chaîne était alors refusée en développement et acceptée en production. Un dépassement est une erreur trouvée dans le programme, pas une chose que le programme fait : l’étape est calme dans les deux versions, et une chaîne y est la même boucle. Dans une version de débogage, ce qui s’exécute entre deux éléments peut l’avoir été sur ceux qui précèdent celui qui dépasse.
+
+**Six défauts** ont été rencontrés en chemin, dans des programmes sans chaîne aussi, et corrigés avec un test chacun : F406, F407, F409 à F412 ([constats](../findings.md)).
+
+## La première série, et ce qui a été reconstruit (2026-12-28)
+
+À `f7aa150`, 3 séries de 21 tours. Dans les modules possédés, toutes les bornes ont tenu. Dans les modules gérés, trois programmes en ont manqué une :
+
+| Programme | Mesuré                                  | Pourquoi                                                                | Reconstruit                                                                                          |
+| --------- | --------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `values`  | 3,00 du temps de TypeScript             | la boucle parcourait les paires de la table, chacune créée              | les clés et les valeurs d’une table sont parcourues par les itérateurs de JavaScript                 |
+| `lines`   | 1,52 du temps de TypeScript, 1,78 avant | `trim()` passait par une expression régulière (F414)                    | `trim()` compte les blancs depuis les deux bouts                                                     |
+| `each`    | 1,06 de la boucle d’aujourd’hui         | le tableau lu sous un second nom, un compteur qui ne restait pas entier | le tableau est lu par son propre nom là où rien ne peut le remplacer, et le compteur reste un entier |
+
+Plusieurs bornes étaient indéterminées : l’ordre des versions tournait d’un tour à l’autre, si bien que chacune passait après la même et ramassait ses déchets. L’ordre est désormais tiré au sort à chaque tour, 7 séries sont faites au lieu de 3, et un programme dont une référence s’écarte plus que la marge est chronométré dans plus de séries.
+
+## La dernière série : ce que dit la règle (2026-12-28)
+
+À `c51e469`, le compilateur qui atterrit, les options non retenues construites par perasc à `f89d26a` ([résultats](../../../bench/iterators/RESULTS.md)). Rapports de temps, intervalles à 95 % ; « avant » est l’écriture d’aujourd’hui sans la décision, « TypeScript » le même programme dans Node :
+
+| Programme | possédé / avant       | possédé / boucle à la main | géré / avant          | géré / TypeScript     |
+| --------- | --------------------- | -------------------------- | --------------------- | --------------------- |
+| `squares` | 0,364 (0,356 à 0,371) | les mêmes instructions     | 0,029 (0,028 à 0,030) | 0,030 (0,028 à 0,031) |
+| `evens`   | 0,487 (0,482 à 0,490) | les mêmes instructions     | 0,133 (0,130 à 0,135) | 0,134 (0,131 à 0,137) |
+| `maps`    | 0,179 (0,178 à 0,180) | les mêmes instructions     | 0,028 (0,028 à 0,029) | 0,028 (0,028 à 0,029) |
+| `filters` | 0,109 (0,109 à 0,110) | 0,813 (0,807 à 0,820)      | 0,028 (0,028 à 0,028) | 0,028 (0,028 à 0,028) |
+| `first`   | 0,139 (0,138 à 0,140) | 0,900 (0,894 à 0,907)      | 0,071 (0,065 à 0,074) | 0,067 (0,064 à 0,069) |
+| `small`   | 0,060 (0,059 à 0,060) | 1,001 (0,999 à 1,005)      | 0,103 (0,100 à 0,110) | 0,091 (0,089 à 0,095) |
+| `called`  | 0,406 (0,404 à 0,410) | 0,907 (0,899 à 0,917)      | 0,111 (0,109 à 0,112) | 0,109 (0,108 à 0,111) |
+| `tags`    | 0,683 (0,681 à 0,685) | 0,982 (0,979 à 0,985)      | 0,361 (0,355 à 0,366) | 0,372 (0,366 à 0,380) |
+| `named`   | 0,580 (0,578 à 0,584) | 0,999 (0,994 à 1,003)      | 0,363 (0,354 à 0,368) | 0,361 (0,357 à 0,368) |
+| `kept`    | 0,684 (0,679 à 0,689) | 0,998 (0,994 à 1,006)      | 0,364 (0,352 à 0,371) | 0,362 (0,353 à 0,369) |
+| `lines`   | 0,882 (0,878 à 0,891) | 0,991 (0,986 à 1,003)      | 0,768 (0,760 à 0,771) | 0,802 (0,795 à 0,812) |
+| `twice`   | 0,666 (0,663 à 0,669) | les mêmes instructions     | 0,258 (0,255 à 0,262) | 0,256 (0,252 à 0,259) |
+| `values`  | 1,002 (1,000 à 1,008) | 0,998 (0,995 à 1,001)      | 0,336 (0,325 à 0,345) | 1,003 (0,996 à 1,008) |
+| `keys`    | 0,275 (0,274 à 0,276) | 0,276 (0,275 à 0,277)      | 0,583 (0,564 à 0,603) | 0,610 (0,597 à 0,628) |
+| `pairs`   | 0,995 (0,993 à 0,996) | 0,998 (0,997 à 0,999)      | 0,998 (0,983 à 1,013) | 0,898 (0,886 à 0,911) |
+| `places`  | 0,963 (0,956 à 0,975) | 0,989 (0,978 à 1,000)      | 0,997 (0,988 à 1,009) | 0,179 (0,176 à 0,181) |
+| `each`    | 0,956 (0,947 à 0,966) | 0,983 (0,966 à 0,995)      | 1,004 (0,992 à 1,018) | 0,352 (0,349 à 0,357) |
+
+- **K1, juste** : les 17 programmes donnent les résultats de TypeScript en débogage, en production et en géré, aucun bloc laissé ; 2 000 chaînes tirées au sort donnent ceux de JavaScript, leurs effets dans son ordre. La règle cassée exprès, le plafond c3, 121 d’entre elles diffèrent ou sont refusées dans un module possédé, 378 dans un module géré.
+- **K2, facilité** : les parcours et les paires changent 30 jetons du TypeScript au lieu de 100, `forEach` 9 au lieu de 32. Une chaîne s’écrit comme avant, 58 jetons et 58 : c1 et c2 changent ce qu’elle coûte et non la façon de l’écrire, ce que « moins de jetons » ne pouvait pas juger. Les boucles à la main, qui donnaient cette vitesse, en changent 518.
+- **K3 et K4, rapide** : toutes les bornes tiennent, dans les deux modes. Dans un module possédé, une chaîne qui finit par un nombre prend 0,06 à 0,49 du temps qu’elle prenait, une qui finit par un texte ou un tableau 0,58 à 0,88 ; un parcours, une paire et `forEach` prennent le temps des boucles qu’ils remplacent, 0,96 à 1,00, et `keys` 0,28, puisqu’aucun tableau des clés n’est créé. Dans un module géré, 0,03 à 0,13, 0,26 à 0,77 et 0,34 à 1,00 ; face à TypeScript, 0,03 à 1,00.
+- **K5, mémoire et octets** : une chaîne qui finit par un nombre ne crée aucun bloc, et `@frame` le prouve ; la mémoire de son module ne grandit plus, là où `maps` prenait 53 Mio de plus et `filters` 29. Le module possédé d’une chaîne est plus petit de 127 à 1 035 octets ; celui d’un parcours, d’une paire ou de `forEach` de 81 octets plus petit à 6 plus gros, 0,1 %. Un module géré est plus gros de 35 octets au plus une fois minifié et compressé.
+- **K6, pas de régression** : sur les 549 modules des benchmarks et des exemples, contre `6a07999`, 525 sont identiques ; les 24 autres contiennent une chaîne ou rognent un texte, ci-dessous. Le compilateur prend 1,015 de son temps (0,952 à 1,046).
+
+**Le choix.** c2 prend au plus 0,41 du temps de c1 sur `called`, w2 au plus 0,08 à 0,71 de celui de w1 sur P1 et P3, tous deux sous les 0,90 demandés ; k1, p1 et e1 passent. **c2, w2, k1, p1 et e1 atterrissent** ; c1, le plafond c3 et w1 ont quitté le compilateur le même jour.
+
+Face à l’étalon des articles, la boucle qu’une personne écrirait : V8 écrit les mêmes instructions pour les deux, une par une, pour `squares`, `evens`, `maps` et `twice`, et moins pour la chaîne dans neuf autres programmes. Le chronomètre seul n’aurait pas pu le dire : la boucle de `squares`, les mêmes 74 instructions, prend 0,9 à 1,6 ms d’une instance à l’autre, sans doute selon sa place en mémoire, et a donné 0,82, 0,96 puis 1,05 d’elle-même dans les trois séries (M108).
+
+## Ce que cela coûte, et ce qui reste
+
+- Le compilateur grossit de 58 080 octets, sur les 61 440 permis, dont 3 440 pour les pages de ses erreurs (F413, ouvert).
+- Un module qui contenait déjà une chaîne change avec elle. Huit compilations sont plus petites de 289 à 567 octets. Trois modules possédés sont plus gros de 60 octets en production, là où `join` sert aussi ailleurs et reste à côté de la boucle ; des modules gérés sont plus gros de 166 à 310 octets avant minification, 172 pour `trim()` seul.
+- Un tableau à chaque étape, comme avant : là où une étape lit un indice ou divise par une variable, ce qui peut arrêter le programme, et là où elle appelle une méthode d’une structure, que la règle ne lit pas encore (I117). Là où le corps de la boucle appelle une fonction qui a un effet, les étapes sont une seule boucle qui crée un seul tableau, et le corps le parcourt.
+- Laissés ouverts : le `for…of` qu’un programme écrit sur un tableau dans un module géré, trois à six fois une boucle comptée (F405, I116) ; les générateurs, `flatMap`, `zip`, `take`, et une déclaration qui défait une paire (I113 à I115).

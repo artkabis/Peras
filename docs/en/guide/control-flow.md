@@ -95,6 +95,61 @@ export fn total(prices: Array<f64>): f64 {
 
 The loop reads the length again at each turn. During the loop, the array cannot grow, shrink or be replaced ([E0207](../errors/E0207.md)); its elements can change.
 
+### Places, keys and values
+
+`xs.entries()` gives each element with its place, and a map its entries; the loop takes the pair apart, as in TypeScript ([decision 0094](../decisions/0094-chains-walks-and-pairs.md)). <span class="status compiled">compiled</span>
+
+```peras build
+export fn numbered(lines: Array<String>): Array<String> {
+  let out: Array<String> = [];
+  for (const [i, line] of lines.entries()) {
+    out.push(`${i + 1}. ${line}`);
+  }
+  return out;
+}
+
+export fn cheapest(prices: Map<String, f64>): String {
+  let best = "";
+  let low = Infinity;
+  for (const [name, price] of prices) {
+    if (price < low) {
+      low = price;
+      best = name.copy();
+    }
+  }
+  return best;
+}
+
+export fn total(prices: Map<String, f64>): f64 {
+  let sum = 0.0;
+  for (const price of prices.values()) {
+    sum += price;
+  }
+  return sum;
+}
+```
+
+Each name is its part of the pair, read where it is: nothing is copied, and the loop makes no array of the pairs, the keys or the values it walks. A part the loop does not need is left out, `[, price]`, or named `_`.
+
+### `forEach`
+
+`xs.forEach((x, i) => { … });` is that same loop: its body may change the variables around it, and its `return` goes on to the next element. On a map it takes the value, then the key, as in JavaScript. <span class="status compiled">compiled</span>
+
+```peras build
+export fn spent(amounts: Array<f64>): f64 {
+  let total = 0.0;
+  amounts.forEach((amount) => {
+    if (amount < 0) {
+      return;
+    }
+    total += amount;
+  });
+  return total;
+}
+```
+
+`break` is refused there, as in JavaScript: a loop that stops before the end is a `for…of` ([E0117](../errors/E0117.md)).
+
 ## `break` and `continue`
 
 `break` leaves the innermost loop, `continue` goes to its next turn (after the update of a `for`).

@@ -79,7 +79,7 @@ Decision [0003](decisions/0003-runtime-proved-at-compile-time.md) settles how th
 
 **Value.** Fewer memory reads and writes, and no intermediate array.
 
-**Status.** `map`, `filter` and `reduce` <span class="status compiled">done</span>, each compiled as a loop written in place; a `filter` on a temporary array keeps it in place without copies, and a `split` read at once gives views of the text, not copies ([methods](reference/methods.md)). A whole chain fused into one loop <span class="status planned">planned</span>, not decided.
+**Status.** `map`, `filter` and `reduce` <span class="status compiled">done</span>, each compiled as a loop written in place; a `filter` on a temporary array keeps it in place without copies, and a `split` read at once gives views of the text, not copies ([methods](reference/methods.md)). A whole chain is one loop <span class="status compiled">done</span>, in both modes, when its steps are quiet ([decision 0094](decisions/0094-chains-walks-and-pairs.md)): the checked tree is rewritten before either back end reads it.
 
 ### 7. Space-filling curves for spatial indexing
 

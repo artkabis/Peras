@@ -268,11 +268,11 @@ export fn half_or(n: i32, fallback: i32): i32 {
 }
 ```
 
-| Method or operator         | Gives                                                                |
-| -------------------------- | -------------------------------------------------------------------- |
-| `o.isSome()`, `o.isNone()` | whether a value is present                                           |
-| `o.unwrapOr(fallback)`     | the value, or `fallback` when absent; `fallback` is always evaluated |
-| `o?`                       | the value; when absent, the function returns `None` at once          |
+| Method or operator         | Gives                                                       |
+| -------------------------- | ----------------------------------------------------------- |
+| `o.isSome()`, `o.isNone()` | whether a value is present                                  |
+| `o.unwrapOr(fallback)`     | the value, or `fallback`, evaluated only when there is none |
+| `o?`                       | the value; when absent, the function returns `None` at once |
 
 `?` is allowed in a function that returns an option. Checked arithmetic returns an option too: `a.checkedAdd(b)` is `None` on overflow, where `a + b` would wrap.
 
@@ -323,10 +323,10 @@ export fn index(text: String): Map<String, Array<i32>> {
 export fn cheapest(stocks: Map<String, Stock>): String {
   let best = "";
   let low = Infinity;
-  for (const entry of stocks) {
-    if (entry.1.price < low) {
-      low = entry.1.price;
-      best = entry.0.copy();
+  for (const [name, stock] of stocks) {
+    if (stock.price < low) {
+      low = stock.price;
+      best = name.copy();
     }
   }
   return best;
@@ -335,17 +335,19 @@ export fn cheapest(stocks: Map<String, Stock>): String {
 
 A map is made with `Map.new()`, its types written on its variable. `m.set(k, v)` takes its key and its value, as `push` does: a string held elsewhere is given as `word.copy()`.
 
-| Method or loop            | Gives                                                   |
-| ------------------------- | ------------------------------------------------------- |
-| `m.set(k, v)`, `s.add(k)` | nothing; a key set again keeps its place                |
-| `m.get(k)`                | `Some(value)`, a copy of it, or `None`                  |
-| `m.has(k)`                | whether the key is there                                |
-| `m.delete(k)`             | whether the key was there, now removed                  |
-| `m.clear()`               | nothing; removes every key                              |
-| `m.copy()`                | a map of its own, keys and values copied                |
-| `m.size`                  | how many keys, an `i32`                                 |
-| `for (const e of m)`      | each entry as `(key, value)`, `e.0` and `e.1`, in order |
-| `for (const k of s)`      | each key of a set, in order                             |
+| Method or loop                          | Gives                                                                                     |
+| --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `m.set(k, v)`, `s.add(k)`               | nothing; a key set again keeps its place                                                  |
+| `m.get(k)`                              | `Some(value)`, a copy of it, or `None`                                                    |
+| `m.has(k)`                              | whether the key is there                                                                  |
+| `m.delete(k)`                           | whether the key was there, now removed                                                    |
+| `m.clear()`                             | nothing; removes every key                                                                |
+| `m.copy()`                              | a map of its own, keys and values copied                                                  |
+| `m.size`                                | how many keys, an `i32`                                                                   |
+| `for (const [k, v] of m)`               | each entry, its key and its value, in order; under one name `e`, they are `e.0` and `e.1` |
+| `for (const k of s)`                    | each key of a set, in order                                                               |
+| `m.keys()`, `m.values()`, `m.entries()` | an array of them, in order; a loop or a chain that walks them makes none                  |
+| `m.forEach((v, k) => { … })`            | the loop over its entries                                                                 |
 
 - **Keys** are integers, booleans or strings; any other key is refused ([E0240](../errors/E0240.md)).
 - **Values** are of any type: numbers, strings, arrays, structures, options, enumerations, other maps. The map owns them, and releases them when a key is set again, deleted, cleared, or the map released.

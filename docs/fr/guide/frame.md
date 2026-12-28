@@ -30,6 +30,18 @@ export fn fade(pixels: inout Array<u8>, k: i32): void {
 }
 ```
 
+Une chaîne de `map` et de `filter` qui finit par un nombre ne crée aucun bloc non plus, là où elle est une seule boucle ([méthodes](../reference/methods.md#une-chaîne-est-une-seule-boucle)) :
+
+```peras build
+@frame
+export fn brightest(pixels: Array<i32>, least: i32): i32 {
+  return pixels
+    .filter((p) => p > least)
+    .map((p) => p * 3)
+    .reduce((most, p) => most.max(p), 0);
+}
+```
+
 ## Depuis JavaScript
 
 Un tableau donné à une fonction `@frame` est un `PerasArray`, créé une fois par `__perasHeap.array` et passé à chaque image sans copie. Un tableau JavaScript ordinaire est refusé par une `TypeError` qui nomme le paramètre, au lieu d’être copié dans la mémoire du module comme pour une fonction ordinaire : cette copie est l’allocation que la règle tient à l’écart.

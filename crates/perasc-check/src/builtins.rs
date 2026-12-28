@@ -266,6 +266,10 @@ fn string_method(name: &str) -> Option<Method> {
     Some(Method { params, ret })
 }
 
+/// What walks an array or a map, and a set but for its entries (decision
+/// 0094); `forEach` is read by the parser.
+const WALKS: [&str; 4] = ["keys", "values", "forEach", "entries"];
+
 /// Every member name of a built-in type, for suggestions.
 #[must_use]
 pub fn members(receiver: &Ty) -> Vec<&'static str> {
@@ -307,14 +311,21 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
             // A turn's part of `parallel for` (decision 0031).
             names.push("part");
             names.extend(crate::stdlib::FUNCTION_METHODS);
+            names.extend(WALKS);
         }
         Ty::String => {
             names.extend(["length", "copy"]);
             names.extend(STRING_METHODS);
         }
         Ty::Bool => names.push("toString"),
-        Ty::Map(..) => names.extend(["size", "set", "get", "has", "delete", "clear", "copy"]),
-        Ty::Set(_) => names.extend(["size", "add", "has", "delete", "clear", "copy"]),
+        Ty::Map(..) => {
+            names.extend(["size", "set", "get", "has", "delete", "clear", "copy"]);
+            names.extend(WALKS);
+        }
+        Ty::Set(_) => {
+            names.extend(["size", "add", "has", "delete", "clear", "copy"]);
+            names.extend(&WALKS[..3]);
+        }
         Ty::Option(_) => names.extend(["isSome", "isNone", "unwrapOr"]),
         Ty::Result(..) => names.extend(["isOk", "isErr", "unwrapOr"]),
         Ty::Host(h) => {

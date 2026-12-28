@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0094-chains-walks-and-pairs.md)
 
-_Status: protocol registered on 2026-12-28, before any measure. The last item of phase 3, "iterators" ([roadmap](../reference/roadmap.md)). Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression; a part that is none does not land, and the decision says so._
+_Status: landed on 2026-12-28, c2, w2, k1, p1 and e1, every bound of its rule held at the last run ([below](#the-last-run-what-the-rule-says-2026-12-28)): a chain of `map` and `filter` is one loop, in both modes. Protocol registered the same day, before any measure. The last item of phase 3, "iterators" ([roadmap](../reference/roadmap.md)). Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression._
 
 ## Context
 
@@ -89,3 +89,64 @@ A skeleton of the four parts was built to weigh them, before this protocol and b
 | tables and alignment                                             |  4,912 |
 
 Two earlier skeletons weighed more: a rewrite of the loops already lowered, for owned modules alone, 50,112; and a rewrite on the tree that renamed each use, 72,088 for chains alone. The rewrite is one pass on the checked tree, before either backend: both modes get it from the same code.
+
+## What was built, and a rule corrected before the verdict (2026-12-28)
+
+One pass over the checked tree, before either back end (`crates/perasc-check/src/chains.rs`): it writes the loop step after step, and each name of the program stands for the value it reads, so that a name copies nothing. `quiet.rs` beside it holds the rule: which steps are quiet, what is seen whole. `forEach` is read by the parser as the `for…of` it is. A set has `keys()` and `values()`, and no `entries()`, which would give each of its keys twice.
+
+**An overflow is not an effect.** The protocol left out a step that computes integers wherever an overflow stops the program, that is in a debug build. A `@frame` function with such a chain was then refused in development and accepted in production. An overflow is an error found in the program, not something the program does: the step is quiet in both builds, and a chain is the same loop in both. In a debug build, what runs between two elements may have run on those before the one that overflows.
+
+**Six bugs** were met on the way, in programs without a chain as well, and fixed with a test each: F406, F407, F409 to F412 ([findings](../findings.md)).
+
+## The first run, and what was built again (2026-12-28)
+
+At `f7aa150`, 3 runs of 21 rounds. In owned modules every bound held. In managed modules three programs missed one:
+
+| Program  | Measured                               | Why                                                          | Built again                                                                                      |
+| -------- | -------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `values` | 3.00 of TypeScript's time              | the loop went over the map's pairs, each one made            | a map's keys and values are walked by JavaScript's own iterators                                 |
+| `lines`  | 1.52 of TypeScript's time, 1.78 before | `trim()` went through a regular expression (F414)            | `trim()` counts the blanks from both ends                                                        |
+| `each`   | 1.06 of today's loop                   | the array read under a second name, a counter not kept whole | the array is read by its own name where nothing can replace it, and the counter stays an integer |
+
+Several bounds were undetermined: the order of the versions was rotated from round to round, so that each came after the same one and collected its garbage. The order is now drawn at each round, 7 runs are made in place of 3, and a program one of whose references spreads wider than the margin is timed in more runs.
+
+## The last run: what the rule says (2026-12-28)
+
+At `c51e469`, the compiler that lands, the options not chosen built with perasc at `f89d26a` ([results](../../../bench/iterators/RESULTS.md)). Ratios of times, 95 % intervals; "before" is today's writing without the decision, "TypeScript" the same program in Node:
+
+| Program   | owned / before         | owned / loop by hand   | managed / before       | managed / TypeScript   |
+| --------- | ---------------------- | ---------------------- | ---------------------- | ---------------------- |
+| `squares` | 0.364 (0.356 to 0.371) | the same instructions  | 0.029 (0.028 to 0.030) | 0.030 (0.028 to 0.031) |
+| `evens`   | 0.487 (0.482 to 0.490) | the same instructions  | 0.133 (0.130 to 0.135) | 0.134 (0.131 to 0.137) |
+| `maps`    | 0.179 (0.178 to 0.180) | the same instructions  | 0.028 (0.028 to 0.029) | 0.028 (0.028 to 0.029) |
+| `filters` | 0.109 (0.109 to 0.110) | 0.813 (0.807 to 0.820) | 0.028 (0.028 to 0.028) | 0.028 (0.028 to 0.028) |
+| `first`   | 0.139 (0.138 to 0.140) | 0.900 (0.894 to 0.907) | 0.071 (0.065 to 0.074) | 0.067 (0.064 to 0.069) |
+| `small`   | 0.060 (0.059 to 0.060) | 1.001 (0.999 to 1.005) | 0.103 (0.100 to 0.110) | 0.091 (0.089 to 0.095) |
+| `called`  | 0.406 (0.404 to 0.410) | 0.907 (0.899 to 0.917) | 0.111 (0.109 to 0.112) | 0.109 (0.108 to 0.111) |
+| `tags`    | 0.683 (0.681 to 0.685) | 0.982 (0.979 to 0.985) | 0.361 (0.355 to 0.366) | 0.372 (0.366 to 0.380) |
+| `named`   | 0.580 (0.578 to 0.584) | 0.999 (0.994 to 1.003) | 0.363 (0.354 to 0.368) | 0.361 (0.357 to 0.368) |
+| `kept`    | 0.684 (0.679 to 0.689) | 0.998 (0.994 to 1.006) | 0.364 (0.352 to 0.371) | 0.362 (0.353 to 0.369) |
+| `lines`   | 0.882 (0.878 to 0.891) | 0.991 (0.986 to 1.003) | 0.768 (0.760 to 0.771) | 0.802 (0.795 to 0.812) |
+| `twice`   | 0.666 (0.663 to 0.669) | the same instructions  | 0.258 (0.255 to 0.262) | 0.256 (0.252 to 0.259) |
+| `values`  | 1.002 (1.000 to 1.008) | 0.998 (0.995 to 1.001) | 0.336 (0.325 to 0.345) | 1.003 (0.996 to 1.008) |
+| `keys`    | 0.275 (0.274 to 0.276) | 0.276 (0.275 to 0.277) | 0.583 (0.564 to 0.603) | 0.610 (0.597 to 0.628) |
+| `pairs`   | 0.995 (0.993 to 0.996) | 0.998 (0.997 to 0.999) | 0.998 (0.983 to 1.013) | 0.898 (0.886 to 0.911) |
+| `places`  | 0.963 (0.956 to 0.975) | 0.989 (0.978 to 1.000) | 0.997 (0.988 to 1.009) | 0.179 (0.176 to 0.181) |
+| `each`    | 0.956 (0.947 to 0.966) | 0.983 (0.966 to 0.995) | 1.004 (0.992 to 1.018) | 0.352 (0.349 to 0.357) |
+
+- **K1, right**: the 17 programs give TypeScript's results in debug, in production and managed, no block left; 2,000 chains drawn give JavaScript's, their effects in its order. With the rule broken on purpose, the ceiling c3, 121 of them differ or are refused in an owned module, 378 in a managed one.
+- **K2, ease**: the walks and pairs change 30 tokens of the TypeScript in place of 100, `forEach` 9 in place of 32. A chain is written as before, 58 tokens and 58: c1 and c2 change what it costs and not how it is written, which "fewer tokens" could not judge. The loops by hand, which gave that speed, change 518.
+- **K3 and K4, fast**: every bound holds, in both modes. In an owned module, a chain that ends in a number takes 0.06 to 0.49 of the time it took, one that ends in a text or an array 0.58 to 0.88; a walk, a pair and `forEach` take the time of the loops they replace, 0.96 to 1.00, and `keys` 0.28 of it, since no array of the keys is made. In a managed module, 0.03 to 0.13, 0.26 to 0.77 and 0.34 to 1.00; beside TypeScript, 0.03 to 1.00.
+- **K5, memory and bytes**: a chain that ends in a number makes no block, and `@frame` proves it; the memory of its module no longer grows, where `maps` took 53 MiB more and `filters` 29. The owned module of a chain is 127 to 1,035 bytes smaller; that of a walk, a pair or `forEach` from 81 bytes smaller to 6 larger, 0.1 %. A managed one is at most 35 bytes larger once minified and compressed.
+- **K6, no regression**: of the 549 modules of the benchmarks and examples, against `6a07999`, 525 are identical; the 24 others hold a chain or trim a text, below. The compiler takes 1.015 of its time (0.952 to 1.046).
+
+**The choice.** c2 takes at most 0.41 of c1's time on `called`, w2 at most 0.08 to 0.71 of w1's on P1 and P3, both under the 0.90 asked; k1, p1 and e1 pass. **c2, w2, k1, p1 and e1 land**; c1, the ceiling c3 and w1 left the compiler the same day.
+
+Against the papers' yardstick, the loop a person would write: V8 writes the same instructions for both, one by one, for `squares`, `evens`, `maps` and `twice`, and fewer for the chain in nine other programs. The clock alone could not have said so: the loop of `squares`, the same 74 instructions, takes 0.9 to 1.6 ms from one instance to the next, most likely by its place in memory, and gave 0.82, 0.96 then 1.05 of itself in the three runs (M108).
+
+## What it costs, and what it leaves
+
+- The compiler is 58,080 bytes larger, of the 61,440 allowed, 3,440 of them the pages of its errors (F413, open).
+- A module that already held a chain changes with it. Eight builds are 289 to 567 bytes smaller. Three owned modules are 60 bytes larger in production, where `join` serves elsewhere too and stays beside the loop; managed ones are 166 to 310 bytes larger before minification, 172 for `trim()` alone.
+- An array at each step, as before: where a step reads an index or divides by a variable, which may stop the program, and where it calls a method of a structure, which the rule does not read yet (I117). Where the body of the loop calls a function that has an effect, the steps are one loop that makes one array, and the body walks it.
+- Left open: the `for…of` a program writes over an array in a managed module, three to six times a counted loop (F405, I116); generators, `flatMap`, `zip`, `take`, and a declaration that takes a pair apart (I113 to I115).

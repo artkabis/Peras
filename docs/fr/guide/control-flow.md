@@ -95,6 +95,61 @@ export fn total(prices: Array<f64>): f64 {
 
 La boucle relit la longueur à chaque tour. Pendant la boucle, le tableau ne peut ni grandir, ni rétrécir, ni être remplacé ([E0207](../errors/E0207.md)) ; ses éléments peuvent changer.
 
+### Rangs, clés et valeurs
+
+`xs.entries()` donne chaque élément avec son rang, et une table ses entrées ; la boucle défait la paire, comme en TypeScript ([décision 0094](../decisions/0094-chains-walks-and-pairs.md)). <span class="status compiled">compilé</span>
+
+```peras build
+export fn numbered(lines: Array<String>): Array<String> {
+  let out: Array<String> = [];
+  for (const [i, line] of lines.entries()) {
+    out.push(`${i + 1}. ${line}`);
+  }
+  return out;
+}
+
+export fn cheapest(prices: Map<String, f64>): String {
+  let best = "";
+  let low = Infinity;
+  for (const [name, price] of prices) {
+    if (price < low) {
+      low = price;
+      best = name.copy();
+    }
+  }
+  return best;
+}
+
+export fn total(prices: Map<String, f64>): f64 {
+  let sum = 0.0;
+  for (const price of prices.values()) {
+    sum += price;
+  }
+  return sum;
+}
+```
+
+Chaque nom est sa partie de la paire, lue là où elle est : rien n’est copié, et la boucle ne crée aucun tableau des paires, des clés ou des valeurs qu’elle parcourt. Une partie dont la boucle n’a pas besoin s’omet, `[, price]`, ou se nomme `_`.
+
+### `forEach`
+
+`xs.forEach((x, i) => { … });` est cette même boucle : son corps peut changer les variables autour d’elle, et son `return` passe à l’élément suivant. Sur une table, elle prend la valeur, puis la clé, comme en JavaScript. <span class="status compiled">compilé</span>
+
+```peras build
+export fn spent(amounts: Array<f64>): f64 {
+  let total = 0.0;
+  amounts.forEach((amount) => {
+    if (amount < 0) {
+      return;
+    }
+    total += amount;
+  });
+  return total;
+}
+```
+
+`break` y est refusé, comme en JavaScript : une boucle qui s’arrête avant la fin est un `for…of` ([E0117](../errors/E0117.md)).
+
 ## `break` et `continue`
 
 `break` quitte la boucle la plus intérieure, `continue` passe à son tour suivant (après la mise à jour d’un `for`).

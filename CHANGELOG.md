@@ -6,8 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-28
+
+Phase 3 of the roadmap, the standard library, is done: the seven phases are. The version is the repository's; nothing is published on npm by it.
+
 ### Language and compiler
 
+- **A chain of `map` and `filter` is one loop** ([decision 0094](docs/en/decisions/0094-chains-walks-and-pairs.md)), in both modes, when nobody can tell the two apart: no array between its steps. On a million numbers or a hundred thousand texts, 0.06 to 0.88 of the time before in an owned module, 0.03 to 0.77 in a managed one. A chain that ends in a number makes no block of memory, and a `@frame` function may hold one.
+- **Keys, values, places and pairs**: `keys()`, `values()` and `entries()` of an array or a map, a set's keys; `for (const [k, v] of m)` and `([k, v]) => …`, each name read where it is, nothing copied.
+- **`forEach`**, as a statement: the loop it says, whose `return` goes on to the next element.
+- **A name keeps the value it was given**, once a loop replaces the element it walks (F409) or an arm what it matched (F410), as in JavaScript; a name a `match` gives can no longer be changed in silence (F407). A `reduce` from `0` sums floats (F406), `None` may be written twice (F411), and a `reduce` whose function reads the text its start gives away is an error that says so (F412).
+- **`trim()` in a managed module** takes a quarter of its time (F414).
 - **JavaScript's constants** ([decision 0085](docs/en/decisions/0085-constants-and-seeded-random.md), n1): `Infinity` and `NaN`, an `f32` where one is asked for; `Math.SQRT2` and the others of `Math`; `Number.EPSILON`, `MAX_SAFE_INTEGER` and the others of `Number`; the tests `Number.isNaN(x)` and `Number.isFinite(x)`, or `x.isNaN()` and `x.isFinite()`. Each may be the value of a module `const`, `const TAU = 2.0 * Math.PI;`, which was refused (F374). A module that names none is unchanged.
 - **`random-peras`**, a package of the workspace, not published: random numbers with a seed, the same in every engine, by sfc32 ([README](packages/random-peras/README.md)).
 - **A text and its bytes** ([decision 0086](docs/en/decisions/0086-text-and-its-bytes.md), b1): `text.toUtf8()` gives an `Array<u8>`, `bytes.toText()` an `Option<String>`, `None` when the bytes are not UTF-8; the same in both modes.
@@ -23,7 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - **The bytes of a short ASCII text in a managed module** are read without an encoder, in 0.28 of the time before (F381).
 - **Three errors no longer silent** ([decision 0093](docs/en/decisions/0093-errors-no-longer-silent.md)): in a debug build, a value JavaScript gives that its type cannot hold is refused, its path named, in both modes; a call an error stops gives back the memory it had taken; a use of a released block is seen at once.
 - **An exported function or a parameter may take a name JavaScript keeps**, `delete` or `new`, which gave a file no engine reads (F400).
-- **The compiler is 23 % smaller**, 4.2 MB in place of 5.4, and the playground's 9 %: a release build no longer carries its symbols nor what unwinds a panic (F404).
+- **The compiler is a third smaller**, 3.6 MB in place of 5.4, and the playground's 21 %: a release build no longer carries its symbols nor what unwinds a panic (F404), and the crates that do not weigh on a build's time are compiled for size (F408).
 
 ## 0.6.0 — 2026-12-23
 
