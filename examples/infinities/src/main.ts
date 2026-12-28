@@ -225,6 +225,7 @@ function slide(stop: number): void {
   }
   const pictured = [...wanted].flatMap((id) => PHOTOS[id] ?? []);
   photos.want(pictured);
+  solid.shore.want(pictured.some((name) => name.startsWith("shore/")));
   if (!starred && pictured.includes("sky")) {
     starred = true;
     fetch(new URL("./stars.json", document.baseURI))
@@ -1043,6 +1044,9 @@ function frame(now: number): void {
   if (ready && !box.open) carried.shown(gone, alike);
   level = drawn[carried.level] ?? level;
   photos.step(dt);
+  solid.shore.step(dt);
+  // For the tests: she is drawn whole from now on.
+  if (solid.shore.ready === 1) document.documentElement.dataset.shore ??= "ready";
   const w = Math.round(innerWidth * level.fine);
   const h = Math.round(innerHeight * level.fine);
   if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];

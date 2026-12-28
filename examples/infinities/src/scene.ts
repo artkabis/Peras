@@ -960,6 +960,8 @@ export interface View {
   aside: [number, number];
   width: number;
   height: number;
+  /** The picture drawn into, bound: what draws elsewhere comes back to it. */
+  into: WebGLFramebuffer;
 }
 
 /** How wide the cone opens. */
@@ -1580,7 +1582,7 @@ export function scene(canvas: HTMLCanvasElement, total: number, loopPoints: numb
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       if (solid !== null) {
         gl.bindVertexArray(none);
-        solid.draw({ focal, aside, width, height });
+        solid.draw({ focal, aside, width, height, into: fineFrame ?? main.frame });
       }
       if (fineFrame !== null) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fineFrame);

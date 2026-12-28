@@ -4,6 +4,7 @@ import { eyeAt } from "./path.apeiron";
 import type { Passage } from "./forge.ts";
 import type { Name } from "./names.ts";
 import type { Picture, Thing, View } from "./scene.ts";
+import { SHORE_PICTURES, shoreAt } from "./shore.ts";
 import { EARTH, HOME, type Ball, type Solids } from "./solid.ts";
 import {
   applied,
@@ -12,6 +13,7 @@ import {
   cross,
   curve,
   facing,
+  mix,
   mixed,
   plus,
   scaled,
@@ -393,10 +395,14 @@ export const PHOTOS: Record<string, string[]> = {
     "alps",
     "geneva-wide",
     "geneva-shape",
+    ...SHORE_PICTURES,
   ],
   humain: [
     ...["earth-day", "earth-shape", "europe", "alps", "geneva", "geneva-wide", "geneva-shape"],
+    ...SHORE_PICTURES,
   ],
+  main: SHORE_PICTURES,
+  peau: SHORE_PICTURES,
   cern: [
     ...["earth-day", "earth-shape", "europe", "alps", "geneva", "geneva-wide", "geneva-shape"],
     ...["cern-wide", "cern-near", "cern-foot", "light-tunnel", "people"],
@@ -582,7 +588,14 @@ export function today(
     // sees smaller, come to on the ring later than its camera keeps it.
     const later = place > 0.645 && place < 0.78;
     const on = later ? Math.max(0.405, place - LATER) : Math.min(place, 0.425);
-    const come = later ? smooth(0.657, 0.677, place) : 1 - smooth(0.403, 0.416, place);
+    // The shore, once its person can be drawn: its cloud hides the country
+    // going, and it goes out as the print of her finger turns into matter.
+    const { ready } = solid.shore;
+    const stage = shoreAt(place);
+    const shored = stage.seen * ready * shut;
+    const clouded = stage.cloud * ready * shut;
+    const covered = mix(smooth(0.403, 0.416, place), smooth(0.408, 0.413, place), ready);
+    const come = later ? smooth(0.657, 0.677, place) : 1 - covered;
     const e = eyeAt(on);
     const wide = e.wide / zoom;
     const anchor: Vec3 = [e.x, e.y, e.z];
@@ -750,8 +763,17 @@ export function today(
             const there = scaled3(SUN_IN_GALAXY, -size * smooth(0.45, 0.95, x));
             from = plus(applied(times(view, own), there), [0, 0, AWAY]);
           }
+          // She stands for her points once she is there; the fingertip's come
+          // back as its print goes.
+          const stood =
+            id === "humain" || id === "main"
+              ? 1
+              : id === "peau"
+                ? 1 - smooth(0.476, 0.486, place)
+                : 0;
           return {
             ...base,
+            lit: base.lit * (1 - stood * ready * shut),
             way: scaled(times(view, own), size),
             from,
             beat:
@@ -791,6 +813,7 @@ export function today(
       holed * 0.9,
       jetted * 0.3,
       firstly * 0.6,
+      shored,
     );
 
     const names: Name[] = [];
@@ -1055,15 +1078,24 @@ export function today(
           seen: tunnelled,
           under: country > 0.003,
         });
+      if (shored > 0.003 || clouded > 0.003)
+        solid.shore.draw(v, {
+          place,
+          lean,
+          zoom,
+          time: hand.still ? 8 : time,
+          seen: shored,
+          cloud: clouded,
+        });
     };
     return {
       thing,
       solid: any,
-      film: Math.max(tunnelled, hall),
+      film: Math.max(tunnelled, hall, shored, clouded),
       names,
       draw:
-        Math.max(any, disc, jetted) > 0.003
-          ? { draw, fine: Math.max(country, tunnelled, hall) > 0.003 }
+        Math.max(any, disc, jetted, clouded) > 0.003
+          ? { draw, fine: Math.max(country, tunnelled, hall, shored) > 0.003 }
           : null,
     };
   };

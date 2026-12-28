@@ -116,6 +116,21 @@ function steady(): void {
     });
 }
 
+/** A page whose shore never comes: her meshes and pictures are refused, and
+ * the points stand for her. */
+function ashore(): void {
+  const get = window.fetch.bind(window);
+  window.fetch = (input, init) =>
+    String(input instanceof Request ? input.url : input).includes("/shore/")
+      ? Promise.reject(new TypeError("no shore"))
+      : get(input, init);
+}
+
+/** Refuses her meshes and pictures to a page whose test does not look at her:
+ * drawn in software, she would only slow it. */
+const SHORE = /\/shore\//;
+const unshored = (page: Page): Promise<unknown> => page.route(SHORE, (route) => route.abort());
+
 describe("the two infinities", { timeout: 120_000 }, () => {
   let server: ViteDevServer;
   let browser: Browser;
@@ -888,7 +903,9 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     const { turned } = (await server.ssrLoadModule(
       "/src/space.ts",
     )) as typeof import("../src/space.ts");
-    const { now } = today({} as Parameters<typeof today>[0], {
+    // Before the shore comes, when the points are what is seen of her.
+    const solid = { shore: { ready: 0 } } as unknown as Parameters<typeof today>[0];
+    const { now } = today(solid, {
       humain: [0.405, 0.44],
       main: [0.44, 0.464],
       peau: [0.464, 0.488],
@@ -1027,6 +1044,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       const own = await browser.newPage({ locale, viewport: { width: 360, height: 640 } });
       heard(own);
       await own.route(/fonts\.g/, (route) => route.abort());
+      await unshored(own);
       await own.addInitScript(thinned, 64);
       await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#terre`);
       await own.locator("#name", { hasText: /\S/ }).waitFor({ timeout: 90_000 });
@@ -1152,6 +1170,10 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       undefined,
       { polling: 100, timeout: 60_000 },
     );
+    await own.waitForFunction(() => document.documentElement.dataset.shore === "ready", undefined, {
+      polling: 100,
+      timeout: 60_000,
+    });
     // From a person to a hand, to the ridges of one finger, then on.
     for (const [name, width] of [
       ["Humain", "2,1 mètres"],
@@ -1166,6 +1188,73 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await own.goto("about:blank");
     await own.close();
     expect(errors).toEqual([]);
+  });
+
+  it("shows her solid on her quay, then her hand, a print, and no more of her", async () => {
+    const { own, draws, colour } = await alone("humain", [390, 844], 64);
+    await own.waitForFunction(() => document.documentElement.dataset.shore === "ready", undefined, {
+      polling: 100,
+      timeout: 60_000,
+    });
+    const next = async (): Promise<void> => {
+      await own.keyboard.press("ArrowRight");
+      await draws(8);
+    };
+    await draws(3);
+    // The blue of the sky over the terracotta of her shirt.
+    const [sky, shirt] = [await colour(70, 150, 12), await colour(200, 270, 8)];
+    expect(sky[2]).toBeGreaterThan(sky[0]);
+    expect(shirt[0]).toBeGreaterThan(1.8 * shirt[2]);
+    await next();
+    // Her palm, then the ridges of her finger: skin, red over blue.
+    for (const [x, y] of [
+      [170, 400],
+      [200, 330],
+    ] as const) {
+      const skin = await colour(x, y, 16);
+      expect(skin[0]).toBeGreaterThan(skin[1]);
+      expect(skin[1]).toBeGreaterThan(skin[2]);
+      await next();
+    }
+    // In the egg she is gone: the matter alone, on black.
+    const [r, g, b] = await colour(30, 200, 20);
+    expect(Math.max(r, g, b)).toBeLessThan(0.02);
+    await own.close();
+    expect(errors).toEqual([]);
+  });
+
+  it("closes on her hand with one camera, never cut", async () => {
+    const { shoreShot, shoreAt, fit, SWITCH } = (await server.ssrLoadModule(
+      "/src/shore.ts",
+    )) as typeof import("../src/shore.ts");
+    const { wideAt } = (await server.ssrLoadModule(
+      "/src/path.apeiron",
+    )) as typeof import("../src/path.apeiron");
+    const eye = (place: number): { at: Vec3; dist: number } => {
+      const s = shoreShot(place);
+      return { at: s.at.map((v, i) => v + (s.dir[i] ?? 0) * s.dist) as Vec3, dist: s.dist };
+    };
+    // At each ten-thousandth of the ring the eye moves by less than a seventh
+    // of its distance, and comes closer by less than an eighth.
+    const step = 1e-4;
+    for (let place = 0.404; place < 0.492; place += step) {
+      const [a, b] = [eye(place), eye(place + step)];
+      expect(Math.hypot(...a.at.map((v, i) => v - (b.at[i] ?? 0))) / a.dist).toBeLessThan(0.15);
+      expect(Math.abs(Math.log10(b.dist / a.dist))).toBeLessThan(0.05);
+    }
+    // Where the journey dwells, a wide screen sees about as wide as it says,
+    // from top to bottom (lengths in decimetres there, in metres here).
+    for (const place of [0.4225, 0.452, 0.476]) {
+      const s = shoreShot(place);
+      const seen = (2 * s.dist * fit(Math.tan((s.fov * Math.PI) / 360), 16 / 9)) / 10;
+      expect(seen / wideAt(place)).toBeGreaterThan(1 / 1.5);
+      expect(seen / wideAt(place)).toBeLessThan(1.5);
+    }
+    // The cloud is whole where the shore takes over, and both are gone before
+    // the egg.
+    expect(shoreAt(SWITCH - 1e-6).seen).toBe(0);
+    expect(shoreAt(SWITCH).cloud).toBeGreaterThan(0.99);
+    expect(shoreAt(0.49)).toEqual({ seen: 0, cloud: 0 });
   });
 
   it("writes every figure whole on a small phone", async () => {
@@ -1286,8 +1375,9 @@ describe("the two infinities", { timeout: 120_000 }, () => {
 
   it("draws the person whole on a wide screen, in four times the points", async () => {
     // The page asks a large screen for four times the points, which the forge
-    // must still take for the whole shape: alone() waits for it.
-    const { own, draws, light } = await alone("humain", [700, 200], 64);
+    // must still take for the whole shape: alone() waits for it. Without her
+    // quay, the points are what is seen.
+    const { own, draws, light } = await alone("humain", [700, 200], 64, "reduce", ashore);
     await draws(2);
     // Lit where the person stands, dark beside.
     const [there, beside] = [await light(350, 100, 60), await light(80, 100, 60)];
@@ -1477,6 +1567,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   });
 
   it("goes round the ring, tells on demand, and computes the same step in both languages", async () => {
+    await unshored(page);
     await page.goto(server.resolvedUrls?.local[0] ?? "");
     await page.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
     expect(await page.locator("#sheet").isVisible()).toBe(false);
@@ -1560,5 +1651,6 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     const over = await page.locator("#race").evaluate((d) => d.scrollWidth - d.clientWidth);
     expect(over).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
+    await page.unroute(SHORE);
   });
 });
