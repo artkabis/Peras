@@ -475,6 +475,11 @@ export interface Now {
   /** How much it is seen as a camera would, 0 to 1. */
   film: number;
   names: Name[];
+  /** The star the hole tears: seconds since it set out, and how much the disc
+   * shines of it. */
+  star: { gone: number; fed: number };
+  /** Seconds into the meeting of two protons, seen from the nearest. */
+  meeting: number;
 }
 
 /** Whose place on the ring is asked by name, from and to. */
@@ -572,6 +577,8 @@ export function today(
   /** When the star of now set out, whether the reader is there, and the time
    * of what turns around the hole. */
   let [began, leant, there] = [0, 0, false];
+  /** When two protons set out to meet, and whether one is beside them. */
+  let [met, close] = [0, false];
   let [spun, last] = [0, 0];
   /** The place of the ring, from 0 to 1 in a stop, less or more around it. */
   const inside = (place: number, id: string): number => {
@@ -664,6 +671,13 @@ export function today(
     // A star sets out when the reader comes, then another as soon as nothing
     // is left of it. It always comes from the same side of the picture.
     const span = passage?.span ?? 1;
+    // Two protons set out as the reader comes, and meet a moment later.
+    const xc = inside(place, "collision");
+    const beside = xc > -0.04 && xc < 1.04;
+    if (beside && !close) met = time + MEETING.first - MEETING.at;
+    close = beside;
+    const { every } = MEETING;
+    const meeting = hand.still ? time % every : (((time - met) % every) + every) % every;
     const near = xh > -0.04 && xh < 1.2;
     if (near && (!there || time - began >= span)) [began, leant] = [time, lean[0]];
     there = near;
@@ -778,7 +792,7 @@ export function today(
             from,
             beat:
               id === "collision"
-                ? (time / 5.2) % 1
+                ? meeting / MEETING.every
                 : id === "trame"
                   ? Math.max(0, Math.min(1, (x + 0.1) / 0.95))
                   : base.beat,
@@ -1093,6 +1107,8 @@ export function today(
       solid: any,
       film: Math.max(tunnelled, hall, shored, clouded),
       names,
+      star: near ? { gone, fed } : { gone: 0, fed: 0 },
+      meeting,
       draw:
         Math.max(any, disc, jetted, clouded) > 0.003
           ? { draw, fine: Math.max(country, tunnelled, hall, shored) > 0.003 }
@@ -1115,6 +1131,12 @@ const FINGERTIP: Vec3 = [0.113, 0.295, -0.05];
 const PERSON_HAND: Vec3 = [-0.135, 0.077, -0.14];
 /** A collision every three seconds and a half: how far the last is gone. */
 const beat = (time: number): number => (time / 3.6) % 1;
+/** Seen from the nearest, two protons meet: how many seconds from one meeting to
+ * the next, when in that time they meet, and how long after one comes there the
+ * first time is. */
+export const MEETING = { every: 5.2, at: 0.42 * 5.2, first: 4.2 };
+/** Seconds the star takes to be nearest to the hole, as tear.peras lays it. */
+export const NEAREST = 4.7;
 /** A ball whose first meridian looks at the eye. */
 function shown(centre: Vec3): Mat3 {
   const f = facing(centre, [0.15, 1, 0]);

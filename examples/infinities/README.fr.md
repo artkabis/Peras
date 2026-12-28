@@ -10,8 +10,9 @@ _English version: [README.md](README.md)._
 - **Une seule matière** fait toutes les formes : les mêmes points, 262 144 sur un téléphone et un million sur un ordinateur, sont des cordes, puis l’univers, une galaxie, une cellule, un atome, et coulent de l’une à l’autre. Ce qui est solide, la Terre, le tunnel, le détecteur, se rassemble à partir d’eux.
 - **La matière se touche** : un doigt, ou la souris, l’écarte. Les points le contournent et tremblent à son bord, son sillage s’enroule et se referme derrière lui, les cordes résonnent, et ce qui est ferme cède un peu, comme vu à travers de l’eau. Un doigt lent sent la matière, un doigt rapide tourne la vue, deux la rapprochent ; un téléphone qui le peut vibre légèrement.
 - **Les mots** viennent quand on les demande : un titre passe, une étiquette reste, un toucher ouvre l’explication et la scène s’écarte.
+- **Le son** vient aussi quand on le demande, et rien n’en est calculé ni téléchargé avant. Chaque étape a sa musique, que Peras calcule à l’approche ; toutes tournent sur les mêmes accords et une seule horloge, si bien qu’elles se fondent l’une dans l’autre dans quelque sens qu’on tourne l’anneau, derrière un souffle d’air quand on le tourne vite. Là où l’œil se pose, une voix dit ce qui est à l’écran, et ses mots s’écrivent dessous.
 
-`pnpm --filter peras-example-infinities dev`, ou `build`, qui écrit un seul fichier, `dist/index.html`, environ 250 Ko compressés, le WebAssembly dedans, et ses images à côté, 6,1 Mo, chacune demandée quand l’anneau approche de sa scène. Un navigateur refuse son worker quand le fichier est ouvert depuis le disque : il faut le servir.
+`pnpm --filter peras-example-infinities dev`, ou `build`, qui écrit un seul fichier, `dist/index.html`, environ 310 Ko compressés, le WebAssembly dedans, et à côté ses images, 6,1 Mo, et sa voix, 1,7 Mo par langue, chacune demandée quand l’anneau approche de sa scène. Un navigateur refuse son worker quand le fichier est ouvert depuis le disque : il faut le servir.
 
 ## Ce qui est calculé
 
@@ -31,6 +32,18 @@ _English version: [README.md](README.md)._
 - **Le fluide**, `src/fluid.peras`, pour le doigt : une nappe de la taille de l’écran, 128 cases de côté sur un téléphone et 256 sur un ordinateur, soixante pas par seconde. Ses tourbillons sont portés par le courant lui-même (Stam, 1999). Ce qui écarte la matière est du son, qui, dans l’espace des ondes, ne fait que tourner de la vitesse à la pression et retour : il est suivi exactement, si long que soit le pas, par les transformées de Fourier de la gravité. Un test tient la vitesse de ses anneaux, l’extinction de ses tourbillons, et que ceux-ci n’écartent rien. Un pas prend environ 3 ms sur la première nappe et 8 sur la seconde, lors d’un coup d’œil sur une machine ; six secondes après le dernier toucher, plus rien n’est calculé.
 
 Les couleurs du gaz chaud sont la loi de Planck vue par un œil. Les mêmes frissons sont montrés d’un bout à l’autre : ce qui est une zone claire dans le brouillard devient un amas. La carte de la première lumière, entre les deux, est celle du vrai ciel, pas de ce cube.
+
+## Ce que l’on entend
+
+Il n’y a pas de son dans l’espace : c’est une musique, faite pour la scène (idée I111). Trois choses y viennent de ce que l’on voit.
+
+- **Le motif** est la lumière de l’hydrogène. Ses quatre raies visibles, rouge, bleu-vert, bleue et violette, quarante octaves plus bas, font 415,3, 560,7, 628,0 et 664,5 hertz. Le verre les fait sonner là ; l’orgue joue les notes les plus proches qu’il ait, sol dièse, do dièse, ré dièse et mi, à 20 centièmes de demi-ton au plus. Elles viennent avec les premiers atomes, à la première lumière, pas avant.
+- **La tierce majeure** est celle du CERN. Les protons y tournent 11 245 fois par seconde : quatre octaves plus bas, 702,8 hertz, un mi dièse à 11 centièmes près. La ronde, mineure jusque-là, n’a pas de tierce avant les premiers atomes, et elle est majeure de l’anneau au champ de Higgs.
+- **Deux sons vont toujours dans le même sens**, vers le haut pendant que l’espace s’étire, vers le bas sous ce que personne n’a vu : des octaves qui glissent ensemble, la dernière s’éteignant quand une autre arrive (Shepard, 1964).
+
+`score.peras` est tout l’orchestre, 49 Ko de WebAssembly, 17 Ko compressés, et aucun enregistrement. Orgue, cordes, chœur et cuivres graves sont des raies posées dans un spectre, chacune aussi large que la font plusieurs musiciens, changées en son par une transformée de Fourier, comme la gravité ; un accord tourne donc sans couture. La salle est un bruit qui s’éteint en cinq secondes, et chaque son reçoit sa réponse par un seul produit. Un worker joue une étape à la fois (`band.ts`), la page les pose sur une seule horloge (`sound.ts`), et le choc des deux protons s’entend avec l’image, à 8 millièmes de seconde près là où on l’a mesuré, un ordinateur à soixante images par seconde. Son coupé, les musiciens s’en vont avec tout ce qu’ils ont joué.
+
+**La voix** est une voix de synthèse, et celle de personne. Elle a été enregistrée à l’avance, car celle du navigateur manque sur certains téléphones : par [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (hexgrad, Apache 2.0), à partir de la phonétique de chaque phrase. En français, la façon de parler est celle du corpus SIWIS (Honnet, Lazaridis, Garner et Yamagishi, université d’Édimbourg, 2017, CC BY 4.0), avec un timbre d’homme. Ce qu’elle dit est dans `guide.json`, avec le début de chaque phrase.
 
 ## À quel point c’est juste
 

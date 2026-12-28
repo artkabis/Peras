@@ -1,0 +1,500 @@
+{
+  "cordes": {
+    "en": {
+      "said": [
+        "We begin at the smallest.",
+        "These loops of light are strings: each shivers in its own way, and each way would be a particle.",
+        "No one has ever seen them."
+      ],
+      "at": [0.0, 2.3, 8.74],
+      "long": 10.47
+    },
+    "fr": {
+      "said": [
+        "Nous partons du plus petit.",
+        "Ces boucles de lumière sont des cordes : chacune vibre à sa façon, et chaque façon de vibrer serait une particule.",
+        "Personne, encore, ne les a vues."
+      ],
+      "at": [0.0, 2.1, 9.44],
+      "long": 11.45
+    }
+  },
+  "inflation": {
+    "en": {
+      "said": [
+        "A shiver in the void.",
+        "In a fraction of a second, space stretches beyond all measure, and this cloud of points keeps the trace of it."
+      ],
+      "at": [0.0, 2.12],
+      "long": 9.05
+    },
+    "fr": {
+      "said": [
+        "Un frisson dans le vide.",
+        "En une fraction de seconde, l’espace s’étire au-delà de toute mesure, et ce nuage de points en garde la trace."
+      ],
+      "at": [0.0, 2.13],
+      "long": 8.87
+    }
+  },
+  "plasma": {
+    "en": {
+      "said": [
+        "A burning fog, everywhere at once.",
+        "The universe has just been born.",
+        "Light bounces around in it: it cannot get out yet."
+      ],
+      "at": [0.0, 3.16, 5.7],
+      "long": 9.13
+    },
+    "fr": {
+      "said": [
+        "Un brouillard brûlant, partout à la fois.",
+        "L’univers vient de naître.",
+        "La lumière y rebondit sans cesse : elle ne peut pas encore sortir."
+      ],
+      "at": [0.0, 2.88, 4.97],
+      "long": 8.71
+    }
+  },
+  "lumiere": {
+    "en": {
+      "said": [
+        "The fog lifts.",
+        "Here is the oldest picture there is: the first light, as seen by the Planck satellite.",
+        "In orange, a little warmer; in blue, a little colder."
+      ],
+      "at": [0.0, 1.77, 7.64],
+      "long": 11.47
+    },
+    "fr": {
+      "said": [
+        "Le brouillard se lève.",
+        "Voici la plus vieille image qui existe : la première lumière, telle que le satellite Planck l’a vue.",
+        "En orange, un peu plus chaud ; en bleu, un peu plus froid."
+      ],
+      "at": [0.0, 1.96, 8.08],
+      "long": 11.49
+    }
+  },
+  "sombres": {
+    "en": {
+      "said": [
+        "Then everything goes out.",
+        "Not one star: only a blue mist of cold matter.",
+        "In that darkness, gravity is already at work."
+      ],
+      "at": [0.0, 2.13, 6.17],
+      "long": 9.29
+    },
+    "fr": {
+      "said": [
+        "Puis tout s’éteint.",
+        "Pas une étoile : seulement une brume bleue de matière froide.",
+        "Dans ce noir, la gravité travaille déjà."
+      ],
+      "at": [0.0, 1.62, 5.6],
+      "long": 8.22
+    }
+  },
+  "toile": {
+    "en": {
+      "said": [
+        "Matter has drawn itself into an immense web.",
+        "Each bright point is a young galaxy, lit where two threads cross.",
+        "All around, there is almost nothing."
+      ],
+      "at": [0.0, 3.37, 8.41],
+      "long": 10.65
+    },
+    "fr": {
+      "said": [
+        "La matière s’est tendue en une toile immense.",
+        "Chaque point clair est une jeune galaxie, allumée là où deux fils se croisent.",
+        "Tout autour, l’espace est presque vide."
+      ],
+      "at": [0.0, 3.3, 8.12],
+      "long": 10.66
+    }
+  },
+  "quasar": {
+    "en": {
+      "said": [
+        "Where the threads cross, here is a lighthouse.",
+        "Alone, this white point outshines a thousand galaxies.",
+        "Its two pink jets reach out over more than a million light-years."
+      ],
+      "at": [0.0, 3.46, 7.89],
+      "long": 12.05
+    },
+    "fr": {
+      "said": [
+        "Au croisement des fils, voici un phare.",
+        "À lui seul, ce point blanc brille plus que mille galaxies.",
+        "Ses deux jets roses s’élancent sur plus d’un million d’années-lumière."
+      ],
+      "at": [0.0, 3.13, 6.9],
+      "long": 10.11
+    }
+  },
+  "trounoir": {
+    "en": {
+      "said": [
+        "At the heart of the lighthouse, a circle of night: the shadow of a black hole.",
+        "A star comes too close.",
+        "It is drawn out into a long thread, which comes back and coils around, and the disc flares.",
+        "This disc is flat: if it seems to rise above the shadow, it is because gravity bends light."
+      ],
+      "at": [0.0, 5.09, 7.44, 13.89],
+      "long": 20.2
+    },
+    "fr": {
+      "said": [
+        "Au cœur du phare, un cercle de nuit : l’ombre d’un trou noir.",
+        "Une étoile passe trop près.",
+        "Elle s’étire en un long fil, qui revient s’enrouler, et le disque s’embrase.",
+        "Ce disque est plat : s’il semble se dresser au-dessus de l’ombre, c’est que la gravité courbe la lumière."
+      ],
+      "at": [0.0, 4.31, 6.32, 11.23],
+      "long": 16.85
+    }
+  },
+  "amas": {
+    "en": {
+      "said": [
+        "Ten billion years have gone by.",
+        "Hundreds of galaxies crowd around the largest.",
+        "The blue mist that holds them together, no one has seen yet."
+      ],
+      "at": [0.0, 2.82, 6.32],
+      "long": 10.41
+    },
+    "fr": {
+      "said": [
+        "Dix milliards d’années ont passé.",
+        "Des centaines de galaxies se serrent autour de la plus grosse.",
+        "La brume bleue qui les retient, personne ne l’a encore vue."
+      ],
+      "at": [0.0, 2.57, 6.3],
+      "long": 9.49
+    }
+  },
+  "galaxie": {
+    "en": {
+      "said": [
+        "This one is ours: the Milky Way.",
+        "A thin disc of hundreds of billions of stars.",
+        "We are here, halfway to the edge, on a quiet arm."
+      ],
+      "at": [0.0, 3.13, 6.73],
+      "long": 10.09
+    },
+    "fr": {
+      "said": [
+        "Celle-ci est la nôtre : la Voie lactée.",
+        "Un disque mince de centaines de milliards d’étoiles.",
+        "Nous sommes là, à mi-chemin du bord, sur un bras discret."
+      ],
+      "at": [0.0, 3.15, 6.43],
+      "long": 9.64
+    }
+  },
+  "soleil": {
+    "en": {
+      "said": [
+        "An ordinary star, and eight planets, each where it is today.",
+        "Saturn and its rings float in the foreground.",
+        "The third one, a small blue dot, is home."
+      ],
+      "at": [0.0, 4.63, 8.09],
+      "long": 11.23
+    },
+    "fr": {
+      "said": [
+        "Une étoile ordinaire, et huit planètes, chacune à sa place d’aujourd’hui.",
+        "Saturne flotte au premier plan, avec ses anneaux.",
+        "La troisième, un petit point bleu, c’est chez nous."
+      ],
+      "at": [0.0, 4.88, 8.15],
+      "long": 10.82
+    }
+  },
+  "terre": {
+    "en": {
+      "said": [
+        "Here is the Earth.",
+        "Oceans thin as a skin, a little air, and around them a magnetic field that turns aside the wind of the Sun.",
+        "We are going down: toward Europe, toward a lake, toward someone."
+      ],
+      "at": [0.0, 1.83, 9.56],
+      "long": 13.93
+    },
+    "fr": {
+      "said": [
+        "Voici la Terre.",
+        "Des océans minces comme une peau, un peu d’air, et autour, un champ magnétique qui détourne le vent du Soleil.",
+        "Nous descendons : vers l’Europe, vers un lac, vers quelqu’un."
+      ],
+      "at": [0.0, 1.66, 8.54],
+      "long": 11.78
+    }
+  },
+  "humain": {
+    "en": {
+      "said": [
+        "Someone is here, on the shore of Lake Geneva, one hand raised.",
+        "Behind, the water and the mountains.",
+        "Everything you see is made of atoms born in the first minutes, and in the stars."
+      ],
+      "at": [0.0, 5.05, 8.05],
+      "long": 13.22
+    },
+    "fr": {
+      "said": [
+        "Quelqu’un est là, au bord du lac Léman, une main levée.",
+        "Derrière, l’eau et les montagnes.",
+        "Tout ce que vous voyez est fait d’atomes nés dans les premières minutes, et dans les étoiles."
+      ],
+      "at": [0.0, 3.93, 6.61],
+      "long": 11.03
+    }
+  },
+  "main": {
+    "en": {
+      "said": [
+        "Come closer to this hand.",
+        "Five fingers, twenty-seven bones, and the lines of the palm, there where it folds."
+      ],
+      "at": [0.0, 2.24],
+      "long": 7.89
+    },
+    "fr": {
+      "said": [
+        "Approchons de cette main.",
+        "Cinq doigts, vingt-sept os, et les lignes de la paume, là où elle se plie."
+      ],
+      "at": [0.0, 1.9],
+      "long": 5.81
+    }
+  },
+  "peau": {
+    "en": {
+      "said": [
+        "At the fingertip, ridges and furrows, half a millimetre apart.",
+        "This pattern formed before birth.",
+        "No one else has the same."
+      ],
+      "at": [0.0, 5.03, 7.8],
+      "long": 9.51
+    },
+    "fr": {
+      "said": [
+        "Au bout du doigt, des crêtes et des sillons, espacés d’un demi-millimètre.",
+        "Ce dessin s’est formé avant la naissance.",
+        "Personne d’autre n’a le même."
+      ],
+      "at": [0.0, 4.91, 7.78],
+      "long": 9.3
+    }
+  },
+  "vous": {
+    "en": {
+      "said": [
+        "Here is where that body comes from: a single cell, an egg, a tenth of a millimetre wide.",
+        "Around it, sperm cells crowd in.",
+        "We are exactly in the middle, between the two infinities."
+      ],
+      "at": [0.0, 6.65, 9.76],
+      "long": 12.97
+    },
+    "fr": {
+      "said": [
+        "Voici d’où vient ce corps : une seule cellule, un ovule, large d’un dixième de millimètre.",
+        "Autour, les spermatozoïdes se pressent.",
+        "Nous sommes exactement au milieu, entre les deux infinis."
+      ],
+      "at": [0.0, 6.17, 9.28],
+      "long": 12.4
+    }
+  },
+  "adn": {
+    "en": {
+      "said": [
+        "Inside the cell, a ladder, wound around itself: DNA.",
+        "Four letters write how to build you.",
+        "Three billion rungs."
+      ],
+      "at": [0.0, 4.65, 7.29],
+      "long": 8.87
+    },
+    "fr": {
+      "said": [
+        "Dans la cellule, une échelle enroulée sur elle-même : l’ADN.",
+        "Quatre lettres y écrivent comment vous construire.",
+        "Trois milliards de barreaux."
+      ],
+      "at": [0.0, 4.53, 7.52],
+      "long": 8.76
+    }
+  },
+  "atome": {
+    "en": {
+      "said": [
+        "Here is an atom, just one.",
+        "The electron is not a marble going round: it is this wave, two lobes and a ring.",
+        "At the centre, a tiny nucleus: all the rest is empty."
+      ],
+      "at": [0.0, 2.61, 8.66],
+      "long": 12.59
+    },
+    "fr": {
+      "said": [
+        "Voici un atome, un seul.",
+        "L’électron n’est pas une bille qui tourne : c’est cette onde, deux lobes et un anneau.",
+        "Au centre, un tout petit noyau : le reste est vide."
+      ],
+      "at": [0.0, 2.57, 7.55],
+      "long": 10.64
+    }
+  },
+  "proton": {
+    "en": {
+      "said": [
+        "Here is the nucleus: it is a proton.",
+        "Inside it, three quarks, held together as if by rubber bands.",
+        "Almost all its mass comes from that stirring."
+      ],
+      "at": [0.0, 3.55, 8.39],
+      "long": 11.05
+    },
+    "fr": {
+      "said": [
+        "Voici le noyau, c’est un proton.",
+        "À l’intérieur, trois quarks, retenus comme par des élastiques.",
+        "Presque toute sa masse vient de cette agitation."
+      ],
+      "at": [0.0, 2.85, 7.15],
+      "long": 9.66
+    }
+  },
+  "cern": {
+    "en": {
+      "said": [
+        "To look inside it takes the largest machine in the world.",
+        "This ring of light, between the lake and the mountains, is where it runs.",
+        "Twenty-seven kilometres, a hundred metres under the fields."
+      ],
+      "at": [0.0, 4.39, 9.64],
+      "long": 13.79
+    },
+    "fr": {
+      "said": [
+        "Pour voir à l’intérieur, il faut la plus grande machine du monde.",
+        "Cet anneau de lumière, entre le lac et les montagnes, c’est son tracé.",
+        "Vingt-sept kilomètres, cent mètres sous les champs."
+      ],
+      "at": [0.0, 4.35, 9.06],
+      "long": 11.65
+    }
+  },
+  "tunnel": {
+    "en": {
+      "said": [
+        "We are inside.",
+        "Blue magnets, as far as the eye can see, colder than space.",
+        "In them, protons run at almost the speed of light."
+      ],
+      "at": [0.0, 1.71, 6.46],
+      "long": 9.7
+    },
+    "fr": {
+      "said": [
+        "Nous voici dedans.",
+        "Des aimants bleus à perte de vue, plus froids que l’espace.",
+        "À l’intérieur, les protons filent presque à la vitesse de la lumière."
+      ],
+      "at": [0.0, 1.73, 5.64],
+      "long": 9.43
+    }
+  },
+  "detecteur": {
+    "en": {
+      "said": [
+        "A cathedral under the ground: forty-six metres long.",
+        "At its centre, protons collide a billion times a second.",
+        "Each streak of light is a particle that has just been born."
+      ],
+      "at": [0.0, 4.24, 9.05],
+      "long": 12.78
+    },
+    "fr": {
+      "said": [
+        "Une cathédrale sous la terre : quarante-six mètres de long.",
+        "En son centre, un milliard de fois par seconde, des protons se percutent.",
+        "Chaque trait de lumière est une particule qui vient de naître."
+      ],
+      "at": [0.0, 4.06, 8.92],
+      "long": 12.19
+    }
+  },
+  "collision": {
+    "en": {
+      "said": [
+        "The instant of the shock.",
+        "Two protons, flattened by their speed.",
+        "Their energy becomes matter: a burst of particles that did not exist before."
+      ],
+      "at": [0.0, 3.63, 6.98],
+      "long": 11.96
+    },
+    "fr": {
+      "said": [
+        "L’instant du choc.",
+        "Deux protons, aplatis par la vitesse.",
+        "Leur énergie devient matière : une gerbe de particules qui n’existaient pas."
+      ],
+      "at": [0.0, 3.34, 6.39],
+      "long": 10.75
+    }
+  },
+  "higgs": {
+    "en": {
+      "said": [
+        "This hat is the shape of the Higgs field, present everywhere, even here.",
+        "By falling into its hollow, it gave particles their mass."
+      ],
+      "at": [0.0, 5.43],
+      "long": 9.04
+    },
+    "fr": {
+      "said": [
+        "Ce chapeau, c’est la forme du champ de Higgs, présent partout, même ici.",
+        "En tombant dans son creux, il a donné leur masse aux particules."
+      ],
+      "at": [0.0, 4.74],
+      "long": 8.28
+    }
+  },
+  "trame": {
+    "en": {
+      "said": [
+        "Further down, no one has ever looked.",
+        "Space itself would boil, like this net.",
+        "One more step, and the smallest meets the first instant.",
+        "We are back at the beginning."
+      ],
+      "at": [0.0, 2.83, 6.04, 10.46],
+      "long": 11.97
+    },
+    "fr": {
+      "said": [
+        "Plus bas, personne n’a jamais regardé.",
+        "L’espace lui-même bouillonnerait, comme ce filet.",
+        "Encore un pas, et le plus petit rejoint le premier instant.",
+        "Nous voici revenus au début."
+      ],
+      "at": [0.0, 2.84, 6.12, 9.99],
+      "long": 11.58
+    }
+  }
+}
