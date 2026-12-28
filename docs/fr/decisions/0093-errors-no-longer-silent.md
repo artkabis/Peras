@@ -94,3 +94,5 @@ _Mesuré le 28 décembre 2026 à `0cedca3` ([résultats](../../../bench/errors/R
 **Ce qui change pour un programme.** Dans un build de débogage seulement, une page qui donnait 1.5 à un `i32` et vivait avec 1 est arrêtée, et sait où : elle écrit `Math.trunc(x)`, ou le paramètre devient un `f64`. Un build de production prend ce qu’il prenait.
 
 **Ce qui reste.** Un module construit avec des threads, dont le runtime n’est pas lié, ne regarde aucune lecture (c). Un appel dont le second argument ne peut pas être copié garde la copie du premier, en production (F403). Une valeur partagée ne passe pas vers JavaScript (F401).
+
+**Un contrôle oublié.** `scripts/bench-strings.mjs --check` avait la fuite de F319 dans le compte qu’il attendait, et a fait échouer la CI une fois la fuite partie. Il ne veut plus aucun bloc laissé, appels arrêtés compris ([constat M105](../findings.md)).

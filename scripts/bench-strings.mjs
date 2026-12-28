@@ -3,7 +3,8 @@
 // WebAssembly. Step 1, before any time is taken: the edges of a string given
 // to a module and given back (bench/strings/edges.peras), each giving the
 // results of the glue before 0065 (bench/strings/edges-s0.json), with no
-// block left but those of the calls that stop (finding F319), and a slot
+// block left, the calls that stop included (finding F319, fixed by decision
+// 0093: until then the count took one block off for each), and a slot
 // lent twice giving a block of its own. Step 2: the workloads X1 to X5
 // (bench/strings/workloads.peras and workloads.ts, scripts/strings-runner.mjs),
 // in ASCII and in accented text, each version checked to give the
@@ -179,13 +180,13 @@ function edges(m) {
   const live = m.__perasHeap.live();
   /** @type {unknown[]} */
   const results = [];
-  let stops = 0;
   for (const t of texts) {
     results.push(m.len(t), m.two(t, `${t}z`), m.same(t), m.echo(t));
     results.push(m.grow(t, 1 + (t.length % 7) * 40000));
-    const stopped = outcome(() => m.fail(t));
-    if (typeof stopped === "string") stops += 1;
-    results.push(stopped, m.len(t));
+    results.push(
+      outcome(() => m.fail(t)),
+      m.len(t),
+    );
   }
   results.push(m.len(new TextEncoder().encode("bytes é")));
   results.push(
@@ -203,7 +204,7 @@ function edges(m) {
     m.$open.end(0, first);
     if (m.len("after the nesting") !== 17) lent += ", then wrong";
   }
-  return { results, left: m.__perasHeap.live() - live - stops, lent };
+  return { results, left: m.__perasHeap.live() - live, lent };
 }
 
 // The edges' results under the glue before decision 0065 (s0), written once
@@ -218,7 +219,7 @@ const reference = /** @type {unknown[]} */ (referenceJson);
   const same = JSON.stringify(r.results) === JSON.stringify(reference);
   const ok = same && r.left === 0 && r.lent === "a block of its own";
   console.log(
-    `${REF}: ${same ? "s0's results" : "results NOT s0's"} (${String(r.results.length)}), ${String(r.left)} block(s) left beyond the calls that stop, ${r.lent}`,
+    `${REF}: ${same ? "s0's results" : "results NOT s0's"} (${String(r.results.length)}), ${String(r.left)} block(s) left, the calls that stop included, ${r.lent}`,
   );
   if (!ok) {
     console.error("decision 0065: the glue does not keep every edge");
