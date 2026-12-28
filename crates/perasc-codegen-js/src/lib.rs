@@ -20,6 +20,7 @@ use perasc_check::ty::{FloatTy, FnId, IntTy, Ty};
 use perasc_check::{Analysis, NameKind};
 use perasc_diag::{Diagnostic, Fix, Label, Message, Span, codes};
 use perasc_syntax::ast::{Ast, Block, FnDecl, ItemKind};
+use perasc_syntax::javascript::{exported, safe};
 
 mod bounds;
 mod browser;
@@ -51,6 +52,9 @@ pub struct Options {
     /// The text of the `RangeError` an integer overflow throws in debug, in
     /// the language of the build.
     pub overflow: String,
+    /// The text of the error a value JavaScript gives throws in debug when
+    /// its type cannot hold it, with `{name}`, `{value}` and `{type}` in it.
+    pub misfit: String,
     /// In debug, the leak detector: each resource collected without being
     /// released is reported, with the file and line that made it.
     pub debug: Option<Debug>,
@@ -99,9 +103,34 @@ impl Default for Options {
             peras_imports_as_js: false,
             bounds: "index {index} is out of bounds: the length is {length}".to_owned(),
             overflow: "an integer overflowed: its type cannot hold the result".to_owned(),
+            misfit: "`{name}` is {value}, which `{type}` cannot hold".to_owned(),
             debug: None,
         }
     }
+}
+
+/// For the loader of an owned module in a debug build: `$given`, which holds
+/// what JavaScript gives an exported function to the types declared, and
+/// `$shapes`, those of each one's parameters (decision 0093); `misfit` as in
+/// [`Options`].
+#[must_use]
+pub fn given(ast: &Ast, analysis: &Analysis, misfit: String) -> String {
+    let options = Options {
+        misfit,
+        ..Options::default()
+    };
+    let module = Module::new(ast, analysis, &options);
+    let mut out = [
+        &runtime::source("$ranges", &options),
+        "\n",
+        &runtime::source("$given", &options),
+        "\nconst $shapes = { ",
+    ]
+    .concat();
+    for export in &analysis.exports {
+        out.push_str(&[&export.name, ": ", &module.given_shapes(export), ", "].concat());
+    }
+    out + "};\n"
 }
 
 /// Compiles a checked managed module to JavaScript.
@@ -140,12 +169,29 @@ pub fn generate(
                 analysis.structs.iter().any(|(n, _)| n == name)
                     || analysis.enums.iter().any(|(n, _)| n == name)
             };
+            // In a debug build, what a managed module gives another is not
+            // looked at: its types already hold it (decision 0093).
+            let itself = options.debug.is_some() && decl.from.ends_with(".apeiron");
             let mut names: Vec<String> = decl
                 .names
                 .iter()
                 .map(|n| ast.name(n.symbol))
                 .filter(|n| !is_type(n))
-                .map(str::to_owned)
+                .map(|n| {
+                    let (theirs, ours) = (
+                        if itself {
+                            ["$", n].concat()
+                        } else {
+                            n.to_owned()
+                        },
+                        safe(n),
+                    );
+                    if theirs == ours {
+                        ours
+                    } else {
+                        [&theirs, " as ", &ours].concat()
+                    }
+                })
                 .collect();
             method_names(analysis, &methods, &decl.from, &mut names);
             if names.is_empty() {
@@ -259,88 +305,6 @@ struct Function {
     proofs: Vec<bounds::Proof>,
 }
 
-/// Words JavaScript reserves, and globals the generated code uses: a
-/// name of the program that is one of these gets a `$` after it.
-const RESERVED: &[&str] = &[
-    "arguments",
-    "Array",
-    "async",
-    "await",
-    "BigInt",
-    "BigInt64Array",
-    "break",
-    "case",
-    "catch",
-    "class",
-    "const",
-    "continue",
-    "debugger",
-    "default",
-    "delete",
-    "do",
-    "else",
-    "enum",
-    "eval",
-    "export",
-    "extends",
-    "false",
-    "finally",
-    "Float64Array",
-    "for",
-    "function",
-    "if",
-    "implements",
-    "import",
-    "in",
-    "Infinity",
-    "instanceof",
-    "Int32Array",
-    "interface",
-    "let",
-    "Map",
-    "Math",
-    "NaN",
-    "new",
-    "null",
-    "Number",
-    "Object",
-    "package",
-    "private",
-    "protected",
-    "public",
-    "RangeError",
-    "return",
-    "Set",
-    "static",
-    "String",
-    "structuredClone",
-    "super",
-    "switch",
-    "TextDecoder",
-    "TextEncoder",
-    "this",
-    "throw",
-    "true",
-    "try",
-    "typeof",
-    "Uint8Array",
-    "undefined",
-    "var",
-    "void",
-    "while",
-    "with",
-    "yield",
-];
-
-/// `name`, or `name$` when JavaScript reserves it.
-fn safe(name: &str) -> String {
-    if RESERVED.contains(&name) {
-        format!("{name}$")
-    } else {
-        name.to_owned()
-    }
-}
-
 impl<'a> Module<'a> {
     fn new(ast: &'a Ast, analysis: &'a Analysis, options: &'a Options) -> Self {
         let declared = analysis
@@ -408,7 +372,7 @@ impl<'a> Module<'a> {
         for (index, bound) in self.analysis.bindings.iter().enumerate() {
             match bound.kind {
                 NameKind::Fn(id) if id.0 >= decls.len() => {
-                    self.fns.insert(id.0, bound.name.clone());
+                    self.fns.insert(id.0, safe(&bound.name));
                 }
                 NameKind::Global => {
                     self.top.insert(index, unique(safe(&bound.name)));
@@ -500,12 +464,24 @@ impl<'a> Module<'a> {
             .map(|p| self.declare(p.name.span, self.ast.name(p.name.symbol)))
             .collect();
         self.block_stmts(&decl.body);
-        let export = if (decl.exported && decl.impl_of.is_none()) || self.method_reached(name) {
-            "export "
-        } else {
-            ""
-        };
         let asynchronous = if decl.is_async { "async " } else { "" };
+        let (export, alias) = if decl.exported && decl.impl_of.is_none() {
+            let declared = self.ast.name(decl.name.symbol);
+            let (export, mut alias) = if self.checked_export(decl, name, asynchronous, &params, out)
+            {
+                ("", String::new())
+            } else {
+                exported(declared)
+            };
+            if self.options.debug.is_some() {
+                alias.push_str(&["export { ", name, " as $", declared, " };\n"].concat());
+            }
+            (export, alias)
+        } else if self.method_reached(name) {
+            ("export ", String::new())
+        } else {
+            ("", String::new())
+        };
         let _ = writeln!(
             out,
             "{export}{asynchronous}function {name}({}) {{",
@@ -516,6 +492,68 @@ impl<'a> Module<'a> {
             out.push('\n');
         }
         out.push_str("}\n");
+        out.push_str(&alias);
+    }
+
+    /// In a debug build, what JavaScript calls in place of the function
+    /// `name`: what it gives held to the types declared, then the function,
+    /// which this module's calls reach at once, and those of another managed
+    /// one by a `$` before its name (decision 0093). Whether there is one: not
+    /// for a function that takes nothing, nor for an instance of a generic
+    /// one, which JavaScript does not call.
+    fn checked_export(
+        &mut self,
+        decl: &FnDecl,
+        name: &str,
+        asynchronous: &str,
+        params: &[String],
+        out: &mut String,
+    ) -> bool {
+        let declared = self.ast.name(decl.name.symbol);
+        let exports = &self.analysis.exports;
+        let Some(export) = exports.iter().find(|e| e.name == declared) else {
+            return false;
+        };
+        if self.options.debug.is_none() || params.is_empty() || !self.current.args.is_empty() {
+            return false;
+        }
+        let (shapes, params) = (self.given_shapes(export), params.join(", "));
+        self.helper("$given");
+        let alias = ["$given_", name].concat();
+        for piece in [
+            "export { ",
+            &alias,
+            " as ",
+            declared,
+            " };\n",
+            asynchronous,
+            "function ",
+            &alias,
+            "(",
+            &params,
+            ") {\n  $given(",
+            &shapes,
+            ", { ",
+            &params,
+            " });\n  return ",
+            name,
+            "(",
+            &params,
+            ");\n}\n",
+        ] {
+            out.push_str(piece);
+        }
+        true
+    }
+
+    /// The shapes of an exported function's parameters, for `$given`.
+    fn given_shapes(&self, export: &perasc_check::ImportedFn) -> String {
+        let shapes: Vec<String> = export
+            .params
+            .iter()
+            .map(|(ty, _)| self.shape(ty, foreign::GIVEN))
+            .collect();
+        ["[", &shapes.join(", "), "]"].concat()
     }
 
     /// The statements of a block, at the current depth.

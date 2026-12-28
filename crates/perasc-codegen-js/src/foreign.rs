@@ -13,11 +13,18 @@ use perasc_check::ExternInfo;
 use perasc_check::ty::{FloatTy, IntTy, Ty};
 
 use crate::expr::string_literal;
-use crate::{Module, safe};
+use perasc_syntax::javascript::safe;
+
+use crate::Module;
 
 /// How deep a shape describes a value; below, a structure that contains
 /// itself through an array is taken as it is.
 const DEPTH: usize = 12;
+
+/// The depth the shape of an exported function's parameter starts at: it is
+/// described five levels down, as the fields of the cells of a table's rows,
+/// so that a tree's type, which holds itself several times, stays small.
+pub const GIVEN: usize = DEPTH - 4;
 
 impl Module<'_> {
     /// The name of each `extern` function's wrapper, by its id.
@@ -139,7 +146,6 @@ impl Module<'_> {
             Ty::Opaque(..) => "\"opaque\"".to_owned(),
             Ty::Array(t) => format!("[\"array\", {}]", inner(t)),
             Ty::Option(t) => format!("[\"option\", {}]", inner(t)),
-            Ty::Rc(t) => self.shape(t, depth),
             Ty::Set(t) => format!("[\"set\", {}]", inner(t)),
             Ty::Map(k, v) => format!("[\"map\", {}, {}]", inner(k), inner(v)),
             Ty::Result(ok, err) => format!(
@@ -182,7 +188,11 @@ impl Module<'_> {
                     .collect();
                 format!("[\"enum\", {{ {} }}]", items.join(", "))
             }
-            Ty::Promise(_)
+            // Given to an exported function, a shared value is its box, which
+            // Peras alone makes and reads (finding F401).
+            Ty::Rc(t) if depth < GIVEN => self.shape(t, depth),
+            Ty::Rc(_)
+            | Ty::Promise(_)
             | Ty::Callback(..)
             | Ty::Fn(..)
             | Ty::Param(..)

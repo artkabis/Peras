@@ -7,6 +7,7 @@ use std::path::Path;
 
 pub mod ast;
 pub mod format;
+pub mod javascript;
 pub mod lexer;
 pub mod parser;
 pub mod testing;

@@ -334,8 +334,26 @@
   ;; The end of the heap, for measurements.
   (func (export "heap_end") (result i32) (global.get $top))
 
+  ;; The first live block after `after` (0: from the start), or 0: the heap
+  ;; is one block after another, those free or kept for reuse marked. Read
+  ;; only once a call has been stopped by an error (finding F319).
+  (func (export "next_live") (param $after i32) (result i32)
+    (local $block i32)
+    (local.set $block (i32.const 4096))
+    (if (local.get $after)
+      (then
+        (local.set $block (i32.sub (local.get $after) (i32.const 16)))
+        (local.set $block (i32.add (local.get $block) (call $size (local.get $block))))))
+    (block $none
+      (loop $next
+        (br_if $none (i32.ge_u (local.get $block) (global.get $top)))
+        (if (i32.eqz (i32.and (i32.load (local.get $block)) (i32.const 15)))
+          (then (return (i32.add (local.get $block) (i32.const 16)))))
+        (local.set $block (i32.add (local.get $block) (call $size (local.get $block))))
+        (br $next)))
+    (i32.const 0))
+
   ;; What the debug allocator records per block is not kept here.
-  (func (export "next_live") (param $after i32) (result i32) (i32.const 0))
   (func (export "block_size") (param $ptr i32) (result i32)
     (i32.sub (call $size (i32.sub (local.get $ptr) (i32.const 16))) (i32.const 16)))
   (func (export "block_site") (param $ptr i32) (result i32) (i32.const 0))

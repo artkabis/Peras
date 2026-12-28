@@ -1,0 +1,42 @@
+// Decision 0093: the calls `scripts/bench-errors.mjs` times.
+export struct Row {
+  id: i32;
+  count: i32;
+  ratio: f64;
+  on: bool;
+}
+
+// The smallest call that makes a block, and gives it back.
+export fn tiny(n: i32): i32 {
+  let xs: Array<i32> = [];
+  xs.push(n);
+  return xs.length;
+}
+
+export fn piece(text: String, i: i32): String {
+  return text.split(",")[i] + "!";
+}
+
+export fn id(x: i32): i32 {
+  return x;
+}
+
+export fn count(row: Row): i32 {
+  return row.count;
+}
+
+export fn counts(rows: Array<Row>): i32 {
+  let total = 0;
+  for (const row of rows) {
+    total += row.count;
+  }
+  return total;
+}
+
+export fn sum(xs: Array<i32>): i32 {
+  let total = 0;
+  for (const x of xs) {
+    total += x;
+  }
+  return total;
+}

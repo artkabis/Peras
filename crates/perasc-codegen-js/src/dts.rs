@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use perasc_check::Analysis;
 use perasc_check::ty::{FnId, Ty};
 use perasc_syntax::ast::Ast;
+use perasc_syntax::javascript::{exported, safe};
 
 use crate::is_big;
 
@@ -33,13 +34,14 @@ pub fn declarations(ast: &Ast, analysis: &Analysis) -> String {
             .params
             .iter()
             .zip(&export.params)
-            .map(|(p, (ty, _))| format!("{}: {}", ast.name(p.name.symbol), types.ts(ty)))
+            .map(|(p, (ty, _))| format!("{}: {}", safe(ast.name(p.name.symbol)), types.ts(ty)))
             .collect();
         let ret = types.ts(&export.ret);
-        let _ = writeln!(
+        let (before, after) = exported(&export.name);
+        let _ = write!(
             functions,
-            "export declare function {}({}): {ret};",
-            ast.name(decl.name.symbol),
+            "{before}declare function {}({}): {ret};\n{after}",
+            safe(&export.name),
             params.join(", ")
         );
     }

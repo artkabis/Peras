@@ -10,6 +10,9 @@
 ;; - Fresh memory is filled with 0xCD, so a read of an uninitialized byte shows.
 ;; - A double release, or the release of anything that is not a live block,
 ;;   is caught before it touches memory.
+;; - A use of a released block is caught as its header is read, before its
+;;   elements: linking a module with this allocator puts a call to `live`
+;;   before each of these reads.
 ;; - `check_leaks` reports the first block still alive, with the site that
 ;;   allocated it; `next_live` lists them all.
 ;;
@@ -218,6 +221,35 @@
         (i32.shl (i32.and (i32.add (global.get $q_head) (global.get $q_len)) (i32.const 255)) (i32.const 2)))
       (local.get $block))
     (global.set $q_len (i32.add (global.get $q_len) (i32.const 1))))
+
+  ;; The block `look` last found, where it starts the next time: a block's
+  ;; bounds never change.
+  (global $found (mut i32) (i32.const 4096))
+
+  ;; Faults when `addr` is in a released block.
+  (func $look (param $addr i32)
+    (local $block i32) (local $next i32)
+    ;; Below the heap, a literal; above it, nothing was ever released.
+    (if (i32.or (i32.lt_u (local.get $addr) (i32.const 4096)) (i32.ge_u (local.get $addr) (global.get $top)))
+      (then (return)))
+    (local.set $next (select (global.get $found) (i32.const 4096)
+      (i32.le_u (global.get $found) (local.get $addr))))
+    (loop $on
+      (local.set $block (local.get $next))
+      (local.set $next (i32.add (local.get $block) (call $span (local.get $block))))
+      (br_if $on (i32.ge_u (local.get $addr) (local.get $next))))
+    (global.set $found (local.get $block))
+    (if (i32.ne (i32.load (local.get $block)) (global.get $LIVE))
+      (then (call $raise (global.get $USE_AFTER_RELEASE) (i32.add (local.get $block) (i32.const 32))
+        (i32.load offset=8 (local.get $block)) (i32.load offset=16 (local.get $block))))))
+
+  ;; Gives back `addr`, about to be read, once sure that its block was not
+  ;; released. The block is looked for only where the poison is, or a number
+  ;; of the program with the same bytes.
+  (func $live (export "live") (param $addr i32) (result i32)
+    (if (i32.eq (i32.load (local.get $addr)) (i32.const 0xDDDDDDDD))
+      (then (call $look (local.get $addr))))
+    (local.get $addr))
 
   ;; The buffers, shared with the production allocator.
   ;; @include buffers.wat

@@ -6,8 +6,9 @@ import { compile, moduleCode } from "../src/index.ts";
 // Every integer type compiled in an owned module (decision 0024): as a
 // parameter, a result, a field, an array element, a map key and a module
 // variable, against the same calls written in JavaScript. A value JavaScript
-// gives out of its type's range is wrapped, as a typed array of that type
-// stores it; a `u32` and a `u64` come back non-negative.
+// gives out of its type's range is wrapped by a production build, as a typed
+// array of that type stores it, and refused by a debug build (decision 0093);
+// a `u32` and a `u64` come back non-negative.
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const perasc = process.env.PERASC ?? join(root, "target", "release", "perasc");
 const source = fileURLToPath(new URL("fixtures/integers/integers.peras", import.meta.url));
@@ -168,14 +169,55 @@ function calls(m: Omit<Integers, "__perasHeap">): unknown[] {
   ];
 }
 
-describe("integer types other than i32 and i64", () => {
-  for (const allocator of ["debug", "tlsf"] as const) {
-    it(`cross the boundary as JavaScript's own would, on ${allocator}`, async () => {
-      const m = await load(allocator);
-      expect(calls(m)).toEqual(calls(reference()));
-      expect(m.__perasHeap.live()).toBe(0);
-    });
+/** The module given numbers already brought to their types by JavaScript. */
+function fitted(m: Integers): Omit<Integers, "__perasHeap"> {
+  const fit = (p: Pixel): Pixel => ({
+    r: u8(p.r),
+    g: u8(p.g),
+    b: u8(p.b),
+    depth: i16(p.depth),
+    id: u32(p.id),
+    stamp: u64(p.stamp),
+  });
+  return {
+    ...m,
+    mix: (a, b, c, d, e, f) => m.mix(i8(a), i16(b), u8(c), u16(d), u32(e), u64(f)),
+    echo8: (x) => m.echo8(i8(x)),
+    echoU32: (x) => m.echoU32(u32(x)),
+    echoU64: (x) => m.echoU64(u64(x)),
+    brighter: (p) => m.brighter(fit(p)),
+    grey: (ps) => m.grey(ps.map(fit)),
+    invert: (xs) => m.invert(Array.isArray(xs) ? xs.map(u8) : xs),
+    halve: (xs) => {
+      const own = xs.map(i16);
+      m.halve(own);
+      xs.splice(0, xs.length, ...own);
+    },
+    largest: (xs) => m.largest(xs.map(u64)),
+    ordered: (xs) => m.ordered(xs.map(u32)),
+    histogram: (xs) => m.histogram(xs.map(u8)),
+    owners: (ids) => m.owners(new Set([...ids].map(u32))),
+    backwards: (xs) => m.backwards(xs.map(i16)),
+    sortedBytes: (xs) => m.sortedBytes(xs.map(i8)),
+    byStamp: (ps) => m.byStamp(ps.map(fit)),
+  };
+}
 
+describe("integer types other than i32 and i64", () => {
+  it("cross the boundary as JavaScript's own would, on tlsf", async () => {
+    const m = await load("tlsf");
+    expect(calls(m)).toEqual(calls(reference()));
+    expect(m.__perasHeap.live()).toBe(0);
+  });
+
+  it("cross it the same on debug, which refuses one its type cannot hold", async () => {
+    const m = await load("debug");
+    expect(calls(fitted(m))).toEqual(calls(reference()));
+    expect(() => calls(m)).toThrow("`xs[1]` is 40001, which `i16` cannot hold");
+    expect(m.__perasHeap.live()).toBe(0);
+  });
+
+  for (const allocator of ["debug", "tlsf"] as const) {
     it(`are stored at their width in a PerasArray, on ${allocator}`, async () => {
       const m = await load(allocator);
       const kinds = [
