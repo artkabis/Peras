@@ -226,6 +226,47 @@ describe("what is heard in the two infinities", { timeout: 120_000 }, () => {
     await page.close();
   });
 
+  it("takes the wish for sound at the first touch, before the program is there", async () => {
+    const page = await browser.newPage({
+      locale: "fr-FR",
+      viewport: { width: 390, height: 780 },
+      hasTouch: true,
+    });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route(/fonts\.g|\/shore\//, (route) => route.abort());
+    await page.addInitScript(thinned, 64);
+    await page.addInitScript(overheard);
+    // The program comes late, as on a slow line.
+    let come = (): void => undefined;
+    const late = new Promise<void>((done) => {
+      come = done;
+    });
+    await page.route(/\/src\/main\.ts/, async (route) => {
+      await late;
+      await route.continue();
+    });
+    await page.goto(server.resolvedUrls?.local[0] ?? "", { waitUntil: "commit" });
+    const wish = page.locator("#hear");
+    await wish.tap();
+    // It answers at once, and is kept.
+    expect(await wish.getAttribute("aria-pressed")).toBe("true");
+    expect(await wish.textContent()).toBe("Le son viendra avec l’univers");
+    come();
+    await page.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
+    expect(await page.getAttribute("#sound", "aria-pressed")).toBe("true");
+    // Nothing more is offered to one who has it, and what is awaited is said.
+    expect(await page.locator("#listen").isVisible()).toBe(false);
+    await expect
+      .poll(() => told(page), { timeout: 20_000 })
+      .toContain("Cordes: Nous partons du plus petit.");
+    await expect
+      .poll(async () => (await sounds(page)).loud, { timeout: 20_000 })
+      .toBeGreaterThan(0.005);
+    await page.goto("about:blank");
+    await page.close();
+    expect(errors).toEqual([]);
+  });
+
   it("is silent until it is asked, then follows the ring either way", async () => {
     const page = await opened("sombres");
     const asked: string[] = [];
@@ -237,7 +278,12 @@ describe("what is heard in the two infinities", { timeout: 120_000 }, () => {
     expect(asked).toEqual([]);
     expect(await page.locator("#voice").isVisible()).toBe(false);
 
-    await page.click("#sound");
+    // A great button offers it, under the thumb; what it does is said at once.
+    await page.click("#listen");
+    expect(await page.locator("#listen").isVisible()).toBe(false);
+    await expect
+      .poll(() => told(page), { timeout: 10_000 })
+      .toContain("Âges sombres: L’orchestre s’accorde…");
     const loud = async (): Promise<number> => (await sounds(page)).loud;
     await expect.poll(loud, { timeout: 30_000 }).toBeGreaterThan(0.005);
     await expect

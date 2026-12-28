@@ -51,6 +51,13 @@ import Yard from "./yard.ts?worker&inline";
 import { MEETING, NEAREST, PARTS, PHOTOS, SWAY, things, today } from "./today.ts";
 import { wheel } from "./wheel.ts";
 
+declare global {
+  interface Window {
+    /** Shows, on the page that opens, whether sound is wished for. */
+    wished(on: boolean): void;
+  }
+}
+
 const $ = (id: string): HTMLElement => {
   const found = document.getElementById(id);
   if (found === null) throw new Error(id);
@@ -396,6 +403,11 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
           "262 144 masses, 13,7 milliards d’années calculées ici en ",
         ) + `${(news.ms / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} s`;
       ($("measure") as HTMLButtonElement).disabled = false;
+      // Offered long enough to be seen, then the scene has its place again.
+      $("listen").hidden = heard.on;
+      setTimeout(() => {
+        $("listen").hidden = true;
+      }, 25_000);
       break;
     case "made":
       if (news.run === run) made(news.gathered, news.ms);
@@ -980,7 +992,7 @@ function subtitle(words: string): void {
 const heard = sound((why) => {
   hear(false);
   subtitle(`${tr("No sound here: ", "Pas de son ici : ")}${why}`);
-  setTimeout(subtitle, 5000, "");
+  setTimeout(subtitle, 12000, "");
 });
 const guide = guided(heard, subtitle);
 function hear(wanted: boolean): void {
@@ -988,10 +1000,8 @@ function hear(wanted: boolean): void {
   // What the browser made of it, not what was wanted.
   const { on } = heard;
   $("sound").setAttribute("aria-pressed", String(on));
-  $("hear").setAttribute("aria-pressed", String(on));
-  $("hear").textContent = on
-    ? tr("Sound is on", "Le son est prêt")
-    : tr("Travel with sound", "Voyager avec le son");
+  window.wished(on);
+  if (on) $("listen").hidden = true;
   $("voice").hidden = !on;
   spaced();
 }
@@ -999,10 +1009,29 @@ function hear(wanted: boolean): void {
 function spaced(): void {
   document.querySelector("main")?.classList.toggle("told", guide.on);
 }
-for (const id of ["sound", "hear"])
+for (const id of ["sound", "listen"])
   $(id).addEventListener("click", () => {
     hear(!heard.on);
   });
+/** Whether sound was wished for while the page was opening. */
+const wished = (): boolean => $("hear").getAttribute("aria-pressed") === "true";
+addEventListener("wish", () => {
+  hear(wished());
+});
+if (wished()) hear(true);
+/** What the sound is doing, said while there is nothing yet to hear, so that no
+ * one touches again and turns it off. */
+let stateThen = "off";
+function tuned(): void {
+  const { state } = heard;
+  if (state === stateThen) return;
+  if (state === "tuning") subtitle(tr("The orchestra is tuning…", "L’orchestre s’accorde…"));
+  else if (state === "held")
+    subtitle(tr("Touch the screen: sound is held back", "Touchez l’écran : le son est retenu"));
+  else if (stateThen !== "off") subtitle("");
+  $("sound").classList.toggle("tuning", state === "tuning" || state === "held");
+  stateThen = state;
+}
 $("voice").addEventListener("click", () => {
   guide.turn(!guide.on);
   $("voice").setAttribute("aria-pressed", String(guide.on));
@@ -1035,6 +1064,7 @@ function listen(m: Moment, place: number, speed: number, dt: number): void {
   const breath = passed(meetingThen, meeting, shock - BREATH - heard.late);
   const words = passed(meetingThen, meeting, (shock - WORDS + every) % every);
   [starThen, meetingThen] = [torn.gone, meeting];
+  if (ready) tuned();
   if (!heard.on || !ready) return;
   const goal = momentAt(at).stop;
   const after = (goal + heading + journey.length) % journey.length;

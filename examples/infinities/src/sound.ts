@@ -39,8 +39,12 @@ export interface Scene {
   /** How fast a finger goes through matter, and where, from -1 to 1. */
   finger: { speed: number; x: number; y: number };
 }
+/** Off; held by the browser until one touches the page; its first music being
+ * computed; or heard. */
+export type State = "off" | "held" | "tuning" | "heard";
 export interface Sound {
   readonly on: boolean;
+  readonly state: State;
   /** Turned on in the hand's own gesture, or a browser keeps it silent. */
   turn(on: boolean): void;
   step(scene: Scene, dt: number): void;
@@ -91,9 +95,17 @@ export function sound(failed: (why: string) => void): Sound {
     band?.postMessage({ kind, which } satisfies Ask);
   };
 
+  function begun(): AudioContext {
+    try {
+      return new AudioContext({ sampleRate: RATE, latencyHint: "playback" });
+    } catch {
+      // At its own pace, where a loudspeaker has only one.
+      return new AudioContext();
+    }
+  }
   function open(): AudioContext {
     if (context !== null) return context;
-    const made = new AudioContext({ sampleRate: RATE, latencyHint: "playback" });
+    const made = begun();
     // On an iPhone, heard even where the ringer is off, as a film is.
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
     if (session !== undefined) session.type = "playback";
@@ -179,6 +191,15 @@ export function sound(failed: (why: string) => void): Sound {
     else void context.suspend();
   };
   document.addEventListener("visibilitychange", resume);
+  // Some hold the sound until a touch that comes after it: any will do.
+  for (const touch of ["pointerup", "touchend", "click", "keydown"])
+    addEventListener(
+      touch,
+      () => {
+        if (on && context?.state !== "running") resume();
+      },
+      { capture: true, passive: true },
+    );
 
   let breeze = 0;
   let rang = 0;
@@ -205,6 +226,11 @@ export function sound(failed: (why: string) => void): Sound {
   return {
     get on() {
       return on;
+    },
+    get state() {
+      if (!on || context === null) return "off";
+      if (context.state !== "running") return "held";
+      return [...rounds.values()].some((round) => round.source !== null) ? "heard" : "tuning";
     },
     get late() {
       // Not every browser says how long its loudspeaker takes.

@@ -543,12 +543,14 @@
         width: 44px;
         padding: 0;
       }
-      nav svg {
+      nav svg,
+      #listen svg {
         width: 18px;
         height: 18px;
         fill: currentColor;
       }
-      nav .line {
+      nav .line,
+      #listen .line {
         fill: none;
         stroke: currentColor;
         stroke-width: 1.7;
@@ -566,6 +568,44 @@
       }
       #sound span {
         margin-left: 0.3em;
+      }
+      /* Offered once, under the thumb. */
+      #listen {
+        position: absolute;
+        left: 50%;
+        bottom: 216px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        min-height: 54px;
+        padding: 0 24px;
+        border-radius: 27px;
+        border-color: var(--light);
+        background: var(--light);
+        color: #0a0a0c;
+        font-weight: 600;
+        white-space: nowrap;
+        text-shadow: none;
+      }
+      #listen[hidden],
+      .wondering #listen,
+      main:has(#sheet:not([hidden])) #listen {
+        display: none;
+      }
+      main:has(#listen:not([hidden])) #if {
+        bottom: 282px;
+      }
+      button:active {
+        scale: 0.96;
+      }
+      #sound.tuning svg {
+        animation: tuning 0.9s ease-in-out infinite alternate;
+      }
+      @keyframes tuning {
+        to {
+          opacity: 0.25;
+        }
       }
       /* What the voice says, written as it says it. */
       #caption {
@@ -714,6 +754,15 @@
         .told #if {
           bottom: 352px;
         }
+        #listen {
+          bottom: 266px;
+        }
+        main:has(#listen:not([hidden])) #if {
+          bottom: 332px;
+        }
+        main:has(#listen:not([hidden])) #title {
+          bottom: 384px;
+        }
         #label {
           bottom: 206px;
         }
@@ -800,9 +849,7 @@
       </svg>
       <strong id="percent">0 %</strong>
       <span id="doing" data-fr="Ouverture de la page…">Opening the page…</span>
-      <button id="hear" type="button" aria-pressed="false" data-fr="Voyager avec le son">
-        Travel with sound
-      </button>
+      <button id="hear" type="button" aria-pressed="false">Travel with sound</button>
     </div>
     <script>
       // Before anything else: what fails is said, never a black page; in French
@@ -821,6 +868,24 @@
         const read = (e) =>
           String(e?.message ?? e ?? (french ? "raison inconnue" : "unknown reason")).slice(0, 200);
         const failed = french ? "La page n’a pas pu démarrer : " : "The page could not start: ";
+        // Sound can be wished for at once: the program finds the wish when it
+        // comes, and hears of each change after that.
+        const hear = document.getElementById("hear");
+        self.wished = (on) => {
+          hear.setAttribute("aria-pressed", String(on));
+          hear.textContent = on
+            ? french
+              ? "Le son viendra avec l’univers"
+              : "Sound will come with the universe"
+            : french
+              ? "Voyager avec le son"
+              : "Travel with sound";
+        };
+        self.wished(false);
+        hear.addEventListener("click", () => {
+          self.wished(hear.getAttribute("aria-pressed") !== "true");
+          dispatchEvent(new Event("wish"));
+        });
         addEventListener("error", (e) => say(failed + read(e.error ?? e)));
         addEventListener("unhandledrejection", (e) => say(failed + read(e.reason)));
         self.sayWhy = say;
@@ -846,6 +911,13 @@
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 12.5 10 6.5l6 6" /></svg>
       </button>
       <button id="if" type="button" hidden data-fr="Et si ?">What if?</button>
+      <button id="listen" type="button" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M2.5 7.5H6L10.5 4v12L6 12.5H2.5z" />
+          <path class="line" d="M13 7a4 4 0 0 1 0 6M15 4.5a7.5 7.5 0 0 1 0 11" />
+        </svg>
+        <span data-fr="Activer le son et la voix">Turn on sound and voice</span>
+      </button>
       <section id="whatif" hidden aria-labelledby="whatif-title">
         <div class="head">
           <h2 id="whatif-title" data-fr="Un autre univers ?">Another universe?</h2>
