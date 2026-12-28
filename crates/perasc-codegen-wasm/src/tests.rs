@@ -1,4 +1,4 @@
-use super::{EXPORTS_MARKER, IMPORTS_MARKER, LOAD_MARKER, compile, dts, js_loader};
+use super::{EXPORTS_MARKER, IMPORTS_MARKER, LOAD_MARKER, Runtime, compile, dts, js_loader};
 
 fn module(source: &str) -> perasc_ir::Module {
     let parsed = perasc_syntax::parse(source);
@@ -6,6 +6,27 @@ fn module(source: &str) -> perasc_ir::Module {
     let analysis = perasc_check::analyze(&parsed.ast, source);
     assert_eq!(analysis.diagnostics, []);
     perasc_ir::lower(&parsed.ast, &analysis).unwrap_or_else(|e| unreachable!("{e:?}"))
+}
+
+/// The loader of a module linked to its runtime.
+fn loader(source: &str) -> String {
+    loader_with(source, None)
+}
+
+/// [`loader`], with what holds the values it is given to their types.
+fn loader_with(source: &str, given: Option<&str>) -> String {
+    let runtime = Runtime {
+        allocator: &[],
+        linked: true,
+        sites: &[],
+        faults: &[],
+        bounds: "index {index}, length {length}",
+        overflow: "overflow",
+        given,
+        simd: None,
+        threads: None,
+    };
+    js_loader(&module(source), "m.wasm", Some(&runtime))
 }
 
 const KERNELS: &str = include_str!("../../../bench/backends/kernels.peras");
@@ -148,5 +169,72 @@ fn a_turn_that_loops_is_heavy_after_the_optimizations() {
     for m in [&plain, &optimized] {
         let split: Vec<u32> = super::job_dispatch(m).into_iter().map(|(_, s)| s).collect();
         assert_eq!(split, [2]);
+    }
+}
+
+/// Finding F319: only a function that holds blocks, itself or in what it
+/// calls, is caught when an error stops it, and only its loader cleans.
+#[test]
+fn a_function_that_may_leave_blocks_is_caught() {
+    let source = "export fn past(i: i32): i32 { const a = [1]; return a[i]; }\n\
+                  export fn through(i: i32, b: bool): bool { return b && past(i) > 0; }\n\
+                  export fn plain(x: i32): i32 { return x / 2; }\n";
+    let js = loader(source);
+    for caught in [
+        "export const past = (i) => $call($wasm.past, i);",
+        "export const through = (i, b) => $call($wasm.through, i, b) !== 0;",
+        "export const plain = $wasm.plain;",
+        "$arrays.add(h)",
+        "live: () => ($settle(), $runtime.live_count())",
+    ] {
+        assert!(js.contains(caught), "{caught}\n{js}");
+    }
+    // An array lent, read or grown: what it holds is its owner's.
+    let js = loader(
+        "export fn first(xs: Array<f64>): f64 { return xs[0]; }\n\
+         export fn add(xs: inout Array<f64>): void { xs.push(1.0); }\n",
+    );
+    for absent in ["$call", "$settle", "$arrays", "catch"] {
+        assert!(!js.contains(absent), "{absent}\n{js}");
+    }
+}
+
+/// Decision 0093: in a debug build, what JavaScript gives is looked at before
+/// anything is made of it, and nothing where a function takes nothing.
+#[test]
+fn what_javascript_gives_is_looked_at_first() {
+    let source = "export fn id(x: i32): i32 { return x; }\n\
+                  export fn past(i: i32): i32 { const a = [1]; return a[i]; }\n\
+                  export fn sum(xs: Array<i32>): i32 { return xs.length; }\n\
+                  export fn one(): i32 { return 1; }\n";
+    let js = loader_with(source, Some("const $shapes = {};\n"));
+    for checked in [
+        "export const id = (x) => { $given($shapes.id, { x }); { return $wasm.id(x); } };",
+        "export const past = (i) => { $given($shapes.past, { i }); { return $call($wasm.past, i); } };",
+        "export const sum = (xs) => { $given($shapes.sum, { xs }); { const $a0 = ",
+        "export const one = $wasm.one;",
+    ] {
+        assert!(js.contains(checked), "{checked}\n{js}");
+    }
+}
+
+/// Finding F400: a name JavaScript keeps is declared under another.
+#[test]
+fn a_name_javascript_keeps_is_exported_by_another() {
+    let source = "export fn delete(new: i32): i32 { return new; }\n\
+                  export fn total(var: Array<i32>): i32 { return var.length; }\n";
+    let js = loader(source);
+    for renamed in [
+        "\nconst delete$ = $wasm.delete;\nexport { delete$ as delete };\n",
+        "export const total = (var$) => { const $a0 = var$ instanceof PerasArray",
+    ] {
+        assert!(js.contains(renamed), "{renamed}\n{js}");
+    }
+    let dts = dts(&module(source));
+    for renamed in [
+        "\ndeclare function delete$(new$: number): number;\nexport { delete$ as delete };\n",
+        "export declare function total(var$: ",
+    ] {
+        assert!(dts.contains(renamed), "{renamed}\n{dts}");
     }
 }

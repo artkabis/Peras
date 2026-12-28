@@ -34,8 +34,14 @@ pub(crate) fn number_slots(wrapper: &str, next: &mut usize) -> String {
 
 /// `__perasHeap`'s counts: the blocks kept for borrowed strings released
 /// first when the module has any, so that they are not counted as leaks.
-pub(crate) fn heap_counts(areas: bool) -> (&'static str, &'static str) {
-    if areas {
+/// With `stops`, what a stopped call left is given back first too (F319).
+pub(crate) const fn heap_counts(areas: bool, stops: bool) -> (&'static str, &'static str) {
+    if stops {
+        (
+            "() => ($settle(), $runtime.live_count())",
+            "() => ($settle(), $runtime.check_leaks())",
+        )
+    } else if areas {
         (
             "() => {\n    $freeAreas();\n    return $runtime.live_count();\n  }",
             "() => {\n    $freeAreas();\n    return $runtime.check_leaks();\n  }",
@@ -61,8 +67,9 @@ mod tests {
 
     #[test]
     fn the_areas_are_released_only_where_there_are_some() {
-        assert!(heap_counts(true).0.contains("$freeAreas"));
-        assert!(!heap_counts(false).0.contains("$freeAreas"));
+        assert!(heap_counts(true, false).0.contains("$freeAreas"));
+        assert!(!heap_counts(false, false).0.contains("$freeAreas"));
+        assert!(heap_counts(true, true).0.contains("$settle"));
     }
 
     #[test]

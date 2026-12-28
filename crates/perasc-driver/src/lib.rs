@@ -547,6 +547,11 @@ pub fn compile_graph_ir(
     overflow_checks: bool,
 ) -> Result<(perasc_ir::Module, Vec<std::path::PathBuf>), ToolError> {
     let graph = owned_graph(path, source)?;
+    Ok((lower_graph(&graph, overflow_checks)?, graph.paths()))
+}
+
+/// The files of a graph lowered into one module of the IR, verified.
+fn lower_graph(graph: &Graph, overflow_checks: bool) -> Result<perasc_ir::Module, ToolError> {
     let units: Vec<perasc_ir::Unit<'_>> = graph
         .units
         .iter()
@@ -570,7 +575,7 @@ pub fn compile_graph_ir(
         }
     })?;
     perasc_ir::verify(&module).map_err(ToolError::Internal)?;
-    Ok((module, graph.paths()))
+    Ok(module)
 }
 
 /// What a managed module compiles to.
@@ -613,20 +618,17 @@ pub fn build_managed(
             analysis.diagnostics,
         )));
     }
-    let bounds = localizer.message(
-        &perasc_diag::Message::new("runtime-index")
-            .text("index", "{index}")
-            .text("length", "{length}"),
-    );
+    let bounds = run_time(localizer, "runtime-index", &["index", "length"]);
     let file = path.file_name().map_or_else(
         || path.display().to_string(),
         |f| f.to_string_lossy().into_owned(),
     );
-    let overflow = localizer.message(&perasc_diag::Message::new("runtime-integer-overflow"));
+    let overflow = run_time(localizer, "runtime-integer-overflow", &[]);
     let options = perasc_codegen_js::Options {
         peras_imports_as_js,
         bounds,
         overflow,
+        misfit: misfit(localizer),
         debug: debug.then(|| perasc_codegen_js::Debug::new(&file, source)),
     };
     let js = perasc_codegen_js::generate(&parsed.ast, &analysis, &options)
@@ -722,7 +724,9 @@ pub fn build_direct(
 }
 
 /// [`build_direct`] for a file, with the files it imports compiled into the
-/// same module (decision 0022); the paths of those files, the root last.
+/// same module (decision 0022); the paths of those files, the root last. With
+/// the overflow checks of a debug build, its loader also holds the values
+/// JavaScript gives to the types declared (decision 0093).
 ///
 /// # Errors
 ///
@@ -734,7 +738,8 @@ pub fn build_direct_file(
     options: DirectOptions,
     localizer: &Localizer,
 ) -> Result<(DirectOutput, Vec<std::path::PathBuf>), ToolError> {
-    let (mut module, inputs) = compile_graph_ir(path, source, options.overflow_checks)?;
+    let graph = owned_graph(path, source)?;
+    let mut module = lower_graph(&graph, options.overflow_checks)?;
     if options.optimize {
         perasc_ir::optimize(&mut module);
         perasc_ir::verify(&module).map_err(ToolError::Internal)?;
@@ -742,9 +747,11 @@ pub fn build_direct_file(
     if !options.simd && module.uses_vectors() {
         return Err(ToolError::VectorsWithoutSimd);
     }
+    let root = graph.units.last().filter(|_| options.overflow_checks);
+    let given = root.map(|u| perasc_codegen_js::given(&u.ast, &u.analysis, misfit(localizer)));
     Ok((
-        emit_direct_for(&module, wasm_file, options, localizer),
-        inputs,
+        emit(&module, wasm_file, options, localizer, given.as_deref()),
+        graph.paths(),
     ))
 }
 
@@ -821,20 +828,35 @@ pub fn emit_direct_for(
     options: DirectOptions,
     localizer: &Localizer,
 ) -> DirectOutput {
+    emit(module, wasm_file, options, localizer, None)
+}
+
+/// [`emit_direct_for`], its loader with `given`, what `perasc_codegen_js::given`
+/// wrote for the module.
+fn emit(
+    module: &perasc_ir::Module,
+    wasm_file: &str,
+    options: DirectOptions,
+    localizer: &Localizer,
+    given: Option<&str>,
+) -> DirectOutput {
     let threads = options.threads && module.uses_heap();
     let compiled = perasc_codegen_wasm::compile_with(module, options.simd, threads);
     // SIMD is needed by the runtime of a module that uses the heap, and by
     // the loops that run several turns at once.
     let needs_simd =
         options.simd && (module.needs_runtime() || compiled.vectors || module.uses_vectors());
-    let simd = localizer.message(&perasc_diag::Message::new("runtime-simd"));
-    let faults = fault_messages(localizer);
-    let bounds = localizer.message(
-        &perasc_diag::Message::new("runtime-index")
-            .text("index", "{index}")
-            .text("length", "{length}"),
-    );
-    let overflow = localizer.message(&perasc_diag::Message::new("runtime-integer-overflow"));
+    let simd = run_time(localizer, "runtime-simd", &[]);
+    let mut faults = fault_messages(localizer);
+    // Two that the production allocator never raises, which its loader leaves
+    // out: a write past a block's end, and a use after its release.
+    if options.allocator == perasc_runtime::Allocator::Tlsf {
+        for unraised in [2, 5] {
+            faults[unraised].clear();
+        }
+    }
+    let bounds = run_time(localizer, "runtime-index", &["index", "length"]);
+    let overflow = run_time(localizer, "runtime-integer-overflow", &[]);
     // The runtime this module needs: what its loader calls, and the
     // functions on strings and arrays the module calls.
     let full = options.allocator.runtime(options.simd);
@@ -853,6 +875,7 @@ pub fn emit_direct_for(
             faults: &faults,
             bounds: &bounds,
             overflow: &overflow,
+            given,
             simd: needs_simd.then_some(simd.as_str()),
             linked: options.link && !threads,
             threads: flags
@@ -908,7 +931,7 @@ fn loader_calls(js: &str) -> Vec<String> {
 /// What the JavaScript loader takes from the runtime, whatever the module
 /// calls: its memory, the allocation and buffer functions, and the counts its
 /// `__perasHeap` and the A/B benchmark read.
-const LOADER_EXPORTS: [&str; 10] = [
+const LOADER_EXPORTS: [&str; 11] = [
     "memory",
     "alloc",
     "release",
@@ -919,6 +942,7 @@ const LOADER_EXPORTS: [&str; 10] = [
     "live_count",
     "check_leaks",
     "allocations",
+    "live",
 ];
 
 /// The message of each fault of the debug allocator, kind 1 first, with the
@@ -935,15 +959,24 @@ pub fn fault_messages(localizer: &Localizer) -> Vec<String> {
         "runtime-leak",
     ]
     .into_iter()
-    .map(|id| {
-        let message = perasc_diag::Message::new(id)
-            .text("alloc", "{alloc}")
-            .text("release", "{release}")
-            .text("count", "{count}")
-            .text("size", "{size}");
-        localizer.message(&message)
-    })
+    .map(|id| run_time(localizer, id, &["alloc", "release", "count", "size"]))
     .collect()
+}
+
+/// A message a module shows as it runs, `{name}` in the place of each of its
+/// arguments, which the generated JavaScript fills in.
+fn run_time(localizer: &Localizer, id: &'static str, names: &[&'static str]) -> String {
+    let mut message = perasc_diag::Message::new(id);
+    for name in names {
+        message = message.text(name, ["{", name, "}"].concat());
+    }
+    localizer.message(&message)
+}
+
+/// The message of a value JavaScript gives that its type cannot hold, in a
+/// debug build.
+fn misfit(localizer: &Localizer) -> String {
+    run_time(localizer, "runtime-misfit", &["name", "value", "type"])
 }
 
 /// Why a build failed.

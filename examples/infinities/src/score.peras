@@ -1,0 +1,1446 @@
+// The music of the journey, computed: an organ, strings, low brass, a choir and
+// a bell of glass, in a hall as large as a cathedral. One round of four chords
+// turns the whole way and each stop gives it other players, so that any stop
+// flows into any other, whichever way the ring is turned. Its motif is the
+// light of hydrogen: four lines of its spectrum, forty octaves down, are four
+// notes. Its major third comes with CERN: the turns a second of the protons.
+
+// Samples a second, in a beat, in a chord, in the whole round, and in what is
+// heard only once.
+const RATE = 32000.0;
+const BEAT = 32768;
+const CELL = 131072;
+const LONG = 524288;
+const ONCE = 288000;
+const TAU = 6.283185307179586;
+
+struct Dice {
+  seed: u32;
+}
+impl Dice {
+  // From 0 to 1.
+  fn next(inout self): f64 {
+    self.seed = self.seed.wrappingMul(1664525).wrappingAdd(1013904223);
+    return (self.seed >> 8).toF64() / 16777216.0;
+  }
+  // From -1 to 1.
+  fn swing(inout self): f64 {
+    return self.next() * 2.0 - 1.0;
+  }
+  // A place in the round.
+  fn place(inout self): i32 {
+    return (self.next() * LONG.toF64()).toI32();
+  }
+}
+fn cast(seed: i32): Dice {
+  return Dice((seed * 7919 + 13).toU32());
+}
+
+// Nothing sharp: from 0 to 1, flat at both ends.
+fn ease(x: f64): f64 {
+  const s = x.max(0.0).min(1.0);
+  return s * s * (3.0 - 2.0 * s);
+}
+fn samples(seconds: f64): i32 {
+  return (seconds * RATE).toI32();
+}
+// What is kept of a sound under `f` hertz, one sample to the next.
+fn under(f: f64): f64 {
+  return 1.0 - (-TAU * f / RATE).exp();
+}
+// Notes are numbered by half tones, 69 the A of a tuning fork.
+fn hertz(note: f64): f64 {
+  return 440.0 * (2.0).pow((note - 69.0) / 12.0);
+}
+
+// A Fourier transform in place; the length is a power of two, `turn` 1 or -1.
+fn fourier(re: inout Array<f32>, im: inout Array<f32>, turn: f64): void {
+  const n = re.length;
+  let j = 0;
+  for (let i = 1; i < n; i++) {
+    let bit = n >> 1;
+    while ((j & bit) != 0) {
+      j = j ^ bit;
+      bit = bit >> 1;
+    }
+    j = j ^ bit;
+    if (i < j) {
+      const a = re[i];
+      re[i] = re[j];
+      re[j] = a;
+      const b = im[i];
+      im[i] = im[j];
+      im[j] = b;
+    }
+  }
+  let size = 2;
+  while (size <= n) {
+    const half = size >> 1;
+    const angle = turn * TAU / size.toF64();
+    const cr = angle.cos();
+    const ci = angle.sin();
+    for (let start = 0; start < n; start += size) {
+      let wr = 1.0;
+      let wi = 0.0;
+      for (let k = start; k < start + half; k++) {
+        const o = k + half;
+        const xr = re[o].toF64();
+        const xi = im[o].toF64();
+        const tr = xr * wr - xi * wi;
+        const ti = xr * wi + xi * wr;
+        const ar = re[k].toF64();
+        const ai = im[k].toF64();
+        re[o] = (ar - tr).toF32();
+        im[o] = (ai - ti).toF32();
+        re[k] = (ar + tr).toF32();
+        im[k] = (ai + ti).toF32();
+        const next = wr * cr - wi * ci;
+        wi = wr * ci + wi * cr;
+        wr = next;
+      }
+    }
+    size = size * 2;
+  }
+}
+
+// --- What lasts ------------------------------------------------------------
+
+// One chord as a spectrum, both sides held together: left the real part of the
+// sound, right its imaginary part. As long as a chord, it goes round with no
+// seam.
+struct Chord {
+  re: Array<f32>;
+  im: Array<f32>;
+  dice: Dice;
+}
+fn blank(seed: i32): Chord {
+  const none: f32 = 0.0;
+  return Chord(new Array(CELL).fill(none), new Array(CELL).fill(none), cast(seed));
+}
+impl Chord {
+  fn clear(inout self): void {
+    for (let i = 0; i < CELL; i++) {
+      self.re[i] = 0.0;
+      self.im[i] = 0.0;
+    }
+  }
+  // One partial: `f` hertz, blurred over `wide` hertz as many players blur it,
+  // `core` of it a steady line, the same on both sides.
+  fn add(inout self, f: f64, loud: f64, wide: f64, core: f64): void {
+    const bins = CELL.toF64() / RATE;
+    const at = f * bins;
+    if (at < 1.0 || at > CELL.toF64() * 0.46) return;
+    const blur = (wide * bins).max(0.6);
+    const first = (at - 3.0 * blur).floor().toI32().max(1);
+    const last = (at + 3.0 * blur).ceil().toI32().min(CELL / 2 - 1);
+    const unit = loud * (1.0 - core) * 0.5 * (1.5 / (blur * 1.7725)).sqrt();
+    for (let k = first; k <= last; k++) {
+      const off = (k.toF64() - at) / blur;
+      const a = unit * (-0.5 * off * off).exp();
+      const lr = a * self.dice.swing();
+      const li = a * self.dice.swing();
+      const rr = a * self.dice.swing();
+      const ri = a * self.dice.swing();
+      self.re[k] += (lr - ri).toF32();
+      self.im[k] += (li + rr).toF32();
+      self.re[CELL - k] += (lr + ri).toF32();
+      self.im[CELL - k] += (rr - li).toF32();
+    }
+    const middle = at.round().toI32().max(1);
+    const p = self.dice.next() * TAU;
+    const x = loud * core * 0.5 * p.cos();
+    const y = loud * core * 0.5 * p.sin();
+    self.re[middle] += (x - y).toF32();
+    self.im[middle] += (x + y).toF32();
+    self.re[CELL - middle] += (x + y).toF32();
+    self.im[CELL - middle] += (x - y).toF32();
+  }
+  // Many bows on one string, `shut` where their brightness ends.
+  fn bowed(inout self, note: f64, loud: f64, shut: f64): void {
+    const f = hertz(note);
+    for (let k = 1; f * k.toF64() < 7000.0 && k < 60; k++) {
+      const p = f * k.toF64();
+      const body = 0.82 + 0.34 * (Math.log(p) * 7.1 + 1.3).sin();
+      const a = loud * body / k.toF64() / (1.0 + p / shut * p / shut);
+      if (a > loud * 0.0006) self.add(p, a, p * 0.0068, 0.22);
+    }
+  }
+  // One pipe: a flute's few harmonics, each almost a line.
+  fn pipe(inout self, f: f64, loud: f64): void {
+    const own = f * (1.0 + 0.0011 * self.dice.swing());
+    let a = loud / (1.0 + (f / 3600.0).pow(4.0));
+    for (let k = 1; k <= 6 && own * k.toF64() < 7000.0; k++) {
+      const p = own * k.toF64();
+      self.add(p, a, p * 0.0007, 0.8);
+      if (k == 1) a = a * 0.3;
+      else a = a * 0.52;
+    }
+  }
+  // An organ's note: its ranks, from sixteen feet to one, drawn as `full` says;
+  // the reeds come last.
+  fn organ(inout self, note: f64, loud: f64, full: f64): void {
+    const f = hertz(note);
+    self.pipe(f, loud);
+    self.pipe(f * 0.5, loud * (0.3 + 0.25 * full));
+    self.pipe(f * 2.0, loud * (0.26 + 0.44 * full));
+    self.pipe(f * 3.0, loud * (0.05 + 0.27 * full));
+    self.pipe(f * 4.0, loud * (0.05 + 0.33 * full));
+    if (full < 0.35) return;
+    const more = loud * (full - 0.35);
+    self.pipe(f * 6.0, 0.22 * more);
+    self.pipe(f * 8.0, 0.2 * more);
+    for (let k = 1; f * k.toF64() < 4200.0 && k < 40; k++) {
+      const p = f * k.toF64();
+      const a = 0.5 * more * k.toF64().pow(-0.75) / (1.0 + (p / 1900.0).pow(2.0));
+      self.add(p, a, p * 0.0012, 0.7);
+    }
+  }
+  // Voices on a dark vowel, "aw".
+  fn sung(inout self, note: f64, loud: f64): void {
+    const f = hertz(note);
+    for (let k = 1; f * k.toF64() < 4200.0 && k < 40; k++) {
+      const p = f * k.toF64();
+      const one = (-((p - 480.0) / 150.0).pow(2.0)).exp();
+      const two = (-((p - 860.0) / 170.0).pow(2.0)).exp();
+      const three = (-((p - 2650.0) / 330.0).pow(2.0)).exp();
+      const vowel = 0.1 + one + 0.62 * two + 0.13 * three;
+      self.add(p, loud * vowel * k.toF64().pow(-0.55), p * 0.0085, 0.12);
+    }
+  }
+  // Low brass, `shut` how far it is blown open.
+  fn blown(inout self, note: f64, loud: f64, shut: f64): void {
+    const f = hertz(note);
+    for (let k = 1; f * k.toF64() < 5200.0 && k < 90; k++) {
+      const p = f * k.toF64();
+      const a = loud * k.toF64().pow(-0.62) / (1.0 + (p / shut).pow(2.4));
+      if (a > loud * 0.0008) self.add(p, a, p * 0.0024, 0.55);
+    }
+  }
+  // Turns the spectrum into sound, and gives what makes it as loud as a sine
+  // of 1.
+  fn sound(inout self): f64 {
+    fourier(&self.re, &self.im, 1.0);
+    let sum = 1e-12;
+    for (let i = 0; i < CELL; i++) {
+      const l = self.re[i].toF64();
+      const r = self.im[i].toF64();
+      sum += l * l + r * r;
+    }
+    return 0.7071 / (sum / (2.0 * CELL.toF64())).sqrt();
+  }
+}
+
+// --- What is struck --------------------------------------------------------
+
+// A tone's own voice: it rises, holds and dies, in seconds, with so many
+// partials, each weaker than the one before by `thin`, straying by `stiff`,
+// held back over `dull` hertz; `far` how much of it goes to the hall.
+struct Voice {
+  rise: f64;
+  hold: f64;
+  dies: f64;
+  partials: i32;
+  thin: f64;
+  stiff: f64;
+  dull: f64;
+  far: f64;
+}
+
+// What a blow leaves in a bar: a tone that dies.
+struct Bar {
+  c: f64;
+  k: f64;
+  b: f64;
+  y1: f64;
+  y2: f64;
+}
+fn bar(f: f64, dies: f64): Bar {
+  const w = TAU * f / RATE;
+  const r = (-1.0 / (dies * RATE)).exp();
+  return Bar(2.0 * r * w.cos(), r * r, w.sin(), 0.0, 0.0);
+}
+impl Bar {
+  fn pass(inout self, x: f64): f64 {
+    const y = self.b * x + self.c * self.y1 - self.k * self.y2;
+    self.y2 = self.y1;
+    self.y1 = y;
+    return y;
+  }
+}
+
+// One band kept of a noise, as loud whatever its width.
+struct Sieve {
+  a1: f64;
+  a2: f64;
+  b0: f64;
+  x1: f64;
+  x2: f64;
+  y1: f64;
+  y2: f64;
+}
+fn sieve(f: f64, keen: f64): Sieve {
+  const w = TAU * f / RATE;
+  const alpha = w.sin() / (2.0 * keen);
+  const all = 1.0 + alpha;
+  const even = (RATE * 0.5 / (f / keen)).sqrt();
+  return Sieve(-2.0 * w.cos() / all, (1.0 - alpha) / all, alpha / all * even, 0.0, 0.0, 0.0, 0.0);
+}
+impl Sieve {
+  fn pass(inout self, x: f64): f64 {
+    const y = self.b0 * (x - self.x2) - self.a1 * self.y1 - self.a2 * self.y2;
+    self.x2 = self.x1;
+    self.x1 = x;
+    self.y2 = self.y1;
+    self.y1 = y;
+    return y;
+  }
+}
+
+// --- What is heard, near and far -------------------------------------------
+
+// The far part goes to the hall, which answers it.
+struct Mix {
+  left: Array<f32>;
+  right: Array<f32>;
+  farL: Array<f32>;
+  farR: Array<f32>;
+}
+fn silence(): Mix {
+  const none: f32 = 0.0;
+  return Mix(
+    new Array(LONG).fill(none),
+    new Array(LONG).fill(none),
+    new Array(LONG).fill(none),
+    new Array(LONG).fill(none),
+  );
+}
+impl Mix {
+  // At `i`, wherever it falls in the round.
+  fn put(inout self, i: i32, l: f64, r: f64, far: f64): void {
+    const k = i & (LONG - 1);
+    self.left[k] += l.toF32();
+    self.right[k] += r.toF32();
+    self.farL[k] += (l * far).toF32();
+    self.farR[k] += (r * far).toF32();
+  }
+  // A chord in its place: it comes in `rise` seconds, half of them before its
+  // time, goes in `fall`, and swells by `swell` on the way.
+  fn lay(
+    inout self,
+    c: Chord,
+    cell: i32,
+    loud: f64,
+    far: f64,
+    rise: f64,
+    fall: f64,
+    swell: f64,
+  ): void {
+    const lead = samples(rise * 0.5);
+    const long = lead + CELL + samples(fall);
+    const start = cell * CELL - lead;
+    const lasts = CELL.toF64() / RATE;
+    const ends = long.toF64() / RATE;
+    let e = 0.0;
+    let step = 0.0;
+    for (let i = 0; i < long; i++) {
+      if ((i & 127) == 0) {
+        const t = (i + 128).toF64() / RATE;
+        const turn = ((t - rise * 0.5) / lasts).max(0.0).min(1.0);
+        const breath = 1.0 - swell + swell * (turn * Math.PI).sin() * (0.6 + 0.4 * turn);
+        step = (loud * breath * ease(t / rise) * ease((ends - t) / fall) - e) / 128.0;
+      }
+      e += step;
+      const k = i & (CELL - 1);
+      self.put(start + i, c.re[k].toF64() * e, c.im[k].toF64() * e, far);
+    }
+  }
+  // A chord that opens from a dull sound to a bright one, and shuts: brass.
+  fn blow(inout self, dull: Chord, a: f64, bright: Chord, b: f64, cell: i32, far: f64): void {
+    const long = CELL + samples(1.4);
+    const ends = long.toF64() / RATE;
+    const start = cell * CELL;
+    let e = 0.0;
+    let o = 0.0;
+    let de = 0.0;
+    let dr = 0.0;
+    for (let i = 0; i < long; i++) {
+      if ((i & 127) == 0) {
+        const t = (i + 128).toF64() / RATE;
+        const whole = ease(t / 1.05) * ease((ends - t) / 2.6);
+        const open = ease(t / 1.6) * (-(t - 1.05).max(0.0) / 1.15).exp();
+        de = (a * whole * (1.0 - 0.65 * open) - e) / 128.0;
+        dr = (b * whole * open - o) / 128.0;
+      }
+      e += de;
+      o += dr;
+      const k = i & (CELL - 1);
+      const l = dull.re[k].toF64() * e + bright.re[k].toF64() * o;
+      const r = dull.im[k].toF64() * e + bright.im[k].toF64() * o;
+      self.put(start + i, l, r, far);
+    }
+  }
+  // A chord heard once: it comes at `at` seconds in `rise` and dies in `dies`.
+  fn burst(inout self, c: Chord, at: f64, loud: f64, far: f64, rise: f64, dies: f64): void {
+    const start = samples(at);
+    const long = samples(rise + dies * 6.0).min(LONG - start - 1);
+    let e = 0.0;
+    let step = 0.0;
+    for (let i = 0; i < long; i++) {
+      if ((i & 63) == 0) {
+        const t = (i + 64).toF64() / RATE;
+        step = (loud * ease(t / rise) * (-(t - rise).max(0.0) / dies).exp() - e) / 64.0;
+      }
+      e += step;
+      const k = i & (CELL - 1);
+      self.put(start + i, c.re[k].toF64() * e, c.im[k].toF64() * e, far);
+    }
+  }
+  fn tone(inout self, at: i32, f: f64, loud: f64, pan: f64, v: Voice): void {
+    const gl = ((1.0 - pan) * 0.5).sqrt() * 1.414;
+    const gr = ((1.0 + pan) * 0.5).sqrt() * 1.414;
+    const up = samples(v.rise).max(1);
+    const from = samples(v.rise + v.hold);
+    let a = loud;
+    for (let k = 1; k <= v.partials; k++) {
+      const h = k.toF64();
+      const p = f * h * (1.0 + v.stiff * h * h).sqrt();
+      if (p > 9000.0) return;
+      const own = a / (1.0 + (p / v.dull).pow(2.0));
+      const last = v.dies / (1.0 + 0.42 * (h - 1.0));
+      const long = samples(v.rise + v.hold + last * 6.2).min(LONG - 1);
+      const w = TAU * p / RATE;
+      const turn = 2.0 * w.cos();
+      const fade = (-1.0 / (last * RATE)).exp();
+      // A sine, each sample from the two before.
+      let y1 = (-w).sin();
+      let y2 = (-2.0 * w).sin();
+      let e = own;
+      for (let i = 0; i < long; i++) {
+        const y = turn * y1 - y2;
+        y2 = y1;
+        y1 = y;
+        let g = e;
+        if (i < up) g = own * ease(i.toF64() / up.toF64());
+        if (i >= from) e = e * fade;
+        self.put(at + i, y * g * gl, y * g * gr, v.far);
+      }
+      a = a * v.thin;
+    }
+  }
+  // A drum so large that it is felt more than heard, `f` where it falls to; its
+  // overtones let a small loudspeaker guess it.
+  fn drum(inout self, at: i32, f: f64, loud: f64, dies: f64, far: f64): void {
+    let phase = 0.0;
+    for (let i = 0; i < samples(dies * 6.0); i++) {
+      const t = i.toF64() / RATE;
+      phase += TAU * f * (1.0 + 1.7 * (-t * 26.0).exp()) / RATE;
+      const e = loud * ease(t / 0.006) * (-t / dies).exp();
+      const x = phase.sin() + 0.42 * (2.0 * phase + 0.4).sin() + 0.2 * (3.0 * phase + 1.1).sin();
+      self.put(at + i, x * e, x * e, far);
+    }
+  }
+  // A clock's tick in that hall.
+  fn tick(inout self, at: i32, f: f64, loud: f64, pan: f64, dice: inout Dice): void {
+    let a = bar(f, 0.011);
+    let b = bar(f * 2.31, 0.006);
+    let c = bar(f * 0.27, 0.022);
+    for (let i = 0; i < 5200; i++) {
+      let hit = 0.0;
+      if (i < 40) hit = dice.swing() * (1.0 - i.toF64() / 40.0);
+      const x = loud * (a.pass(hit) + 0.5 * b.pass(hit) + 0.8 * c.pass(hit));
+      self.put(at + i, x * (1.0 - pan * 0.6), x * (1.0 + pan * 0.6), 0.55);
+    }
+  }
+  // Air: noise under a height that goes from `low` to `high` hertz, or down,
+  // in `turn` seconds; as loud whatever is kept of it, `far` of it in the hall.
+  fn air(
+    inout self,
+    at: f64,
+    loud: f64,
+    rise: f64,
+    dies: f64,
+    low: f64,
+    high: f64,
+    turn: f64,
+    far: f64,
+    dice: inout Dice,
+  ): void {
+    const start = samples(at);
+    const long = samples(rise + dies * 6.0).min(LONG - start - 1);
+    let a1 = 0.0;
+    let a2 = 0.0;
+    let b1 = 0.0;
+    let b2 = 0.0;
+    let e = 0.0;
+    let cut = 0.0;
+    for (let i = 0; i < long; i++) {
+      if ((i & 31) == 0) {
+        const t = i.toF64() / RATE;
+        const f = low * (high / low).pow((t / turn).min(1.0));
+        cut = under(f);
+        const whole = ease(t / rise) * (-(t - rise).max(0.0) / dies).exp();
+        e = loud * whole * (3000.0 / (f + 400.0)).sqrt();
+      }
+      a1 += (dice.swing() - a1) * cut;
+      a2 += (a1 - a2) * cut;
+      b1 += (dice.swing() - b1) * cut;
+      b2 += (b1 - b2) * cut;
+      self.put(start + i, a2 * e, b2 * e, far);
+    }
+  }
+}
+
+// --- The score -------------------------------------------------------------
+
+// What a stop asks of each player, 0 to 1.
+struct Parts {
+  // The round: 0 with no third, 1 minor, 2 major, 3 held on the fifth, 4 the
+  // amen of a hymn.
+  round: i32;
+  // How loud the whole is heard, in decibels under the loudest there is.
+  level: f64;
+  strings: f64;
+  // Where the strings' brightness ends, in hertz, and those an octave above.
+  shut: f64;
+  high: f64;
+  organ: f64;
+  // How many of its ranks are drawn.
+  full: f64;
+  bass: f64;
+  brass: f64;
+  choir: f64;
+  // A slow tune, a note a chord.
+  tune: f64;
+  // The motif, how many notes a beat, and who plays it: 0 an organ's flutes, 1
+  // felt on strings, 2 two harps, 3 bows that bounce.
+  motif: f64;
+  quick: i32;
+  who: i32;
+  tick: f64;
+  ticks: i32;
+  // Great drums, so many in the round.
+  drum: f64;
+  drums: i32;
+  fog: f64;
+  fogAt: f64;
+  glass: f64;
+  heart: f64;
+  waves: f64;
+  // A sound that climbs for ever; under 0, falls for ever.
+  glide: f64;
+  shimmer: f64;
+  // How large the hall is heard.
+  far: f64;
+}
+fn rest(round: i32, level: f64): Parts {
+  return Parts(
+    round,
+    level,
+    0.0,
+    1200.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    3,
+    0,
+    0.0,
+    1,
+    0.0,
+    4,
+    0.0,
+    400.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+  );
+}
+
+fn partsOf(stop: i32): Parts {
+  // Strings, the smallest there is, and only strings.
+  let p = rest(0, -25.0);
+  if (stop == 0) {
+    p.shimmer = 0.55;
+    p.strings = 0.2;
+    p.shut = 900.0;
+    p.bass = 0.2;
+  } else if (stop == 1) {
+    // Space stretches.
+    p.level = -21.0;
+    p.glide = 0.34;
+    p.strings = 0.3;
+    p.shut = 1500.0;
+    p.bass = 0.34;
+    p.fog = 0.16;
+    p.fogAt = 900.0;
+    p.shimmer = 0.18;
+  } else if (stop == 2) {
+    // The burning fog: no note is clear yet.
+    p.level = -19.5;
+    p.fog = 0.62;
+    p.fogAt = 208.0;
+    p.strings = 0.26;
+    p.shut = 420.0;
+    p.bass = 0.52;
+    p.brass = 0.3;
+    p.drum = 0.3;
+    p.drums = 2;
+    p.far = 1.2;
+  } else if (stop == 3) {
+    // The first atoms, the first light: the organ, and the four lines.
+    p = rest(1, -17.5);
+    p.organ = 0.5;
+    p.full = 0.3;
+    p.strings = 0.34;
+    p.shut = 2300.0;
+    p.glass = 0.34;
+    p.bass = 0.44;
+    p.far = 1.15;
+  } else if (stop == 4) {
+    // The dark ages: a clock, and one note at a time.
+    p = rest(1, -25.0);
+    p.strings = 0.26;
+    p.shut = 380.0;
+    p.bass = 0.4;
+    p.tick = 0.2;
+    p.fog = 0.1;
+    p.fogAt = 180.0;
+    p.motif = 0.13;
+    p.quick = 1;
+    p.who = 1;
+    p.far = 1.3;
+  } else if (stop == 5) {
+    // The web is drawn: the motif sets out.
+    p = rest(1, -21.0);
+    p.motif = 0.38;
+    p.strings = 0.3;
+    p.shut = 800.0;
+    p.organ = 0.16;
+    p.bass = 0.42;
+    p.tick = 0.1;
+  } else if (stop == 6) {
+    // A lighthouse.
+    p = rest(1, -17.5);
+    p.motif = 0.42;
+    p.quick = 6;
+    p.strings = 0.4;
+    p.shut = 1500.0;
+    p.organ = 0.34;
+    p.full = 0.35;
+    p.brass = 0.44;
+    p.bass = 0.52;
+    p.tune = 0.26;
+    p.drum = 0.4;
+  } else if (stop == 7) {
+    // The black hole: the brass, the drums, and time that slows.
+    p = rest(1, -15.5);
+    p.brass = 1.0;
+    p.organ = 0.34;
+    p.full = 0.55;
+    p.strings = 0.34;
+    p.shut = 900.0;
+    p.bass = 0.6;
+    p.tick = 0.34;
+    p.motif = 0.24;
+    p.quick = 1;
+    p.fog = 0.12;
+    p.fogAt = 120.0;
+    p.drum = 0.85;
+    p.far = 1.15;
+  } else if (stop == 8) {
+    // After the storm.
+    p = rest(1, -21.0);
+    p.strings = 0.48;
+    p.shut = 1700.0;
+    p.high = 0.3;
+    p.choir = 0.26;
+    p.bass = 0.36;
+    p.motif = 0.2;
+    p.who = 1;
+  } else if (stop == 9) {
+    // Ours.
+    p = rest(1, -17.5);
+    p.organ = 0.44;
+    p.full = 0.28;
+    p.strings = 0.38;
+    p.shut = 1700.0;
+    p.high = 0.26;
+    p.motif = 0.42;
+    p.bass = 0.46;
+    p.tune = 0.36;
+  } else if (stop == 10) {
+    // The Sun.
+    p = rest(1, -20.0);
+    p.motif = 0.44;
+    p.who = 1;
+    p.strings = 0.34;
+    p.shut = 1300.0;
+    p.organ = 0.22;
+    p.bass = 0.4;
+    p.brass = 0.16;
+    p.tune = 0.18;
+  } else if (stop == 11) {
+    // The Earth.
+    p = rest(1, -20.0);
+    p.strings = 0.5;
+    p.shut = 1500.0;
+    p.high = 0.2;
+    p.choir = 0.24;
+    p.bass = 0.38;
+    p.motif = 0.3;
+    p.who = 1;
+    p.tune = 0.24;
+  } else if (stop == 12) {
+    // Someone, by the lake.
+    p = rest(1, -26.0);
+    p.waves = 0.36;
+    p.strings = 0.18;
+    p.shut = 900.0;
+    p.motif = 0.3;
+    p.quick = 1;
+    p.who = 1;
+    p.bass = 0.12;
+  } else if (stop == 13) {
+    // A hand, and its pulse.
+    p = rest(1, -26.0);
+    p.heart = 0.36;
+    p.strings = 0.22;
+    p.shut = 800.0;
+    p.motif = 0.24;
+    p.quick = 1;
+    p.who = 1;
+    p.waves = 0.07;
+  } else if (stop == 14) {
+    // The skin: the pulse, nearer.
+    p = rest(1, -26.0);
+    p.heart = 0.52;
+    p.strings = 0.2;
+    p.shut = 520.0;
+    p.choir = 0.12;
+    p.glass = 0.1;
+  } else if (stop == 15) {
+    // The middle: almost nothing.
+    p = rest(0, -27.0);
+    p.choir = 0.28;
+    p.glass = 0.2;
+    p.shimmer = 0.12;
+    p.heart = 0.12;
+    p.far = 1.3;
+  } else if (stop == 16) {
+    // Two strands that turn about one another.
+    p = rest(1, -22.0);
+    p.motif = 0.42;
+    p.quick = 6;
+    p.who = 2;
+    p.strings = 0.22;
+    p.shut = 900.0;
+    p.bass = 0.28;
+  } else if (stop == 17) {
+    // An atom: its own light.
+    p = rest(0, -24.0);
+    p.glass = 0.46;
+    p.bass = 0.26;
+    p.strings = 0.16;
+    p.shut = 700.0;
+    p.shimmer = 0.16;
+    p.far = 1.25;
+  } else if (stop == 18) {
+    // A proton boils.
+    p = rest(0, -21.0);
+    p.motif = 0.44;
+    p.quick = 6;
+    p.who = 3;
+    p.bass = 0.5;
+    p.brass = 0.24;
+    p.strings = 0.22;
+    p.shut = 600.0;
+    p.drum = 0.3;
+  } else if (stop == 19) {
+    // The ring under the fields: the third comes, and it is major.
+    p = rest(4, -20.0);
+    p.motif = 0.42;
+    p.organ = 0.26;
+    p.strings = 0.3;
+    p.shut = 1300.0;
+    p.bass = 0.42;
+    p.tick = 0.2;
+    p.ticks = 2;
+  } else if (stop == 20) {
+    // The tunnel: everything runs, nothing has arrived.
+    p = rest(3, -17.0);
+    p.motif = 0.48;
+    p.quick = 6;
+    p.strings = 0.36;
+    p.shut = 1600.0;
+    p.brass = 0.34;
+    p.bass = 0.54;
+    p.tick = 0.3;
+    p.ticks = 4;
+    p.glide = 0.16;
+    p.drum = 0.36;
+    p.drums = 16;
+  } else if (stop == 21) {
+    // The cathedral.
+    p = rest(2, -14.0);
+    p.organ = 0.72;
+    p.full = 1.0;
+    p.bass = 0.74;
+    p.brass = 0.4;
+    p.strings = 0.42;
+    p.shut = 2600.0;
+    p.high = 0.3;
+    p.choir = 0.3;
+    p.motif = 0.3;
+    p.tune = 0.36;
+    p.drum = 0.55;
+    p.far = 1.2;
+  } else if (stop == 22) {
+    // The shock is heard once, on its own: here, what holds its breath.
+    p = rest(0, -25.0);
+    p.strings = 0.2;
+    p.shut = 3200.0;
+    p.high = 0.34;
+    p.bass = 0.34;
+    p.fog = 0.1;
+    p.fogAt = 140.0;
+    p.tick = 0.12;
+    p.ticks = 2;
+  } else if (stop == 23) {
+    // The Higgs field, everywhere.
+    p = rest(4, -18.0);
+    p.choir = 0.52;
+    p.organ = 0.26;
+    p.full = 0.1;
+    p.strings = 0.34;
+    p.shut = 1500.0;
+    p.bass = 0.36;
+    p.glass = 0.12;
+    p.far = 1.3;
+  } else if (stop == 24) {
+    // Down, for ever, to the strings.
+    p = rest(0, -23.0);
+    p.glide = -0.3;
+    p.fog = 0.18;
+    p.fogAt = 520.0;
+    p.strings = 0.24;
+    p.shut = 700.0;
+    p.bass = 0.3;
+    p.shimmer = 0.22;
+    p.far = 1.3;
+  }
+  return p;
+}
+
+// The bass of a chord. In the minor round it falls, a step at a time.
+fn bassOf(round: i32, chord: i32): f64 {
+  if (round == 1) return [33.0, 32.0, 30.0, 37.0][chord];
+  if (round == 2) return [30.0, 29.0, 32.0, 37.0][chord];
+  if (round == 3) return 32.0;
+  if (round == 4) return [30.0, 37.0, 30.0, 37.0][chord];
+  return 37.0;
+}
+// Its four voices above: most of them wait while one moves.
+fn voicesOf(round: i32, chord: i32): Array<f64> {
+  if (round == 1) return [52.0, [57.0, 59.0, 57.0, 56.0][chord], 61.0, 68.0];
+  if (round == 2) return [
+    [54.0, 53.0, 51.0, 53.0][chord],
+    [58.0, 56.0, 56.0, 56.0][chord],
+    61.0,
+    68.0,
+  ];
+  if (round == 3) return [51.0, [56.0, 57.0, 58.0, 60.0][chord], 63.0, 68.0];
+  if (round == 4) return [
+    [54.0, 53.0, 54.0, 53.0][chord],
+    [58.0, 56.0, 58.0, 56.0][chord],
+    61.0,
+    68.0,
+  ];
+  return [49.0, 56.0, 61.0, 68.0];
+}
+
+// The light of hydrogen, forty octaves down, in hertz: its red line, its
+// blue-green, its blue and its violet (Balmer, 1885).
+export fn lightOf(line: i32): f64 {
+  const from = 1.0 / (line + 3).toF64().pow(2.0);
+  return 299792458.0 * 10967757.0 * (0.25 - from) / (2.0).pow(40.0);
+}
+// The nearest notes of a keyboard. Where there is no atom, the last is an
+// octave above the first; at CERN it is the protons' own, which turn 11,245
+// times a second: four octaves down, the major third the round lacked.
+export fn noteOf(round: i32, line: i32): f64 {
+  if (line == 3 && round == 0) return 80.0;
+  if (line == 3 && round != 1) return 77.0;
+  return [68.0, 73.0, 75.0, 76.0][line];
+}
+
+// --- The players -----------------------------------------------------------
+
+// Those who hold the four chords.
+fn chords(mix: inout Mix, p: Parts, a: inout Chord, b: inout Chord): void {
+  for (let i = 0; i < 4; i++) {
+    const voices = voicesOf(p.round, i);
+    const low = bassOf(p.round, i);
+    if (p.strings > 0.0) {
+      a.clear();
+      a.bowed(low + 12.0, 0.85, p.shut * 0.7);
+      for (let v = 0; v < 4; v++) a.bowed(voices[v], 0.62 - 0.05 * v.toF64(), p.shut);
+      if (p.high > 0.0) {
+        a.bowed(voices[2] + 12.0, p.high, p.shut * 1.6);
+        a.bowed(voices[3] + 12.0, p.high * 0.9, p.shut * 1.6);
+      }
+      const g = a.sound();
+      mix.lay(a, i, g * p.strings, 0.42 * p.far, 1.5, 1.7, 0.3);
+    }
+    if (p.organ > 0.0) {
+      a.clear();
+      a.organ(low + 12.0, 0.9, p.full * 0.7);
+      for (let v = 0; v < 4; v++) a.organ(voices[v], 0.62, p.full);
+      if (p.full > 0.5) a.organ(voices[2] + 12.0, 0.4, p.full);
+      const g = a.sound();
+      mix.lay(a, i, g * p.organ, 0.62 * p.far, 0.16, 0.35, 0.12);
+    }
+    if (p.choir > 0.0) {
+      a.clear();
+      for (let v = 0; v < 4; v++) a.sung(voices[v], 0.8);
+      const g = a.sound();
+      mix.lay(a, i, g * p.choir, 0.8 * p.far, 1.9, 2.0, 0.35);
+    }
+    if (p.brass > 0.0) {
+      blast(&a, low, voices[1], 230.0);
+      blast(&b, low, voices[1], 1500.0 + 900.0 * p.brass);
+      const dull = 0.8 * p.brass * a.sound();
+      const bright = 0.62 * p.brass * b.sound();
+      mix.blow(a, dull, b, bright, i, 0.55 * p.far);
+    }
+    if (p.tune > 0.0) {
+      // One of the four lines a chord: red, violet, blue, blue-green. Violins,
+      // and a horn far away.
+      const note = noteOf(p.round, [0, 3, 2, 1][i]);
+      a.clear();
+      a.bowed(note, 0.9, 2600.0);
+      a.bowed(note + 12.0, 0.3, 3600.0);
+      a.blown(note - 12.0, 0.42, 620.0);
+      const g = a.sound();
+      mix.lay(a, i, g * p.tune, 0.75 * p.far, 1.1, 1.3, 0.45);
+    }
+  }
+}
+fn blast(c: inout Chord, low: f64, voice: f64, shut: f64): void {
+  c.clear();
+  c.blown(low, 1.0, shut);
+  c.blown(low + 12.0, 0.8, shut);
+  c.blown(low + 19.0, 0.3, shut);
+  c.blown(low + 24.0, 0.34, shut);
+  c.blown(voice, 0.22, shut);
+}
+
+// The ground: a tone that goes from note to note, its overtones there for small
+// loudspeakers.
+fn ground(mix: inout Mix, p: Parts): void {
+  let f = hertz(bassOf(p.round, 3));
+  let phase = 0.0;
+  let e = 0.0;
+  // A first round is only counted: the second is tuned by a hair, so that it
+  // ends on a whole number of waves and its seam is not heard.
+  let turned = 0.0;
+  let hair = 1.0;
+  for (let i = 0; i < 2 * LONG; i++) {
+    if (i == LONG) hair = turned.round() / turned;
+    if ((i & 63) == 0) {
+      const into = (i & (CELL - 1)).toF64() / CELL.toF64();
+      f += (hertz(bassOf(p.round, i / CELL & 3)) - f) * 0.02;
+      e = 0.72 * p.bass * (0.8 + 0.2 * (into * Math.PI).sin());
+    }
+    if (i < LONG) {
+      turned += f / RATE;
+    } else {
+      const x = TAU * phase;
+      let y = x.sin() + 0.46 * (2.0 * x + 0.5).sin() + 0.24 * (3.0 * x + 1.7).sin();
+      y += 0.11 * (4.0 * x + 0.2).sin() + 0.05 * (6.0 * x + 2.1).sin();
+      mix.put(i, y * e, y * e, 0.05);
+      phase += f * hair / RATE;
+      if (phase >= 1.0) phase -= 1.0;
+    }
+  }
+}
+
+// The motif, its four notes against the three of a beat: each beat leans on
+// another of them, and a slow tune comes out of a quick one.
+fn motif(mix: inout Mix, p: Parts, dice: inout Dice): void {
+  const count = 16 * p.quick;
+  const step = LONG / count;
+  const long = (0.55 * step.toF64() / RATE).min(0.5);
+  const flute = Voice(0.022, long, 0.085, 4, 0.3, 0.0, 2600.0, 0.6 * p.far);
+  const above = Voice(0.018, long, 0.07, 2, 0.2, 0.0, 3000.0, 0.7 * p.far);
+  const harp = Voice(0.004, 0.0, 0.22, 7, 0.6, 0.0001, 2300.0, 0.55 * p.far);
+  const bows = Voice(0.009, 0.03, 0.055, 14, 0.8, 0.00005, 1100.0, 0.3 * p.far);
+  for (let i = 0; i < count; i++) {
+    let k = i & 3;
+    if (p.quick == 1) k = [0, 3, 2, 1][k];
+    let note = noteOf(p.round, k);
+    // On the fifth, the last note climbs from chord to chord.
+    if (p.round == 3 && k == 3) note = [76.0, 76.0, 77.0, 78.0][i / (count / 4)];
+    let own = 0.62;
+    if (p.quick == 1 && k == 0 || p.quick > 1 && i % p.quick == 0) own = 1.0;
+    const grows = 0.72 + 0.28 * (i.toF64() / count.toF64() * Math.PI).sin();
+    const loud = p.motif * own * grows * (0.92 + 0.16 * dice.next());
+    const pan = 0.42 * (i.toF64() * 0.83).sin();
+    const at = i * step + (dice.next() * 90.0).toI32();
+    if (p.who == 0) {
+      mix.tone(at, hertz(note), loud, pan, flute);
+      mix.tone(at, hertz(note + 12.0), loud * 0.22, -pan, above);
+    } else if (p.who == 1) {
+      felt(&mix, at, note, loud, pan, p.far);
+      if (p.quick == 1) felt(&mix, at + BEAT / 2, note - 12.0, loud * 0.35, -pan, p.far);
+    } else if (p.who == 2) {
+      // Two strands: one climbs while the other goes down.
+      const against = noteOf(p.round, 3 - k) - 12.0 * (1 - (i / 4 & 1)).toF64();
+      mix.tone(at, hertz(note), loud, 0.6, harp);
+      mix.tone(at + step / 2, hertz(against), loud * 0.8, -0.6, harp);
+    } else {
+      mix.tone(at, hertz([37.0, 44.0, 51.0, 49.0][k]), loud * 1.25, pan, bows);
+    }
+  }
+}
+// A hammer in felt, on two strings not quite alike.
+fn felt(mix: inout Mix, at: i32, note: f64, loud: f64, pan: f64, far: f64): void {
+  const f = hertz(note);
+  const dies = 0.62 * (440.0 / f).sqrt();
+  const one = Voice(0.007, 0.0, dies, 7, 0.52, 0.0004, 1300.0, 0.55 * far);
+  const two = Voice(0.007, 0.0, dies * 1.9, 5, 0.46, 0.0004, 1200.0, 0.55 * far);
+  mix.tone(at, f * 0.9998, loud * 0.62, pan, one);
+  mix.tone(at, f * 1.0003, loud * 0.5, pan * 0.6, two);
+}
+
+// The harmonics of a string, each in its turn; those that would choose between
+// major and minor are left out.
+fn shimmer(mix: inout Mix, p: Parts, dice: inout Dice): void {
+  const kept = [3, 4, 6, 8, 9, 12, 16, 18, 24, 32];
+  for (let turn = 0; turn < 22; turn++) {
+    const h = kept[(dice.next() * 10.0).toI32().min(9)].toF64();
+    const at = dice.place();
+    const long = samples(2.6 + 3.2 * dice.next());
+    const loud = p.shimmer * 0.34 * (3.0 / h).pow(0.42);
+    const pan = 0.8 * dice.swing();
+    const w = TAU * hertz(37.0) * h * (1.0 + 0.0012 * dice.swing()) / RATE;
+    const trembles = TAU * (4.6 + 2.2 * dice.next()) / RATE;
+    const gl = loud * ((1.0 - pan) * 0.5).sqrt() * 1.414;
+    const gr = loud * ((1.0 + pan) * 0.5).sqrt() * 1.414;
+    let e = 0.0;
+    for (let i = 0; i < long; i++) {
+      const s = i.toF64();
+      if ((i & 31) == 0) {
+        const u = (s / long.toF64() * Math.PI).sin();
+        e = u * u * (0.86 - 0.14 * (trembles * s).sin());
+      }
+      const x = (w * s).sin() + 0.16 * (2.0 * w * s + 0.6).sin() + 0.05 * (3.0 * w * s).sin();
+      mix.put(at + i, x * e * gl, x * e * gr, 0.7 * p.far);
+    }
+  }
+}
+
+// Octaves that all climb, the highest fading as another comes from below: it
+// rises for ever and is never higher (Shepard, 1964).
+fn glide(mix: inout Mix, p: Parts): void {
+  const ratio = (2.0).pow(1.0 / LONG.toF64());
+  for (let voice = 0; voice < 16; voice++) {
+    const j = (voice >> 1).toF64();
+    let own = 0.42 * p.glide.abs();
+    let root = 17.324;
+    if ((voice & 1) == 1) {
+      // Its fifth, softer.
+      own = own * 0.4;
+      root = root * 1.498307;
+    }
+    let f = root * (2.0).pow(j) / RATE;
+    // Where this octave ends the next begins, and their phases meet.
+    let phase = root * LONG.toF64() / RATE / Math.LN2 * ((2.0).pow(j) - 1.0);
+    phase -= phase.floor();
+    const side = 0.24 * (voice.toF64() * 1.05).sin();
+    let e = 0.0;
+    for (let i = 0; i < LONG; i++) {
+      if ((i & 63) == 0) {
+        const place = Math.log(f * RATE / 330.0) / Math.LN2 / 1.55;
+        e = own * (-place * place).exp();
+      }
+      const x = (TAU * phase).sin();
+      const y = e * (x + 0.22 * (1.0 - 2.0 * x * x));
+      let k = i;
+      if (p.glide < 0.0) k = LONG - 1 - i;
+      mix.put(k, y * (1.0 - side), y * (1.0 + side), 0.5);
+      phase += f;
+      if (phase >= 1.0) phase -= 1.0;
+      f = f * ratio;
+    }
+  }
+}
+
+// Noise kept in three bands, each swelling at its own pace; it ends as it
+// begins.
+fn fog(mix: inout Mix, p: Parts, dice: inout Dice): void {
+  const seam = 24000;
+  let l1 = sieve(p.fogAt, 2.4);
+  let l2 = sieve(p.fogAt * 1.5, 2.4);
+  let l3 = sieve(p.fogAt * 2.996, 3.4);
+  let r1 = sieve(p.fogAt, 2.4);
+  let r2 = sieve(p.fogAt * 1.5, 2.4);
+  let r3 = sieve(p.fogAt * 2.996, 3.4);
+  let g1 = 0.0;
+  let g2 = 0.0;
+  let g3 = 0.0;
+  for (let i = -4000; i < LONG + seam; i++) {
+    if ((i & 63) == 0) {
+      const t = TAU * i.toF64() / LONG.toF64();
+      g1 = 0.35 + 0.15 * (3.0 * t + 0.4).sin();
+      g2 = 0.19 + 0.12 * (4.0 * t + 2.0).sin();
+      g3 = 0.09 + 0.09 * (5.0 * t + 4.0).sin();
+    }
+    const a = dice.swing();
+    const c = dice.swing();
+    const nl = a + 0.4 * c;
+    const nr = c + 0.4 * a;
+    const l = l1.pass(nl) * g1 + l2.pass(nl) * g2 + l3.pass(nl) * g3;
+    const r = r1.pass(nr) * g1 + r2.pass(nr) * g2 + r3.pass(nr) * g3;
+    if (i >= 0) {
+      // Over the seam one noise goes as the other comes.
+      let e = p.fog;
+      if (i < seam) e = e * (i.toF64() / seam.toF64()).sqrt();
+      if (i >= LONG) e = e * ((LONG + seam - i).toF64() / seam.toF64()).sqrt();
+      mix.put(i, l * e, r * e, 0.4 * p.far);
+    }
+  }
+}
+
+// Small waves on stone.
+fn waves(mix: inout Mix, loud: f64, dice: inout Dice): void {
+  for (let wave = 0; wave < 7; wave++) {
+    const at = (wave.toF64() / 7.0 * LONG.toF64() + 9000.0 * dice.swing()).toI32();
+    const pan = 0.6 * dice.swing();
+    const own = 2.4 * loud * (0.6 + 0.4 * dice.next());
+    let a1 = 0.0;
+    let a2 = 0.0;
+    let b1 = 0.0;
+    let b2 = 0.0;
+    let deep = 0.0;
+    let e = 0.0;
+    let cut = 0.0;
+    for (let i = 0; i < samples(3.4); i++) {
+      if ((i & 31) == 0) {
+        const t = i.toF64() / RATE;
+        const u = ease(t / 1.1) * ease((3.4 - t) / 2.2);
+        e = own * u * u;
+        cut = under(260.0 + 2100.0 * u * u);
+      }
+      a1 += (dice.swing() - a1) * cut;
+      a2 += (a1 - a2) * cut;
+      b1 += (dice.swing() - b1) * cut;
+      b2 += (b1 - b2) * cut;
+      deep += ((a2 + b2) * 0.5 - deep) * 0.03;
+      mix.put(at + i, (a2 - deep) * e * (1.0 - pan), (b2 - deep) * e * (1.0 + pan), 0.25);
+    }
+  }
+}
+
+// Glass that a wet finger rubs, then lets ring: the lines of hydrogen where
+// they truly are, not where a keyboard has them.
+fn glass(mix: inout Mix, p: Parts, dice: inout Dice): void {
+  const rubbed = Voice(0.55, 0.3, 1.5, 3, 0.13, 0.0008, 4000.0, 0.8 * p.far);
+  const octave = Voice(0.7, 0.2, 1.1, 2, 0.1, 0.0, 4000.0, 0.8 * p.far);
+  for (let i = 0; i < 8; i++) {
+    let k = i & 3;
+    if (i >= 4) k = [0, 3, 2, 1][k];
+    // The violet is a minor third: a major round does without it.
+    if (p.round > 1 && k == 3) k = 0;
+    const at = i * (LONG / 8) + (dice.next() * 3000.0).toI32();
+    const pan = 0.5 * dice.swing();
+    mix.tone(at, lightOf(k), p.glass * 0.55, pan, rubbed);
+    mix.tone(at + 4000, lightOf(k) * 2.0, p.glass * 0.13, -pan, octave);
+  }
+}
+
+// Those who keep the time: a clock, a pulse, the drums.
+fn time(mix: inout Mix, p: Parts, dice: inout Dice): void {
+  if (p.tick > 0.0) {
+    for (let i = 0; i < 16 * p.ticks; i++) {
+      let own = 0.55;
+      if (i % p.ticks == 0) own = 1.0;
+      const pan = 0.5 * (i.toF64() * 1.9).sin();
+      mix.tick(i * (BEAT / p.ticks), [1750.0, 1390.0][i & 1], p.tick * own, pan, &dice);
+    }
+  }
+  if (p.heart > 0.0) {
+    for (let i = 0; i < 16; i++) {
+      mix.drum(i * BEAT, 47.0, p.heart, 0.085, 0.12);
+      mix.drum(i * BEAT + 9800, 54.0, p.heart * 0.62, 0.065, 0.12);
+    }
+  }
+  if (p.drum > 0.0) {
+    const each = LONG / p.drums;
+    for (let i = 0; i < p.drums; i++) {
+      let own = 1.0;
+      if (p.drums > 4 && (i & 3) != 0) own = 0.5;
+      mix.drum(i * each, 41.0, p.drum * own, 0.42, 0.5);
+      // The skin itself, struck.
+      mix.drum(i * each, 82.0, p.drum * own * 0.3, 0.12, 0.9);
+    }
+  }
+}
+
+// --- The hall --------------------------------------------------------------
+
+// What a cathedral answers to a clap: noise that dies in `last` seconds, its
+// high notes first. Kept as a spectrum, every sound sent there gets that
+// answer by one product.
+export fn hall(re: inout Array<f32>, im: inout Array<f32>, last: f64, seed: i32): void {
+  let dice = cast(seed);
+  let a = 0.0;
+  let b = 0.0;
+  let a2 = 0.0;
+  let b2 = 0.0;
+  let energy = 0.0;
+  const wait = samples(0.031);
+  const long = samples(last * 1.25).min(LONG - wait);
+  for (let i = 0; i < LONG; i++) {
+    re[i] = 0.0;
+    im[i] = 0.0;
+  }
+  for (let i = 0; i < long; i++) {
+    const t = i.toF64() / RATE;
+    const cut = under(620.0 + 6400.0 * (-t / 0.9).exp());
+    a += (dice.swing() - a) * cut;
+    b += (dice.swing() - b) * cut;
+    a2 += (a - a2) * 0.65;
+    b2 += (b - b2) * 0.65;
+    const g = (-6.9 * t / last).exp() * ease(t / 0.06) * ease((long - i).toF64() / 24000.0);
+    re[i + wait] = (a2 * g).toF32();
+    im[i + wait] = (b2 * g).toF32();
+    energy += (a2 * a2 + b2 * b2) * g * g;
+  }
+  const even = 1.0 / energy.sqrt() / LONG.toF64();
+  for (let i = 0; i < LONG; i++) {
+    re[i] = (re[i].toF64() * even).toF32();
+    im[i] = (im[i].toF64() * even).toF32();
+  }
+  fourier(&re, &im, -1.0);
+}
+fn answered(mix: inout Mix, re: Array<f32>, im: Array<f32>): void {
+  // What is under 150 hertz stays near: a large place would drown in it. Begun
+  // before the round, so that its seam is not heard.
+  const thin = under(150.0);
+  let dl = 0.0;
+  let dr = 0.0;
+  for (let i = LONG - 4000; i < LONG; i++) {
+    dl += (mix.farL[i].toF64() - dl) * thin;
+    dr += (mix.farR[i].toF64() - dr) * thin;
+  }
+  for (let i = 0; i < LONG; i++) {
+    const l = mix.farL[i].toF64();
+    const r = mix.farR[i].toF64();
+    dl += (l - dl) * thin;
+    dr += (r - dr) * thin;
+    mix.farL[i] = (l - dl).toF32();
+    mix.farR[i] = (r - dr).toF32();
+  }
+  fourier(&mix.farL, &mix.farR, -1.0);
+  for (let i = 0; i < LONG; i++) {
+    const x = mix.farL[i].toF64();
+    const y = mix.farR[i].toF64();
+    const u = re[i].toF64();
+    const v = im[i].toF64();
+    mix.farL[i] = (x * u - y * v).toF32();
+    mix.farR[i] = (x * v + y * u).toF32();
+  }
+  fourier(&mix.farL, &mix.farR, 1.0);
+  for (let i = 0; i < LONG; i++) {
+    const l = mix.farL[i].toF64();
+    const r = mix.farR[i].toF64();
+    mix.left[i] += (1.15 * l + 0.29 * r).toF32();
+    mix.right[i] += (1.15 * r + 0.29 * l).toF32();
+  }
+}
+
+// How loud it is to an ear, which hears low notes less and high ones more: the
+// root of the mean square of what is over 110 hertz.
+fn heard(mix: Mix, long: i32): f64 {
+  const low = under(110.0);
+  const high = under(1500.0);
+  let l1 = 0.0;
+  let r1 = 0.0;
+  let l2 = 0.0;
+  let r2 = 0.0;
+  let sum = 0.0;
+  for (let i = 0; i < long; i++) {
+    const l = mix.left[i].toF64();
+    const r = mix.right[i].toF64();
+    l1 += (l - l1) * low;
+    r1 += (r - r1) * low;
+    l2 += (l - l2) * high;
+    r2 += (r - r2) * high;
+    const x = l - l1 + 0.58 * (l - l2);
+    const y = r - r1 + 0.58 * (r - r2);
+    sum += x * x + y * y;
+  }
+  return (sum / (2.0 * long.toF64())).sqrt();
+}
+// What is too loud is bent, never cut.
+fn bent(x: f64): f64 {
+  return 0.95 * x / (1.0 + x * x).sqrt();
+}
+// The hall answers, and the whole is brought to its level.
+fn give(
+  mix: sink Mix,
+  left: inout Array<f32>,
+  right: inout Array<f32>,
+  hallRe: Array<f32>,
+  hallIm: Array<f32>,
+  level: f64,
+  long: i32,
+): void {
+  answered(&mix, hallRe, hallIm);
+  const gain = (10.0).pow(level / 20.0) / heard(mix, long);
+  for (let i = 0; i < long; i++) {
+    left[i] = bent(mix.left[i].toF64() * gain).toF32();
+    right[i] = bent(mix.right[i].toF64() * gain).toF32();
+  }
+}
+
+// --- What is asked for -----------------------------------------------------
+
+// A stop: its round of four chords, which goes on for ever.
+export fn play(
+  stop: i32,
+  left: inout Array<f32>,
+  right: inout Array<f32>,
+  hallRe: Array<f32>,
+  hallIm: Array<f32>,
+): void {
+  const p = partsOf(stop);
+  let mix = silence();
+  let dice = cast(100 + stop);
+  let a = blank(17 + stop);
+  let b = blank(71 + stop);
+  chords(&mix, p, &a, &b);
+  if (p.bass > 0.0) ground(&mix, p);
+  if (p.motif > 0.0) motif(&mix, p, &dice);
+  if (p.shimmer > 0.0) shimmer(&mix, p, &dice);
+  if (p.glide != 0.0) glide(&mix, p);
+  if (p.fog > 0.0) fog(&mix, p, &dice);
+  if (p.waves > 0.0) waves(&mix, p.waves, &dice);
+  if (p.glass > 0.0) glass(&mix, p, &dice);
+  time(&mix, p, &dice);
+  give(mix, &left, &right, hallRe, hallIm, p.level, LONG);
+}
+
+// What is heard once, in the first `ONCE` samples: 0 two protons that meet, 1
+// the first light, 2 a star that a black hole tears, 3 the bell a finger rings.
+export fn once(
+  which: i32,
+  left: inout Array<f32>,
+  right: inout Array<f32>,
+  hallRe: Array<f32>,
+  hallIm: Array<f32>,
+): void {
+  let mix = silence();
+  let dice = cast(900 + which);
+  let a = blank(300 + which);
+  let level = -15.0;
+  if (which == 0) {
+    shock(&mix, &a, &dice);
+    level = -13.0;
+  } else if (which == 1) {
+    dawn(&mix, &a, &dice);
+  } else if (which == 2) {
+    torn(&mix, &a, &dice);
+  } else {
+    mix.tone(0, 830.88, 0.3, 0.0, Voice(0.006, 0.0, 0.42, 3, 0.2, 0.002, 6000.0, 1.0));
+    level = -26.0;
+  }
+  give(mix, &left, &right, hallRe, hallIm, level, ONCE);
+  // It ends in silence.
+  const tail = 64000;
+  for (let i = ONCE - tail; i < ONCE; i++) {
+    const e = ease((ONCE - i).toF64() / tail.toF64());
+    left[i] = (left[i].toF64() * e).toF32();
+    right[i] = (right[i].toF64() * e).toF32();
+  }
+}
+
+// A breath drawn in, with no echo, so that nothing is left when it stops; then
+// the blow at 1.28 second, and what is born of it, many small bells more and
+// more apart.
+fn shock(mix: inout Mix, a: inout Chord, dice: inout Dice): void {
+  mix.air(0.0, 0.34, 1.16, 0.012, 240.0, 5200.0, 1.16, 0.05, &dice);
+  const hit = samples(1.28);
+  mix.drum(hit, 34.65, 1.25, 0.62, 0.35);
+  mix.drum(hit, 69.3, 0.62, 0.3, 0.3);
+  mix.air(1.28, 0.75, 0.004, 0.42, 7000.0, 260.0, 1.3, 0.7, &dice);
+  a.clear();
+  const chord = [25.0, 37.0, 44.0, 49.0, 53.0, 56.0, 61.0];
+  for (let i = 0; i < chord.length; i++) a.blown(chord[i], 0.9 - 0.08 * i.toF64(), 2300.0);
+  const g = a.sound();
+  mix.burst(a, 1.28, 0.85 * g, 0.7, 0.012, 1.25);
+  const born = [80.0, 85.0, 87.0, 89.0, 92.0, 97.0, 99.0, 101.0, 104.0];
+  for (let i = 0; i < 46; i++) {
+    const u = dice.next();
+    const note = born[(dice.next() * 9.0).toI32().min(8)];
+    const voice = Voice(0.003, 0.0, 0.26 + 0.3 * dice.next(), 2, 0.25, 0.002, 7000.0, 0.9);
+    const at = hit + samples(0.02 + 2.9 * u * u);
+    mix.tone(at, hertz(note), 0.085 * (1.0 - 0.75 * u), 0.9 * dice.swing(), voice);
+  }
+}
+// The fog lifts on the organ, and the four lines light up one by one.
+fn dawn(mix: inout Mix, a: inout Chord, dice: inout Dice): void {
+  const chord = [37.0, 49.0, 56.0, 61.0, 64.0, 68.0, 73.0];
+  a.clear();
+  for (let i = 0; i < chord.length; i++) a.organ(chord[i], 0.8, 0.45);
+  const pipes = a.sound();
+  mix.burst(a, 0.0, 0.62 * pipes, 0.8, 2.6, 1.15);
+  a.clear();
+  for (let i = 1; i < chord.length; i++) a.bowed(chord[i] + 12.0, 0.7, 2600.0);
+  const bows = a.sound();
+  mix.burst(a, 0.0, 0.4 * bows, 0.8, 2.8, 1.3);
+  mix.air(0.0, 0.16, 2.5, 0.35, 300.0, 6000.0, 2.6, 0.7, &dice);
+  for (let i = 0; i < 4; i++) {
+    const at = samples(1.7 + 0.512 * i.toF64());
+    const near = Voice(0.03, 0.1, 1.2, 2, 0.2, 0.001, 5000.0, 1.0);
+    const high = Voice(0.02, 0.05, 1.0, 3, 0.22, 0.001, 5000.0, 1.0);
+    mix.tone(at, lightOf(i), 0.2, 0.5 * dice.swing(), near);
+    mix.tone(at, lightOf(i) * 2.0, 0.2, 0.7 * dice.swing(), high);
+  }
+}
+// It is pulled longer and longer: a groan that slides down as it swells, then
+// the blow at 3.4 seconds, when it is nearest.
+fn torn(mix: inout Mix, a: inout Chord, dice: inout Dice): void {
+  let one = 0.0;
+  let two = 0.0;
+  let e = 0.0;
+  let cut = 0.0;
+  let low = 0.0;
+  for (let i = 0; i < samples(6.2); i++) {
+    const t = i.toF64() / RATE;
+    if ((i & 31) == 0) {
+      e = ease(t / 3.4) * ease((6.2 - t) / 2.4);
+      cut = under(160.0 + 1500.0 * e * e);
+    }
+    const f = 138.6 * (2.0).pow(-t / 3.1) / RATE;
+    one += f;
+    two += f * 1.0061;
+    const saw = 2.0 * (one - one.floor() + two - two.floor()) - 2.0;
+    low += (saw * 0.4 - low) * cut;
+    mix.put(i, 0.8 * low * e, 0.8 * low * e, 0.8);
+  }
+  mix.air(0.4, 0.2, 3.0, 0.7, 200.0, 2600.0, 3.0, 0.7, &dice);
+  mix.drum(samples(3.4), 34.65, 0.95, 0.7, 0.3);
+  a.clear();
+  const chord = [25.0, 32.0, 37.0, 44.0, 52.0];
+  for (let i = 0; i < chord.length; i++) a.blown(chord[i], 0.9, 1500.0);
+  const g = a.sound();
+  mix.burst(a, 3.3, 0.62 * g, 0.7, 0.35, 0.95);
+}

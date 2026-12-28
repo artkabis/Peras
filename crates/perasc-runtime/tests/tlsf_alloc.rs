@@ -44,6 +44,7 @@ struct Heap {
     check_leaks: TypedFunc<(), ()>,
     end_fn: TypedFunc<(), i32>,
     trim_fn: TypedFunc<(), ()>,
+    next_live: TypedFunc<i32, i32>,
     buf_new: TypedFunc<(i32, i32, i32), i32>,
     buf_reserve: TypedFunc<(i32, i32, i32, i32), ()>,
     buf_release: TypedFunc<(i32, i32), ()>,
@@ -110,6 +111,7 @@ impl Heap {
             check_leaks: instance.get_typed_func(&store, "check_leaks")?,
             end_fn: instance.get_typed_func(&store, "heap_end")?,
             trim_fn: instance.get_typed_func(&store, "trim")?,
+            next_live: instance.get_typed_func(&store, "next_live")?,
             buf_new: instance.get_typed_func(&store, "buf_new")?,
             buf_reserve: instance.get_typed_func(&store, "buf_reserve")?,
             buf_release: instance.get_typed_func(&store, "buf_release")?,
@@ -187,10 +189,11 @@ impl Heap {
 
     /// Walks every block of the heap, checking how they are laid out: they
     /// follow each other up to the end, each knows the one before it, and two
-    /// free blocks are never neighbours. Returns the free blocks.
+    /// free blocks are never neighbours, and `next_live` lists those that are
+    /// alive, neither free nor kept for reuse. Returns the free blocks.
     fn walk(&mut self) -> Vec<(u32, u32)> {
         let end = self.end();
-        let mut free = Vec::new();
+        let (mut free, mut alive) = (Vec::new(), Vec::new());
         let mut block = HEAP_BASE;
         let mut previous = 0;
         let mut previous_free = false;
@@ -209,6 +212,8 @@ impl Heap {
             );
             if is_free {
                 free.push((block, size));
+            } else if word & 2 == 0 {
+                alive.push(block + 16);
             }
             previous = block;
             previous_free = is_free;
@@ -216,6 +221,15 @@ impl Heap {
         }
         assert_eq!(block, end, "the blocks do not reach the end");
         assert!(!previous_free, "a free block ends the heap");
+        let mut listed = Vec::new();
+        let mut after = 0;
+        while let Ok(next) = self.next_live.call(&mut self.store, after)
+            && next != 0
+        {
+            listed.push(u(next));
+            after = next;
+        }
+        assert_eq!(listed, alive, "the live blocks, as `next_live` lists them");
         free
     }
 
@@ -267,7 +281,11 @@ fn it_is_valid_webassembly_with_the_exports_of_the_debug_allocator() {
         names
     };
     assert!(wasmparser::validate(TLSF_ALLOCATOR).is_ok());
+    // `live` tells the linker that a module's reads are to be looked at
+    // (decision 0093): the debug allocator's alone.
     let mut debug = exports(DEBUG_ALLOCATOR);
+    assert!(debug.contains(&"live".to_owned()));
+    debug.retain(|name| name != "live");
     debug.push("heap_end".to_owned());
     debug.sort();
     assert_eq!(exports(TLSF_ALLOCATOR), debug);

@@ -10,11 +10,11 @@ publish.workspace = true
 
 [dependencies]
 perasc-ir.workspace = true
+perasc-syntax.workspace = true
 wasm-encoder.workspace = true
 
 [dev-dependencies]
 perasc-check.workspace = true
-perasc-syntax.workspace = true
 wasmparser.workspace = true
 
 [lints]

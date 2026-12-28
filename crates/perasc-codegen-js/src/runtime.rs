@@ -302,9 +302,46 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
         "const $describe = (v) => { switch (typeof v) { case \"undefined\": return \"undefined\"; case \"string\": return `the string ${JSON.stringify(v.slice(0, 40))}`; case \"number\": case \"boolean\": return `the ${typeof v} ${String(v)}`; case \"bigint\": return `the bigint ${String(v)}n`; case \"function\": return \"a function\"; default: return v === null ? \"null\" : Array.isArray(v) ? \"an array\" : `an object (${v.constructor?.name ?? \"Object\"})`; } };",
     ),
     (
-        "$shape",
+        "$ranges",
         &[],
-        "const $ranges = { i8: [-128, 127], i16: [-32768, 32767], i32: [-2147483648, 2147483647], u8: [0, 255], u16: [0, 65535], u32: [0, 4294967295] };\nconst $shape = (s) => { if (typeof s === \"string\") { if (s in $ranges) { const [lo, hi] = $ranges[s]; return (v, bad) => (Number.isInteger(v) && v >= lo && v <= hi ? v + 0 : bad(v)); } switch (s) { case \"f64\": return (v, bad) => (typeof v === \"number\" ? v : bad(v)); case \"f32\": return (v, bad) => (typeof v === \"number\" && (v !== v || Math.fround(v) === v) ? v : bad(v)); case \"i64\": return (v, bad) => (typeof v === \"bigint\" && BigInt.asIntN(64, v) === v ? v : bad(v)); case \"u64\": return (v, bad) => (typeof v === \"bigint\" && BigInt.asUintN(64, v) === v ? v : bad(v)); case \"bool\": return (v, bad) => (typeof v === \"boolean\" ? v : bad(v)); case \"string\": return (v, bad) => (typeof v === \"string\" ? v : bad(v)); case \"void\": return () => undefined; case \"opaque\": return (v, bad) => (v === null || v === undefined ? bad(v) : v); default: return (v) => v; } } switch (s[0]) { case \"array\": { const e = $shape(s[1]); return (v, bad) => { if (!Array.isArray(v)) return bad(v); const n = v.length; const out = new Array(n); for (let i = 0; i < n; i++) out[i] = e(v[i], bad); return out; }; } case \"option\": { const e = $shape(s[1]); return (v, bad) => (v === null || v === undefined ? undefined : e(v, bad)); } case \"set\": { const e = $shape(s[1]); return (v, bad) => { if (!(v instanceof Set)) return bad(v); const out = new Set(); for (const x of v) out.add(e(x, bad)); return out; }; } case \"map\": { const k = $shape(s[1]); const e = $shape(s[2]); return (v, bad) => { if (!(v instanceof Map)) return bad(v); const out = new Map(); for (const [a, b] of v) out.set(k(a, bad), e(b, bad)); return out; }; } case \"tuple\": { const es = s[1].map($shape); return (v, bad) => (Array.isArray(v) && v.length === es.length ? es.map((e, i) => e(v[i], bad)) : bad(v)); } case \"struct\": { const ks = Object.keys(s[1]); const es = ks.map((k) => $shape(s[1][k])); return (v, bad) => { if (typeof v !== \"object\" || v === null) return bad(v); const o = {}; for (let i = 0; i < ks.length; i++) o[ks[i]] = es[i](v[ks[i]], bad); return o; }; } case \"enum\": { const vs = {}; for (const k of Object.keys(s[1])) vs[k] = s[1][k].map($shape); return (v, bad) => (typeof v === \"object\" && v !== null && typeof v.kind === \"string\" && Object.hasOwn(vs, v.kind) && Array.isArray(v.values) && v.values.length === vs[v.kind].length ? { kind: v.kind, values: vs[v.kind].map((e, i) => e(v.values[i], bad)) } : bad(v)); } case \"host\": return (v, bad) => (typeof globalThis[s[1]] === \"function\" && v instanceof globalThis[s[1]] ? v : bad(v)); default: return (v) => v; } };",
+        "const $ranges = { i8: [-128, 127], i16: [-32768, 32767], i32: [-2147483648, 2147483647], u8: [0, 255], u16: [0, 65535], u32: [0, 4294967295] };",
+    ),
+    (
+        "$shape",
+        &["$ranges"],
+        "const $shape = (s) => { if (typeof s === \"string\") { if (s in $ranges) { const [lo, hi] = $ranges[s]; return (v, bad) => (Number.isInteger(v) && v >= lo && v <= hi ? v + 0 : bad(v)); } switch (s) { case \"f64\": return (v, bad) => (typeof v === \"number\" ? v : bad(v)); case \"f32\": return (v, bad) => (typeof v === \"number\" && (v !== v || Math.fround(v) === v) ? v : bad(v)); case \"i64\": return (v, bad) => (typeof v === \"bigint\" && BigInt.asIntN(64, v) === v ? v : bad(v)); case \"u64\": return (v, bad) => (typeof v === \"bigint\" && BigInt.asUintN(64, v) === v ? v : bad(v)); case \"bool\": return (v, bad) => (typeof v === \"boolean\" ? v : bad(v)); case \"string\": return (v, bad) => (typeof v === \"string\" ? v : bad(v)); case \"void\": return () => undefined; case \"opaque\": return (v, bad) => (v === null || v === undefined ? bad(v) : v); default: return (v) => v; } } switch (s[0]) { case \"array\": { const e = $shape(s[1]); return (v, bad) => { if (!Array.isArray(v)) return bad(v); const n = v.length; const out = new Array(n); for (let i = 0; i < n; i++) out[i] = e(v[i], bad); return out; }; } case \"option\": { const e = $shape(s[1]); return (v, bad) => (v === null || v === undefined ? undefined : e(v, bad)); } case \"set\": { const e = $shape(s[1]); return (v, bad) => { if (!(v instanceof Set)) return bad(v); const out = new Set(); for (const x of v) out.add(e(x, bad)); return out; }; } case \"map\": { const k = $shape(s[1]); const e = $shape(s[2]); return (v, bad) => { if (!(v instanceof Map)) return bad(v); const out = new Map(); for (const [a, b] of v) out.set(k(a, bad), e(b, bad)); return out; }; } case \"tuple\": { const es = s[1].map($shape); return (v, bad) => (Array.isArray(v) && v.length === es.length ? es.map((e, i) => e(v[i], bad)) : bad(v)); } case \"struct\": { const ks = Object.keys(s[1]); const es = ks.map((k) => $shape(s[1][k])); return (v, bad) => { if (typeof v !== \"object\" || v === null) return bad(v); const o = {}; for (let i = 0; i < ks.length; i++) o[ks[i]] = es[i](v[ks[i]], bad); return o; }; } case \"enum\": { const vs = {}; for (const k of Object.keys(s[1])) vs[k] = s[1][k].map($shape); return (v, bad) => (typeof v === \"object\" && v !== null && typeof v.kind === \"string\" && Object.hasOwn(vs, v.kind) && Array.isArray(v.values) && v.values.length === vs[v.kind].length ? { kind: v.kind, values: vs[v.kind].map((e, i) => e(v.values[i], bad)) } : bad(v)); } case \"host\": return (v, bad) => (typeof globalThis[s[1]] === \"function\" && v instanceof globalThis[s[1]] ? v : bad(v)); default: return (v) => v; } };",
+    ),
+    // Decision 0093: what JavaScript gives an exported function, in a debug
+    // build, held to its type. The first part of `v` that `s` does not fit is
+    // found with its path; a typed array, or any other object that is not a
+    // plain array, is taken as it is.
+    (
+        "$given",
+        &["$ranges"],
+        r#"const $types = { f32: "number", f64: "number", bool: "boolean", string: "string" };
+const $shown = (v) => (typeof v === "string" ? JSON.stringify(v) : typeof v === "bigint" ? `${v}n` : typeof v === "object" && v ? {}.toString.call(v) : String(v)).slice(0, 40);
+const $misfit = (s, v) => {
+if (typeof s === "string") return (s in $ranges ? Number.isInteger(v) && v >= $ranges[s][0] && v <= $ranges[s][1] : s in $types ? typeof v === $types[s] || (s === "string" && v instanceof Uint8Array) : typeof v !== "bigint" || s === "any" || BigInt[s === "u64" ? "asUintN" : "asIntN"](64, v) === v) ? undefined : ["", v, s];
+const [kind, a, b] = s;
+if (kind === "host") return;
+if (kind === "option") return v === undefined ? v : $misfit(a, v);
+if (typeof v !== "object" || !v) return ["", v, kind];
+let bad;
+const at = (path, s, v) => (bad = $misfit(s, v)) && (bad[0] = path() + bad[0]);
+if (kind === "array") Array.isArray(v) && v.some((x, i) => at(() => `[${i}]`, a, x));
+else if (kind === "set") v instanceof Set && [...v].some((x) => at(() => `.has(${$shown(x)})`, a, x));
+else if (kind === "map") v instanceof Map && [...v].some(([k, x]) => at(() => `.has(${$shown(k)})`, a, k) || at(() => `.get(${$shown(k)})`, b, x));
+else if (kind === "enum") a[v.kind]?.some((s, i) => at(() => `.values[${i}]`, s, v.values[i]));
+else for (const k in a) if (at(() => (kind === "tuple" ? `[${k}]` : `.${k}`), a[k], v[k])) break;
+return bad;
+};
+const $given = (shapes, values) => {
+let i = 0;
+for (const name in values) {
+const bad = $misfit(shapes[i++], values[name]);
+if (bad) throw new (typeof bad[1] === "bigint" || (typeof bad[1] === "number" && bad[2] in $ranges) ? RangeError : TypeError)(MISFIT.replace("{name}", () => name.replace("$", "") + bad[0]).replace("{value}", () => $shown(bad[1])).replace("{type}", bad[2]));
+}
+};"#,
     ),
     (
         "$valid",
@@ -367,5 +404,6 @@ pub fn source(name: &str, options: &crate::Options) -> String {
     source
         .replace("BOUNDS", &crate::expr::string_literal(&options.bounds))
         .replace("OVERFLOW", &crate::expr::string_literal(&options.overflow))
+        .replace("MISFIT", &crate::expr::string_literal(&options.misfit))
         .replace("DEBUG ?", if debug { "true ?" } else { "false ?" })
 }

@@ -10,8 +10,9 @@ _Version française : [README.fr.md](README.fr.md)._
 - **One matter** makes every shape: the same points, 262,144 on a phone and a million on a computer, are strings, then the universe, a galaxy, a cell, an atom, and flow from one to the next. What is solid, the Earth, the tunnel, the detector, gathers from them.
 - **Matter is touched**: a finger, or the mouse, parts it. The points go round it and tremble at its edge, its wake curls and closes behind it, the strings ring, and what is firm gives a little, as if seen through water. A finger that goes slowly feels matter, a fast one turns the view, two bring it closer; a phone that can shakes a little.
 - **The words** come when they are asked for: a title passes, a label stays, a touch opens the explanation and the scene moves aside.
+- **Sound** comes when it is asked for too, and until then nothing of it is computed nor fetched. Each stop has its own music, which Peras computes as one comes near; all turn on the same chords and one clock, so that they flow into one another whichever way the ring is turned, behind a breath of air when it is turned fast. Where the eye rests, a voice says what is on the screen, and its words are written under it.
 
-`pnpm --filter peras-example-infinities dev`, or `build`, which writes one file, `dist/index.html`, some 250 KB compressed, the WebAssembly in it, and its pictures beside it, 6.1 MB, each asked for when the ring comes near its scene. A browser refuses its worker when the file is opened from the disk: serve it.
+`pnpm --filter peras-example-infinities dev`, or `build`, which writes one file, `dist/index.html`, some 310 KB compressed, the WebAssembly in it, and beside it its pictures, 6.1 MB, and its voice, 1.7 MB a language, each asked for when the ring comes near its scene. A browser refuses its worker when the file is opened from the disk: serve it.
 
 ## What is computed
 
@@ -31,6 +32,18 @@ _Version française : [README.fr.md](README.fr.md)._
 - **The fluid**, `src/fluid.peras`, for the finger: a sheet the size of the screen, 128 cells a side on a phone and 256 on a computer, sixty steps a second. Its whirls are carried by the flow itself (Stam, 1999). What pushes matter apart is sound, which in the space of waves only turns from speed to pressure and back: it is followed exactly, however long the step, by the Fourier transforms of gravity. A test holds the speed of its rings, the fading of its whirls, and that these push nothing apart. A step takes some 3 ms on the first sheet and 8 on the second, in a look on one machine; six seconds after the last touch nothing is computed any more.
 
 The colours of the hot gas are Planck's law seen by an eye. The same ripples are shown from one end to the other: what is a bright place in the fog becomes a cluster. The map of the first light between the two is of the true sky, not of this cube.
+
+## What is heard
+
+There is no sound in space: this is music, made for the scene (idea I111). Three things in it come from what is seen.
+
+- **The motif** is the light of hydrogen. Its four visible lines, red, blue-green, blue and violet, forty octaves down, are 415.3, 560.7, 628.0 and 664.5 hertz. The glass rings them there; the organ plays the nearest notes it has, G♯, C♯, D♯ and E, 20 hundredths of a half tone away at most. They come with the first atoms, at the first light, not before.
+- **The major third** is CERN's. Protons turn there 11,245 times a second: four octaves down, 702.8 hertz, an E♯ within 11 hundredths. The round, minor until then, has no third before the first atoms, and is major from the ring to the Higgs field.
+- **Two sounds go one way for ever**, up while space stretches, down below what anyone has seen: octaves that glide together, the last one fading as another comes in (Shepard, 1964).
+
+`score.peras` is the whole orchestra, 49 KB of WebAssembly, 17 KB compressed, and no recording. An organ, strings, a choir and low brass are lines put in a spectrum, each as wide as many players make it, turned into sound by a Fourier transform, as gravity is; so a chord goes round with no seam. The hall is noise that dies in five seconds, and every sound is given its answer by one product. A worker plays a stop at a time (`band.ts`), the page lays them on one clock (`sound.ts`), and the shock of the two protons is heard with the picture, 8 milliseconds apart where it was measured, one computer at sixty pictures a second. Turned off, the musicians leave with all they played.
+
+**The voice** is synthetic, and no one's. It was recorded beforehand, for the browser's own is missing on some phones: by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (hexgrad, Apache 2.0), from the phonetics of each sentence. In French, the way of speaking is that of the SIWIS corpus (Honnet, Lazaridis, Garner and Yamagishi, University of Edinburgh, 2017, CC BY 4.0), with a man's timbre. What it says is in `guide.json`, with when each sentence begins.
 
 ## How right it is
 

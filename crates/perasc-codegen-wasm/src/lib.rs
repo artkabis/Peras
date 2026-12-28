@@ -16,6 +16,7 @@ use perasc_ir::{
     BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, Function, HostMath, IntKind,
     JsShape, MapShape, MathOp, Module, Pass, RuntimeFn, Shape, Stmt, Ty, UnOp, VecOp,
 };
+use perasc_syntax::javascript::{exported, safe};
 use wasm_encoder::{
     BlockType, CodeSection, ConstExpr, DataCountSection, DataSection, EntityType, ExportKind,
     ExportSection, Function as WasmFunction, FunctionSection, GlobalSection, GlobalType, Ieee32,
@@ -1749,6 +1750,10 @@ pub struct Runtime<'a> {
     /// The message of an integer overflow, in a debug build: `bounds` is
     /// called with a length of -1.
     pub overflow: &'a str,
+    /// In a debug build, `$given`, which holds the values JavaScript gives to
+    /// their types, and `$shapes`, those of each exported function's
+    /// parameters (decision 0093).
+    pub given: Option<&'a str>,
     /// When the module uses WebAssembly SIMD, in its runtime or its loops:
     /// the message thrown before loading it where the engine has none.
     pub simd: Option<&'a str>,
@@ -1867,34 +1872,122 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
     {
         js.push_str(VALUE_HELPERS);
     }
-    let mut slots = 0;
-    for f in module.functions.iter().filter(|f| f.exported) {
-        if let Some(shape) = &f.shape {
-            js.push_str(&strings::number_slots(
-                &object_wrapper(&f.name, shape),
-                &mut slots,
-            ));
-        } else if f.ret == Ty::Bool {
-            let _ = writeln!(
-                js,
-                "export const {0} = (...args) => $wasm.{0}(...args) !== 0;",
-                f.name
-            );
-        } else {
-            let _ = writeln!(js, "export const {0} = $wasm.{0};", f.name);
-        }
+    let given = runtime.and_then(|r| r.given);
+    if let Some(given) = given {
+        js.push_str(given);
+    }
+    let (areas, stops) = function_exports(module, heap, given.is_some(), &mut js);
+    if stops && module.globals.iter().any(|g| g.ty == Ty::Borrowed) {
+        js.push_str("$variables();\n");
     }
     if heap {
-        js.push_str(&heap_export(module, threads, slots > 0));
+        js.push_str(&heap_export(module, threads, areas, stops));
     }
     if js.contains(HELPERS_MARKER) {
-        let helpers = used_helpers(HEAP_HELPERS, &js);
+        let helpers = used_helpers(&heap_helpers(stops, areas), &js);
         js = js.replacen(HELPERS_MARKER, &helpers, 1);
     }
     // Decision 0058: the messages held given back, at the end of the
     // exports, which a page built by `vite-plugin-peras` keeps too.
     js.push_str(WORKER_REPLAY);
     js
+}
+
+/// The exported functions, as a loader gives them to JavaScript, `given` where
+/// it holds what they are given to its types; whether one borrows a string,
+/// for which it keeps a block (decision 0065), and whether one may leave blocks
+/// when an error stops it.
+fn function_exports(module: &Module, heap: bool, given: bool, js: &mut String) -> (bool, bool) {
+    let (mut slots, mut stops) = (0, false);
+    // Finding F319: a function that holds a block, or makes one through what
+    // it calls, leaves it when an error stops it, whatever stops it.
+    let holds = |f: &Function| f.locals.iter().any(|l| l.ty == Ty::Owned);
+    let held = heap && module.functions.iter().any(holds);
+    let makes = perasc_ir::frame::allocating(&module.functions);
+    for (f, makes) in module.functions.iter().zip(makes) {
+        if !f.exported {
+            continue;
+        }
+        let leaves = held && (makes.is_some() || holds(f));
+        stops |= leaves;
+        let given = given && f.param_count > 0;
+        let value = if f.shape.is_some() || leaves || given || f.ret == Ty::Bool {
+            wrapper(f, leaves, given, &mut slots)
+        } else {
+            ["$wasm.", &f.name].concat()
+        };
+        let (before, after) = exported(&f.name);
+        let name = safe(&f.name);
+        for piece in [before, "const ", &name, " = ", &value, ";\n", &after] {
+            js.push_str(piece);
+        }
+    }
+    (slots > 0, stops)
+}
+
+/// An exported function JavaScript cannot call as it is: its values looked at
+/// (`given`), changed to what WebAssembly takes, and its result back.
+fn wrapper(f: &Function, leaves: bool, given: bool, slots: &mut usize) -> String {
+    let (params, body) = if let Some(shape) = &f.shape {
+        object_wrapper(&f.name, shape, leaves)
+    } else {
+        // Named one by one where a call may leave blocks or its values are
+        // looked at: spread, they would slow a small one.
+        let params = if leaves || given {
+            let names: Vec<String> = f.params().map(|l| safe(&l.name)).collect();
+            names.join(", ")
+        } else {
+            "...args".to_owned()
+        };
+        let flag = if f.ret == Ty::Bool { " !== 0" } else { "" };
+        let body = [&call(&f.name, &params, leaves), flag].concat();
+        (params, body)
+    };
+    let mut body = strings::number_slots(&body, slots);
+    if given {
+        if !body.starts_with('{') {
+            body = ["{ return ", &body, "; }"].concat();
+        }
+        let shapes = ["{ $given($shapes.", &f.name, ", { ", &params, " }); "].concat();
+        body = [&shapes, body.as_str(), " }"].concat();
+    }
+    ["(", &params, ") => ", &body].concat()
+}
+
+/// A call of a function of the module; through `$call` where it may leave
+/// blocks when an error stops it (finding F319).
+fn call(name: &str, args: &str, leaves: bool) -> String {
+    let (open, comma) = match (leaves, args.is_empty()) {
+        (false, _) => ("$wasm.", "("),
+        (true, true) => ("$call($wasm.", ""),
+        (true, false) => ("$call($wasm.", ", "),
+    };
+    [open, name, comma, args, ")"].concat()
+}
+
+/// The heap's helpers, piece by piece. Where a call may be stopped with
+/// blocks of its own (`stops`), `$call` has them given back once its stack
+/// is gone, by `$settle`: every block but the arrays the page holds, noted as
+/// they are made, and those of the module's variables, noted by `$variables`
+/// as it starts, each a handle and the data it points to. After a memory bug
+/// nothing is given back: the memory is not to be trusted (finding F319).
+/// Elsewhere, nothing is noted.
+fn heap_helpers(stops: bool, areas: bool) -> String {
+    let [arrays, stopped, page, owner, released, given] = HEAP_HELPERS;
+    let (collect, hold, drop, free) = if stops {
+        (
+            "{ $arrays.delete(h); $runtime.buf_release(h, 0); }",
+            " $arrays.add(h);",
+            " $arrays.delete(h);",
+            if areas { "$freeAreas();\n  " } else { "" },
+        )
+    } else {
+        ("$runtime.buf_release(h, 0)", "", "", "")
+    };
+    [
+        arrays, free, stopped, collect, page, hold, owner, drop, released, drop, given,
+    ]
+    .concat()
 }
 
 /// Where the heap's helpers go in a loader, once it is known which it uses.
@@ -1971,16 +2064,17 @@ fn used_helpers(helpers: &str, rest: &str) -> String {
 /// An exported function taking or returning structures, as JavaScript objects:
 /// a parameter object is passed field by field, and the results, which
 /// WebAssembly returns as an array when there are several, become an object.
-fn object_wrapper(name: &str, shape: &JsShape) -> String {
-    let params: Vec<&str> = shape.params.iter().map(|(n, _)| n.as_str()).collect();
+/// Its parameters and its body.
+fn object_wrapper(name: &str, shape: &JsShape, leaves: bool) -> (String, String) {
+    let params: Vec<String> = shape.params.iter().map(|(n, _)| safe(n)).collect();
     let mut marshal = Marshal {
         frame: shape.frame,
         ..Marshal::default()
     };
-    for (param, value) in &shape.params {
+    for (param, (_, value)) in params.iter().zip(&shape.params) {
         flatten(param, value, false, &mut marshal);
     }
-    let call = format!("$wasm.{name}({})", marshal.args.join(", "));
+    let call = call(name, &marshal.args.join(", "), leaves);
     // WebAssembly returns the result, then the numbers of the `inout` objects.
     let back: usize = shape.writeback.iter().map(|(_, s)| numbers(s)).sum();
     let given = shape.result.as_ref().map_or(0, |r| r.scalars().len());
@@ -1992,7 +2086,7 @@ fn object_wrapper(name: &str, shape: &JsShape) -> String {
         .map(|result| rebuild(result, many, &mut index));
     let mut assigns = Vec::new();
     for (param, value) in &shape.writeback {
-        write_back(param, value, many, &mut index, &mut assigns);
+        write_back(&safe(param), value, many, &mut index, &mut assigns);
     }
     let assigns = assigns.join(" ");
     // `$` cannot start a Peras name, so `$r` never hides a parameter.
@@ -2003,33 +2097,29 @@ fn object_wrapper(name: &str, shape: &JsShape) -> String {
         (Some(value), true) => format!("const $r = {call}; return {value};"),
         (Some(value), false) => format!("const $r = {call}; {assigns} return {value};"),
     };
+    let params = params.join(", ");
     if marshal.pre.is_empty() {
         let body = if body.ends_with(';') {
             format!("{{ {body} }}")
         } else {
             body
         };
-        return format!("export const {name} = ({}) => {body};\n", params.join(", "));
+        return (params, body);
     }
     // Arrays are copied into buffers first, and released afterwards, also when
     // the call throws.
     let pre = marshal.pre.join(" ");
-    let body = if marshal.post.is_empty() {
+    let post = marshal.post.join(" ");
+    let body = if post.is_empty() {
         format!("{{ {pre} {body} }}")
-    } else if marshal.post.iter().any(|p| p.contains("$copyBack")) {
+    } else if post.contains("$copyBack") {
         // A copy back that cannot be made is thrown after every buffer is
         // released, so that none is left alive.
-        format!(
-            "{{ {pre} let $e; try {{ {body} }} finally {{ {} if ($e) throw $e; }} }}",
-            marshal.post.join(" ")
-        )
+        format!("{{ {pre} let $e; try {{ {body} }} finally {{ {post} if ($e) throw $e; }} }}")
     } else {
-        format!(
-            "{{ {pre} try {{ {body} }} finally {{ {} }} }}",
-            marshal.post.join(" ")
-        )
+        format!("{{ {pre} try {{ {body} }} finally {{ {post} }} }}")
     };
-    format!("export const {name} = ({}) => {body};\n", params.join(", "))
+    (params, body)
 }
 
 /// The columns of an array of structures: their kinds as JavaScript reads
@@ -2757,7 +2847,7 @@ fn runtime_imports(
 
 /// `__perasHeap`: the blocks alive, the check of leaks, the arrays made in
 /// the module's memory, and the threads its loops run on.
-fn heap_export(module: &Module, threads: bool, areas: bool) -> String {
+fn heap_export(module: &Module, threads: bool, areas: bool, stops: bool) -> String {
     let threads_count = if threads {
         "\n  threads: () => $threads.length + 1,"
     } else if module.functions.iter().any(|f| f.job) {
@@ -2765,7 +2855,7 @@ fn heap_export(module: &Module, threads: bool, areas: bool) -> String {
     } else {
         ""
     };
-    let (live, leaks) = strings::heap_counts(areas);
+    let (live, leaks) = strings::heap_counts(areas, stops);
     format!(
         "export const __perasHeap = {{\n  \
          live: {live},\n  \
@@ -2986,7 +3076,8 @@ const $tagOf = (kind, names) => {
 
 /// The loader's helpers for arrays and strings, which cross the boundary as
 /// copies: into a new buffer, and out of one.
-const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and out of one.\n\
+const HEAP_HELPERS: [&str; 6] = [
+    "// Arrays cross as copies: into a new buffer, and out of one.\n\
          const $kinds = { i32: [4, \"getInt32\", \"setInt32\"], i64: [8, \"getBigInt64\", \"setBigInt64\"], f32: [4, \"getFloat32\", \"setFloat32\"], f64: [8, \"getFloat64\", \"setFloat64\"], bool: [4, \"getInt32\", \"setInt32\"], u8: [1, \"getUint8\", \"setUint8\"], i8: [1, \"getInt8\", \"setInt8\"], i16: [2, \"getInt16\", \"setInt16\"], u16: [2, \"getUint16\", \"setUint16\"], u32: [4, \"getUint32\", \"setUint32\"], u64: [8, \"getBigUint64\", \"setBigUint64\"], ptr: [4, \"getInt32\", \"setInt32\"] };\n\
          // A `@frame` function makes no block of the heap (decision 0081).\n\
          const $notFrame = (name) => { throw new TypeError(`${name}: a @frame function takes a PerasArray, not an array it would copy into the module's memory`); };\n\
@@ -3018,13 +3109,42 @@ const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and ou
          $runtime.buf_release(h, 0);\n  \
          return out;\n\
          };\n\
+         const $arrays = new Set();\n\
+         const $stop = { due: false };\n\
+         const $call = (f, ...args) => {\n  \
+         try {\n    \
+         return f(...args);\n  \
+         } catch (e) {\n    \
+         if (!$stop.due && !(e.kind > 2)) {\n      \
+         $stop.due = true;\n      \
+         Promise.resolve().then($settle);\n    \
+         }\n    \
+         throw e;\n  \
+         }\n\
+         };\n\
+         const $settle = () => {\n  ",
+    "if (!$stop.due) return;\n  \
+         $stop.due = false;\n  \
+         const view = $dv();\n  \
+         const kept = new Set([...$arrays].flatMap((h) => [h, view.getUint32(h + 8, true)]));\n  \
+         for (let p = $runtime.next_live(0), next; p !== 0; p = next) {\n    \
+         next = $runtime.next_live(p);\n    \
+         if (!kept.has(p)) $runtime.release(p, 0);\n  \
+         }\n\
+         };\n\
+         const $variables = () => {\n  \
+         for (let p = $runtime.next_live(0); p !== 0; p = $runtime.next_live(p)) $arrays.add(p);\n  \
+         for (const h of $arrays) $arrays.delete($dv().getUint32(h + 8, true));\n\
+         };\n\
          // An array of numbers can also stay in the module's memory, and be\n\
          // passed and read with no copy: a `PerasArray`, made by `__perasHeap.array`.\n\
          const $typed = { i32: Int32Array, i64: BigInt64Array, f32: Float32Array, f64: Float64Array, bool: Int32Array, u8: Uint8Array, i8: Int8Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, u64: BigUint64Array };\n\
-         const $collected = new FinalizationRegistry((h) => $runtime.buf_release(h, 0));\n\
+         const $collected = new FinalizationRegistry((h) => ",
+    ");\n\
          class PerasArray {\n  \
          #h; #kind;\n  \
-         constructor(h, kind) { this.#h = h; this.#kind = kind; $collected.register(this, h, this); }\n  \
+         constructor(h, kind) { this.#h = h; this.#kind = kind; $collected.register(this, h, this);",
+    " }\n  \
          get kind() { return this.#kind; }\n  \
          get length() { return $dv().getUint32(this.#check(), true); }\n  \
          // A typed array over the elements, no copy: valid until the next call\n  \
@@ -3035,13 +3155,15 @@ const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and ou
          return new $typed[this.#kind]($runtime.memory.buffer, v.getUint32(h + 8, true), v.getUint32(h, true));\n  \
          }\n  \
          toArray() { return $fromBuf(this.#check(), this.#kind); }\n  \
-         release() { const h = this.#check(); $collected.unregister(this); this.#h = 0; $runtime.buf_release(h, 0); }\n  \
+         release() { const h = this.#check(); $collected.unregister(this); this.#h = 0;",
+    " $runtime.buf_release(h, 0); }\n  \
          $lend(kind) {\n    \
          const h = this.#check();\n    \
          if (kind !== this.#kind) throw new TypeError(`a PerasArray of ${this.#kind} where ${kind} is expected`);\n    \
          return h;\n  \
          }\n  \
-         $give(kind) { const h = this.$lend(kind); $collected.unregister(this); this.#h = 0; return h; }\n  \
+         $give(kind) { const h = this.$lend(kind); $collected.unregister(this); this.#h = 0;",
+    " return h; }\n  \
          #check() {\n    \
          if (this.#h === 0) throw new Error(\"this PerasArray was released, or given to a sink parameter\");\n    \
          return this.#h;\n  \
@@ -3265,7 +3387,8 @@ const HEAP_HELPERS: &str = "// Arrays cross as copies: into a new buffer, and ou
          const out = $readMap(h, strings, keyKind, kinds, build);\n  \
          $runtime.buf_release(h, 0);\n  \
          return out;\n\
-         };\n";
+         };\n",
+];
 
 /// A JavaScript string literal.
 fn js_string(text: &str) -> String {
@@ -3369,33 +3492,41 @@ pub fn dts(module: &Module) -> String {
             let params: Vec<String> = shape
                 .params
                 .iter()
-                .map(|(name, value)| format!("{name}: {}", ts_param(value)))
+                .map(|(name, value)| [&safe(name), ": ", &ts_param(value)].concat())
                 .collect();
             let result = shape
                 .result
                 .as_ref()
                 .map_or_else(|| "void".to_owned(), ts_shape);
-            let _ = writeln!(
-                out,
-                "export declare function {}({}): {result};",
-                f.name,
-                params.join(", ")
-            );
+            declaration(&mut out, &f.name, &params, &result);
             continue;
         }
         let params: Vec<String> = f
             .params()
-            .map(|p| format!("{}: {}", p.name, ts(p.ty)))
+            .map(|p| [&safe(&p.name), ": ", ts(p.ty)].concat())
             .collect();
-        let _ = writeln!(
-            out,
-            "export declare function {}({}): {};",
-            f.name,
-            params.join(", "),
-            ts(f.ret)
-        );
+        declaration(&mut out, &f.name, &params, ts(f.ret));
     }
     out
+}
+
+/// The TypeScript declaration of an exported function.
+fn declaration(out: &mut String, name: &str, params: &[String], result: &str) {
+    let (before, after) = exported(name);
+    let (name, params) = (safe(name), params.join(", "));
+    for piece in [
+        before,
+        "declare function ",
+        &name,
+        "(",
+        &params,
+        "): ",
+        result,
+        ";\n",
+        &after,
+    ] {
+        out.push_str(piece);
+    }
 }
 
 /// The TypeScript type of a scalar.

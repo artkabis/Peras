@@ -143,7 +143,7 @@ Here `xs` is released by `total` on the path that breaks, and as soon as the loo
 Releasing memory by hand is where C programs go wrong: releasing twice, using memory after releasing it, forgetting to release. In Peras the compiler inserts every release, and three checks guard the compiler itself:
 
 1. **A release verifier.** Before any code is generated, it proves that every heap value is released exactly once on every path: `return`, `break`, `continue` included. A program that would release twice or leak is not compiled; it is a bug in `perasc`, reported as such.
-2. **A debug allocator.** In development, released memory is poisoned and kept in quarantine, every block has a red zone, and leaks are counted. A memory bug throws a `PerasMemoryError` that names where the block was allocated and released:
+2. **A debug allocator.** In development, released memory is poisoned and kept in quarantine, a use of a released block is seen as its header is read, every block has a red zone, and leaks are counted. A memory bug throws a `PerasMemoryError` that names where the block was allocated and released:
 
    ```text
    PerasMemoryError: the block allocated at parse (alloc 1) is released a second time, at parse (release 2)

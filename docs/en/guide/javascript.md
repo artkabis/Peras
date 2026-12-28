@@ -49,6 +49,16 @@ big({ width: 30, height: 4 }); // true
 
 The loader converts at the boundary: an object passed in is copied field by field, so Peras never keeps a reference to it, and changes made by Peras never reach it. An array is copied the same way, element by element; only an `inout` parameter is copied back into the array passed ([collections](collections.md#in-javascript)).
 
+## Values a type cannot hold
+
+TypeScript knows one type of number, `number`, and data read from JSON escapes even that. In a debug build, the default of `perasc build` and of Vite's dev server, a value JavaScript gives that its type cannot hold stops the call before it runs, in `.peras` and `.apeiron` modules alike ([decision 0093](../decisions/0093-errors-no-longer-silent.md)):
+
+```text
+RangeError: `rows[1].count` is 0.1, which `i32` cannot hold: JavaScript gave it, and a production build would not say so
+```
+
+It is a `RangeError` for a number, a `TypeError` for anything else, a field left out among them: `row.count` is `undefined`. A production build looks at nothing, for speed: an owned module takes the number as a typed array would, 0.1 as 0 and 3000000000 as -1294967296. A typed array and a `PerasArray` are taken as they are in both, their elements having one width already.
+
 ## Text given as bytes
 
 Data often arrives as bytes: a response's `arrayBuffer()`, a file, a binary message. A parameter of type `String` takes such bytes as a `Uint8Array`, with no string made in between ([decision 0020](../decisions/0020-text-as-bytes.md)):
@@ -157,5 +167,7 @@ An index out of bounds throws a `RangeError`, in the language the module was bui
 ```text
 RangeError: index 3 is out of bounds: the length is 3
 ```
+
+Such an error stops the call, not the module: catch it, and go on calling. The memory the stopped call had taken is given back, once your code has finished handling the error; what you hold, a `PerasArray`, and the module's own variables stay, with what the call had already written in them ([decision 0093](../decisions/0093-errors-no-longer-silent.md)).
 
 This is the end of the guide. The [reference](../reference/status.md) lists everything the language has today.

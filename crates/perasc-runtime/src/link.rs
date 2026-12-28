@@ -10,18 +10,21 @@
 //! imports. A runtime that imports its memory, built for threads, is not
 //! linked: its memory is shared with other instances.
 
-use wasm_encoder::reencode::{Error as ReencodeError, Reencode, RoundtripReencoder};
+use wasm_encoder::reencode::{Error as ReencodeError, Reencode, RoundtripReencoder, utils};
 use wasm_encoder::{
-    CodeSection, DataCountSection, DataSection, ElementSection, EntityType, ExportKind,
-    ExportSection, FunctionSection, GlobalSection, ImportSection, MemorySection, StartSection,
-    TableSection, TypeSection,
+    BlockType, CodeSection, DataCountSection, DataSection, ElementSection, EntityType, ExportKind,
+    ExportSection, Function, FunctionSection, GlobalSection, ImportSection, Instruction,
+    MemorySection, StartSection, TableSection, TypeSection, ValType,
 };
-use wasmparser::{ExternalKind, Parser, Payload, TypeRef};
+use wasmparser::{ExternalKind, FunctionBody, Operator, Parser, Payload, TypeRef};
 
 use crate::prune::PruneError;
 
 /// The prefix of the runtime's exports in a linked module.
 pub const RUNTIME_EXPORT: &str = "peras_rt.";
+
+/// Four bytes of a released block, as the debug allocator leaves them.
+const POISON: i32 = 0xDDDD_DDDD_u32.cast_signed();
 
 /// The module that a module not linked imports its runtime from.
 const RUNTIME_MODULE: &str = "peras_rt";
@@ -115,6 +118,8 @@ struct Renumber {
     types: u32,
     globals: u32,
     data: u32,
+    /// How many parameters each of its types takes, once they are read.
+    params: Vec<u32>,
 }
 
 impl Reencode for Renumber {
@@ -125,6 +130,15 @@ impl Reencode for Renumber {
             .get(usize::try_from(func).unwrap_or(usize::MAX))
             .copied()
             .ok_or_else(|| ReencodeError::UserError(format!("function {func} is out of range")))
+    }
+
+    fn func_type(
+        &mut self,
+        ty: wasmparser::FuncType,
+    ) -> Result<wasm_encoder::FuncType, ReencodeError<PruneError>> {
+        self.params
+            .push(u32::try_from(ty.params().len()).unwrap_or(0));
+        utils::func_type(self, ty)
     }
 
     fn type_index(&mut self, ty: u32) -> Result<u32, ReencodeError<PruneError>> {
@@ -217,6 +231,7 @@ fn plan<'a>(r: &Parts<'a>, m: &Parts<'a>) -> Result<(Renumber, Renumber, Kept<'a
         types: 0,
         globals: 0,
         data: 0,
+        params: Vec::new(),
     };
     let mut m_functions: Vec<u32> = module_imports
         .iter()
@@ -231,6 +246,7 @@ fn plan<'a>(r: &Parts<'a>, m: &Parts<'a>) -> Result<(Renumber, Renumber, Kept<'a
         types: r.type_count,
         globals: r.global_count,
         data: r.data_count,
+        params: Vec::new(),
     };
     Ok((r_map, m_map, kept))
 }
@@ -340,6 +356,71 @@ fn exports(
     Ok(exports)
 }
 
+/// Adds a function of type `ty`, of the `module` or of its runtime. With
+/// `live`, the debug allocator's, what each use of a block reads first, a word
+/// of its header or a slot of a closure, is looked at (decision 0093). A word
+/// is once read, in place, which costs less than a call: where the poison is,
+/// `live` faults. An element, which follows an addition, is left alone: its
+/// array's header is read beside it. No word of a header is the poison, so the
+/// module stops there; the runtime, which reads elements by their address too,
+/// goes on when `live` finds the block alive.
+fn function(
+    map: &mut Renumber,
+    code: &mut CodeSection,
+    body: &FunctionBody<'_>,
+    ty: u32,
+    live: Option<u32>,
+    module: bool,
+) -> Result<(), ReencodeError<PruneError>> {
+    use Instruction as I;
+    let mut locals = Vec::new();
+    // The address, then the word read there: two locals after its own.
+    let mut address = map.params.get(ty as usize).copied().unwrap_or(0);
+    for pair in body.get_locals_reader()? {
+        let (count, ty) = pair?;
+        address += count;
+        locals.push((count, map.val_type(ty)?));
+    }
+    if live.is_some() {
+        locals.push((2, ValType::I32));
+    }
+    let word = address + 1;
+    let mut f = Function::new(locals);
+    let mut reader = body.get_operators_reader()?;
+    let mut element = false;
+    while !reader.eof() {
+        let op = reader.read()?;
+        let header = live.filter(|_| !element && matches!(op, Operator::I32Load { .. }));
+        let slot =
+            live.filter(|_| matches!(op, Operator::I64Load { memarg } if memarg.offset >= 16));
+        element = matches!(op, Operator::I32Add);
+        if header.is_some() {
+            f.instruction(&I::LocalTee(address));
+        }
+        if let Some(live) = slot {
+            f.instruction(&I::Call(live));
+        }
+        f.instruction(&map.instruction(op)?);
+        if let Some(live) = header {
+            for i in [
+                I::LocalTee(word),
+                I::I32Const(POISON),
+                I::I32Eq,
+                I::If(BlockType::Empty),
+                I::LocalGet(address),
+                I::Call(live),
+                if module { I::Unreachable } else { I::Drop },
+                I::End,
+                I::LocalGet(word),
+            ] {
+                f.instruction(&i);
+            }
+        }
+    }
+    code.function(&f);
+    Ok(())
+}
+
 /// The start function, the code and the data of both, in order.
 fn tail(
     out: &mut wasm_encoder::Module,
@@ -366,17 +447,30 @@ fn tail(
             .map_err(err)?;
         out.section(&elements);
     }
+    let r_imported = r.imported_functions();
     let data_count = r.data_count + m.data_count;
     if data_count > 0 {
         out.section(&DataCountSection { count: data_count });
     }
 
+    // The debug allocator gives `live`, for the reads of the module and of
+    // the runtime's functions written after `buf_release`, which says better
+    // what a second release is (decision 0093).
+    let find = |name: &str| {
+        let export = r.exports.iter().find(|e| e.name == name);
+        export.map(|e| e.index)
+    };
+    let last = find("buf_release");
+    let live = find("live")
+        .map(|f| r_map.function_index(f).map_err(err))
+        .transpose()?;
     let mut code = CodeSection::new();
-    for body in r.bodies {
-        r_map.parse_function_body(&mut code, body).map_err(err)?;
+    for ((body, &ty), f) in r.bodies.iter().zip(&r.functions).zip(r_imported..) {
+        let live = live.filter(|_| Some(f) > last);
+        function(r_map, &mut code, body, ty, live, false).map_err(err)?;
     }
-    for body in m.bodies {
-        m_map.parse_function_body(&mut code, body).map_err(err)?;
+    for (body, &ty) in m.bodies.iter().zip(&m.functions) {
+        function(m_map, &mut code, body, ty, live, true).map_err(err)?;
     }
     out.section(&code);
 

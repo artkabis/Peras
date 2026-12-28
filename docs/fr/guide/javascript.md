@@ -49,6 +49,16 @@ big({ width: 30, height: 4 }); // true
 
 Le chargeur convertit à la frontière : un objet passé en argument est copié champ par champ, si bien que Peras n’en garde jamais de référence, et que les modifications faites par Peras ne l’atteignent jamais. Un tableau est copié de la même façon, élément par élément ; seul un paramètre `inout` est recopié dans le tableau passé ([collections](collections.md#en-javascript)).
 
+## Les valeurs qu’un type ne peut pas contenir
+
+TypeScript ne connaît qu’un type de nombre, `number`, et des données lues du JSON échappent même à celui-là. Dans un build de débogage, celui par défaut de `perasc build` et du serveur de développement de Vite, une valeur que JavaScript donne et que son type ne peut pas contenir arrête l’appel avant qu’il ne commence, dans les modules `.peras` comme `.apeiron` ([décision 0093](../decisions/0093-errors-no-longer-silent.md)) :
+
+```text
+RangeError: `rows[1].count` vaut 0.1, que `i32` ne peut pas contenir : JavaScript l’a donné, et un build de production ne le dirait pas
+```
+
+C’est une `RangeError` pour un nombre, une `TypeError` pour tout le reste, un champ oublié compris : `row.count` vaut `undefined`. Un build de production ne regarde rien, pour la vitesse : un module owned prend le nombre comme le ferait un tableau typé, 0.1 pour 0 et 3000000000 pour -1294967296. Un tableau typé et un `PerasArray` sont pris tels quels dans les deux, leurs éléments ayant déjà une largeur.
+
 ## Le texte donné en octets
 
 Les données arrivent souvent en octets : le `arrayBuffer()` d’une réponse, un fichier, un message binaire. Un paramètre de type `String` prend de tels octets sous forme de `Uint8Array`, sans qu’aucune chaîne ne soit construite entre les deux ([décision 0020](../decisions/0020-text-as-bytes.md)) :
@@ -157,5 +167,7 @@ Un indice hors limites lève une `RangeError`, dans la langue choisie à la cons
 ```text
 RangeError: l’indice 3 est hors limites : la longueur est 3
 ```
+
+Une telle erreur arrête l’appel, pas le module : attrapez-la, et continuez d’appeler. La mémoire que l’appel arrêté avait prise est rendue, une fois que votre code a fini de traiter l’erreur ; ce que vous tenez, un `PerasArray`, et les variables du module restent, avec ce que l’appel y avait déjà écrit ([décision 0093](../decisions/0093-errors-no-longer-silent.md)).
 
 C’est la fin du guide. La [référence](../reference/status.md) liste tout ce que le langage offre aujourd’hui.

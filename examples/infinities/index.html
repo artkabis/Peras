@@ -9,7 +9,7 @@
     />
     <meta
       name="claude:search"
-      content="A 3D journey through every size and every age, on one ring: vibrating strings, the first light as the Planck satellite mapped it, the cosmic web, a quasar, a black hole whose light is followed through curved space, a cluster, then one fall with no cut through the Milky Way and today's Solar System to the Earth, Geneva, the tunnel of the Large Hadron Collider and a detector, a human cell, DNA, an atom, a proton collision, the Higgs field, and back to the strings, where the smallest size and the first instant meet. A million particles flow from each shape to the next; photographs by NASA. The gravity of 262,144 masses is computed in the browser in Peras. Drag to turn, pinch or scroll to come closer. In English, in French where the browser is."
+      content="A 3D journey through every size and every age, on one ring: vibrating strings, the first light as the Planck satellite mapped it, the cosmic web, a quasar, a black hole whose light is followed through curved space, a cluster, then one fall with no cut through the Milky Way and today's Solar System to the Earth, Geneva, the tunnel of the Large Hadron Collider and a detector, a human cell, DNA, an atom, a proton collision, the Higgs field, and back to the strings, where the smallest size and the first instant meet. A million particles flow from each shape to the next; photographs by NASA. The gravity of 262,144 masses is computed in the browser in Peras. Drag to turn, pinch or scroll to come closer. Turned on, a music computed by Peras follows the scene, and a voice says what is on the screen, with subtitles. In English, in French where the browser is."
     />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -93,6 +93,13 @@
       }
       #doing {
         max-width: 34ch;
+      }
+      #hear {
+        margin-top: 20px;
+      }
+      #hear[aria-pressed="true"] {
+        border-color: var(--light);
+        color: var(--light);
       }
       #names {
         position: fixed;
@@ -536,16 +543,102 @@
         width: 44px;
         padding: 0;
       }
-      nav svg {
+      nav svg,
+      #listen svg {
         width: 18px;
         height: 18px;
         fill: currentColor;
+      }
+      nav .line,
+      #listen .line {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+      }
+      #sound[aria-pressed="false"] .on,
+      #sound[aria-pressed="true"] .off,
+      #voice[aria-pressed="true"] .off,
+      #voice[hidden] {
+        display: none;
+      }
+      #voice {
+        width: 44px;
+        padding: 0;
+      }
+      #sound span {
+        margin-left: 0.3em;
+      }
+      /* Offered once, under the thumb. */
+      #listen {
+        position: absolute;
+        left: 50%;
+        bottom: 216px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        min-height: 54px;
+        padding: 0 24px;
+        border-radius: 27px;
+        border-color: var(--light);
+        background: var(--light);
+        color: #0a0a0c;
+        font-weight: 600;
+        white-space: nowrap;
+        text-shadow: none;
+      }
+      #listen[hidden],
+      .wondering #listen,
+      main:has(#sheet:not([hidden])) #listen {
+        display: none;
+      }
+      main:has(#listen:not([hidden])) #if {
+        bottom: 282px;
+      }
+      button:active {
+        scale: 0.96;
+      }
+      #sound.tuning svg {
+        animation: tuning 0.9s ease-in-out infinite alternate;
+      }
+      @keyframes tuning {
+        to {
+          opacity: 0.25;
+        }
+      }
+      /* What the voice says, written as it says it. */
+      #caption {
+        position: absolute;
+        inset: auto 16px 216px;
+        width: fit-content;
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 6px 16px 7px;
+        border-radius: 16px;
+        background: rgb(0 0 0 / 0.46);
+        font-size: 19px;
+        line-height: 1.38;
+        text-align: center;
+        text-wrap: balance;
+        opacity: 0;
+        transition: opacity 0.35s;
+      }
+      #caption.on {
+        opacity: 1;
+      }
+      .told #if {
+        bottom: 306px;
+      }
+      .told #title {
+        bottom: max(38%, 362px);
       }
       #play[data-on="true"] .go,
       #play[data-on="false"] .stop {
         display: none;
       }
-      #cone[aria-pressed="true"] {
+      #cone[aria-pressed="true"],
+      #sound[aria-pressed="true"] {
         background: var(--light);
         border-color: var(--light);
         color: #0a0a0c;
@@ -644,8 +737,31 @@
           right: 16px;
           top: 72px;
         }
+        /* Two rows of two: the words of the header come to their left. */
+        nav {
+          flex-wrap: wrap;
+          justify-content: end;
+          width: 150px;
+        }
         #cone span {
           display: none;
+        }
+        #caption {
+          bottom: 262px;
+          padding: 5px 13px 6px;
+          font-size: 16.5px;
+        }
+        .told #if {
+          bottom: 352px;
+        }
+        #listen {
+          bottom: 266px;
+        }
+        main:has(#listen:not([hidden])) #if {
+          bottom: 332px;
+        }
+        main:has(#listen:not([hidden])) #title {
+          bottom: 384px;
         }
         #label {
           bottom: 206px;
@@ -706,6 +822,9 @@
         #title {
           bottom: 300px;
         }
+        .told #title {
+          bottom: 406px;
+        }
         #fold {
           top: 2px;
           right: 2px;
@@ -730,6 +849,7 @@
       </svg>
       <strong id="percent">0 %</strong>
       <span id="doing" data-fr="Ouverture de la page…">Opening the page…</span>
+      <button id="hear" type="button" aria-pressed="false">Travel with sound</button>
     </div>
     <script>
       // Before anything else: what fails is said, never a black page; in French
@@ -748,6 +868,24 @@
         const read = (e) =>
           String(e?.message ?? e ?? (french ? "raison inconnue" : "unknown reason")).slice(0, 200);
         const failed = french ? "La page n’a pas pu démarrer : " : "The page could not start: ";
+        // Sound can be wished for at once: the program finds the wish when it
+        // comes, and hears of each change after that.
+        const hear = document.getElementById("hear");
+        self.wished = (on) => {
+          hear.setAttribute("aria-pressed", String(on));
+          hear.textContent = on
+            ? french
+              ? "Le son viendra avec l’univers"
+              : "Sound will come with the universe"
+            : french
+              ? "Voyager avec le son"
+              : "Travel with sound";
+        };
+        self.wished(false);
+        hear.addEventListener("click", () => {
+          self.wished(hear.getAttribute("aria-pressed") !== "true");
+          dispatchEvent(new Event("wish"));
+        });
         addEventListener("error", (e) => say(failed + read(e.error ?? e)));
         addEventListener("unhandledrejection", (e) => say(failed + read(e.reason)));
         self.sayWhy = say;
@@ -773,6 +911,13 @@
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 12.5 10 6.5l6 6" /></svg>
       </button>
       <button id="if" type="button" hidden data-fr="Et si ?">What if?</button>
+      <button id="listen" type="button" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M2.5 7.5H6L10.5 4v12L6 12.5H2.5z" />
+          <path class="line" d="M13 7a4 4 0 0 1 0 6M15 4.5a7.5 7.5 0 0 1 0 11" />
+        </svg>
+        <span data-fr="Activer le son et la voix">Turn on sound and voice</span>
+      </button>
       <section id="whatif" hidden aria-labelledby="whatif-title">
         <div class="head">
           <h2 id="whatif-title" data-fr="Un autre univers ?">Another universe?</h2>
@@ -852,7 +997,36 @@
           <svg class="go" viewBox="0 0 20 20"><path d="M5 2.5v15l12-7.5z" /></svg>
           <svg class="stop" viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z" /></svg>
         </button>
+        <button
+          id="voice"
+          type="button"
+          hidden
+          aria-pressed="true"
+          aria-label="Synthetic voice and subtitles"
+          data-fr-label="Voix de synthèse et sous‑titres"
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path class="line" d="M3 4.5h14v9H9.5L6 17v-3.5H3z" />
+            <path class="line" d="M6.5 8h7M6.5 10.5h4.5" />
+            <path class="line off" d="M3 17.5 17.5 2.5" />
+          </svg>
+        </button>
+        <button
+          id="sound"
+          type="button"
+          aria-pressed="false"
+          aria-label="Sound"
+          data-fr-label="Son"
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M2.5 7.5H6L10.5 4v12L6 12.5H2.5z" />
+            <path class="line on" d="M13 7a4 4 0 0 1 0 6M15 4.5a7.5 7.5 0 0 1 0 11" />
+            <path class="line off" d="m13.5 7.8 4.4 4.4m0-4.4-4.4 4.4" />
+          </svg>
+          <span data-fr="Son">Sound</span>
+        </button>
       </nav>
+      <p id="caption"></p>
       <input
         id="time"
         type="range"

@@ -3,6 +3,7 @@ import * as clock from "./clock.peras";
 import { apart, COUNT } from "./cosmos.ts";
 import type { News, Order } from "./forge.ts";
 import Forge from "./forge.ts?worker&inline";
+import { guided, needed } from "./guide.ts";
 import { hand } from "./hand.ts";
 import {
   ageText,
@@ -42,12 +43,20 @@ import {
   type Mat3,
   type Vec3,
 } from "./space.ts";
+import { BREATH, DAWN as FIRST, GROAN, SHOCK, STAR, sound } from "./sound.ts";
 import type { Wish } from "./tide.ts";
 import Tide from "./tide.ts?worker&inline";
 import type { Delivery, Plan, Works } from "./yard.ts";
 import Yard from "./yard.ts?worker&inline";
-import { PARTS, PHOTOS, SWAY, things, today } from "./today.ts";
+import { MEETING, NEAREST, PARTS, PHOTOS, SWAY, things, today } from "./today.ts";
 import { wheel } from "./wheel.ts";
+
+declare global {
+  interface Window {
+    /** Shows, on the page that opens, whether sound is wished for. */
+    wished(on: boolean): void;
+  }
+}
 
 const $ = (id: string): HTMLElement => {
   const found = document.getElementById(id);
@@ -394,6 +403,11 @@ forge.addEventListener("message", (e: MessageEvent<News>) => {
           "262 144 masses, 13,7 milliards d’années calculées ici en ",
         ) + `${(news.ms / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} s`;
       ($("measure") as HTMLButtonElement).disabled = false;
+      // Offered long enough to be seen, then the scene has its place again.
+      $("listen").hidden = heard.on;
+      setTimeout(() => {
+        $("listen").hidden = true;
+      }, 25_000);
       break;
     case "made":
       if (news.run === run) made(news.gathered, news.ms);
@@ -514,6 +528,9 @@ const [CLUSTER, OURS] = [named("amas"), named("galaxie")];
 const asideNow = (): [number, number] =>
   innerHeight > innerWidth ? [0, mix(0.2, 0.5, room)] : [0.3 * room, 0.2];
 
+/** The star the hole tears, and the protons that meet, as the last picture had
+ * them. */
+let [torn, meeting] = [{ gone: 0, fed: 0 }, 0];
 function paint(m: Moment, place: number, dt: number): Picture {
   const open = smooth(0, 1, cone);
   const portrait = innerHeight > innerWidth;
@@ -569,6 +586,7 @@ function paint(m: Moment, place: number, dt: number): Picture {
     tall: portrait,
     still: calm,
   });
+  [torn, meeting] = [now.star, now.meeting];
   const shapeOf = (stop: number): Shape => {
     if (universal(stop)) return { web: true };
     const id = journey[stop]?.id ?? "";
@@ -949,7 +967,9 @@ function jump(by: number): void {
   if (s !== undefined) go((s.from + s.to) / 2);
 }
 addEventListener("keydown", (e) => {
-  if (($("race") as HTMLDialogElement).open || e.target instanceof HTMLButtonElement) return;
+  if (($("race") as HTMLDialogElement).open) return;
+  // A button has its own keys, but the ring keeps its arrows.
+  if (e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter")) return;
   if (e.key === "Escape") {
     if (wondering) wonder(false);
     else read(false);
@@ -960,6 +980,114 @@ addEventListener("keydown", (e) => {
   else return;
   e.preventDefault();
 });
+
+// --- What is heard ----------------------------------------------------------
+
+function subtitle(words: string): void {
+  const box = $("caption");
+  // The last words stay in the box while it fades.
+  if (words !== "" && box.textContent !== words) box.textContent = words;
+  box.classList.toggle("on", words !== "");
+}
+const heard = sound((why) => {
+  hear(false);
+  subtitle(`${tr("No sound here: ", "Pas de son ici : ")}${why}`);
+  setTimeout(subtitle, 12000, "");
+});
+const guide = guided(heard, subtitle);
+function hear(wanted: boolean): void {
+  heard.turn(wanted);
+  // What the browser made of it, not what was wanted.
+  const { on } = heard;
+  $("sound").setAttribute("aria-pressed", String(on));
+  window.wished(on);
+  if (on) $("listen").hidden = true;
+  $("voice").hidden = !on;
+  spaced();
+}
+/** The words said need their place: what is there moves up. */
+function spaced(): void {
+  document.querySelector("main")?.classList.toggle("told", guide.on);
+}
+for (const id of ["sound", "listen"])
+  $(id).addEventListener("click", () => {
+    hear(!heard.on);
+  });
+/** Whether sound was wished for while the page was opening. */
+const wished = (): boolean => $("hear").getAttribute("aria-pressed") === "true";
+addEventListener("wish", () => {
+  hear(wished());
+});
+if (wished()) hear(true);
+/** What the sound is doing, said while there is nothing yet to hear, so that no
+ * one touches again and turns it off. */
+let stateThen = "off";
+function tuned(): void {
+  const { state } = heard;
+  if (state === stateThen) return;
+  if (state === "tuning") subtitle(tr("The orchestra is tuning…", "L’orchestre s’accorde…"));
+  else if (state === "held")
+    subtitle(tr("Touch the screen: sound is held back", "Touchez l’écran : le son est retenu"));
+  else if (stateThen !== "off") subtitle("");
+  $("sound").classList.toggle("tuning", state === "tuning" || state === "held");
+  stateThen = state;
+}
+$("voice").addEventListener("click", () => {
+  guide.turn(!guide.on);
+  $("voice").setAttribute("aria-pressed", String(guide.on));
+  spaced();
+});
+
+const [FOG, HOLE, SHOCKED] = ["lumiere", "trounoir", "collision"].map(named);
+/** What sounds once at a stop, made ready as one comes near it. */
+const BLOWS = new Map([
+  [FOG, FIRST],
+  [HOLE, STAR],
+  [SHOCKED, SHOCK],
+]);
+/** Seconds before the shock when the voice begins there: its first words, then
+ * nothing, then the shock. */
+const WORDS = 2.2;
+/** The stop one is at, how long the eye has rested there, and its blows. */
+let [here, rested, blows] = [-1, 0, 0];
+/** The scene's own clocks, a picture before. */
+let [starThen, meetingThen] = [0, 0];
+/** Whether a clock went past a moment since the last picture; one that goes
+ * round may have begun again. */
+const passed = (then: number, now: number, moment: number): boolean =>
+  then <= now ? then < moment && now >= moment : then < moment || now >= moment;
+/** The music flows as matter does, a blow falls when it is seen to fall, and
+ * the voice comes where the eye rests: not where the ring flies over. */
+function listen(m: Moment, place: number, speed: number, dt: number): void {
+  const star = passed(starThen, torn.gone, NEAREST - GROAN - heard.late);
+  const { every, at: shock } = MEETING;
+  const breath = passed(meetingThen, meeting, shock - BREATH - heard.late);
+  const words = passed(meetingThen, meeting, (shock - WORDS + every) % every);
+  [starThen, meetingThen] = [torn.gone, meeting];
+  if (ready) tuned();
+  if (!heard.on || !ready) return;
+  const goal = momentAt(at).stop;
+  const after = (goal + heading + journey.length) % journey.length;
+  const { there, x, y } = touch.finger;
+  const finger = { speed: there * touch.speed, x, y };
+  heard.step({ ...change(m.stop, place), goal, after, speed, fed: torn.fed, finger }, dt);
+  for (const stop of [goal, after]) {
+    const blow = BLOWS.get(stop);
+    if (blow !== undefined) heard.ready(blow);
+  }
+  if (m.stop !== here) [here, rested, blows] = [m.stop, 0, 0];
+  const busy = ring.held || box.open || reading || wondering;
+  const resting = !busy && speed < 0.03 && Math.abs(way(eye, at)) < 0.02;
+  rested = resting ? rested + dt : 0;
+  if (here === FOG && blows === 0 && resting && heard.once(FIRST, 0.8)) blows = 1;
+  if (here === HOLE && star) heard.once(STAR, 0.85);
+  const id = journey[here]?.id ?? "";
+  // Where two protons meet, the voice waits for them; then they wait for no one.
+  const speaks = here !== SHOCKED || words || calm || !guide.waits(id);
+  guide.step(busy ? null : id, rested > 0.7 && speaks, journey[after]?.id ?? "");
+  if (here === SHOCKED && breath && rested > 0.5 && !guide.waits(id))
+    if (heard.once(SHOCK, blows === 0 ? 1 : 0.24)) blows++;
+}
 
 // --- Peras beside JavaScript ------------------------------------------------
 
@@ -1016,6 +1144,11 @@ const SECONDS: Record<string, number> = {
   higgs: 12,
   trame: 12,
 };
+/** Seconds a stop is given: enough for the voice to say all it has to. */
+const given = (id: string): number => {
+  const waits = id === "collision" ? MEETING.first - WORDS : 0;
+  return Math.max(SECONDS[id] ?? 9, guide.on ? needed(id) + waits : 0);
+};
 /** Turns of the ring a second, with no jolt from one stop to the next. */
 function pace(place: number): number {
   let [sum, weight] = [0, 0];
@@ -1024,10 +1157,17 @@ function pace(place: number): number {
     const half = (s.to - s.from) / 2;
     const off = Math.abs(way(place, middle)) / half;
     const w = Math.max(0, 1 - smooth(0.6, 1.4, off));
-    sum += (w * (s.to - s.from)) / (SECONDS[s.id] ?? 9);
+    sum += (w * (s.to - s.from)) / given(s.id);
     weight += w;
   }
   return sum / Math.max(weight, 1e-6);
+}
+/** The fastest one may go for the voice to have said all it has to say here
+ * before one leaves. */
+function patience(): number {
+  const s = journey[here];
+  if (s === undefined || guide.left === 0) return Infinity;
+  return Math.max(0, s.to - unrolled(at)) / guide.left;
 }
 let last = performance.now();
 /** Whether two steps of what is drawn are now the same: only grains no one
@@ -1065,10 +1205,11 @@ function frame(now: number): void {
   }
   const push = ring.step(dt);
   if (push !== 0) go(at + push);
-  if (playing && ready) go(at + dt * pace(unrolled(eye)));
+  if (playing && ready) go(at + dt * Math.min(pace(unrolled(eye)), patience()));
   // The eye follows the ring, never jumps: a far place is reached in a second.
   const left = way(eye, at);
-  eye = around(eye + left * (1 - Math.exp(-dt * (playing ? 12 : 5.5))));
+  const step = left * (1 - Math.exp(-dt * (playing ? 12 : 5.5)));
+  eye = around(eye + step);
   // The cone opens while the ring is held or travels far, and shuts on
   // the moment chosen: one goes into it.
   const wide = (ring.held && !box.open) || Math.abs(left) > 0.06 || kept ? 1 : 0;
@@ -1091,6 +1232,7 @@ function frame(now: number): void {
   const offered = ready && !wondering && !reading && ASKED.has(m.stop);
   if ($("if").hidden === offered) $("if").hidden = !offered;
   sky.draw(paint(m, unrolled(eye), dt));
+  listen(m, unrolled(eye), dt > 0 ? Math.abs(step) / dt : 0, dt);
   ring.draw(eye, light, tie, cone);
   requestAnimationFrame(frame);
 }

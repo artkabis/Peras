@@ -1,8 +1,8 @@
 //! The WebAssembly runtime of owned Peras modules.
 //!
-//! Two allocators, with the same exports: the **debug allocator** that
-//! decision 0001 requires before the direct backend compiles anything that
-//! allocates, and the **TLSF allocator** for production
+//! Two allocators, with the same exports but one: the **debug allocator**
+//! that decision 0001 requires before the direct backend compiles anything
+//! that allocates, and the **TLSF allocator** for production
 //! ([`TLSF_ALLOCATOR`]). The debug allocator is a standalone module,
 //! [`DEBUG_ALLOCATOR`], written in `runtime/alloc_debug.wat` and assembled when
 //! this crate builds. It exports its `memory` and:
@@ -16,6 +16,7 @@
 //! | `next_live` | `(after) -> ptr` | the next live block, `0` to start, `0` at the end |
 //! | `block_size`, `block_site`, `block_serial` | `(ptr) -> i32` | what a live block records |
 //! | `check_leaks` | `()` | faults with [`Fault::Leak`] if a block is still alive |
+//! | `live` | `(address) -> address` | faults if the address is in a released block |
 //!
 //! It imports `peras.fault(kind, ptr, alloc_site, free_site)`, called before it
 //! traps. A site is the number perasc gives to a place in the source that
@@ -35,9 +36,8 @@ pub const DEBUG_ALLOCATOR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/all
 /// The production allocator, TLSF, as a WebAssembly module: the same exports
 /// as [`DEBUG_ALLOCATOR`], every operation in bounded time. It catches only
 /// what costs nothing, an invalid or double release; it keeps no site per
-/// block, so `next_live` returns 0, and `check_leaks` reports the number of
-/// blocks alive, without their site. It also exports `heap_end`, the first
-/// byte its blocks do not use.
+/// block, so `check_leaks` reports the number of blocks alive, without their
+/// site. It also exports `heap_end`, the first byte its blocks do not use.
 pub const TLSF_ALLOCATOR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/alloc_tlsf.wasm"));
 
 /// [`DEBUG_ALLOCATOR`] without WebAssembly SIMD, for `--simd off`: the same
@@ -109,7 +109,8 @@ pub enum Fault {
     InvalidRelease = 4,
     /// `release` of a block already released. `free_site` is the second release.
     DoubleRelease = 5,
-    /// A released block was written to. Seen when it leaves quarantine or is reused.
+    /// A released block was used: written to, seen when it leaves quarantine or
+    /// is reused; or its header read, seen at once in a linked module.
     UseAfterRelease = 6,
     /// A block is still alive at the end. `free_site` holds the number of live blocks.
     Leak = 7,
