@@ -66,3 +66,7 @@ For the compiler: 5 KiB for a1, 9 KiB for b1, 4.5 KiB for c2, 2.5 KiB for the na
 - b1 lands if K1 and K4 hold. b2 makes every loader that takes a number heavier: under the rule of no regression it does not land by itself, whatever it costs in time. Its figures are given to the owner, who may ask for it.
 - c2 lands if K1 and K4 hold; c1 in its place if it passes K4 too, since it misses less.
 - What they add to the compiler is an open finding, whatever the verdict (F231's rule).
+
+## Departure: rounds of production too short (2026-12-28, before the second run)
+
+The first run ([kept as it is](../../../bench/errors/first/RESULTS.md)) decided everything but one line. In production, a round of `words` was 0.35 ms: today's version differed from itself by up to 10 %, and a1's 1.085 (1.048 to 1.103) of its time was on neither side of the bound. Looked at alone, in rounds of 3.7 ms and four orders of loading, the same two modules give 0.988 to 1.009. A round of each of the four programs of production is therefore made some 5 ms long; nothing else changes, and the whole is run again, at the same commit of the compiler.

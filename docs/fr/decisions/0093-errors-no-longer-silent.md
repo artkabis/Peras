@@ -66,3 +66,7 @@ Pour le compilateur : 5 Kio pour a1, 9 Kio pour b1, 4,5 Kio pour c2, 2,5 Kio pou
 - b1 atterrit si K1 et K4 tiennent. b2 alourdit tout chargeur qui prend un nombre : selon la règle de non-régression, elle n’atterrit pas d’elle-même, quel que soit son coût en temps. Ses chiffres sont donnés au propriétaire, qui peut la demander.
 - c2 atterrit si K1 et K4 tiennent ; c1 à sa place si elle passe K4 elle aussi, puisqu’elle manque moins de choses.
 - Ce qu’elles ajoutent au compilateur est un constat ouvert, quel que soit le verdict (la règle de F231).
+
+## Écart : des tours de production trop courts (28 décembre 2026, avant la seconde passe)
+
+La première passe ([gardée telle quelle](../../../bench/errors/first/RESULTS.md)) a tout tranché sauf une ligne. En production, un tour de `words` durait 0,35 ms : la version d’aujourd’hui différait d’elle-même jusqu’à 10 %, et le 1,085 (1,048 à 1,103) d’a1 n’était d’aucun côté du seuil. Regardés seuls, par tours de 3,7 ms et dans quatre ordres de chargement, les deux mêmes modules donnent de 0,988 à 1,009. Un tour de chacun des quatre programmes de production dure donc désormais quelque 5 ms ; rien d’autre ne change, et le tout est refait, au même commit du compilateur.
