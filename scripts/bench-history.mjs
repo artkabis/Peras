@@ -17,12 +17,16 @@
 //   4. Bytes of each module, gzip, and of each compiler.
 // The animation computes in f32 where TypeScript's rounds at each store: under
 // one pixel in a thousand may differ (18 of 172,800), the same for every version.
-// Usage: node scripts/bench-history.mjs [--check | --smoke]
+// Usage: node scripts/bench-history.mjs [--check | --smoke | --against <ref>]
 //        --check: today's compiler alone, one run of one small round: every
 //        program's result checked, nothing written.
 //        --smoke: every version and every size, one run of two rounds, its
 //        page written to target/history/smoke: the script tried, no measure.
-// Writes bench/history/RESULTS.md and results.json, unless --check.
+//        --against: before a decision lands, <ref>'s compiler and today's
+//        alone, the whole measure, written to target/history/against; fails
+//        when a program is slower by over 5 %, its interval leaving 1 out.
+//        check-regression.mjs compares the modules' bytes, never their time.
+// Writes bench/history/RESULTS.md and results.json, unless one of these is given.
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
@@ -44,12 +48,20 @@ import { bootstrapMedian, median, ratios } from "./stats.mjs";
 
 const check = process.argv.includes("--check");
 const smoke = process.argv.includes("--smoke");
+const refAt = process.argv.indexOf("--against");
+const before = refAt > 0 ? process.argv[refAt + 1] : undefined;
+if (refAt > 0 && before === undefined) throw new Error("--against takes a commit");
 const RUNS = check || smoke ? 1 : 3;
 const ROUNDS = check ? 1 : smoke ? 2 : 21;
 const WARM = check || smoke ? 0 : 2;
 const root = join(import.meta.dirname, "..");
 const work = join(root, "target", "history");
-const dir = smoke ? join(work, "smoke") : join(root, "bench", "history");
+const dir =
+  before !== undefined
+    ? join(work, "against")
+    : smoke
+      ? join(work, "smoke")
+      : join(root, "bench", "history");
 
 /**
  * The versions: the first compiler that emitted WebAssembly, then merges into
@@ -58,22 +70,25 @@ const dir = smoke ? join(work, "smoke") : join(root, "bench", "history");
  */
 const MILESTONES = check
   ? [["HEAD", "today"]]
-  : [
-      ["484c80c", "first WebAssembly"],
-      ["e2e0465", "PR #10"],
-      ["7bfd693", "PR #27, the README's figures"],
-      ["7a2ab5e", "PR #33"],
-      ["4654f79", "PR #39"],
-      ["61ede79", "PR #45"],
-      ["334f148", "PR #53"],
-      ["60564be", "PR #63"],
-      ["9bb5040", "PR #68"],
-      ["b52b99e", "PR #72"],
-      ["73f0f01", "PR #84, 0.7.0"],
-      ["HEAD", "today"],
-    ];
-/** The version every gain is counted from. */
-const FROM = "7bfd693";
+  : before !== undefined
+    ? [
+        [before, "before"],
+        ["HEAD", "today"],
+      ]
+    : [
+        ["484c80c", "first WebAssembly"],
+        ["e2e0465", "PR #10"],
+        ["7bfd693", "PR #27, the README's figures"],
+        ["7a2ab5e", "PR #33"],
+        ["4654f79", "PR #39"],
+        ["61ede79", "PR #45"],
+        ["334f148", "PR #53"],
+        ["60564be", "PR #63"],
+        ["9bb5040", "PR #68"],
+        ["b52b99e", "PR #72"],
+        ["73f0f01", "PR #84, 0.7.0"],
+        ["HEAD", "today"],
+      ];
 
 /** The programs, as written today. @type {Record<string, string>} */
 const SOURCES = {
@@ -95,6 +110,8 @@ function sh(command, args, options = {}) {
 }
 /** @param {string[]} args */
 const git = (...args) => sh("git", args, { cwd: root }).stdout.trim();
+/** The version every gain is counted from. */
+const FROM = before === undefined ? "7bfd693" : git("rev-parse", "--short=7", before);
 
 // 1. The compilers.
 mkdirSync(join(work, "bin"), { recursive: true });
@@ -481,3 +498,14 @@ record(join(dir, "results.json"), made, {
   times,
 });
 console.log(report);
+if (before !== undefined) {
+  const slower = programs.filter((p) => {
+    const gain = measured[p]?.gain;
+    return gain !== undefined && gain.median > 1.05 && gain.low > 1;
+  });
+  if (slower.length > 0) {
+    console.error(`slower than ${FROM} by over 5 %: ${slower.join(", ")}`);
+    process.exit(1);
+  }
+  console.log(`no program is slower than ${FROM} by over 5 %`);
+}
