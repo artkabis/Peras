@@ -19,7 +19,7 @@ Peras is a web language with TypeScript syntax and Rust-grade rigour, in two mod
 
 ## Why Peras
 
-Where it is better today, measured, each figure read from its results file and shown with the rival it is measured against and its limit. Where it is not better yet, the [observatory](docs/en/observatory.md) shows it beside these, and the [page](docs/en/why.md) tells for whom Peras is today.
+Where it is better, as measured from 10 to 30 November 2026, each figure read from its results file and shown with the rival it is measured against and its limit; the compiler has changed since, and they are to be measured again ([finding M110](docs/en/findings.md)). Where it is not better yet, the [observatory](docs/en/observatory.md) shows it beside these, and the [page](docs/en/why.md) tells for whom Peras is today.
 
 <!-- why:start: generated from the results files by `node examples/observatory/why.mts`; do not edit by hand -->
 

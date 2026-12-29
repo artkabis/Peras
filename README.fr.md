@@ -19,7 +19,7 @@ Peras est un langage web à la syntaxe TypeScript et à la rigueur de Rust, en d
 
 ## Pourquoi Peras
 
-Là où il est meilleur aujourd’hui, mesuré, chaque chiffre lu dans son fichier de résultats et montré avec le rival face auquel il est mesuré et sa limite. Là où il ne l’est pas encore, l’[observatoire](docs/fr/observatory.md) le montre à côté, et la [page](docs/fr/why.md) dit pour qui Peras est fait aujourd’hui.
+Là où il est meilleur, d’après des mesures du 10 au 30 novembre 2026, chaque chiffre lu dans son fichier de résultats et montré avec le rival face auquel il est mesuré et sa limite ; le compilateur a changé depuis, et ils sont à mesurer de nouveau ([constat M110](docs/fr/findings.md)). Là où il ne l’est pas encore, l’[observatoire](docs/fr/observatory.md) le montre à côté, et la [page](docs/fr/why.md) dit pour qui Peras est fait aujourd’hui.
 
 <!-- why:start: generated from the results files by `node examples/observatory/why.mts`; do not edit by hand -->
 
