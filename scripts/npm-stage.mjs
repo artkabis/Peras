@@ -194,6 +194,9 @@ export function stagePackage(folder, out) {
   if (unknown.length > 0) {
     throw new Error(`${folder}/package.json: publish ${unknown.join(", ")} or not? Say it here`);
   }
+  if (source.private !== true) {
+    throw new Error(`${folder}/package.json is not private: only what is staged is published`);
+  }
   if (source.scripts !== undefined) {
     // Its `build` writes what it publishes, dist/.
     const built = spawnSync("pnpm", ["--dir", from, "run", "build"], {

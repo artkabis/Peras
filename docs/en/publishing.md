@@ -29,7 +29,7 @@ All carry the version of the compiler ([decision 0063](decisions/0063-versions.m
 
 ## A version
 
-1. _Actions_, _Release_, _Run workflow_, without ticking anything. It builds the five compilers, then installs and uses the packages on the five systems with npm and pnpm, from a registry of its own. Nothing leaves GitHub.
+1. _Actions_, _Release_, _Run workflow_, on `main`, without ticking anything. It builds the five compilers, then installs and uses the packages on the five systems with npm and pnpm, from a registry of its own. Nothing leaves GitHub.
 2. When all is green, the same again with _publish_ ticked. GitHub asks you to let the job `npm` start; it puts the thirteen packages aside. **From there the names are public**: npm shows a new package at once, with an empty version `0.0.0-stage`. What it holds stays hidden.
 3. On npmjs.com, _Staged Packages_: check the names and the version, then approve. Where npm offers to approve several at once, take the thirteen; otherwise follow the order of the table above, so that nothing is online before what it installs. The button waits for npm's scan of each package.
 4. Try what is online, from any computer with Node: `npm create peras my-app`. In the repository, `node scripts/npm-trial.mjs --registry https://registry.npmjs.org --managers npm` does the whole trial with the packages of npm.

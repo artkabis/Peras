@@ -29,7 +29,7 @@ Tous portent la version du compilateur ([décision 0063](decisions/0063-versions
 
 ## Une version
 
-1. _Actions_, _Release_, _Run workflow_, sans rien cocher. Le workflow construit les cinq compilateurs, puis installe et utilise les paquets sur les cinq systèmes avec npm et pnpm, depuis un registre à lui. Rien ne sort de GitHub.
+1. _Actions_, _Release_, _Run workflow_, sur `main`, sans rien cocher. Le workflow construit les cinq compilateurs, puis installe et utilise les paquets sur les cinq systèmes avec npm et pnpm, depuis un registre à lui. Rien ne sort de GitHub.
 2. Quand tout est vert, la même chose en cochant _publish_. GitHub vous demande de laisser partir la tâche `npm` ; elle met les treize paquets de côté. **À partir de là, les noms sont publics** : npm montre aussitôt un paquet nouveau, avec une version vide `0.0.0-stage`. Ce qu’il contient reste caché.
 3. Sur npmjs.com, _Staged Packages_ : vérifiez les noms et la version, puis approuvez. Là où npm propose d’en approuver plusieurs à la fois, prenez les treize ; sinon suivez l’ordre du tableau ci-dessus, pour que rien ne soit en ligne avant ce qu’il installe. Le bouton attend que npm ait analysé chaque paquet.
 4. Essayez ce qui est en ligne, depuis n’importe quel ordinateur avec Node : `npm create peras mon-app`. Dans le dépôt, `node scripts/npm-trial.mjs --registry https://registry.npmjs.org --managers npm` fait tout l’essai avec les paquets de npm.

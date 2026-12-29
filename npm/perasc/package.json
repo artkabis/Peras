@@ -1,6 +1,7 @@
 {
   "name": "perasc",
   "version": "0.7.0",
+  "private": true,
   "description": "The compiler of Peras, a language with TypeScript's syntax: .peras modules become WebAssembly, .apeiron modules JavaScript.",
   "keywords": [
     "peras",

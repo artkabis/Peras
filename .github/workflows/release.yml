@@ -4,14 +4,28 @@
 # Then the archives themselves are tried on each system as a stranger meets
 # them, from a registry on 127.0.0.1 (scripts/npm-trial.mjs).
 #
-# Started by hand. It sends nothing unless asked (`publish`) and the repository
-# variable NPM_PUBLISH is "true", which only the owner sets. It never publishes:
-# it puts the archives aside on npm, and each is public once the owner approves
-# it there with a second factor (docs/en/publishing.md).
+# A pull request that changes what npm would give runs all of it but the last
+# job. Started by hand on `main`, with `publish` ticked and the repository
+# variable NPM_PUBLISH set to "true", which only the owner sets, that job puts
+# the archives aside on npm. It never publishes: each is public once the owner
+# approves it there with a second factor (docs/en/publishing.md).
 # Actions are pinned to a full commit SHA (immutable).
 name: Release
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "npm/**"
+      - "packages/create-peras/**"
+      - "packages/dates-peras/**"
+      - "packages/framebuffer-peras/**"
+      - "packages/random-peras/**"
+      - "packages/vite-plugin-peras/package.json"
+      - "packages/vite-plugin-peras/src/**"
+      - "packages/vitest-peras/**"
+      - "scripts/npm-*.mjs"
+      - "scripts/third-party.mjs"
   workflow_dispatch:
     inputs:
       publish:
@@ -23,8 +37,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: release
-  cancel-in-progress: false
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   binary:
@@ -197,7 +211,7 @@ jobs:
   publish:
     name: Put aside on npm, for the owner to approve
     needs: trial
-    if: inputs.publish && vars.NPM_PUBLISH == 'true'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish && vars.NPM_PUBLISH == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Its secrets are given to this job alone, once the owner lets it start.
