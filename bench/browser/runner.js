@@ -31,7 +31,7 @@ import * as js from "./reference.js";
  * @property {(() => unknown) | undefined} [prepare] Runs before each call, outside the time.
  * @property {unknown} [result]
  */
-/** @typedef {{ label: string, cold: number, median: number, min: number }} Timing */
+/** @typedef {{ label: string, cold: number, median: number, min: number, times: number[] }} Timing */
 /** @typedef {{ name: string, what: string, result: Timing[] }} Case */
 /** @typedef {{ build: string, label: string, allocations: number }} Count */
 /** @typedef {{ scale: number, runs: number, warm: number }} Config */
@@ -77,6 +77,7 @@ function time(variants, runs, warm) {
     cold: o.cold,
     median: median(o.times),
     min: Math.min(...o.times),
+    times: o.times,
   }));
 }
 
@@ -499,8 +500,19 @@ function noLeak(builds) {
  * @param {Contender[]} [others]
  * @returns {Case[]}
  */
-export function run(peras, { scale, runs, warm }, others = []) {
-  const builds = [{ name: "", peras }];
+export function run(peras, config, others = []) {
+  return several([{ name: "", peras }], config, others);
+}
+
+/**
+ * Runs every kernel with several builds of Peras, each named in its labels,
+ * JavaScript's variants alternating with theirs (scripts/bench-history.mjs).
+ * @param {Build[]} builds
+ * @param {Config} config
+ * @param {Contender[]} [others]
+ * @returns {Case[]}
+ */
+export function several(builds, { scale, runs, warm }, others = []) {
   const cases = kernels(builds, scale, others).map((k) => {
     const result = time(k.variants, runs, warm);
     k.check();

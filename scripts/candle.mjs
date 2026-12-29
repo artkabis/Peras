@@ -167,7 +167,7 @@ const setup = `
   const pixelsOf = (name, v) => name === "peras" ? new Uint32Array(perasPixels.view().slice().buffer) : draw[name](v);
 `;
 
-/** @typedef {{ commit: string, frameMs: Record<string, number[]>, totals: Record<string, number>, heapSpread: Record<string, number> }} Measured */
+/** @typedef {{ commit: string, date: string, node: string, browser: string, frameMs: Record<string, number[]>, totals: Record<string, number>, heapSpread: Record<string, number> }} Measured */
 /** Measures in Chromium; refuses if the versions give different pixels. @returns {Promise<Measured>} */
 async function measure() {
   /** @type {unknown} */
@@ -219,7 +219,15 @@ async function measure() {
   const heapSpread = Object.fromEntries(
     Object.entries(heap).map(([name, h]) => [name, Math.max(...h) - Math.min(...h)]),
   );
-  return { commit, frameMs, totals, heapSpread };
+  return {
+    commit,
+    date: new Date().toISOString(),
+    node: process.versions.node,
+    browser: `Chromium ${browser.version()}`,
+    frameMs,
+    totals,
+    heapSpread,
+  };
 }
 
 /** The numbers of the last measure, to draw again (`--draw`). @returns {Measured} */
@@ -227,13 +235,16 @@ function saved() {
   /** @type {unknown} */
   const parsed = JSON.parse(readFileSync(join(root, "bench", "candle", "results.json"), "utf8"));
   const json =
-    /** @type {{ commit: string, same: boolean, frameMs: Record<string, number[]>, totalMs: Record<string, number>, heapSpreadBytes: Record<string, number> }} */ (
+    /** @type {{ commit: string, date?: string, node?: string, browser?: string, same: boolean, frameMs: Record<string, number[]>, totalMs: Record<string, number>, heapSpreadBytes: Record<string, number> }} */ (
       parsed
     );
   if (!json.same)
     throw new Error("the saved measure did not find the same pixels; nothing is drawn");
   return {
     commit: json.commit,
+    date: json.date ?? "",
+    node: json.node ?? "",
+    browser: json.browser ?? "",
     frameMs: json.frameMs,
     totals: json.totalMs,
     heapSpread: json.heapSpreadBytes,
@@ -241,7 +252,15 @@ function saved() {
 }
 
 // The commit the numbers were measured at: kept when they are drawn again.
-const { commit: measuredAt, frameMs, totals, heapSpread } = drawOnly ? saved() : await measure();
+const {
+  commit: measuredAt,
+  date,
+  node,
+  browser: measuredIn,
+  frameMs,
+  totals,
+  heapSpread,
+} = drawOnly ? saved() : await measure();
 writeResults();
 
 // Draw the animation from the numbers, in English and in French.
@@ -381,7 +400,10 @@ server.close();
 
 function writeResults() {
   const results = {
+    date,
     commit: measuredAt,
+    node,
+    browser: measuredIn,
     machine: cpus()[0]?.model ?? "unknown",
     frames: FRAMES,
     side: SIDE,

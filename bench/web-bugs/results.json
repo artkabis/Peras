@@ -1,0 +1,183 @@
+{
+ "script": "scripts/bench-web-bugs.mjs",
+ "date": "2026-12-29T13:40:38.338Z",
+ "commit": "a62559fbe7daa56a56f91766f42ccd41c88122be",
+ "clean": true,
+ "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores",
+ "node": "24.22.3",
+ "browser": "Chromium 158.0.8127.88",
+ "rounds": 1,
+ "options": {},
+ "verdicts": {
+  "w01-missing-element": {
+   "ts": {
+    "stage": "compile",
+    "detail": "TS18047: 'total' is possibly 'null'."
+   },
+   "peras": {
+    "stage": "compile",
+    "detail": "E0215: `Option<Element>` has no field or method `textContent`"
+   }
+  },
+  "w02-listener-not-removed": {
+   "ts": {
+    "stage": "silent",
+    "detail": "gives \"2\", expected \"1\""
+   },
+   "peras": {
+    "stage": "compile",
+    "detail": "E0245: this resource is released as soon as it is made"
+   }
+  },
+  "w03-interval-not-cleared": {
+   "ts": {
+    "stage": "silent",
+    "detail": "gives \"still ticking\", expected \"stopped\""
+   },
+   "peras": {
+    "stage": "compile",
+    "detail": "E0245: this resource is released as soon as it is made"
+   }
+  },
+  "w04-timer-restarted": {
+   "ts": {
+    "stage": "silent",
+    "detail": "gives \"still ticking\", expected \"stopped\""
+   },
+   "peras": {
+    "stage": "compile",
+    "detail": "E0245: `timer` is a module variable: nothing would release the resource it holds"
+   }
+  },
+  "w05-library-wrong-type": {
+   "ts": {
+    "stage": "silent",
+    "detail": "gives \"421\", expected \"43\""
+   },
+   "peras": {
+    "stage": "run",
+    "detail": "TypeError: peras: score(…) returned the string \"42\" where its declaration says i32"
+   }
+  },
+  "w06-id-above-2-53": {
+   "ts": {
+    "stage": "silent",
+    "detail": "gives \"9007199254740992\", expected \"9007199254740993\""
+   },
+   "peras": {
+    "stage": "run",
+    "detail": "TypeError: peras: parseId(…) returned the number 9007199254740992 where its declaration says i64"
+   }
+  },
+  "w07-forgotten-await": {
+   "ts": {
+    "stage": "compile",
+    "detail": "@typescript-eslint/no-floating-promises: Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator."
+   },
+   "peras": {
+    "stage": "compile",
+    "detail": "E0248: this promise is never awaited"
+   }
+  },
+  "w08-promise-as-value": {
+   "ts": {
+    "stage": "compile",
+    "detail": "TS2339: Property 'name' does not exist on type 'Promise<{ id: number; name: string; }>'."
+   },
+   "peras": {
+    "stage": "compile",
+    "detail": "E0215: `Promise<User>` has no field or method `name`"
+   }
+  },
+  "w09-missing-case": {
+   "ts": {
+    "stage": "compile",
+    "detail": "TS2366: Function lacks ending return statement and return type does not include 'undefined'."
+   },
+   "peras": {
+    "stage": "compile",
+    "detail": "E0222: this `match` on `Status` does not cover Done"
+   }
+  },
+  "w10-storage-missing": {
+   "ts": {
+    "stage": "compile",
+    "detail": "TS2531: Object is possibly 'null'."
+   },
+   "peras": {
+    "stage": "compile",
+    "detail": "E0215: `Option<String>` has no field or method `toUpperCase`"
+   }
+  },
+  "w11-off-by-one": {
+   "ts": {
+    "stage": "compile",
+    "detail": "TS2532: Object is possibly 'undefined'."
+   },
+   "peras": {
+    "stage": "run",
+    "detail": "RangeError: index 3 is out of bounds: the length is 3"
+   }
+  },
+  "w12-integer-overflow": {
+   "ts": {
+    "stage": "correct",
+    "detail": "3000000000"
+   },
+   "peras": {
+    "stage": "run",
+    "detail": "RangeError: an integer overflowed: its type cannot hold the result. To wrap on purpose, use `wrappingAdd`, `wrappingSub` or `wrappingMul`; a production build wraps"
+   }
+  },
+  "w13-remove-wrong-handler": {
+   "ts": {
+    "stage": "silent",
+    "detail": "gives \"2\", expected \"1\""
+   },
+   "peras": {
+    "stage": "correct",
+    "detail": "1"
+   }
+  },
+  "w14-alias-mutates-input": {
+   "ts": {
+    "stage": "silent",
+    "detail": "gives \"1,2,3\", expected \"3,1,2\""
+   },
+   "peras": {
+    "stage": "silent",
+    "detail": "gives \"1,2,3\", expected \"3,1,2\""
+   }
+  },
+  "w15-average-of-empty": {
+   "ts": {
+    "stage": "silent",
+    "detail": "gives \"average: NaN\", expected \"average: 0\""
+   },
+   "peras": {
+    "stage": "run",
+    "detail": "RuntimeError: divide by zero"
+   }
+  },
+  "w16-json-missing-field": {
+   "ts": {
+    "stage": "run",
+    "detail": "TypeError: Cannot read properties of undefined (reading 'toUpperCase')"
+   },
+   "peras": {
+    "stage": "run",
+    "detail": "TypeError: peras: parseUser(…) returned undefined where its declaration says User"
+   }
+  },
+  "w17-read-only-property": {
+   "ts": {
+    "stage": "compile",
+    "detail": "TS2540: Cannot assign to 'type' because it is a read-only property."
+   },
+   "peras": {
+    "stage": "compile",
+    "detail": "E0246: `kind` of `Event` can only be read"
+   }
+  }
+ }
+}

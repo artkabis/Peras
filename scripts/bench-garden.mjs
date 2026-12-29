@@ -16,13 +16,13 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { cpus } from "node:os";
 import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import ts from "typescript";
 import { minify } from "vite";
+import { circumstances } from "./run-record.mjs";
 
 const root = join(import.meta.dirname, "..");
 const dir = join(root, "bench", "garden");
@@ -484,7 +484,11 @@ const verdicts = {
 };
 
 const results = {
-  machine: cpus()[0]?.model ?? "?",
+  ...circumstances("bench-garden.mjs", {
+    rounds: 15,
+    browser: `Chromium ${browser.version()}`,
+    options: { rust: withRust },
+  }),
   side,
   identity,
   shipped,

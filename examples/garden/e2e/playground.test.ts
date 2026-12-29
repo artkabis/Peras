@@ -3,6 +3,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { render } from "../../../bench/garden/garden.ts";
+import results from "../../../bench/garden/results.json";
 
 // The playground shows the garden's own pixels: what its canvas holds after a
 // full frame is, byte for byte, what the TypeScript reference draws for the
@@ -103,8 +104,12 @@ describe("the garden playground", { timeout: 120_000 }, () => {
   it("shows the whole garden first, as the reference draws it", async () => {
     const shown = await same((s) => s.zoom === 1);
     expect(shown).toMatchObject({ cx: 0.5, cy: 0.5 });
-    expect(await page.textContent("#drawn-meta")).toMatch(/5,872 bytes/);
-    expect(await page.textContent("#stored-meta")).toMatch(/9,774 bytes/);
+    // The benchmark's record, whatever it says that day: a figure typed here
+    // failed the CI the day the garden was measured again.
+    const said = (bytes: number) => `${new Intl.NumberFormat("en").format(bytes)} bytes`;
+    expect(await page.textContent("#drawn-meta")).toContain(said(results.shipped.peras));
+    const avif = Math.min(...results.h1Avif.map((image) => image.bytes));
+    expect(await page.textContent("#stored-meta")).toContain(said(avif));
   });
 
   it("zooms 64 times into the meadow, and the URL keeps the place", async () => {

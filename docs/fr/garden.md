@@ -38,7 +38,7 @@ Sous le protocole, sur une seule machine, dans Chromium ; les [résultats](../..
 ## Ce qu’il ne dit pas
 
 - **Que Peras est le plus petit.** Le même programme en TypeScript se livre en 1 119 octets, cinq fois moins : c’est la scène procédurale qui bat son image, et Peras porte le poids de son runtime WebAssembly.
-- **Que Peras est beaucoup plus rapide.** 1,19 fois TypeScript sur des boucles flottantes, en deçà des 1,3 fois enregistrés : l’hypothèse est réfutée, et dite telle.
+- **Que Peras est beaucoup plus rapide.** 1,19 fois TypeScript sur des boucles flottantes, en deçà des 1,3 fois enregistrés : l’hypothèse est réfutée, et dite telle. Mesuré de nouveau le 29 décembre 2026 dans Chromium 158, par le même code, 0,93 fois TypeScript et 0,84 fois Rust ([constat F435](findings.md)).
 - **Que cela vaut pour toute image.** Un paysage de bruit convient au procédural ; une photographie n’a pas de programme court.
 - **Que le SSIM est l’œil.** C’est un modèle de la perception parmi d’autres ; des modèles plus proches, Butteraugli et SSIMULACRA2, sont laissés à une exécution ultérieure.
 

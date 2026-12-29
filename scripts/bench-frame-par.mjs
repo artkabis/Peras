@@ -14,7 +14,7 @@
 //    in a fresh page.
 // Usage: node scripts/bench-frame-par.mjs [--check]
 //        --check: one round of 4 frames, the bytes checked, nothing written.
-// Writes bench/frame/PARALLEL.md, unless --check.
+// Writes bench/frame/PARALLEL.md and parallel.json, unless --check.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -22,6 +22,7 @@ import { cpus } from "node:os";
 import { extname, join } from "node:path";
 import { chromium } from "playwright";
 import ts from "typescript";
+import { circumstances, record } from "./run-record.mjs";
 
 const check = process.argv.includes("--check");
 const ROUNDS = check ? 1 : 21;
@@ -89,6 +90,11 @@ const address = server.address();
 const base = `http://127.0.0.1:${String(typeof address === "object" && address !== null ? address.port : 0)}/`;
 const executablePath = process.env.PERAS_CHROMIUM;
 const browser = await chromium.launch(executablePath === undefined ? {} : { executablePath });
+const made = circumstances("bench-frame-par.mjs", {
+  rounds: ROUNDS,
+  browser: `Chromium ${browser.version()}`,
+  options: { frames: FRAMES },
+});
 const cdp = await browser.newBrowserCDPSession();
 /** The CPU time of every process of the browser, in seconds. */
 const cpuTime = async () =>
@@ -222,4 +228,9 @@ for (const k of NAMES) {
 }
 lines.push("");
 writeFileSync(join(root, "bench", "frame", "PARALLEL.md"), lines.join("\n"));
+record(join(root, "bench", "frame", "parallel.json"), made, {
+  times: out.times,
+  threads: out.threads,
+  cpuOverWall: load,
+});
 console.log(lines.join("\n"));

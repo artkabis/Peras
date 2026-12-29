@@ -2,7 +2,9 @@
 // limit of each beside it: the READMEs, the site's page and the observatory
 // show these and nothing typed by hand (test/wins.test.ts fails otherwise;
 // `node examples/observatory/why.mts` writes the READMEs' and the pages' tables).
-import { bugs, candle, cores, data, demo, kernels, stream, tally } from "./recorded.ts";
+// Each figure is the median of the passes of its measure, and the one it
+// replaced, of November 2026, stands beside it (decision 0054, C3).
+import { bugs, candle, cores, data, demo, kernels, stream, tally, type Stop } from "./recorded.ts";
 
 export type Lang = "en" | "fr";
 
@@ -16,13 +18,105 @@ export const SOURCES = [
   "bench/frame/PARALLEL.md",
   "bench/web-bugs/RESULTS.md",
 ] as const;
-export type Files = Record<(typeof SOURCES)[number], string>;
+export type Source = (typeof SOURCES)[number];
+export type Files = Record<Source, string>;
+
+/** Where the passes of the last measure are, the last of them at the top. */
+export const PASSES = ["2026-12/run-1/", "2026-12/run-2/", ""] as const;
+/** Where the figures they replaced are. */
+export const BEFORE = "2026-11/";
+/** `bench/x/RESULTS.md` in a folder beside it. */
+export const beside = (source: string, folder: string) => source.replace(/([^/]+)$/, `${folder}$1`);
+
+/** A number over the passes of its measure: their median, their least and their most. */
+export interface Spread {
+  mid: number;
+  low: number;
+  high: number;
+}
+/** The numbers one pass gives, each Peras's against its rival's. */
+export type Numbers = Record<
+  | "zoomUsual"
+  | "zoomTuned"
+  | "hash"
+  | "gray"
+  | "calls"
+  | "stream"
+  | "streamTuned"
+  | "demo"
+  | "demoTuned"
+  | "dataSpeed"
+  | "dataMemory"
+  | "dataBehind"
+  | "dataBytes"
+  | "cores"
+  | "workers",
+  number
+>;
+export type Figures = Record<keyof Numbers, Spread>;
+
+const found = (x: number | undefined, what: string): number => {
+  if (x === undefined || !Number.isFinite(x)) throw new Error(`no figure for ${what}`);
+  return x;
+};
+
+/** The numbers of one pass, from its pages. */
+export function figures(files: Files): Numbers {
+  const zoom = candle(files["bench/candle/RESULTS.md"]);
+  const k = kernels(files["bench/browser/RESULTS.md"]);
+  const streams = stream(files["bench/stream/RESULTS.md"]);
+  const demos = demo(files["bench/demo/RESULTS.md"]);
+  const d = data(files["bench/data/RESULTS.md"]);
+  const c = cores(files["bench/frame/PARALLEL.md"]);
+  const usual = (list: ReturnType<typeof candle>) =>
+    list.find((m) => m.against !== "tuned")?.peras.median;
+  const tuned = (list: ReturnType<typeof candle>) =>
+    list.find((m) => m.against === "tuned")?.peras.median;
+  const kernel = (name: string) => k.find((m) => m.label === `kernel: ${name}`)?.peras.median;
+  return {
+    zoomUsual: found(usual(zoom), "the garden's zoom"),
+    zoomTuned: found(tuned(zoom), "the garden's zoom, tuned"),
+    hash: found(kernel("hash64"), "hash64"),
+    gray: found(kernel("grayscale"), "grayscale"),
+    calls: found(kernel("calls"), "calls"),
+    stream: found(usual(streams), "the stream"),
+    streamTuned: found(tuned(streams), "the stream, tuned"),
+    demo: found(usual(demos), "the particles"),
+    demoTuned: found(tuned(demos), "the particles, tuned"),
+    dataSpeed: found(d?.speed, "the dashboard's speed"),
+    dataMemory: found(d?.memory, "the dashboard's memory"),
+    dataBehind: found(d?.behindTuned, "the dashboard, tuned"),
+    dataBytes: found(d?.bytes, "the dashboard's bytes"),
+    cores: found(usual(c), "the frame on several cores"),
+    workers: found(tuned(c), "the frame against workers"),
+  };
+}
+
+/** Each number over the passes. */
+export function middle(passes: readonly Numbers[]): Figures {
+  const first = passes[0];
+  if (first === undefined) throw new Error("no pass");
+  const keys = Object.keys(first) as (keyof Numbers)[];
+  return Object.fromEntries(
+    keys.map((key) => {
+      const xs = passes.map((p) => p[key]).sort((a, b) => a - b);
+      return [key, { mid: xs[Math.floor((xs.length - 1) / 2)], low: xs[0], high: xs.at(-1) }];
+    }),
+  ) as Figures;
+}
+
+/** A time over a rival's as a speed over it. */
+const speed = (x: Spread): Spread => ({ mid: 1 / x.mid, low: 1 / x.high, high: 1 / x.low });
+const exact = (x: number): Spread => ({ mid: x, low: x, high: x });
 
 export interface Win {
   /** What Peras does better, in a few words. */
   what: Record<Lang, string>;
   /** The figure, the headline. */
   figure: Record<Lang, string>;
+  /** The numbers the headline says, and how many decimals it gives them. */
+  numbers: Spread[];
+  digits: number;
   /** Against what it is measured, and what it does not show. */
   limit: Record<Lang, string>;
   /** The results files, paths in the repository. */
@@ -33,119 +127,122 @@ const num = (x: number, lang: Lang, digits = 1) => {
   const s = x.toFixed(digits);
   return lang === "fr" ? s.replace(".", ",") : s;
 };
+/** A number with the range of its passes, where that is over 10 %. */
+const ranged = (x: Spread, lang: Lang, digits = 1) =>
+  x.high > 1.1 * x.low
+    ? `${num(x.mid, lang, digits)} (${num(x.low, lang, digits)} ${lang === "en" ? "to" : "à"} ${num(x.high, lang, digits)})`
+    : num(x.mid, lang, digits);
+/** A time over a rival's, in words that hold on both sides of 1. */
+const share = (x: Spread, lang: Lang) => {
+  const words =
+    lang === "en"
+      ? x.mid < 1
+        ? "of its time"
+        : "times its time"
+      : x.mid < 1
+        ? "de son temps"
+        : "fois son temps";
+  const range =
+    x.high > 1.1 * x.low
+      ? ` (${num(x.low, lang, 2)} ${lang === "en" ? "to" : "à"} ${num(x.high, lang, 2)})`
+      : "";
+  return `${num(x.mid, lang, 2)} ${words}${range}`;
+};
 const both = (f: (lang: Lang) => string): Record<Lang, string> => ({ en: f("en"), fr: f("fr") });
 
-/** The wins, in the order they are shown; one missing figure leaves its win out. */
-export function wins(files: Files): Win[] {
-  const out: Win[] = [];
-  const zoom = candle(files["bench/candle/RESULTS.md"]);
-  const usualZoom = zoom.find((m) => m.against === "usual")?.peras.median;
-  const tunedZoom = zoom.find((m) => m.against === "tuned")?.peras.median;
-  if (usualZoom !== undefined && tunedZoom !== undefined) {
-    out.push({
+/** The wins, in the order they are shown; the bugs' page is the same at every pass. */
+export function wins(f: Figures, webBugs: string): Win[] {
+  const b = bugs(webBugs);
+  const t: Record<Stop, number> = tally(b, "typescript");
+  const p: Record<Stop, number> = tally(b, "peras");
+  return [
+    {
       what: {
         en: "Computes with less processor time",
         fr: "Calcule avec moins de temps processeur",
       },
       figure: both((l) =>
         l === "en"
-          ? `the garden's zoom, **${num(1 / usualZoom, l)} times less** processor time`
-          : `le zoom du jardin, **${num(1 / usualZoom, l)} fois moins** de temps processeur`,
+          ? `the garden's zoom, **${num(1 / f.zoomUsual.mid, l)} times less** processor time`
+          : `le zoom du jardin, **${num(1 / f.zoomUsual.mid, l)} fois moins** de temps processeur`,
       ),
       limit: both((l) =>
         l === "en"
-          ? `against TypeScript as usually written; against TypeScript tuned by hand, ${num(tunedZoom, l, 2)} of its time`
-          : `face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, ${num(tunedZoom, l, 2)} de son temps`,
+          ? `against TypeScript as usually written; against TypeScript tuned by hand, ${share(f.zoomTuned, l)}`
+          : `face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, ${share(f.zoomTuned, l)}`,
       ),
+      numbers: [speed(f.zoomUsual)],
+      digits: 1,
       sources: ["bench/candle/RESULTS.md"],
-    });
-  }
-  const k = kernels(files["bench/browser/RESULTS.md"]);
-  const hash = k.find((m) => m.label === "kernel: hash64")?.peras.median;
-  const gray = k.find((m) => m.label === "kernel: grayscale")?.peras.median;
-  const calls = k.find((m) => m.label === "kernel: calls")?.peras.median;
-  if (hash !== undefined && gray !== undefined && calls !== undefined) {
-    out.push({
+    },
+    {
       what: {
         en: "Beats JavaScript written by an expert",
         fr: "Bat le JavaScript écrit par un expert",
       },
       figure: both((l) =>
         l === "en"
-          ? `hashing **${num(1 / hash, l)} times faster**, an image in grey **${num(1 / gray, l)} times**`
-          : `un hachage **${num(1 / hash, l)} fois plus rapide**, une image en gris **${num(1 / gray, l)} fois**`,
+          ? `hashing **${num(1 / f.hash.mid, l)} times faster**, an image in grey **${num(1 / f.gray.mid, l)} times**`
+          : `un hachage **${num(1 / f.hash.mid, l)} fois plus rapide**, une image en gris **${num(1 / f.gray.mid, l)} fois**`,
       ),
       limit: both((l) =>
         l === "en"
-          ? `in Chromium, against the fastest JavaScript measured; behind it on calls, ${num(calls, l, 2)} times its time`
-          : `sous Chromium, face au JavaScript le plus rapide mesuré ; derrière lui sur les appels, ${num(calls, l, 2)} fois son temps`,
+          ? `in Chromium, against the fastest JavaScript measured; on short calls, ${share(f.calls, l)}`
+          : `sous Chromium, face au JavaScript le plus rapide mesuré ; sur des appels brefs, ${share(f.calls, l)}`,
       ),
+      numbers: [speed(f.hash), speed(f.gray)],
+      digits: 1,
       sources: ["bench/browser/RESULTS.md"],
-    });
-  }
-  const streams = stream(files["bench/stream/RESULTS.md"]);
-  const demos = demo(files["bench/demo/RESULTS.md"]);
-  const s = streams.find((m) => m.against === "usual")?.peras.median;
-  const d = demos.find((m) => m.against === "usual")?.peras.median;
-  const st = streams.find((m) => m.against === "tuned")?.peras.median;
-  const dt = demos.find((m) => m.against === "tuned")?.peras.median;
-  if (s !== undefined && d !== undefined && st !== undefined && dt !== undefined) {
-    out.push({
+    },
+    {
       what: { en: "Streams and animates faster", fr: "Lit un flux et anime plus vite" },
       figure: both((l) =>
         l === "en"
-          ? `a CSV stream **${num(1 / s, l)} times faster**, 1,500,000 particles **${num(1 / d, l)} times**`
-          : `un flux CSV **${num(1 / s, l)} fois plus rapide**, 1 500 000 particules **${num(1 / d, l)} fois**`,
+          ? `a CSV stream **${num(1 / f.stream.mid, l)} times faster**, 1,500,000 particles **${num(1 / f.demo.mid, l)} times**`
+          : `un flux CSV **${num(1 / f.stream.mid, l)} fois plus rapide**, 1 500 000 particules **${num(1 / f.demo.mid, l)} fois**`,
       ),
       limit: both((l) =>
         l === "en"
-          ? `against TypeScript as usually written; against TypeScript tuned by hand, ${num(1 / st, l)} and ${num(1 / dt, l)} times`
-          : `face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, ${num(1 / st, l)} et ${num(1 / dt, l)} fois`,
+          ? `against TypeScript as usually written; against TypeScript tuned by hand, ${ranged(speed(f.streamTuned), l)} and ${ranged(speed(f.demoTuned), l)} times`
+          : `face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, ${ranged(speed(f.streamTuned), l)} et ${ranged(speed(f.demoTuned), l)} fois`,
       ),
+      numbers: [speed(f.stream), speed(f.demo)],
+      digits: 1,
       sources: ["bench/stream/RESULTS.md", "bench/demo/RESULTS.md"],
-    });
-  }
-  const dd = data(files["bench/data/RESULTS.md"]);
-  if (dd !== undefined) {
-    out.push({
+    },
+    {
       what: { en: "Holds less memory on data", fr: "Tient moins de mémoire sur les données" },
       figure: both((l) =>
         l === "en"
-          ? `a dashboard over 4,000,000 rows, **${num(dd.memory, l, 2)} of the memory** at its peak, **${num(dd.speed, l, 2)} times the speed**`
-          : `un tableau de bord sur 4 000 000 lignes, **${num(dd.memory, l, 2)} de la mémoire** à son pic, **${num(dd.speed, l, 2)} fois la vitesse**`,
+          ? `a dashboard over 4,000,000 rows, **${num(f.dataMemory.mid, l, 2)} of the memory** at its peak, **${num(f.dataSpeed.mid, l, 2)} times the speed**`
+          : `un tableau de bord sur 4 000 000 lignes, **${num(f.dataMemory.mid, l, 2)} de la mémoire** à son pic, **${num(f.dataSpeed.mid, l, 2)} fois la vitesse**`,
       ),
       limit: both((l) =>
         l === "en"
-          ? `against TypeScript written plainly; TypeScript optimized by hand is ${num(dd.behindTuned, l)} times faster, and Peras ships ${num(dd.bytes, l)} times the bytes`
-          : `face au TypeScript écrit simplement ; le TypeScript optimisé à la main est ${num(dd.behindTuned, l)} fois plus rapide, et Peras livre ${num(dd.bytes, l)} fois les octets`,
+          ? `against TypeScript written plainly; TypeScript optimized by hand is ${ranged(f.dataBehind, l)} times faster, and Peras ships ${ranged(f.dataBytes, l)} times the bytes`
+          : `face au TypeScript écrit simplement ; le TypeScript optimisé à la main est ${ranged(f.dataBehind, l)} fois plus rapide, et Peras livre ${ranged(f.dataBytes, l)} fois les octets`,
       ),
+      numbers: [f.dataMemory, f.dataSpeed],
+      digits: 2,
       sources: ["bench/data/RESULTS.md"],
-    });
-  }
-  const c = cores(files["bench/frame/PARALLEL.md"]);
-  const onUsual = c.find((m) => m.against !== "tuned")?.peras.median;
-  const onWorkers = c.find((m) => m.against === "tuned")?.peras.median;
-  if (onUsual !== undefined && onWorkers !== undefined) {
-    out.push({
+    },
+    {
       what: { en: "Uses every core in two lines", fr: "Utilise tous les cœurs en deux lignes" },
       figure: both((l) =>
         l === "en"
-          ? `a full frame on four cores, **${num(1 / onUsual, l)} times faster** than TypeScript, with \`parallel for\``
-          : `une image pleine sur quatre cœurs, **${num(1 / onUsual, l)} fois plus rapide** que TypeScript, avec \`parallel for\``,
+          ? `a full frame on four cores, **${num(1 / f.cores.mid, l)} times faster** than TypeScript, with \`parallel for\``
+          : `une image pleine sur quatre cœurs, **${num(1 / f.cores.mid, l)} fois plus rapide** que TypeScript, avec \`parallel for\``,
       ),
       limit: both((l) =>
         l === "en"
-          ? `against TypeScript on one thread; TypeScript split between Web Workers by hand, about 25 lines, is ${num(onWorkers, l, 2)} times faster still`
-          : `face à TypeScript sur un fil ; TypeScript réparti à la main entre des Web Workers, environ 25 lignes, reste ${num(onWorkers, l, 2)} fois plus rapide`,
+          ? `against TypeScript on one thread; against TypeScript split between Web Workers by hand, about 25 lines, ${share(f.workers, l)}`
+          : `face à TypeScript sur un fil ; face à TypeScript réparti à la main entre des Web Workers, environ 25 lignes, ${share(f.workers, l)}`,
       ),
+      numbers: [speed(f.cores)],
+      digits: 1,
       sources: ["bench/frame/PARALLEL.md"],
-    });
-  }
-  const b = bugs(files["bench/web-bugs/RESULTS.md"]);
-  if (b.length > 0) {
-    const t = tally(b, "typescript");
-    const p = tally(b, "peras");
-    out.push({
+    },
+    {
       what: {
         en: "Stops the bugs TypeScript lets through",
         fr: "Arrête les bogues que TypeScript laisse passer",
@@ -160,26 +257,97 @@ export function wins(files: Files): Win[] {
           ? `against TypeScript at its strictest with typescript-eslint; stopped at compile time ${String(p.compile)} against ${String(t.compile)}, at run time ${String(p.run)} against ${String(t.run)}`
           : `face à TypeScript à son plus strict avec typescript-eslint ; arrêtés à la compilation ${String(p.compile)} contre ${String(t.compile)}, à l’exécution ${String(p.run)} contre ${String(t.run)}`,
       ),
+      numbers: [exact(p.silent)],
+      digits: 0,
       sources: ["bench/web-bugs/RESULTS.md"],
-    });
+    },
+  ];
+}
+
+/**
+ * What stands beside a win's headline, in parentheses: from the least to the
+ * most the passes gave, where that is over 10 %, and what it said in `then`.
+ */
+export function before(w: Win, then: readonly Win[], lang: Lang): string {
+  const and = lang === "en" ? " and " : " et ";
+  const say = (x: number) => num(x, lang, w.digits);
+  const said = (of: Win) => of.numbers.map((n) => say(n.mid)).join(and);
+  const parts: string[] = [];
+  if (w.numbers.some((n) => n.high > 1.1 * n.low)) {
+    const to = lang === "en" ? " to " : " à ";
+    const ranges = w.numbers.map((n) => `${say(n.low)}${to}${say(n.high)}`).join(and);
+    parts.push(lang === "en" ? `${ranges} over the passes` : `${ranges} selon le passage`);
   }
-  return out;
+  const old = then.find((x) => x.what.en === w.what.en);
+  if (old !== undefined) {
+    if (said(old) === said(w)) {
+      parts.push(lang === "en" ? "the same in November" : "de même en novembre");
+    } else parts.push(lang === "en" ? `${said(old)} in November` : `${said(old)} en novembre`);
+  }
+  return parts.length === 0 ? "" : ` (${parts.join(lang === "en" ? "; " : " ; ")})`;
+}
+
+/** The days the passes ran, `on 29 December 2026` or `from … to …`. */
+export function days(dates: readonly string[], lang: Lang): string {
+  const sorted = [...new Set(dates.map((d) => d.slice(0, 10)))].sort();
+  const say = (d: string | undefined) =>
+    new Date(`${d ?? ""}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  const [first, last] = [sorted[0], sorted.at(-1)];
+  if (first === last) return lang === "en" ? `on ${say(first)}` : `le ${say(first)}`;
+  return lang === "en" ? `from ${say(first)} to ${say(last)}` : `du ${say(first)} au ${say(last)}`;
 }
 
 /**
  * The wins in Markdown, a list that stays readable on a narrow screen, where
  * a table of three columns does not; links relative to `base` (`""` at the
- * root, `"../../"` from docs/<lang>/).
+ * root, `"../../"` from docs/<lang>/). Each headline is followed by what it
+ * said in `then`, and the list opens on the days it was measured.
  */
-export function table(list: readonly Win[], lang: Lang, base: string): string {
+export function table(
+  list: readonly Win[],
+  then: readonly Win[],
+  dates: readonly string[],
+  lang: Lang,
+  base: string,
+): string {
   const word = lang === "en" ? "results" : "résultats";
-  return list
-    .map((w) => {
-      const links = w.sources.map((s) => `[${word}](${base}${s})`).join(", ");
-      const limit = w.limit[lang].charAt(0).toUpperCase() + w.limit[lang].slice(1);
-      return `- **${w.what[lang]}**${lang === "fr" ? " :" : ":"} ${w.figure[lang]}.  \n  _${limit}_ (${links}).`;
-    })
-    .join("\n");
+  const when =
+    lang === "en"
+      ? `_Measured ${days(dates, lang)}, the median of ${String(PASSES.length)} passes; in parentheses, their range where it passes 10 %, and the same measure in November 2026, kept beside each results file._`
+      : `_Mesuré ${days(dates, lang)}, la médiane de ${String(PASSES.length)} passages ; entre parenthèses, leur étendue là où elle dépasse 10 %, et la même mesure en novembre 2026, gardée à côté de chaque fichier de résultats._`;
+  const lines = list.map((w) => {
+    const links = w.sources.map((s) => `[${word}](${base}${s})`).join(", ");
+    const limit = w.limit[lang].charAt(0).toUpperCase() + w.limit[lang].slice(1);
+    return `- **${w.what[lang]}**${lang === "fr" ? " :" : ":"} ${w.figure[lang]}${before(w, then, lang)}.  \n  _${limit}_ (${links}).`;
+  });
+  return `${when}\n\n${lines.join("\n")}`;
+}
+
+/** The page's JSON, where its run is written (scripts/run-record.mjs). */
+const json = (page: string) =>
+  page.replace("RESULTS.md", "results.json").replace("PARALLEL.md", "parallel.json");
+
+/** The wins now and before, by a reader of the repository's files. */
+export function load(read: (path: string) => string): { now: Win[]; then: Win[] } {
+  const files = (folder: string) =>
+    Object.fromEntries(SOURCES.map((s) => [s, read(beside(s, folder))])) as Files;
+  const bugsOf = (folder: string) => files(folder)["bench/web-bugs/RESULTS.md"];
+  return {
+    now: wins(middle(PASSES.map((folder) => figures(files(folder)))), bugsOf("")),
+    then: wins(middle([figures(files(BEFORE))]), bugsOf(BEFORE)),
+  };
+}
+
+/** The date of every run behind the wins. */
+export function dates(read: (path: string) => string): string[] {
+  return PASSES.flatMap((folder) =>
+    SOURCES.map((s) => (JSON.parse(read(json(beside(s, folder)))) as { date: string }).date),
+  );
 }
 
 export const START =

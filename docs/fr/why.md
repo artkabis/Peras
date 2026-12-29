@@ -10,17 +10,19 @@ Peras, c’est la syntaxe de TypeScript compilée avec une rigueur que TypeScrip
 
 <!-- prettier-ignore-start -->
 
-- **Calcule avec moins de temps processeur** : le zoom du jardin, **8,5 fois moins** de temps processeur.  
-  _Face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, 0,95 de son temps_ ([résultats](../../bench/candle/RESULTS.md)).
-- **Bat le JavaScript écrit par un expert** : un hachage **5,4 fois plus rapide**, une image en gris **3,9 fois**.  
-  _Sous Chromium, face au JavaScript le plus rapide mesuré ; derrière lui sur les appels, 1,49 fois son temps_ ([résultats](../../bench/browser/RESULTS.md)).
-- **Lit un flux et anime plus vite** : un flux CSV **4,0 fois plus rapide**, 1 500 000 particules **6,0 fois**.  
-  _Face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, 2,3 et 1,4 fois_ ([résultats](../../bench/stream/RESULTS.md), [résultats](../../bench/demo/RESULTS.md)).
-- **Tient moins de mémoire sur les données** : un tableau de bord sur 4 000 000 lignes, **0,23 de la mémoire** à son pic, **2,52 fois la vitesse**.  
-  _Face au TypeScript écrit simplement ; le TypeScript optimisé à la main est 3,6 fois plus rapide, et Peras livre 12,9 fois les octets_ ([résultats](../../bench/data/RESULTS.md)).
-- **Utilise tous les cœurs en deux lignes** : une image pleine sur quatre cœurs, **1,5 fois plus rapide** que TypeScript, avec `parallel for`.  
-  _Face à TypeScript sur un fil ; TypeScript réparti à la main entre des Web Workers, environ 25 lignes, reste 1,17 fois plus rapide_ ([résultats](../../bench/frame/PARALLEL.md)).
-- **Arrête les bogues que TypeScript laisse passer** : sur 17 bogues d’applications web, **1 silencieux** là où TypeScript en laisse 8 ; écouteurs et minuteurs oubliés arrêtés à la compilation.  
+_Mesuré le 29 décembre 2026, la médiane de 3 passages ; entre parenthèses, leur étendue là où elle dépasse 10 %, et la même mesure en novembre 2026, gardée à côté de chaque fichier de résultats._
+
+- **Calcule avec moins de temps processeur** : le zoom du jardin, **6,7 fois moins** de temps processeur (6,0 à 6,9 selon le passage ; 8,5 en novembre).  
+  _Face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, 1,19 fois son temps_ ([résultats](../../bench/candle/RESULTS.md)).
+- **Bat le JavaScript écrit par un expert** : un hachage **5,5 fois plus rapide**, une image en gris **1,5 fois** (5,4 à 5,5 et 1,4 à 2,0 selon le passage ; 5,4 et 3,9 en novembre).  
+  _Sous Chromium, face au JavaScript le plus rapide mesuré ; sur des appels brefs, 1,39 fois son temps_ ([résultats](../../bench/browser/RESULTS.md)).
+- **Lit un flux et anime plus vite** : un flux CSV **4,0 fois plus rapide**, 1 500 000 particules **5,6 fois** (4,0 à 4,2 et 5,4 à 7,1 selon le passage ; 4,0 et 6,0 en novembre).  
+  _Face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, 2,3 et 1,5 (1,4 à 2,8) fois_ ([résultats](../../bench/stream/RESULTS.md), [résultats](../../bench/demo/RESULTS.md)).
+- **Tient moins de mémoire sur les données** : un tableau de bord sur 4 000 000 lignes, **0,23 de la mémoire** à son pic, **2,64 fois la vitesse** (0,23 et 2,52 en novembre).  
+  _Face au TypeScript écrit simplement ; le TypeScript optimisé à la main est 3,4 (3,4 à 4,0) fois plus rapide, et Peras livre 14,3 fois les octets_ ([résultats](../../bench/data/RESULTS.md)).
+- **Utilise tous les cœurs en deux lignes** : une image pleine sur quatre cœurs, **1,3 fois plus rapide** que TypeScript, avec `parallel for` (1,3 à 1,8 selon le passage ; 1,5 en novembre).  
+  _Face à TypeScript sur un fil ; face à TypeScript réparti à la main entre des Web Workers, environ 25 lignes, 0,97 de son temps (0,90 à 1,06)_ ([résultats](../../bench/frame/PARALLEL.md)).
+- **Arrête les bogues que TypeScript laisse passer** : sur 17 bogues d’applications web, **1 silencieux** là où TypeScript en laisse 8 ; écouteurs et minuteurs oubliés arrêtés à la compilation (de même en novembre).  
   _Face à TypeScript à son plus strict avec typescript-eslint ; arrêtés à la compilation 9 contre 7, à l’exécution 6 contre 1_ ([résultats](../../bench/web-bugs/RESULTS.md)).
 
 <!-- prettier-ignore-end -->
@@ -61,6 +63,6 @@ Ce qui vient de JavaScript est vérifié là où il passe : une bibliothèque qu
 
 - **Le code où le calcul est critique** : les images et les pixels, la simulation et la physique, les flux et les tables de données, et le travail de tous les cœurs avec `parallel for`. C’est de là que vient le tableau ci-dessus.
 - **Les applications où une fuite ou une valeur du mauvais type coûte cher** : les pages qui vivent longtemps, les tableaux de bord, les outils qui tournent des heures, le code qui parle à des bibliothèques qu’il ne contrôle pas.
-- **Pas encore, pour une interface ordinaire sur un fil** : les applications traduites du TypeScript tel qu’on l’écrit sont aujourd’hui derrière lui, de 1,59 à 5,80 fois son temps ([décision 0046](decisions/0046-what-to-build-next-again.md)) ; les causes sont mesurées, et ce sont les décisions en cours ([0049](decisions/0049-checks-out-of-hot-loops.md), puis les copies). Un module Peras livre plus d’octets que le même TypeScript.
+- **Pas encore, pour une interface ordinaire sur un fil** : de quatre applications traduites du TypeScript tel qu’on l’écrit ([décision 0046](decisions/0046-what-to-build-next-again.md)), mesurées le 29 décembre 2026, un calculateur d’itinéraires prend 0,64 de son temps, une liste de notes 1,05 (5,80 en novembre), un registre 1,53 et une scène de particules 2,42 ; [ce que le compilateur a gagné](../../README.fr.md#ce-que-le-compilateur-a-gagné-version-par-version) dit où il reste de la vitesse à gagner. Un module Peras livre plus d’octets que le même TypeScript.
 
 L’énergie n’est pas mesurée directement : le temps qu’un cœur est tenu occupé l’est, sa mesure la plus proche ici ([décision 0012](decisions/0012-cost-on-the-machine.md)).

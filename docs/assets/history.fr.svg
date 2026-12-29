@@ -1,0 +1,249 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 599" width="900" height="599" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" fill="#14140f" role="img" aria-label="Les mêmes programmes, par le compilateur de novembre et par celui d’aujourd’hui. un hachage en 64 bits 0,054 → 0,054; un compte de mots 0,30 → 0,29; un flux CSV 0,29 → 0,29; le tri d’un million de nombres 0,30 → 0,30; un tableau de bord sur un CSV 0,38 → 0,36; une animation de particules 0,58 → 0,58; une image en gris 0,63 → 0,62; des corps qui s’attirent 0,65 → 0,66; 1 000 000 de particules 0,78 → 0,82; une recherche d’itinéraire 0,88 → 0,86; l’ensemble de Mandelbrot 0,94 → 0,94; le jardin d’Apeiron 1,07 → 1,07; une liste de notes 6,39 → 1,09; un million d’appels brefs 1,37 → 1,38; un registre lu en CSV 1,74 → 1,79; une image pleine 2,00 → 2,00; une scène de particules 3,16 → 2,47.">
+<rect width="100%" height="100%" rx="8" fill="#f6f4ee"/>
+<text x="16" y="26" font-size="16" font-weight="600">Les mêmes programmes, par le compilateur de novembre et par celui d’aujourd’hui</text>
+<text x="16" y="46" fill="#55534c">Temps rapporté à celui de TypeScript tel qu’on l’écrit, dans une même page : seul le compilateur change.</text>
+<circle cx="22" cy="65" r="5" fill="none" stroke="#55534c" stroke-width="1.5"/>
+<text x="33" y="69" fill="#55534c">12 novembre, ou la première version qui l’exécute</text>
+<circle cx="366" cy="65" r="2" fill="#55534c"/>
+<text x="375" y="69" fill="#55534c">versions entre les deux</text>
+<circle cx="538" cy="65" r="6" fill="#1f6fd0"/>
+<text x="550" y="69" fill="#55534c">aujourd’hui</text>
+<line x1="312" x2="312" y1="92" y2="565" stroke="#dcd9cf"/>
+<text x="312" y="581" text-anchor="middle" fill="#55534c">1/32</text>
+<line x1="370.8" x2="370.8" y1="92" y2="565" stroke="#dcd9cf"/>
+<text x="370.8" y="581" text-anchor="middle" fill="#55534c">1/16</text>
+<line x1="429.5" x2="429.5" y1="92" y2="565" stroke="#dcd9cf"/>
+<text x="429.5" y="581" text-anchor="middle" fill="#55534c">1/8</text>
+<line x1="488.3" x2="488.3" y1="92" y2="565" stroke="#dcd9cf"/>
+<text x="488.3" y="581" text-anchor="middle" fill="#55534c">1/4</text>
+<line x1="547" x2="547" y1="92" y2="565" stroke="#dcd9cf"/>
+<text x="547" y="581" text-anchor="middle" fill="#55534c">1/2</text>
+<line x1="605.8" x2="605.8" y1="92" y2="565" stroke="#55534c" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="605.8" y="581" text-anchor="middle" fill="#55534c">TypeScript</text>
+<line x1="664.5" x2="664.5" y1="92" y2="565" stroke="#dcd9cf"/>
+<text x="664.5" y="581" text-anchor="middle" fill="#55534c">2</text>
+<line x1="723.3" x2="723.3" y1="92" y2="565" stroke="#dcd9cf"/>
+<text x="723.3" y="581" text-anchor="middle" fill="#55534c">4</text>
+<line x1="782" x2="782" y1="92" y2="565" stroke="#dcd9cf"/>
+<text x="782" y="581" text-anchor="middle" fill="#55534c">8</text>
+<text x="312" y="596" fill="#55534c">← Peras plus rapide</text>
+<text x="782" y="596" text-anchor="end" fill="#55534c">Peras plus lent →</text>
+<text x="16" y="112">un hachage en 64 bits</text>
+<line x1="358.2" x2="359.1" y1="108" y2="108" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="357.7" cy="108" r="2" fill="#55534c"/>
+<circle cx="359.2" cy="108" r="2" fill="#55534c"/>
+<circle cx="357" cy="108" r="2" fill="#55534c"/>
+<circle cx="359.3" cy="108" r="2" fill="#55534c"/>
+<circle cx="357.8" cy="108" r="2" fill="#55534c"/>
+<circle cx="358.6" cy="108" r="2" fill="#55534c"/>
+<circle cx="358.9" cy="108" r="2" fill="#55534c"/>
+<circle cx="358.6" cy="108" r="2" fill="#55534c"/>
+<circle cx="358.2" cy="108" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="359.1" cy="108" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="112">0,054 → <tspan font-weight="600">0,054</tspan></text>
+<text x="16" y="139">un compte de mots</text>
+<line x1="504.2" x2="502" y1="135" y2="135" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="502.9" cy="135" r="2" fill="#55534c"/>
+<circle cx="504" cy="135" r="2" fill="#55534c"/>
+<circle cx="503.5" cy="135" r="2" fill="#55534c"/>
+<circle cx="505.1" cy="135" r="2" fill="#55534c"/>
+<circle cx="504" cy="135" r="2" fill="#55534c"/>
+<circle cx="503" cy="135" r="2" fill="#55534c"/>
+<circle cx="501.5" cy="135" r="2" fill="#55534c"/>
+<circle cx="503.3" cy="135" r="2" fill="#55534c"/>
+<circle cx="504.2" cy="135" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="502" cy="135" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="139">0,30 → <tspan font-weight="600">0,29</tspan></text>
+<text x="16" y="166">un flux CSV</text>
+<line x1="502" x2="502" y1="162" y2="162" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="502.8" cy="162" r="2" fill="#55534c"/>
+<circle cx="502.6" cy="162" r="2" fill="#55534c"/>
+<circle cx="502.3" cy="162" r="2" fill="#55534c"/>
+<circle cx="504" cy="162" r="2" fill="#55534c"/>
+<circle cx="501.6" cy="162" r="2" fill="#55534c"/>
+<circle cx="503.1" cy="162" r="2" fill="#55534c"/>
+<circle cx="501.5" cy="162" r="2" fill="#55534c"/>
+<circle cx="500.4" cy="162" r="2" fill="#55534c"/>
+<circle cx="502" cy="162" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="502" cy="162" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="166">0,29 → <tspan font-weight="600">0,29</tspan></text>
+<text x="16" y="193">le tri d’un million de nombres</text>
+<line x1="504" x2="504.6" y1="189" y2="189" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="506.5" cy="189" r="2" fill="#55534c"/>
+<circle cx="507" cy="189" r="2" fill="#55534c"/>
+<circle cx="507" cy="189" r="2" fill="#55534c"/>
+<circle cx="505.7" cy="189" r="2" fill="#55534c"/>
+<circle cx="505.9" cy="189" r="2" fill="#55534c"/>
+<circle cx="505.6" cy="189" r="2" fill="#55534c"/>
+<circle cx="505.1" cy="189" r="2" fill="#55534c"/>
+<circle cx="504" cy="189" r="2" fill="#55534c"/>
+<circle cx="504" cy="189" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="504.6" cy="189" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="193">0,30 → <tspan font-weight="600">0,30</tspan></text>
+<text x="16" y="220">un tableau de bord sur un CSV</text>
+<text x="304" y="220" text-anchor="end" fill="#55534c" font-size="10">(depuis le 17 nov.)</text>
+<line x1="524" x2="518.8" y1="216" y2="216" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="523" cy="216" r="2" fill="#55534c"/>
+<circle cx="519.9" cy="216" r="2" fill="#55534c"/>
+<circle cx="518.2" cy="216" r="2" fill="#55534c"/>
+<circle cx="516.7" cy="216" r="2" fill="#55534c"/>
+<circle cx="519.5" cy="216" r="2" fill="#55534c"/>
+<circle cx="516.2" cy="216" r="2" fill="#55534c"/>
+<circle cx="517.8" cy="216" r="2" fill="#55534c"/>
+<circle cx="524" cy="216" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="518.8" cy="216" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="220">0,38 → <tspan font-weight="600">0,36</tspan></text>
+<text x="16" y="247">une animation de particules</text>
+<line x1="559.6" x2="560" y1="243" y2="243" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="559.9" cy="243" r="2" fill="#55534c"/>
+<circle cx="559.4" cy="243" r="2" fill="#55534c"/>
+<circle cx="558.3" cy="243" r="2" fill="#55534c"/>
+<circle cx="559.3" cy="243" r="2" fill="#55534c"/>
+<circle cx="559.4" cy="243" r="2" fill="#55534c"/>
+<circle cx="557.8" cy="243" r="2" fill="#55534c"/>
+<circle cx="558.9" cy="243" r="2" fill="#55534c"/>
+<circle cx="558.6" cy="243" r="2" fill="#55534c"/>
+<circle cx="559.6" cy="243" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="560" cy="243" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="247">0,58 → <tspan font-weight="600">0,58</tspan></text>
+<text x="16" y="274">une image en gris</text>
+<line x1="566.4" x2="565.3" y1="270" y2="270" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="567.1" cy="270" r="2" fill="#55534c"/>
+<circle cx="565" cy="270" r="2" fill="#55534c"/>
+<circle cx="565.5" cy="270" r="2" fill="#55534c"/>
+<circle cx="564.8" cy="270" r="2" fill="#55534c"/>
+<circle cx="564.9" cy="270" r="2" fill="#55534c"/>
+<circle cx="565.7" cy="270" r="2" fill="#55534c"/>
+<circle cx="565.2" cy="270" r="2" fill="#55534c"/>
+<circle cx="566.2" cy="270" r="2" fill="#55534c"/>
+<circle cx="566.4" cy="270" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="565.3" cy="270" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="274">0,63 → <tspan font-weight="600">0,62</tspan></text>
+<text x="16" y="301">des corps qui s’attirent</text>
+<line x1="569.8" x2="570.5" y1="297" y2="297" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="570.3" cy="297" r="2" fill="#55534c"/>
+<circle cx="569.7" cy="297" r="2" fill="#55534c"/>
+<circle cx="570.1" cy="297" r="2" fill="#55534c"/>
+<circle cx="569.6" cy="297" r="2" fill="#55534c"/>
+<circle cx="570.2" cy="297" r="2" fill="#55534c"/>
+<circle cx="570.2" cy="297" r="2" fill="#55534c"/>
+<circle cx="569.7" cy="297" r="2" fill="#55534c"/>
+<circle cx="569.8" cy="297" r="2" fill="#55534c"/>
+<circle cx="569.8" cy="297" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="570.5" cy="297" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="301">0,65 → <tspan font-weight="600">0,66</tspan></text>
+<text x="16" y="328">1 000 000 de particules</text>
+<line x1="584.4" x2="588.9" y1="324" y2="324" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="585.1" cy="324" r="2" fill="#55534c"/>
+<circle cx="585.4" cy="324" r="2" fill="#55534c"/>
+<circle cx="585.7" cy="324" r="2" fill="#55534c"/>
+<circle cx="587.8" cy="324" r="2" fill="#55534c"/>
+<circle cx="585.5" cy="324" r="2" fill="#55534c"/>
+<circle cx="585.5" cy="324" r="2" fill="#55534c"/>
+<circle cx="585.3" cy="324" r="2" fill="#55534c"/>
+<circle cx="586.7" cy="324" r="2" fill="#55534c"/>
+<circle cx="584.4" cy="324" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="588.9" cy="324" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="328">0,78 → <tspan font-weight="600">0,82</tspan></text>
+<text x="16" y="355">une recherche d’itinéraire</text>
+<text x="304" y="355" text-anchor="end" fill="#55534c" font-size="10">(depuis le 25 nov.)</text>
+<line x1="595" x2="593.2" y1="351" y2="351" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="592.4" cy="351" r="2" fill="#55534c"/>
+<circle cx="589.4" cy="351" r="2" fill="#55534c"/>
+<circle cx="594.8" cy="351" r="2" fill="#55534c"/>
+<circle cx="596.9" cy="351" r="2" fill="#55534c"/>
+<circle cx="593.9" cy="351" r="2" fill="#55534c"/>
+<circle cx="591.6" cy="351" r="2" fill="#55534c"/>
+<circle cx="595" cy="351" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="593.2" cy="351" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="355">0,88 → <tspan font-weight="600">0,86</tspan></text>
+<text x="16" y="382">l’ensemble de Mandelbrot</text>
+<line x1="600.8" x2="600.3" y1="378" y2="378" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="601.2" cy="378" r="2" fill="#55534c"/>
+<circle cx="600.2" cy="378" r="2" fill="#55534c"/>
+<circle cx="600.2" cy="378" r="2" fill="#55534c"/>
+<circle cx="600.3" cy="378" r="2" fill="#55534c"/>
+<circle cx="600.2" cy="378" r="2" fill="#55534c"/>
+<circle cx="600.4" cy="378" r="2" fill="#55534c"/>
+<circle cx="600.3" cy="378" r="2" fill="#55534c"/>
+<circle cx="600.7" cy="378" r="2" fill="#55534c"/>
+<circle cx="600.8" cy="378" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="600.3" cy="378" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="382">0,94 → <tspan font-weight="600">0,94</tspan></text>
+<text x="16" y="409">le jardin d’Apeiron</text>
+<line x1="611.4" x2="611.2" y1="405" y2="405" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="610" cy="405" r="2" fill="#55534c"/>
+<circle cx="609.8" cy="405" r="2" fill="#55534c"/>
+<circle cx="609.8" cy="405" r="2" fill="#55534c"/>
+<circle cx="609.8" cy="405" r="2" fill="#55534c"/>
+<circle cx="610.1" cy="405" r="2" fill="#55534c"/>
+<circle cx="610" cy="405" r="2" fill="#55534c"/>
+<circle cx="610.3" cy="405" r="2" fill="#55534c"/>
+<circle cx="610.8" cy="405" r="2" fill="#55534c"/>
+<circle cx="611.4" cy="405" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="611.2" cy="405" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="409">1,07 → <tspan font-weight="600">1,07</tspan></text>
+<text x="16" y="436">une liste de notes</text>
+<text x="304" y="436" text-anchor="end" fill="#55534c" font-size="10">(depuis le 25 nov.)</text>
+<line x1="763" x2="612.7" y1="432" y2="432" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="765.5" cy="432" r="2" fill="#55534c"/>
+<circle cx="766.1" cy="432" r="2" fill="#55534c"/>
+<circle cx="762.4" cy="432" r="2" fill="#55534c"/>
+<circle cx="762.1" cy="432" r="2" fill="#55534c"/>
+<circle cx="610.5" cy="432" r="2" fill="#55534c"/>
+<circle cx="604.6" cy="432" r="2" fill="#55534c"/>
+<circle cx="763" cy="432" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="612.7" cy="432" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="436">6,39 → <tspan font-weight="600">1,09</tspan></text>
+<text x="16" y="463">un million d’appels brefs</text>
+<line x1="632.7" x2="633" y1="459" y2="459" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="632.2" cy="459" r="2" fill="#55534c"/>
+<circle cx="631.9" cy="459" r="2" fill="#55534c"/>
+<circle cx="632.5" cy="459" r="2" fill="#55534c"/>
+<circle cx="632.3" cy="459" r="2" fill="#55534c"/>
+<circle cx="632" cy="459" r="2" fill="#55534c"/>
+<circle cx="632.1" cy="459" r="2" fill="#55534c"/>
+<circle cx="632.8" cy="459" r="2" fill="#55534c"/>
+<circle cx="632.4" cy="459" r="2" fill="#55534c"/>
+<circle cx="632.7" cy="459" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="633" cy="459" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="463">1,37 → <tspan font-weight="600">1,38</tspan></text>
+<text x="16" y="490">un registre lu en CSV</text>
+<text x="304" y="490" text-anchor="end" fill="#55534c" font-size="10">(depuis le 17 nov.)</text>
+<line x1="652.5" x2="655" y1="486" y2="486" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="653.5" cy="486" r="2" fill="#55534c"/>
+<circle cx="656.2" cy="486" r="2" fill="#55534c"/>
+<circle cx="654.9" cy="486" r="2" fill="#55534c"/>
+<circle cx="656.6" cy="486" r="2" fill="#55534c"/>
+<circle cx="654.1" cy="486" r="2" fill="#55534c"/>
+<circle cx="654.4" cy="486" r="2" fill="#55534c"/>
+<circle cx="655.3" cy="486" r="2" fill="#55534c"/>
+<circle cx="652.5" cy="486" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="655" cy="486" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="490">1,74 → <tspan font-weight="600">1,79</tspan></text>
+<text x="16" y="517">une image pleine</text>
+<text x="304" y="517" text-anchor="end" fill="#55534c" font-size="10">(depuis le 25 nov.)</text>
+<line x1="664.4" x2="664.4" y1="513" y2="513" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="664.3" cy="513" r="2" fill="#55534c"/>
+<circle cx="664.1" cy="513" r="2" fill="#55534c"/>
+<circle cx="664.8" cy="513" r="2" fill="#55534c"/>
+<circle cx="664" cy="513" r="2" fill="#55534c"/>
+<circle cx="663.4" cy="513" r="2" fill="#55534c"/>
+<circle cx="664.1" cy="513" r="2" fill="#55534c"/>
+<circle cx="664.4" cy="513" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="664.4" cy="513" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="517">2,00 → <tspan font-weight="600">2,00</tspan></text>
+<text x="16" y="544">une scène de particules</text>
+<text x="304" y="544" text-anchor="end" fill="#55534c" font-size="10">(depuis le 17 nov.)</text>
+<line x1="703.3" x2="682.5" y1="540" y2="540" stroke="#1f6fd0" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+<circle cx="703.7" cy="540" r="2" fill="#55534c"/>
+<circle cx="683" cy="540" r="2" fill="#55534c"/>
+<circle cx="683.1" cy="540" r="2" fill="#55534c"/>
+<circle cx="682.5" cy="540" r="2" fill="#55534c"/>
+<circle cx="683.3" cy="540" r="2" fill="#55534c"/>
+<circle cx="682.5" cy="540" r="2" fill="#55534c"/>
+<circle cx="682.6" cy="540" r="2" fill="#55534c"/>
+<circle cx="703.3" cy="540" r="5" fill="#f6f4ee" stroke="#55534c" stroke-width="1.5"/>
+<circle cx="682.5" cy="540" r="6" fill="#1f6fd0" stroke="#f6f4ee" stroke-width="2"/>
+<text x="796" y="544">3,16 → <tspan font-weight="600">2,47</tspan></text>
+</svg>

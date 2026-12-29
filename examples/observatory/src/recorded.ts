@@ -19,13 +19,50 @@ export interface Measured {
   control?: Ratio;
   /** Where it comes from, a path in the repository. */
   source: string;
-  /** Before a decision, when the file gives it: the same program then. */
+  /** The same program at the measure before, when there is one. */
   before?: Ratio;
   /**
    * The TypeScript it is measured against: as it is usually written, or
    * tuned by hand (typed arrays, an expert's code). Usual when not said.
    */
   against?: "usual" | "tuned";
+}
+
+const rival = (m: Measured) => `${m.label}/${m.against ?? "usual"}`;
+
+/**
+ * The same programs measured in several passes: the median of the passes'
+ * medians, its interval from the least to the most that any of them gave.
+ */
+export function middleOf(passes: readonly (readonly Measured[])[]): Measured[] {
+  return (passes.at(-1) ?? []).map((m) => {
+    const all = passes.flatMap((p) => p.filter((x) => rival(x) === rival(m)).map((x) => x.peras));
+    const medians = all.map((r) => r.median).sort((a, b) => a - b);
+    return {
+      ...m,
+      peras: {
+        median: medians[Math.floor((medians.length - 1) / 2)] ?? m.peras.median,
+        low: Math.min(...all.map((r) => r.low ?? r.median)),
+        high: Math.max(...all.map((r) => r.high ?? r.median)),
+      },
+    };
+  });
+}
+
+/**
+ * The figures of `now`, each with the one `then` gave for the same program
+ * against the same rival as its `before` (idea I123): between the two runs
+ * the compiler, the browser and the machine may all have changed.
+ */
+export function since(now: readonly Measured[], then: readonly Measured[]): Measured[] {
+  const old = new Map(then.map((m) => [rival(m), m.peras.median]));
+  return now.map((m) => {
+    const median = old.get(rival(m));
+    const next: Measured = { ...m };
+    delete next.before;
+    if (median !== undefined) next.before = { median };
+    return next;
+  });
 }
 
 /** Where each toolchain first stops a bug: at compile time, at run time, never, or no bug. */

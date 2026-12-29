@@ -2,7 +2,7 @@
 // Chromium. Builds bench/browser/kernels.peras with the production allocator,
 // serves it next to bench/browser/reference.js, checks in the page that both
 // give the same results, then times them and the start of each module.
-// Writes bench/browser/RESULTS.md.
+// Writes bench/browser/RESULTS.md and results.json, every run in it.
 // Usage: node scripts/bench-browser.mjs           (needs pnpm install and a release perasc)
 //        node scripts/bench-browser.mjs --check   small inputs, one run: only
 //        checks the results agree, measures nothing, writes nothing.
@@ -22,6 +22,7 @@ import { extname, join } from "node:path";
 import { URLSearchParams } from "node:url";
 import { gzipSync } from "node:zlib";
 import { chromium, firefox, webkit } from "playwright";
+import { circumstances, record } from "./run-record.mjs";
 
 /** @typedef {import("playwright").Browser} Browser */
 /** @typedef {import("../bench/browser/runner.js").Case} Case */
@@ -385,6 +386,15 @@ try {
         ? join(bench, "RESULTS.md")
         : join(work, `RESULTS-${engineName}.md`);
     writeFileSync(out, markdown);
+    record(
+      out.replace(/RESULTS(.*)\.md$/, "results$1.json"),
+      circumstances("bench-browser.mjs", {
+        rounds: config.runs,
+        browser: `${engineName} ${browser.version()}`,
+        options: { ...config, contenders: withContenders },
+      }),
+      { cases, start },
+    );
     console.log(markdown);
   }
 } finally {

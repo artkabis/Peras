@@ -7,7 +7,7 @@
 // side with ffmpeg, as a video and a GIF.
 // Usage: node scripts/demo.mjs [--check] [--n <particles>] [--seconds <s>]
 //        --check: two seconds each, no video: the three run and draw.
-// Writes bench/demo/RESULTS.md and docs/assets/demo.gif, and the whole video
+// Writes bench/demo/RESULTS.md, its results.json and docs/assets/demo.gif, and the whole video
 // as target/demo/demo.mp4, unless --check.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -17,6 +17,7 @@ import { cpus } from "node:os";
 import { extname, join } from "node:path";
 import { chromium } from "playwright";
 import ts from "typescript";
+import { circumstances, record } from "./run-record.mjs";
 
 const root = join(import.meta.dirname, "..");
 const dir = join(root, "bench", "demo");
@@ -74,6 +75,12 @@ const browser = await chromium.launch({
   ...(executablePath === undefined ? {} : { executablePath }),
   // The heap as it is, not rounded: the curve each version draws.
   args: ["--enable-precise-memory-info"],
+});
+
+const made = circumstances("demo.mjs", {
+  rounds: 1,
+  browser: `Chromium ${browser.version()}`,
+  options: { particles: n, seconds },
 });
 
 /** @typedef {{ frames: { at: number, gap: number, spent: number }[], memory: number[] }} Recorded */
@@ -191,7 +198,7 @@ if (check) {
   ffmpeg([
     ...["-t", "6", "-i", mp4],
     "-vf",
-    "fps=8,scale=720:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=16:stats_mode=diff[p];[s1][p]paletteuse=dither=none:diff_mode=rectangle",
+    "fps=8,scale=690:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=16:stats_mode=diff[p];[s1][p]paletteuse=dither=none:diff_mode=rectangle",
     gif,
   ]);
   const report = [
@@ -205,5 +212,13 @@ if (check) {
     "",
   ].join("\n");
   writeFileSync(join(dir, "RESULTS.md"), report);
+  record(join(dir, "results.json"), made, {
+    versions: Object.fromEntries(
+      rows.map(({ v, ...row }) => [
+        v,
+        { ...row, spentMs: runs[v]?.recorded.frames.map((f) => f.spent) ?? [] },
+      ]),
+    ),
+  });
   console.log(`Wrote ${mp4} and ${gif}.`);
 }
