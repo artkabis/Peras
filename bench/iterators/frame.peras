@@ -1,0 +1,47 @@
+// Decision 0094, K5: chains that end in a number, in functions that must make
+// no block. `@frame` proves it: perasc refuses them, E0252, when they do.
+@frame
+export fn squares(xs: Array<f64>): f64 {
+  return xs.map((x) => x * x).reduce((a, x) => a + x, 0);
+}
+
+@frame
+export fn evens(xs: Array<i32>): i32 {
+  return xs
+    .filter((x) => x % 2 == 0)
+    .map((x) => x * 3 + 1)
+    .reduce((a, x) => a + x, 0);
+}
+
+@frame
+export fn filters(xs: Array<f64>): i32 {
+  return xs
+    .filter((x) => x > 1)
+    .filter((x) => x > 2)
+    .filter((x) => x > 3).length;
+}
+
+@frame
+export fn first(xs: Array<f64>, least: f64): f64 {
+  return xs
+    .map((x) => x * 2)
+    .find((x) => x > least)
+    .unwrapOr(0);
+}
+
+@frame
+export fn any(xs: Array<f64>, least: f64): bool {
+  return xs.map((x) => x * 2).some((x) => x > least);
+}
+
+@frame
+export fn places(xs: Array<f64>): f64 {
+  let total = 0.0;
+  for (const [i, x] of xs.entries()) {
+    total += x * i.toF64();
+  }
+  xs.forEach((x, i) => {
+    total += x * i.toF64();
+  });
+  return total;
+}

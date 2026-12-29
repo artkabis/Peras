@@ -33,6 +33,7 @@ impl Module<'_> {
     }
 
     /// A call of a global of the browser.
+    #[inline(never)]
     pub(crate) fn host_call(&mut self, id: ExprId, name: &str, args: &[ExprId]) -> Option<String> {
         perasc_check::browser::global(name)?;
         let span = self.ast.expr(id).span;

@@ -1,0 +1,13 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0204-reduce-start.peras
+---
+diagnostics:
+  error[E0204] check-moved { name: "p" }
+    secondary 4:9-4:10: check-moved-given-label { name: "p" }
+    primary 6:38-6:39: check-moved-label
+    secondary 6:41-6:42: check-moved-here-label
+    cause: check-moved-why
+    fix: check-fix-copy
+      6:42-6:42 -> ".copy()"

@@ -85,7 +85,7 @@ pub fn check_file(path: &Path, source: &str) -> Checked {
 /// F120).
 fn check_owned(path: &Path, source: &str) -> Checked {
     match owned_graph(path, source) {
-        Ok(graph) => Checked::capped(not_compiled_yet(&graph)),
+        Ok(mut graph) => Checked::capped(not_compiled_yet(&mut graph)),
         Err(ToolError::Diagnostics(checked)) => checked,
         Err(_) => {
             let parsed = perasc_syntax::parse(source);
@@ -103,20 +103,13 @@ fn check_owned(path: &Path, source: &str) -> Checked {
 /// The `E0900` diagnostics of the root of a graph that checks, as
 /// `perasc build` reports them; a file it imports that the lowering refuses
 /// is reported by a check of that file.
-fn not_compiled_yet(graph: &Graph) -> Vec<perasc_diag::Diagnostic> {
-    let units: Vec<perasc_ir::Unit<'_>> = graph
-        .units
-        .iter()
-        .map(|u| perasc_ir::Unit {
-            ast: &u.ast,
-            analysis: &u.analysis,
-            imports: u.imports.clone(),
-        })
-        .collect();
-    let root = graph.units.len().saturating_sub(1);
+fn not_compiled_yet(graph: &mut Graph) -> Vec<perasc_diag::Diagnostic> {
+    let checked = DirectOptions::default().overflow_checks;
+    let units = lowered_units(graph);
+    let root = units.len().saturating_sub(1);
     // Lowered as the default `perasc build` lowers, overflow checked: a
     // refusal that only the checks cause is reported too (finding F333).
-    match perasc_ir::lower_units(&units, DirectOptions::default().overflow_checks) {
+    match perasc_ir::lower_units(&units, checked) {
         Ok(_) => Vec::new(),
         Err(failed) => failed
             .into_iter()
@@ -546,23 +539,30 @@ pub fn compile_graph_ir(
     source: &str,
     overflow_checks: bool,
 ) -> Result<(perasc_ir::Module, Vec<std::path::PathBuf>), ToolError> {
-    let graph = owned_graph(path, source)?;
-    Ok((lower_graph(&graph, overflow_checks)?, graph.paths()))
+    let mut graph = owned_graph(path, source)?;
+    Ok((lower_graph(&mut graph, overflow_checks)?, graph.paths()))
 }
 
-/// The files of a graph lowered into one module of the IR, verified.
-fn lower_graph(graph: &Graph, overflow_checks: bool) -> Result<perasc_ir::Module, ToolError> {
-    let units: Vec<perasc_ir::Unit<'_>> = graph
-        .units
-        .iter()
-        .map(|u| perasc_ir::Unit {
+/// The files of a graph as the lowering takes them, their chains and walks
+/// written as loops (decision 0094).
+fn lowered_units(graph: &mut Graph) -> Vec<perasc_ir::Unit<'_>> {
+    let units = graph.units.iter_mut().map(|u| {
+        perasc_check::chains::unroll(&mut u.ast, &mut u.analysis, false);
+        perasc_ir::Unit {
             ast: &u.ast,
             analysis: &u.analysis,
             imports: u.imports.clone(),
-        })
-        .collect();
-    let root = graph.units.len().saturating_sub(1);
-    let module = perasc_ir::lower_units(&units, overflow_checks).map_err(|failed| {
+        }
+    });
+    units.collect()
+}
+
+/// The files of a graph lowered into one module of the IR, verified.
+fn lower_graph(graph: &mut Graph, overflow_checks: bool) -> Result<perasc_ir::Module, ToolError> {
+    let units = lowered_units(graph);
+    let root = units.len().saturating_sub(1);
+    let lowered = perasc_ir::lower_units(&units, overflow_checks);
+    let module = lowered.map_err(|failed| {
         let (index, diagnostics) = failed.into_iter().next().unwrap_or_default();
         let checked = Checked::capped(diagnostics);
         match graph.units.get(index) {
@@ -609,15 +609,16 @@ pub fn build_managed(
     debug: bool,
     localizer: &Localizer,
 ) -> Result<ManagedOutput, ToolError> {
-    let parsed =
+    let mut parsed =
         parse_managed(path, source).map_err(|d| ToolError::Diagnostics(Checked::capped(d)))?;
     let context = managed_context(path, &parsed.ast);
-    let analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
+    let mut analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
     if !analysis.diagnostics.is_empty() {
         return Err(ToolError::Diagnostics(Checked::capped(
             analysis.diagnostics,
         )));
     }
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, true);
     let bounds = run_time(localizer, "runtime-index", &["index", "length"]);
     let file = path.file_name().map_or_else(
         || path.display().to_string(),
@@ -673,16 +674,17 @@ pub fn compile_ir_with(
     source: &str,
     overflow_checks: bool,
 ) -> Result<perasc_ir::Module, ToolError> {
-    let parsed = perasc_syntax::parse(source);
+    let mut parsed = perasc_syntax::parse(source);
     if !parsed.diagnostics.is_empty() {
         return Err(ToolError::Diagnostics(Checked::capped(parsed.diagnostics)));
     }
-    let analysis = perasc_check::analyze(&parsed.ast, source);
+    let mut analysis = perasc_check::analyze(&parsed.ast, source);
     if !analysis.diagnostics.is_empty() {
         return Err(ToolError::Diagnostics(Checked::capped(
             analysis.diagnostics,
         )));
     }
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false);
     let module = perasc_ir::lower_with(&parsed.ast, &analysis, overflow_checks)
         .map_err(|d| ToolError::Diagnostics(Checked::capped(d)))?;
     perasc_ir::verify(&module).map_err(ToolError::Internal)?;
@@ -738,8 +740,8 @@ pub fn build_direct_file(
     options: DirectOptions,
     localizer: &Localizer,
 ) -> Result<(DirectOutput, Vec<std::path::PathBuf>), ToolError> {
-    let graph = owned_graph(path, source)?;
-    let mut module = lower_graph(&graph, options.overflow_checks)?;
+    let mut graph = owned_graph(path, source)?;
+    let mut module = lower_graph(&mut graph, options.overflow_checks)?;
     if options.optimize {
         perasc_ir::optimize(&mut module);
         perasc_ir::verify(&module).map_err(ToolError::Internal)?;

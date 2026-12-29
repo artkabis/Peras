@@ -120,10 +120,24 @@ const probes = [
   },
   {
     what: "`Map.values()`",
-    source: "decision 0046, rank 9",
-    today: "E0215",
+    source: "decision 0046, rank 9; decision 0094 (k1)",
+    today: "builds",
     program:
       "export fn f(m: Map<String, i32>): i32 {\n  let t = 0;\n  for (const v of m.values()) {\n    t += v;\n  }\n  return t;\n}\n",
+  },
+  {
+    what: "`xs.forEach((x, i) => { … });`",
+    source: "decision 0094 (e1)",
+    today: "builds",
+    program:
+      "export fn f(xs: Array<i32>): i32 {\n  let t = 0;\n  xs.forEach((x, i) => {\n    if (x < 0) {\n      return;\n    }\n    t += x * i;\n  });\n  return t;\n}\n",
+  },
+  {
+    what: "a pair taken apart in a loop, `for (const [k, v] of m)`",
+    source: "decision 0094 (p1)",
+    today: "builds",
+    program:
+      "export fn f(m: Map<String, i32>): i32 {\n  let t = 0;\n  for (const [k, v] of m) {\n    t += k.length * v;\n  }\n  return t;\n}\n",
   },
   {
     what: "`new Array(n).fill(v)` and `Array.from({ length: n }, f)`",

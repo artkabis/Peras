@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT OR Apache-2.0"
@@ -54,3 +54,33 @@ print_stdout = "deny"
 [profile.release]
 lto = true
 codegen-units = 1
+# Neither read by anyone who runs `perasc`: the table of its symbols, and the
+# tables that unwind a panic, which nothing here catches (finding F404).
+strip = "symbols"
+panic = "abort"
+
+# Built for size (finding F408): 14.6 % less of `perasc`, whose builds take 1.025
+# of their time. `perasc` itself stays built for speed: for size, it grows.
+[profile.release.package.perasc-check]
+opt-level = "s"
+
+[profile.release.package.perasc-codegen-js]
+opt-level = "z"
+
+[profile.release.package.perasc-codegen-rs]
+opt-level = "z"
+
+[profile.release.package.perasc-codegen-wasm]
+opt-level = "s"
+
+[profile.release.package.perasc-diag]
+opt-level = "z"
+
+[profile.release.package.perasc-driver]
+opt-level = "z"
+
+[profile.release.package.perasc-ir]
+opt-level = "s"
+
+[profile.release.package.perasc-syntax]
+opt-level = "s"

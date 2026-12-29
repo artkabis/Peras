@@ -8,6 +8,7 @@
 pub mod browser;
 pub use foreign::ExternInfo;
 pub mod builtins;
+pub mod chains;
 pub mod constants;
 mod errors;
 mod expr;
@@ -17,6 +18,7 @@ mod host;
 mod matching;
 mod methods;
 mod owner;
+pub mod quiet;
 mod resources;
 mod scope;
 mod stdlib;

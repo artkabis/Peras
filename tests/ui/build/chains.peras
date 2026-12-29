@@ -1,0 +1,28 @@
+// A chain is one loop when its steps are quiet (decision 0094); `noted` has
+// an effect, and each step then makes its array.
+let seen = 0;
+
+fn half(x: f64): f64 {
+  return x / 2.0;
+}
+
+fn noted(x: f64): f64 {
+  seen += 1;
+  return x;
+}
+
+export fn quiet(xs: Array<f64>): f64 {
+  return xs.map(half).filter((x) => x > 1.0).reduce((a, x) => a + x, 0);
+}
+
+export fn counted(xs: Array<f64>): i32 {
+  return xs.map((x) => noted(x)).filter((x) => x > 1.0).length;
+}
+
+export fn placed(xs: Array<f64>): f64 {
+  let sum = 0.0;
+  for (const [i, x] of xs.entries()) {
+    sum += x * i.toF64();
+  }
+  return sum;
+}

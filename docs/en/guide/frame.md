@@ -30,6 +30,18 @@ export fn fade(pixels: inout Array<u8>, k: i32): void {
 }
 ```
 
+A chain of `map` and `filter` that ends in a number makes no block either, where it is one loop ([methods](../reference/methods.md#a-chain-is-one-loop)):
+
+```peras build
+@frame
+export fn brightest(pixels: Array<i32>, least: i32): i32 {
+  return pixels
+    .filter((p) => p > least)
+    .map((p) => p * 3)
+    .reduce((most, p) => most.max(p), 0);
+}
+```
+
 ## From JavaScript
 
 An array given to a `@frame` function is a `PerasArray`, made once by `__perasHeap.array` and passed at every frame with no copy. A plain JavaScript array is refused with a `TypeError` naming the parameter, rather than copied into the module's memory as an ordinary function's would be: that copy is the allocation the rule keeps out.

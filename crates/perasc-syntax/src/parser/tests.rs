@@ -442,3 +442,34 @@ fn statement_nesting_is_bounded_too() {
         Some(vec![codes::NESTING_TOO_DEEP, codes::NESTING_TOO_DEEP])
     );
 }
+
+#[test]
+fn a_pair_is_taken_apart_where_it_is() {
+    let parsed = parse(&in_fn(
+        "for (const [k, v] of m) f(k, v);\nfor (const [, v] of m) { g(v); }\nxs.map(([a, b], i) => a + b * i);",
+    ));
+    assert_eq!(parsed.diagnostics, []);
+    insta::assert_snapshot!(parsed.ast.dump());
+}
+
+#[test]
+fn for_each_is_the_loop_it_is() {
+    let parsed = parse(&in_fn(
+        "xs.forEach((x) => { if (x) { return; } f(x); });\nm.forEach((v, k) => n += v);\nxs.forEach(print);\nconst y = xs.forEach(f);",
+    ));
+    assert_eq!(parsed.diagnostics, []);
+    insta::assert_snapshot!(parsed.ast.dump());
+}
+
+#[test]
+fn a_method_named_for_each_is_called() {
+    let parsed = parse(
+        "impl Bag { fn forEach(self, f: (i32) => i32): i32 { return f(1); } }\nfn use_it(b: Bag): void { b.forEach((x) => x); }\n",
+    );
+    assert_eq!(parsed.diagnostics, []);
+    assert!(
+        !parsed.ast.dump().contains("for-of"),
+        "{}",
+        parsed.ast.dump()
+    );
+}

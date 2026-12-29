@@ -1,0 +1,70 @@
+---
+source: crates/perasc-ir/tests/ui.rs
+expression: out
+input_file: tests/ui/build/chains.peras
+---
+ir:
+global @0 seen: i32 = Int(0)
+fn half(%0 x: f64) -> f64
+  return (f64./ %0 2.0:f64)
+fn noted(%0 x: f64) -> f64
+  @0 = (i32.+ @0 1:i32)
+  return %0
+export fn quiet(%0 xs: borrowed) -> f64
+  local %1 $25: f64
+  local %2 tmp: i32
+  local %3 $24: f64
+  local %4 x: f64
+  %1 = 0.0:f64
+  %2 = 0:i32
+  loop while (i32.< %2 (buf.len %0))
+    %3 = (buf.get.f64 %0 %2)
+    %4 = (call #0 %3)
+    if (bool.not (f64.> %4 1.0:f64))
+      continue
+    %1 = (f64.+ %1 %4)
+  step
+    %2 = (i32.+ %2 1:i32)
+  return %1
+export fn counted(%0 xs: borrowed) -> i32
+  local %1 tmp: i32
+  local %2 tmp: owned
+  local %3 tmp: i32
+  local %4 x: f64
+  local %5 tmp: i32
+  local %6 tmp: i32
+  local %7 tmp: i32
+  local %8 x: f64
+  local %9 tmp: i32
+  %1 = (buf.len %0)
+  %2 = (buf.new.f64 %1)
+  %3 = 0:i32
+  loop while (i32.< %3 %1)
+    %4 = (buf.get.f64 %0 %3)
+    buf.push.f64 (borrow %2) (call #1 %4)
+  step
+    %3 = (i32.+ %3 1:i32)
+  %5 = (buf.len (borrow %2))
+  %6 = 0:i32
+  %7 = 0:i32
+  loop while (i32.< %7 %5)
+    %8 = (buf.get.f64 (borrow %2) %7)
+    if (f64.> %8 1.0:f64)
+      %6 = (i32.+ %6 1:i32)
+  step
+    %7 = (i32.+ %7 1:i32)
+  %9 = %6
+  buf.release (move %2)
+  return %9
+export fn placed(%0 xs: borrowed) -> f64
+  local %1 sum: f64
+  local %2 tmp: i32
+  local %3 $23: f64
+  %1 = 0.0:f64
+  %2 = 0:i32
+  loop while (i32.< %2 (buf.len %0))
+    %3 = (buf.get.f64 %0 %2)
+    %1 = (f64.+ %1 (f64.* %3 (f64.from_i32 %2)))
+  step
+    %2 = (i32.+ %2 1:i32)
+  return %1

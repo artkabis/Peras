@@ -1549,9 +1549,10 @@ impl Lowering<'_> {
             StmtKind::ForOf {
                 name,
                 iterable,
+                place,
                 body,
                 ..
-            } => self.for_of(state, name, *iterable, body, out),
+            } => self.for_of(state, (name, *place), *iterable, body, out),
             StmtKind::Break => Self::break_stmt(state, out),
             StmtKind::Continue => Self::continue_stmt(state, out),
             StmtKind::Error => {}
@@ -1652,7 +1653,7 @@ impl Lowering<'_> {
         local: &perasc_syntax::ast::Local,
         out: &mut Vec<Stmt>,
     ) {
-        if self.part_local(state, local, out) {
+        if self.part_local(state, local, out) || self.also(state, local) {
             return;
         }
         if let Some(values) = self
@@ -1725,6 +1726,36 @@ impl Lowering<'_> {
         }
         out.push(Stmt::Set(id, value));
         state.end_statement(out);
+    }
+
+    /// Another name of a place, read where it is (decision 0094); false when
+    /// it holds no buffer, for a variable with the same scalars.
+    fn also(&mut self, state: &mut FnState, local: &perasc_syntax::ast::Local) -> bool {
+        let Some(AstExpr::Lent(place)) = local.init.map(|init| &self.ast.expr(init).kind) else {
+            return false;
+        };
+        let mut place = *place;
+        while let AstExpr::Paren(inner) = self.ast.expr(place).kind {
+            place = inner;
+        }
+        let known = match &self.ast.expr(place).kind {
+            AstExpr::Name(symbol) => state.lookup(*symbol),
+            _ => None,
+        };
+        let binding = if let Some(known) = known {
+            known
+        } else {
+            let leaves = self.check_type(place).map(|ty| self.leaves(&ty));
+            let holds = |l: Vec<(String, Ty)>| l.iter().any(|(_, ty)| *ty == Ty::Owned);
+            if !leaves.is_some_and(|l| l.is_ok_and(holds)) {
+                return false;
+            }
+            Binding::Lent(self.value_as(state, place, heap::Mode::Borrow))
+        };
+        if let Some(scope) = state.scopes.last_mut() {
+            scope.insert(local.name.symbol, binding);
+        }
+        true
     }
 
     /// Whether `const name = init` may hold views: `init` is `t.split(…)`
@@ -1966,7 +1997,7 @@ impl Lowering<'_> {
                 Some(local) => ExprKind::Local(local),
                 None => return self.not_a_local(state, *symbol, span, ty),
             },
-            AstExpr::Paren(inner) => return self.expr(state, *inner),
+            AstExpr::Paren(inner) | AstExpr::Lent(inner) => return self.expr(state, *inner),
             AstExpr::Unary { op, operand } => {
                 if let (UnaryOp::Neg, AstExpr::Int(value)) = (op, &self.ast.expr(*operand).kind) {
                     self.int_literal(id, *value, true, ty)
@@ -2044,6 +2075,7 @@ impl Lowering<'_> {
                     .next()
                     .unwrap_or_else(|| zero(ty));
             }
+            AstExpr::Made(block, value) => return self.made_scalar(state, block, *value, ty),
             AstExpr::Error => return zero(ty),
         };
         Expr { kind, ty }

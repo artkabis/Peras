@@ -11,14 +11,15 @@ use perasc_diag::{Diagnostic, codes};
 
 /// The whole pipeline up to the IR: the first stage with errors stops it.
 fn compile(source: &str) -> Result<perasc_ir::Module, Vec<Diagnostic>> {
-    let parsed = perasc_syntax::parse(source);
+    let mut parsed = perasc_syntax::parse(source);
     if !parsed.diagnostics.is_empty() {
         return Err(parsed.diagnostics);
     }
-    let analysis = perasc_check::analyze(&parsed.ast, source);
+    let mut analysis = perasc_check::analyze(&parsed.ast, source);
     if !analysis.diagnostics.is_empty() {
         return Err(analysis.diagnostics);
     }
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false);
     perasc_ir::lower(&parsed.ast, &analysis)
 }
 

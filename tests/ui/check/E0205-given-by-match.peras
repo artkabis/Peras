@@ -1,0 +1,19 @@
+// E0205: a name a match gives is a part of the value matched, never changed
+// (finding F407); its elements are, in place.
+struct Point { x: i32; y: i32; }
+fn bump(p: inout Point): void { p.x += 1; }
+fn f(o: Option<i32>, p: Option<Point>, xs: Option<Array<i32>>): i32 {
+  match (o) {
+    Some(v) => { v = v + 1; return v; },
+    None => {},
+  }
+  match (p) {
+    Some(q) => { q.x = 3; q.y++; bump(&q); return q.x; },
+    None => {},
+  }
+  match (xs) {
+    Some(ys) => { ys[0] = 1; ys.push(2); ys = []; return ys.length; },
+    None => {},
+  }
+  return 0;
+}

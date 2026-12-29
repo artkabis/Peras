@@ -7,7 +7,7 @@
 //! `f64` is an error whose fix inserts the explicit `.toF64()`.
 
 use perasc_diag::Span;
-use perasc_syntax::ast::{BinaryOp, Convention, ExprId, ExprKind, Symbol, Type, UnaryOp};
+use perasc_syntax::ast::{BinaryOp, Block, Convention, ExprId, ExprKind, Symbol, Type, UnaryOp};
 
 use crate::constants;
 use crate::errors::{self, Conversion};
@@ -195,7 +195,7 @@ impl Checker<'_> {
     fn literal(&self, id: ExprId) -> Option<(u64, bool)> {
         match &self.ast.expr(id).kind {
             ExprKind::Int(value) => Some((*value, false)),
-            ExprKind::Paren(inner) => self.literal(*inner),
+            ExprKind::Paren(inner) | ExprKind::Made(_, inner) => self.literal(*inner),
             ExprKind::Unary {
                 op: UnaryOp::Neg,
                 operand,
@@ -247,7 +247,7 @@ impl Checker<'_> {
     /// Records the type the context expects for `None` or `[]`, through parentheses.
     fn fill_in(&mut self, id: ExprId, ty: &Ty) {
         self.expr_types.insert(id, ty.clone());
-        if let ExprKind::Paren(inner) = self.ast.expr(id).kind {
+        if let ExprKind::Paren(inner) | ExprKind::Made(_, inner) = self.ast.expr(id).kind {
             self.fill_in(inner, ty);
         }
     }
@@ -260,7 +260,7 @@ impl Checker<'_> {
         }
         self.expr_types.insert(id, ty.clone());
         match self.ast.expr(id).kind {
-            ExprKind::Paren(inner) => self.settle(inner, ty),
+            ExprKind::Paren(inner) | ExprKind::Made(_, inner) => self.settle(inner, ty),
             ExprKind::Unary { op, operand } if op != UnaryOp::Not => self.settle(operand, ty),
             ExprKind::Binary { op, lhs, rhs }
                 if !op.is_comparison() && !matches!(op, BinaryOp::And | BinaryOp::Or) =>
@@ -272,6 +272,16 @@ impl Checker<'_> {
         }
     }
 
+    /// The names of a pair, then the value that reads them (decision 0094).
+    fn paired(&mut self, block: &Block, value: ExprId, expected: Option<&Ty>) -> Ty {
+        self.scopes.push();
+        self.block(&block.stmts);
+        let ty = self.infer(value, expected);
+        self.pop_scope();
+        ty
+    }
+
+    #[allow(clippy::too_many_lines)]
     fn infer_inner(&mut self, id: ExprId, expected: Option<&Ty>) -> Ty {
         let expr = self.ast.expr(id);
         let span = expr.span;
@@ -307,7 +317,8 @@ impl Checker<'_> {
                 }
                 self.read_name(*symbol, span)
             }
-            ExprKind::Paren(inner) => self.infer(*inner, expected),
+            ExprKind::Paren(inner) | ExprKind::Lent(inner) => self.infer(*inner, expected),
+            ExprKind::Made(block, value) => self.paired(block, *value, expected),
             ExprKind::Unary { op, operand } => self.unary(*op, *operand, span, expected),
             ExprKind::Binary { op, lhs, rhs } => self.binary(*op, *lhs, *rhs, span, expected),
             ExprKind::Call {
@@ -543,7 +554,16 @@ impl Checker<'_> {
                     Ty::Error
                 }
             }
-            UnaryOp::Borrow => self.infer(operand, expected),
+            UnaryOp::Borrow => {
+                let ty = self.infer(operand, expected);
+                // What is lent changes in place: a collection, and in a
+                // managed module a structure too.
+                let inside = matches!(ty, Ty::Array(_) | Ty::Map(..) | Ty::Set(_));
+                if !(inside || self.managed && matches!(ty, Ty::Struct(..))) {
+                    self.given_by_match(operand);
+                }
+                ty
+            }
             // `await p`: the value of a promise, in an `async` function.
             UnaryOp::Await => {
                 let wanted = expected.map(|t| Ty::Promise(Box::new(t.clone())));
@@ -1093,6 +1113,11 @@ impl Checker<'_> {
         if let Some(ty) = self.ordering_method(receiver, text, args, span) {
             return ty;
         }
+        if args.is_empty()
+            && let Some(ty) = self.walk(receiver, text)
+        {
+            return ty;
+        }
         // A `Numeric` parameter converts to any number, as numbers do.
         let as_number = if self.satisfies_param(receiver, Bound::Numeric) {
             &Ty::Float(crate::ty::FloatTy::F64)
@@ -1110,7 +1135,12 @@ impl Checker<'_> {
         }
         let Some(method) = method else {
             self.unknown_member(receiver, text, name_span);
+            let reported = self.diagnostics.len();
             self.check_args(args, &[]);
+            if self.name(name) == "forEach" {
+                // Its function is no value: one mistake, one error.
+                self.diagnostics.truncate(reported);
+            }
             return Ty::Error;
         };
         if text == "padStart"
@@ -1184,6 +1214,31 @@ impl Checker<'_> {
     }
 
     pub(crate) fn unknown_member(&mut self, ty: &Ty, member: &str, span: Span) {
+        // What the parser wrote for `forEach` and `[a, b]` (decision 0094) is
+        // said as the program did.
+        let written = self.slice(span).to_owned();
+        let member = if written == "forEach" {
+            "forEach"
+        } else {
+            member
+        };
+        if member == "forEach" && matches!(ty, Ty::Array(_) | Ty::Map(..) | Ty::Set(_)) {
+            return self.report(errors::each_alone(span));
+        }
+        if let Ok(part) = member.parse::<usize>()
+            && written != member
+        {
+            // One mistake, one error, however many names the pattern has.
+            let d = errors::no_pair(span, ty, part);
+            if self
+                .diagnostics
+                .last()
+                .is_none_or(|last| last.message != d.message)
+            {
+                self.report(d);
+            }
+            return;
+        }
         let names = self.member_names(ty);
         let suggestion =
             scope::suggest(member, names.iter().map(String::as_str)).map(str::to_owned);

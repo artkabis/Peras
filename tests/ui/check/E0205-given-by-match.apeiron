@@ -1,0 +1,10 @@
+// E0205: in a managed module a field changes in place, the name itself does
+// not (finding F407).
+struct Point { x: i32; y: i32; }
+fn f(p: Option<Point>): i32 {
+  match (p) {
+    Some(q) => { q.x = 3; q = Point(1, 2); return q.x; },
+    None => {},
+  }
+  return 0;
+}

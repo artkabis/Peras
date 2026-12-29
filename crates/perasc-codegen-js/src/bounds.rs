@@ -185,8 +185,19 @@ impl Module<'_> {
                     && self.quiet(*base, proof)
                     && args.iter().all(|&e| self.quiet(e, proof))
             }
-            ExprKind::Lambda { .. } | ExprKind::Error => false,
+            ExprKind::Lent(place) => self.quiet(*place, proof),
+            ExprKind::Lambda { .. } | ExprKind::Made(..) | ExprKind::Error => false,
         }
+    }
+
+    /// Whether `body` leaves the array a loop is over to the same name.
+    pub(crate) fn still(&self, array: ExprId, body: &Stmt) -> bool {
+        let named = matches!(self.ast.expr(array).kind, ExprKind::Name(_));
+        let array = self.analysis.names.get(&array).filter(|_| named);
+        array.is_some_and(|&array| {
+            let counter = array;
+            self.quiet_stmt(body, Proof { counter, array })
+        })
     }
 
     /// Whether `base[index]` is proven in bounds by an enclosing loop.

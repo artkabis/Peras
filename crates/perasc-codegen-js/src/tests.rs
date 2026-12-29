@@ -9,14 +9,14 @@ use crate::{Options, generate};
 
 /// The JavaScript of a managed module; panics on any error.
 fn js(source: &str) -> String {
-    let parsed = perasc_syntax::parse(source);
+    let mut parsed = perasc_syntax::parse(source);
     assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
     let context = perasc_check::Context {
         managed: true,
         imports: Vec::new(),
         path: String::new(),
     };
-    let analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
+    let mut analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
     assert!(
         analysis.diagnostics.is_empty(),
         "{:?}",
@@ -31,6 +31,7 @@ fn js(source: &str) -> String {
     } else {
         Options::default()
     };
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, true);
     generate(&parsed.ast, &analysis, &options).unwrap_or_else(|errors| {
         assert!(errors.is_empty(), "{errors:?}");
         String::new()
@@ -368,6 +369,40 @@ fn arrays_strings_maps_and_sets() {
     );
 }
 
+/// Spaces, tabs and line breaks, as an owned module does, where JavaScript's
+/// own `trim` takes a no-break space and a form feed too (finding F414).
+#[test]
+fn trim_takes_the_same_blanks_in_both_modes() {
+    gives(
+        "export fn main(): Array<i32> {
+           return [
+             \"\\u{A0} a b\\t\\r\\n \".trim().length, \" \\u{A0}\\u{C} \".trim().length,
+             \" \\t\\n \".trim().length, \"\".trim().length, \"ab\".trim().length,
+           ];
+         }",
+        "[5,2,0,0,2]",
+    );
+}
+
+/// A map's keys and values are walked by JavaScript's own iterators, no pair
+/// made (decision 0094).
+#[test]
+fn a_map_is_walked_by_its_own_iterators() {
+    let source = "export fn main(): f64 {
+           let m: Map<String, f64> = Map.new();
+           m.set(\"a\", 1.5);
+           m.set(\"bcd\", 2.0);
+           let n = 0.0;
+           for (const v of m.values()) { n += v; }
+           for (const k of m.keys()) { n += k.length.toF64(); }
+           return n + m.keys().length.toF64() + m.values().reduce((a, v) => a + v, 0);
+         }";
+    let out = js(source);
+    assert!(out.contains("for (const v of m.values()) {"), "{out}");
+    assert!(out.contains("for (const k of m.keys()) {"), "{out}");
+    gives(source, "13");
+}
+
 #[test]
 fn parse_f64_is_strict() {
     gives(
@@ -532,7 +567,7 @@ fn every_valid_source_gives_valid_javascript() {
     let dir = std::env::temp_dir().join(format!("perasc-js-syntax-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     for (i, source) in corpus().iter().enumerate() {
-        let parsed = perasc_syntax::parse(source);
+        let mut parsed = perasc_syntax::parse(source);
         if !parsed.diagnostics.is_empty() {
             continue;
         }
@@ -541,10 +576,11 @@ fn every_valid_source_gives_valid_javascript() {
             imports: Vec::new(),
             path: String::new(),
         };
-        let analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
+        let mut analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
         if !analysis.diagnostics.is_empty() {
             continue;
         }
+        perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, true);
         let js = match generate(&parsed.ast, &analysis, &Options::default()) {
             Ok(js) => js,
             Err(errors) => {

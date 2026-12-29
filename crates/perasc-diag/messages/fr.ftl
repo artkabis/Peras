@@ -319,6 +319,10 @@ parse-jump-outside-loop = `{ $keyword }` hors d’une boucle
 parse-jump-outside-loop-label = aucune boucle autour de ce `{ $keyword }`
 parse-jump-outside-loop-why = `{ $keyword }` ne fonctionne qu’à l’intérieur d’un `for` ou d’un `while`, dans la même fonction.
 parse-jump-outside-loop-fix = supprime `{ $keyword }`, ou utilise `return` pour quitter la fonction
+parse-return-in-each = `return` dans une boucle à l’intérieur de `forEach`
+parse-return-in-each-label = quitte la fonction donnée à `forEach`, et cette boucle avec elle
+parse-return-in-each-why = `forEach` est compilé comme la boucle que c’est, où `return` passe à l’élément suivant. Depuis une boucle à l’intérieur, il faudrait quitter deux boucles à la fois.
+parse-return-in-each-fix = écris la boucle extérieure en `for…of`, avec une variable testée après la boucle intérieure
 
 # E0118
 parse-optional-marker = `?:` n’existe pas en Peras
@@ -384,16 +388,19 @@ check-fix-copy = déplace plutôt une copie, avec `.copy()`
 # E0205
 check-immutable = impossible de modifier { $kind ->
     [parameter] le paramètre
+    [given] ce que donne un `match`,
    *[other] la constante
 } `{ $name }`
 check-immutable-label = modifié ici
 check-immutable-declared-label = { $kind ->
     [parameter] paramètre en lecture seule
+    [given] donné par ce motif
    *[other] déclaré avec `const`
 }
-check-immutable-why = Un `const` ne change jamais, et un paramètre est en lecture seule sauf s’il est passé `inout`, ce qui montre à l’appelant que la fonction le modifie.
+check-immutable-why = Un `const` ne change jamais, et un paramètre est en lecture seule sauf s’il est passé `inout`, ce qui montre à l’appelant que la fonction le modifie. Un nom que donne un motif désigne une partie de la valeur examinée, qui resterait comme elle était.
 check-immutable-fix-const = déclare `{ $name }` avec `let`
 check-immutable-fix-parameter = passe `{ $name }` en `inout`
+check-immutable-fix-given = change une copie, dans une variable à part : `let changed = { $name };`
 check-immutable-fix-copy = `{ $name }` est une copie de `{ $place }` : modifiée, elle laisserait `{ $place }` tel quel ; écris dans `{ $place }` lui-même, comme `{ $place }.x = …`
 
 # E0206
@@ -491,6 +498,12 @@ check-unknown-member = `{ $type }` n’a ni champ ni méthode `{ $member }`
 check-unknown-member-label = n’est pas un membre de `{ $type }`
 check-unknown-member-why = Les champs d’une structure viennent de sa déclaration ; les types intégrés ont un ensemble fixe de membres, comme `length` ou `toF64()`.
 check-unknown-member-fix = vérifie le nom du champ ou de la méthode
+check-each = `forEach` est une boucle, pas une valeur
+check-each-label = écrit comme une instruction, sa fonction prend l’élément, et sa place ou sa clé
+check-each-fix = écris `xs.forEach((x) => {"{"} … {"}"});` seul sur sa ligne, ou un `for…of` ; pour faire un tableau, `map`
+check-no-pair = `{ $type }` ne se défait pas en `[a, b]`
+check-no-pair-label = pas de partie { $count } dedans
+check-no-pair-fix = ne défais qu’une paire, comme en donnent les entrées d’une map, `xs.entries()` ou `(a, b)` ; lis un élément d’un tableau par son indice, `x[{ $count }]`
 
 # E0216
 check-type-argument-count = `{ $name }` prend { $expected } argument(s) de type, { $found } trouvé(s)

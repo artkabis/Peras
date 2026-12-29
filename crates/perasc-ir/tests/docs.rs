@@ -196,14 +196,15 @@ fn blocks(page: &str) -> Vec<(String, String)> {
 
 /// The errors of each stage: syntax and checks, then lowering.
 fn compile(source: &str) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
-    let parsed = perasc_syntax::parse(source);
+    let mut parsed = perasc_syntax::parse(source);
     if !parsed.diagnostics.is_empty() {
         return (parsed.diagnostics, Vec::new());
     }
-    let analysis = perasc_check::analyze(&parsed.ast, source);
+    let mut analysis = perasc_check::analyze(&parsed.ast, source);
     if !analysis.diagnostics.is_empty() {
         return (analysis.diagnostics, Vec::new());
     }
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false);
     // Overflow checked, as `perasc build` lowers by default (finding F333).
     match perasc_ir::lower_with(&parsed.ast, &analysis, true) {
         Ok(module) => {
@@ -217,7 +218,7 @@ fn compile(source: &str) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
 /// A block that imports `./<name>` files of its page, compiled with them into
 /// one module (decision 0022): its errors, or those of a file it names.
 fn compile_main(source: &str, files: &std::collections::HashMap<String, String>) -> Vec<String> {
-    let parsed = perasc_syntax::parse(source);
+    let mut parsed = perasc_syntax::parse(source);
     if !parsed.diagnostics.is_empty() {
         return codes(&parsed.diagnostics);
     }
@@ -229,11 +230,12 @@ fn compile_main(source: &str, files: &std::collections::HashMap<String, String>)
         let Some(text) = decl.from.strip_prefix("./").and_then(|n| files.get(n)) else {
             return vec![format!("no file `{}` on the page", decl.from)];
         };
-        let lib = perasc_syntax::parse(text);
-        let analysis = perasc_check::analyze(&lib.ast, text);
+        let mut lib = perasc_syntax::parse(text);
+        let mut analysis = perasc_check::analyze(&lib.ast, text);
         if !lib.diagnostics.is_empty() || !analysis.diagnostics.is_empty() {
             return vec![format!("`{}` does not compile", decl.from)];
         }
+        perasc_check::chains::unroll(&mut lib.ast, &mut analysis, false);
         libs.push((decl.from.clone(), lib.ast, analysis));
     }
     let context = perasc_check::Context {
@@ -248,10 +250,11 @@ fn compile_main(source: &str, files: &std::collections::HashMap<String, String>)
             .collect(),
         path: String::new(),
     };
-    let analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
+    let mut analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
     if !analysis.diagnostics.is_empty() {
         return codes(&analysis.diagnostics);
     }
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, false);
     let mut units: Vec<perasc_ir::Unit<'_>> = libs
         .iter()
         .map(|(_, ast, analysis)| perasc_ir::Unit {

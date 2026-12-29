@@ -1,0 +1,11 @@
+// E0117: in forEach, return goes on to the next element; not from a loop
+// inside it, and break has no loop to leave.
+fn check(xs: Array<i32>): void {
+  xs.forEach((x) => {
+    if (x < 0) { return; }
+    for (let i = 0; i < x; i++) {
+      if (i > 3) { return; }
+    }
+    break;
+  });
+}

@@ -71,7 +71,7 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 **Valeur ajoutée.** Moins de lectures et d’écritures en mémoire, et pas de tableau intermédiaire alloué.
 
-**Statut.** `map`, `filter` et `reduce` <span class="status compiled">faits</span>, chacun compilé en une boucle écrite sur place ; un `filter` sur un tableau temporaire le garde sur place sans copies, et un `split` lu aussitôt donne des vues du texte, pas des copies ([méthodes](reference/methods.md)). Toute une chaîne fusionnée en une seule boucle <span class="status planned">prévue</span>, pas décidée.
+**Statut.** `map`, `filter` et `reduce` <span class="status compiled">faits</span>, chacun compilé en une boucle écrite sur place ; un `filter` sur un tableau temporaire le garde sur place sans copies, et un `split` lu aussitôt donne des vues du texte, pas des copies ([méthodes](reference/methods.md)). Toute une chaîne est une seule boucle <span class="status compiled">fait</span>, dans les deux modes, quand ses étapes sont calmes ([décision 0094](decisions/0094-chains-walks-and-pairs.md)) : l’arbre vérifié est réécrit avant que l’un ou l’autre générateur le lise.
 
 ### 7. Indexation spatiale par courbes de remplissage
 

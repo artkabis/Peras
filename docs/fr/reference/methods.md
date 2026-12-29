@@ -94,15 +94,16 @@ WebAssembly n’a pas d’instruction pour `round`, `exp`, `log`, la trigonomét
 
 ## `Array<T>`
 
-| Membre       | Donne                                                                                                                                                                                                                                            | État                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| `length`     | le nombre d’éléments, un `i32`                                                                                                                                                                                                                   | <span class="status compiled">compilé</span> |
-| `push(x)`    | ajoute `x` à la fin                                                                                                                                                                                                                              | <span class="status compiled">compilé</span> |
-| `pop()`      | retire et donne le dernier élément, `None` si vide                                                                                                                                                                                               | <span class="status compiled">compilé</span> |
-| `shift()`    | retire le premier élément : `Option<T>`, `None` si le tableau est vide ; les autres se déplacent rarement, donc une longue file ne coûte pas plus qu’une courte ; dans un module géré, là où le tableau ne sert qu’à `push`, `shift` et `length` | <span class="status compiled">compilé</span> |
-| `unshift(x)` | ajoute `x` au début ; les autres se déplacent rarement, d’une place à chaque fois dans un module géré                                                                                                                                            | <span class="status compiled">compilé</span> |
-| `copy()`     | un nouveau tableau avec les mêmes éléments                                                                                                                                                                                                       | <span class="status compiled">compilé</span> |
-| `toText()`   | d’un `Array<u8>` : la chaîne que ses octets écrivent, `None` quand ils ne sont pas de l’UTF-8                                                                                                                                                    | <span class="status compiled">compilé</span> |
+| Membre                            | Donne                                                                                                                                                                                                                                            | État                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `length`                          | le nombre d’éléments, un `i32`                                                                                                                                                                                                                   | <span class="status compiled">compilé</span> |
+| `push(x)`                         | ajoute `x` à la fin                                                                                                                                                                                                                              | <span class="status compiled">compilé</span> |
+| `pop()`                           | retire et donne le dernier élément, `None` si vide                                                                                                                                                                                               | <span class="status compiled">compilé</span> |
+| `shift()`                         | retire le premier élément : `Option<T>`, `None` si le tableau est vide ; les autres se déplacent rarement, donc une longue file ne coûte pas plus qu’une courte ; dans un module géré, là où le tableau ne sert qu’à `push`, `shift` et `length` | <span class="status compiled">compilé</span> |
+| `unshift(x)`                      | ajoute `x` au début ; les autres se déplacent rarement, d’une place à chaque fois dans un module géré                                                                                                                                            | <span class="status compiled">compilé</span> |
+| `copy()`                          | un nouveau tableau avec les mêmes éléments                                                                                                                                                                                                       | <span class="status compiled">compilé</span> |
+| `toText()`                        | d’un `Array<u8>` : la chaîne que ses octets écrivent, `None` quand ils ne sont pas de l’UTF-8                                                                                                                                                    | <span class="status compiled">compilé</span> |
+| `keys()`, `values()`, `entries()` | les rangs, les éléments, chaque rang avec son élément : un tableau, qu’une boucle ou une chaîne qui le parcourt ne crée pas                                                                                                                      | <span class="status compiled">compilé</span> |
 
 ### Ordre, morceaux et recherche
 
@@ -130,14 +131,15 @@ export fn median(samples: Array<f64>): f64 {
 
 Chacune de ces méthodes prend une fonction fléchée, écrite sur place, `(x) => …`, et la compile comme le corps d’une boucle : aucune valeur de fonction, aucun appel à l’exécution. Ses paramètres prêtent les éléments, comme `for…of` : ils sont lus, jamais déplacés. <span class="status compiled">compilé</span>
 
-| Méthode               | Donne                                                                                                                                                                         | Statut                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `map(f)`              | un nouveau tableau des `f(x)` de chaque élément ; la flèche de `map`, `filter`, `find`, `findIndex`, `some` et `every` peut aussi prendre l’indice, `(x, i) => …`             | <span class="status compiled">compilé</span> |
-| `filter(f)`           | un nouveau tableau des copies des éléments pour lesquels `f(x)` vaut `true` ; sur un tableau temporaire, comme `text.split(" ")`, le même tableau, gardé sur place sans copie | <span class="status compiled">compilé</span> |
-| `reduce(f, start)`    | `f(acc, x)` replié sur les éléments, depuis `start`, de tout type : nombres, chaînes, tableaux, structures                                                                    | <span class="status compiled">compilé</span> |
-| `find(f)`             | une copie du premier élément pour lequel `f(x)` vaut `true`, ou `None`                                                                                                        | <span class="status compiled">compilé</span> |
-| `findIndex(f)`        | l’indice du premier élément pour lequel `f(x)` vaut `true`, ou `-1`                                                                                                           | <span class="status compiled">compilé</span> |
-| `some(f)`, `every(f)` | si `f(x)` vaut `true` pour un élément, pour tous ; s’arrête dès que c’est connu                                                                                               | <span class="status compiled">compilé</span> |
+| Méthode               | Donne                                                                                                                                                                                         | Statut                                       |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `map(f)`              | un nouveau tableau des `f(x)` de chaque élément ; la flèche de `map`, `filter`, `find`, `findIndex`, `some` et `every` peut aussi prendre l’indice, `(x, i) => …`                             | <span class="status compiled">compilé</span> |
+| `filter(f)`           | un nouveau tableau des copies des éléments pour lesquels `f(x)` vaut `true` ; sur un tableau temporaire, comme `text.split(" ")`, le même tableau, gardé sur place sans copie                 | <span class="status compiled">compilé</span> |
+| `reduce(f, start)`    | `f(acc, x)` replié sur les éléments, depuis `start`, de tout type : nombres, chaînes, tableaux, structures                                                                                    | <span class="status compiled">compilé</span> |
+| `find(f)`             | une copie du premier élément pour lequel `f(x)` vaut `true`, ou `None`                                                                                                                        | <span class="status compiled">compilé</span> |
+| `findIndex(f)`        | l’indice du premier élément pour lequel `f(x)` vaut `true`, ou `-1`                                                                                                                           | <span class="status compiled">compilé</span> |
+| `some(f)`, `every(f)` | si `f(x)` vaut `true` pour un élément, pour tous ; s’arrête dès que c’est connu                                                                                                               | <span class="status compiled">compilé</span> |
+| `forEach(f)`          | rien : comme instruction, la boucle sur les éléments, `(x) => { … }` ou `(x, i) => { … }`, dont le corps peut changer les variables autour d’elle ([guide](../guide/control-flow.md#foreach)) | <span class="status compiled">compilé</span> |
 
 ```peras build
 export fn summary(xs: Array<i32>, words: Array<String>): i32 {
@@ -150,6 +152,25 @@ export fn summary(xs: Array<i32>, words: Array<String>): i32 {
     n += 1;
   }
   return n;
+}
+```
+
+### Une chaîne est une seule boucle
+
+`xs.filter(f).map(g).reduce(h, 0)` ne crée aucun tableau entre ses étapes : le compilateur écrit la seule boucle qu’on écrirait à la main, dans les deux modes ([décision 0094](../decisions/0094-chains-walks-and-pairs.md)). Il le fait quand personne ne peut distinguer les deux :
+
+- **chaque étape est calme** : elle ne change rien hors d’elle, finit toujours, et ne peut pas arrêter le programme, comme le peuvent un indice ou un entier divisé par une variable ; elle peut appeler une fonction du programme dont le corps est calme aussi ;
+- **ce qui s’exécute entre deux éléments**, la dernière fonction ou le corps de la boucle, ne change rien de ce que la chaîne lit, n’attend rien, et n’appelle rien que le compilateur ne puisse lire, une valeur de fonction ou JavaScript.
+
+Sinon chaque étape crée son tableau avant que la suivante commence, comme en JavaScript. Ce que le programme donne est le même dans les deux cas. Une chaîne qui finit par un nombre ne crée alors aucun bloc de mémoire, et une fonction marquée `@frame` peut en contenir une ([guide](../guide/frame.md)) :
+
+```peras build
+@frame
+export fn energy(speeds: Array<f64>, least: f64): f64 {
+  return speeds
+    .filter((v) => v > least)
+    .map((v) => v * v * 0.5)
+    .reduce((sum, e) => sum + e, 0);
 }
 ```
 
@@ -268,17 +289,19 @@ Sur un `Array<String>`, `join(separator)` donne ses chaînes avec `separator` en
 
 ## `Map<K, V>` et `Set<T>`
 
-| Membre                   | Donne                         | Statut                                       |
-| ------------------------ | ----------------------------- | -------------------------------------------- |
-| `Map.new()`, `Set.new()` | une table ou un ensemble vide | <span class="status compiled">compilé</span> |
-| `set(k, v)`, `add(k)`    | rien ; la clé est prise       | <span class="status compiled">compilé</span> |
-| `get(k)`                 | `Option<V>`, une copie        | <span class="status compiled">compilé</span> |
-| `has(k)`, `delete(k)`    | `bool`                        | <span class="status compiled">compilé</span> |
-| `clear()`                | rien                          | <span class="status compiled">compilé</span> |
-| `copy()`                 | une table à elle              | <span class="status compiled">compilé</span> |
-| `size`                   | `i32`                         | <span class="status compiled">compilé</span> |
+| Membre                                           | Donne                                                                                           | Statut                                       |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `Map.new()`, `Set.new()`                         | une table ou un ensemble vide                                                                   | <span class="status compiled">compilé</span> |
+| `set(k, v)`, `add(k)`                            | rien ; la clé est prise                                                                         | <span class="status compiled">compilé</span> |
+| `get(k)`                                         | `Option<V>`, une copie                                                                          | <span class="status compiled">compilé</span> |
+| `has(k)`, `delete(k)`                            | `bool`                                                                                          | <span class="status compiled">compilé</span> |
+| `clear()`                                        | rien                                                                                            | <span class="status compiled">compilé</span> |
+| `copy()`                                         | une table à elle                                                                                | <span class="status compiled">compilé</span> |
+| `size`                                           | `i32`                                                                                           | <span class="status compiled">compilé</span> |
+| `keys()`, `values()`, et `entries()` d’une table | leur tableau, dans l’ordre d’insertion, qu’une boucle ou une chaîne qui le parcourt ne crée pas | <span class="status compiled">compilé</span> |
+| `forEach(f)`                                     | rien : la boucle sur les entrées, `(valeur, clé) => { … }`                                      | <span class="status compiled">compilé</span> |
 
-Les clés sont des entiers, des booléens ou des chaînes ([E0240](../errors/E0240.md)) ; les valeurs de n’importe quel type. `for…of` donne les entrées d’une table en `(clé, valeur)` dans l’ordre d’insertion. Voir [le guide](../guide/collections.md#mapk-v-et-sett).
+Les clés sont des entiers, des booléens ou des chaînes ([E0240](../errors/E0240.md)) ; les valeurs de n’importe quel type. `for (const [k, v] of m)` donne les entrées d’une table dans l’ordre d’insertion. Voir [le guide](../guide/collections.md#mapk-v-et-sett).
 
 ## `Option<T>`
 

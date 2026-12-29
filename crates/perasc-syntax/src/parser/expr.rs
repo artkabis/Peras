@@ -9,10 +9,11 @@
 
 use perasc_diag::Span;
 
-use super::{NameOf, Parser, errors};
+use super::control::with_parts;
+use super::{Each, NameOf, Parser, errors};
 use crate::ast::{
-    Arm, ArmBody, BinaryOp, ExprId, ExprKind, Ident, LambdaBody, Pattern, PatternKind, Type,
-    TypeKind, UnaryOp,
+    Arm, ArmBody, BinaryOp, Block, ExprId, ExprKind, Ident, LambdaBody, Pattern, PatternKind, Stmt,
+    StmtKind, Type, TypeKind, UnaryOp,
 };
 use crate::lexer::{string_value, template_value};
 use crate::token::{Token, TokenKind};
@@ -26,7 +27,7 @@ impl Parser<'_> {
         self.expr_bp(0)
     }
 
-    fn alloc(&mut self, kind: ExprKind, span: Span) -> ExprId {
+    pub(super) fn alloc(&mut self, kind: ExprKind, span: Span) -> ExprId {
         self.ast.alloc(kind, span)
     }
 
@@ -412,6 +413,9 @@ impl Parser<'_> {
     /// An arrow function, from its first token: `x => body` or
     /// `(a, b: T) => body`.
     fn lambda(&mut self, token: Token) -> ExprId {
+        let outer_each = std::mem::replace(&mut self.each, Each::Out);
+        let each = outer_each == Each::Next;
+        let mut parts = Vec::new();
         let (params, ret) = if token.kind == TokenKind::Ident {
             self.bump();
             self.bump(); // `=>`
@@ -421,20 +425,22 @@ impl Parser<'_> {
             };
             (vec![(name, None)], None)
         } else {
-            self.lambda_params()
+            self.lambda_params(&mut parts)
         };
         let body = if self.at(TokenKind::LBrace) {
             // `break` in an arrow function cannot leave a loop around it.
             let outer_loops = std::mem::take(&mut self.loop_depth);
+            self.each = if each { Each::In } else { Each::Out };
             let block = self.block();
             self.loop_depth = outer_loops;
             match block {
-                Some(block) => LambdaBody::Block(block),
+                Some(block) => LambdaBody::Block(with_parts(parts, block)),
                 None => LambdaBody::Expr(self.alloc(ExprKind::Error, self.peek().span)),
             }
         } else {
-            LambdaBody::Expr(self.expr())
+            self.lambda_value(each, parts)
         };
+        self.each = outer_each;
         let span = self.since(token.span.start);
         self.alloc(ExprKind::Lambda { params, ret, body }, span)
     }
@@ -452,10 +458,43 @@ impl Parser<'_> {
         found
     }
 
+    /// What follows `=>` when it is not a block: a value, the names of a pair
+    /// before it; a statement for `forEach`, or when it is one's call.
+    fn lambda_value(&mut self, each: bool, mut parts: Vec<Stmt>) -> LambdaBody {
+        let start = self.peek().span.start;
+        let (kind, value) = if each {
+            (self.simple_stmt(), None)
+        } else {
+            let value = self.expr();
+            (self.each_loop(value), Some(value))
+        };
+        let span = self.since(start);
+        let statement = each || matches!(kind, StmtKind::ForOf { .. });
+        match value {
+            Some(value) if !statement && parts.is_empty() => LambdaBody::Expr(value),
+            Some(value) if !statement => {
+                let block = Box::new(Block { stmts: parts, span });
+                LambdaBody::Expr(self.alloc(ExprKind::Made(block, value), span))
+            }
+            _ => {
+                parts.push(Stmt { kind, span });
+                LambdaBody::Block(Block { stmts: parts, span })
+            }
+        }
+    }
+
     fn lambda_params_ahead(&mut self) -> bool {
         self.bump(); // `(`
         while !self.at(TokenKind::RParen) {
-            if self.eat(TokenKind::Ident).is_none() {
+            // `[k, v]`, a pair taken apart (decision 0094).
+            if self.eat(TokenKind::LBracket).is_some() {
+                while matches!(self.peek().kind, TokenKind::Ident | TokenKind::Comma) {
+                    self.bump();
+                }
+                if self.eat(TokenKind::RBracket).is_none() {
+                    return false;
+                }
+            } else if self.eat(TokenKind::Ident).is_none() {
                 return false;
             }
             if self.eat(TokenKind::Colon).is_some() {
@@ -479,14 +518,27 @@ impl Parser<'_> {
     }
 
     /// `(a, b: T): R =>`, known to be there.
-    fn lambda_params(&mut self) -> (Vec<(Ident, Option<Type>)>, Option<Type>) {
+    fn lambda_params(
+        &mut self,
+        parts: &mut Vec<Stmt>,
+    ) -> (Vec<(Ident, Option<Type>)>, Option<Type>) {
         self.bump(); // `(`
         let mut params = Vec::new();
         while !self.at(TokenKind::RParen) {
-            let token = self.bump();
-            let name = Ident {
-                symbol: self.ast.interner.intern(self.text(token)),
-                span: token.span,
+            let token = self.peek();
+            let nowhere = Span::new(token.span.start, token.span.start);
+            let pair = self
+                .at(TokenKind::LBracket)
+                .then(|| self.pair(nowhere, false));
+            let name = if let Some((whole, names)) = pair.flatten() {
+                parts.extend(names);
+                whole
+            } else {
+                self.bump();
+                Ident {
+                    symbol: self.ast.interner.intern(self.text(token)),
+                    span: token.span,
+                }
             };
             let ty = self.eat(TokenKind::Colon).map(|_| self.ty());
             params.push((name, ty));
@@ -536,7 +588,14 @@ impl Parser<'_> {
     /// program has its own.
     fn call(&mut self, mut callee: ExprId, types: Vec<Type>) -> ExprId {
         let open = self.bump();
-        let mut args = self.arguments(open);
+        let each = matches!(&self.ast.expr(callee).kind,
+            ExprKind::Field { name, .. } if self.ast.name(name.symbol) == "forEach");
+        let each = if each && self.eaches {
+            Each::Next
+        } else {
+            Each::Out
+        };
+        let mut args = self.arguments(open, each);
         let named = self.ast.expr(callee);
         let start = named.span.start;
         if let (&ExprKind::Name(symbol), &[base]) = (&named.kind, &args[..])
@@ -638,7 +697,8 @@ impl Parser<'_> {
     }
 
     /// Call arguments after `(`, up to and including `)`. A trailing comma is allowed.
-    fn arguments(&mut self, open: Token) -> Vec<ExprId> {
+    fn arguments(&mut self, open: Token, each: Each) -> Vec<ExprId> {
+        let outer = std::mem::replace(&mut self.each, each);
         let mut args = Vec::new();
         while !self.at(TokenKind::RParen) && !self.at_eof() {
             args.push(self.expr());
@@ -646,6 +706,7 @@ impl Parser<'_> {
                 break;
             }
         }
+        self.each = outer;
         if !self.recovering {
             self.expect_close(open, TokenKind::RParen, ")");
         }

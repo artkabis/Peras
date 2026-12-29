@@ -887,7 +887,10 @@ impl Lowering<'_> {
     pub(super) fn for_of(
         &mut self,
         state: &mut FnState,
-        name: &perasc_syntax::ast::Ident,
+        (name, place): (
+            &perasc_syntax::ast::Ident,
+            Option<perasc_syntax::ast::Ident>,
+        ),
         iterable: ExprId,
         body: &perasc_syntax::ast::Stmt,
         out: &mut Vec<Stmt>,
@@ -926,6 +929,9 @@ impl Lowering<'_> {
         let temporaries = std::mem::take(&mut state.drops);
         if let Some(scope) = state.owned.last_mut() {
             scope.extend(temporaries);
+        }
+        if let (Some(place), Some(scope)) = (place, state.scopes.last_mut()) {
+            scope.insert(place.symbol, super::Binding::Scalar(i));
         }
         let text = self.ast.name(name.symbol);
         let mut turn: Vec<Stmt> = Vec::new();

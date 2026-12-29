@@ -205,6 +205,9 @@ pub enum Immutable {
     /// A `const` read from an element, `const p = ps[i]`: a copy, which
     /// `let` would let change while the element stays as it was (F122).
     Copy(String),
+    /// A name a `match` gives, for a part of the value matched (F407), or a
+    /// parameter of the function given to `forEach`.
+    Given(&'static str),
 }
 
 /// `E0205`
@@ -230,6 +233,13 @@ pub fn assign_to_immutable(span: Span, name: &str, declared: Span, why: &Immutab
                 message: Message::new("check-immutable-fix-copy")
                     .text("name", name)
                     .text("place", place.as_str()),
+                edits: Vec::new(),
+            },
+        ),
+        Immutable::Given(kind) => (
+            *kind,
+            Fix {
+                message: Message::new("check-immutable-fix-given").text("name", name),
                 edits: Vec::new(),
             },
         ),
@@ -454,6 +464,37 @@ pub fn pad_fill(span: Span, width_end: u32) -> Diagnostic {
         Fix {
             message: Message::new("check-pad-fill-fix"),
             edits: vec![insert(width_end, ", \" \"")],
+        },
+    )
+}
+
+/// `E0215` on `forEach` where it is no loop: used as a value, or given a
+/// function of more than two parameters (decision 0094).
+pub fn each_alone(span: Span) -> Diagnostic {
+    diagnostic(
+        codes::UNKNOWN_MEMBER,
+        Message::new("check-each"),
+        vec![primary(span, Message::new("check-each-label"))],
+        Fix {
+            message: Message::new("check-each-fix"),
+            edits: Vec::new(),
+        },
+    )
+}
+
+/// `E0215` on `[a, b]` where what it takes apart is no pair (decision 0094).
+pub fn no_pair(span: Span, ty: &Ty, count: usize) -> Diagnostic {
+    let count = i64::try_from(count).unwrap_or(i64::MAX);
+    diagnostic(
+        codes::UNKNOWN_MEMBER,
+        Message::new("check-no-pair").text("type", ty.to_string()),
+        vec![primary(
+            span,
+            Message::new("check-no-pair-label").number("count", count),
+        )],
+        Fix {
+            message: Message::new("check-no-pair-fix").number("count", count),
+            edits: Vec::new(),
         },
     )
 }

@@ -195,11 +195,36 @@ impl Module<'_> {
             }
             ExprKind::Try(inner) => self.try_(id, *inner),
             ExprKind::Match { scrutinee, arms } => self.match_value(id, *scrutinee, arms),
+            ExprKind::Made(..) | ExprKind::Lent(_) => self.made(id),
             ExprKind::Error => {
                 self.unsupported(span, "other");
                 "undefined".to_owned()
             }
         }
+    }
+
+    /// What the compiler writes (decision 0094): statements, then the value
+    /// they leave, a copy when there are none; or a place, as it is.
+    #[inline(never)]
+    fn made(&mut self, id: ExprId) -> String {
+        let (block, value) = match &self.ast.expr(id).kind {
+            ExprKind::Made(block, value) => (Some(block), *value),
+            ExprKind::Lent(place) => (None, *place),
+            _ => return String::new(),
+        };
+        if let Some(block) = block {
+            self.block_stmts(block);
+            if block.stmts.is_empty() {
+                let js = self.expr(value);
+                let ty = self.ty(value);
+                return if self.copies(&ty) {
+                    self.copy_of(&ty, &js, 0)
+                } else {
+                    js
+                };
+            }
+        }
+        self.expr(value)
     }
 
     /// Several expressions, evaluated in order: when a later one needs
@@ -479,6 +504,7 @@ impl Module<'_> {
     }
 
     /// `a && b`, `a || b`: `b` evaluated only when needed, its statements too.
+    #[inline(never)]
     fn logical(&mut self, and: bool, lhs: ExprId, rhs: ExprId) -> String {
         let a = self.expr(lhs);
         let (b, lines) = self.apart(|m| m.expr(rhs));
@@ -674,6 +700,7 @@ impl Module<'_> {
     }
 
     /// A structure's value: an object, or an array for a tuple.
+    #[inline(never)]
     pub(crate) fn construct(&self, ty: &Ty, values: &[String]) -> String {
         if self.is_tuple(ty) {
             return format!("[{}]", values.join(", "));

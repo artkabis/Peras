@@ -1,0 +1,41 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0215-each-and-pairs.peras
+---
+diagnostics:
+  error[E0215] check-each
+    primary 4:19-4:26: check-each-label
+    cause: check-unknown-member-why
+    fix: check-each-fix
+  error[E0215] check-each
+    primary 5:6-5:13: check-each-label
+    cause: check-unknown-member-why
+    fix: check-each-fix
+  error[E0215] check-unknown-member { type: "i32", member: "forEach" }
+    primary 6:5-6:12: check-unknown-member-label { type: "i32" }
+    cause: check-unknown-member-why
+    fix: check-unknown-member-fix
+  error[E0215] check-no-pair { type: "i32" }
+    primary 7:15-7:16: check-no-pair-label { count: 0 }
+    cause: check-unknown-member-why
+    fix: check-no-pair-fix { count: 0 }
+  error[E0215] check-no-pair { type: "Array<i32>" }
+    primary 8:15-8:16: check-no-pair-label { count: 0 }
+    cause: check-unknown-member-why
+    fix: check-no-pair-fix { count: 0 }
+  error[E0215] check-no-pair { type: "(i32, i32)" }
+    primary 9:21-9:22: check-no-pair-label { count: 2 }
+    cause: check-unknown-member-why
+    fix: check-no-pair-fix { count: 2 }
+  error[E0205] check-immutable { kind: "parameter", name: "x" }
+    primary 10:23-10:24: check-immutable-label
+    secondary 10:15-10:16: check-immutable-declared-label { kind: "parameter" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-given { name: "x" }
+  error[E0205] check-immutable { kind: "const", name: "i" }
+    primary 11:40-11:41: check-immutable-label
+    secondary 11:15-11:16: check-immutable-declared-label { kind: "const" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-const { name: "i" }
+      11:8-11:13 -> "let"

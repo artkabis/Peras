@@ -389,6 +389,49 @@ impl Lowering<'_> {
         }
     }
 
+    /// Statements the compiler wrote, then the value they leave, moved out of
+    /// them; with none, a copy of a place (decision 0094).
+    pub(super) fn made(
+        &mut self,
+        state: &mut FnState,
+        block: &perasc_syntax::ast::Block,
+        value: ExprId,
+        mode: Mode,
+    ) -> Vec<Expr> {
+        let values = if block.stmts.is_empty() {
+            let lent = self.value_as(state, value, Mode::Borrow);
+            lent.into_iter().map(super::functional::owned).collect()
+        } else {
+            let pre = std::mem::take(&mut state.pre);
+            let drops = std::mem::take(&mut state.drops);
+            let mut out = Vec::new();
+            state.open();
+            for stmt in &block.stmts {
+                self.stmt(state, stmt, &mut out);
+            }
+            let left = self.value(state, value);
+            state.flush(&mut out);
+            state.close(&mut out);
+            state.pre = pre;
+            state.drops = drops;
+            state.pre.append(&mut out);
+            left
+        };
+        Self::fresh(state, values, mode)
+    }
+
+    /// [`Self::made`], where one scalar is asked.
+    pub(super) fn made_scalar(
+        &mut self,
+        state: &mut FnState,
+        block: &perasc_syntax::ast::Block,
+        value: ExprId,
+        ty: Ty,
+    ) -> Expr {
+        let mut values = self.made(state, block, value, Mode::Borrow).into_iter();
+        values.next().unwrap_or_else(|| super::zero(ty))
+    }
+
     /// [`Self::value_as`], before a function value is held once more.
     fn value_parts(&mut self, state: &mut FnState, id: ExprId, mode: Mode) -> Vec<Expr> {
         if self.applied.contains_key(&id) {
@@ -401,7 +444,7 @@ impl Lowering<'_> {
         let ast_expr = self.ast.expr(id);
         let span = ast_expr.span;
         match &ast_expr.kind {
-            AstExpr::Paren(inner) => self.value_as(state, *inner, mode),
+            AstExpr::Paren(inner) | AstExpr::Lent(inner) => self.value_as(state, *inner, mode),
             AstExpr::Name(symbol) => self.name_values(state, id, *symbol, mode, span),
             AstExpr::Lambda { .. } => self.arrow_value(state, id, mode),
             AstExpr::Call { callee, args, .. } => self.call_values(state, id, *callee, args, mode),
@@ -433,6 +476,7 @@ impl Lowering<'_> {
             AstExpr::Match { scrutinee, arms } => {
                 self.match_values(state, id, *scrutinee, arms, mode)
             }
+            AstExpr::Made(block, value) => self.made(state, block, *value, mode),
             AstExpr::Field { base, name }
                 if matches!(self.check_type(*base), Some(CheckTy::Rc(_))) =>
             {

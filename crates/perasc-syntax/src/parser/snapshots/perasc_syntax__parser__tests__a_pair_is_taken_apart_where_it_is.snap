@@ -1,0 +1,20 @@
+---
+source: crates/perasc-syntax/src/parser/tests.rs
+expression: parsed.ast.dump()
+---
+(fn f (params) -> void
+  (for-of (const of$26) m
+    (block
+      (const k (. of$26 0))
+      (const v (. of$26 1))
+      (call f k v)
+    )
+  )
+  (for-of (const of$59) m
+    (block
+      (const v (. of$59 1))
+      (call g v)
+    )
+  )
+  (call (. xs map) (=> (of$89 i) (+ a (* b i))))
+)

@@ -1,0 +1,31 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0205-given-by-match.peras
+---
+diagnostics:
+  error[E0205] check-immutable { kind: "given", name: "v" }
+    primary 7:18-7:19: check-immutable-label
+    secondary 7:10-7:11: check-immutable-declared-label { kind: "given" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-given { name: "v" }
+  error[E0205] check-immutable { kind: "given", name: "q" }
+    primary 11:18-11:19: check-immutable-label
+    secondary 11:10-11:11: check-immutable-declared-label { kind: "given" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-given { name: "q" }
+  error[E0205] check-immutable { kind: "given", name: "q" }
+    primary 11:27-11:28: check-immutable-label
+    secondary 11:10-11:11: check-immutable-declared-label { kind: "given" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-given { name: "q" }
+  error[E0205] check-immutable { kind: "given", name: "q" }
+    primary 11:40-11:41: check-immutable-label
+    secondary 11:10-11:11: check-immutable-declared-label { kind: "given" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-given { name: "q" }
+  error[E0205] check-immutable { kind: "given", name: "ys" }
+    primary 15:42-15:44: check-immutable-label
+    secondary 15:10-15:12: check-immutable-declared-label { kind: "given" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-given { name: "ys" }

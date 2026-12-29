@@ -94,15 +94,16 @@ WebAssembly has no instruction for `round`, `exp`, `log`, the trigonometry, `pow
 
 ## `Array<T>`
 
-| Member       | Gives                                                                                                                                                                                                           | Status                                        |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `length`     | the number of elements, an `i32`                                                                                                                                                                                | <span class="status compiled">compiled</span> |
-| `push(x)`    | adds `x` at the end                                                                                                                                                                                             | <span class="status compiled">compiled</span> |
-| `pop()`      | removes and gives the last element, `None` when empty                                                                                                                                                           | <span class="status compiled">compiled</span> |
-| `shift()`    | removes the first element: `Option<T>`, `None` when empty; the others move seldom, so a long queue costs no more than a short one; in a managed module, where the array is only pushed to, shifted and measured | <span class="status compiled">compiled</span> |
-| `unshift(x)` | adds `x` at the front; the others move seldom, one place each time in a managed module                                                                                                                          | <span class="status compiled">compiled</span> |
-| `copy()`     | a new array with the same elements                                                                                                                                                                              | <span class="status compiled">compiled</span> |
-| `toText()`   | of an `Array<u8>`: the string its bytes write, `None` when they are not UTF-8                                                                                                                                   | <span class="status compiled">compiled</span> |
+| Member                            | Gives                                                                                                                                                                                                           | Status                                        |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `length`                          | the number of elements, an `i32`                                                                                                                                                                                | <span class="status compiled">compiled</span> |
+| `push(x)`                         | adds `x` at the end                                                                                                                                                                                             | <span class="status compiled">compiled</span> |
+| `pop()`                           | removes and gives the last element, `None` when empty                                                                                                                                                           | <span class="status compiled">compiled</span> |
+| `shift()`                         | removes the first element: `Option<T>`, `None` when empty; the others move seldom, so a long queue costs no more than a short one; in a managed module, where the array is only pushed to, shifted and measured | <span class="status compiled">compiled</span> |
+| `unshift(x)`                      | adds `x` at the front; the others move seldom, one place each time in a managed module                                                                                                                          | <span class="status compiled">compiled</span> |
+| `copy()`                          | a new array with the same elements                                                                                                                                                                              | <span class="status compiled">compiled</span> |
+| `toText()`                        | of an `Array<u8>`: the string its bytes write, `None` when they are not UTF-8                                                                                                                                   | <span class="status compiled">compiled</span> |
+| `keys()`, `values()`, `entries()` | the places, the elements, each place with its element: an array, which a loop or a chain that walks it does not make                                                                                            | <span class="status compiled">compiled</span> |
 
 ### Order, parts and search
 
@@ -130,14 +131,15 @@ export fn median(samples: Array<f64>): f64 {
 
 Each of these methods takes an arrow function, written in place, `(x) => …`, and compiles it as the body of a loop: no function value and no call at run time. Its parameters lend the elements, as `for…of` does: they are read, never moved. <span class="status compiled">compiled</span>
 
-| Method                | Gives                                                                                                                                                      | Status                                        |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `map(f)`              | a new array of `f(x)` for each element; the arrow of `map`, `filter`, `find`, `findIndex`, `some` and `every` may take the index too, `(x, i) => …`        | <span class="status compiled">compiled</span> |
-| `filter(f)`           | a new array of copies of the elements for which `f(x)` is `true`; on a temporary array, as `text.split(" ")`, the same array, kept in place without copies | <span class="status compiled">compiled</span> |
-| `reduce(f, start)`    | `f(acc, x)` folded over the elements, from `start`, of any type: numbers, strings, arrays, structures                                                      | <span class="status compiled">compiled</span> |
-| `find(f)`             | a copy of the first element for which `f(x)` is `true`, or `None`                                                                                          | <span class="status compiled">compiled</span> |
-| `findIndex(f)`        | the index of the first element for which `f(x)` is `true`, or `-1`                                                                                         | <span class="status compiled">compiled</span> |
-| `some(f)`, `every(f)` | whether `f(x)` is `true` for one element, for all; stops as soon as known                                                                                  | <span class="status compiled">compiled</span> |
+| Method                | Gives                                                                                                                                                                               | Status                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `map(f)`              | a new array of `f(x)` for each element; the arrow of `map`, `filter`, `find`, `findIndex`, `some` and `every` may take the index too, `(x, i) => …`                                 | <span class="status compiled">compiled</span> |
+| `filter(f)`           | a new array of copies of the elements for which `f(x)` is `true`; on a temporary array, as `text.split(" ")`, the same array, kept in place without copies                          | <span class="status compiled">compiled</span> |
+| `reduce(f, start)`    | `f(acc, x)` folded over the elements, from `start`, of any type: numbers, strings, arrays, structures                                                                               | <span class="status compiled">compiled</span> |
+| `find(f)`             | a copy of the first element for which `f(x)` is `true`, or `None`                                                                                                                   | <span class="status compiled">compiled</span> |
+| `findIndex(f)`        | the index of the first element for which `f(x)` is `true`, or `-1`                                                                                                                  | <span class="status compiled">compiled</span> |
+| `some(f)`, `every(f)` | whether `f(x)` is `true` for one element, for all; stops as soon as known                                                                                                           | <span class="status compiled">compiled</span> |
+| `forEach(f)`          | nothing: as a statement, the loop over the elements, `(x) => { … }` or `(x, i) => { … }`, whose body may change the variables around it ([guide](../guide/control-flow.md#foreach)) | <span class="status compiled">compiled</span> |
 
 ```peras build
 export fn summary(xs: Array<i32>, words: Array<String>): i32 {
@@ -150,6 +152,25 @@ export fn summary(xs: Array<i32>, words: Array<String>): i32 {
     n += 1;
   }
   return n;
+}
+```
+
+### A chain is one loop
+
+`xs.filter(f).map(g).reduce(h, 0)` makes no array between its steps: the compiler writes the one loop a person would, in both modes ([decision 0094](../decisions/0094-chains-walks-and-pairs.md)). It does so when nobody can tell the two apart:
+
+- **each step is quiet**: it changes nothing outside itself, always ends, and cannot stop the program, as an index or an integer divided by a variable can; it may call a function of the program whose body is quiet too;
+- **what runs between two elements**, the last function or the body of the loop, changes nothing the chain reads, waits for nothing, and calls nothing the compiler cannot read, a function value or JavaScript.
+
+Otherwise each step makes its array before the next one starts, as in JavaScript. What the program gives is the same either way. A chain that ends in a number then makes no block of memory, and a function marked `@frame` may hold one ([guide](../guide/frame.md)):
+
+```peras build
+@frame
+export fn energy(speeds: Array<f64>, least: f64): f64 {
+  return speeds
+    .filter((v) => v > least)
+    .map((v) => v * v * 0.5)
+    .reduce((sum, e) => sum + e, 0);
 }
 ```
 
@@ -268,17 +289,19 @@ On an `Array<String>`, `join(separator)` gives its strings with `separator` betw
 
 ## `Map<K, V>` and `Set<T>`
 
-| Member                   | Gives                     | Status                                        |
-| ------------------------ | ------------------------- | --------------------------------------------- |
-| `Map.new()`, `Set.new()` | an empty map or set       | <span class="status compiled">compiled</span> |
-| `set(k, v)`, `add(k)`    | nothing; the key is taken | <span class="status compiled">compiled</span> |
-| `get(k)`                 | `Option<V>`, a copy       | <span class="status compiled">compiled</span> |
-| `has(k)`, `delete(k)`    | `bool`                    | <span class="status compiled">compiled</span> |
-| `clear()`                | nothing                   | <span class="status compiled">compiled</span> |
-| `copy()`                 | a map of its own          | <span class="status compiled">compiled</span> |
-| `size`                   | `i32`                     | <span class="status compiled">compiled</span> |
+| Member                                        | Gives                                                                                     | Status                                        |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `Map.new()`, `Set.new()`                      | an empty map or set                                                                       | <span class="status compiled">compiled</span> |
+| `set(k, v)`, `add(k)`                         | nothing; the key is taken                                                                 | <span class="status compiled">compiled</span> |
+| `get(k)`                                      | `Option<V>`, a copy                                                                       | <span class="status compiled">compiled</span> |
+| `has(k)`, `delete(k)`                         | `bool`                                                                                    | <span class="status compiled">compiled</span> |
+| `clear()`                                     | nothing                                                                                   | <span class="status compiled">compiled</span> |
+| `copy()`                                      | a map of its own                                                                          | <span class="status compiled">compiled</span> |
+| `size`                                        | `i32`                                                                                     | <span class="status compiled">compiled</span> |
+| `keys()`, `values()`, and a map's `entries()` | an array of them, in insertion order, which a loop or a chain that walks it does not make | <span class="status compiled">compiled</span> |
+| `forEach(f)`                                  | nothing: the loop over the entries, `(value, key) => { … }`                               | <span class="status compiled">compiled</span> |
 
-Keys are integers, booleans or strings ([E0240](../errors/E0240.md)); values of any type. `for…of` gives a map's entries as `(key, value)` in insertion order. See [the guide](../guide/collections.md#mapk-v-and-sett).
+Keys are integers, booleans or strings ([E0240](../errors/E0240.md)); values of any type. `for (const [k, v] of m)` gives a map's entries in insertion order. See [the guide](../guide/collections.md#mapk-v-and-sett).
 
 ## `Option<T>`
 
