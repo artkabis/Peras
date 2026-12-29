@@ -19,9 +19,9 @@ All carry the version of the compiler ([decision 0063](decisions/0063-versions.m
 
 ## Once, before the first version
 
-1. **An account** on [npmjs.com](https://www.npmjs.com/signup). Its name is public.
+1. **An account** on [npmjs.com](https://www.npmjs.com/signup). Its name is public, and so is its e-mail address, which npm gives with each package: take one made for this.
 2. **The second factor**, in the account's settings: a passkey or an application of codes. Keep the recovery codes; without them an account lost stays lost.
-3. **The organization `peras`**, free for public packages: _Add Organization_, name `peras`, plan _Unlimited public packages_. If the name is taken, `peras-lang` was kept for that (decision 0062): the five binaries then change name, in `npm/perasc` and `scripts/npm-stage.mjs`, before going further.
+3. **The organization `peras`**, free for public packages: _Add Organization_, name `peras`, plan _Unlimited public packages_. An account itself named `peras` has the scope already and needs none. If the name is taken, `peras-lang` was kept for that (decision 0062): the five binaries then change name, in `npm/perasc` and `scripts/npm-stage.mjs`, before going further.
 4. **A token that can only put aside**: _Access Tokens_, _Generate New Token_, permission _Read and write (stage only)_ on _All packages_, for the packages do not exist yet and cannot be named; no access to organizations; an expiry of a week. Such a token can publish nothing, even stolen.
 5. **On GitHub**, in the settings of the repository:
    - _Environments_, _New environment_, `npm`; tick _Required reviewers_ and add yourself; then, in the same page, add the secret `NPM_STAGE_TOKEN` with the token;
