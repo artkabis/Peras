@@ -185,7 +185,7 @@ The CI runs Linux x64 alone (`ubuntu-latest` in every workflow). Every other sys
 
 **The owner's choice, 2026-12-14:** A, as the rule says ("On garde A comme le dit la règle"). The function `vite-plugin-peras` took as its `perasc` to measure B1 is removed the same day, its figures kept above and its code at commit `09b68a2`; `scripts/bench-npm.mjs --vite` measures every option but B1 since.
 
-**The names, chosen by the owner on 2026-12-14:** the packages a user types stay short and unscoped, `perasc`, `create-peras` (which `pnpm create peras` needs), `vite-plugin-peras` (the prefix Vite's documentation asks of a plugin) and `vitest-peras`; the native binaries go under the scope `@peras`, as esbuild, Biome and SWC ship theirs: `@peras/perasc-linux-x64`, `@peras/perasc-linux-arm64`, `@peras/perasc-darwin-x64`, `@peras/perasc-darwin-arm64`, `@peras/perasc-win32-x64`, so that no one but the scope's owner publishes a package `perasc` installs by itself. `peras` is to be reserved. On 2026-12-14 the registry had none of these names; whether the organization `peras` is free could not be read from this container (npmjs.com is not reached), and `@peras-lang` takes its place if it is not.
+**The names, chosen by the owner on 2026-12-14:** the packages a user types stay short and unscoped, `perasc`, `create-peras` (which `pnpm create peras` needs), `vite-plugin-peras` (the prefix Vite's documentation asks of a plugin) and `vitest-peras`; the native binaries go under the scope `@peras`, as esbuild, Biome and SWC ship theirs: `@peras/perasc-linux-x64`, `@peras/perasc-linux-arm64`, `@peras/perasc-darwin-x64`, `@peras/perasc-darwin-arm64`, `@peras/perasc-win32-x64`, so that no one but the scope's owner publishes a package `perasc` installs by itself. `peras` is to be reserved. On 2026-12-14 the registry had none of these names; whether the organization `peras` is free could not be read from this container (npmjs.com is not reached), and `@peras-lang` takes its place if it is not. **It is not** (2026-12-29, found by the owner): the binaries are `@peras-lang/perasc-<system>`, a name written in `npm/perasc/package.json` alone.
 
 **The version, chosen by the owner on 2026-12-14:** the first publication is `0.5.0`, under the tag `latest`, the version of the workspace (decision 0063). The organization `peras` on npm is the owner's to create, with two-factor authentication; nothing is published before it exists and the CI is its trusted publisher.
 
@@ -204,7 +204,7 @@ At the landing:
 
 **Landed on 2026-12-14, nothing published:**
 
-- the package `perasc` is in `npm/perasc`, outside the workspace, whose optional dependencies the registry does not have yet; its `binary()` gives the path of `@peras/perasc-<system>`;
+- the package `perasc` is in `npm/perasc`, outside the workspace, whose optional dependencies the registry does not have yet; its `binary()` gives the path of `@peras-lang/perasc-<system>`;
 - `scripts/npm-stage.mjs` stages the package of one system's binary;
 - `vite-plugin-peras` and `vitest-peras` take, when no option names one, `PERASC`, then the binary of the project's package `perasc` by its path, then `perasc` on the `PATH` (`packages/vite-plugin-peras/e2e/perasc-package.test.ts`);
 - the template of `create-peras` depends on `perasc` and names no compiler;

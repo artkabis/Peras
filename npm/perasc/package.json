@@ -24,11 +24,11 @@
     "bin"
   ],
   "optionalDependencies": {
-    "@peras/perasc-linux-x64": "0.7.0",
-    "@peras/perasc-linux-arm64": "0.7.0",
-    "@peras/perasc-darwin-x64": "0.7.0",
-    "@peras/perasc-darwin-arm64": "0.7.0",
-    "@peras/perasc-win32-x64": "0.7.0"
+    "@peras-lang/perasc-linux-x64": "0.7.0",
+    "@peras-lang/perasc-linux-arm64": "0.7.0",
+    "@peras-lang/perasc-darwin-x64": "0.7.0",
+    "@peras-lang/perasc-darwin-arm64": "0.7.0",
+    "@peras-lang/perasc-win32-x64": "0.7.0"
   },
   "homepage": "https://github.com/artkabis/Peras",
   "repository": {

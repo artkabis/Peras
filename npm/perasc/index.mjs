@@ -7,9 +7,18 @@ import { createRequire } from "node:module";
 import process from "node:process";
 
 const require = createRequire(import.meta.url);
+const manifest = /** @type {unknown} */ (require("./package.json"));
+const { optionalDependencies } = /** @type {{ optionalDependencies: Record<string, string> }} */ (
+  manifest
+);
+
+/** The package of each system's binary, by `process.platform-process.arch`. */
+const packages = new Map(
+  Object.keys(optionalDependencies).map((name) => [name.replace(/^.*\/perasc-/, ""), name]),
+);
 
 /** The systems a binary is published for, as `process.platform-process.arch`. */
-export const systems = ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"];
+export const systems = [...packages.keys()];
 
 /** Whether this Linux runs musl, as Alpine does, rather than glibc. */
 function musl() {
@@ -22,10 +31,11 @@ function musl() {
 
 /** Why no binary is here, and what to do. @param {string} system */
 function missing(system) {
+  const name = packages.get(system);
   const build =
     "build it from https://github.com/artkabis/Peras with `cargo build --release -p perasc`, " +
     "and set the environment variable PERASC to its path";
-  if (!systems.includes(system)) {
+  if (name === undefined) {
     return `perasc: no binary is published for ${system} (${systems.join(", ")}): ${build}.`;
   }
   if (musl()) {
@@ -35,7 +45,7 @@ function missing(system) {
     );
   }
   return (
-    `perasc: the package @peras/perasc-${system} is not installed. Either optional dependencies ` +
+    `perasc: the package ${name} is not installed. Either optional dependencies ` +
     "were left out (--omit=optional, --no-optional), or node_modules or the lockfile comes from " +
     "another system: remove node_modules and install again here."
   );
@@ -49,7 +59,7 @@ export function binary() {
   const system = `${process.platform}-${process.arch}`;
   const file = process.platform === "win32" ? "perasc.exe" : "perasc";
   try {
-    return require.resolve(`@peras/perasc-${system}/${file}`);
+    return require.resolve(`${packages.get(system) ?? system}/${file}`);
   } catch {
     throw new Error(missing(system));
   }

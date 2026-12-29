@@ -1,6 +1,6 @@
 # Decision 0062: every package Peras puts on npm, built, tried, and put aside
 # for the owner. The native perasc is built on a runner of each system, checked
-# there and packed as `@peras/perasc-<system>`; the others are packed once.
+# there and packed as `@peras-lang/perasc-<system>`; the others are packed once.
 # Then the archives themselves are tried on each system as a stranger meets
 # them, from a registry on 127.0.0.1 (scripts/npm-trial.mjs).
 #
@@ -115,7 +115,7 @@ jobs:
               fi
               ;;
           esac
-      - name: Stage and pack @peras/perasc-${{ matrix.system }}
+      - name: Stage and pack @peras-lang/perasc-${{ matrix.system }}
         shell: bash
         run: |
           ext=""

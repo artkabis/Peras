@@ -6,14 +6,14 @@ Comment les paquets de Peras arrivent sur npm, pour la personne à qui ils appar
 
 ## Ce qui est publié
 
-| Paquet                                                                                  | Ce que c’est                                                                   |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `@peras/perasc-linux-x64`, `-linux-arm64`, `-darwin-x64`, `-darwin-arm64`, `-win32-x64` | le compilateur natif, un par système                                           |
-| `perasc`                                                                                | ce que les gens installent : il prend le compilateur de leur système           |
-| `peras`                                                                                 | le nom du langage, gardé : sa page sur npm, et le compilateur pour qui le tape |
-| `vite-plugin-peras`, `vitest-peras`                                                     | les greffons de Vite et de Vitest                                              |
-| `dates-peras`, `framebuffer-peras`, `random-peras`                                      | les bibliothèques                                                              |
-| `create-peras`                                                                          | le projet de départ, `npm create peras mon-app`                                |
+| Paquet                                                                                       | Ce que c’est                                                                   |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `@peras-lang/perasc-linux-x64`, `-linux-arm64`, `-darwin-x64`, `-darwin-arm64`, `-win32-x64` | le compilateur natif, un par système                                           |
+| `perasc`                                                                                     | ce que les gens installent : il prend le compilateur de leur système           |
+| `vite-plugin-peras`, `vitest-peras`                                                          | les greffons de Vite et de Vitest                                              |
+| `dates-peras`, `framebuffer-peras`, `random-peras`                                           | les bibliothèques                                                              |
+| `create-peras`                                                                               | le projet de départ, `npm create peras mon-app`                                |
+| `peras`                                                                                      | le nom du langage, gardé : sa page sur npm, et le compilateur pour qui le tape |
 
 Tous portent la version du compilateur ([décision 0063](decisions/0063-versions.md)). `scripts/npm-stage.mjs` écrit ce que chacun contient, et refuse un paquet sans README, sans licences ou sans dépôt.
 
@@ -21,7 +21,7 @@ Tous portent la version du compilateur ([décision 0063](decisions/0063-versions
 
 1. **Un compte** sur [npmjs.com](https://www.npmjs.com/signup). Son nom est public, et son adresse e-mail aussi, que npm donne avec chaque paquet : prenez-en une créée pour cela.
 2. **Le second facteur**, dans les réglages du compte : une clé d’accès (_passkey_) ou une application de codes. Gardez les codes de secours ; sans eux, un compte perdu le reste.
-3. **L’organisation `peras`**, gratuite pour des paquets publics : _Add Organization_, nom `peras`, offre _Unlimited public packages_. Un compte lui-même nommé `peras` a déjà le préfixe et n’en a pas besoin. Si le nom est pris, `peras-lang` a été prévu pour cela (décision 0062) : les cinq binaires changent alors de nom, dans `npm/perasc` et `scripts/npm-stage.mjs`, avant d’aller plus loin.
+3. **L’organisation `peras-lang`**, gratuite pour des paquets publics : _Add Organization_, nom `peras-lang`, offre _Unlimited public packages_. Personne ne tape jamais ce nom : il ne contient que les cinq binaires, que `perasc` installe tout seul. `peras` appartient à quelqu’un d’autre sur npm ; `https://registry.npmjs.org/-/org/<nom>/package` répond `Scope not found` pour un nom encore libre. Un autre nom se change à un seul endroit, `npm/perasc/package.json`.
 4. **Un jeton qui ne peut que mettre de côté** : _Access Tokens_, _Generate New Token_, permission _Read and write (stage only)_ sur _All packages_, car les paquets n’existent pas encore et ne peuvent pas être nommés ; aucun accès aux organisations ; une expiration d’une semaine. Un tel jeton ne peut rien publier, même volé.
 5. **Sur GitHub**, dans les réglages du dépôt :
    - _Environments_, _New environment_, `npm` ; cochez _Required reviewers_ et ajoutez-vous ; puis, sur la même page, ajoutez le secret `NPM_STAGE_TOKEN` avec le jeton ;

@@ -111,6 +111,8 @@ describe("the command perasc, its binary not there", () => {
   it("says what an install left out", () => {
     const r = onSystem("darwin-arm64");
     expect(r.status).toBe(1);
-    expect(r.stderr).toMatch(/^perasc: the package @peras\/perasc-darwin-arm64 is not installed\./);
+    expect(r.stderr).toMatch(
+      /^perasc: the package @peras-lang\/perasc-darwin-arm64 is not installed\./,
+    );
   });
 });

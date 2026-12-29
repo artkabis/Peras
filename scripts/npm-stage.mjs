@@ -6,7 +6,7 @@
 // texts, and nothing else.
 //
 // Usage: node scripts/npm-stage.mjs --system linux-x64 --binary PATH --out DIR
-//          DIR: the package of one system's native perasc, @peras/perasc-<system>
+//          DIR: the package of one system's native perasc, @peras-lang/perasc-<system>
 //        node scripts/npm-stage.mjs --packages --out DIR
 //          DIR/<name>: perasc, its plugins, create-peras and the libraries
 //          with --pack TARBALLS, either also packs what it stages there
@@ -60,13 +60,14 @@ const isSystem = (name) => name in systems;
  */
 export const folders = [
   "npm/perasc",
-  "npm/peras",
   "packages/vite-plugin-peras",
   "packages/vitest-peras",
   "packages/dates-peras",
   "packages/framebuffer-peras",
   "packages/random-peras",
   "packages/create-peras",
+  // Last, for no other needs it: npm may find its name too close to another's.
+  "npm/peras",
 ];
 
 /** What a published manifest keeps of the repository's. */
@@ -86,8 +87,18 @@ function manifestAt(path) {
   return /** @type {Manifest} */ (parsed);
 }
 
+const compiler = manifestAt(join(root, "npm", "perasc", "package.json"));
 /** The version every package carries: the compiler's (`scripts/check-version.mjs`). */
-export const { version } = manifestAt(join(root, "npm", "perasc", "package.json"));
+export const { version } = compiler;
+
+/** The package of a system's binary, as `perasc` asks for it. @param {string} system */
+export function binaryPackage(system) {
+  const name = Object.keys(compiler.optionalDependencies ?? {}).find((n) =>
+    n.endsWith(`/perasc-${system}`),
+  );
+  if (name === undefined) throw new Error(`npm/perasc asks for no binary of ${system}`);
+  return name;
+}
 
 /** The fields every package shares. @param {string} folder */
 const shared = (folder) => ({
@@ -146,10 +157,9 @@ function writeManifest(out, manifest) {
  * @param {System} system @param {string} binary @param {string} out
  */
 export function stageBinary(system, binary, out) {
-  const perasc = manifestAt(join(root, "npm", "perasc", "package.json"));
   const [os, cpu] = system.split("-");
   const file = os === "win32" ? "perasc.exe" : "perasc";
-  const name = `@peras/perasc-${system}`;
+  const name = binaryPackage(system);
   mkdirSync(out, { recursive: true });
   copyFileSync(binary, join(out, file));
   chmodSync(join(out, file), 0o755);
@@ -174,8 +184,8 @@ export function stageBinary(system, binary, out) {
     name,
     version,
     description: `The native Peras compiler for ${system}, installed by the package perasc.`,
-    keywords: perasc.keywords,
-    license: perasc.license,
+    keywords: compiler.keywords,
+    license: compiler.license,
     os: [os],
     cpu: [cpu],
     // The binaries of Linux are linked to glibc: an install on musl skips them.
@@ -379,7 +389,7 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.fi
       );
     }
     stageBinary(system, binary, out);
-    done(out, `@peras/perasc-${system}`);
+    done(out, binaryPackage(system));
   } else {
     throw new Error(usage);
   }

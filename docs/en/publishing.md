@@ -6,14 +6,14 @@ How the packages of Peras reach npm, for the one who owns them ([decision 0062](
 
 ## What is published
 
-| Package                                                                                 | What it is                                                                         |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `@peras/perasc-linux-x64`, `-linux-arm64`, `-darwin-x64`, `-darwin-arm64`, `-win32-x64` | the native compiler, one for each system                                           |
-| `perasc`                                                                                | what people install: it takes the compiler of their system                         |
-| `peras`                                                                                 | the name of the language, kept: its page on npm, and the compiler for who types it |
-| `vite-plugin-peras`, `vitest-peras`                                                     | the plugins of Vite and Vitest                                                     |
-| `dates-peras`, `framebuffer-peras`, `random-peras`                                      | the libraries                                                                      |
-| `create-peras`                                                                          | the starter, `npm create peras my-app`                                             |
+| Package                                                                                      | What it is                                                                         |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `@peras-lang/perasc-linux-x64`, `-linux-arm64`, `-darwin-x64`, `-darwin-arm64`, `-win32-x64` | the native compiler, one for each system                                           |
+| `perasc`                                                                                     | what people install: it takes the compiler of their system                         |
+| `vite-plugin-peras`, `vitest-peras`                                                          | the plugins of Vite and Vitest                                                     |
+| `dates-peras`, `framebuffer-peras`, `random-peras`                                           | the libraries                                                                      |
+| `create-peras`                                                                               | the starter, `npm create peras my-app`                                             |
+| `peras`                                                                                      | the name of the language, kept: its page on npm, and the compiler for who types it |
 
 All carry the version of the compiler ([decision 0063](decisions/0063-versions.md)). `scripts/npm-stage.mjs` writes what each holds, and refuses one that lacks its README, its licences or its repository.
 
@@ -21,7 +21,7 @@ All carry the version of the compiler ([decision 0063](decisions/0063-versions.m
 
 1. **An account** on [npmjs.com](https://www.npmjs.com/signup). Its name is public, and so is its e-mail address, which npm gives with each package: take one made for this.
 2. **The second factor**, in the account's settings: a passkey or an application of codes. Keep the recovery codes; without them an account lost stays lost.
-3. **The organization `peras`**, free for public packages: _Add Organization_, name `peras`, plan _Unlimited public packages_. An account itself named `peras` has the scope already and needs none. If the name is taken, `peras-lang` was kept for that (decision 0062): the five binaries then change name, in `npm/perasc` and `scripts/npm-stage.mjs`, before going further.
+3. **The organization `peras-lang`**, free for public packages: _Add Organization_, name `peras-lang`, plan _Unlimited public packages_. Nobody ever types this name: it only holds the five binaries, which `perasc` installs by itself. `peras` belongs to someone else on npm; `https://registry.npmjs.org/-/org/<name>/package` says `Scope not found` for a name still free. Another name is changed in one place, `npm/perasc/package.json`.
 4. **A token that can only put aside**: _Access Tokens_, _Generate New Token_, permission _Read and write (stage only)_ on _All packages_, for the packages do not exist yet and cannot be named; no access to organizations; an expiry of a week. Such a token can publish nothing, even stolen.
 5. **On GitHub**, in the settings of the repository:
    - _Environments_, _New environment_, `npm`; tick _Required reviewers_ and add yourself; then, in the same page, add the secret `NPM_STAGE_TOKEN` with the token;

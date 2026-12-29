@@ -1,7 +1,7 @@
 // Decision 0062: puts the archives of a release aside on npm, in the order
 // they are to be approved: the binaries, `perasc` which installs them, the
-// plugins, the libraries, then `create-peras`, which asks for the others. None
-// is public until the owner approves it on npm with a second factor
+// plugins, the libraries, `create-peras`, which asks for the others, then
+// `peras`, the language's name, which no other needs. None is public until the owner approves it on npm with a second factor
 // (docs/en/publishing.md). Nothing is built here: these are the archives
 // `scripts/npm-trial.mjs` tried. A version npm already has is left alone, so
 // that a release stopped half way is started again as it is.
@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import process from "node:process";
-import { folders, systems, version } from "./npm-stage.mjs";
+import { binaryPackage, folders, systems, version } from "./npm-stage.mjs";
 
 const args = process.argv.slice(2);
 const dry = args.includes("--dry-run");
@@ -24,7 +24,7 @@ if (flag !== "--tarballs" || dir === undefined || rest.length > 2) {
 
 /** The names, in order. */
 const names = [
-  ...Object.keys(systems).map((system) => `@peras/perasc-${system}`),
+  ...Object.keys(systems).map(binaryPackage),
   ...folders.map((folder) => basename(folder)),
 ];
 const there = readdirSync(resolve(dir), { recursive: true, encoding: "utf8" });
@@ -45,6 +45,15 @@ async function published(name) {
   if (response.status === 404) return false;
   if (!response.ok) throw new Error(`the registry answered ${String(response.status)} on ${name}`);
   return true;
+}
+
+// npm answers here for an account or an organization, even one with no package.
+const scope = /^@([^/]+)/.exec(names[0] ?? "")?.[1] ?? "";
+const held = await globalThis.fetch(`https://registry.npmjs.org/-/org/${scope}/package`);
+if (held.status === 404) {
+  const create = `the organization ${scope} is not on npm yet: create it (docs/en/publishing.md)`;
+  if (!dry) throw new Error(create);
+  console.log(create);
 }
 
 for (const { name, path } of archives) {
