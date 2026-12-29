@@ -4,6 +4,16 @@ _English version: [README.md](README.md)._
 
 Des nombres aléatoires avec une graine, pour un jeu qui se rejoue, un test ou une simulation : la même graine donne les mêmes nombres, dans tous les moteurs ([décision 0085](../../docs/fr/decisions/0085-constants-and-seeded-random.md)). `Math.random()` ne prend pas de graine. Un module qui ne l’importe pas ne paie rien.
 
+<!-- not published -->
+
+_Pas encore publié sur npm : c’est un paquet du [dépôt de Peras](https://github.com/artkabis/Peras)._
+
+<!-- /not published -->
+
+```sh
+npm install random-peras
+```
+
 ```peras
 import { Random } from "random-peras";
 
@@ -26,4 +36,4 @@ Aucun n’alloue : une fonction `@frame` peut tirer à chaque image. Le généra
 
 **Jamais pour un secret.** Un mot de passe, un jeton ou un tirage pour de l’argent prend `crypto.getRandomValues` dans la page.
 
-Son générateur est sfc32, de Chris Doty-Humphrey : des trois mesurés, le plus rapide sur deux programmes de trois, et l’un de ceux qui ont 128 bits d’état. Il n’est pas publié sur npm. Un module géré (`.apeiron`) ne voit pas les méthodes d’un paquet possédé : copiez-y `src/index.peras` en fichier `.apeiron`, il compile tel quel.
+Son générateur est sfc32, de Chris Doty-Humphrey : des trois mesurés, le plus rapide sur deux programmes de trois, et l’un de ceux qui ont 128 bits d’état. Un module géré (`.apeiron`) ne voit pas les méthodes d’un paquet possédé : copiez-y `src/index.peras` en fichier `.apeiron`, il compile tel quel.

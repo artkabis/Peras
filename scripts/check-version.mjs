@@ -85,7 +85,10 @@ if (major !== 0 || minor !== doneCount) {
     `Cargo.toml says ${version}; ${String(doneCount)} phases of the roadmap are done, so 0.${String(doneCount)}.x (decision 0063)`,
   );
 }
-for (const pkg of ["create-peras", "vite-plugin-peras", "vitest-peras", "vscode-peras"]) {
+for (const pkg of [
+  ...["create-peras", "vite-plugin-peras", "vitest-peras", "vscode-peras"],
+  ...["dates-peras", "framebuffer-peras", "random-peras"],
+]) {
   /** @type {unknown} */
   const manifest = JSON.parse(read(`packages/${pkg}/package.json`));
   const v =
@@ -101,10 +104,29 @@ for (const pkg of ["create-peras", "vite-plugin-peras", "vitest-peras", "vscode-
   const m = /** @type {{ version?: string, optionalDependencies?: Record<string, string> }} */ (
     manifest
   );
+  /** @type {unknown} */
+  const named = JSON.parse(read("npm/peras/package.json"));
+  const { version: v, dependencies } =
+    /** @type {{ version: string, dependencies: Record<string, string> }} */ (named);
+  if (v !== version || dependencies.perasc !== version) {
+    problems.push(`npm/peras is ${v} with perasc ${String(dependencies.perasc)}, not ${version}`);
+  }
   if (m.version !== version)
     problems.push(`npm/perasc is ${String(m.version)}, the compiler ${version}`);
   for (const [name, v] of Object.entries(m.optionalDependencies ?? {})) {
     if (v !== version) problems.push(`npm/perasc depends on ${name} ${v}, the compiler ${version}`);
+  }
+}
+// The packages of Peras a new project asks for.
+{
+  /** @type {unknown} */
+  const manifest = JSON.parse(read("packages/create-peras/template/package.json"));
+  const m = /** @type {{ devDependencies: Record<string, string> }} */ (manifest);
+  for (const name of ["perasc", "vite-plugin-peras", "vitest-peras"]) {
+    const v = m.devDependencies[name];
+    if (v !== version) {
+      problems.push(`create-peras's template asks for ${name} ${String(v)}, not ${version}`);
+    }
   }
 }
 for (const p of en) {

@@ -4,6 +4,16 @@ _Version française : [README.fr.md](README.fr.md)._
 
 Dates of the calendar and time zones ([decision 0090](../../docs/en/decisions/0090-dates-and-time-zones.md)). The names are those of `Temporal`: months count from 1, Monday is the weekday 1, and a date that does not exist is `None`, never the next month's second day. A module that does not import it pays nothing for it, and one that does ships only what it calls.
 
+<!-- not published -->
+
+_Not published on npm yet: it is a package of the [Peras repository](https://github.com/artkabis/Peras)._
+
+<!-- /not published -->
+
+```sh
+npm install dates-peras
+```
+
 ```peras
 import { PlainDate } from "dates-peras";
 
@@ -38,4 +48,4 @@ The import is the same, `from "dates-peras"`: each mode takes its half ([decisio
 
 ## What to know
 
-A year is between -271,821 and 275,760, as JavaScript's; nothing checks that `addDays` stays there. In an owned module, the four programs measured take 0.03 to 0.84 of the time they take with `Date`; in a managed one, 0.08 to 1.13. It is not published on npm.
+A year is between -271,821 and 275,760, as JavaScript's; nothing checks that `addDays` stays there. In an owned module, the four programs measured take 0.03 to 0.84 of the time they take with `Date`; in a managed one, 0.08 to 1.13.

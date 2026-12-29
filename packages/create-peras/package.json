@@ -2,7 +2,15 @@
   "name": "create-peras",
   "version": "0.7.0",
   "private": true,
-  "description": "Starts a new Peras project in one command: `pnpm create peras <folder>` (decision 0071).",
+  "description": "Starts a project in Peras, a language with TypeScript's syntax that compiles to WebAssembly: npm create peras my-app.",
+  "keywords": [
+    "create-peras",
+    "peras",
+    "starter",
+    "template",
+    "vite",
+    "webassembly"
+  ],
   "license": "MIT OR Apache-2.0",
   "type": "module",
   "bin": {

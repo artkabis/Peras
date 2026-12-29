@@ -5,6 +5,12 @@ import { spawnSync } from "node:child_process";
 import process from "node:process";
 import { binary } from "../index.mjs";
 
-const r = spawnSync(binary(), process.argv.slice(2), { stdio: "inherit" });
-if (r.error) throw r.error;
-process.exitCode = r.status ?? 1;
+try {
+  const r = spawnSync(binary(), process.argv.slice(2), { stdio: "inherit" });
+  if (r.error) throw r.error;
+  process.exitCode = r.status ?? 1;
+} catch (error) {
+  // What to do about it, without the lines of Node's own files.
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+}

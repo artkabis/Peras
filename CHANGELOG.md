@@ -14,6 +14,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - **Three changes that were lost, or reached too far, are errors that say so**: in an owned module, a new value given to the name of a loop over texts, arrays or structures that own one (F430); in both, a part of a shared value changed by a name a `match` or a loop gives (F429); in a managed one, `&` on a constant, missing, or written where no `inout` parameter takes it (F426).
 - Fixed: JSON of a type that holds itself was not checked below six levels (F421); in an owned module, the length of a shared array read as 0 (F415), a loop's name could show what its element had become (F419), and five kinds of programs stopped the compiler (F416, F418, F420, F427, F431); in a managed one, a copy threw on a function, a promise or an element of the page (F428). Where `for (let [k, v] of m)` would move a text, the fix offered is one a program can write (F434).
 
+### Packages
+
+- **The thirteen packages of npm are ready**, none published yet ([decision 0062](docs/en/decisions/0062-perasc-through-npm.md)): each with its README, its licences and its sources named, installed and used from an empty folder with npm and pnpm before every merge, on five systems before a release. [Publishing on npm](docs/en/publishing.md) is the owner's guide.
+- **`npm create peras`** writes the project: started by npm, it wrote nothing (F437). The project asks for the latest Vite, Vitest and TypeScript, installs with the npm of Node 22 (F440), and its `check` passes before anything else is run (F441).
+- **`vite-plugin-peras` and `vitest-peras`** take Vite 6.4 to 8 and Vitest 3.2.7 to 5; `vite build` stopped under Vite 6 (F439). `vitest-peras` leaves nothing in the temporary folder (F438).
+
 ### Benchmarks
 
 - **The public figures measured again** ([decision 0054](docs/en/decisions/0054-method-of-the-benchmarks.md)): the README, the page "Why Peras" and the observatory give the median of three passes of 29 December, its range where it is wide, and the figure of November beside each. What the compiler alone changed is told apart, by twelve of its versions in the same page ([results](bench/history/RESULTS.md)), as a time over its time in November: a list of notes 0.30, a scene of particles 0.78, a dashboard 0.95; the others stand where they were. A check names every public figure over 30 days old, once a week.

@@ -1,25 +1,34 @@
 {
   "name": "perasc",
   "version": "0.7.0",
-  "description": "The Peras compiler: .peras modules to WebAssembly, .apeiron modules to JavaScript. Its native binary comes from the package of your system (decision 0062).",
+  "private": true,
+  "description": "The compiler of Peras, a language with TypeScript's syntax: .peras modules become WebAssembly, .apeiron modules JavaScript.",
+  "keywords": [
+    "peras",
+    "webassembly",
+    "wasm",
+    "compiler",
+    "typescript"
+  ],
   "license": "MIT OR Apache-2.0",
   "type": "module",
   "bin": {
     "perasc": "./bin/perasc.mjs"
   },
   "exports": {
-    ".": "./index.mjs"
+    ".": "./index.mjs",
+    "./bin/perasc.mjs": "./bin/perasc.mjs"
   },
   "files": [
     "index.mjs",
     "bin"
   ],
   "optionalDependencies": {
-    "@peras/perasc-linux-x64": "0.7.0",
-    "@peras/perasc-linux-arm64": "0.7.0",
-    "@peras/perasc-darwin-x64": "0.7.0",
-    "@peras/perasc-darwin-arm64": "0.7.0",
-    "@peras/perasc-win32-x64": "0.7.0"
+    "@peras-lang/perasc-linux-x64": "0.7.0",
+    "@peras-lang/perasc-linux-arm64": "0.7.0",
+    "@peras-lang/perasc-darwin-x64": "0.7.0",
+    "@peras-lang/perasc-darwin-arm64": "0.7.0",
+    "@peras-lang/perasc-win32-x64": "0.7.0"
   },
   "homepage": "https://github.com/artkabis/Peras",
   "repository": {

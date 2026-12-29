@@ -2,7 +2,14 @@
   "name": "dates-peras",
   "version": "0.7.0",
   "private": true,
-  "description": "Dates of the calendar and time zones for Peras: a date that does not exist is None (decision 0090).",
+  "description": "Dates of the calendar and time zones for Peras; a date that does not exist is None.",
+  "keywords": [
+    "peras",
+    "peras-library",
+    "date",
+    "calendar",
+    "time-zone"
+  ],
   "license": "MIT OR Apache-2.0",
   "type": "module",
   "peras": "./src/index.peras",

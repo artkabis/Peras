@@ -45,7 +45,7 @@ describe("compile", () => {
     const error = await compile(join(example, "src", "fib.peras"), {
       perasc: "perasc-that-does-not-exist",
     }).catch((e: unknown) => e);
-    expect(String(error)).toContain("cargo build --release -p perasc");
+    expect(String(error)).toContain("npm install --save-dev perasc");
   });
 });
 

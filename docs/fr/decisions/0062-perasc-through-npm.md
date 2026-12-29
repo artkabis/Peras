@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0062-perasc-through-npm.md](../../en/decisions/0062-perasc-through-npm.md)._
 
-_Statut : protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée et choisie par le propriétaire le jour même, sa portée au-delà de Linux x64 à mesurer par la CI qui construit ses binaires ; l’entrée attend les choix du propriétaire (noms, compte, version) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
+_Statut : protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée et choisie par le propriétaire le jour même, sa portée au-delà de Linux x64 à mesurer par la CI qui construit ses binaires ; l’entrée attend les choix du propriétaire (noms, compte, version) ; prête pour la première version le 2026-12-29 ([Publier sur npm](../publishing.md)) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
 
 ## Contexte
 
@@ -185,7 +185,7 @@ La CI ne fait tourner que Linux x64 (`ubuntu-latest` dans chaque workflow). Aucu
 
 **Le choix du propriétaire, 2026-12-14 :** A, comme le dit la règle (« On garde A comme le dit la règle »). La fonction que `vite-plugin-peras` prenait comme `perasc` pour mesurer B1 est retirée le jour même, ses chiffres gardés ci-dessus et son code au commit `09b68a2` ; `scripts/bench-npm.mjs --vite` mesure depuis chaque option sauf B1.
 
-**Les noms, choisis par le propriétaire le 2026-12-14 :** les paquets qu’un utilisateur tape restent courts et sans scope, `perasc`, `create-peras` (dont `pnpm create peras` a besoin), `vite-plugin-peras` (le préfixe que la documentation de Vite demande à un plugin) et `vitest-peras` ; les binaires natifs vont sous le scope `@peras`, comme esbuild, Biome et SWC publient les leurs : `@peras/perasc-linux-x64`, `@peras/perasc-linux-arm64`, `@peras/perasc-darwin-x64`, `@peras/perasc-darwin-arm64`, `@peras/perasc-win32-x64`, pour que personne d’autre que le propriétaire du scope ne publie un paquet que `perasc` installe de lui-même. `peras` est à réserver. Le 2026-12-14, le registre n’avait aucun de ces noms ; que l’organisation `peras` soit libre n’a pas pu être lu depuis ce conteneur (npmjs.com n’est pas atteint), et `@peras-lang` prend sa place si elle ne l’est pas.
+**Les noms, choisis par le propriétaire le 2026-12-14 :** les paquets qu’un utilisateur tape restent courts et sans scope, `perasc`, `create-peras` (dont `pnpm create peras` a besoin), `vite-plugin-peras` (le préfixe que la documentation de Vite demande à un plugin) et `vitest-peras` ; les binaires natifs vont sous le scope `@peras`, comme esbuild, Biome et SWC publient les leurs : `@peras/perasc-linux-x64`, `@peras/perasc-linux-arm64`, `@peras/perasc-darwin-x64`, `@peras/perasc-darwin-arm64`, `@peras/perasc-win32-x64`, pour que personne d’autre que le propriétaire du scope ne publie un paquet que `perasc` installe de lui-même. `peras` est à réserver. Le 2026-12-14, le registre n’avait aucun de ces noms ; que l’organisation `peras` soit libre n’a pas pu être lu depuis ce conteneur (npmjs.com n’est pas atteint), et `@peras-lang` prend sa place si elle ne l’est pas. **Elle ne l’est pas** (2026-12-29, constaté par le propriétaire) : les binaires sont `@peras-lang/perasc-<système>`, un nom écrit dans le seul `npm/perasc/package.json`.
 
 **La version, choisie par le propriétaire le 2026-12-14 :** la première publication est `0.5.0`, sous l’étiquette `latest`, la version de l’espace de travail (décision 0063). L’organisation `peras` sur npm est à créer par le propriétaire, avec la double authentification ; rien n’est publié avant qu’elle existe et que la CI en soit l’éditeur de confiance.
 
@@ -204,7 +204,7 @@ Ce que le verdict ne tranche pas, pour le propriétaire :
 
 **Entrée le 2026-12-14, rien de publié :**
 
-- le paquet `perasc` est dans `npm/perasc`, hors de l’espace de travail, dont le registre n’a pas encore les dépendances optionnelles ; son `binary()` donne le chemin de `@peras/perasc-<système>` ;
+- le paquet `perasc` est dans `npm/perasc`, hors de l’espace de travail, dont le registre n’a pas encore les dépendances optionnelles ; son `binary()` donne le chemin de `@peras-lang/perasc-<système>` ;
 - `scripts/npm-stage.mjs` prépare le paquet du binaire d’un système ;
 - `vite-plugin-peras` et `vitest-peras` prennent, quand aucune option n’en nomme un, `PERASC`, puis le binaire du paquet `perasc` du projet par son chemin, puis `perasc` dans le `PATH` (`packages/vite-plugin-peras/e2e/perasc-package.test.ts`) ;
 - le modèle de `create-peras` dépend de `perasc` et ne nomme aucun compilateur ;
@@ -213,3 +213,16 @@ Ce que le verdict ne tranche pas, pour le propriétaire :
 Le binaire de Linux est construit contre la glibc 2.35 plutôt que musl, qui était plus lent (constat F341). Les plugins et `create-peras` restent `private` jusqu’au feu vert du propriétaire.
 
 Non démontré au sens de G9 et G10 de la décision 0054 : aucune affirmation publique ne repose sur ces chiffres.
+
+## Prêt pour la première version (2026-12-29)
+
+La voie de décembre avait un trou : npm ne fait confiance à un workflow que pour un paquet qui existe déjà, et la première version de chacun ne pouvait donc pas en venir. npm en a ouvert une autre depuis : une CI met une version de côté, celle d’un paquet nouveau comprise, et l’approbation du propriétaire la publie, avec le second facteur. [Publier sur npm](../publishing.md) donne les étapes.
+
+- **Le workflow ne publie jamais.** `.github/workflows/release.yml` construit les cinq binaires, empaquette les treize paquets une fois, installe et utilise ces archives mêmes sur les cinq systèmes, puis les met de côté. La première fois, il s’identifie avec un jeton qui ne peut que mettre de côté ; ensuite npm fait confiance au workflow et il n’y en a plus. Une pull request qui change un paquet le lance aussi, sur les cinq systèmes, sauf la dernière étape, que seule `main` atteint.
+- **Chaque paquet est complet** : `scripts/npm-stage.mjs` écrit son manifeste public, son README et les licences, celles des crates et de la bibliothèque standard contenues dans le binaire comprises (`scripts/third-party.mjs`). Les manifestes du dépôt restent `private`, pour que rien n’en soit publié par erreur.
+- **Les archives sont essayées comme un inconnu les rencontre**, `scripts/npm-trial.mjs` : un dossier vide hors du dépôt, npm puis pnpm, de `create peras` au serveur de développement et aux bibliothèques, et le code des README mêmes des paquets. Ses premières exécutions ont trouvé cinq défauts que les tests du dépôt ne rencontraient pas (F437 à F441), tous corrigés.
+- **Ce que les paquets acceptent est mesuré** : Vite 6.4 à 8, Vitest 3.2.7 à 5, Node 22 et plus. Le binaire de Windows contient son environnement C ; les paquets de Linux disent à npm qu’il leur faut la glibc.
+- **Le nom `peras` est gardé par un paquet utile**, car npm refuse un paquet vide : la page du langage, qui installe `perasc` et donne sa commande.
+- **Les trois bibliothèques**, `dates-peras`, `framebuffer-peras` et `random-peras`, sont empaquetées et essayées avec le reste ; le propriétaire approuve chaque paquet ou le laisse.
+
+La première version est celle de l’espace de travail, 0.7.0. Rien n’est encore sur npm : le compte, l’organisation et l’approbation reviennent au propriétaire.

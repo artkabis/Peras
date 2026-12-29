@@ -61,18 +61,21 @@ interface Overheard {
   heard(): { contexts: number; state: string; loud: number };
 }
 
-/** One point in so many: these machines draw with no graphics card. */
-function thinned(many: number): void {
+/**
+ * Draws nothing: what is heard is tested here, no pixel is looked at, and these
+ * machines have no graphics card. Drawn, one test took 103 seconds of its 120
+ * in the CI, and more the day the runner was slower (finding M116).
+ */
+function undrawn(): void {
   const all = WebGL2RenderingContext.prototype;
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own context below
-  const draw = all.drawArrays;
-  all.drawArrays = function (mode, first, count) {
-    const few = mode === this.POINTS && count > 50_000 ? Math.floor(count / many) : count;
-    draw.call(this, mode, first, few);
-  };
+  all.drawArrays = () => undefined;
+  all.drawArraysInstanced = () => undefined;
+  all.drawElements = () => undefined;
+  all.drawElementsInstanced = () => undefined;
 }
 
-describe("what is heard in the two infinities", { timeout: 120_000 }, () => {
+// Longer than all the waits of a test in turn: the one that runs out is named.
+describe("what is heard in the two infinities", { timeout: 240_000 }, () => {
   let server: ViteDevServer;
   let browser: Browser;
   let guide: typeof import("../src/guide.ts").guide;
@@ -108,7 +111,7 @@ describe("what is heard in the two infinities", { timeout: 120_000 }, () => {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route(/fonts\.g/, (route) => route.abort());
     await page.route(/\/shore\//, (route) => route.abort());
-    await page.addInitScript(thinned, 64);
+    await page.addInitScript(undrawn);
     await page.addInitScript(overheard);
     await page.goto(`${server.resolvedUrls?.local[0] ?? ""}#${at}`);
     await page.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
@@ -234,7 +237,7 @@ describe("what is heard in the two infinities", { timeout: 120_000 }, () => {
     });
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route(/fonts\.g|\/shore\//, (route) => route.abort());
-    await page.addInitScript(thinned, 64);
+    await page.addInitScript(undrawn);
     await page.addInitScript(overheard);
     // The program comes late, as on a slow line.
     let come = (): void => undefined;

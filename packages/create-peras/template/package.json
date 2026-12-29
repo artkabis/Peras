@@ -8,15 +8,15 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "check": "tsc --noEmit && vitest run"
+    "check": "vite build && tsc --noEmit && vitest run"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.12",
     "perasc": "0.7.0",
-    "typescript": "6.0.3",
-    "vite": "8.4.4",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
     "vite-plugin-peras": "0.7.0",
-    "vitest": "5.1.0",
+    "vitest": "5.1.2",
     "vitest-peras": "0.7.0"
   }
 }

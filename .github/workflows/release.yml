@@ -1,17 +1,35 @@
-# Decision 0062, option A: the native perasc of each system, built on a
-# runner of that system, checked there, and packed as `@peras/perasc-<system>`.
-# Started by hand. It publishes nothing unless asked (`publish`) and the
-# repository variable NPM_PUBLISH is "true", which only the owner sets once
-# the organization `peras` exists on npm and trusts this workflow
-# (trusted publishing, with provenance); no token is stored.
+# Decision 0062: every package Peras puts on npm, built, tried, and put aside
+# for the owner. The native perasc is built on a runner of each system, checked
+# there and packed as `@peras-lang/perasc-<system>`; the others are packed once.
+# Then the archives themselves are tried on each system as a stranger meets
+# them, from a registry on 127.0.0.1 (scripts/npm-trial.mjs).
+#
+# A pull request that changes what npm would give runs all of it but the last
+# job. Started by hand on `main`, with `publish` ticked and the repository
+# variable NPM_PUBLISH set to "true", which only the owner sets, that job puts
+# the archives aside on npm. It never publishes: each is public once the owner
+# approves it there with a second factor (docs/en/publishing.md).
 # Actions are pinned to a full commit SHA (immutable).
 name: Release
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "npm/**"
+      - "packages/create-peras/**"
+      - "packages/dates-peras/**"
+      - "packages/framebuffer-peras/**"
+      - "packages/random-peras/**"
+      - "packages/vite-plugin-peras/package.json"
+      - "packages/vite-plugin-peras/src/**"
+      - "packages/vitest-peras/**"
+      - "scripts/npm-*.mjs"
+      - "scripts/third-party.mjs"
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish to npm (needs the repository variable NPM_PUBLISH set to true)"
+        description: "Put the packages aside on npm, for the owner to approve (needs the repository variable NPM_PUBLISH set to true)"
         type: boolean
         default: false
 
@@ -19,8 +37,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: release
-  cancel-in-progress: false
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   binary:
@@ -31,7 +49,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # glibc 2.35: the oldest Ubuntu runner, for the widest reach of a
+          # The oldest Ubuntu runner, for the widest reach of a
           # glibc binary (musl's was 1.076 times as slow, finding F341).
           - system: linux-x64
             runner: ubuntu-22.04
@@ -46,65 +64,165 @@ jobs:
           - system: darwin-x64
             runner: macos-latest
             target: x86_64-apple-darwin
+          # The C runtime is in the binary: without it, a Windows that never
+          # installed Visual C++'s redistributable does not start it.
           - system: win32-x64
             runner: windows-latest
             target: x86_64-pc-windows-msvc
-    permissions:
-      contents: read
-      id-token: write # npm's provenance, when publishing
+            rustflags: "-C target-feature=+crt-static"
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+      SYSTEM: ${{ matrix.system }}
+      TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
       - name: Install the pinned toolchain and the target
         shell: bash
         run: |
           rustup toolchain install
-          rustup target add ${{ matrix.target }}
+          rustup target add "$TARGET"
       - name: Build perasc
         shell: bash
-        run: cargo build --release --locked -p perasc --target ${{ matrix.target }}
-      - name: Stage @peras/perasc-${{ matrix.system }}
-        shell: bash
-        run: |
-          ext=""
-          if [ "${{ matrix.system }}" = "win32-x64" ]; then ext=".exe"; fi
-          node scripts/npm-stage.mjs --system ${{ matrix.system }} \
-            --binary "target/${{ matrix.target }}/release/perasc$ext" --out staged
+        run: cargo build --release --locked -p perasc --target "$TARGET"
       # The reach of decision 0062: the binary runs on its system and builds
       # the template of create-peras.
       - name: Run it on this system
         shell: bash
         run: |
-          ext=""
-          if [ "${{ matrix.system }}" = "win32-x64" ]; then ext=".exe"; fi
-          ./staged/perasc$ext --version
-          ./staged/perasc$ext build packages/create-peras/template/src/hello.peras --out reach --allocator tlsf
+          perasc="target/$TARGET/release/perasc"
+          "$perasc" --version
+          "$perasc" build packages/create-peras/template/src/hello.peras --out reach --allocator tlsf
           node -e "const h=require('node:crypto').createHash('sha256').update(require('node:fs').readFileSync('reach/hello.wasm')).digest('hex'); console.log('hello.wasm', h)" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The README of perasc says glibc 2.34, which Red Hat 9 has.
+      - name: What it asks of the system
+        shell: bash
+        run: |
+          case "$SYSTEM" in
+            linux-*)
+              glibc=$(objdump -T "target/$TARGET/release/perasc" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)
+              echo "::notice title=perasc for $SYSTEM::asks for $glibc"
+              [ "$(printf '%s\nGLIBC_2.34\n' "$glibc" | sort -V | tail -1)" = "GLIBC_2.34" ]
+              ;;
+            win32-*)
+              if grep -qa -i "vcruntime140" "target/$TARGET/release/perasc.exe"; then
+                echo "::error::perasc.exe asks for Visual C++'s runtime"
+                exit 1
+              fi
+              ;;
+          esac
+      - name: Stage and pack @peras-lang/perasc-${{ matrix.system }}
+        shell: bash
+        run: |
+          ext=""
+          if [ "$SYSTEM" = "win32-x64" ]; then ext=".exe"; fi
+          node scripts/npm-stage.mjs --system "$SYSTEM" \
+            --binary "target/$TARGET/release/perasc$ext" --out staged --pack tarballs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: perasc-${{ matrix.system }}
-          path: staged
+          name: tarball-${{ matrix.system }}
+          path: tarballs
           if-no-files-found: error
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: inputs.publish && vars.NPM_PUBLISH == 'true'
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-      - name: Publish @peras/perasc-${{ matrix.system }}
-        if: inputs.publish && vars.NPM_PUBLISH == 'true'
-        working-directory: staged
-        run: npm publish --provenance --access public
 
-  perasc:
-    name: The package perasc
-    needs: binary
-    if: inputs.publish && vars.NPM_PUBLISH == 'true'
+  packages:
+    name: The packages around it
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/npm-stage.mjs --packages --out staged --pack tarballs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarball-packages
+          path: tarballs
+          if-no-files-found: error
+
+  trial:
+    name: Tried on ${{ matrix.system }}, Node ${{ matrix.node }}${{ matrix.with && format(', {0}', matrix.with) || '' }}
+    needs: [binary, packages]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: linux-x64
+            runner: ubuntu-latest
+            node: "24"
+          - system: linux-arm64
+            runner: ubuntu-24.04-arm
+            node: "24"
+          - system: darwin-arm64
+            runner: macos-latest
+            node: "24"
+          # npm alone: the runner's pnpm is for Apple silicon, and installs for
+          # it what this Intel Node then does not find.
+          - system: darwin-x64
+            runner: macos-latest
+            node: "24"
+            managers: npm
+          - system: win32-x64
+            runner: windows-latest
+            node: "24"
+          # The oldest Node, Vite and Vitest the packages say they work with,
+          # on the oldest glibc; npm alone, for this pnpm asks for a later Node.
+          - system: linux-x64
+            runner: ubuntu-22.04
+            node: "22.12.0"
+            managers: npm
+            with: vite@6.4.0,vitest@3.2.7
     permissions:
       contents: read
-      id-token: write
+      actions: read # the archives of this run
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        if: matrix.managers != 'npm'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          # An Intel Node on Apple silicon, under Rosetta, asks for Intel's binary.
+          architecture: ${{ endsWith(matrix.system, '-x64') && 'x64' || 'arm64' }}
+      - name: The archives of this run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'tarball-*' --dir tarballs
+      - name: Install and use them as a stranger does
+        shell: bash
+        env:
+          MANAGERS: ${{ matrix.managers || 'npm,pnpm' }}
+          WITH: ${{ matrix.with }}
+        run: node scripts/npm-trial.mjs --tarballs tarballs --managers "$MANAGERS" ${WITH:+--with "$WITH"}
+      - name: What would be put aside on npm
+        if: matrix.system == 'linux-x64' && matrix.node == '24'
+        run: node scripts/npm-publish.mjs --tarballs tarballs --dry-run
+
+  publish:
+    name: Put aside on npm, for the owner to approve
+    needs: trial
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish && vars.NPM_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Its secrets are given to this job alone, once the owner lets it start.
+    environment: npm
+    permissions:
+      contents: read
+      actions: read # the archives of this run
+      id-token: write # npm's provenance, and its trusted publishing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,6 +231,14 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: Publish perasc
-        working-directory: npm/perasc
-        run: npm publish --provenance --access public
+      - name: The archives of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'tarball-*' --dir tarballs
+      - name: Put them aside
+        env:
+          # For the first version alone: a token that can put aside and never
+          # publish. Once npm trusts this workflow for each package, it is
+          # deleted, and npm signs in by the run itself.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
+        run: node scripts/npm-publish.mjs --tarballs tarballs

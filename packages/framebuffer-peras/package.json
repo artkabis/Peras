@@ -2,7 +2,14 @@
   "name": "framebuffer-peras",
   "version": "0.7.0",
   "private": true,
-  "description": "A framebuffer of RGBA pixels for Peras, shared with a canvas without copying (decision 0047), its drawing methods proved @frame (decision 0081).",
+  "description": "A framebuffer of RGBA pixels for Peras, shared with a canvas without copying.",
+  "keywords": [
+    "peras",
+    "peras-library",
+    "framebuffer",
+    "canvas",
+    "pixels"
+  ],
   "license": "MIT OR Apache-2.0",
   "peras": "./src/index.peras",
   "files": [

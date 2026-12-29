@@ -36,7 +36,7 @@ function project(name: string, withBinary: boolean): string {
         "--binary",
         native,
         "--out",
-        join(modules, "@peras", `perasc-${system}`),
+        join(modules, "@peras-lang", `perasc-${system}`),
       ],
       { encoding: "utf8" },
     );
@@ -69,7 +69,7 @@ describe.runIf(system === "linux-x64")("the package perasc", () => {
   it("gives the path of its system's binary", async () => {
     const app = project("found", true);
     await expect(findPerasc(app)).resolves.toBe(
-      join(app, "node_modules", "@peras", `perasc-${system}`, "perasc"),
+      join(app, "node_modules", "@peras-lang", `perasc-${system}`, "perasc"),
     );
   });
 
@@ -88,7 +88,7 @@ describe.runIf(system === "linux-x64")("the package perasc", () => {
 
   it("says which package is missing when its binary is not installed", async () => {
     const app = project("missing", false);
-    await expect(findPerasc(app)).rejects.toThrow(`@peras/perasc-${system} is not installed`);
+    await expect(findPerasc(app)).rejects.toThrow(`@peras-lang/perasc-${system} is not installed`);
   });
 
   it("falls back to the PATH in a project without it", async () => {

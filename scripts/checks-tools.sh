@@ -33,6 +33,9 @@ cargo build -q --release -p perasc
 # over 4 KiB fails until an open finding holds it.
 node scripts/check-compiler-size.mjs
 if echo "$changed" | grep -q '\.md$'; then cargo test -q -p perasc-ir --test docs; fi
+# The plugins and what they compile, end to end through Vite and Chromium, in
+# seconds: no lane ran them, and a message changed failed the CI alone (M115).
+pnpm exec vitest run --config vitest.e2e.config.ts packages
 pnpm run docs
 pnpm run check
 benchmarks=$(echo "$changed" | grep -E '^scripts/bench-[^/]+\.mjs$' || true)
@@ -40,4 +43,8 @@ if echo "$changed" | grep -q '^packages/create-peras/'; then
   benchmarks=$(printf '%s\nscripts/bench-create.mjs' "$benchmarks" | grep . | sort -u)
 fi
 for script in $benchmarks; do node "$script" --check; done
+# What npm would give, installed and used as a stranger does (decision 0062).
+if echo "$changed" | grep -q -E '^(npm/|packages/|scripts/(npm-|third-party))'; then
+  node scripts/npm-trial.mjs --binary target/release/perasc --browser
+fi
 echo "all checks pass"

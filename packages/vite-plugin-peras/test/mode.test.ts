@@ -127,3 +127,25 @@ describe("threadsFor", () => {
     expect(threadsFor("/a/canvas-f3.peras", some)).toBe(false);
   });
 });
+
+// Finding F439: under Vite 6, `vite build` stopped on the `await` that loads a
+// module, its default target being browsers that cannot wait there.
+describe("the build target", () => {
+  type Config = (this: unknown, config: { build?: { target?: string } }) => unknown;
+  const config = (vite: string | undefined, given: { build?: { target?: string } }) =>
+    (peras().config as Config).call(
+      vite === undefined ? undefined : { meta: { viteVersion: vite } },
+      given,
+    );
+
+  it("is Vite 7's under Vite 6, which does not say its version", () => {
+    expect(config(undefined, {})).toEqual({
+      build: { target: ["chrome107", "edge107", "firefox104", "safari16"] },
+    });
+  });
+
+  it("is the project's, or Vite's own from 7 on", () => {
+    expect(config(undefined, { build: { target: "esnext" } })).toBeNull();
+    expect(config("8.4.6", {})).toBeNull();
+  });
+});

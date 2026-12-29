@@ -2,10 +2,18 @@
 // create-peras, option c1 of decision 0071: a new project copied from the
 // template folder beside this file, with Node's own modules alone.
 //
-// Usage: pnpm create peras <folder> [--from <the Peras repository>]
+// Usage: npm create peras <folder> [--from <the Peras repository>]
 //   --from: the packages linked from that repository (`link:`) and its
-//   `target/release/perasc`, until they are published on npm.
-import { cpSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+//   `target/release/perasc`, to work on Peras itself.
+import {
+  cpSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 
 /**
@@ -58,16 +66,37 @@ function listed(root, dir) {
   );
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
+/**
+ * Whether this file is the command started. npm starts it by a link to it in
+ * `node_modules/.bin`, which Node gives here as typed (finding F437).
+ */
+function started() {
+  const [, typed] = process.argv;
+  return typed !== undefined && existsSync(typed) && realpathSync(typed) === import.meta.filename;
+}
+
+if (started()) {
+  // npm, pnpm, yarn and bun each say who they are; by hand, npm comes with Node.
+  const manager = /^(?:npm|pnpm|yarn|bun)(?=\/)/.exec(process.env.npm_config_user_agent ?? "npm/");
+  const run = String(manager ?? "npm");
   const args = process.argv.slice(2);
   const at = args.indexOf("--from");
   const from = at >= 0 ? args[at + 1] : undefined;
   const folder = args.find((arg, i) => !arg.startsWith("--") && (at < 0 || i !== at + 1));
   if (folder === undefined) {
-    console.error("Usage: pnpm create peras <folder> [--from <the Peras repository>]");
+    console.error(`Usage: ${run} create peras <folder>`);
     process.exit(2);
   }
-  const files = create(folder, from === undefined ? {} : { from });
-  console.log(`${String(files.length)} files written in ${folder}. Next:`);
-  console.log(`  cd ${folder}\n  pnpm install\n  pnpm test && pnpm dev`);
+  try {
+    const files = create(folder, from === undefined ? {} : { from });
+    console.log(`${String(files.length)} files written in ${folder}. Next:
+
+  cd ${folder}
+  ${run} install
+  ${run} run dev     the page, built again when you save
+  ${run} run test    the tests written in src/hello.peras`);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
 }

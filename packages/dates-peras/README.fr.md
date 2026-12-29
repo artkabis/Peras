@@ -4,6 +4,16 @@ _English version: [README.md](README.md)._
 
 Les dates du calendrier et les fuseaux horaires ([décision 0090](../../docs/fr/decisions/0090-dates-and-time-zones.md)). Les noms sont ceux de `Temporal` : les mois comptent à partir de 1, lundi est le jour 1 de la semaine, et une date qui n’existe pas donne `None`, jamais le deux du mois suivant. Un module qui ne l’importe pas ne paie rien, et celui qui l’importe ne livre que ce qu’il appelle.
 
+<!-- not published -->
+
+_Pas encore publié sur npm : c’est un paquet du [dépôt de Peras](https://github.com/artkabis/Peras)._
+
+<!-- /not published -->
+
+```sh
+npm install dates-peras
+```
+
 ```peras
 import { PlainDate } from "dates-peras";
 
@@ -38,4 +48,4 @@ L’import est le même, `from "dates-peras"` : chaque mode prend sa moitié ([d
 
 ## À savoir
 
-Une année est entre -271 821 et 275 760, comme celles de JavaScript ; rien ne vérifie que `addDays` y reste. Dans un module possédé, les quatre programmes mesurés prennent 0,03 à 0,84 du temps qu’ils prennent avec `Date` ; dans un module géré, 0,08 à 1,13. Il n’est pas publié sur npm.
+Une année est entre -271 821 et 275 760, comme celles de JavaScript ; rien ne vérifie que `addDays` y reste. Dans un module possédé, les quatre programmes mesurés prennent 0,03 à 0,84 du temps qu’ils prennent avec `Date` ; dans un module géré, 0,08 à 1,13.

@@ -7,5 +7,9 @@ export default defineConfig({
     include: ["packages/*/e2e/**/*.test.ts", "examples/*/e2e/**/*.test.ts"],
     testTimeout: 60_000,
     hookTimeout: 60_000,
+    // Two files at once: the longest, a universe drawn with no graphics card,
+    // takes more than all the others in turn, and a third only slowed them all,
+    // past the time of one in the CI (finding M116).
+    maxWorkers: 2,
   },
 });
