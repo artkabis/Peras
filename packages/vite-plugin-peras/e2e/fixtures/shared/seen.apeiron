@@ -1,0 +1,123 @@
+// Finding F401 (decision 0095): JavaScript sees a shared value as what it
+// holds, given, taken, kept, through `extern` and as JSON.
+struct P {
+  x: i32;
+}
+
+struct Q {
+  p: Rc<P>;
+  tags: Array<String>;
+}
+
+struct Node {
+  value: i32;
+  left: Option<Rc<Node>>;
+  right: Option<Rc<Node>>;
+}
+
+struct Doc {
+  root: Option<Rc<Node>>;
+}
+
+extern from "./page.js" {
+  fn give(): Rc<P>;
+  fn giveIn(): Q;
+  fn take(p: Rc<P>): i32;
+}
+
+let kept: Array<Rc<P>> = [];
+
+export fn make(x: i32): Rc<P> {
+  return Rc.new(P(x));
+}
+
+export fn read(p: Rc<P>): i32 {
+  return p.x;
+}
+
+export fn makeIn(x: i32): Q {
+  return Q(Rc.new(P(x)), ["a"]);
+}
+
+export fn readIn(q: Q): i32 {
+  return q.p.x * 10 + q.tags.length;
+}
+
+export fn many(x: i32): Array<Rc<P>> {
+  const p = Rc.new(P(x));
+  return [p, p];
+}
+
+export fn keep(p: Rc<P>): void {
+  kept = [p];
+}
+
+export fn bump(): i32 {
+  kept[0].x += 1;
+  return kept[0].x;
+}
+
+export fn held(): Rc<P> {
+  return kept[0];
+}
+
+export fn changed(p: Rc<P>): Rc<P> {
+  let q = p;
+  q.x += 100;
+  return q;
+}
+
+export fn tree(): Option<Rc<Node>> {
+  const leaf = Some(Rc.new(Node(1, None, None)));
+  return Some(Rc.new(Node(2, leaf, Some(Rc.new(Node(3, leaf, None))))));
+}
+
+export fn sum(t: Option<Rc<Node>>): i32 {
+  match (t) {
+    Some(n) => {
+      return n.value + sum(n.left) + sum(n.right);
+    },
+    None => {
+      return 0;
+    },
+  }
+}
+
+export fn fromPage(): i32 {
+  const p = give();
+  let q = p;
+  q.x += 1;
+  return take(p) * 100 + take(q) * 10 + readIn(giveIn());
+}
+
+export fn written(x: i32): String {
+  return makeIn(x).toJson();
+}
+
+export fn readBack(text: String): i32 {
+  match (Q.fromJson(text)) {
+    Ok(q) => {
+      let r = q.p;
+      r.x += 1;
+      return q.p.x * 10 + r.x;
+    },
+    Err(e) => {
+      return 0 - e.length;
+    },
+  }
+}
+
+export fn treeText(): String {
+  return Doc(tree()).toJson();
+}
+
+export fn treeBack(text: String): i32 {
+  match (Doc.fromJson(text)) {
+    Ok(d) => {
+      return sum(d.root);
+    },
+    Err(e) => {
+      return 0 - e.length;
+    },
+  }
+}

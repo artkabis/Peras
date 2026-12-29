@@ -183,6 +183,8 @@ jobs:
         run: node scripts/bench-shared.mjs --check
       - name: Shared values in a managed module agree with the owned module, every option (decision 0033)
         run: node scripts/bench-shared-managed.mjs --check
+      - name: Shared values seen as what they hold, and 100 programs drawn, owned against managed (decision 0095)
+        run: node scripts/bench-shared-seen.mjs --check
       - name: Integer division as a user from JavaScript meets it, every option (decision 0034)
         run: node scripts/bench-division.mjs --check
       - name: Math as JavaScript writes it, and rounding an integer, every option (decision 0035)

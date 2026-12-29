@@ -57,7 +57,7 @@ pub fn parse(source: &str) -> Parsed {
     parser.module();
     let mut diagnostics = lexed.diagnostics;
     diagnostics.append(&mut parser.diagnostics);
-    diagnostics.sort_by_key(|d| d.primary_span().map(|s| s.start));
+    perasc_diag::in_order(&mut diagnostics);
     Parsed {
         ast: parser.ast,
         diagnostics,

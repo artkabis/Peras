@@ -7,8 +7,8 @@ use perasc_syntax::ast::{
 
 use crate::errors::{self, ConditionFix, Immutable};
 use crate::scope::Kind;
-use crate::ty::{Bound, Ty};
-use crate::{Checker, builtins};
+use crate::ty::{Bound, StructId, Ty};
+use crate::{Checker, ROWS, builtins, collection, numbered};
 
 impl Checker<'_> {
     /// The statements of a block, in a scope of their own.
@@ -253,11 +253,15 @@ impl Checker<'_> {
             mutable: local.mutable,
             keyword: local.keyword,
         };
+        let part = self.is_move_type(&ty);
         self.declare(local.name.symbol, Some(local.name.span), kind, ty);
         // A name of a pair, which stands where it is: read or not.
-        if let Some(ExprKind::Lent(_)) = local.init.map(|init| &self.ast.expr(init).kind) {
+        if let Some(ExprKind::Lent(place)) = local.init.map(|init| &self.ast.expr(init).kind) {
             if let Some(binding) = self.scopes.bindings.last_mut() {
                 binding.used = true;
+            }
+            if part {
+                self.stands_for_part(self.in_shared(*place));
             }
             return;
         }
@@ -363,7 +367,11 @@ impl Checker<'_> {
                     mutable: *mutable,
                     keyword: *keyword,
                 };
+                let part = self.is_move_type(&element);
                 self.declare(name.symbol, Some(name.span), kind, element);
+                if part {
+                    self.stands_for_part(self.in_shared(*iterable));
+                }
                 self.scoped(body);
                 self.pop_scope();
             }
@@ -542,13 +550,8 @@ impl Checker<'_> {
                 // variable: `const button = …; button.textContent = …` is fine.
                 let host = matches!(self.expr_types.get(base), Some(Ty::Host(_)));
                 // A member that does not exist is reported once, as such.
-                if !host
-                    && ty != Ty::Error
-                    && let Some(root) = self.root(*base)
-                {
-                    let span = self.ast.expr(*base).span;
-                    self.check_mutable(root, span);
-                    self.mark_changed(*base);
+                if !host && ty != Ty::Error {
+                    self.change(*base, self.root(*base));
                 }
                 // A property of the browser that can only be read.
                 if let ExprKind::Field { base, name } = &expr.kind
@@ -564,9 +567,24 @@ impl Checker<'_> {
         }
     }
 
+    /// The last name declared stands for a part of another value, of what a
+    /// shared one holds or not: see [`crate::Analysis::parts`].
+    pub(crate) fn stands_for_part(&mut self, shared: bool) {
+        let last = self.scopes.bindings.len().saturating_sub(1);
+        self.parts.insert(last, shared);
+    }
+
+    /// See [`crate::Analysis::in_shared`].
+    pub(crate) fn in_shared(&self, e: ExprId) -> bool {
+        let part = |e| self.resolved.get(&e).and_then(|b| self.parts.get(b));
+        let shared = |e| part(e) == Some(&true);
+        crate::in_shared(self.ast, e, self.managed, &self.expr_types, &shared)
+    }
+
     /// `E0205` on a name a `match` gives, changed: it stands for a part of the
     /// value matched, which would stay as it was (finding F407). Its elements
-    /// change in place, in both modes, and in a managed module its fields.
+    /// change in place, in both modes, and in a managed module its fields. In
+    /// an owned module, the same of a name a loop gives (finding F430).
     pub(crate) fn given_by_match(&mut self, target: ExprId) {
         let expr = self.ast.expr(target);
         match &expr.kind {
@@ -581,14 +599,20 @@ impl Checker<'_> {
                     matches!(&self.ast.expr(arrow).kind, ExprKind::Lambda { params, .. }
                         if (first..first + params.len()).contains(&index))
                 });
-                let binding = self.scopes.bindings.get(index);
-                if let Some(b) = binding.filter(|b| b.kind == Kind::Pattern && !parameter)
-                    && let Some(declared) = b.span
-                {
-                    let (name, why) = (b.name.clone(), Immutable::Given("given"));
-                    let d = errors::assign_to_immutable(expr.span, &name, declared, &why);
-                    self.report(d);
-                }
+                let looped = !self.managed && self.parts.get(&index) == Some(&false);
+                let Some(b) = self.scopes.bindings.get(index) else {
+                    return;
+                };
+                let why = match b.kind {
+                    Kind::Pattern if !parameter => Immutable::Given("given"),
+                    Kind::Local { mutable: true, .. } if looped => Immutable::Part("looped"),
+                    _ => return,
+                };
+                let Some(declared) = b.span else { return };
+                let name = b.name.clone();
+                self.report(errors::assign_to_immutable(
+                    expr.span, &name, declared, &why,
+                ));
             }
             _ => {}
         }
@@ -606,18 +630,31 @@ impl Checker<'_> {
         }
     }
 
-    /// Marks every field and element from `expr` down to its binding as on
-    /// the way to a place changed (see [`crate::Analysis::changed`]).
-    pub(crate) fn mark_changed(&mut self, mut expr: ExprId) {
+    /// The value at `expr` changed in place: `E0205` when `root`, its binding,
+    /// cannot be modified; every field and element down to it is on the way
+    /// to a place changed (see [`crate::Analysis::changed`]), and the type of
+    /// each is changed (see [`crate::ExportedTypes::changed`]).
+    pub(crate) fn change(&mut self, mut expr: ExprId, root: Option<usize>) {
+        if let Some(root) = root {
+            self.check_mutable(root, self.ast.expr(expr).span);
+        }
         loop {
-            match &self.ast.expr(expr).kind {
-                ExprKind::Field { base, .. } | ExprKind::Index { base, .. } => {
-                    self.changed.insert(expr);
-                    expr = *base;
+            let (next, element) = match &self.ast.expr(expr).kind {
+                ExprKind::Index { base, .. } => (Some(*base), true),
+                ExprKind::Field { base, .. } | ExprKind::Paren(base) => (Some(*base), false),
+                _ => (None, false),
+            };
+            if let Some(ty) = self.expr_types.get(&expr) {
+                let origin = |id: StructId| Some(self.structs.get(id.0)?.origin.as_ref()?.0);
+                let number = numbered(ty, origin).or_else(|| collection(ty));
+                self.changed_types.extend(number);
+                if element && ty.is_collection() {
+                    self.changed_types.insert(ROWS);
                 }
-                ExprKind::Paren(inner) => expr = *inner,
-                _ => return,
             }
+            let Some(base) = next else { return };
+            self.changed.insert(expr);
+            expr = base;
         }
     }
 
@@ -641,6 +678,7 @@ impl Checker<'_> {
             return;
         };
         let why = match binding.kind {
+            _ if self.parts.get(&index) == Some(&true) => Immutable::Part("shared"),
             Kind::Local {
                 mutable: false,
                 keyword,

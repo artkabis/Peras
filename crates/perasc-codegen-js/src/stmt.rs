@@ -28,7 +28,13 @@ impl Module<'_> {
                     return;
                 }
                 self.view_local(local);
-                let mut value = local.init.map(|init| self.taken(init));
+                let mut value = local.init.map(|init| {
+                    if local.mutable {
+                        self.taken(init)
+                    } else {
+                        self.read_only(init)
+                    }
+                });
                 if let Some(array) = &mut value
                     && self.is_queue(local)
                 {
@@ -125,7 +131,17 @@ impl Module<'_> {
         };
         let name = self.declare(name.span, self.ast.name(name.symbol));
         let keyword = if *mutable { "let" } else { "const" };
-        if counted {
+        let copied = if counted {
+            None
+        } else {
+            self.loop_copies(*iterable, *mutable, body)
+        };
+        if let Some(element) = copied {
+            let x = self.temp();
+            self.line(format!("for (const {x} of {items}) {{"));
+            let copy = self.copy_of(&element, &x, 0);
+            self.inner(&format!("{keyword} {name} = {copy};"));
+        } else if counted {
             let i = self.temp();
             self.line(format!(
                 "for (let {i} = 0; {i} < {items}.length; {i} = ({i} + 1) | 0) {{"
@@ -289,16 +305,12 @@ impl Module<'_> {
                 }
             }
             ExprKind::Field { base, name } => {
-                let ty = self.ty(*base);
+                let ty = self.held(*base);
                 // A field written through a shared value: the value made
                 // its holder's own first (decision 0033).
-                let shared = matches!(ty, Ty::Rc(_));
-                if shared {
-                    self.own(*base);
-                }
-                let value = self.lent(*base);
+                self.own(*base);
+                let value = self.expr(*base);
                 let value = self.keep(*base, value);
-                let value = if shared { Self::through(&value) } else { value };
                 let text = self.ast.name(name.symbol);
                 if self.is_tuple(&ty) {
                     Place::Plain(format!("{value}[{text}]"))
@@ -307,7 +319,7 @@ impl Module<'_> {
                 }
             }
             ExprKind::Paren(inner) => self.place(*inner),
-            _ => Place::Plain(self.lent(target)),
+            _ => Place::Plain(self.expr(target)),
         }
     }
 
@@ -413,6 +425,7 @@ impl Module<'_> {
     fn match_(&mut self, scrutinee: ExprId, arms: &[Arm], result: Option<&str>) {
         let ty = self.ty(scrutinee);
         let value = self.expr(scrutinee);
+        let value = self.lent(scrutinee, value, self.ast.expr(scrutinee).span);
         let subject = self.temp();
         self.line(format!("const {subject} = {value};"));
         let mut first = true;
@@ -435,7 +448,7 @@ impl Module<'_> {
             match &arm.body {
                 ArmBody::Expr(body) => {
                     if let Some(result) = result {
-                        let value = self.expr(*body);
+                        let value = self.taken(*body);
                         self.line(format!("{result} = {value};"));
                     } else {
                         self.effect(*body);

@@ -248,7 +248,7 @@ describe("a managed module in Vite", () => {
 // file gives.
 describe("managed modules that import each other in Vite", () => {
   const seams = join(fixtures, "seams");
-  const expected = "1 2 3 4 1 11 1 9 1 2";
+  const expected = "1 2 3 4 1 11 1 9 1 2 2 1 1 50";
   let browser: Browser;
   let dir: string;
   beforeAll(async () => {
@@ -262,7 +262,7 @@ describe("managed modules that import each other in Vite", () => {
     );
     await writeFile(
       join(dir, "start.js"),
-      'import { seams } from "./main.apeiron";\ndocument.body.textContent = seams();\ndocument.body.dataset.ready = "true";\n',
+      'import { seams, changes } from "./main.apeiron";\ndocument.body.textContent = `${seams()} ${changes()}`;\ndocument.body.dataset.ready = "true";\n',
     );
     const executablePath = process.env.PERAS_CHROMIUM;
     browser = await chromium.launch(executablePath === undefined ? {} : { executablePath });

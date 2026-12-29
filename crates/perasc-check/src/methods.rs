@@ -703,6 +703,7 @@ impl<'a> Checker<'a> {
         );
         self.mutable_receiver(base, want.conventions.first().copied());
         self.check_args(args, params.get(1..).unwrap_or(&[]));
+        self.check_marks(args, want.conventions.get(1..).unwrap_or(&[]));
         self.method_calls.insert(
             call,
             Target::Interface {
@@ -717,12 +718,11 @@ impl<'a> Checker<'a> {
     /// A method taking `inout self` changes its receiver: it must be a
     /// variable that can change.
     fn mutable_receiver(&mut self, base: ExprId, convention: Option<Convention>) {
-        if convention == Some(Convention::Inout)
-            && let Some(root) = self.root(base)
-        {
-            let span = self.ast.expr(base).span;
-            self.check_mutable(root, span);
-            self.mark_changed(base);
+        if convention == Some(Convention::Inout) {
+            if !self.managed {
+                self.given_by_match(base);
+            }
+            self.change(base, self.root(base));
         }
     }
 
@@ -738,13 +738,15 @@ impl<'a> Checker<'a> {
         let Some(sig) = self.fns.get(id.0) else {
             return Ty::Error;
         };
-        let (params, ret, generics, declared) = (
+        let (params, conventions, ret, generics, declared) = (
             sig.params.clone(),
+            sig.conventions.clone(),
             sig.ret.clone(),
             sig.generics.clone(),
             sig.name_span,
         );
         let skip = usize::from(receiver.is_some());
+        let conventions = conventions.get(skip..).unwrap_or(&[]);
         self.arity(
             span,
             name,
@@ -760,6 +762,7 @@ impl<'a> Checker<'a> {
                 self.report(errors::mismatch(at, want, given, None));
             }
             self.check_args(args, params.get(skip..).unwrap_or(&[]));
+            self.check_marks(args, conventions);
             return ret;
         }
         let use_ = GenericUse {
@@ -771,6 +774,7 @@ impl<'a> Checker<'a> {
             receiver,
         };
         let (types, ret) = self.infer_generic(&use_, None, args, expected);
+        self.check_marks(args, conventions);
         self.calls.insert(call, (id, types));
         ret
     }

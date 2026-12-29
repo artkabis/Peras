@@ -1,0 +1,26 @@
+// E0205: a loop's name stands for an element its array owns: its contents
+// change in place, a new value would leave it as it was (finding F430). What
+// a `match` or a loop gives of a shared value is seen by all its holders
+// (finding F429).
+struct Names { list: Array<i32>; n: i32; }
+struct Mesh { all: Array<Names>; more: Option<Array<i32>>; }
+
+fn rename(names: inout Names): void { names.n = 3; }
+
+export fn looped(): i32 {
+  let texts = ["a"];
+  let all = [Names([1], 1)];
+  for (let t of texts) { t = t + "b"; }
+  for (let n of all) { n.n = 7; n.list.push(4); rename(&n); }
+  for (let x of [1, 2]) { x += 1; all[0].n += x; }
+  return all[0].n + texts[0].length;
+}
+
+export fn shared(): i32 {
+  let mesh = Rc.new(Mesh([Names([1], 1)], Some([1])));
+  const other = mesh;
+  match (mesh.more) { Some(xs) => { xs.push(4); }, None => {}, }
+  for (let n of mesh.all) { n.list.push(4); }
+  mesh.all[0].list.push(4);
+  return other.all.length;
+}

@@ -208,6 +208,9 @@ pub enum Immutable {
     /// A name a `match` gives, for a part of the value matched (F407), or a
     /// parameter of the function given to `forEach`.
     Given(&'static str),
+    /// A name a loop gives for an element its array owns (F430), or that
+    /// stands for a part of what a shared value holds (F429).
+    Part(&'static str),
 }
 
 /// `E0205`
@@ -236,13 +239,18 @@ pub fn assign_to_immutable(span: Span, name: &str, declared: Span, why: &Immutab
                 edits: Vec::new(),
             },
         ),
-        Immutable::Given(kind) => (
-            *kind,
-            Fix {
-                message: Message::new("check-immutable-fix-given").text("name", name),
+        Immutable::Given(kind) | Immutable::Part(kind) => {
+            let fix = if matches!(why, Immutable::Part(_)) {
+                "check-immutable-fix-part"
+            } else {
+                "check-immutable-fix-given"
+            };
+            let fix = Fix {
+                message: Message::new(fix).text("name", name),
                 edits: Vec::new(),
-            },
-        ),
+            };
+            (*kind, fix)
+        }
     };
     diagnostic(
         codes::ASSIGN_TO_IMMUTABLE,
@@ -763,15 +771,22 @@ pub fn move_borrowed_parameter(span: Span, name: &str, sink_at: Option<u32>) -> 
     )
 }
 
-/// `E0209`: a field, an element or a module-level value moves.
-pub fn move_out(span: Span, what: &'static str, copyable: bool) -> Diagnostic {
+/// `E0209`: a field, an element or a module-level value moves; or the value
+/// `let [k, v]` would give a variable of its own (`named`), where a loop's
+/// head has no place for a copy.
+pub fn move_out(span: Span, what: &'static str, copyable: bool, named: bool) -> Diagnostic {
+    let fix = if named {
+        copy_fix(None, "check-move-out-fix-named")
+    } else {
+        copy_fix(copyable.then_some(span.end), "check-move-out-fix")
+    };
     diagnostic(
         codes::MOVE_OUT_OF_BORROW,
         Message::new("check-move-out")
             .text("what", what)
             .text("name", ""),
         vec![primary(span, Message::new("check-move-out-label"))],
-        copy_fix(copyable.then_some(span.end), "check-move-out-fix"),
+        fix,
     )
 }
 

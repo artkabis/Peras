@@ -1,0 +1,24 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0205-borrowed-constant.apeiron
+---
+diagnostics:
+  error[E0205] check-immutable { kind: "parameter", name: "s" }
+    primary 9:9-9:10: check-immutable-label
+    secondary 8:10-8:11: check-immutable-declared-label { kind: "parameter" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-parameter { name: "s" }
+      8:13-8:13 -> "inout "
+  error[E0205] check-immutable { kind: "const", name: "xs" }
+    primary 17:8-17:10: check-immutable-label
+    secondary 15:9-15:11: check-immutable-declared-label { kind: "const" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-const { name: "xs" }
+      15:3-15:8 -> "let"
+  error[E0205] check-immutable { kind: "const", name: "s" }
+    primary 18:8-18:12: check-immutable-label
+    secondary 14:9-14:10: check-immutable-declared-label { kind: "const" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-const { name: "s" }
+      14:3-14:8 -> "let"

@@ -17,15 +17,6 @@ use perasc_syntax::javascript::safe;
 
 use crate::Module;
 
-/// How deep a shape describes a value; below, a structure that contains
-/// itself through an array is taken as it is.
-const DEPTH: usize = 12;
-
-/// The depth the shape of an exported function's parameter starts at: it is
-/// described five levels down, as the fields of the cells of a table's rows,
-/// so that a tree's type, which holds itself several times, stays small.
-pub const GIVEN: usize = DEPTH - 4;
-
 impl Module<'_> {
     /// The name of each `extern` function's wrapper, by its id.
     pub(crate) fn extern_names(&mut self) {
@@ -90,7 +81,7 @@ impl Module<'_> {
                     .iter()
                     .map(|t| {
                         let decl = string_literal(&t.to_string());
-                        format!("{valid}({}, {where_}, {decl})", self.shape(t, 0))
+                        format!("{valid}({}, {where_}, {decl})", self.shape(t))
                     })
                     .collect();
                 let _ = writeln!(out, "const $k{id}_{i} = [{}];", checks.join(", "));
@@ -117,7 +108,7 @@ impl Module<'_> {
         } else {
             let valid = self.helper("$valid");
             let decl = string_literal(&checked.to_string());
-            let shape = self.shape(checked, 0);
+            let shape = self.shape(checked);
             let _ = writeln!(out, "const $k{id} = {valid}({shape}, {returned}, {decl});");
             if promise {
                 format!("Promise.resolve({call}).then($k{id})")
@@ -129,12 +120,31 @@ impl Module<'_> {
         out
     }
 
-    /// What a value of `ty` must look like, for `$valid`.
-    pub(crate) fn shape(&self, ty: &Ty, depth: usize) -> String {
-        if depth > DEPTH {
-            return "\"any\"".to_owned();
+    /// What a value of `ty` must look like, for `$valid`. A type that holds
+    /// itself is described once, by a name: `["as", …]` (finding F421).
+    pub(crate) fn shape(&self, ty: &Ty) -> String {
+        if !self.analysis.holds_itself(ty) {
+            return self.described(ty);
         }
-        let inner = |t: &Ty| self.shape(t, depth + 1);
+        let at = Self::named(&self.shapes, ty, &|| self.described(ty));
+        format!("$as{at}")
+    }
+
+    /// The types that hold themselves, each declared before any is described.
+    pub(crate) fn named_shapes(&self) -> String {
+        let shapes = self.shapes.borrow();
+        let mut out = String::new();
+        for i in 0..shapes.len() {
+            let _ = writeln!(out, "const $as{i} = [\"as\"];");
+        }
+        for (i, (_, shape)) in shapes.iter().enumerate() {
+            let _ = writeln!(out, "$as{i}[1] = {shape};");
+        }
+        out
+    }
+
+    fn described(&self, ty: &Ty) -> String {
+        let inner = |t: &Ty| self.shape(t);
         match ty {
             Ty::Int(int) => format!("\"{}\"", int_name(*int)),
             Ty::Float(FloatTy::F32) => "\"f32\"".to_owned(),
@@ -188,11 +198,9 @@ impl Module<'_> {
                     .collect();
                 format!("[\"enum\", {{ {} }}]", items.join(", "))
             }
-            // Given to an exported function, a shared value is its box, which
-            // Peras alone makes and reads (finding F401).
-            Ty::Rc(t) if depth < GIVEN => self.shape(t, depth),
-            Ty::Rc(_)
-            | Ty::Promise(_)
+            // A shared value is the value itself (decision 0095).
+            Ty::Rc(t) => inner(t),
+            Ty::Promise(_)
             | Ty::Callback(..)
             | Ty::Fn(..)
             | Ty::Param(..)

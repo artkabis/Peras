@@ -1,0 +1,26 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0209-out-of-a-walk.peras
+---
+diagnostics:
+  error[E0209] check-move-out { what: "binding", name: "" }
+    primary 5:36-5:37: check-move-out-label
+    cause: check-move-out-why
+    fix: check-fix-copy
+      5:37-5:37 -> ".copy()"
+  error[E0209] check-move-out { what: "binding", name: "" }
+    primary 6:53-6:54: check-move-out-label
+    cause: check-move-out-why
+    fix: check-fix-copy
+      6:54-6:54 -> ".copy()"
+  error[E0209] check-move-out { what: "binding", name: "" }
+    primary 7:41-7:43: check-move-out-label
+    cause: check-move-out-why
+    fix: check-fix-copy
+      7:43-7:43 -> ".copy()"
+  error[E0209] check-move-out { what: "binding", name: "" }
+    primary 12:39-12:41: check-move-out-label
+    cause: check-move-out-why
+    fix: check-fix-copy
+      12:41-12:41 -> ".copy()"

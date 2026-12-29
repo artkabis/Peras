@@ -1013,7 +1013,9 @@ fn node() -> Option<PathBuf> {
 /// kept by a module that never changes it, then changed by the module that
 /// gave it, stays as it was given, as in one file (`one.apeiron`, a0),
 /// exported (`S`) or not (`T`); built without the copies at the seam, the
-/// program gives `4 4 4 4`.
+/// program gives `4 4 4 4`. What the imported module changes, the importer
+/// holding it too (finding F424), stays as it was given: `2 1 1 50`, where
+/// `2 2 50 50` came before.
 #[test]
 fn a_value_kept_across_files_is_not_changed_by_the_other() {
     let Some(node) = node() else {
@@ -1032,7 +1034,7 @@ fn a_value_kept_across_files_is_not_changed_by_the_other() {
     }
     let run = |file: &str| {
         let script = format!(
-            "import({:?}).then((m) => console.log(m.seams()))",
+            "import({:?}).then((m) => console.log(m.seams(), m.changes()))",
             out.join(file).display().to_string()
         );
         let output = std::process::Command::new(&node)
@@ -1046,6 +1048,6 @@ fn a_value_kept_across_files_is_not_changed_by_the_other() {
         );
         String::from_utf8_lossy(&output.stdout).trim().to_owned()
     };
-    assert_eq!(run("one.js"), "1 2 3 4 1 11 1 9 1 2");
+    assert_eq!(run("one.js"), "1 2 3 4 1 11 1 9 1 2 2 1 1 50");
     assert_eq!(run("main.js"), run("one.js"));
 }

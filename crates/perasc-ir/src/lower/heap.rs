@@ -196,7 +196,7 @@ fn int(value: i64) -> Expr {
     }
 }
 
-fn len(buffer: &Expr) -> Expr {
+pub(super) fn len(buffer: &Expr) -> Expr {
     Expr {
         kind: ExprKind::Buf(BufOp::Len, vec![buffer.clone()]),
         ty: Ty::I32,
@@ -774,7 +774,19 @@ impl Lowering<'_> {
                 .map(|e| vec![super::one(e.ty())])
                 .unwrap_or_default(),
         };
-        let values: Vec<Expr> = values.into_iter().map(|v| state.spill(v)).collect();
+        let values: Vec<Expr> = values
+            .into_iter()
+            .map(|v| {
+                // A buffer held once more leaves its temporary for the
+                // element (finding F416).
+                if v.ty == Ty::Owned && !pure(&v) {
+                    let temp = state.owned_temp(v);
+                    moved(state, temp)
+                } else {
+                    state.spill(v)
+                }
+            })
+            .collect();
         let Some(first) = buffers.first() else {
             return;
         };

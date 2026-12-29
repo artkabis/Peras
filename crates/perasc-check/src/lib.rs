@@ -145,6 +145,11 @@ pub struct Analysis {
     /// read from a place none changes while it is used is lent
     /// (decision 0032).
     pub mutations: Vec<(usize, Span)>,
+    /// The names that stand for a part of another value: what a loop names of
+    /// an array whose elements own something, and what a `match` or a loop
+    /// gives of what a shared value holds, `true`, which nothing changes there
+    /// (finding F429).
+    pub parts: HashMap<usize, bool>,
     /// `Math.f(x, …)` calls, each the method `f` of `x` (decision 0035,
     /// option a2).
     pub math_calls: HashSet<ExprId>,
@@ -236,6 +241,123 @@ pub enum MethodCall {
 /// A variant of an enumeration: its name, and the types of its data.
 pub type Variant = (String, Vec<Ty>);
 
+impl Analysis {
+    /// Whether some type a value of this one holds is `wanted`, itself first:
+    /// in an element, a field, the data of a variant, or shared. `None` asks
+    /// what that type holds; a structure and an enumeration are met once.
+    pub fn holds(&self, ty: &Ty, wanted: &mut dyn FnMut(&Ty) -> Option<bool>) -> bool {
+        let mut left = vec![ty];
+        let mut seen: Vec<&Ty> = Vec::new();
+        while let Some(ty) = left.pop() {
+            match wanted(ty) {
+                Some(true) => return true,
+                Some(false) => continue,
+                None => {}
+            }
+            match ty {
+                Ty::Array(t) | Ty::Option(t) | Ty::Set(t) | Ty::Rc(t) => left.push(t),
+                Ty::Map(a, b) | Ty::Result(a, b) => left.extend([&**a, &**b]),
+                Ty::Struct(..) | Ty::Enum(..) if seen.contains(&ty) => {}
+                Ty::Struct(id, _) => {
+                    seen.push(ty);
+                    let fields = self.structs.get(id.0).map_or(&[][..], |(_, f)| f);
+                    left.extend(fields.iter().map(|(_, t)| t));
+                }
+                Ty::Enum(id, _) => {
+                    seen.push(ty);
+                    let variants = self.enums.get(id.0).map_or(&[][..], |(_, v)| v);
+                    left.extend(variants.iter().flat_map(|(_, types)| types));
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// Whether the module, or one it imports, changes a value of this type in
+    /// place: a structure, itself or through a shared value, an array, a map
+    /// or a set.
+    #[must_use]
+    pub fn is_changed(&self, ty: &Ty) -> bool {
+        let origin = |id: StructId| Some(self.struct_origins.get(id.0)?.as_ref()?.0);
+        let number = numbered(ty, origin).or_else(|| collection(ty));
+        number.is_some_and(|n| self.exported_types.changed.contains(&n))
+    }
+
+    /// Whether it changes an array where another holds it: `rows[i].push(x)`.
+    #[must_use]
+    pub fn changes_rows(&self) -> bool {
+        self.exported_types.changed.contains(&ROWS)
+    }
+
+    /// Whether a value of this type can hold another of the same type.
+    #[must_use]
+    pub fn holds_itself(&self, ty: &Ty) -> bool {
+        let mut met = 0;
+        matches!(ty, Ty::Struct(..) | Ty::Enum(..))
+            && self.holds(ty, &mut |t| {
+                met += u32::from(t == ty);
+                (met > 1).then_some(true)
+            })
+    }
+
+    /// Whether a value of this type moves to who takes it, as the checker
+    /// has it: its first name is not read again. Any other is copied.
+    #[must_use]
+    pub fn is_moved(&self, ty: &Ty) -> bool {
+        match ty {
+            Ty::Array(_) | Ty::String | Ty::Map(..) | Ty::Set(_) => true,
+            Ty::Option(t) => self.is_moved(t),
+            Ty::Result(ok, err) => self.is_moved(ok) || self.is_moved(err),
+            Ty::Struct(id, _) => {
+                let fields = self.structs.get(id.0);
+                fields.is_some_and(|(_, f)| f.iter().any(|(_, t)| self.is_moved(t)))
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `e` reads a part of what a shared value holds where it is, in a
+    /// managed module: `mesh.tris`, or a name a `match` or a loop gave to one.
+    #[must_use]
+    pub fn in_shared(&self, ast: &Ast, e: ExprId) -> bool {
+        let part = |e| self.names.get(&e).and_then(|b| self.parts.get(b));
+        in_shared(ast, e, true, &self.types, &|e| part(e) == Some(&true))
+    }
+}
+
+/// See [`Analysis::in_shared`]: `part` says whether a name stands for such a
+/// part. An owned module copies what `get`, `find` and `unwrapOr` give.
+fn in_shared(
+    ast: &Ast,
+    mut e: ExprId,
+    managed: bool,
+    types: &HashMap<ExprId, Ty>,
+    part: &dyn Fn(ExprId) -> bool,
+) -> bool {
+    loop {
+        e = match &ast.expr(e).kind {
+            ExprKind::Field { base, .. } | ExprKind::Index { base, .. } => {
+                if matches!(types.get(base), Some(Ty::Rc(_))) {
+                    return true;
+                }
+                *base
+            }
+            ExprKind::Paren(inner) | ExprKind::Lent(inner) => *inner,
+            ExprKind::Call { callee, .. } => match &ast.expr(*callee).kind {
+                ExprKind::Field { base, name } => match ast.name(name.symbol) {
+                    "keys" | "values" | "entries" => *base,
+                    "get" | "find" | "unwrapOr" if managed => *base,
+                    _ => return false,
+                },
+                _ => return false,
+            },
+            ExprKind::Name(_) => return part(e),
+            _ => return false,
+        }
+    }
+}
+
 /// Checks a module and keeps the type of every expression, for code generation.
 #[must_use]
 pub fn analyze(ast: &Ast, source: &str) -> Analysis {
@@ -314,6 +436,52 @@ pub struct ExportedTypes {
     pub struct_origins: Vec<Option<(usize, Vec<Ty>)>>,
     /// For each of [`Self::enums`], the generic enumeration it is made from.
     pub enum_origins: Vec<Option<(usize, Vec<Ty>)>>,
+    /// What it changes in place, or a module it imports does: each structure
+    /// of [`Self::structs`], a generic one for all it makes; from [`SHARED`]
+    /// on, each changed through a shared value; the [`collection`]s; and
+    /// [`ROWS`].
+    pub changed: HashSet<usize>,
+}
+
+/// See [`ExportedTypes::changed`].
+const SHARED: usize = usize::MAX / 2;
+
+/// In [`ExportedTypes::changed`], an array another holds: `rows[i].push(x)`.
+const ROWS: usize = usize::MAX;
+
+/// The number in [`ExportedTypes::changed`] of an array's type, a map's or a
+/// set's, the same in every module: one for each kind of number or text it
+/// holds, one for those of anything else.
+fn collection(ty: &Ty) -> Option<usize> {
+    let scalar = |t: &Ty| match t {
+        Ty::IntLit => Some(ty::IntTy::I32 as usize),
+        Ty::Int(t) => Some(*t as usize),
+        Ty::Float(t) => Some(8 + *t as usize),
+        Ty::Bool => Some(12),
+        Ty::String => Some(13),
+        _ => None,
+    };
+    let number = match ty {
+        Ty::Array(t) => scalar(t),
+        Ty::Set(t) => scalar(t).map(|t| 16 + t),
+        Ty::Map(k, v) => scalar(k).zip(scalar(v)).map(|(k, v)| 32 + 16 * k + v),
+        _ => return None,
+    };
+    Some(ROWS - 1 - number.unwrap_or(31))
+}
+
+/// The number in [`ExportedTypes::changed`] of a structure's type, or of a
+/// shared value's that holds one; `origin` gives the generic one it is made
+/// from.
+fn numbered(ty: &Ty, origin: impl Fn(StructId) -> Option<StructId>) -> Option<usize> {
+    let (held, at) = match ty {
+        Ty::Rc(held) => (&**held, SHARED),
+        _ => (ty, 0),
+    };
+    match held {
+        Ty::Struct(id, _) => Some(at + origin(*id).unwrap_or(*id).0),
+        _ => None,
+    }
 }
 
 /// A generic structure or enumeration of an owned module, as another module
@@ -539,6 +707,7 @@ fn exported_types(checker: &Checker<'_>, ast: &Ast) -> ExportedTypes {
             .iter()
             .map(|d| d.origin.as_ref().map(|(t, a)| (t.0, a.clone())))
             .collect(),
+        changed: checker.changed_types.clone(),
     }
 }
 
@@ -720,6 +889,7 @@ pub fn analyze_with_requests(
     let mut checker = Checker::new(ast, source, context);
     checker.requests = requests.to_vec();
     checker.module();
+    checker.stray_marks();
     // Resources need correct types too: each must have exactly one owner.
     if checker.diagnostics.is_empty() && context.managed {
         resources::Resources::new(&mut checker).module();
@@ -734,6 +904,7 @@ pub fn analyze_with_requests(
     } else {
         (Vec::new(), HashMap::new())
     };
+    checker.import_changes();
     let requests = checker.requests_of(&instances);
     let fn_generics = checker.fns.iter().map(|f| f.generics.len()).collect();
     let bindings = bound(&checker.scopes.bindings);
@@ -759,7 +930,7 @@ pub fn analyze_with_requests(
     let struct_origins = checker.structs.iter().map(|s| s.origin.clone()).collect();
     let enum_origins = checker.enums.iter().map(|e| e.origin.clone()).collect();
     let mut diagnostics = checker.diagnostics;
-    diagnostics.sort_by_key(|d| d.primary_span().map(|s| s.start));
+    perasc_diag::in_order(&mut diagnostics);
     Analysis {
         exported_types,
         diagnostics,
@@ -805,6 +976,7 @@ pub fn analyze_with_requests(
         narrowed: checker.narrowed,
         changed: checker.changed,
         mutations: checker.mutations,
+        parts: checker.parts,
         math_calls: checker.math_calls,
         walked: checker.walked,
         constants: checker.constants,
@@ -972,6 +1144,14 @@ struct Checker<'a> {
     changed: HashSet<ExprId>,
     /// See [`Analysis::mutations`].
     mutations: Vec<(usize, Span)>,
+    /// See [`Analysis::parts`].
+    parts: HashMap<usize, bool>,
+    /// What the names a pattern gives now are a part of a shared value.
+    giving_shared: bool,
+    /// See [`ExportedTypes::changed`].
+    changed_types: HashSet<usize>,
+    /// The places written with `&`, and where, but the `inout` arguments.
+    marked: HashMap<ExprId, Span>,
     /// See [`Analysis::constants`].
     constants: HashMap<ExprId, f64>,
     /// See [`Analysis::walked`].
@@ -1105,6 +1285,10 @@ impl<'a> Checker<'a> {
             narrowed_fields: Vec::new(),
             changed: HashSet::new(),
             mutations: Vec::new(),
+            parts: HashMap::new(),
+            giving_shared: false,
+            changed_types: HashSet::new(),
+            marked: HashMap::new(),
             math_calls: HashSet::new(),
             walked: HashSet::new(),
             constants: HashMap::new(),
@@ -1847,6 +2031,27 @@ impl<'a> Checker<'a> {
         self.imports
             .get(index)
             .is_some_and(|m| m.from.ends_with(".apeiron"))
+    }
+
+    /// What the managed modules it imports change in place is changed for this
+    /// one too, which may share what it gives them (decision 0080).
+    fn import_changes(&mut self) {
+        for (index, module) in self.imports.iter().enumerate() {
+            if !self.imports_managed(index) {
+                continue;
+            }
+            for &number in &module.types.changed {
+                let at = if number >= SHARED { SHARED } else { 0 };
+                let Some((name, _, _, home)) = module.types.structs.get(number - at) else {
+                    self.changed_types.insert(number);
+                    continue;
+                };
+                let key = (Self::home_of(index, home.clone()), false, name.clone());
+                if let Some(id) = self.imported_types.get(&key) {
+                    self.changed_types.insert(at + id);
+                }
+            }
+        }
     }
 
     /// The generic structure or enumeration `name` imported module `index`

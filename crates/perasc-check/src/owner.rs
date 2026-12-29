@@ -647,8 +647,12 @@ impl<'c, 'a> Owner<'c, 'a> {
             // A constant is written where it is used: each use is a new value.
             Some(Kind::Global { mutable: false, .. }) => {}
             Some(Kind::Global { .. }) => self.cannot_move(id, span, "global"),
-            // A name a pattern gives only lends a part of the value matched.
+            // A name a pattern gives only lends a part of the value matched,
+            // and a loop's an element.
             Some(Kind::Pattern) => self.cannot_move(id, span, "binding"),
+            _ if self.checker.parts.contains_key(&binding) => {
+                self.cannot_move(id, span, "binding");
+            }
             _ => {
                 self.not_iterated(binding, &[], span);
                 path.moved.insert((binding, Vec::new()), span);
@@ -903,7 +907,7 @@ impl<'c, 'a> Owner<'c, 'a> {
             all.push(base);
         }
         all.extend_from_slice(args);
-        self.arguments(text, &all, &conventions, span, path, receiver);
+        self.arguments(text, &all, &conventions, span, path);
     }
 
     /// Whether an expression is the name of an enumeration, `R` in `R.B(x)`.
@@ -938,7 +942,7 @@ impl<'c, 'a> Owner<'c, 'a> {
                     Some(Kind::Fn(id)) => {
                         let conventions = self.conventions.get(id.0).cloned().unwrap_or_default();
                         let name = self.checker.name(*symbol).to_owned();
-                        self.arguments(&name, args, &conventions, span, path, false);
+                        self.arguments(&name, args, &conventions, span, path);
                     }
                     // A function value lends its arguments: a function type
                     // has no `sink` parameter (decision 0025).
@@ -957,8 +961,13 @@ impl<'c, 'a> Owner<'c, 'a> {
                     }
                 }
             }
-            // `Enum.Variant(args)` takes its data, as a constructor does.
-            ExprKind::Field { base, .. } if self.names_enum(*base) => {
+            // `Enum.Variant(args)` and `Rc.new(value)` take their data, as a
+            // constructor does.
+            ExprKind::Field { base, name }
+                if self.names_enum(*base)
+                    || self.checker.name(name.symbol) == "new"
+                        && matches!(self.checker.expr_types.get(&id), Some(Ty::Rc(_))) =>
+            {
                 let items: Vec<(ExprId, Use)> = args.iter().map(|&a| (a, Use::Consume)).collect();
                 self.ordered_arguments(&items, path);
             }
@@ -1032,7 +1041,6 @@ impl<'c, 'a> Owner<'c, 'a> {
         conventions: &[Convention],
         call: Span,
         path: &mut Path,
-        receiver: bool,
     ) {
         // The variable each argument reaches, and whether it is passed `inout`.
         let mut roots: Vec<(usize, Vec<String>, Span, bool)> = Vec::new();
@@ -1042,7 +1050,7 @@ impl<'c, 'a> Owner<'c, 'a> {
             .map(|(i, &arg)| {
                 let sink = conventions.get(i).copied() == Some(Convention::Sink);
                 (
-                    self.unmark(arg).0,
+                    self.unmark(arg),
                     if sink { Use::Consume } else { Use::Read },
                 )
             })
@@ -1051,24 +1059,11 @@ impl<'c, 'a> Owner<'c, 'a> {
         let mut deferred = Vec::new();
         for (i, &arg) in args.iter().enumerate() {
             let convention = conventions.get(i).copied().unwrap_or(Convention::Let);
-            let (inner, marked) = self.unmark(arg);
-            let span = self.checker.ast.expr(arg).span;
-            // The receiver of a method is never marked: `p.move(1.0)`.
-            let marked = if receiver && i == 0 {
-                convention == Convention::Inout
-            } else {
-                marked
-            };
-            match (convention, marked) {
-                (Convention::Inout, false) => self.report(errors::inout_marker(span, true)),
-                (Convention::Let | Convention::Sink, true) => {
-                    self.report(errors::inout_marker(span, false));
-                }
-                _ => {}
-            }
+            let inner = self.unmark(arg);
             if convention == Convention::Inout {
-                self.check_inout_place(inner);
-                if let Some(root) = self.root(inner) {
+                let root = self.root(inner);
+                self.checker.change(inner, root);
+                if let Some(root) = root {
                     let span = self.checker.ast.expr(inner).span;
                     let changed = self.field_path(inner);
                     self.not_iterated(root, &changed, span);
@@ -1123,31 +1118,15 @@ impl<'c, 'a> Owner<'c, 'a> {
         }
     }
 
-    /// An `inout` argument must be a variable or a part of one that can change.
-    fn check_inout_place(&mut self, arg: ExprId) {
-        let expr = self.checker.ast.expr(arg);
-        let span = expr.span;
-        match &expr.kind {
-            ExprKind::Name(_) | ExprKind::Field { .. } | ExprKind::Index { .. } => {
-                if let Some(root) = self.root(arg) {
-                    self.checker.check_mutable(root, span);
-                    self.checker.mark_changed(arg);
-                }
-            }
-            ExprKind::Paren(inner) => self.check_inout_place(*inner),
-            _ => {}
-        }
-    }
-
-    /// The argument without its `&`, and whether it had one.
-    fn unmark(&self, arg: ExprId) -> (ExprId, bool) {
+    /// The argument without its `&`.
+    fn unmark(&self, arg: ExprId) -> ExprId {
         match self.checker.ast.expr(arg).kind {
             ExprKind::Unary {
                 op: UnaryOp::Borrow,
                 operand,
-            } => (operand, true),
+            } => operand,
             ExprKind::Paren(inner) => self.unmark(inner),
-            _ => (arg, false),
+            _ => arg,
         }
     }
 
@@ -1245,7 +1224,13 @@ impl<'c, 'a> Owner<'c, 'a> {
             self.checker.expr_types.get(&id),
             Some(Ty::Array(_) | Ty::String)
         );
-        self.report(errors::move_out(span, what, copyable));
+        // The parser writes a pair's name where both it and what it is read
+        // from stand; a field a program writes comes after its structure.
+        let ast = self.checker.ast;
+        let named = matches!(&ast.expr(id).kind, ExprKind::Field { base, .. }
+            if ast.expr(*base).span == span);
+        let what = if named { "binding" } else { what };
+        self.report(errors::move_out(span, what, copyable, named));
     }
 
     fn binding_name(&self, binding: usize) -> String {

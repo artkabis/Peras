@@ -1,0 +1,31 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0205-part-of-a-value.peras
+---
+diagnostics:
+  error[E0205] check-immutable { kind: "looped", name: "t" }
+    primary 13:26-13:27: check-immutable-label
+    secondary 13:12-13:13: check-immutable-declared-label { kind: "looped" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-part { name: "t" }
+  error[E0205] check-immutable { kind: "looped", name: "n" }
+    primary 14:24-14:25: check-immutable-label
+    secondary 14:12-14:13: check-immutable-declared-label { kind: "looped" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-part { name: "n" }
+  error[E0205] check-immutable { kind: "looped", name: "n" }
+    primary 14:57-14:58: check-immutable-label
+    secondary 14:12-14:13: check-immutable-declared-label { kind: "looped" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-part { name: "n" }
+  error[E0205] check-immutable { kind: "shared", name: "xs" }
+    primary 22:37-22:39: check-immutable-label
+    secondary 22:28-22:30: check-immutable-declared-label { kind: "shared" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-part { name: "xs" }
+  error[E0205] check-immutable { kind: "shared", name: "n" }
+    primary 23:29-23:35: check-immutable-label
+    secondary 23:12-23:13: check-immutable-declared-label { kind: "shared" }
+    cause: check-immutable-why
+    fix: check-immutable-fix-part { name: "n" }

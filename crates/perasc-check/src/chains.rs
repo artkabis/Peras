@@ -238,12 +238,22 @@ impl Chains<'_> {
     /// Whether the element a loop over `source` gives is read, by the name at
     /// `name` or those of a pair, once `body` may have replaced it, `xs[0] =
     /// "b"`: an owned module reads it where it is, and the name keeps the
-    /// value it was given, as in JavaScript (finding F409).
+    /// value it was given, as in JavaScript (finding F409). One that holds a
+    /// shared value or a function is copied freely: it keeps what a change of
+    /// the element's own fields would show too (finding F419).
     fn outlives(&self, source: ExprId, name: Span, body: &Stmt) -> bool {
-        let held = matches!(self.ty(source), Ty::Array(element) if !plain(&element));
-        let Some((root, mut place)) = self.path(source).filter(|_| held) else {
+        let Ty::Array(element) = self.ty(source) else {
             return false;
         };
+        let Some((root, mut place)) = self.path(source).filter(|_| !plain(&element)) else {
+            return false;
+        };
+        let mut counted = |t: &Ty| matches!(t, Ty::Rc(_) | Ty::Callback(..)).then_some(true);
+        if !self.analysis.is_moved(&element) && self.analysis.holds(&element, &mut counted) {
+            let all = body.span;
+            let mut changes = self.analysis.mutations.iter();
+            return changes.any(|&(b, s)| b == root && s.start >= all.start && s.end <= all.end);
+        }
         // An element of this very array: neither one of another field, nor a
         // field of the element, which the name shares.
         place.extend(self.ast.interner_symbol("[]"));

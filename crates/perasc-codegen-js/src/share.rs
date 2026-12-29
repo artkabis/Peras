@@ -1,281 +1,209 @@
 //! Decision 0077: where a managed module copies a structure, so that a
 //! structure behaves as a value, as in an owned module (finding F357).
 //!
-//! An analysis over the module marks each structure type some statement
-//! changes in place: a field assigned or stepped, a place given `&`, a
-//! changing method called on a place reached through one. A value of a
-//! marked type, or of one holding it, is copied where it is taken from a
-//! place another name still reaches (a variable bound to an element or a
-//! field, what `push`, a literal, a constructor or `Some` keeps, what
-//! `filter`, `slice`, `concat` and `find` give back, a return, an
-//! assignment). A type no statement marks cannot be told apart from its
-//! copy: it is shared, and `copy()` of an array of it is a `slice()`.
+//! The checker marks each structure type some statement changes in place: a
+//! field assigned or stepped, a place given `&`, a changing method called on a
+//! place reached through one; and each one changed so through a shared value
+//! that holds it (decision 0095). A value of a marked type, or of one holding
+//! it, is copied where it is taken, a shared value being held once more,
+//! unless nothing else reaches it: it was just made, or it moved. A type no
+//! statement marks cannot be told apart from its copy: it is shared, and
+//! `copy()` of an array of it is a `slice()`.
 //!
-//! The analysis covers one module. Across files (decision 0080), the module
-//! that imports copies, at each call of the other's functions, the arguments
-//! and the result of a type it changes: the other, which may share that
-//! type, never keeps a value this one changes, nor gives it one it keeps.
+//! Across files (decision 0080), what a module imported changes is marked
+//! here too: this one may share what it gives it. The other knows nothing of
+//! what this one changes: at each call of the other's functions, the
+//! arguments and the result of a marked type are taken, so that the other
+//! never keeps a value this one changes, nor gives it one it keeps.
 
-use std::collections::HashSet;
+use perasc_check::ty::{FnId, Ty};
+use perasc_diag::Span;
+use perasc_syntax::ast::{ExprId, ExprKind, Stmt};
 
-use perasc_check::ty::Ty;
-use perasc_syntax::ast::{
-    ArmBody, Block, ExprId, ExprKind, ItemKind, LambdaBody, Stmt, StmtKind, UnaryOp,
-};
-
-use crate::Module;
-
-/// The methods that change their receiver in place.
-const CHANGING: &[&str] = &[
-    "push",
-    "pop",
-    "set",
-    "delete",
-    "clear",
-    "insert",
-    "add",
-    "sort",
-    "sortBy",
-    "sortByDescending",
-    "reverse",
-    "splice",
-    "shift",
-    "unshift",
-    "fill",
-    "remove",
-    "truncate",
-    "append",
-];
-
-/// The places a statement writes: assigned, stepped.
-fn walk_block(block: &Block, out: &mut Vec<ExprId>) {
-    for stmt in &block.stmts {
-        walk_stmt(stmt, out);
-    }
-}
-
-fn walk_stmt(stmt: &Stmt, out: &mut Vec<ExprId>) {
-    match &stmt.kind {
-        StmtKind::Assign { target, .. } | StmtKind::Step { target, .. } => out.push(*target),
-        StmtKind::Block(block) => walk_block(block, out),
-        StmtKind::If {
-            then, otherwise, ..
-        } => {
-            walk_stmt(then, out);
-            if let Some(o) = otherwise {
-                walk_stmt(o, out);
-            }
-        }
-        StmtKind::While { body, .. } | StmtKind::ForOf { body, .. } => walk_stmt(body, out),
-        StmtKind::For {
-            init, update, body, ..
-        } => {
-            if let Some(i) = init {
-                walk_stmt(i, out);
-            }
-            if let Some(u) = update {
-                walk_stmt(u, out);
-            }
-            walk_stmt(body, out);
-        }
-        _ => {}
-    }
-}
+use crate::{Module, NameKind};
 
 impl Module<'_> {
-    /// The structure types some statement of the module changes in place:
-    /// every structure on the way to a place assigned, stepped, given `&` or
-    /// changed by a method, and, for `&`, every structure the place holds.
-    pub(crate) fn changed_structs(&self) -> &HashSet<usize> {
-        self.changed.get_or_init(|| {
-            let mut targets = Vec::new();
-            let mut deep = Vec::new();
-            for item in &self.ast.items {
-                match &item.kind {
-                    ItemKind::Fn(f) => walk_block(&f.body, &mut targets),
-                    ItemKind::Impl(i) => {
-                        for m in &i.methods {
-                            walk_block(&m.body, &mut targets);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            for e in &self.ast.exprs {
-                match &e.kind {
-                    ExprKind::Lambda {
-                        body: LambdaBody::Block(b),
-                        ..
-                    } => walk_block(b, &mut targets),
-                    ExprKind::Match { arms, .. } => {
-                        for a in arms {
-                            if let ArmBody::Block(b) = &a.body {
-                                walk_block(b, &mut targets);
-                            }
-                        }
-                    }
-                    ExprKind::Unary {
-                        op: UnaryOp::Borrow,
-                        operand,
-                    } => deep.push(*operand),
-                    ExprKind::Call { callee, .. } => {
-                        if let ExprKind::Field { base, name } = &self.ast.expr(*callee).kind
-                            && CHANGING.contains(&self.ast.name(name.symbol))
-                        {
-                            targets.push(*base);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            let mut out = HashSet::new();
-            for t in targets {
-                self.mark_bases(t, &mut out);
-            }
-            for t in deep {
-                self.mark_bases(t, &mut out);
-                self.mark_all(&self.ty(t), &mut out, 0);
-            }
-            out
-        })
+    /// Whether the elements a loop names are each copied: its body changes
+    /// one, by their array or by the name, or calls what may. One that moves
+    /// is lent, and shows the change, as in an owned module.
+    pub(crate) fn loop_copies(&self, items: ExprId, mutable: bool, body: &Stmt) -> Option<Ty> {
+        let element = match self.ty(items) {
+            Ty::Array(t) if self.copies(&t) && !self.analysis.is_moved(&t) => *t,
+            _ => return None,
+        };
+        let (root, kind) = self.root(items)?;
+        let mut calls = self.ast.exprs.iter();
+        let changed = mutable
+            || self.changes(root, body.span)
+            || kind == NameKind::Global
+                && calls
+                    .any(|e| matches!(e.kind, ExprKind::Call { .. }) && within(e.span, body.span));
+        changed.then_some(element)
     }
 
-    /// The structures on the way to a place: each base read to reach it.
-    fn mark_bases(&self, place: ExprId, out: &mut HashSet<usize>) {
-        let mut cur = place;
-        loop {
-            cur = match &self.ast.expr(cur).kind {
-                ExprKind::Field { base, .. } | ExprKind::Index { base, .. } => {
-                    if let Ty::Struct(id, _) = self.ty(*base) {
-                        out.insert(id.0);
-                    }
-                    *base
-                }
-                ExprKind::Paren(inner) => *inner,
-                _ => return,
-            };
+    /// Whether the variable `root` changes in place within `span`.
+    fn changes(&self, root: usize, span: Span) -> bool {
+        let mut changes = self.analysis.mutations.iter();
+        changes.any(|&(b, s)| b == root && within(s, span))
+    }
+
+    /// The variable a place starts from.
+    fn root(&self, e: ExprId) -> Option<(usize, NameKind)> {
+        match &self.ast.expr(e).kind {
+            ExprKind::Paren(base) | ExprKind::Field { base, .. } | ExprKind::Index { base, .. } => {
+                self.root(*base)
+            }
+            ExprKind::Name(_) => self.bound(e),
+            _ => None,
         }
     }
 
-    /// Every structure a type holds.
-    fn mark_all(&self, ty: &Ty, out: &mut HashSet<usize>, depth: usize) {
-        if depth > 8 {
-            return;
+    /// What a function is lent in the call at `span`, or a `match` reads: a
+    /// structure the module keeps, or that the call changes too, is given by
+    /// its value, as an owned module gives its numbers.
+    pub(crate) fn lent(&self, e: ExprId, value: String, span: Span) -> String {
+        let shown = |(root, kind)| kind == NameKind::Global || self.changes(root, span);
+        if self.is_part(e, &shown) && !self.analysis.is_moved(&self.ty(e)) {
+            self.take_value(e, value)
+        } else {
+            value
         }
-        match ty {
-            Ty::Array(t) | Ty::Option(t) | Ty::Set(t) => self.mark_all(t, out, depth + 1),
-            Ty::Map(k, v) => {
-                self.mark_all(k, out, depth + 1);
-                self.mark_all(v, out, depth + 1);
+    }
+
+    /// Whether the value of `e` is a part of a variable that is `wanted`, or
+    /// may be: what `get`, `find` and `unwrapOr` give stands where it is.
+    fn is_part(&self, e: ExprId, wanted: &dyn Fn((usize, NameKind)) -> bool) -> bool {
+        match &self.ast.expr(e).kind {
+            ExprKind::Paren(base) | ExprKind::Field { base, .. } | ExprKind::Index { base, .. } => {
+                self.is_part(*base, wanted)
             }
-            Ty::Struct(id, _) => {
-                if out.insert(id.0)
-                    && let Some((_, fields)) = self.analysis.structs.get(id.0)
+            ExprKind::Name(_) => self.bound(e).is_some_and(wanted),
+            ExprKind::Call { callee, args, .. } => match &self.ast.expr(*callee).kind {
+                ExprKind::Field { base, name }
+                    if matches!(self.ast.name(name.symbol), "get" | "find" | "unwrapOr") =>
                 {
-                    for (_, t) in fields {
-                        self.mark_all(t, out, depth + 1);
-                    }
+                    self.is_part(*base, wanted) || args.iter().any(|&a| self.is_part(a, wanted))
                 }
-            }
-            _ => {}
+                _ => false,
+            },
+            _ => false,
         }
     }
 
     /// Whether a value of this type, taken, must be copied: it holds a
-    /// structure some statement changes in place.
+    /// structure some statement changes in place, or a shared value some
+    /// statement writes through. An array, a map or a set is shared, as in
+    /// JavaScript, and so is an enumeration, whose data a `match` takes.
     pub(crate) fn copies(&self, ty: &Ty) -> bool {
-        self.holds(ty, 0)
+        self.analysis.holds(ty, &mut |held| match held {
+            Ty::Rc(_) => Some(self.analysis.is_changed(held)),
+            Ty::Struct(..) => self.analysis.is_changed(held).then_some(true),
+            Ty::Enum(..) | Ty::Result(..) => Some(false),
+            _ => None,
+        })
     }
 
-    fn holds(&self, ty: &Ty, depth: usize) -> bool {
-        if depth > 8 {
-            return true;
-        }
-        match ty {
-            Ty::Array(t) | Ty::Option(t) | Ty::Set(t) => self.holds(t, depth + 1),
-            Ty::Map(k, v) => self.holds(k, depth + 1) || self.holds(v, depth + 1),
-            Ty::Struct(id, _) => {
-                self.changed_structs().contains(&id.0)
-                    || self.analysis.structs.get(id.0).is_some_and(|(_, fields)| {
-                        fields.iter().any(|(_, t)| self.holds(t, depth + 1))
-                    })
-            }
-            _ => false,
-        }
+    /// Whether no statement can tell a value of this type from its copy:
+    /// nothing it holds is changed in place, so that `copy()` shares it.
+    pub(crate) fn unseen(&self, ty: &Ty) -> bool {
+        !self.analysis.holds(ty, &mut |held| match held {
+            Ty::Rc(_) => Some(self.analysis.is_changed(held)),
+            _ => self.analysis.is_changed(held).then_some(true),
+        })
     }
 
-    /// A structure no statement changes, nor any it holds: shared by
-    /// `copy()` as by a read.
-    pub(crate) fn shares(&self, ty: &Ty) -> bool {
-        matches!(ty, Ty::Struct(..)) && !self.holds(ty, 0)
-    }
-
-    /// Whether `e` reads a structure from a place another name still reaches:
-    /// a field, an element, or a variable whose value is copied, not moved.
-    fn reads_place(&self, e: ExprId) -> bool {
+    /// Whether nothing else reaches the value of `e`: one it makes, or a
+    /// variable that moves. A function and an arrow give back what they took.
+    fn fresh(&self, e: ExprId) -> bool {
         match &self.ast.expr(e).kind {
-            ExprKind::Field { .. } | ExprKind::Index { .. } => true,
-            ExprKind::Name(_) => self.heap_free(&self.ty(e), 0),
-            ExprKind::Paren(inner) => self.reads_place(*inner),
-            _ => false,
+            ExprKind::Paren(inner) | ExprKind::Try(inner) => self.fresh(*inner),
+            ExprKind::Name(_) => {
+                self.analysis.is_moved(&self.ty(e))
+                    || matches!(self.bound(e), Some((_, NameKind::None)))
+            }
+            ExprKind::Index { .. } | ExprKind::Lent(_) => false,
+            // `Shape.Empty`, or a field: of a value just made, its own.
+            ExprKind::Field { base, .. } => match &self.ast.expr(*base).kind {
+                ExprKind::Name(_) => matches!(self.bound(*base), Some((_, NameKind::Enum(_)))),
+                _ => !matches!(self.ty(*base), Ty::Rc(_)) && self.fresh(*base),
+            },
+            ExprKind::Call { callee, args, .. } => match &self.ast.expr(*callee).kind {
+                ExprKind::Field { base, name } => match self.ast.name(name.symbol) {
+                    "get" => !matches!(self.ty(*base), Ty::Map(..)),
+                    "unwrapOr" => self.fresh(*base) && args.iter().all(|&a| self.fresh(a)),
+                    _ => true,
+                },
+                _ => true,
+            },
+            _ => true,
         }
     }
 
-    /// A type with nothing on the heap: copied, not moved, by a `let`.
-    fn heap_free(&self, ty: &Ty, depth: usize) -> bool {
-        if depth > 8 {
-            return false;
-        }
-        match ty {
-            Ty::Int(_) | Ty::Float(_) | Ty::Bool => true,
-            Ty::Option(t) => self.heap_free(t, depth + 1),
-            Ty::Struct(id, _) => self.analysis.structs.get(id.0).is_some_and(|(_, fields)| {
-                fields.iter().all(|(_, t)| self.heap_free(t, depth + 1))
-            }),
-            _ => false,
-        }
+    /// Whether `e` reads what some statement can change out of a shared value,
+    /// whose other holders keep it.
+    fn lends(&self, e: ExprId, ty: &Ty) -> bool {
+        self.analysis.in_shared(self.ast, e) && !self.unseen(ty)
     }
 
-    /// `e` given a new home: copied when it reads a structure that can be
-    /// changed from a place another name still reaches.
+    /// `e` given a new home: copied when what holds it can be changed there,
+    /// or here, and something else still reaches it.
     pub(crate) fn take_value(&self, e: ExprId, value: String) -> String {
-        if !self.reads_place(e) {
-            return value;
-        }
         let ty = self.ty(e);
-        if self.copies(&ty) {
+        if self.copies(&ty) && !self.fresh(e) || self.lends(e, &ty) {
             self.copy_of(&ty, &value, 0)
         } else {
             value
         }
     }
 
-    /// The arguments of a call of another managed module's function: those
-    /// of a type this module changes taken, so that the other module, which
-    /// may share it, never keeps a value this one changes (decision 0080).
+    /// Each of `ids` given a new home, in order.
+    pub(crate) fn all_taken(&mut self, ids: &[ExprId]) -> Vec<String> {
+        let values = self.exprs(ids);
+        let values = ids.iter().zip(values);
+        values.map(|(&e, v)| self.take_value(e, v)).collect()
+    }
+
+    /// `const x = e;`: nothing is changed by the name `x`, so that what a
+    /// shared value owns is only read where it is.
+    pub(crate) fn read_only(&mut self, e: ExprId) -> String {
+        let value = self.expr(e);
+        let ty = self.ty(e);
+        if self.analysis.is_moved(&ty) && self.lends(e, &ty) {
+            value
+        } else {
+            self.take_value(e, value)
+        }
+    }
+
+    /// The arguments of `call`, which reaches `f`. Those given to another
+    /// managed module's function, of a type this module changes, are taken, so
+    /// that the other module, which may share it, never keeps a value this one
+    /// changes (decision 0080). What the function changes is given as it is.
     pub(crate) fn seam_arguments(
         &self,
-        f: perasc_check::ty::FnId,
+        call: ExprId,
+        f: FnId,
         args: &[ExprId],
         values: Vec<String>,
     ) -> Vec<String> {
-        if !self.analysis.javascript_fns.contains(&f) {
-            return values;
-        }
-        args.iter()
-            .zip(values)
-            .map(|(&a, v)| self.take_value(a, v))
-            .collect()
+        let span = self.ast.expr(call).span;
+        let other = self.analysis.javascript_fns.contains(&f);
+        let given = |(&a, v)| {
+            let at = self.ast.expr(a).span;
+            if self.analysis.mutations.iter().any(|&(_, s)| s == at) {
+                v
+            } else if other {
+                self.take_value(a, v)
+            } else {
+                self.lent(a, v, span)
+            }
+        };
+        args.iter().zip(values).map(given).collect()
     }
 
     /// What another managed module's function gives back, copied when this
     /// module changes its type: the other may still reach it (decision 0080).
-    pub(crate) fn seam_result(
-        &self,
-        f: perasc_check::ty::FnId,
-        call: ExprId,
-        js: String,
-    ) -> String {
+    pub(crate) fn seam_result(&self, f: FnId, call: ExprId, js: String) -> String {
         let ty = self.ty(call);
         if self.analysis.javascript_fns.contains(&f) && self.copies(&ty) {
             self.copy_of(&ty, &js, 0)
@@ -293,13 +221,14 @@ impl Module<'_> {
     /// The elements of an array a method gives back, shared with its
     /// receiver's, copied when they can be changed.
     pub(crate) fn taken_elements(&self, element: &Ty, array: String) -> String {
-        if !self.copies(element) {
+        let rows = element.is_collection() && self.analysis.changes_rows();
+        if !rows && !self.copies(element) {
             return array;
         }
         format!("{array}.map(($e) => {})", self.copy_of(element, "$e", 1))
     }
 
-    /// What `push` keeps is taken.
+    /// What an array, a map or a set keeps is taken.
     pub(crate) fn pushed(
         &self,
         receiver: &Ty,
@@ -307,7 +236,12 @@ impl Module<'_> {
         all: &[ExprId],
         values: Vec<String>,
     ) -> Vec<String> {
-        if !matches!(name, "push" | "unshift") || !matches!(receiver, Ty::Array(_)) {
+        let keeps = match receiver {
+            Ty::Array(_) => matches!(name, "push" | "unshift"),
+            Ty::Map(..) | Ty::Set(_) => matches!(name, "set" | "add"),
+            _ => false,
+        };
+        if !keeps {
             return values;
         }
         values
@@ -316,4 +250,9 @@ impl Module<'_> {
             .map(|(i, v)| if i > 0 { self.take_value(all[i], v) } else { v })
             .collect()
     }
+}
+
+/// Whether `inner` is a part of `outer`.
+const fn within(inner: Span, outer: Span) -> bool {
+    inner.start >= outer.start && inner.end <= outer.end
 }

@@ -105,9 +105,7 @@ fn lex_bounded(source: &str, max_len: usize) -> Lexed {
         span: Span::new(end, end),
     });
     lexer.fix_bidi_inside_strings();
-    lexer
-        .diagnostics
-        .sort_by_key(|d| d.primary_span().map(|s| s.start));
+    perasc_diag::in_order(&mut lexer.diagnostics);
     Lexed {
         tokens: lexer.tokens,
         diagnostics: lexer.diagnostics,

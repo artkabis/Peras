@@ -65,18 +65,17 @@ const $jsonAsIs = (s) => (typeof s === "string" ? s !== "i64" && s !== "u64" : (
 const $jsonWriters = new Map();
 const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === undefined) { const s = make(); w = $jsonAsIs(s) ? (x) => JSON.stringify(x) : (x) => JSON.stringify($jsonOut(s, x)); $jsonWriters.set(key, w); } return w(v); };"#,
     ),
-    // A shared value's box (decision 0033): one more holds it; a write
-    // through a holder of a box others hold gives that holder its own.
+    // A shared value a module writes through (decision 0095): `$own`, before a
+    // write, gives its holder the value itself where it is one of the copies
+    // made here and no one else holds it, a new copy otherwise; `$hold`, one
+    // more holds it, or an option's nothing. The count, of the other holders,
+    // is a private field of those copies, which only this module sees.
     (
         "$hold",
         &[],
-        "const $hold = (b) => { if (b != null) b.n += 1; return b; };",
+        "const $held = class extends function (x) { return x; } { #n = 0; static hold(x) { if (x && #n in x) x.#n += 1; return x; } static own(x, copy) { if (#n in x) { if (!x.#n) return x; x.#n -= 1; } return new $held(copy(x, {})); } };\nconst $hold = $held.hold;\nconst $own = $held.own;",
     ),
-    (
-        "$own",
-        &[],
-        "const $own = (b) => { if (b.n <= 1) return b; b.n -= 1; return { v: structuredClone(b.v), n: 1 }; };",
-    ),
+    ("$own", &["$hold"], ""),
     (
         "$div",
         &["$trap"],
@@ -363,6 +362,32 @@ if (bad) throw new (typeof bad[1] === "bigint" || (typeof bad[1] === "number" &&
         "$parseI64",
         &[],
         "const $parseI64 = (s) => { if (!/^[+-]?[0-9]+$/.test(s)) return undefined; const n = BigInt(s); return n === BigInt.asIntN(64, n) ? n : undefined; };",
+    ),
+];
+
+/// What the helpers that read a shape do with a named one, `["as", shape]`,
+/// each after its start: a module that has none does not carry it. What is
+/// made from it once is kept beside it.
+pub const NAMED: [(&str, &str); 5] = [
+    (
+        "const $shape = (s) => {",
+        " if (s[0] === \"as\") return (v, bad) => (s[2] ??= $shape(s[1]))(v, bad);",
+    ),
+    (
+        "const $jsonFast = (s) => {",
+        " if (s[0] === \"as\") return (v) => (s[3] ??= $jsonFast(s[1]))(v);",
+    ),
+    (
+        "const $jsonIn = (s, v, path) => {",
+        " if (s[0] === \"as\") return $jsonIn(s[1], v, path);",
+    ),
+    (
+        "const $jsonOut = (s, v) => {",
+        " if (s[0] === \"as\") return $jsonOut(s[1], v);",
+    ),
+    (
+        "const $misfit = (s, v) => {",
+        " if (s[0] === \"as\") return $misfit(s[1], v);",
     ),
 ];
 

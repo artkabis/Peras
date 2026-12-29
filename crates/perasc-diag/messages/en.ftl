@@ -389,18 +389,23 @@ check-moved-part-fix = give `{ $field }` a new value first, or use the other fie
 check-immutable = cannot modify { $kind ->
     [parameter] the parameter
     [given] what a `match` gives,
+    [looped] what a loop gives,
+    [shared] a part of a shared value,
    *[other] the constant
 } `{ $name }`
 check-immutable-label = modified here
 check-immutable-declared-label = { $kind ->
     [parameter] read-only parameter
     [given] given by this pattern
+    [looped] given by this loop
+    [shared] given here, out of a shared value
    *[other] declared with `const`
 }
-check-immutable-why = A `const` never changes, and a parameter is read-only unless it is passed `inout`, which shows the caller that the function modifies it. A name a pattern gives stands for a part of the value matched, which would stay as it was.
+check-immutable-why = A `const` never changes, and a parameter is read-only unless it is passed `inout`, which shows the caller that the function modifies it. A name a pattern gives stands for a part of the value matched, which would stay as it was; so does a loop's for an element that owns something, and what a shared value holds is seen by all its holders.
 check-immutable-fix-const = declare `{ $name }` with `let`
 check-immutable-fix-parameter = pass `{ $name }` as `inout`
 check-immutable-fix-given = change a copy, in a variable of its own: `let changed = { $name };`
+check-immutable-fix-part = write to the value itself, where it is held, or change a copy: `let changed = { $name }.copy();`
 check-immutable-fix-copy = `{ $name }` is a copy of `{ $place }`: changed, it would leave `{ $place }` as it is; write to `{ $place }` itself, as `{ $place }.x = …`
 
 # E0206
@@ -410,7 +415,7 @@ check-inout-marker = { $kind ->
 }
 check-inout-marker-label = { $kind ->
     [missing] passed to an `inout` parameter without `&`
-   *[other] this parameter is not `inout`
+   *[other] not given to an `inout` parameter
 }
 check-inout-marker-why = `&` at the call shows that the function may change the variable. It is required for an `inout` parameter, and refused anywhere else, so that it always means that.
 check-inout-marker-fix-add = write `&` before the argument
@@ -432,12 +437,13 @@ check-move-out = cannot move { $what ->
     [parameter] the parameter `{ $name }`, which only borrows its value
     [field] a field out of its structure
     [element] an element out of its array
-    [binding] a value out of the `match` or the arrow function that only lends it
+    [binding] a value out of the `match`, the loop or the arrow function that only lends it
    *[other] a module-level value
 }
 check-move-out-label = moved here
 check-move-out-why = Only the owner of a value can move it. A parameter that is not `sink` borrows the caller's value, and a field or an element belongs to what holds it.
 check-move-out-fix = move a copy, with `.copy()`, or move the whole owner
+check-move-out-fix-named = write `const` to read it where it is; to change it, copy it into a variable inside the loop, with `.copy()`
 check-move-out-fix-sink = declare `{ $name }` as `sink`: the function then takes the value
 
 # E0210
@@ -929,6 +935,8 @@ gen-unsupported = code generation does not support { $feature ->
     [inout-string] `inout` strings in exported functions, which JavaScript cannot change
     [inout-export] `inout` numbers and options in exported functions: JavaScript passes them by value
     [inout-replace] a whole new array, string, map or set given to a field of an `inout` parameter (its contents can change in place)
+    [rc-write] writing through a shared value that an `inout` parameter holds
+    [rc-export] a shared value, `Rc`, in an exported function
     [deep-equality] `==` on arrays of maps, sets, or options that hold strings or arrays
     [field] fields
     [index] indexing

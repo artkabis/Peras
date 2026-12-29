@@ -1,0 +1,26 @@
+---
+source: crates/perasc-ir/tests/ui.rs
+expression: out
+input_file: tests/ui/build/E0900-shared-value.peras
+---
+diagnostics:
+  error[E0900] gen-unsupported { feature: "rc-export" }
+    primary 13:19-13:27: gen-unsupported-label { feature: "rc-export" }
+    cause: gen-unsupported-why
+    fix: gen-unsupported-fix
+  error[E0900] gen-unsupported { feature: "rc-export" }
+    primary 17:24-17:29: gen-unsupported-label { feature: "rc-export" }
+    cause: gen-unsupported-why
+    fix: gen-unsupported-fix
+  error[E0900] gen-unsupported { feature: "rc-export" }
+    primary 21:25-21:40: gen-unsupported-label { feature: "rc-export" }
+    cause: gen-unsupported-why
+    fix: gen-unsupported-fix
+  error[E0900] gen-unsupported { feature: "rc-write" }
+    primary 26:3-26:18: gen-unsupported-label { feature: "rc-write" }
+    cause: gen-unsupported-why
+    fix: gen-unsupported-fix
+  error[E0900] gen-unsupported { feature: "rc-write" }
+    primary 31:3-31:15: gen-unsupported-label { feature: "rc-write" }
+    cause: gen-unsupported-why
+    fix: gen-unsupported-fix

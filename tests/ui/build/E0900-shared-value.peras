@@ -1,0 +1,39 @@
+// E0900: a shared value stays in its module (finding F401), and one an
+// `inout` parameter holds is read, not written (finding F416).
+struct Mesh {
+  tris: Array<i32>;
+  n: i32;
+}
+
+struct Scene {
+  mesh: Rc<Mesh>;
+  n: i32;
+}
+
+export fn make(): Rc<Mesh> {
+  return Rc.new(Mesh([1, 2, 3], 3));
+}
+
+export fn count(scene: Scene): i32 {
+  return scene.mesh.tris.length;
+}
+
+export fn first(meshes: Array<Rc<Mesh>>): i32 {
+  return meshes[0].n;
+}
+
+fn grow(scene: inout Scene): void {
+  scene.mesh.tris.push(9);
+  scene.n += 1;
+}
+
+fn name(scene: inout Scene): void {
+  scene.mesh.n = 4;
+}
+
+export fn grown(): i32 {
+  let scene = Scene(make(), 1);
+  grow(&scene);
+  name(&scene);
+  return scene.mesh.tris.length + scene.n;
+}
