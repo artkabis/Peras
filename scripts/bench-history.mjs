@@ -254,7 +254,7 @@ export async function measure(name, versions, { rounds, warm, seed }) {
       } catch (e) { broken[v.name] = String(e).slice(0, 160); }
     }
     const cases = several(builds, { scale: small ? 0.01 : 1, runs: rounds, warm });
-    return { broken, cases: cases.map((c) => ({ name: c.name, times: Object.fromEntries(c.result.map((r) => [r.label, r.times])) })) };
+    return { broken, cases: cases.map((c) => ({ name: c.name, times: Object.fromEntries(c.result.map((r, i) => [i === 0 ? "TypeScript" : r.label, r.times])) })) };
   }
   const all = { TypeScript: await prepare[name](await import("/ts/" + reference[name] + ".js"), true) };
   all.TypeScript.run();
@@ -324,7 +324,6 @@ const made = circumstances("bench-history.mjs", {
  * @param {string} label
  */
 function versionOf(label) {
-  if (label === "JavaScript") return "TypeScript";
   if (label.startsWith("JavaScript") || label.includes(", copied")) return undefined;
   return label.split(": ")[0];
 }
