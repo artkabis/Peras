@@ -166,9 +166,12 @@ jobs:
           - system: darwin-arm64
             runner: macos-latest
             node: "24"
+          # npm alone: the runner's pnpm is for Apple silicon, and installs for
+          # it what this Intel Node then does not find.
           - system: darwin-x64
             runner: macos-latest
             node: "24"
+            managers: npm
           - system: win32-x64
             runner: windows-latest
             node: "24"

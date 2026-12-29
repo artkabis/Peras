@@ -109,10 +109,21 @@ describe("the command perasc, its binary not there", () => {
   });
 
   it("says what an install left out", () => {
-    const r = onSystem("darwin-arm64");
+    const r = onSystem(
+      "linux-arm64",
+      "process.report.getReport = () => ({ header: { glibcVersionRuntime: '2.39' } });",
+    );
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(
-      /^perasc: the package @peras-lang\/perasc-darwin-arm64 is not installed\./,
+      /^perasc: the package @peras-lang\/perasc-linux-arm64 is not installed\. .* install again here\.\n$/,
+    );
+  });
+
+  it("says, on a Mac, that Node and the package manager may not be of one processor", () => {
+    const r = onSystem("darwin-x64");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(
+      /perasc-darwin-x64 is not installed\..* This Node is for x64: the package manager must be too\.\n$/,
     );
   });
 });

@@ -47,7 +47,11 @@ function missing(system) {
   return (
     `perasc: the package ${name} is not installed. Either optional dependencies ` +
     "were left out (--omit=optional, --no-optional), or node_modules or the lockfile comes from " +
-    "another system: remove node_modules and install again here."
+    "another system: remove node_modules and install again here." +
+    // An Intel Node runs on Apple silicon, beside a pnpm that installs for it.
+    (process.platform === "darwin"
+      ? ` This Node is for ${process.arch}: the package manager must be too.`
+      : "")
   );
 }
 
