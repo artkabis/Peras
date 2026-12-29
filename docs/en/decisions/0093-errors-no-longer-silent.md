@@ -93,6 +93,6 @@ _Measured on 2026-12-28 at `0cedca3` ([results](../../../bench/errors/RESULTS.md
 
 **What changes for a program.** In a debug build alone, a page that gave 1.5 to an `i32` and lived with 1 is stopped, and told where: it says `Math.trunc(x)`, or the parameter becomes an `f64`. A production build takes what it took.
 
-**What is left.** A module built with threads, whose runtime is not linked, looks at no read (c). A call whose second argument cannot be copied keeps the copy of the first, in production (F403). A shared value does not cross to JavaScript (F401).
+**What is left.** A module built with threads, whose runtime is not linked, looks at no read (c). A call whose second argument could not be copied kept the copy of the first, in production (F403, fixed on 2026-12-29). A shared value does not cross to JavaScript (F401).
 
 **A check left behind.** `scripts/bench-strings.mjs --check` had F319's leak in the count it expected, and failed the CI once the leak was gone. It now asks for no block left, the calls that stop included ([finding M105](../findings.md)).

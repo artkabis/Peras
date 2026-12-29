@@ -1896,7 +1896,8 @@ pub fn js_loader(module: &Module, wasm_file: &str, runtime: Option<&Runtime<'_>>
 /// The exported functions, as a loader gives them to JavaScript, `given` where
 /// it holds what they are given to its types; whether one borrows a string,
 /// for which it keeps a block (decision 0065), and whether one may leave blocks
-/// when an error stops it.
+/// when an error stops it, or stops the copy of what it is given (finding
+/// F403).
 fn function_exports(module: &Module, heap: bool, given: bool, js: &mut String) -> (bool, bool) {
     let (mut slots, mut stops) = (0, false);
     // Finding F319: a function that holds a block, or makes one through what
@@ -1909,13 +1910,13 @@ fn function_exports(module: &Module, heap: bool, given: bool, js: &mut String) -
             continue;
         }
         let leaves = held && (makes.is_some() || holds(f));
-        stops |= leaves;
         let given = given && f.param_count > 0;
         let value = if f.shape.is_some() || leaves || given || f.ret == Ty::Bool {
             wrapper(f, leaves, given, &mut slots)
         } else {
             ["$wasm.", &f.name].concat()
         };
+        stops |= leaves || value.contains(STOPPED);
         let (before, after) = exported(&f.name);
         let name = safe(&f.name);
         for piece in [before, "const ", &name, " = ", &value, ";\n", &after] {
@@ -1965,8 +1966,11 @@ fn call(name: &str, args: &str, leaves: bool) -> String {
     [open, name, comma, args, ")"].concat()
 }
 
+/// What a wrapper does with an error that may leave blocks it has no name for.
+const STOPPED: &str = " } catch (e) { $stopped(e);";
+
 /// The heap's helpers, piece by piece. Where a call may be stopped with
-/// blocks of its own (`stops`), `$call` has them given back once its stack
+/// blocks of its own (`stops`), `$stopped` has them given back once its stack
 /// is gone, by `$settle`: every block but the arrays the page holds, noted as
 /// they are made, and those of the module's variables, noted by `$variables`
 /// as it starts, each a handle and the data it points to. After a memory bug
@@ -1979,7 +1983,13 @@ fn heap_helpers(stops: bool, areas: bool) -> String {
             "{ $arrays.delete(h); $runtime.buf_release(h, 0); }",
             " $arrays.add(h);",
             " $arrays.delete(h);",
-            if areas { "$freeAreas();\n  " } else { "" },
+            // A block kept for a string is forgotten with the others: its
+            // call may have stopped at a later argument, before it ended.
+            if areas {
+                "$freeAreas();\n  if ($stop.due) $areas.length = 0;\n  "
+            } else {
+                ""
+            },
         )
     } else {
         ("$runtime.buf_release(h, 0)", "", "", "")
@@ -2074,7 +2084,11 @@ fn object_wrapper(name: &str, shape: &JsShape, leaves: bool) -> (String, String)
     for (param, (_, value)) in params.iter().zip(&shape.params) {
         flatten(param, value, false, &mut marshal);
     }
-    let call = call(name, &marshal.args.join(", "), leaves);
+    // What was given for good is left by an argument that cannot be read, and
+    // a result by an object that cannot be changed.
+    let given = marshal.given && marshal.args.len() > 1;
+    marshal.caught |= leaves && (given || !shape.writeback.is_empty());
+    let call = call(name, &marshal.args.join(", "), leaves && !marshal.caught);
     // WebAssembly returns the result, then the numbers of the `inout` objects.
     let back: usize = shape.writeback.iter().map(|(_, s)| numbers(s)).sum();
     let given = shape.result.as_ref().map_or(0, |r| r.scalars().len());
@@ -2089,16 +2103,17 @@ fn object_wrapper(name: &str, shape: &JsShape, leaves: bool) -> (String, String)
         write_back(&safe(param), value, many, &mut index, &mut assigns);
     }
     let assigns = assigns.join(" ");
+    let plain = marshal.buffers == 0 && !marshal.caught;
     // `$` cannot start a Peras name, so `$r` never hides a parameter.
     let body = match (value, assigns.is_empty()) {
-        (None, true) if marshal.pre.is_empty() => call,
+        (None, true) if plain => call,
         (None, true) => format!("{call};"),
         (None, false) => format!("const $r = {call}; {assigns}"),
         (Some(value), true) => format!("const $r = {call}; return {value};"),
         (Some(value), false) => format!("const $r = {call}; {assigns} return {value};"),
     };
     let params = params.join(", ");
-    if marshal.pre.is_empty() {
+    if plain {
         let body = if body.ends_with(';') {
             format!("{{ {body} }}")
         } else {
@@ -2106,20 +2121,7 @@ fn object_wrapper(name: &str, shape: &JsShape, leaves: bool) -> (String, String)
         };
         return (params, body);
     }
-    // Arrays are copied into buffers first, and released afterwards, also when
-    // the call throws.
-    let pre = marshal.pre.join(" ");
-    let post = marshal.post.join(" ");
-    let body = if post.is_empty() {
-        format!("{{ {pre} {body} }}")
-    } else if post.contains("$copyBack") {
-        // A copy back that cannot be made is thrown after every buffer is
-        // released, so that none is left alive.
-        format!("{{ {pre} let $e; try {{ {body} }} finally {{ {post} if ($e) throw $e; }} }}")
-    } else {
-        format!("{{ {pre} try {{ {body} }} finally {{ {post} }} }}")
-    };
-    (params, body)
+    (params, marshal.around(&body))
 }
 
 /// The columns of an array of structures: their kinds as JavaScript reads
@@ -2459,15 +2461,111 @@ fn write_back(path: &str, shape: &Shape, many: bool, index: &mut usize, out: &mu
     }
 }
 
-/// What calling a function from JavaScript needs: the arguments, and the
-/// statements before and after the call for the arrays among them.
+/// What calling a function from JavaScript needs: the arguments, and what is
+/// done before and after the call for the arrays among them.
 #[derive(Default)]
 struct Marshal {
     args: Vec<String>,
-    pre: Vec<String>,
-    post: Vec<String>,
+    buffers: usize,
+    /// What makes the first buffer, before any `try`: a copy that cannot be
+    /// made leaves nothing by itself (finding F403).
+    first: String,
+    /// The names of the others, and what makes them.
+    names: String,
+    made: String,
+    /// What follows the call, also when it throws: what it changed read back,
+    /// if every buffer was made, and each one that was, given back.
+    post: String,
     /// A `@frame` function's: a plain array refused, not copied.
     frame: bool,
+    /// Whether one is given to the function for good.
+    given: bool,
+    /// Whether an error may leave blocks the wrapper has no name for: those of
+    /// a copy of several, or some the function may have released.
+    caught: bool,
+}
+
+/// The last buffer, named before it is known.
+const LAST: &str = "%last%";
+
+impl Marshal {
+    fn next(&self) -> String {
+        format!("$a{}", self.buffers)
+    }
+
+    /// The name of a new buffer, which `made` gives, by a copy of one block or
+    /// of several (`deep`).
+    fn buffer(&mut self, made: &str, pass: Pass, deep: bool) -> String {
+        let name = self.next();
+        if self.frame || self.buffers == 0 && !deep {
+            add(&mut self.first, &["const ", &name, " = ", made, "; "]);
+        } else {
+            let before = if self.names.is_empty() { "let " } else { ", " };
+            add(&mut self.names, &[before, &name, " = 0"]);
+            add(&mut self.made, &[&name, " = ", made, "; "]);
+        }
+        self.buffers += 1;
+        self.given |= pass == Pass::Sink;
+        self.caught |= deep;
+        name
+    }
+
+    /// `code` done after the call where `buffer` was made, and `when`.
+    fn after(&mut self, buffer: &str, when: &str, code: &str) {
+        let sure = buffer != LAST && !self.names.contains(buffer);
+        let (buffer, and) = match (sure, when.is_empty()) {
+            (true, true) => return add(&mut self.post, &[code, " "]),
+            (true, false) => ("", ""),
+            (false, true) => (buffer, ""),
+            (false, false) => (buffer, " && "),
+        };
+        let pieces = ["if (", buffer, and, when, ") ", code, " "];
+        add(&mut self.post, &pieces);
+    }
+
+    /// `buffer` given back after the call.
+    fn release(&mut self, buffer: &str, when: &str) {
+        let release = ["$runtime.buf_release(", buffer, ", 0);"].concat();
+        self.after(buffer, when, &release);
+    }
+
+    /// The call `body`, its buffers made before it and given back after it.
+    fn around(&self, body: &str) -> String {
+        let alone = self.names.is_empty();
+        let post = if alone {
+            let post = self.post.replace("%last% && ", "");
+            post.replace("if (%last%) ", "")
+        } else {
+            self.post.replace(LAST, &format!("$a{}", self.buffers - 1))
+        };
+        // A copy back that cannot be made is thrown after every buffer is
+        // released, so that none is left alive.
+        let (error, thrown) = if post.contains("$copyBack") {
+            ("let $e; ", "if ($e) throw $e; ")
+        } else {
+            ("", "")
+        };
+        let caught = if self.caught { STOPPED } else { "" };
+        let (open, finally, close) = match (post.is_empty(), self.caught) {
+            (true, false) => ("", "", ""),
+            (true, true) => ("try { ", "", " }"),
+            (false, _) => ("try { ", " } finally { ", "}"),
+        };
+        let end = if alone { "" } else { "; " };
+        let before = ["{ ", &self.first, &self.names, end, error, open];
+        let after = [caught, finally, &post, thrown, close, " }"];
+        let mut code = before.concat();
+        add(&mut code, &[&self.made, body]);
+        add(&mut code, &after);
+        code
+    }
+}
+
+/// `pieces` added to a text.
+fn add(to: &mut String, pieces: &[&str]) {
+    for piece in pieces {
+        to.push_str(piece);
+    }
 }
 
 /// The name the loader's helpers give an element type.
@@ -2491,7 +2589,6 @@ const fn elem_kind(elem: Elem) -> &'static str {
 /// An array of scalars passed as a parameter: copied into a new buffer, or
 /// a `PerasArray` passed as it is.
 fn flatten_array(path: &str, elem: Elem, pass: Pass, optional: bool, out: &mut Marshal) {
-    let buffer = format!("$a{}", out.pre.len());
     let kind = elem_kind(elem);
     let values = if optional {
         format!("({path} ?? [])")
@@ -2508,19 +2605,16 @@ fn flatten_array(path: &str, elem: Elem, pass: Pass, optional: bool, out: &mut M
     } else {
         format!("$toBuf({values}, \"{kind}\")")
     };
-    out.pre.push(format!(
-        "const {buffer} = {values} instanceof PerasArray ? {values}.{take}(\"{kind}\") : {other};"
-    ));
+    let made = format!("{values} instanceof PerasArray ? {values}.{take}(\"{kind}\") : {other}");
+    let buffer = out.buffer(&made, pass, false);
     let copied = format!("!({values} instanceof PerasArray)");
     if pass == Pass::Inout && !out.frame {
-        out.post.push(format!(
-            "if ({copied}) $e ??= $copyBack({path}, {buffer}, \"{kind}\");"
-        ));
+        let back = format!("$e ??= $copyBack({path}, {buffer}, \"{kind}\");");
+        out.after(LAST, &copied, &back);
     }
     // A `sink` parameter is released by the function itself.
     if pass != Pass::Sink {
-        out.post
-            .push(format!("if ({copied}) $runtime.buf_release({buffer}, 0);"));
+        out.release(&buffer, &copied);
     }
     out.args.push(buffer);
 }
@@ -2528,23 +2622,22 @@ fn flatten_array(path: &str, elem: Elem, pass: Pass, optional: bool, out: &mut M
 /// A map or a set passed as a parameter: a new map in the module's memory,
 /// its entries given back to an `inout` one.
 fn flatten_map(path: &str, map: &MapShape, optional: bool, out: &mut Marshal) {
-    let buffer = format!("$a{}", out.pre.len());
     let source = if optional {
         format!("({path} ?? [])")
     } else {
         path.to_owned()
     };
-    out.pre
-        .push(format!("const {buffer} = {};", to_map(&source, map, 0)));
+    let buffer = out.buffer(&to_map(&source, map, 0), map.pass, true);
     // An `inout` map gets the function's entries back, in order.
     if map.pass == Pass::Inout {
         let (strings, key, kinds, build) = map_reader(map);
-        out.post.push(format!(
-            "{path}.clear(); $readMap({buffer}, {strings}, {key}, [{kinds}], {build}, {path});"
-        ));
+        let back = format!(
+            "{{ {path}.clear(); $readMap({buffer}, {strings}, {key}, [{kinds}], {build}, {path}); }}"
+        );
+        out.after(LAST, "", &back);
     }
     if map.pass != Pass::Sink {
-        out.post.push(format!("$runtime.buf_release({buffer}, 0);"));
+        out.release(&buffer, "");
     }
     out.args.push(buffer);
 }
@@ -2562,28 +2655,24 @@ fn flatten(path: &str, shape: &Shape, optional: bool, out: &mut Marshal) {
             record_columns("v", element, 0, false, &mut columns);
             let mut buffers = Vec::new();
             for (column, kind) in &columns {
-                let buffer = format!("$a{}", out.pre.len());
                 let rows = if optional {
                     format!("({path} ?? [])")
                 } else {
                     path.to_owned()
                 };
-                out.pre.push(format!(
-                    "const {buffer} = $toBuf({rows}.map((v) => {column}), \"{kind}\");"
-                ));
-                buffers.push(buffer);
+                let made = format!("$toBuf({rows}.map((v) => {column}), \"{kind}\")");
+                buffers.push(out.buffer(&made, *pass, kind == "ptr"));
             }
             if *pass == Pass::Inout {
                 let (kinds, build) = rows(element);
-                out.post.push(format!(
-                    "$setRows({path}, [{}], [{kinds}], {build});",
-                    buffers.join(", ")
-                ));
+                let all = buffers.join(", ");
+                let back = format!("$setRows({path}, [{all}], [{kinds}], {build});");
+                out.after(LAST, "", &back);
             }
             // Releasing a column of buffers releases the buffers too.
             if *pass != Pass::Sink {
                 for buffer in &buffers {
-                    out.post.push(format!("$runtime.buf_release({buffer}, 0);"));
+                    out.release(buffer, "");
                 }
             }
             out.args.extend(buffers);
@@ -2600,7 +2689,6 @@ fn flatten(path: &str, shape: &Shape, optional: bool, out: &mut Marshal) {
             }
         }
         Shape::String(pass) => {
-            let buffer = format!("$a{}", out.pre.len());
             let text = if optional {
                 format!("({path} ?? \"\")")
             } else {
@@ -2608,13 +2696,14 @@ fn flatten(path: &str, shape: &Shape, optional: bool, out: &mut Marshal) {
             };
             // JavaScript strings never change: `inout` is not exported (perasc
             // refuses it), and a `sink` parameter is released by the function.
-            if *pass == Pass::Sink {
-                out.pre.push(format!("const {buffer} = $toStr({text});"));
+            let buffer = if *pass == Pass::Sink {
+                out.buffer(&format!("$toStr({text})"), *pass, false)
             } else {
-                let (pre, post) = strings::lend(&text, &buffer);
-                out.pre.push(pre);
-                out.post.push(post);
-            }
+                let (made, end) = strings::lend(&text, &out.next());
+                let buffer = out.buffer(&made, *pass, false);
+                out.after(&buffer, "", &end);
+                buffer
+            };
             out.args.push(buffer);
         }
         Shape::Map(map) => flatten_map(path, map, optional, out),
@@ -3088,7 +3177,12 @@ const HEAP_HELPERS: [&str; 6] = [
          const h = $runtime.buf_new(n, kind === \"ptr\" ? size | 0x100 : size, 0);\n  \
          const view = $dv();\n  \
          const data = view.getUint32(h + 8, true);\n  \
+         try {\n    \
          for (let i = 0; i < n; i++) view[set](data + i * size, kind === \"bool\" ? (values[i] ? 1 : 0) : values[i], true);\n  \
+         } catch (e) {\n    \
+         $runtime.buf_release(h, 0);\n    \
+         throw e;\n  \
+         }\n  \
          view.setUint32(h, n, true);\n  \
          return h;\n\
          };\n\
@@ -3111,15 +3205,18 @@ const HEAP_HELPERS: [&str; 6] = [
          };\n\
          const $arrays = new Set();\n\
          const $stop = { due: false };\n\
+         const $stopped = (e) => {\n  \
+         if (!$stop.due && !(e.kind > 2)) {\n    \
+         $stop.due = true;\n    \
+         Promise.resolve().then($settle);\n  \
+         }\n  \
+         throw e;\n\
+         };\n\
          const $call = (f, ...args) => {\n  \
          try {\n    \
          return f(...args);\n  \
          } catch (e) {\n    \
-         if (!$stop.due && !(e.kind > 2)) {\n      \
-         $stop.due = true;\n      \
-         Promise.resolve().then($settle);\n    \
-         }\n    \
-         throw e;\n  \
+         $stopped(e);\n  \
          }\n\
          };\n\
          const $settle = () => {\n  ",
@@ -3249,6 +3346,7 @@ const HEAP_HELPERS: [&str; 6] = [
          // TextDecoder checks them, with no string made (decision 0020).\n\
          const $toStr = (text) => {\n  \
          if (text instanceof Uint8Array) return $bytesStr(text);\n  \
+         text.charCodeAt(0);\n  \
          return $strInto($runtime.buf_new($room(text.length), 1, 0), text);\n\
          };\n\
          const $bytesStr = (given) => {\n  \
@@ -3278,13 +3376,14 @@ const HEAP_HELPERS: [&str; 6] = [
          $areas[slot] = a;\n  \
          }\n  \
          if (a.busy || text instanceof Uint8Array) return $toStr(text);\n  \
+         const room = $room(text.length);\n  \
          if (a.h === 0) a.h = $runtime.buf_new(0, 1, 0);\n  \
-         a.busy = true;\n  \
          const v = $dv();\n  \
          v.setUint32(a.h, 0, true);\n  \
-         const room = $room(text.length);\n  \
          if (v.getUint32(a.h + 4, true) < room) $runtime.buf_reserve(a.h, room, 1, 0);\n  \
-         return $strInto(a.h, text);\n\
+         $strInto(a.h, text);\n  \
+         a.busy = true;\n  \
+         return a.h;\n\
          };\n\
          const $endStr = (slot, h) => {\n  \
          const a = $areas[slot];\n  \

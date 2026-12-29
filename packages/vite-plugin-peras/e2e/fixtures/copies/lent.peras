@@ -1,0 +1,42 @@
+// Functions that make no block and keep none: their loader gives back a copy
+// by its name, with nothing else to clean (finding F403).
+export struct Point {
+  x: i32,
+  y: f64,
+}
+
+export fn longs(xs: Array<i64>): i32 {
+  return xs.length;
+}
+
+export fn two(xs: Array<i32>, ys: Array<f64>): i32 {
+  return xs.length + ys.length;
+}
+
+export fn texts(a: String, b: String): i32 {
+  return a.length + b.length;
+}
+
+export fn said(a: String, xs: Array<i32>, b: String): i32 {
+  return a.length + b.length + xs.length;
+}
+
+export fn points(ps: Array<Point>, xs: Array<i32>): i32 {
+  return ps.length + xs.length;
+}
+
+export fn maybe(xs: Option<Array<i32>>, ys: Array<i32>): i32 {
+  match (xs) {
+    Some(x) => {
+      return x.length + ys.length;
+    },
+    None => {
+      return ys.length;
+    },
+  }
+}
+
+export fn changed(xs: inout Array<i32>, ys: Array<i32>): i32 {
+  xs[0] = ys.length;
+  return xs.length;
+}
