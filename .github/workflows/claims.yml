@@ -1,0 +1,28 @@
+# The public figures' age (decision 0054, C3; finding M110): once a week, this
+# job fails when a page of results the READMEs link is over 30 days old, and
+# names it. GitHub tells the owner of a scheduled job that fails; the measures
+# themselves are run by hand, on a machine with nothing else to do.
+name: Public figures
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  age:
+    name: No public figure over 30 days old
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: The age of every page of results the READMEs link
+        run: node scripts/check-claims.mjs --late

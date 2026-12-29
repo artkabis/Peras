@@ -10,18 +10,9 @@ import {
   draw as drawRows,
   prepare as prepareRows,
 } from "../../../bench/frame/plasma-rows.peras";
-import parallelResults from "../../../bench/frame/PARALLEL.md?raw";
-import dataResults from "../../../bench/data/RESULTS.md?raw";
-import { wins } from "./wins.ts";
+import { BEFORE, PASSES, before, load } from "./wins.ts";
 import { mount as mountMnemosyne, type Replay } from "./mnemosyne.ts";
 import type { Job } from "./rows-worker.ts";
-import nextResults from "../../../bench/next/RESULTS.md?raw";
-import frameResults from "../../../bench/frame/RESULTS.md?raw";
-import bugResults from "../../../bench/web-bugs/RESULTS.md?raw";
-import streamResults from "../../../bench/stream/RESULTS.md?raw";
-import candleResults from "../../../bench/candle/RESULTS.md?raw";
-import demoResults from "../../../bench/demo/RESULTS.md?raw";
-import browserResults from "../../../bench/browser/RESULTS.md?raw";
 import { measure, summary, type Rounds } from "./measure.ts";
 import {
   applications,
@@ -32,11 +23,29 @@ import {
   frames,
   kernels,
   machine,
+  middleOf,
+  since,
   stream,
   tally,
   type Measured,
   type Stop,
 } from "./recorded.ts";
+
+/** The pages of results the map and the wins are read from: the last pass, those before it, and November's. */
+const pages = import.meta.glob<string>(
+  [
+    "../../../bench/{candle,browser,stream,demo,data,frame,web-bugs,next}/{RESULTS,PARALLEL}.md",
+    "../../../bench/{candle,browser,stream,demo,data,frame,web-bugs,next}/2026-11/{RESULTS,PARALLEL}.md",
+    "../../../bench/{candle,browser,stream,demo,data,frame,web-bugs,next}/2026-12/run-*/{RESULTS,PARALLEL}.md",
+  ],
+  { query: "?raw", import: "default", eager: true },
+);
+/** @param path a page's path in the repository */
+function page(path: string): string {
+  const found = pages[`../../../${path}`];
+  if (found === undefined) throw new Error(`${path} is not a page of results`);
+  return found;
+}
 
 const W = 640;
 const H = 400;
@@ -98,7 +107,7 @@ const T = fr
       faster: "Peras plus rapide",
       equal: "égal, dans le bruit (0,95 à 1,05)",
       slower: "Peras plus lent",
-      before: "avant la décision 0047",
+      before: "en novembre 2026",
       band: "bande du contrôle A/A",
       measuredOn: "Mesuré sur",
       bugsTitle: "Les bogues arrêtés",
@@ -169,7 +178,7 @@ const T = fr
       faster: "Peras faster",
       equal: "equal, within the noise (0.95 to 1.05)",
       slower: "Peras slower",
-      before: "before decision 0047",
+      before: "in November 2026",
       band: "the A/A control's band",
       measuredOn: "Measured on",
       bugsTitle: "Bugs stopped",
@@ -222,20 +231,13 @@ text("wins-note", T.winsNote);
     return p;
   };
   const cards = $("wins-cards");
-  for (const w of wins({
-    "bench/candle/RESULTS.md": candleResults,
-    "bench/browser/RESULTS.md": browserResults,
-    "bench/stream/RESULTS.md": streamResults,
-    "bench/demo/RESULTS.md": demoResults,
-    "bench/data/RESULTS.md": dataResults,
-    "bench/frame/PARALLEL.md": parallelResults,
-    "bench/web-bugs/RESULTS.md": bugResults,
-  })) {
+  const { now, then } = load(page);
+  for (const w of now) {
     const card = document.createElement("article");
     card.className = "card";
     const h = document.createElement("h3");
     h.textContent = w.what[lang];
-    card.append(h, rich(w.figure[lang]), rich(w.limit[lang], "limit"));
+    card.append(h, rich(`${w.figure[lang]}${before(w, then, lang)}`), rich(w.limit[lang], "limit"));
     cards.append(card);
   }
   document.body.dataset.wins = String(cards.childElementCount);
@@ -704,18 +706,23 @@ save.addEventListener("click", () => {
 
 // Each figure against the TypeScript it was measured against: as it is
 // usually written, then tuned by hand, since they are not the same rival.
-const recorded: Measured[] = [
-  ...stream(streamResults).map((m) => ({ ...m, label: `${m.label} · 0015` })),
-  ...candle(candleResults).map((m) => ({ ...m, label: `${m.label} · 0013` })),
-  ...demo(demoResults),
-  ...frames(frameResults).map((m) => ({ ...m, label: `${m.label} · 0047` })),
-  // A3 is decision 0047's row, its figure before 0047 drawn on it.
-  ...applications(nextResults)
-    .filter((m) => !m.label.startsWith("A3"))
-    .map((m) => ({ ...m, label: `${m.label} · 0046` })),
-  ...kernels(browserResults),
-  ...cores(parallelResults),
-];
+const measured = (folder: string): Measured[] => {
+  const of = (name: string, file = "RESULTS.md") => page(`bench/${name}/${folder}${file}`);
+  return [
+    ...stream(of("stream")).map((m) => ({ ...m, label: `${m.label} · 0015` })),
+    ...candle(of("candle")).map((m) => ({ ...m, label: `${m.label} · 0013` })),
+    ...demo(of("demo")),
+    ...frames(of("frame")).map((m) => ({ ...m, label: `${m.label} · 0047` })),
+    // A3 is decision 0047's row, with its framebuffer.
+    ...applications(of("next"))
+      .filter((m) => !m.label.startsWith("A3"))
+      .map((m) => ({ ...m, label: `${m.label} · 0046` })),
+    ...kernels(of("browser")),
+    ...cores(of("frame", "PARALLEL.md")),
+  ];
+};
+// The median of the passes, and the figure of November each replaced.
+const recorded = since(middleOf(PASSES.map(measured)), measured(BEFORE));
 type Row = Measured | { heading: string };
 const rows: Row[] = [
   { heading: T.againstUsual },
@@ -794,12 +801,14 @@ function mapChart() {
         "stroke-dasharray": "2 3",
       });
     }
+    // As it is written beside the dot: within 0.95 to 1.05, the noise an A/A
+    // control measures (M042), equal.
+    const said = Number(p.median.toFixed(2));
     el("circle", {
       cx: x(p.median),
       cy: y,
       r: 7,
-      // Within 0.95 to 1.05, the noise an A/A control measures (M042): equal.
-      fill: p.median < 0.95 ? "var(--good)" : p.median > 1.05 ? "var(--bad)" : "var(--muted)",
+      fill: said < 0.95 ? "var(--good)" : said > 1.05 ? "var(--bad)" : "var(--muted)",
     });
     // The figure to the right of everything drawn on the row.
     const right = Math.max(p.median, p.high ?? 0, Math.min(m.before?.median ?? 0, 8));
@@ -822,12 +831,12 @@ function mapChart() {
   }
   text(
     "map-source",
-    `${T.measuredOn} ${machine(frameResults)} — bench/frame/RESULTS.md, bench/next/RESULTS.md.`,
+    `${T.measuredOn} ${machine(page("bench/frame/RESULTS.md"))} — bench/frame/RESULTS.md, bench/next/RESULTS.md.`,
   );
 }
 
 function bugMatrix() {
-  const list = bugs(bugResults);
+  const list = bugs(page("bench/web-bugs/RESULTS.md"));
   const grid = $("bugs");
   grid.replaceChildren();
   for (const h of ["", "TypeScript", "Peras"]) {

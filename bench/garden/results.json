@@ -1,5 +1,15 @@
 {
-  "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "script": "scripts/bench-garden.mjs",
+  "date": "2026-12-29T13:39:55.870Z",
+  "commit": "a62559fbe7daa56a56f91766f42ccd41c88122be",
+  "clean": true,
+  "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores",
+  "node": "24.22.3",
+  "browser": "Chromium 158.0.8127.88",
+  "rounds": 15,
+  "options": {
+    "rust": true
+  },
   "side": 1024,
   "identity": [
     {
@@ -41,8 +51,8 @@
   ],
   "shipped": {
     "typescript": 1119,
-    "peras": 5872,
-    "rust": 11695
+    "peras": 5592,
+    "rust": 11691
   },
   "code": {
     "typescript": 169,
@@ -50,10 +60,10 @@
     "rust": 179
   },
   "ms": {
-    "typescript": 913.7999999999302,
-    "peras": 769.4000000000233,
-    "peras-debug": 787.7000000000698,
-    "rust": 855.4000000000233
+    "typescript": 1529.5,
+    "peras": 1438.300000000745,
+    "peras-debug": 1522.199999999255,
+    "rust": 1222.5
   },
   "lossless": 482545,
   "h1Avif": [
@@ -159,7 +169,7 @@
   "verdicts": {
     "H1": {
       "verdict": "holds",
-      "detail": "Peras ships 5872 bytes; the smallest AVIF at SSIM 0.95 weighs 9774 (yuv420p, crf 53)"
+      "detail": "Peras ships 5592 bytes; the smallest AVIF at SSIM 0.95 weighs 9774 (yuv420p, crf 53)"
     },
     "H2": {
       "verdict": "holds",
@@ -167,7 +177,7 @@
     },
     "H3": {
       "verdict": "refuted",
-      "detail": "Peras at 1.19 times TypeScript's speed, 1.11 times Rust's"
+      "detail": "Peras at 1.06 times TypeScript's speed, 0.85 times Rust's"
     },
     "H4": {
       "verdict": "holds",
@@ -175,7 +185,7 @@
     },
     "H5": {
       "verdict": "holds",
-      "detail": "debug at 1.02 times production's time"
+      "detail": "debug at 1.06 times production's time"
     }
   }
 }

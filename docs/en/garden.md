@@ -38,7 +38,7 @@ Under the protocol, on one machine, in Chromium; the [results](../../bench/garde
 ## What it does not say
 
 - **That Peras is the smallest.** The same program in TypeScript ships in 1,119 bytes, five times fewer: it is the procedural scene that beats its image, and Peras carries the weight of its WebAssembly runtime.
-- **That Peras is much faster.** 1.19 times TypeScript on floating-point loops, short of the 1.3 times registered: the hypothesis is refuted, and said so.
+- **That Peras is much faster.** 1.19 times TypeScript on floating-point loops, short of the 1.3 times registered: the hypothesis is refuted, and said so. Measured again on 29 December 2026 in Chromium 158, by the same code, 0.93 times TypeScript and 0.84 times Rust ([finding F435](findings.md)).
 - **That it holds for any image.** A landscape of noise suits the procedural; a photograph has no short program.
 - **That SSIM is the eye.** It is one model of perception; closer ones, Butteraugli and SSIMULACRA2, are left to a later run.
 

@@ -6,7 +6,7 @@ Machine: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores; Node v24.22.3; 21 rounds
 
 | Program                   | Same result | Lines, TypeScript | Lines, Peras | Peras / TypeScript, median (range) | A/A, TypeScript / TypeScript, median (range) |
 | ------------------------- | ----------- | ----------------: | -----------: | ---------------------------------- | -------------------------------------------- |
-| A1, notes, 2,000          | yes, twice  |                93 |          114 | 5.907 (3.320 to 6.723)             | 1.013 (0.876 to 1.680)                       |
-| A2, a ledger, 20,000      | yes, twice  |                65 |           92 | 1.570 (1.155 to 2.092)             | 1.042 (0.694 to 1.541)                       |
-| A3, a particle scene, 300 | yes, twice  |                87 |          120 | 2.365 (2.144 to 2.684)             | 0.995 (0.899 to 1.221)                       |
-| A4, a route finder, 60    | yes, twice  |               118 |          166 | 0.619 (0.414 to 0.719)             | 1.006 (0.708 to 1.670)                       |
+| A1, notes, 2,000          | yes, twice  |                93 |          114 | 1.011 (0.218 to 1.818)             | 0.935 (0.207 to 2.072)                       |
+| A2, a ledger, 20,000      | yes, twice  |                65 |           92 | 1.527 (1.010 to 1.931)             | 0.943 (0.509 to 1.358)                       |
+| A3, a particle scene, 300 | yes, twice  |                87 |          120 | 2.595 (2.206 to 3.634)             | 1.019 (0.925 to 1.392)                       |
+| A4, a route finder, 60    | yes, twice  |               118 |          166 | 0.638 (0.323 to 0.706)             | 1.022 (0.507 to 1.919)                       |

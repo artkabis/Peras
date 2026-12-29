@@ -186,5 +186,32 @@ It makes figures traceable and their limits explicit; it does not make one machi
   - **Three passes, not one.** C2 says one run is not enough, and the first pass shows it: in `bench-browser` the Rust rival, the same source, takes 2.4 times its time of November on `grayscale`. The ten measures are run three times, at three moments, each pass kept in `2026-12/run-1` to `run-3`; the page at the top is the last pass, and a figure of the READMEs is the median of the three, with their range where it passes 10 %.
   - **A slower figure is asked of the compiler before it is said.** The garden's frame takes 1,003 ms where it took 769 in November, TypeScript's and Rust's the same as then. In one page of today's Chromium the module of November's compiler and today's take the same time, 1,070 and 1,070 ms (0.997): the compiler did not make it slower ([finding F435](../findings.md)).
 - **2026-12-29, `bench-history`, registered before its run**: twelve versions of perasc, from the first that emitted WebAssembly (4 November) to today's, about one a week; the ten modules behind the pages above, 17 programs, as written today; 3 runs of 21 rounds after 2, in Chromium, a new page for each program and run, the order drawn at each round, today's module loaded twice for the A/A. The reference is `7bfd693`, 12 November, whose compiler gave the README's figures. A gain or a loss is said the compiler's when its 95 % interval leaves 1 out and its distance from 1 passes the A/A's; it is said not shown otherwise. A program that an older version refuses, or whose result is not TypeScript's, counts from the first version that runs it.
+- **2026-12-29, the results: three passes** at `3625fd2` and `a62559f`, the same perasc and the same measures; November's pages in `2026-11/`, the first two passes in `2026-12/`, beside each page. The speed of Peras over its rival's, medians of the passes:
+
+| Speed over the rival's                                  | November | 29 December |   The passes |
+| ------------------------------------------------------- | -------: | ----------: | -----------: |
+| the garden's zoom, usual TypeScript's time over Peras's |     8.51 |        6.70 | 5.99 to 6.90 |
+| the garden's zoom, tuned TypeScript's                   |     1.06 |        0.84 | 0.83 to 0.88 |
+| hashing, the fastest JavaScript's                       |     5.41 |        5.45 | 5.41 to 5.52 |
+| an image in grey, the fastest JavaScript's              |     3.88 |        1.47 | 1.43 to 2.04 |
+| short calls, JavaScript's                               |     0.67 |        0.72 | 0.72 to 0.73 |
+| a stream of CSV, usual TypeScript's                     |     4.04 |        4.03 | 4.00 to 4.18 |
+| a stream of CSV, tuned TypeScript's                     |     2.27 |        2.27 | 2.21 to 2.36 |
+| 1,500,000 particles, usual TypeScript's                 |     5.99 |        5.60 | 5.41 to 7.11 |
+| a dashboard, plain TypeScript's                         |     2.52 |        2.64 | 2.62 to 2.76 |
+| a full frame on four cores, usual TypeScript's          |     1.53 |        1.35 | 1.29 to 1.83 |
+| a full frame on four cores, Web Workers'                |     0.86 |        1.03 | 0.94 to 1.11 |
+| a route finder, usual TypeScript's                      |     1.53 |        1.56 | 1.49 to 1.57 |
+| a list of notes, usual TypeScript's                     |     0.17 |        0.95 | 0.94 to 0.99 |
+| a ledger, usual TypeScript's                            |     0.63 |        0.65 | 0.63 to 0.69 |
+| a scene of particles, usual TypeScript's                |     0.47 |        0.67 | 0.66 to 0.69 |
+| a full frame, usual TypeScript's                        |     0.56 |        0.57 | 0.57 to 0.65 |
+| the garden's frame, TypeScript's                        |     1.19 |        0.93 | 0.89 to 1.06 |
+| the garden's frame, Rust's                              |     1.11 |        0.84 | 0.83 to 0.85 |
+
+Of these 18 figures 3 are better by more than 10 %, 6 worse, 9 have not moved. The passes show what one run hides: the frame on four cores takes 0.55 to 0.78 of TypeScript's time, as the shared machine lends its cores.
+
+- **2026-12-29, what the compiler gained**, `bench-history` at `35bd44d`, 12 versions, 17 programs, 3 runs of 21 rounds, its A/A within 2 %, but for the notes, a managed module whose garbage the engine collects when it likes (41 %): since 12 November, or the first version that runs them, a list of notes 0.30 (0.27 to 0.31), a scene of particles 0.78 (0.78 to 0.79), a dashboard 0.95 (0.94 to 0.97); the others stand within 3 % of where they were (the Mandelbrot set's 0.99 passes the rule in this run, and did not in the first, at `a62559f`, which gives the same three otherwise). So most of what the table above says better or worse is the browser's and the machine's. Of the ten modules, 6 did not compile on 12 November. An owned module weighs 5 to 18 % more ([finding F436](../findings.md)). [Every version](../../../bench/history/RESULTS.md).
+- **2026-12-29, C1 and C3 as built, and C4 left.** `scripts/check-claims.mjs`, in `pnpm run check`, reads the pages of results that the READMEs, "Why Peras" and the garden's page link: each has the record of its run beside it, or is a decision's record, listed with its day. The pages are the register, so `bench/CLAIMS.md` is not written. A weekly job (`claims.yml`) fails when one is over 30 days old, and GitHub tells the owner, in place of an issue; it does not run the measures itself, since a runner's noise would tell a move where there is none. C4 is still open: `bench-history` is in the CI, 38 scripts of 73 are in no job of it.
 
 _To come: each choice as it lands, with its commit._

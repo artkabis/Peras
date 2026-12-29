@@ -472,6 +472,8 @@ const results = {
   date: new Date().toISOString(),
   commit,
   node: process.versions.node,
+  // Warm, cold and memory: a median of 15 runs, of 7 loads, of 5 browsers.
+  rounds: { warm: 15, cold: 7, memory: 5 },
   machine: cpus()[0]?.model ?? "unknown",
   cores: cpus().length,
   files,

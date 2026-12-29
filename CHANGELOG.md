@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - **Three changes that were lost, or reached too far, are errors that say so**: in an owned module, a new value given to the name of a loop over texts, arrays or structures that own one (F430); in both, a part of a shared value changed by a name a `match` or a loop gives (F429); in a managed one, `&` on a constant, missing, or written where no `inout` parameter takes it (F426).
 - Fixed: JSON of a type that holds itself was not checked below six levels (F421); in an owned module, the length of a shared array read as 0 (F415), a loop's name could show what its element had become (F419), and five kinds of programs stopped the compiler (F416, F418, F420, F427, F431); in a managed one, a copy threw on a function, a promise or an element of the page (F428). Where `for (let [k, v] of m)` would move a text, the fix offered is one a program can write (F434).
 
+### Benchmarks
+
+- **The public figures measured again** ([decision 0054](docs/en/decisions/0054-method-of-the-benchmarks.md)): the README, the page "Why Peras" and the observatory give the median of three passes of 29 December, its range where it is wide, and the figure of November beside each. What the compiler alone changed is told apart, by twelve of its versions in the same page ([results](bench/history/RESULTS.md)), as a time over its time in November: a list of notes 0.30, a scene of particles 0.78, a dashboard 0.95; the others stand where they were. A check names every public figure over 30 days old, once a week.
+
 ## 0.7.0 — 2026-12-28
 
 Phase 3 of the roadmap, the standard library, is done: the seven phases are. The version is the repository's; nothing is published on npm by it.

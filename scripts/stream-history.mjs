@@ -43,12 +43,12 @@ for (let n = 1; ; n++) {
     results: load(file),
   });
 }
-const current = join(dir, "results.json");
-if (existsSync(current))
-  runs.push({
-    label: changes[runs.length] ?? `run ${String(runs.length + 1)}`,
-    results: load(current),
-  });
+// The sixth, of 12 November, was at the top until 29 December's took its place.
+runs.push({
+  label: changes[runs.length] ?? `run ${String(runs.length + 1)}`,
+  results: load(join(dir, "2026-11", "results.json")),
+});
+runs.push({ label: "29 December", results: load(join(dir, "results.json")) });
 
 const size = "100000";
 const n0 = (/** @type {number} */ x) => String(Math.round(x * 10) / 10);
@@ -98,7 +98,7 @@ runs.forEach((run, i) => {
 });
 const first = runs[0]?.results.bySize[size]?.versions.C?.nsPerRow ?? 0;
 const last = runs[runs.length - 1]?.results.bySize[size]?.versions.C?.nsPerRow ?? 0;
-const note = `Same protocol, data and TypeScript in every run; only the compiler changed. Dot: geometric mean over 10 browser processes; line: 95 % interval. Peras's time per row: ${String(Math.round(first))} ns in run 1, ${String(Math.round(last))} ns in run ${String(runs.length)}. Decision 0015, Chromium.`;
+const note = `Same protocol, data and TypeScript in every run; only the compiler changed, and the browser in the last. Dot: geometric mean over 10 browser processes; line: 95 % interval. Peras's time per row: ${String(Math.round(first))} ns in run 1, ${String(Math.round(last))} ns in run ${String(runs.length)}. Decision 0015, Chromium.`;
 const lines = [""];
 for (const word of note.split(" ")) {
   const k = lines.length - 1;

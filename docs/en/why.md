@@ -10,17 +10,19 @@ Peras is TypeScript's syntax compiled with a rigour TypeScript does not have: mo
 
 <!-- prettier-ignore-start -->
 
-- **Computes with less processor time**: the garden's zoom, **8.5 times less** processor time.  
-  _Against TypeScript as usually written; against TypeScript tuned by hand, 0.95 of its time_ ([results](../../bench/candle/RESULTS.md)).
-- **Beats JavaScript written by an expert**: hashing **5.4 times faster**, an image in grey **3.9 times**.  
-  _In Chromium, against the fastest JavaScript measured; behind it on calls, 1.49 times its time_ ([results](../../bench/browser/RESULTS.md)).
-- **Streams and animates faster**: a CSV stream **4.0 times faster**, 1,500,000 particles **6.0 times**.  
-  _Against TypeScript as usually written; against TypeScript tuned by hand, 2.3 and 1.4 times_ ([results](../../bench/stream/RESULTS.md), [results](../../bench/demo/RESULTS.md)).
-- **Holds less memory on data**: a dashboard over 4,000,000 rows, **0.23 of the memory** at its peak, **2.52 times the speed**.  
-  _Against TypeScript written plainly; TypeScript optimized by hand is 3.6 times faster, and Peras ships 12.9 times the bytes_ ([results](../../bench/data/RESULTS.md)).
-- **Uses every core in two lines**: a full frame on four cores, **1.5 times faster** than TypeScript, with `parallel for`.  
-  _Against TypeScript on one thread; TypeScript split between Web Workers by hand, about 25 lines, is 1.17 times faster still_ ([results](../../bench/frame/PARALLEL.md)).
-- **Stops the bugs TypeScript lets through**: of 17 bugs of web applications, **1 silent** where TypeScript leaves 8; listeners and timers left running stopped at compile time.  
+_Measured on 29 December 2026, the median of 3 passes; in parentheses, their range where it passes 10 %, and the same measure in November 2026, kept beside each results file._
+
+- **Computes with less processor time**: the garden's zoom, **6.7 times less** processor time (6.0 to 6.9 over the passes; 8.5 in November).  
+  _Against TypeScript as usually written; against TypeScript tuned by hand, 1.19 times its time_ ([results](../../bench/candle/RESULTS.md)).
+- **Beats JavaScript written by an expert**: hashing **5.5 times faster**, an image in grey **1.5 times** (5.4 to 5.5 and 1.4 to 2.0 over the passes; 5.4 and 3.9 in November).  
+  _In Chromium, against the fastest JavaScript measured; on short calls, 1.39 times its time_ ([results](../../bench/browser/RESULTS.md)).
+- **Streams and animates faster**: a CSV stream **4.0 times faster**, 1,500,000 particles **5.6 times** (4.0 to 4.2 and 5.4 to 7.1 over the passes; 4.0 and 6.0 in November).  
+  _Against TypeScript as usually written; against TypeScript tuned by hand, 2.3 and 1.5 (1.4 to 2.8) times_ ([results](../../bench/stream/RESULTS.md), [results](../../bench/demo/RESULTS.md)).
+- **Holds less memory on data**: a dashboard over 4,000,000 rows, **0.23 of the memory** at its peak, **2.64 times the speed** (0.23 and 2.52 in November).  
+  _Against TypeScript written plainly; TypeScript optimized by hand is 3.4 (3.4 to 4.0) times faster, and Peras ships 14.3 times the bytes_ ([results](../../bench/data/RESULTS.md)).
+- **Uses every core in two lines**: a full frame on four cores, **1.3 times faster** than TypeScript, with `parallel for` (1.3 to 1.8 over the passes; 1.5 in November).  
+  _Against TypeScript on one thread; against TypeScript split between Web Workers by hand, about 25 lines, 0.97 of its time (0.90 to 1.06)_ ([results](../../bench/frame/PARALLEL.md)).
+- **Stops the bugs TypeScript lets through**: of 17 bugs of web applications, **1 silent** where TypeScript leaves 8; listeners and timers left running stopped at compile time (the same in November).  
   _Against TypeScript at its strictest with typescript-eslint; stopped at compile time 9 against 7, at run time 6 against 1_ ([results](../../bench/web-bugs/RESULTS.md)).
 
 <!-- prettier-ignore-end -->
@@ -61,6 +63,6 @@ What comes from JavaScript is checked where it crosses: a library that returns t
 
 - **Code where computation is critical**: images and pixels, simulation and physics, streams and tables of data, and the work of every core with `parallel for`. This is where the table above comes from.
 - **Applications where a leak or a value of the wrong type costs dear**: long-lived pages, dashboards, tools that run for hours, code that talks to libraries it does not control.
-- **Not yet, for an ordinary interface on one thread**: applications translated from TypeScript as written are behind it today, from 1.59 to 5.80 times its time ([decision 0046](decisions/0046-what-to-build-next-again.md)); the causes are measured, and they are the decisions under way ([0049](decisions/0049-checks-out-of-hot-loops.md), then the copies). A Peras module ships more bytes than the same TypeScript.
+- **Not yet, for an ordinary interface on one thread**: of four applications translated from TypeScript as written ([decision 0046](decisions/0046-what-to-build-next-again.md)), measured on 29 December 2026, a route finder takes 0.64 of its time, a list of notes 1.05 (5.80 in November), a ledger 1.53 and a scene of particles 2.42; [what the compiler gained](../../README.md#what-the-compiler-gained-version-by-version) says where speed is still to be won. A Peras module ships more bytes than the same TypeScript.
 
 Energy is not measured directly: the time a core is kept busy is, its nearest measure here ([decision 0012](decisions/0012-cost-on-the-machine.md)).

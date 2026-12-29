@@ -1,7 +1,17 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { applications, bugs, cores, frames, machine, ratio, tally } from "../src/recorded.ts";
+import {
+  applications,
+  bugs,
+  cores,
+  frames,
+  machine,
+  middleOf,
+  ratio,
+  since,
+  tally,
+} from "../src/recorded.ts";
 
 // The page reads the repository's results files as the benchmarks write
 // them: read here from the same files, so that a change of their format
@@ -78,5 +88,30 @@ describe("the cores recorded", () => {
     expect(tuned?.against).toBe("tuned");
     expect(tuned?.peras.median).toBeGreaterThan(usual?.peras.median ?? 0);
     expect(cores("")).toEqual([]);
+  });
+});
+
+describe("the passes of a measure", () => {
+  const row = (median: number, low?: number, high?: number) => [
+    {
+      label: "a",
+      source: "x",
+      peras: { median, ...(low === undefined || high === undefined ? {} : { low, high }) },
+    },
+  ];
+
+  it("gives the median of three, from the least to the most any of them gave", () => {
+    const [m] = middleOf([row(0.5, 0.4, 0.6), row(0.7), row(0.55)]);
+    expect(m?.peras).toEqual({ median: 0.55, low: 0.4, high: 0.7 });
+  });
+
+  it("sets the figure before beside the same program against the same rival alone", () => {
+    const [m] = since(row(0.5), row(0.8));
+    expect(m?.before).toEqual({ median: 0.8 });
+    const [other] = since(
+      row(0.5).map((x) => ({ ...x, against: "tuned" as const })),
+      row(0.8),
+    );
+    expect(other?.before).toBeUndefined();
   });
 });

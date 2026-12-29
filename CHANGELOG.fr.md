@@ -14,6 +14,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 - **Trois changements perdus, ou qui portaient trop loin, sont des erreurs qui le disent** : dans un module owned, une nouvelle valeur donnée au nom d’une boucle sur des textes, des tableaux ou des structures qui en possèdent (F430) ; dans les deux, une partie d’une valeur partagée changée par un nom que donne un `match` ou une boucle (F429) ; dans un module managed, `&` sur une constante, absent, ou écrit là où aucun paramètre `inout` ne le prend (F426).
 - Corrigé : le JSON d’un type qui se contient lui-même n’était pas vérifié au-delà de six niveaux (F421) ; dans un module owned, la longueur d’un tableau partagé se lisait 0 (F415), le nom d’une boucle pouvait montrer ce que son élément était devenu (F419), et cinq sortes de programmes arrêtaient le compilateur (F416, F418, F420, F427, F431) ; dans un module managed, une copie levait une erreur sur une fonction, une promesse ou un élément de la page (F428). Là où `for (let [k, v] of m)` déplacerait un texte, la correction proposée est de celles qu’un programme peut écrire (F434).
 
+### Bancs d’essai
+
+- **Les chiffres publics mesurés de nouveau** ([décision 0054](docs/fr/decisions/0054-method-of-the-benchmarks.md)) : le README, la page « Pourquoi Peras » et l’observatoire donnent la médiane de trois passages du 29 décembre, son étendue là où elle est large, et le chiffre de novembre à côté de chacun. Ce que le compilateur seul a changé est dit à part, par douze de ses versions dans une même page ([résultats](bench/history/RESULTS.md)), en temps rapporté à celui de novembre : une liste de notes 0,30, une scène de particules 0,78, un tableau de bord 0,95 ; les autres sont là où ils étaient. Un contrôle nomme chaque semaine tout chiffre public de plus de 30 jours.
+
 ## 0.7.0 — 28 décembre 2026
 
 La phase 3 de la feuille de route, la bibliothèque standard, est faite : les sept phases le sont. La version est celle du dépôt ; elle ne publie rien sur npm.

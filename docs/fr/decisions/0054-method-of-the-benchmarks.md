@@ -186,5 +186,32 @@ Elle rend les chiffres traçables et leurs limites explicites ; elle ne fait pas
   - **Trois passages, pas un.** C2 dit qu’une série ne suffit pas, et le premier passage le montre : dans `bench-browser` le rival en Rust, à la source inchangée, prend 2,4 fois son temps de novembre sur `grayscale`. Les dix mesures sont faites trois fois, à trois moments, chaque passage gardé dans `2026-12/run-1` à `run-3` ; la page du haut est le dernier passage, et un chiffre des README est la médiane des trois, avec leur étendue là où elle dépasse 10 %.
   - **Un chiffre plus lent est demandé au compilateur avant d’être dit.** L’image du jardin prend 1 003 ms là où elle en prenait 769 en novembre, celles de TypeScript et de Rust comme alors. Dans une même page du Chromium d’aujourd’hui, le module du compilateur de novembre et celui d’aujourd’hui prennent le même temps, 1 070 et 1 070 ms (0,997) : le compilateur ne l’a pas ralentie ([constat F435](../findings.md)).
 - **2026-12-29, `bench-history`, enregistré avant sa mesure** : douze versions de perasc, de la première qui a produit du WebAssembly (4 novembre) à celle d’aujourd’hui, environ une par semaine ; les dix modules derrière les pages ci-dessus, 17 programmes, tels qu’écrits aujourd’hui ; 3 séries de 21 tours après 2, dans Chromium, une page neuve par programme et par série, l’ordre tiré à chaque tour, le module d’aujourd’hui chargé deux fois pour l’A/A. La référence est `7bfd693`, 12 novembre, dont le compilateur a donné les chiffres du README. Un gain ou une perte est dit du compilateur quand son intervalle à 95 % exclut 1 et que son écart à 1 dépasse celui de l’A/A ; il est dit non montré sinon. Un programme qu’une version ancienne refuse, ou dont le résultat n’est pas celui de TypeScript, compte depuis la première version qui l’exécute.
+- **2026-12-29, les résultats : trois passages** à `3625fd2` et `a62559f`, le même perasc et les mêmes mesures ; les pages de novembre dans `2026-11/`, les deux premiers passages dans `2026-12/`, à côté de chaque page. La vitesse de Peras rapportée à celle de son rival, médianes des passages :
+
+| Vitesse rapportée à celle du rival                                 | Novembre | 29 décembre | Les passages |
+| ------------------------------------------------------------------ | -------: | ----------: | -----------: |
+| le zoom du jardin, temps du TypeScript habituel sur celui de Peras |     8,51 |        6,70 |  5,99 à 6,90 |
+| le zoom du jardin, celui du TypeScript optimisé                    |     1,06 |        0,84 |  0,83 à 0,88 |
+| le hachage, celui du JavaScript le plus rapide                     |     5,41 |        5,45 |  5,41 à 5,52 |
+| une image en gris, celui du JavaScript le plus rapide              |     3,88 |        1,47 |  1,43 à 2,04 |
+| des appels brefs, celui de JavaScript                              |     0,67 |        0,72 |  0,72 à 0,73 |
+| un flux CSV, celui du TypeScript habituel                          |     4,04 |        4,03 |  4,00 à 4,18 |
+| un flux CSV, celui du TypeScript optimisé                          |     2,27 |        2,27 |  2,21 à 2,36 |
+| 1 500 000 particules, celui du TypeScript habituel                 |     5,99 |        5,60 |  5,41 à 7,11 |
+| un tableau de bord, celui du TypeScript simple                     |     2,52 |        2,64 |  2,62 à 2,76 |
+| une image pleine sur quatre cœurs, celui du TypeScript habituel    |     1,53 |        1,35 |  1,29 à 1,83 |
+| une image pleine sur quatre cœurs, celui des Web Workers           |     0,86 |        1,03 |  0,94 à 1,11 |
+| un calculateur d’itinéraires, celui du TypeScript habituel         |     1,53 |        1,56 |  1,49 à 1,57 |
+| une liste de notes, celui du TypeScript habituel                   |     0,17 |        0,95 |  0,94 à 0,99 |
+| un registre, celui du TypeScript habituel                          |     0,63 |        0,65 |  0,63 à 0,69 |
+| une scène de particules, celui du TypeScript habituel              |     0,47 |        0,67 |  0,66 à 0,69 |
+| une image pleine, celui du TypeScript habituel                     |     0,56 |        0,57 |  0,57 à 0,65 |
+| l’image du jardin, celui de TypeScript                             |     1,19 |        0,93 |  0,89 à 1,06 |
+| l’image du jardin, celui de Rust                                   |     1,11 |        0,84 |  0,83 à 0,85 |
+
+De ces 18 chiffres, 3 sont meilleurs de plus de 10 %, 6 moins bons, 9 n’ont pas bougé. Les passages montrent ce qu’une seule mesure cache : l’image sur quatre cœurs prend 0,55 à 0,78 du temps de TypeScript, selon les cœurs que prête la machine partagée.
+
+- **2026-12-29, ce que le compilateur a gagné**, `bench-history` à `35bd44d`, 12 versions, 17 programmes, 3 séries de 21 tours, son A/A à 2 % près, sauf pour les notes, un module managed dont le moteur ramasse les miettes quand il veut (41 %) : depuis le 12 novembre, ou la première version qui les exécute, une liste de notes 0,30 (0,27 à 0,31), une scène de particules 0,78 (0,78 à 0,79), un tableau de bord 0,95 (0,94 à 0,97) ; les autres sont à 3 % près là où ils étaient (l’ensemble de Mandelbrot, à 0,99, passe la règle dans cette série, et ne la passait pas dans la première, à `a62559f`, qui donne sinon les trois mêmes). L’essentiel de ce que le tableau dit meilleur ou moins bon vient donc du navigateur et de la machine. Des dix modules, 6 ne compilaient pas le 12 novembre. Un module owned pèse 5 à 18 % de plus ([constat F436](../findings.md)). [Chaque version](../../../bench/history/RESULTS.md).
+- **2026-12-29, C1 et C3 tels que construits, et C4 qui reste.** `scripts/check-claims.mjs`, dans `pnpm run check`, lit les pages de résultats que lient les README, « Pourquoi Peras » et la page du jardin : chacune a à côté d’elle le relevé de sa mesure, ou est le registre d’une décision, listé avec son jour. Les pages sont le registre : `bench/CLAIMS.md` n’est donc pas écrit. Une tâche hebdomadaire (`claims.yml`) échoue quand l’une a plus de 30 jours, et GitHub le dit au propriétaire, à la place d’une issue ; elle ne refait pas les mesures, puisque le bruit d’une machine de la CI dirait un mouvement là où il n’y en a pas. C4 reste ouvert : `bench-history` est dans la CI, 38 scripts sur 73 ne sont dans aucune de ses tâches.
 
 _À venir : chaque choix à mesure qu’il est installé, avec son commit._

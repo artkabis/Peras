@@ -198,7 +198,7 @@ if (check) {
   ffmpeg([
     ...["-t", "6", "-i", mp4],
     "-vf",
-    "fps=8,scale=720:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=16:stats_mode=diff[p];[s1][p]paletteuse=dither=none:diff_mode=rectangle",
+    "fps=8,scale=690:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=16:stats_mode=diff[p];[s1][p]paletteuse=dither=none:diff_mode=rectangle",
     gif,
   ]);
   const report = [
