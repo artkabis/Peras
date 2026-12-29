@@ -2,7 +2,7 @@
 
 [Version française](../../fr/decisions/0095-shared-values-seen-as-they-are.md)
 
-_Status: protocol registered on 2026-12-29, before any prototype and any measure, as the rule of the project asks. It answers findings F401 and F417 ([findings](../findings.md)), found while fixing the first, and comes back on the box of [decision 0033](0033-shared-values-in-managed-modules.md). Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression._
+_Status: **v, the value itself, landed on 2026-12-29** for managed modules, and **o1, the refusal**, for owned ones; protocol registered the same day, before any prototype and any measure, as the rule of the project asks. It answers findings F401 and F417 ([findings](../findings.md)), found while fixing the first, and comes back on the box of [decision 0033](0033-shared-values-in-managed-modules.md). Under the owner's rule of 2026-11-17, what lands must be an improvement, never a regression._
 
 ## Context
 
@@ -67,4 +67,42 @@ By hand, on the JavaScript a managed module writes for W2, with the checks runni
 
 ## Record
 
-_Each part is recorded here as it lands._
+- **2026-12-29, the prototypes**, at `8dfdb15` and `7a44186`: v, c and o1 are built, b's floor is the box as perasc wrote it at `9cfcb1f`. `Rc.new(x)` is written `x`; where no statement of the module writes through a shared value of its type, nothing more. Where one does, v departs from what the protocol said of it on two points, each tried before it was taken:
+  - **the count is a private field, not a property.** A property no enumeration shows, `Object.defineProperty`, took W5 three times as long, and `Reflect.ownKeys` shows it; a private field shows nowhere, and is as fast to read as the box's.
+  - **only the copies a write makes carry one.** Put on every value held twice, with a test for those a page froze, the code weighed 89 to 97 bytes over the box's, where K4 allows 64, and two shared values made of one structure changed together, 555 where an owned module gives 511. A value with no count, just made, given by a page or by another module, is copied at its first write, whoever holds it; the writes that follow are made in place while no one else holds the copy. The price is one copy, once, of a value written by the only one who holds it.
+  - The copy is made field by field: a literal or a spread, `{ ...x }`, makes an object whose number V8 then writes in a loop three times slower (W3, 8.3 ms for 2.5).
+- **Two more departures.** W5 is timed at 200 changes, not 2,000: 200 take the box 1.39 s a call. W1, whose box timed twice spread 5.5 % from itself after three runs, against its bound's margin of 5 %, was timed in four runs, by a rule that reads the reference alone (`595ba78`).
+- **What the programs met.** Two thousand programs drawn over values that several names hold (`scripts/drawn-holders.mjs`), owned against managed, and what each defect suggested to try by hand, found sixteen defects, most of them silent and older than this decision: [F415, F416, F418 to F421 and F423 to F432](../findings.md). Each is fixed with a test that failed before; of F416, one write is still refused, with its reason. Two are rules the language already had and did not hold in both modes: `&` marks an `inout` argument and nothing else (F426), and what a shared value holds is read only, by a name a `match` or a loop gives too (F429).
+
+### The measure, at `595ba78`
+
+Node 24.22.3, Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores; 3 runs of 21 rounds, 4 for W1; [every table](../../../bench/shared/SEEN.md), [every round](../../../bench/shared/results.json). Median times in milliseconds; ratios with their 95 % intervals.
+
+|              | TypeScript | the box |     v |    c |                  v / the box |            c / the box |
+| ------------ | ---------: | ------: | ----: | ---: | ---------------------------: | ---------------------: |
+| W1, the pond |       62.1 |    82.2 |  80.5 | 80.9 |       0.979 (0.962 to 0.986) | 0.986 (0.981 to 0.992) |
+| W2, a tree   |       31.4 |    58.2 |  49.9 | 49.5 |       0.852 (0.834 to 0.861) | 0.853 (0.834 to 0.872) |
+| W3, writes   |       5.20 |    2.54 |  2.54 | 5.01 |       0.997 (0.990 to 1.003) | 1.917 (1.893 to 1.962) |
+| W4, a fleet  |       1.03 |    6.73 | 0.907 | 14.0 |       0.133 (0.127 to 0.161) | 1.945 (1.832 to 2.143) |
+| W5, versions |      0.169 |   1,390 | 0.383 |  167 | 0.00027 (0.00026 to 0.00027) | 0.118 (0.116 to 0.119) |
+
+|                                   | TypeScript | the box |      v |      c |
+| --------------------------------- | ---------: | ------: | -----: | -----: |
+| W2, a tree, heap kept, KiB        |     46,875 |  85,938 | 46,875 | 46,875 |
+| W4, a fleet, heap kept, KiB       |      2,422 |   2,442 |  2,438 | 23,581 |
+| W1, the pond, bytes of the module |            |   2,695 |  2,679 |  2,679 |
+| W2, a tree, bytes of the module   |            |     339 |    299 |    299 |
+| W3, writes, bytes of the module   |            |     199 |    248 |    134 |
+| W4, a fleet, bytes of the module  |            |     455 |    496 |    360 |
+| W5, versions, bytes of the module |            |     537 |    584 |    495 |
+
+- **K1, right.** 28 programs of the new fixture and 11 of decision 0032's, managed for debug and for production, and 2,000 drawn, in one file and cut in two, give what the owned module gives, under v and under c. The box gives another value, or none, for 21 of the 28. How a page, an `extern`, JSON and another module see a shared value is held by the end-to-end tests.
+- **K2, speed.** v meets every bound: a tree takes 0.852 (0.834 to 0.861) of the box's time, a fleet 0.133 (0.127 to 0.161), versions of a tree less than a thousandth, since a write no longer copies all that hangs below. The pond and the writes through one holder take the box's time. c misses W3 and W4: each holder's copy is made whether it writes or not.
+- **K3, memory.** The tree keeps 46,875 KiB, as much as TypeScript's, where the box kept 85,938; the fleet as much as before. c keeps 23,581 KiB for the fleet: a mesh for each lantern. It is out.
+- **K4, bytes**, minified and compressed. Under v, a module that only reads its shared values is smaller than the box's, one that writes 41 to 49 bytes larger, under the 64 allowed. No module that holds none changes: 559 of the repository's, written alike by both compilers (`check-regression`).
+- **K5, the compiler**: 3,619,520 bytes, 14,440 fewer than at `9cfcb1f`, though it holds the refusals and every fix: the copies of the standard library's sort it carried are gone (F422). Its compile time is 1.000 (0.893 to 1.051) of what it was.
+- **K6, ease.** No line of any program changes. A page writes `make().x` and gives `{ x: 3 }`, where it had to know `make().v.x` and `{ v: { x: 3 }, n: 1 }`.
+
+**Verdict: v**, which meets every criterion where c misses three; b, the box opened at the border, was to be built only if v missed one. And **o1** for an owned module: E0900 at the exported function, which names the shared value, where the loader gave an address declared `void`.
+
+**What is left.** An owned module whose loader reads shared values, for a page (idea I119); methods called through one (I120); a write through one that an `inout` parameter holds, in an owned module (F416); and an array read out of an option, a map or another array, which a managed module shares as JavaScript does and an owned one copies: the owner's choice (F433).

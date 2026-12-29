@@ -443,6 +443,7 @@ check-move-out = cannot move { $what ->
 check-move-out-label = moved here
 check-move-out-why = Only the owner of a value can move it. A parameter that is not `sink` borrows the caller's value, and a field or an element belongs to what holds it.
 check-move-out-fix = move a copy, with `.copy()`, or move the whole owner
+check-move-out-fix-named = write `const` to read it where it is; to change it, copy it into a variable inside the loop, with `.copy()`
 check-move-out-fix-sink = declare `{ $name }` as `sink`: the function then takes the value
 
 # E0210

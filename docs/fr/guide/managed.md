@@ -28,7 +28,7 @@ export async fn report(n: i32): Promise<String> {
 
 ## Les valeurs appartiennent au ramasse-miettes
 
-Dans un module managed, rien n’est déplacé et rien n’est prêté : affecter ou passer un tableau, une table, un ensemble ou une structure le partage, comme en JavaScript. Un paramètre est en lecture seule, comme dans un module owned ; un paramètre `inout` est changé sur place, et son appelant voit le changement :
+Dans un module managed, rien n’est déplacé et rien n’est prêté : affecter ou passer un tableau, une table ou un ensemble le partage, comme en JavaScript. Une structure est une valeur, comme dans un module owned : sa copie est à elle, faite seulement là où une instruction du module pourrait distinguer les deux ([décision 0077](../decisions/0077-structures-shared-or-copied.md)). Un paramètre est en lecture seule, comme dans un module owned ; un paramètre `inout` est changé sur place, et son appelant voit le changement :
 
 ```apeiron build
 export fn record(log: inout Array<String>, line: String): void {

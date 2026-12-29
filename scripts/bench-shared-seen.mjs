@@ -1,7 +1,8 @@
 // Decision 0095, shared values seen as what they hold: its registered measure.
 // In a managed module, the value itself (v), the value copied at each holder
-// (c), and the box the compiler wrote before (perasc at BOX, the last commit
-// that wrote it), beside TypeScript, on the five workloads of
+// (c), and the box the compiler wrote before, beside TypeScript, each option
+// not chosen built with perasc at the last commit that held it (COPIED, BOX),
+// on the five workloads of
 // bench/shared/workloads: W1, the pond with its mesh shared (its TypeScript is
 // bench/lanterns/pond.ts), W2, a tree, W3, writes through one of two holders,
 // W4, a fleet that shares one mesh, W5, versions of a tree (their TypeScript
@@ -44,6 +45,7 @@ import { protoCompiler } from "./proto-compiler.mjs";
 import { bootstrapMedian, draws, median, ratios } from "./stats.mjs";
 
 const BOX = "9cfcb1f22a1fc5fdfce0c69c64a1f32c3f1d3b06";
+const COPIED = "7a441864227ba398eafa01e6484a1d6c676a19d6";
 
 const argv = process.argv.slice(2);
 const valued = ["--rounds", "--runs", "--seeds"];
@@ -60,7 +62,10 @@ const RUNS = check ? 1 : Number(arg("--runs", "3"));
 const SEEDS = Number(arg("--seeds", check ? "100" : "2000"));
 const root = join(import.meta.dirname, "..");
 const perasc = join(root, "target", "release", "perasc");
-const boxed = check ? perasc : protoCompiler(BOX);
+/** The compiler of each option; --check has today's alone. */
+const compilers = check
+  ? { v: perasc, c: perasc, box: perasc }
+  : { v: perasc, c: protoCompiler(COPIED), box: protoCompiler(BOX) };
 const bench = join(root, "bench", "shared");
 const fixtures = join(root, "packages", "vite-plugin-peras", "e2e", "fixtures", "shared");
 const work = join(root, "target", "bench-shared-seen");
@@ -90,10 +95,13 @@ function build(tag, text, ext, allocator, option = "v") {
   mkdirSync(out, { recursive: true });
   const file = join(out, `m${ext}`);
   writeFileSync(file, ext === ".peras" ? text : text.replaceAll(": sink ", ": "));
-  const by = option === "box" ? boxed : perasc;
-  sh(by, ["build", file, "--out", out, "--color", "never", "--allocator", allocator], {
-    PERAS_PROTO_RC: option === "c" ? "c" : "",
-  });
+  sh(
+    compilers[option],
+    ["build", file, "--out", out, "--color", "never", "--allocator", allocator],
+    {
+      PERAS_PROTO_RC: option === "c" ? "c" : "",
+    },
+  );
   return join(out, "m.js");
 }
 /** @typedef {Record<string, (...given: unknown[]) => unknown> & { __perasHeap?: { live(): number, array(kind: string, length: number): { view(): Int32Array } } }} Module */

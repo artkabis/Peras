@@ -443,6 +443,7 @@ check-move-out = impossible de déplacer { $what ->
 check-move-out-label = déplacé ici
 check-move-out-why = Seul le propriétaire d’une valeur peut la déplacer. Un paramètre qui n’est pas `sink` emprunte la valeur de l’appelant, et un champ ou un élément appartient à ce qui le contient.
 check-move-out-fix = déplace une copie, avec `.copy()`, ou déplace le propriétaire en entier
+check-move-out-fix-named = écris `const` pour le lire là où il est ; pour le changer, copie-le dans une variable à l’intérieur de la boucle, avec `.copy()`
 check-move-out-fix-sink = déclare `{ $name }` en `sink` : la fonction prend alors la valeur
 
 # E0210

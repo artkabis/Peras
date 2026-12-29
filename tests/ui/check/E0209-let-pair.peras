@@ -1,0 +1,15 @@
+// E0209: after `let`, a pair's names are variables of their own, which a text or
+// an array that a map or an array holds cannot become: before, the fix offered
+// was `[k.copy(), v]`, which no program can write (finding F434).
+export fn total(by: Map<String, i32>, rows: Array<Array<i32>>): i32 {
+  let sum = 0;
+  for (let [k, v] of by) {
+    v += 1;
+    sum += v + k.length;
+  }
+  for (let [i, r] of rows.entries()) {
+    i += 1;
+    sum += i + r.length;
+  }
+  return sum;
+}

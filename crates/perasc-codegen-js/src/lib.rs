@@ -292,8 +292,6 @@ struct Module<'a> {
     shapes: Named,
     /// The same, and how each is copied.
     copies: Named,
-    /// Decision 0095, option c, `PERAS_PROTO_RC=c`: until it lands.
-    copied_shared: bool,
     /// The locals split into lanes (decision 0078), by binding.
     vector_locals: std::collections::HashSet<usize>,
     /// The calls of `toUtf8` whose bytes are only read (decision 0087).
@@ -345,7 +343,6 @@ impl<'a> Module<'a> {
             current: Function::default(),
             shapes: Named::default(),
             copies: Named::default(),
-            copied_shared: std::env::var_os("PERAS_PROTO_RC").is_some_and(|v| v == "c"),
             vector_locals: std::collections::HashSet::new(),
             views: std::collections::HashSet::new(),
         }

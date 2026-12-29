@@ -1,0 +1,14 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0209-let-pair.peras
+---
+diagnostics:
+  error[E0209] check-move-out { what: "binding", name: "" }
+    primary 6:13-6:14: check-move-out-label
+    cause: check-move-out-why
+    fix: check-move-out-fix-named
+  error[E0209] check-move-out { what: "binding", name: "" }
+    primary 10:16-10:17: check-move-out-label
+    cause: check-move-out-why
+    fix: check-move-out-fix-named

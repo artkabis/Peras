@@ -28,7 +28,7 @@ export async fn report(n: i32): Promise<String> {
 
 ## Values belong to the garbage collector
 
-In a managed module, nothing moves and nothing is lent: assigning or passing an array, a map, a set or a structure shares it, as in JavaScript. A parameter is read-only, as in an owned module; an `inout` one is changed in place, and its caller sees the change:
+In a managed module, nothing moves and nothing is lent: assigning or passing an array, a map or a set shares it, as in JavaScript. A structure is a value, as in an owned module: its copy is its own, made only where some statement of the module could tell the two apart ([decision 0077](../decisions/0077-structures-shared-or-copied.md)). A parameter is read-only, as in an owned module; an `inout` one is changed in place, and its caller sees the change:
 
 ```apeiron build
 export fn record(log: inout Array<String>, line: String): void {

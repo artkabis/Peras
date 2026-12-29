@@ -29,16 +29,13 @@ impl Module<'_> {
         let Ty::Rc(held) = self.ty(id) else {
             return;
         };
-        if self.copied_shared {
-            return;
-        }
         let place = self.place(id);
         let current = self.read(&place);
         let copy = if self.is_tuple(&held) {
             format!("(x) => {}", self.copied(&held, "x", 0))
         } else {
             // Field by field: V8 writes a number of an object made so in a
-            // loop six times faster than one of a literal's, or of a spread's.
+            // loop three times faster than one of a literal's or a spread's.
             let mut copies = String::from("(x, c) => (");
             for (name, copy) in self.fields_copied(&held, "x", 0) {
                 copies.extend(["c.", &name, " = ", &copy, ", "]);

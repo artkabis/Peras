@@ -1224,7 +1224,13 @@ impl<'c, 'a> Owner<'c, 'a> {
             self.checker.expr_types.get(&id),
             Some(Ty::Array(_) | Ty::String)
         );
-        self.report(errors::move_out(span, what, copyable));
+        // The parser writes a pair's name where both it and what it is read
+        // from stand; a field a program writes comes after its structure.
+        let ast = self.checker.ast;
+        let named = matches!(&ast.expr(id).kind, ExprKind::Field { base, .. }
+            if ast.expr(*base).span == span);
+        let what = if named { "binding" } else { what };
+        self.report(errors::move_out(span, what, copyable, named));
     }
 
     fn binding_name(&self, binding: usize) -> String {

@@ -33,10 +33,6 @@ impl Module<'_> {
         if self.unseen(ty) && (depth > 0 || !ty.is_collection()) {
             return value.to_owned();
         }
-        self.made_again(ty, value, depth)
-    }
-
-    pub(crate) fn made_again(&self, ty: &Ty, value: &str, depth: usize) -> String {
         if self.analysis.holds_itself(ty) {
             let at = Self::named(&self.copies, ty, &|| self.written(ty, "x", 0));
             return format!("$cp{at}({value})");
@@ -56,11 +52,9 @@ impl Module<'_> {
         };
         let inner = |t: &Ty, x: &str| self.copy_of(t, x, depth + 1);
         match ty {
-            // Decision 0095, option c, until it lands: each holder its copy.
-            Ty::Rc(t) if self.copied_shared => self.made_again(t, value, depth),
             // `$hold` gives back an `undefined`.
             Ty::Rc(_) => format!("$hold({value})"),
-            Ty::Option(t) if matches!(**t, Ty::Rc(_)) && !self.copied_shared => inner(t, value),
+            Ty::Option(t) if matches!(**t, Ty::Rc(_)) => inner(t, value),
             Ty::Option(t) => bind(&|x| format!("{x} === undefined ? {x} : {}", inner(t, x))),
             Ty::Array(t) if self.unseen(t) => format!("{value}.slice()"),
             Ty::Array(t) => format!("{value}.map(({v}) => {})", inner(t, &v)),

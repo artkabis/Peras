@@ -771,15 +771,22 @@ pub fn move_borrowed_parameter(span: Span, name: &str, sink_at: Option<u32>) -> 
     )
 }
 
-/// `E0209`: a field, an element or a module-level value moves.
-pub fn move_out(span: Span, what: &'static str, copyable: bool) -> Diagnostic {
+/// `E0209`: a field, an element or a module-level value moves; or the value
+/// `let [k, v]` would give a variable of its own (`named`), where a loop's
+/// head has no place for a copy.
+pub fn move_out(span: Span, what: &'static str, copyable: bool, named: bool) -> Diagnostic {
+    let fix = if named {
+        copy_fix(None, "check-move-out-fix-named")
+    } else {
+        copy_fix(copyable.then_some(span.end), "check-move-out-fix")
+    };
     diagnostic(
         codes::MOVE_OUT_OF_BORROW,
         Message::new("check-move-out")
             .text("what", what)
             .text("name", ""),
         vec![primary(span, Message::new("check-move-out-label"))],
-        copy_fix(copyable.then_some(span.end), "check-move-out-fix"),
+        fix,
     )
 }
 

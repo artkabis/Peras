@@ -94,10 +94,11 @@ export fn small(): i32 {
 }
 ```
 
-- **Une valeur partagée reste une valeur.** Écrire par un détenteur, `b.tris.push(3)` ou `b.x = 1`, rend d’abord la valeur propre à ce détenteur : sur place quand personne d’autre ne la tient, sur une copie sinon. Les autres détenteurs gardent ce qu’ils avaient.
+- **Une valeur partagée reste une valeur.** Écrire par un détenteur, `b.tris.push(3)` ou `b.x = 1`, rend d’abord la valeur propre à ce détenteur : sur place quand personne d’autre ne la tient, sur une copie sinon. Les autres détenteurs gardent ce qu’ils avaient. Un nom qu’un `match` ou une boucle donne à une de ses parties se lit seulement, puisqu’un changement par lui les atteindrait tous ([E0205](../errors/E0205.md)).
 - **Aucun cycle ne peut se construire**, donc rien ne reste jamais vivant : une valeur ne peut tenir que des valeurs faites avant elle. Un enfant ne peut pas tenir le parent auquel il est ajouté ; un graphe qui pointe en arrière s’écrit depuis le parent, ou par des numéros dans un tableau.
 - **Lire ne coûte rien de plus.** `const mesh = lanterns[i].mesh` est prêté, pas tenu une fois de plus, tant que rien ne change `lanterns` ni `i`. Un tour de `parallel for` peut lire une valeur partagée, ni la tenir une fois de plus ni l’écrire ([E0241](../errors/E0241.md)).
-- **Un module managed partage les valeurs comme un module owned** : son `Rc` est une boîte qui compte ses détenteurs, copiée à la première écriture par l’un de plusieurs ([décision 0033](../decisions/0033-shared-values-in-managed-modules.md)) ; le même programme donne les mêmes valeurs dans les deux modes.
+- **Un module managed partage les valeurs comme un module owned**, et JavaScript en voit une comme ce qu’elle contient : `make().x`, `{ x: 3 }` donné pour un `Rc<Point>`, `T.fromJson(text)`. La première écriture à travers elle la copie, et cette copie est comptée à l’abri des regards, pour que les écritures suivantes se fassent sur place tant que personne d’autre ne la tient ([décision 0095](../decisions/0095-shared-values-seen-as-they-are.md)) ; le même programme donne les mêmes valeurs dans les deux modes. Une page qui garde un objet qu’elle a donné, et le change ensuite, change ce que tient le module, comme pour toute structure.
+- **Une fonction exportée d’un module owned ne prend ni ne rend de valeur partagée** ([E0900](../errors/E0900.md)) : donnez ce qu’elle contient, ou des copies de ses champs.
 - **Pour la vitesse, les numéros gagnent encore.** Un arbre d’un million de nœuds partagés prend 6,8 fois le temps du même arbre gardé dans des tableaux, chaque enfant son indice, et 4,75 fois la mémoire.
 
 ## Quand la mémoire est libérée

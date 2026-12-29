@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0033-shared-values-in-managed-modules.md](../../fr/decisions/0033-shared-values-in-managed-modules.md)._
 
-_Status: protocol registered on 2026-11-17, before any prototype and any measure, as the rule of the project asks; options measured at `86de5c1`; option m3 accepted by the owner on 2026-11-17, under the rule that every decision is an improvement, never a regression. It follows [decision 0032](0032-shared-values.md), whose option r1, `Rc<T>` read only and copied on write, owned modules compile; a managed module refuses `Rc` (E0243). The owner asked for this step on 2026-11-17._
+_Status: protocol registered on 2026-11-17, before any prototype and any measure, as the rule of the project asks; options measured at `86de5c1`; option m3 accepted by the owner on 2026-11-17, under the rule that every decision is an improvement, never a regression; its box replaced by the value itself on 2026-12-29 ([decision 0095](0095-shared-values-seen-as-they-are.md)). It follows [decision 0032](0032-shared-values.md), whose option r1, `Rc<T>` read only and copied on write, owned modules compile; a managed module refuses `Rc` (E0243). The owner asked for this step on 2026-11-17._
 
 ## Context
 
