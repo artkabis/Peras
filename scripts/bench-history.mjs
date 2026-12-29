@@ -15,9 +15,13 @@
 //      12 November, whose figures the README gave until 29 December: medians
 //      of the rounds, with 95 % intervals by bootstrap (scripts/stats.mjs).
 //   4. Bytes of each module, gzip, and of each compiler.
-// Usage: node scripts/bench-history.mjs [--check]
+// The animation computes in f32 where TypeScript's rounds at each store: under
+// one pixel in a thousand may differ (18 of 172,800), the same for every version.
+// Usage: node scripts/bench-history.mjs [--check | --smoke]
 //        --check: today's compiler alone, one run of one small round: every
 //        program's result checked, nothing written.
+//        --smoke: every version and every size, one run of two rounds, its
+//        page written to target/history/smoke: the script tried, no measure.
 // Writes bench/history/RESULTS.md and results.json, unless --check.
 import { spawnSync } from "node:child_process";
 import {
@@ -39,12 +43,13 @@ import { circumstances, record } from "./run-record.mjs";
 import { bootstrapMedian, median, ratios } from "./stats.mjs";
 
 const check = process.argv.includes("--check");
-const RUNS = check ? 1 : 3;
-const ROUNDS = check ? 1 : 21;
-const WARM = check ? 0 : 2;
+const smoke = process.argv.includes("--smoke");
+const RUNS = check || smoke ? 1 : 3;
+const ROUNDS = check ? 1 : smoke ? 2 : 21;
+const WARM = check || smoke ? 0 : 2;
 const root = join(import.meta.dirname, "..");
 const work = join(root, "target", "history");
-const dir = join(root, "bench", "history");
+const dir = smoke ? join(work, "smoke") : join(root, "bench", "history");
 
 /**
  * The versions: the first compiler that emitted WebAssembly, then merges into
@@ -227,9 +232,10 @@ const prepare = {
     const floats = (xs) => { if (!heap) return Float32Array.from(xs); const a = heap.array("f32", n); a.view().set(xs); return a; };
     const whole = () => heap ? heap.array("i32", width * height) : new Uint32Array(width * height);
     const [xs, ys, vxs, vys] = start.map(floats), counts = heap ? whole() : new Int32Array(width * height), pixels = whole();
-    return { run: () => { m.frame(xs, ys, vxs, vys, counts, pixels, width, height); }, result: () => mix(pixels.view ? pixels.view() : pixels) };
+    return { run: () => { m.frame(xs, ys, vxs, vys, counts, pixels, width, height); }, result: () => { const v = pixels.view ? pixels.view() : pixels; return new Uint32Array(v.buffer, v.byteOffset, width * height).slice(); } };
   },
 };
+const alike = { animation: (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n * 1000 <= a.length; } };
 const sized = { plasma: small ? 1 : 6, notes: small ? 100 : 2000, ledger: small ? 200 : 20000, scene: small ? 5 : 300, routes: small ? 5 : 60 };
 for (const [name, n] of Object.entries(sized)) prepare[name] = (m) => { let last; return { run: () => { last = m.run(n); }, result: () => String(last) }; };
 const reference = { garden: "garden", dashboard: "dashboard-idiomatic", stream: "stream/digest", animation: "particles-typed", plasma: "plasma", notes: "notes", ledger: "ledger", scene: "scene", routes: "routes" };
@@ -252,12 +258,12 @@ export async function measure(name, versions, { rounds, warm, seed }) {
   }
   const all = { TypeScript: await prepare[name](await import("/ts/" + reference[name] + ".js"), true) };
   all.TypeScript.run();
-  const first = all.TypeScript.result();
+  const first = all.TypeScript.result(), equal = alike[name] ?? Object.is;
   for (const v of versions) {
     try {
       const one = await prepare[name](await load(v.where, name), false);
       one.run();
-      if (one.result() !== first) throw new Error("not TypeScript's result");
+      if (!equal(one.result(), first)) throw new Error("not TypeScript's result");
       all[v.name] = one;
     } catch (e) { broken[v.name] = String(e).slice(0, 160); }
   }
@@ -267,7 +273,7 @@ export async function measure(name, versions, { rounds, warm, seed }) {
     for (const [, n] of order) { const t0 = performance.now(); all[n].run(); const t = performance.now() - t0; if (r >= 0) times[n].push(t); }
     if (r === rounds - 1) {
       const want = all.TypeScript.result();
-      for (const n of names) if (all[n].result() !== want) throw new Error(name + ", " + n + ": not TypeScript's result");
+      for (const n of names) if (!equal(all[n].result(), want)) throw new Error(name + ", " + n + ": not TypeScript's result");
     }
   }
   return { broken, cases: [{ name, times }] };
