@@ -12,7 +12,7 @@
 pub(crate) fn lend(text: &str, buffer: &str) -> (String, String) {
     let slot = format!("%slot:{buffer}%");
     (
-        format!("const {buffer} = $lendStr({text}, {slot});"),
+        format!("$lendStr({text}, {slot})"),
         format!("$endStr({slot}, {buffer});"),
     )
 }
@@ -61,7 +61,7 @@ mod tests {
     #[test]
     fn a_borrowed_string_is_lent_and_given_back() {
         let (pre, post) = lend("s", "$a0");
-        assert_eq!(pre, "const $a0 = $lendStr(s, %slot:$a0%);");
+        assert_eq!(pre, "$lendStr(s, %slot:$a0%)");
         assert_eq!(post, "$endStr(%slot:$a0%, $a0);");
     }
 

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## Unreleased
 
+### Language and compiler
+
+- **A value that cannot be copied into a module leaves nothing in its memory** (finding F403): an array with a wrong element, a second argument that is missing, an object that cannot change. Each such call kept one to seven blocks, in production; the error is the same, and no call is slower.
+
 ## 0.7.0 — 2026-12-28
 
 Phase 3 of the roadmap, the standard library, is done: the seven phases are. The version is the repository's; nothing is published on npm by it.

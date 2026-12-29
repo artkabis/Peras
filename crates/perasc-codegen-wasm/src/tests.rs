@@ -173,6 +173,65 @@ fn a_turn_that_loops_is_heavy_after_the_optimizations() {
     }
 }
 
+/// Finding F403: the first copy is made before any `try`, the others in it,
+/// each given back by its name; the module's own cleaning is left to a copy of
+/// several blocks, a value given for good, and an object that cannot change.
+#[test]
+fn a_copy_that_cannot_be_made_leaves_none_of_the_others() {
+    let js = loader(
+        "export struct P { x: i32 }\n\
+         export fn one(xs: Array<f64>): i32 { return xs.length; }\n\
+         export fn two(a: String, xs: inout Array<f64>): i32 { xs[0] = 1.0; return a.length; }\n\
+         export fn deep(m: Map<String, f64>): i32 { return m.size; }\n\
+         export fn alone(xs: sink Array<f64>): i32 { return xs.length; }\n\
+         export fn given(xs: sink Array<f64>, n: u8): i32 { return xs.length + n.toI32(); }\n\
+         export fn named(p: inout P): String { p.x = 2; return \"a\"; }\n",
+    );
+    let copy = "xs instanceof PerasArray ? xs.$lend(\"f64\") : $toBuf(xs, \"f64\")";
+    let give = "xs instanceof PerasArray ? xs.$give(\"f64\") : $toBuf(xs, \"f64\")";
+    let free = "$runtime.buf_release";
+    let caught = "catch (e) { $stopped(e); }";
+    for (name, body) in [
+        (
+            "one = (xs)",
+            format!(
+                "const $a0 = {copy}; try {{ const $r = $wasm.one($a0); return $r; }} finally {{ if (!(xs instanceof PerasArray)) {free}($a0, 0); }}"
+            ),
+        ),
+        (
+            "two = (a, xs)",
+            format!(
+                "const $a0 = $lendStr(a, 0); let $a1 = 0; let $e; try {{ $a1 = {copy}; const $r = $wasm.two($a0, $a1); return $r; }} finally {{ $endStr(0, $a0); if ($a1 && !(xs instanceof PerasArray)) $e ??= $copyBack(xs, $a1, \"f64\"); if ($a1 && !(xs instanceof PerasArray)) {free}($a1, 0); if ($e) throw $e; }}"
+            ),
+        ),
+        (
+            "deep = (m)",
+            format!(
+                "let $a0 = 0; try {{ $a0 = $toMap(m, 1, 1, \"i64\", (m0) => [[m0, \"f64\"]]); const $r = $wasm.deep($a0); return $r; }} {caught} finally {{ if ($a0) {free}($a0, 0); }}"
+            ),
+        ),
+        (
+            "alone = (xs)",
+            format!("const $a0 = {give}; const $r = $call($wasm.alone, $a0); return $r;"),
+        ),
+        (
+            "given = (xs, n)",
+            format!(
+                "const $a0 = {give}; try {{ const $r = $wasm.given($a0, (n & 255)); return $r; }} {caught}"
+            ),
+        ),
+        (
+            "named = (p)",
+            format!(
+                "try {{ const $r = $wasm.named(p.x); p.x = $r[1]; return $takeStr($r[0]); }} {caught}"
+            ),
+        ),
+    ] {
+        let line = format!("export const {name} => {{ {body} }};\n");
+        assert!(js.contains(&line), "{line}\n{js}");
+    }
+}
+
 /// Finding F319: only a function that holds blocks, itself or in what it
 /// calls, is caught when an error stops it, and only its loader cleans.
 #[test]
@@ -195,7 +254,7 @@ fn a_function_that_may_leave_blocks_is_caught() {
         "export fn first(xs: Array<f64>): f64 { return xs[0]; }\n\
          export fn add(xs: inout Array<f64>): void { xs.push(1.0); }\n",
     );
-    for absent in ["$call", "$settle", "$arrays", "catch"] {
+    for absent in ["$call", "$settle", "$arrays", "$stopped"] {
         assert!(!js.contains(absent), "{absent}\n{js}");
     }
 }

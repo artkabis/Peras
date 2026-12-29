@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 ## Non publié
 
+### Langage et compilateur
+
+- **Une valeur qui ne peut pas être copiée dans un module ne laisse rien dans sa mémoire** (constat F403) : un tableau dont un élément est mauvais, un second argument absent, un objet qui ne peut pas changer. Chaque appel de ce genre gardait un à sept blocs, en production ; l’erreur est la même, et aucun appel n’est plus lent.
+
 ## 0.7.0 — 28 décembre 2026
 
 La phase 3 de la feuille de route, la bibliothèque standard, est faite : les sept phases le sont. La version est celle du dépôt ; elle ne publie rien sur npm.

@@ -1,0 +1,73 @@
+// What JavaScript gives, copied in several blocks, given for good or changed:
+// an error may leave some that no name of the wrapper holds (finding F403).
+export struct Row {
+  a: i32,
+  name: String,
+}
+
+export struct Point {
+  x: i32,
+  y: f64,
+}
+
+export enum Shape {
+  Dot(String, i32),
+  Words(Array<String>),
+}
+
+export fn texts(a: String, b: String): i32 {
+  return a.length + b.length;
+}
+
+export fn both(xs: Array<i32>, rows: Array<Row>): i32 {
+  return xs.length + rows.length;
+}
+
+export fn names(rows: Array<Row>): i32 {
+  return rows.length;
+}
+
+export fn nested(rows: Array<Array<String>>): i32 {
+  return rows.length;
+}
+
+export fn index(m: Map<String, Row>): i32 {
+  return m.size;
+}
+
+export fn counts(m: Map<String, i64>): i32 {
+  return m.size;
+}
+
+export fn one(r: Row, s: Shape): i32 {
+  match (s) {
+    Dot(t, n) => {
+      return r.a + n + t.length;
+    },
+    Words(ws) => {
+      return ws.length;
+    },
+  }
+}
+
+export fn grown(xs: inout Array<i32>, ys: Array<i64>): i32 {
+  xs.push(ys.length);
+  return xs.length;
+}
+
+export fn taken(xs: sink Array<i32>, rows: sink Array<Row>): i32 {
+  return xs.length + rows.length;
+}
+
+export fn given(xs: sink Array<i32>, n: u8): i32 {
+  return xs.length + n.toI32();
+}
+
+export fn placed(text: sink String, p: Point): i32 {
+  return text.length + p.x;
+}
+
+export fn moved(p: inout Point): String {
+  p.x = p.x + 1;
+  return "moved";
+}
