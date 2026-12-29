@@ -19,7 +19,9 @@
 //      loaded again at each and the order drawn at each round (M061, M106),
 //      TypeScript and the box timed twice, the A/A; a sample as many calls as
 //      make three milliseconds, each call's result checked; four rounds of
-//      warm-up left out; a bootstrap's 95 % interval (scripts/stats.mjs).
+//      warm-up left out; a bootstrap's 95 % interval (scripts/stats.mjs). A
+//      workload whose box timed twice spreads wider than its bound's margin
+//      is timed again in more runs, up to twice as many (decision 0094).
 //   5. The bounds registered, judged here, and the choice.
 //
 // Usage: node scripts/bench-shared-seen.mjs [--check] [--rounds N] [--runs N]
@@ -320,41 +322,42 @@ const shuffled = (xs) =>
     .map((x) => ({ x, at: order() }))
     .sort((a, b) => a.at - b.at)
     .map(({ x }) => x);
-for (let run = 0; run < RUNS; run++)
-  for (const w of WORKLOADS) {
-    /** @type {Record<string, (() => unknown) & { seen?: () => number }>} */
-    const timed = {};
-    // Two instances of one module do not time alike, by their place in the
-    // loading (M061): in a drawn order, each a file of its own.
-    for (const n of shuffled(NAMES)) {
-      const from = files[w.name]?.[n.replace("′", "")] ?? "";
-      const own = join(work, `run-${String(run)}-${w.file}-${n.replace("′", "-again")}.mjs`);
-      writeFileSync(own, readFileSync(from, "utf8"));
-      timed[n] = w.call(await load(own));
-    }
-    const wanted = told(timed.v ?? (() => undefined));
-    const t = times[w.name] ?? {};
-    for (const n of NAMES) t[n]?.push([]);
-    /** Calls that make three milliseconds, the same for a version and its twin. @type {Record<string, number>} */
-    const calls = {};
-    for (let round = -4; round < ROUNDS; round++)
-      for (const n of shuffled(NAMES)) {
-        const f = timed[n];
-        if (f === undefined) continue;
-        const k = calls[n.replace("′", "")] ?? 1;
-        /** @type {unknown[]} */
-        const gave = [];
-        const from = performance.now();
-        for (let i = 0; i < k; i++) gave.push(f());
-        const ms = (performance.now() - from) / k;
-        for (const g of gave)
-          if (`${String(g)} ${String(f.seen?.() ?? "")}` !== wanted)
-            throw new Error(`${w.name}, ${n}: ${String(g)}, not ${wanted}, round ${String(round)}`);
-        if (round >= 0) t[n]?.at(-1)?.push(ms);
-        else if (round === -3 && !n.endsWith("′"))
-          calls[n] = Math.min(64, Math.max(1, Math.ceil(3 / ms)));
-      }
+/** One run of a workload, every version loaded again.
+ * @param {number} run @param {Workload} w */
+async function timedRun(run, w) {
+  /** @type {Record<string, (() => unknown) & { seen?: () => number }>} */
+  const timed = {};
+  // Two instances of one module do not time alike, by their place in the
+  // loading (M061): in a drawn order, each a file of its own.
+  for (const n of shuffled(NAMES)) {
+    const from = files[w.name]?.[n.replace("′", "")] ?? "";
+    const own = join(work, `run-${String(run)}-${w.file}-${n.replace("′", "-again")}.mjs`);
+    writeFileSync(own, readFileSync(from, "utf8"));
+    timed[n] = w.call(await load(own));
   }
+  const wanted = told(timed.v ?? (() => undefined));
+  const t = times[w.name] ?? {};
+  for (const n of NAMES) t[n]?.push([]);
+  /** Calls that make three milliseconds, the same for a version and its twin. @type {Record<string, number>} */
+  const calls = {};
+  for (let round = -4; round < ROUNDS; round++)
+    for (const n of shuffled(NAMES)) {
+      const f = timed[n];
+      if (f === undefined) continue;
+      const k = calls[n.replace("′", "")] ?? 1;
+      /** @type {unknown[]} */
+      const gave = [];
+      const from = performance.now();
+      for (let i = 0; i < k; i++) gave.push(f());
+      const ms = (performance.now() - from) / k;
+      for (const g of gave)
+        if (`${String(g)} ${String(f.seen?.() ?? "")}` !== wanted)
+          throw new Error(`${w.name}, ${n}: ${String(g)}, not ${wanted}, round ${String(round)}`);
+      if (round >= 0) t[n]?.at(-1)?.push(ms);
+      else if (round === -3 && !n.endsWith("′"))
+        calls[n] = Math.min(64, Math.max(1, Math.ceil(3 / ms)));
+    }
+}
 /** @param {string} w @param {string} a @param {string} b */
 const ratio = (w, a, b) => {
   const [x, y] = [times[w]?.[a] ?? [], times[w]?.[b] ?? []];
@@ -363,6 +366,22 @@ const ratio = (w, a, b) => {
     runs: x.map((r, i) => median(ratios(r, y[i] ?? []))),
   };
 };
+/** The bound of each workload against the box (K2). @type {Record<string, number>} */
+const MOST = {
+  "W1, the pond": 1.05,
+  "W2, a tree": 0.9,
+  "W3, writes": 1.05,
+  "W4, a fleet": 1.05,
+  "W5, versions": 0.5,
+};
+/** How far the box timed twice is from itself. @param {string} w */
+const spread = (w) => {
+  const twin = ratio(w, "box′", "box");
+  return Math.max(twin.high - 1, 1 - twin.low);
+};
+for (let run = 0; run < (check ? RUNS : 2 * RUNS); run++)
+  for (const w of WORKLOADS)
+    if (run < RUNS || spread(w.name) > Math.abs(1 - (MOST[w.name] ?? 1))) await timedRun(run, w);
 const PAIRS = /** @type {[string, string][]} */ ([
   ["box′", "box"],
   ["v", "box"],
@@ -386,16 +405,9 @@ const f3 = (/** @type {number} */ v) => v.toFixed(3);
 const bounds = [];
 for (const option of /** @type {const} */ (["v", "c"])) {
   bounds.push({ option, criterion: "K1, right", verdict: "held", said: "every program" });
-  for (const [w, most] of /** @type {[string, number][]} */ ([
-    ["W1, the pond", 1.05],
-    ["W2, a tree", 0.9],
-    ["W3, writes", 1.05],
-    ["W4, a fleet", 1.05],
-    ["W5, versions", 0.5],
-  ])) {
+  for (const [w, most] of Object.entries(MOST)) {
     const { low, high } = ratio(w, option, "box");
-    const twin = ratio(w, "box′", "box");
-    const noise = Math.max(twin.high - 1, 1 - twin.low);
+    const noise = spread(w);
     const margin = most > 1 ? most - 1 : most - high;
     const verdict =
       noise > margin
@@ -433,7 +445,12 @@ const made = {
 const report = [
   "# Decision 0095: shared values, seen as what they hold",
   "",
-  `Generated by \`node scripts/bench-shared-seen.mjs\`${check ? " --check" : ""}; ${made.machine}, Node ${made.node}; commit \`${made.commit}\`, the box built with perasc at \`${BOX.slice(0, 7)}\`; ${String(RUNS)} runs of ${String(ROUNDS)} rounds; production builds.`,
+  `Generated by \`node scripts/bench-shared-seen.mjs\`${check ? " --check" : ""}; ${made.machine}, Node ${made.node}; commit \`${made.commit}\`, the box built with perasc at \`${BOX.slice(0, 7)}\`; ${String(RUNS)} runs of ${String(ROUNDS)} rounds${WORKLOADS.map(
+    (w) => [w.name, times[w.name]?.box?.length ?? 0],
+  )
+    .filter(([, n]) => Number(n) > RUNS)
+    .map(([w, n]) => `, ${String(n)} for ${String(w)}`)
+    .join("")}; production builds.`,
   "",
   "v is the value itself, counted where the module writes through one; c the value, copied at each holder; box what the compiler wrote before.",
   "",
