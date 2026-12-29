@@ -342,6 +342,10 @@ impl Checker<'_> {
         };
         self.value_arrows.insert(id);
         let value = self.arrow(id, &types, wanted.as_ref());
+        // Its type is not known: said once, not again where it is given.
+        if types.contains(&Ty::Error) {
+            return Ty::Error;
+        }
         Ty::Callback(types, Box::new(value))
     }
 

@@ -16,6 +16,7 @@ export const sections: Section[] = [
       "guide/overview",
       "guide/introduction",
       "guide/getting-started",
+      "guide/typescript",
       "try",
       "guide/basics",
       "guide/functions",

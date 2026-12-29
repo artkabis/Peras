@@ -1,0 +1,85 @@
+// An enumeration that holds a text or an array, moved, kept and copied
+// everywhere a value can go (finding F457).
+
+export enum Shape {
+  Empty,
+  Named(String),
+  Many(Array<i32>, String),
+}
+
+struct Kept {
+  shape: Shape;
+  count: i32;
+}
+
+fn made(n: i32): Shape {
+  let s = Shape.Empty;
+  if (n % 3 == 1) {
+    s = Shape.Named(`n${n}`);
+  }
+  if (n % 3 == 2) {
+    const many = Shape.Many([n, n + 1], "many");
+    return many;
+  }
+  return s;
+}
+
+fn size(s: Shape): i32 {
+  return match (s) {
+    Shape.Empty => 1,
+    Shape.Named(name) => name.length * 10,
+    Shape.Many(xs, name) => xs.length * 100 + name.length,
+  };
+}
+
+fn grown(s: sink Shape): Shape {
+  if (size(s) == 1) {
+    return Shape.Named("grown");
+  }
+  return s;
+}
+
+export fn run(n: i32): i32 {
+  let all: Array<Shape> = [];
+  let byKey: Map<i32, Shape> = Map.new();
+  let kept: Array<Kept> = [];
+  for (let i = 0; i < n; i++) {
+    const one = made(i);
+    all.push(one.copy());
+    byKey.set(i % 4, one);
+    kept.push(Kept(grown(made(i)), i));
+  }
+  let sum = 0;
+  for (const s of all) {
+    sum += size(s);
+  }
+  for (const e of byKey) {
+    sum += size(e.1) * (e.0 + 1);
+  }
+  let copies: Array<Shape> = [];
+  for (const k of kept) {
+    copies.push(k.shape.copy());
+    sum += size(k.shape) + k.count;
+  }
+  let held = all.pop().unwrapOr(Shape.Empty);
+  sum += size(held);
+  held = made(n);
+  const again = held;
+  sum += size(again) + copies.length;
+  return sum;
+}
+
+export fn pick(n: i32): Shape {
+  const s = made(n);
+  return s;
+}
+
+export fn options(n: i32): i32 {
+  const o: Option<Shape> = match (n > 2) { true => Some(made(n)), false => None };
+  const c = o.copy();
+  const r: Result<Shape, String> = match (n > 3) { true => Ok(made(n)), false => Err(`low ${n}`) };
+  const d = r.copy();
+  let total = match (c) { Some(s) => size(s), None => 0 };
+  total += match (d) { Ok(s) => size(s) * 7, Err(e) => e.length };
+  return total + size(o.unwrapOr(Shape.Empty)) + size(r.unwrapOr(Shape.Named("z")));
+}

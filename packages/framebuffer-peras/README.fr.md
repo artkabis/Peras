@@ -2,7 +2,7 @@
 
 _English version: [README.md](README.md)._
 
-Un framebuffer de pixels RGBA pour les modules possédés de Peras : un `u32` par pixel, `r | g << 8 | b << 16 | a << 24`, les octets que lit un canvas, montrés par une vue sur la mémoire du module sans copier un pixel ([décision 0047](../../docs/fr/decisions/0047-framebuffer.md), f3). Les méthodes qu’appelle une image, `setPixel`, `clear`, `byteAt`, `Rgba8.of` et `word`, sont marquées `@frame` : le compilateur prouve qu’elles ne créent rien ([décision 0081](../../docs/fr/decisions/0081-the-frame-rule.md)), si bien que la mémoire où se dessine une image ne grandit pas pendant qu’elle se dessine.
+Un framebuffer de pixels RGBA pour les modules owned de Peras : un `u32` par pixel, `r | g << 8 | b << 16 | a << 24`, les octets que lit un canvas, montrés par une vue sur la mémoire du module sans copier un pixel ([décision 0047](../../docs/fr/decisions/0047-framebuffer.md), f3). Les méthodes qu’appelle une image, `setPixel`, `clear`, `byteAt`, `Rgba8.of` et `word`, sont marquées `@frame` : le compilateur prouve qu’elles ne créent rien ([décision 0081](../../docs/fr/decisions/0081-the-frame-rule.md)), si bien que la mémoire où se dessine une image ne grandit pas pendant qu’elle se dessine.
 
 <!-- not published -->
 

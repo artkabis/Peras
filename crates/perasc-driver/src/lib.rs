@@ -60,7 +60,9 @@ pub fn check(source: &str) -> Checked {
 }
 
 /// Checks a file in the mode its extension gives: a managed module against
-/// the owned modules it imports, read from beside it.
+/// the owned modules it imports, read from beside it. What checks is written
+/// in JavaScript too, so that what `perasc build` refuses with `E0900` is
+/// reported here, as for an owned module (findings F120 and F460).
 #[must_use]
 pub fn check_file(path: &Path, source: &str) -> Checked {
     if Mode::from_path(path) == Some(Mode::Owned) {
@@ -69,12 +71,19 @@ pub fn check_file(path: &Path, source: &str) -> Checked {
     if Mode::from_path(path) != Some(Mode::Managed) {
         return check(source);
     }
-    let parsed = match parse_managed(path, source) {
+    let mut parsed = match parse_managed(path, source) {
         Ok(parsed) => parsed,
         Err(diagnostics) => return Checked::capped(diagnostics),
     };
     let context = managed_context(path, &parsed.ast);
-    Checked::capped(perasc_check::analyze_with(&parsed.ast, source, &context).diagnostics)
+    let mut analysis = perasc_check::analyze_with(&parsed.ast, source, &context);
+    if !analysis.diagnostics.is_empty() {
+        return Checked::capped(analysis.diagnostics);
+    }
+    perasc_check::chains::unroll(&mut parsed.ast, &mut analysis, true);
+    let options = perasc_codegen_js::Options::default();
+    let written = perasc_codegen_js::generate(&parsed.ast, &analysis, &options);
+    Checked::capped(written.err().unwrap_or_default())
 }
 
 /// An owned module, checked against the files it imports (decision 0022).
@@ -287,11 +296,14 @@ fn imports_context(path: &Path, ast: &perasc_syntax::ast::Ast) -> perasc_check::
             _ => None,
         })
         .map(|from| {
-            let exports = if from.ends_with(".apeiron") {
-                managed_import_path(path, &from).and_then(|file| managed_exports(&file))
-            } else {
-                import_path(path, &from).and_then(|file| owned_exports(&file))
-            };
+            let exports = imported_file(path, &from).and_then(|file| {
+                if from.ends_with(".apeiron") {
+                    managed_exports(&file)
+                } else {
+                    owned_exports(&file)
+                }
+            });
+            let circle = exports.is_none().then(|| circle(path, &from)).flatten();
             let (functions, types) = match exports {
                 Some((functions, types)) => (Some(functions), types),
                 None => (None, perasc_check::ExportedTypes::default()),
@@ -300,6 +312,7 @@ fn imports_context(path: &Path, ast: &perasc_syntax::ast::Ast) -> perasc_check::
                 from,
                 functions,
                 types,
+                circle,
             }
         })
         .collect();
@@ -308,6 +321,63 @@ fn imports_context(path: &Path, ast: &perasc_syntax::ast::Ast) -> perasc_check::
         imports,
         path: String::new(),
     }
+}
+
+/// The file an `import` of the module at `path` names, of either mode.
+fn imported_file(path: &Path, from: &str) -> Option<std::path::PathBuf> {
+    if from.ends_with(".apeiron") {
+        managed_import_path(path, from)
+    } else {
+        import_path(path, from)
+    }
+}
+
+/// The files the import of `from` goes through, from the module at `path`
+/// back to it; `None` when it does not come back.
+fn circle(path: &Path, from: &str) -> Option<String> {
+    let root = canonical(path);
+    let base = root.parent().map(Path::to_path_buf).unwrap_or_default();
+    let mut way = vec![root];
+    let mut seen = std::collections::HashSet::new();
+    comes_back(&imported_file(path, from)?, &mut way, &mut seen).then(|| shown(&way, &base))
+}
+
+/// Whether the imports of `file` lead to the first file of `way`, which then
+/// holds the files between.
+fn comes_back(
+    file: &Path,
+    way: &mut Vec<std::path::PathBuf>,
+    seen: &mut std::collections::HashSet<std::path::PathBuf>,
+) -> bool {
+    let here = canonical(file);
+    let back = way.first() == Some(&here);
+    way.push(here.clone());
+    if back {
+        return true;
+    }
+    if seen.insert(here)
+        && let Ok(text) = read_source(file)
+    {
+        for item in &perasc_syntax::parse(&text).ast.items {
+            if let perasc_syntax::ast::ItemKind::Import(decl) = &item.kind
+                && let Some(next) = imported_file(file, &decl.from)
+                && comes_back(&next, way, seen)
+            {
+                return true;
+            }
+        }
+    }
+    way.pop();
+    false
+}
+
+/// Files as a circle of imports shows them, named from the folder `base`.
+fn shown(files: &[std::path::PathBuf], base: &Path) -> String {
+    let names: Vec<String> = files
+        .iter()
+        .map(|p| p.strip_prefix(base).unwrap_or(p).display().to_string())
+        .collect();
+    names.join(" → ")
 }
 
 /// One owned file of a build: read, parsed, checked against the files it
@@ -431,14 +501,6 @@ struct Walk {
 }
 
 impl Walk {
-    /// A file's name as a cycle shows it: from the root's folder.
-    fn shown(&self, path: &Path) -> String {
-        path.strip_prefix(&self.base)
-            .unwrap_or(path)
-            .display()
-            .to_string()
-    }
-
     /// Checks the file at `path`, after the files it imports; its index.
     fn visit(&mut self, path: &Path, source: String) -> Result<usize, ToolError> {
         let root = self.stack.is_empty();
@@ -478,14 +540,15 @@ impl Walk {
                 from: decl.from.clone(),
                 functions: None,
                 types: perasc_check::ExportedTypes::default(),
+                circle: None,
             };
             if let Some(file) = file {
                 let target = canonical(&file);
                 if let Some(at) = self.stack.iter().position(|p| *p == target) {
-                    let mut names: Vec<String> =
-                        self.stack[at..].iter().map(|p| self.shown(p)).collect();
-                    names.push(self.shown(&target));
-                    let cycle = perasc_check::import_cycle(decl.from_span, &names.join(" → "));
+                    self.stack.push(target);
+                    let names = shown(&self.stack[at..], &self.base);
+                    self.stack.pop();
+                    let cycle = perasc_check::import_cycle(decl.from_span, &names);
                     self.stack.pop();
                     return Err(failed(source, vec![cycle]));
                 }

@@ -1,0 +1,27 @@
+// What JSON has no text for (finding F465): a function was written as nothing,
+// then read as whatever the text held; in a generic function, a value was
+// written as the compiler keeps it.
+struct Handler {
+  name: String;
+  act: (i32) => i32;
+}
+
+struct Page {
+  handlers: Array<Handler>;
+}
+
+export fn read(text: String): bool {
+  return Page.fromJson(text).isOk();
+}
+
+export fn write(n: i32): String {
+  return Handler("a", (x) => x + n).toJson();
+}
+
+fn listed<T>(xs: Array<T>): String {
+  return xs.toJson();
+}
+
+export fn list(): String {
+  return listed([1, 2]);
+}

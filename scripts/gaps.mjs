@@ -38,28 +38,28 @@ const words = args.filter((a) => !a.startsWith("--")).map((w) => w.toLowerCase()
 const probes = [
   {
     what: "the conditional expression `a ? b : c`",
-    source: "decision 0046, rank 6 (syntax)",
-    today: "E0104",
+    source: "decision 0046, rank 6 (syntax); idea I128",
+    today: "E0106",
     program: "export fn f(a: i32): i32 {\n  return a > 0 ? 1 : 2;\n}\n",
   },
   {
     what: "optional chaining `p?.x`",
-    source: "decision 0046, rank 6 (syntax)",
-    today: "E0104",
+    source: "decision 0046, rank 6 (syntax); idea I129",
+    today: "E0106",
     program:
       "struct P {\n  x: i32;\n}\n\nexport fn f(p: Option<P>): i32 {\n  return p?.x ?? 0;\n}\n",
   },
   {
     what: "destructuring `const [a, b] = …`",
     source: "decision 0046, rank 6 (syntax)",
-    today: "E0102",
+    today: "E0106",
     program:
       'export fn f(s: String): i32 {\n  const [a, b] = s.split(",");\n  return a.length;\n}\n',
   },
   {
     what: "spread `[...xs, 1]`",
     source: "decision 0046, rank 6 (syntax)",
-    today: "E0100",
+    today: "E0106",
     program:
       "export fn f(xs: Array<i32>): i32 {\n  const ys = [...xs, 1];\n  return ys.length;\n}\n",
   },
@@ -172,6 +172,56 @@ const probes = [
     today: "E0205",
     program:
       "export fn f(xs: Array<i32>): i32 {\n  xs.sort((a, b) => a - b);\n  return xs[0];\n}\n",
+  },
+  {
+    what: "another value for an absent one, `a ?? b`",
+    source: "idea I128; `unwrapOr(b)` today",
+    today: "E0106",
+    program: "export fn f(x: Option<i32>): i32 {\n  return x ?? 0;\n}\n",
+  },
+  {
+    what: "an object literal, `{ x: 1.0 }`",
+    source: "idea I129; `P(1.0)` today",
+    today: "E0106",
+    program:
+      "struct P {\n  x: f64;\n}\n\nexport fn f(): f64 {\n  const p: P = { x: 1.0 };\n  return p.x;\n}\n",
+  },
+  {
+    what: "an array's type written `T[]`",
+    source: "idea I129; `Array<T>` today",
+    today: "E0106",
+    program: "export fn f(xs: i32[]): i32 {\n  return xs.length;\n}\n",
+  },
+  {
+    what: "statements in an arrow function kept as a value or given to `map`, in `.peras`",
+    source: "idea I129; an expression, or a function of the module, today",
+    today: "E0242",
+    program:
+      "export fn f(xs: Array<i32>): i32 {\n  const ys = xs.map((x) => {\n    const y = x * 2;\n    return y + 1;\n  });\n  return ys.length;\n}\n",
+  },
+  {
+    what: "`Math.trunc`, `sign`, `log2`, `log10`, `cbrt` and the inverse functions",
+    source: "idea I129",
+    today: "E0215",
+    program: "export fn f(x: f64): f64 {\n  return Math.trunc(x);\n}\n",
+  },
+  {
+    what: "`Math.max` of three values",
+    source: "idea I129",
+    today: "E0214",
+    program: "export fn f(x: f64): f64 {\n  return Math.max(x, 1.0, 2.0);\n}\n",
+  },
+  {
+    what: "`slice` of an array or a text to its end, `xs.slice(1)`",
+    source: "idea I129; `xs.slice(1, xs.length)` today",
+    today: "E0214",
+    program: "export fn f(xs: Array<i32>): i32 {\n  return xs.slice(1).length;\n}\n",
+  },
+  {
+    what: "the order of two texts, `s < t`",
+    source: "idea I129; `sortBy((x) => x)` sorts them today",
+    today: "E0221",
+    program: "export fn f(s: String, t: String): bool {\n  return s < t;\n}\n",
   },
 ];
 

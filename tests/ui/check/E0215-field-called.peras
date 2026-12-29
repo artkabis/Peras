@@ -1,0 +1,11 @@
+// A field that holds a function is called as in TypeScript; another field is
+// no method, and is not said to be missing.
+struct Button {
+  label: String;
+  press: (i32) => i32;
+}
+
+export fn run(n: i32): i32 {
+  const button = Button("ok", (x: i32): i32 => x + n);
+  return button.press(1) + button.press("a") + button.label().length + button.click(1);
+}

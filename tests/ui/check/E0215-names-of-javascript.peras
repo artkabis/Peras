@@ -1,0 +1,19 @@
+// A method of JavaScript that Peras writes otherwise says how (F451); any
+// other name gets the list of what the type has.
+struct Point {
+  x: f64;
+  y: f64;
+}
+
+export fn methods(text: String, xs: Array<i32>, o: Option<i32>, p: Point): i32 {
+  const _first = text.charAt(0);
+  const _code = text.charCodeAt(0);
+  const _line = xs.join(", ");
+  const _last = xs.at(-1);
+  const _sorted = xs.toSorted();
+  const _some = o.unwrap();
+  const _hash = Math.imul(xs[0], 3);
+  const _colour = p.colour;
+  const _near = xs.lenght;
+  return xs.length;
+}

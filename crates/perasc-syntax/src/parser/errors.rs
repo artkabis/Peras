@@ -227,6 +227,18 @@ pub(super) fn expected_type(token: Token, text: &str) -> Diagnostic {
     }
 }
 
+/// `E0106`: a form of TypeScript Peras does not have, `form` its key in the
+/// messages; `edits` write what Peras has instead, where that can be done.
+pub(super) fn foreign(span: Span, form: &'static str, edits: Vec<Edit>) -> Diagnostic {
+    Diagnostic {
+        code: codes::REMOVED_KEYWORD,
+        message: Message::new("parse-foreign").text("form", form),
+        labels: vec![primary(span, Message::new("parse-foreign-label"))],
+        cause: Message::new("parse-foreign-why").text("form", form),
+        fix: fix(Message::new("parse-foreign-fix").text("form", form), edits),
+    }
+}
+
 /// `E0106`
 pub(super) fn removed_keyword(span: Span, keyword: &str, replacement: &str) -> Diagnostic {
     Diagnostic {

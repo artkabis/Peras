@@ -17,13 +17,13 @@ From a float, conversions round toward zero and saturate; between integers, they
 
 ### Arithmetic
 
-| Method                                               | On           | Gives                                              | Status                                        |
-| ---------------------------------------------------- | ------------ | -------------------------------------------------- | --------------------------------------------- |
-| `abs()`                                              | every number | the absolute value; wraps for the smallest integer | <span class="status compiled">compiled</span> |
-| `wrappingAdd(b)`, `wrappingSub(b)`, `wrappingMul(b)` | integers     | the result wrapped around, as `+`, `-`, `*`        | <span class="status compiled">compiled</span> |
-| `checkedAdd(b)`, `checkedSub(b)`, `checkedMul(b)`    | integers     | `Some(result)`, or `None` on overflow              | <span class="status compiled">compiled</span> |
-| `min(b)`, `max(b)`                                   | every number | the smaller, the larger                            | <span class="status compiled">compiled</span> |
-| `clamp(lo, hi)`                                      | every number | the value, raised to `lo`, lowered to `hi`         | <span class="status compiled">compiled</span> |
+| Method                                               | On           | Gives                                                                                           | Status                                        |
+| ---------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `abs()`                                              | every number | the absolute value; wraps for the smallest integer                                              | <span class="status compiled">compiled</span> |
+| `wrappingAdd(b)`, `wrappingSub(b)`, `wrappingMul(b)` | integers     | the result wrapped around, as `+`, `-`, `*`                                                     | <span class="status compiled">compiled</span> |
+| `checkedAdd(b)`, `checkedSub(b)`, `checkedMul(b)`    | integers     | `Some(result)`, or `None` on overflow                                                           | <span class="status compiled">compiled</span> |
+| `min(b)`, `max(b)`                                   | every number | the smaller, the larger; `NaN` when either is, and `-0` below `0`, as `Math.min` and `Math.max` | <span class="status compiled">compiled</span> |
+| `clamp(lo, hi)`                                      | every number | the value, raised to `lo`, lowered to `hi`; `NaN` stays `NaN`                                   | <span class="status compiled">compiled</span> |
 
 ```peras build
 export fn wrapped(a: i32): i32 {
@@ -69,7 +69,7 @@ export fn price(amount: f64, count: i32): String {
 | `exp()`, `log()`          | `e` to the power of the value, the natural logarithm                                                                                                   | <span class="status compiled">compiled</span> |
 | `pow(b)`                  | the value to the power `b`                                                                                                                             | <span class="status compiled">compiled</span> |
 | `atan2(x)`                | on `y`, the angle of the point `(x, y)`, in radians                                                                                                    | <span class="status compiled">compiled</span> |
-| `hypot(b)`                | `sqrt(a * a + b * b)`                                                                                                                                  | <span class="status compiled">compiled</span> |
+| `hypot(b)`                | `sqrt(a * a + b * b)`, the same in both modes; JavaScript's `Math.hypot` can differ in its last digit                                                  | <span class="status compiled">compiled</span> |
 | `isNaN()`, `isFinite()`   | whether it is NaN; whether it is neither NaN nor infinite; also written `Number.isNaN(x)` and `Number.isFinite(x)`                                     | <span class="status compiled">compiled</span> |
 
 Constants need no declaration, and may be the value of a module `const` ([decision 0085](../decisions/0085-constants-and-seeded-random.md)): `Infinity` and `NaN`, an `f32` where one is asked for; `Math.PI`, `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT2`, `SQRT1_2`; `Number.EPSILON`, `MAX_VALUE`, `MIN_VALUE`, `MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`. The limits of an integer type have no name: `-2147483648` is the smallest `i32`. Random numbers with a seed are a package, [`random-peras`](../../../packages/random-peras/README.md). Dates of the calendar and time zones are another, [`dates-peras`](../../../packages/dates-peras/README.md).
@@ -114,7 +114,7 @@ WebAssembly has no instruction for `round`, `exp`, `log`, the trigonometry, `pow
 | `concat(other)`     | a new array of its elements, then those of `other`                                                                                                                                | <span class="status compiled">compiled</span> |
 | `reverse()`         | reverses the elements, in place: the array is a `let`                                                                                                                             | <span class="status compiled">compiled</span> |
 | `sort()`            | sorts numbers in increasing order, in place, as typed arrays do in JavaScript: -0 before +0, NaN last                                                                             | <span class="status compiled">compiled</span> |
-| `includes(x)`       | whether an element equals `x`; numbers, booleans and strings                                                                                                                      | <span class="status compiled">compiled</span> |
+| `includes(x)`       | whether an element equals `x`; numbers, `NaN` among them, booleans and strings                                                                                                    | <span class="status compiled">compiled</span> |
 | `indexOf(x)`        | the index of the first element equal to `x`, or `-1`                                                                                                                              | <span class="status compiled">compiled</span> |
 
 ```peras build
@@ -254,7 +254,7 @@ Indices and lengths count bytes of UTF-8, as `length` does. An index inside a ch
 | `toUpperCase()`, `toLowerCase()`              | ASCII letters in upper or lower case; other characters unchanged                                                                                                                                     | <span class="status compiled">compiled</span> |
 | `repeat(n)`                                   | the text `n` times                                                                                                                                                                                   | <span class="status compiled">compiled</span> |
 | `padStart(width, fill)`                       | `fill` repeated before the text up to `width` (bytes in an owned module, a cut inside a character moved back to its start; UTF-16 units in a managed one, as JavaScript); `fill` is required (E0214) | <span class="status compiled">compiled</span> |
-| `replace(from, to)`, `replaceAll(from, to)`   | the first `from`, or every one, replaced by `to`                                                                                                                                                     | <span class="status compiled">compiled</span> |
+| `replace(from, to)`, `replaceAll(from, to)`   | the first `from`, or every one, replaced by `to`, both taken as they are written: no regular expression, no `$&`; an empty `from` is before each character, and at the end                           | <span class="status compiled">compiled</span> |
 | `split(separator)`                            | the parts between each separator, an `Array<String>`; with `""`, the characters; read at once, as `text.split(" ").filter(…)`, the parts are views of the text, not copies                           | <span class="status compiled">compiled</span> |
 | `parseI32()`, `parseI64()`                    | `Some(n)` when the text is an integer in range, else `None`; see below                                                                                                                               | <span class="status compiled">compiled</span> |
 | `parseF64()`                                  | `Some(x)` when the text is a decimal number, else `None`; see below                                                                                                                                  | <span class="status compiled">compiled</span> |
@@ -344,4 +344,4 @@ export fn renamed(items: Map<String, Item>): Array<Item> {
 }
 ```
 
-An unknown member is refused with the list of the ones that exist ([E0215](../errors/E0215.md)). Many more methods are planned: see the [roadmap](roadmap.md#phase-3-a-standard-library).
+An unknown member is refused with the list of the ones that exist ([E0215](../errors/E0215.md)). What JavaScript's methods become, and the few Peras does not have yet, are in [coming from TypeScript](../guide/typescript.md).

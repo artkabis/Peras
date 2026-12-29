@@ -74,11 +74,21 @@ pub fn trim(s: &[u8]) -> Vec<u8> {
     s.get(start..end.max(start)).unwrap_or_default().to_vec()
 }
 
-/// `s` with `from` replaced by `to`: the first one, or all.
+/// `s` with `from` replaced by `to`: the first one, or all. An empty `from` is
+/// found before each character and at the end, as in JavaScript.
 #[must_use]
 pub fn replace(s: &[u8], from: &[u8], to: &[u8], all: bool) -> Vec<u8> {
     if from.is_empty() {
-        return s.to_vec();
+        let mut out = to.to_vec();
+        if !all {
+            out.extend_from_slice(s);
+            return out;
+        }
+        for character in split(s, b"") {
+            out.extend_from_slice(&character);
+            out.extend_from_slice(to);
+        }
+        return out;
     }
     let mut out = Vec::with_capacity(s.len());
     let mut i = 0;

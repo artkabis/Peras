@@ -31,7 +31,7 @@ error[E0006]: `===` does not exist in Peras
 
 ## All errors at once
 
-The compiler reports every error of a file in one pass, at most 50 per file, and never the consequence of another error: one mistake, one message.
+The compiler reports every error of a file in one pass, at most 50 per file. One mistake should give one message: where one gives two, the second is a bug of the compiler, [to be reported](https://github.com/artkabis/Peras/issues).
 
 ## In French
 

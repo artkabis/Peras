@@ -2,7 +2,7 @@
 
 _French translation: [../fr/why.md](../fr/why.md)._
 
-Peras is TypeScript's syntax compiled with a rigour TypeScript does not have: modules that run as WebAssembly with exact memory, or as JavaScript checked more strictly. This page says where that is better, each figure measured from 10 to 30 November 2026, and to be measured again ([finding M110](findings.md)), under a protocol registered before the measure, read from its results file, and shown with the rival it was measured against and its limit. Where Peras is not better yet is on the same footing, in the [observatory](observatory.md) and the [findings](findings.md).
+Peras is TypeScript's syntax compiled with a rigour TypeScript does not have: modules that run as WebAssembly with exact memory, or as JavaScript checked more strictly. This page says where that is better, each figure measured on 29 December 2026, its value of November beside it, under a protocol registered before the measure, read from its results file, and shown with the rival it was measured against and its limit. Where Peras is not better yet is on the same footing, in the [observatory](observatory.md) and the [findings](findings.md).
 
 ## Where it wins, measured
 

@@ -1,0 +1,221 @@
+---
+source: crates/perasc-syntax/tests/ui.rs
+expression: render_parsed(&source)
+input_file: tests/ui/parser/E0106-typescript.peras
+---
+ast:
+  (import (Point) "./shapes.peras")
+  (import (half) "./shapes.peras")
+  (struct Pixel export (x number) (y number))
+  (enum Color (Red) (Green))
+  (type Mode <error>)
+  (fn values (params (a Option<i32>) (b bool) (xs Array<i32>)) -> i32
+    (const chosen <error>)
+    (const shown (template "" <error> ""))
+    (const kept <error>)
+    (const sure a)
+    (const size <error>)
+    (const square (* 2.0 <error>))
+    (const point: Point <error>)
+    (const longer [<error> 1])
+    (const most (call (. Math max) <error>))
+    (const seen <error>)
+    (const kind <error>)
+    (const next (call (. xs map) <error>))
+    <error>
+    <error>
+    (return kept)
+  )
+  (fn statements (params (n i32) (f ((i32) => i32)) (id i32) (late i32)) -> i32
+    <error>
+    <error>
+    <error>
+    <error>
+    <error>
+  )
+  (fn largest<T: Ord> (params (a T) (p <error>) (q Array<i32>)) -> T
+    (return <error>)
+  )
+diagnostics:
+  error[E0106] parse-foreign { form: "import-type" }
+    primary 3:8-3:12: parse-foreign-label
+    cause: parse-foreign-why { form: "import-type" }
+    fix: parse-foreign-fix { form: "import-type" }
+      3:8-3:13 -> ""
+  error[E0106] parse-foreign { form: "import-as" }
+    primary 4:15-4:17: parse-foreign-label
+    cause: parse-foreign-why { form: "import-as" }
+    fix: parse-foreign-fix { form: "import-as" }
+      4:14-4:19 -> ""
+  error[E0106] parse-foreign { form: "import-whole" }
+    primary 5:1-5:7: parse-foreign-label
+    cause: parse-foreign-why { form: "import-whole" }
+    fix: parse-foreign-fix { form: "import-whole" }
+  error[E0106] parse-foreign { form: "interface-fields" }
+    primary 7:8-7:17: parse-foreign-label
+    cause: parse-foreign-why { form: "interface-fields" }
+    fix: parse-foreign-fix { form: "interface-fields" }
+      7:8-7:17 -> "struct"
+  error[E0118] parse-optional-marker
+    primary 9:4-9:5: parse-optional-marker-label
+    cause: parse-optional-marker-why
+    fix: parse-optional-marker-fix { type: "number" }
+      9:4-9:5 -> ""
+      9:7-9:7 -> "Option<"
+      9:13-9:13 -> ">"
+  error[E0106] parse-foreign { form: "enum-value" }
+    primary 13:6-13:10: parse-foreign-label
+    cause: parse-foreign-why { form: "enum-value" }
+    fix: parse-foreign-fix { form: "enum-value" }
+      13:6-13:10 -> ""
+      14:8-14:12 -> ""
+  error[E0106] parse-foreign { form: "literal-type" }
+    primary 17:13-17:29: parse-foreign-label
+    cause: parse-foreign-why { form: "literal-type" }
+    fix: parse-foreign-fix { form: "literal-type" }
+  error[E0106] parse-foreign { form: "arrow-item" }
+    primary 19:1-19:6: parse-foreign-label
+    cause: parse-foreign-why { form: "arrow-item" }
+    fix: parse-foreign-fix { form: "arrow-item" }
+      19:1-19:38 -> "fn twice(x: i32): i32 { return x * 2; }"
+  error[E0106] parse-foreign { form: "export-default" }
+    primary 21:8-21:15: parse-foreign-label
+    cause: parse-foreign-why { form: "export-default" }
+    fix: parse-foreign-fix { form: "export-default" }
+      21:8-21:16 -> ""
+  error[E0106] parse-foreign { form: "array-type" }
+    primary 21:55-21:60: parse-foreign-label
+    cause: parse-foreign-why { form: "array-type" }
+    fix: parse-foreign-fix { form: "array-type" }
+      21:55-21:60 -> "Array<i32>"
+  error[E0106] parse-foreign { form: "conditional" }
+    primary 22:20-22:21: parse-foreign-label
+    cause: parse-foreign-why { form: "conditional" }
+    fix: parse-foreign-fix { form: "conditional" }
+      22:18-22:27 -> "match (b) { true => 1, false => 2 }"
+  error[E0106] parse-foreign { form: "conditional" }
+    primary 23:22-23:23: parse-foreign-label
+    cause: parse-foreign-why { form: "conditional" }
+    fix: parse-foreign-fix { form: "conditional" }
+      23:20-23:33 -> "match (b) { true => \"x\", false => \"y\" }"
+  error[E0106] parse-foreign { form: "nullish" }
+    primary 24:18-24:20: parse-foreign-label
+    cause: parse-foreign-why { form: "nullish" }
+    fix: parse-foreign-fix { form: "nullish" }
+      24:16-24:22 -> "a.unwrapOr(0)"
+  error[E0106] parse-foreign { form: "not-null" }
+    primary 25:17-25:18: parse-foreign-label
+    cause: parse-foreign-why { form: "not-null" }
+    fix: parse-foreign-fix { form: "not-null" }
+  error[E0106] parse-foreign { form: "as" }
+    primary 26:27-26:29: parse-foreign-label
+    cause: parse-foreign-why { form: "as" }
+    fix: parse-foreign-fix { form: "as" }
+      26:16-26:33 -> "(chosen + 1).toF64()"
+  error[E0106] parse-foreign { form: "power" }
+    primary 27:29-27:31: parse-foreign-label
+    cause: parse-foreign-why { form: "power" }
+    fix: parse-foreign-fix { form: "power" }
+      27:24-27:35 -> "Math.pow(size, 2.0)"
+  error[E0106] parse-foreign { form: "object" }
+    primary 28:24-28:25: parse-foreign-label
+    cause: parse-foreign-why { form: "object" }
+    fix: parse-foreign-fix { form: "object" }
+  error[E0106] parse-foreign { form: "spread" }
+    primary 29:19-29:20: parse-foreign-label
+    cause: parse-foreign-why { form: "spread" }
+    fix: parse-foreign-fix { form: "spread" }
+  error[E0106] parse-foreign { form: "spread" }
+    primary 30:25-30:26: parse-foreign-label
+    cause: parse-foreign-why { form: "spread" }
+    fix: parse-foreign-fix { form: "spread" }
+  error[E0106] parse-foreign { form: "new" }
+    primary 31:16-31:19: parse-foreign-label
+    cause: parse-foreign-why { form: "new" }
+    fix: parse-foreign-fix { form: "new" }
+      31:16-31:38 -> "Map.new()"
+  error[E0106] parse-foreign { form: "typeof" }
+    primary 32:16-32:22: parse-foreign-label
+    cause: parse-foreign-why { form: "typeof" }
+    fix: parse-foreign-fix { form: "typeof" }
+  error[E0106] parse-foreign { form: "function" }
+    primary 33:23-33:31: parse-foreign-label
+    cause: parse-foreign-why { form: "function" }
+    fix: parse-foreign-fix { form: "function" }
+  error[E0106] parse-foreign { form: "pair" }
+    primary 34:9-34:10: parse-foreign-label
+    cause: parse-foreign-why { form: "pair" }
+    fix: parse-foreign-fix { form: "pair" }
+  error[E0106] parse-foreign { form: "fields" }
+    primary 35:9-35:10: parse-foreign-label
+    cause: parse-foreign-why { form: "fields" }
+    fix: parse-foreign-fix { form: "fields" }
+  error[E0106] parse-foreign { form: "class" }
+    primary 39:1-39:6: parse-foreign-label
+    cause: parse-foreign-why { form: "class" }
+    fix: parse-foreign-fix { form: "class" }
+  error[E0106] parse-foreign { form: "default-parameter" }
+    primary 44:22-44:25: parse-foreign-label
+    cause: parse-foreign-why { form: "default-parameter" }
+    fix: parse-foreign-fix { form: "default-parameter" }
+  error[E0106] parse-foreign { form: "function-type" }
+    primary 44:31-44:34: parse-foreign-label
+    cause: parse-foreign-why { form: "function-type" }
+    fix: parse-foreign-fix { form: "function-type" }
+      44:31-44:34 -> ""
+  error[E0106] parse-foreign { form: "union" }
+    primary 44:51-44:63: parse-foreign-label
+    cause: parse-foreign-why { form: "union" }
+    fix: parse-foreign-fix { form: "union" }
+  error[E0106] parse-foreign { form: "union" }
+    primary 44:71-44:86: parse-foreign-label
+    cause: parse-foreign-why { form: "union" }
+    fix: parse-foreign-fix { form: "union" }
+      44:71-44:86 -> "Option<i32>"
+  error[E0106] parse-foreign { form: "try" }
+    primary 45:3-45:6: parse-foreign-label
+    cause: parse-foreign-why { form: "try" }
+    fix: parse-foreign-fix { form: "try" }
+  error[E0106] parse-foreign { form: "switch" }
+    primary 52:3-52:9: parse-foreign-label
+    cause: parse-foreign-why { form: "switch" }
+    fix: parse-foreign-fix { form: "switch" }
+  error[E0106] parse-foreign { form: "do" }
+    primary 58:3-58:5: parse-foreign-label
+    cause: parse-foreign-why { form: "do" }
+    fix: parse-foreign-fix { form: "do" }
+  error[E0106] parse-foreign { form: "delete" }
+    primary 61:3-61:9: parse-foreign-label
+    cause: parse-foreign-why { form: "delete" }
+    fix: parse-foreign-fix { form: "delete" }
+  error[E0106] parse-foreign { form: "throw" }
+    primary 62:3-62:8: parse-foreign-label
+    cause: parse-foreign-why { form: "throw" }
+    fix: parse-foreign-fix { form: "throw" }
+  error[E0106] parse-foreign { form: "extends" }
+    primary 65:14-65:21: parse-foreign-label
+    cause: parse-foreign-why { form: "extends" }
+    fix: parse-foreign-fix { form: "extends" }
+      65:13-65:21 -> ":"
+  error[E0106] parse-foreign { form: "object-type" }
+    primary 65:36-65:37: parse-foreign-label
+    cause: parse-foreign-why { form: "object-type" }
+    fix: parse-foreign-fix { form: "object-type" }
+  error[E0106] parse-foreign { form: "readonly" }
+    primary 65:51-65:59: parse-foreign-label
+    cause: parse-foreign-why { form: "readonly" }
+    fix: parse-foreign-fix { form: "readonly" }
+      65:51-65:60 -> ""
+  error[E0106] parse-foreign { form: "array-type" }
+    primary 65:60-65:65: parse-foreign-label
+    cause: parse-foreign-why { form: "array-type" }
+    fix: parse-foreign-fix { form: "array-type" }
+      65:60-65:65 -> "Array<i32>"
+  error[E0106] parse-foreign { form: "regex" }
+    primary 66:10-66:11: parse-foreign-label
+    cause: parse-foreign-why { form: "regex" }
+    fix: parse-foreign-fix { form: "regex" }
+  error[E0106] parse-foreign { form: "export-list" }
+    primary 69:8-69:9: parse-foreign-label
+    cause: parse-foreign-why { form: "export-list" }
+    fix: parse-foreign-fix { form: "export-list" }

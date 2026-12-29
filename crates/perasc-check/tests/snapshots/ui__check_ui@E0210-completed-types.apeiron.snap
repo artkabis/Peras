@@ -1,0 +1,30 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0210-completed-types.apeiron
+---
+diagnostics:
+  error[E0210] check-mismatch { expected: "String", found: "bool" }
+    primary 5:10-5:19: check-mismatch-label { found: "bool" }
+    cause: check-mismatch-why
+    fix: check-mismatch-fix { expected: "String" }
+  error[E0210] check-mismatch { expected: "String", found: "bool" }
+    primary 9:10-9:19: check-mismatch-label { found: "bool" }
+    cause: check-mismatch-why
+    fix: check-mismatch-fix { expected: "String" }
+  error[E0210] check-mismatch { expected: "String", found: "i32" }
+    primary 17:10-17:28: check-mismatch-label { found: "i32" }
+    cause: check-mismatch-why
+    fix: check-mismatch-fix { expected: "String" }
+  error[E0210] check-mismatch { expected: "i32", found: "String" }
+    primary 17:21-17:27: check-mismatch-label { found: "String" }
+    cause: check-mismatch-why
+    fix: check-mismatch-fix { expected: "i32" }
+  error[E0210] check-mismatch { expected: "String", found: "i32" }
+    primary 22:10-22:32: check-mismatch-label { found: "i32" }
+    cause: check-mismatch-why
+    fix: check-mismatch-fix { expected: "String" }
+  error[E0210] check-mismatch { expected: "i32", found: "String" }
+    primary 22:25-22:31: check-mismatch-label { found: "String" }
+    cause: check-mismatch-why
+    fix: check-mismatch-fix { expected: "i32" }

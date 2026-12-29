@@ -25,6 +25,7 @@ length({ x: 3, y: 4 }); // 5, calculé par WebAssembly
 - [Peras pour les décideurs](guide/overview.md) : ce qu’il apporte, mesuré, où il convient, sa maturité, et comment l’essayer sans risque.
 - [Introduction](guide/introduction.md) : à quoi sert Peras, ses deux modes, ce qui le distingue.
 - [Premiers pas](guide/getting-started.md) : compiler le compilateur, écrire un module, l’exécuter dans le navigateur avec Vite.
+- [Venir de TypeScript](guide/typescript.md) : ce qui s’écrit autrement, et les quelques noms qui donnent une autre réponse.
 - [Le langage, pas à pas](guide/basics.md) : valeurs, fonctions, contrôle du flux, structures, collections, mémoire.
 - [Ce qui fonctionne aujourd’hui](reference/status.md) : chaque fonctionnalité, compilée, vérifiée seulement, ou prévue. Peras est jeune : cette page dit exactement à quel point.
 

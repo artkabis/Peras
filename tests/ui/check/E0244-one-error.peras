@@ -1,0 +1,11 @@
+// An import that cannot be read is one mistake, not one at each use (F450).
+import { half, Point } from "./missing.peras";
+
+struct Kept {
+  at: Point;
+}
+
+export fn sum(x: f64, kept: Kept, p: Point): f64 {
+  const q = Point(half(x), 2.0);
+  return half(x) + kept.at.x + p.x + q.y;
+}

@@ -1,6 +1,6 @@
 # Mémoire
 
-En mode possédé, Peras gère la mémoire sans ramasse-miettes et sans que vous écriviez `free` : chaque valeur a un seul propriétaire, et elle est libérée quand la portée de son propriétaire se termine.
+En mode owned, Peras gère la mémoire sans ramasse-miettes et sans que vous écriviez `free` : chaque valeur a un seul propriétaire, et elle est libérée quand la portée de son propriétaire se termine.
 
 > Les nombres, les booléens, les structures qui en contiennent et les options n’ont besoin de rien de tout cela : ils vivent dans les variables locales de WebAssembly, pas sur le tas. Les tableaux et les chaînes vivent sur le tas, et le compilateur leur applique tout ce que décrit cette page.
 

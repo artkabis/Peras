@@ -42,7 +42,7 @@ export fn scale(xs: inout Array<f64>, k: f64): void {
 
 **Indices are checked.** An index outside `0` to `xs.length - 1` stops the program with a `RangeError`, before any memory is touched. `push` makes room as needed, doubling it, so that adding elements one by one costs a constant time each, on average.
 
-An array holds any type: numbers, booleans, strings, arrays, structures, options of numbers. An array of structures keeps one buffer per field, its columns: `points[i].x` reads one number from the `x` column, and a loop over `x` alone touches nothing else. An array of strings or of arrays owns them: releasing it releases them, and `copy()` copies them too. Two limits remain: `pop()` on an array of strings or arrays, which would give an option holding one, and `==` between such arrays.
+An array holds any type: numbers, booleans, strings, arrays, structures, options, maps. An array of structures keeps one buffer per field, its columns: `points[i].x` reads one number from the `x` column, and a loop over `x` alone touches nothing else. An array of strings or of arrays owns them: releasing it releases them, and `copy()` copies them too. `==` compares two arrays element by element, those of strings and of arrays included.
 
 ```peras build
 struct Point {
@@ -200,7 +200,7 @@ export fn repeat(s: String, n: i32): String {
 | `s.length`     | the number of **bytes** in UTF-8     |
 | `s.copy()`     | a new string with the same text      |
 
-**`length` counts bytes**, as in Rust and in the memory the string occupies: `"é".length` is 2, an emoji 4. JavaScript's `length` counts UTF-16 units instead; methods over characters come with the [standard library](../reference/roadmap.md#phase-3-a-standard-library).
+**`length` counts bytes**, as in Rust and in the memory the string occupies: `"é".length` is 2, an emoji 4. JavaScript's `length` counts UTF-16 units instead; `text.split("")` gives the characters, `for (const c of text.split(""))` goes through them.
 
 ### A text and its bytes
 
@@ -294,7 +294,7 @@ half(7); // undefined
 
 The TypeScript declaration says so: `half(n: number): number | undefined`.
 
-> Strings and arrays have their methods, `split`, `slice`, `map`, `filter`, `reduce`, `sortBy` and more: see [methods](../reference/methods.md); what a developer coming from TypeScript still misses is listed by `node scripts/gaps.mjs`, and the rest is in the [roadmap](../reference/roadmap.md).
+> Strings and arrays have their methods, `split`, `slice`, `map`, `filter`, `reduce`, `sortBy` and more: see [methods](../reference/methods.md); what each method of TypeScript becomes, and what is still missing, is in [coming from TypeScript](typescript.md).
 
 Next: [memory](memory.md).
 

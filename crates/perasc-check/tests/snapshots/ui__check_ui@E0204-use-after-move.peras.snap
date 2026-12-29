@@ -36,4 +36,5 @@ diagnostics:
     primary 39:10-39:11: check-moved-label
     secondary 38:11-38:12: check-moved-here-label
     cause: check-moved-why
-    fix: check-moved-fix
+    fix: check-fix-copy
+      38:12-38:12 -> ".copy()"

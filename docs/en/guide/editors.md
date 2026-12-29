@@ -26,7 +26,7 @@ In a `.peras` or `.apeiron` file:
 
 Settings: `peras.perasc` names `perasc` when it is not on the `PATH`; `peras.delay`, the milliseconds after the last keystroke before the errors are asked again (100); `peras.optimize`, the module's size and SIMD on save; `peras.showWelcome`, the welcome page at the first start.
 
-To try it from this repository: `pnpm --filter vscode-peras build` writes `packages/vscode-peras/dist/vscode-peras-0.4.0.vsix`, which _Extensions: Install from VSIX…_ installs. It is not on the Marketplace: publishing is the owner's.
+To try it from this repository: `pnpm --filter vscode-peras build` writes `packages/vscode-peras/dist/vscode-peras-<version>.vsix`, which _Extensions: Install from VSIX…_ installs. It is not on the Marketplace: publishing is the owner's.
 
 ## How it reaches Peras
 

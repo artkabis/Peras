@@ -19,19 +19,25 @@ use crate::lexer::{string_value, template_value};
 use crate::token::{Token, TokenKind};
 
 /// Binding power of prefix operators.
-const PREFIX: u8 = 21;
+pub(super) const PREFIX: u8 = 21;
 
 impl Parser<'_> {
     /// Parses a full expression.
     pub(super) fn expr(&mut self) -> ExprId {
-        self.expr_bp(0)
+        let mut value = self.expr_bp(0);
+        // `a ? b : c` and `a ?? b`, which Peras does not have: the `?` that
+        // passes an error on is read with its operand.
+        while !self.recovering && self.at(TokenKind::Question) {
+            value = self.conditional(value);
+        }
+        value
     }
 
     pub(super) fn alloc(&mut self, kind: ExprKind, span: Span) -> ExprId {
         self.ast.alloc(kind, span)
     }
 
-    fn error_expr(&mut self, span: Span) -> ExprId {
+    pub(super) fn error_expr(&mut self, span: Span) -> ExprId {
         self.alloc(ExprKind::Error, span)
     }
 
@@ -96,7 +102,7 @@ impl Parser<'_> {
     }
 
     /// Parses an expression whose operators bind at least as tightly as `min_bp`.
-    fn expr_bp(&mut self, min_bp: u8) -> ExprId {
+    pub(super) fn expr_bp(&mut self, min_bp: u8) -> ExprId {
         if !self.enter() {
             let span = self.peek().span;
             return self.error_expr(span);
@@ -106,6 +112,10 @@ impl Parser<'_> {
             lhs = self.postfix(lhs);
             if self.recovering {
                 break;
+            }
+            if let Some(read) = self.foreign_operator(lhs, min_bp) {
+                lhs = read;
+                continue;
             }
             let Some((op, left, right, width)) = self.infix() else {
                 break;
@@ -163,7 +173,10 @@ impl Parser<'_> {
     }
 
     #[allow(clippy::too_many_lines)]
-    fn prefix(&mut self) -> ExprId {
+    pub(super) fn prefix(&mut self) -> ExprId {
+        if let Some(read) = self.foreign_value() {
+            return read;
+        }
         let token = self.peek();
         let unary = match token.kind {
             TokenKind::Minus => Some(UnaryOp::Neg),
@@ -395,6 +408,12 @@ impl Parser<'_> {
             | TokenKind::True
             | TokenKind::False
             | TokenKind::Minus => PatternKind::Literal(self.expr_bp(PREFIX)),
+            // `"add" => …`, as a `switch` on a text has it.
+            TokenKind::String | TokenKind::TemplateHead => {
+                self.expr_bp(PREFIX);
+                self.foreign(self.since(start), "text-pattern", Vec::new());
+                PatternKind::Wildcard
+            }
             _ => {
                 if !self.recovering {
                     let d = errors::expected_expression(token, self.text(token));
@@ -619,7 +638,7 @@ impl Parser<'_> {
     }
 
     /// Calls, indexing, fields and `?`, which bind tighter than any operator.
-    fn postfix(&mut self, mut expr: ExprId) -> ExprId {
+    pub(super) fn postfix(&mut self, mut expr: ExprId) -> ExprId {
         loop {
             if self.recovering {
                 // After an error, the following tokens are skipped, not interpreted.
@@ -686,7 +705,7 @@ impl Parser<'_> {
                     let span = self.since(start);
                     self.alloc(ExprKind::Field { base: expr, name }, span)
                 }
-                TokenKind::Question => {
+                TokenKind::Question if !self.conditional_ahead() => {
                     self.bump();
                     let span = self.since(start);
                     self.alloc(ExprKind::Try(expr), span)

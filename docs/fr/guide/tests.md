@@ -65,7 +65,7 @@ export default {
 };
 ```
 
-Chaque bloc est un test de Vitest, lancé dans le mode du module : les tests d’un module possédé tournent en WebAssembly, sur l’allocateur de débogage, qui attrape chaque débordement et chaque fuite ; ceux d’un module géré en JavaScript. `perasc build --tests` est ce qu’appelle le plugin : chaque bloc une fonction exportée, les noms des tests à côté du module.
+Chaque bloc est un test de Vitest, lancé dans le mode du module : les tests d’un module owned tournent en WebAssembly, sur l’allocateur de débogage, qui attrape chaque débordement et chaque fuite ; ceux d’un module managed en JavaScript. `perasc build --tests` est ce qu’appelle le plugin : chaque bloc une fonction exportée, les noms des tests à côté du module.
 
 ## Ce qu’ils coûtent
 

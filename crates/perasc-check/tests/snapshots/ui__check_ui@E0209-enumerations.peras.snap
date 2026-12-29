@@ -1,0 +1,28 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0209-enumerations.peras
+---
+diagnostics:
+  error[E0209] check-move-out { what: "binding", name: "" }
+    primary 13:14-13:15: check-move-out-label
+    cause: check-move-out-why
+    fix: check-fix-copy
+      13:15-13:15 -> ".copy()"
+  error[E0209] check-move-out { what: "parameter", name: "s" }
+    primary 19:10-19:11: check-move-out-label
+    cause: check-move-out-why
+    fix: check-move-out-fix-sink { name: "s" }
+      18:13-18:13 -> "sink "
+  error[E0204] check-moved { name: "s" }
+    secondary 23:9-23:10: check-moved-given-label { name: "s" }
+    primary 24:14-24:15: check-moved-label
+    secondary 24:11-24:12: check-moved-here-label
+    cause: check-moved-why
+    fix: check-fix-copy
+      24:12-24:12 -> ".copy()"
+  error[E0209] check-move-out { what: "binding", name: "" }
+    primary 37:14-37:15: check-move-out-label
+    cause: check-move-out-why
+    fix: check-fix-copy
+      37:15-37:15 -> ".copy()"

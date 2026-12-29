@@ -1,0 +1,14 @@
+// E0106: a text as the case of a `match`, as a `switch` on `action.type` has.
+// It was "expected a value", said of a value, and every arm after it was read
+// as a declaration.
+export fn step(kind: String, n: i32): i32 {
+  return match (kind) {
+    "add" => n + 1,
+    `sub` => n - 1,
+    _ => n,
+  };
+}
+
+export fn after(n: i32): i32 {
+  return n;
+}

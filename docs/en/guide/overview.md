@@ -27,10 +27,10 @@ average([1, 2, 3, 4]); // 2.5, computed in WebAssembly
 
 ## What it brings, measured
 
-- **Code written the usual way runs at the speed of code written by an expert.** Against JavaScript as it is usually written, in Chromium: 64-bit integers 20 times faster, sorting 17 times faster than `array.sort((a, b) => a - b)`, text 3.2 to 3.3 times faster than `split` and `filter`, structures 1.5 times faster than an object per item ([browser benchmark](../../../bench/README.md#browser-benchmark-benchbrowser)).
-- **Against the fastest JavaScript an expert writes**, it is faster on numbers in arrays (1.6 to 2.4 times), sorting, text and 64-bit integers, and at the same speed on floating-point arithmetic alone. It is slower on very short calls, which cost 1.4 to 1.7 times a JavaScript call: work should cross in large pieces.
-- **Every core**: a `parallel for` loop runs on the cores of the machine with the same results, bit for bit, 2.7 to 2.8 times faster on 4 cores on a simulation ([threads](../decisions/0007-threads-over-shared-memory.md)).
-- **Against Rust and AssemblyScript**, the two other ways to write WebAssembly for the web, written as they are usually written: within 6 % of Rust or faster (0.94 to 1.52 times its speed), 2.4 to 7.3 times faster than AssemblyScript where it allocates or loops ([comparison](../../../bench/README.md#against-rust-and-assemblyscript)).
+- **Code written the usual way runs at the speed of code written by an expert.** Against JavaScript as it is usually written, measured on 29 December 2026 in Chromium, the median of three passes: 64-bit integers 19 times faster, sorting 15 times faster than `array.sort((a, b) => a - b)`, text 3.4 times faster than `split` and `filter`, structures 1.5 times faster than an object per item ([browser benchmark](../../../bench/README.md#browser-benchmark-benchbrowser)).
+- **Against the fastest JavaScript an expert writes**, it is faster on 64-bit integers (5.5 times), on numbers in arrays, sorting and text (1.5 to 1.6 times), and at the same speed on structures and on floating-point arithmetic alone. It is slower on very short calls, which cost 1.4 times a JavaScript call: work should cross in large pieces.
+- **Every core**: a `parallel for` loop runs on the cores of the machine with the same results, bit for bit, 2.7 to 2.8 times faster on 4 cores on a simulation, measured in November 2026 ([threads](../decisions/0007-threads-over-shared-memory.md)).
+- **Against Rust and AssemblyScript**, the two other ways to write WebAssembly for the web, written as they are usually written: level with Rust or ahead of it (Rust takes 0.97 to 1.66 times Peras's time), 2.3 to 7.6 times faster than AssemblyScript where it allocates or loops; their experts' versions are not measured ([comparison](../../../bench/README.md#against-rust-and-assemblyscript)).
 - **The JavaScript it writes** (`.apeiron`) runs at the speed of the same JavaScript written by hand: 0.93 to 1.31 times ([managed modules benchmark](../../../bench/README.md#managed-modules-benchmanaged)).
 
 ## What it prevents
@@ -41,17 +41,17 @@ average([1, 2, 3, 4]); // 2.5, computed in WebAssembly
 
 ## Where it fits, and where it does not
 
-| Fits                                                         | Does not fit yet                                                                                                       |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| a function or a module of computation called from TypeScript | a whole application: only a [subset of the browser](../reference/browser.md) is typed yet                              |
-| data that is large, numeric, or processed many times         | code that relies on many npm libraries: each is declared by hand in an [`extern` block](managed.md#calling-javascript) |
-| a team with one or two people willing to learn strict rules  | a team that needs the tooling of TypeScript today: no editor support yet                                               |
+| Fits                                                         | Does not fit yet                                                                                                                                                |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a function or a module of computation called from TypeScript | a whole application: only a [subset of the browser](../reference/browser.md) is typed yet                                                                       |
+| data that is large, numeric, or processed many times         | code that relies on many npm libraries: each is declared by hand in an [`extern` block](managed.md#calling-javascript)                                          |
+| a team with one or two people willing to learn strict rules  | a team that needs all of TypeScript's tooling today: the [VS Code extension](editors.md) is installed by hand, and the debugger does not show Peras's lines yet |
 
 ## Maturity, stated plainly
 
-- **Version 0.3.0**, three phases of the roadmap done ([decision 0063](../decisions/0063-versions.md)). Until 1.0, a new middle number may break the language; the last number only fixes. What is compiled, checked only, or planned is listed feature by feature in [what works today](../reference/status.md).
+- **Version 0.7.0**, the seven phases of the roadmap done ([decision 0063](../decisions/0063-versions.md)). Until 1.0, a new middle number may break the language; the last number only fixes. What is compiled, checked only, or planned is listed feature by feature in [what works today](../reference/status.md).
 - **One maintainer**, with an AI assistant; no community yet. The code is open source under `MIT OR Apache-2.0`, as Rust is; programs compiled with Peras are their authors' ([licence](../decisions/0060-a-permissive-licence.md)).
-- **Tested on every change**: every example of this documentation is compiled by the tests; the results of Peras are compared with JavaScript, Rust and the compiler's own interpreter; the end-to-end tests check the modules for memory leaks. The risks found by an outside review are listed in [before using Peras in production](../reference/roadmap.md#before-using-peras-in-production).
+- **Tested on every change**: every example of this documentation is compiled by the tests, each error page's refused with its code; the results of Peras are compared with JavaScript, Rust and the compiler's own interpreter; the end-to-end tests check the modules for memory leaks. The risks found by an outside review are listed in [before using Peras in production](../reference/roadmap.md#before-using-peras-in-production).
 
 ## How to try it safely
 
@@ -62,6 +62,6 @@ average([1, 2, 3, 4]); // 2.5, computed in WebAssembly
 
 ## Where to go next
 
-- **Engineers**: [getting started](getting-started.md), then [values and variables](basics.md).
+- **Engineers**: [getting started](getting-started.md), then [coming from TypeScript](typescript.md).
 - **Architects**: [Peras and JavaScript](javascript.md), [managed modules](managed.md), [architecture](../architecture.md).
 - **Managers and auditors**: [what works today](../reference/status.md), [roadmap](../reference/roadmap.md), [the research behind Peras](../research.md).

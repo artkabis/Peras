@@ -1684,6 +1684,11 @@ pub enum BinOp {
     Pow,
     /// The angle of the point `(b, a)`, `a.atan2(b)`, on floats.
     Atan2,
+    /// The smaller of two floats as JavaScript's `Math.min` gives it, and
+    /// WebAssembly's `f64.min`: NaN when either is, -0 below 0 (finding F443).
+    Min,
+    /// The larger of two floats, as `Math.max` gives it.
+    Max,
 }
 
 impl BinOp {
@@ -1718,6 +1723,8 @@ impl BinOp {
             Self::Or => "||",
             Self::Pow => "pow",
             Self::Atan2 => "atan2",
+            Self::Min => "min",
+            Self::Max => "max",
         }
     }
 

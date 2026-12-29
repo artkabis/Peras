@@ -8,7 +8,7 @@ cli-usage =
     Commands:
       check <file>...    check .peras and .apeiron files and report every error
       build <file>       compile a .peras file to WebAssembly, or a .apeiron file to JavaScript
-      fmt <file>...      print each file at a width of 100, as Prettier prints TypeScript; with --check, name those it would change
+      fmt <file>...      format each file in place, at a width of 100, as Prettier does for TypeScript; with --check, change none and name those it would
       serve              answer the queries of an editor or a tool, JSON a line on standard input and output
       explain <code>     explain an error code, e.g. `perasc explain E0001`
 
@@ -246,6 +246,128 @@ parse-removed-keyword-why = { $keyword ->
 }
 parse-removed-keyword-fix = replace `{ $keyword }` with `{ $replacement }`
 
+parse-foreign = { $form ->
+    [conditional] `a ? b : c`
+    [nullish] `a ?? b`
+    [not-null] `x!`
+    [as] `x as T`
+    [power] `a ** b`
+    [object] `{"{"} x: 1 {"}"}`, an object written in place,
+    [spread] `...xs`
+    [step] `++i`
+    [regex] a regular expression
+    [async-arrow] an `async` arrow function
+    [new] `new`
+    [typeof] `typeof`
+    [delete] `delete`
+    [function] `function` as a value
+    [class] `class`
+    [try] `try`
+    [throw] `throw`
+    [switch] `switch`
+    [text-pattern] a text as the case of a `match`
+    [do] `do … while`
+    [pair] `const [a, b] = pair`
+    [fields] `const {"{"} x, y {"}"} = point`
+    [array-type] `T[]`
+    [union] `A | B`, a union of types,
+    [literal-type] a text as a type
+    [object-type] `{"{"} x: T {"}"}`, a type written in place,
+    [readonly] `readonly`
+    [function-type] a parameter named in a function type
+    [export-default] `export default`
+    [export-list] `export {"{"} a {"}"}`
+    [import-whole] an import without `{"{ }"}`
+    [import-type] `import type`
+    [import-as] `import {"{"} a as b {"}"}`
+    [interface-fields] an `interface` with fields
+    [enum-value] a variant equal to a value
+    [default-parameter] a parameter with a default value
+    [extends] `extends`
+   *[arrow-item] a function declared with `const`
+} does not exist in Peras
+parse-foreign-label = a form of TypeScript
+parse-foreign-why = { $form ->
+    [conditional] `if` is a statement; a `match` gives a value.
+    [nullish] A value that may be absent is an `Option<T>`: `unwrapOr` gives it, or what follows, computed only when there is none.
+    [not-null] An `Option<T>` that holds nothing has no value to give: the program says what happens then.
+    [as] A type written after a value does not change it. A number is converted by a method, which says to what, and a value read from JSON is checked by `T.fromJson(text)`.
+    [power] A power is `Math.pow`, or the method `pow`.
+    [object] A value with named fields is a structure: its type is declared once, `struct Point {"{"} x: f64; y: f64; {"}"}`, and its name builds it, its fields in their order.
+    [object-type] A type with named fields is a structure, declared once and used by its name.
+    [spread] An array is copied and grown by its methods, and a function takes the array itself.
+    [step] `i++` and `i--` are statements, written after the variable.
+    [regex] A `String` is read by its methods: `indexOf`, `split`, `startsWith`, `replaceAll`, `parseI32`.
+    [async-arrow] Only a declared function waits: an `async fn`.
+    [new] A structure is built by its name, a map and a set by `Map.new()` and `Set.new()`, and an error is a value, `Err(…)`.
+    [typeof] A value has one type, known when compiling.
+    [delete] A structure keeps its fields, and a map gives up a key by its method.
+    [function] A function written in place is an arrow function.
+    [class] A structure holds the data, `impl` its methods, and an `interface` says what several of them share; nothing inherits.
+    [try] An error is a value, not a jump: a function that can fail gives a `Result<T, E>`, and its caller reads it.
+    [throw] An error is a value, not a jump: a function that can fail says so in its type, `Result<T, E>`, and gives it back.
+    [switch] `match` compares a value with each case, checks that none is forgotten, and never falls into the next.
+    [text-pattern] A `match` takes apart what the compiler can count: the variants of an enumeration, an option, `true` and `false`, integers.
+    [do] `while` is the loop with a condition.
+    [pair] A declaration names one value. A loop takes a pair apart, `for (const [k, v] of m)`, and so does the parameter of an arrow function.
+    [fields] A declaration names one value.
+    [array-type] The type of an array is written one way, `Array<T>`.
+    [union] A value has one type. One of several kinds is an `enum`, and one that may be absent an `Option<T>`.
+    [literal-type] One value of a few is an `enum`, whose `match` checks that none is forgotten.
+    [readonly] A parameter is read only unless it says `inout`, and a `const` is never changed.
+    [function-type] A function type gives the types of its parameters, not their names: `(i32) => i32`.
+    [export-default] A module exports names, and each is imported by its own.
+    [export-list] What a module exports is said where it is declared.
+    [import-whole] What is imported is named, between braces.
+    [import-type] A structure or an enumeration is imported as a function is.
+    [import-as] An imported name is the one its module gives.
+    [interface-fields] A type with fields is a `struct`; an `interface` lists the methods several types share.
+    [enum-value] A variant is a case, not a number nor a text; it may hold data, `Circle(f64)`.
+    [default-parameter] Every parameter receives exactly one argument.
+    [extends] What a type parameter must be able to do follows a colon: `T: Ord`.
+   *[arrow-item] A function of a module is declared with `fn`, and is a value by its name.
+}
+parse-foreign-fix = { $form ->
+    [conditional] write a `match`, or set a variable in an `if`
+    [nullish] write `unwrapOr`
+    [not-null] `x.unwrapOr(fallback)`, or test it: in the block of `if (x.isSome())`, `x` is its value
+    [as] convert a number with `toF64()`, `toI32()` and the others
+    [power] write `Math.pow`
+    [object] build it by its name: `Point(1.0, 2.0)`
+    [object-type] declare a `struct`, and write its name here
+    [spread] `xs.concat([x])` gives a longer copy, `xs.push(x)` grows an array in place
+    [step] write it after the variable, as a statement
+    [regex] use the methods of `String`, or call JavaScript's in an `extern` block of a managed module
+    [async-arrow] declare an `async fn`, and call it in the arrow function
+    [new] `Point(1.0, 2.0)`, `Map.new()`, `Set.new()`, or `Err("…")`
+    [typeof] use an `enum` for a value of several kinds, and `match` to tell them apart
+    [delete] `m.delete(key)` on a map; for a field, an `Option<T>` set to `None`
+    [function] write `(x) => x + 1`
+    [class] `struct Counter {"{"} count: i32; {"}"}`, then `impl Counter {"{"} fn next(self): i32 {"{"} … {"}"} {"}"}`
+    [try] `match (read()) {"{"} Ok(v) => …, Err(e) => … {"}"}`, or pass the error on with `?`
+    [throw] `return Err("…");`, in a function whose result is a `Result<T, String>`
+    [switch] `match (x) {"{"} 1 => …, 2 => …, _ => … {"}"}`
+    [text-pattern] compare the text, `if (kind == "add") {"{"} … {"}"} else if …`, or read it once into an `enum`, which every `match` then covers
+    [do] `while (true) {"{"} …; if (done) {"{"} break; {"}"} {"}"}`
+    [pair] keep the pair and read its parts: `const p = minmax(xs);`, then `p.0` and `p.1`
+    [fields] read each field: `const x = point.x;`
+    [array-type] write `Array<T>`
+    [union] `enum Id {"{"} Number(i32), Text(String) {"}"}`, or `Option<T>`
+    [literal-type] `enum Mode {"{"} Light, Dark {"}"}`
+    [readonly] remove `readonly`
+    [function-type] remove the names
+    [export-default] remove `default`, and import it by its name: `import {"{"} name {"}"} from "./file.peras";`
+    [export-list] write `export` before each declaration
+    [import-whole] name what you import: `import {"{"} a, b {"}"} from "./file.peras";`
+    [import-type] remove `type`
+    [import-as] import it under its own name
+    [interface-fields] replace `interface` with `struct`
+    [enum-value] remove the value; for a number or a text per case, write a function with a `match`
+    [default-parameter] give the argument at each call, or take an `Option<T>` and read it with `unwrapOr`
+    [extends] write a colon
+   *[arrow-item] `fn name(x: i32): i32 {"{"} … {"}"}`
+}
+
 # E0107
 parse-number-too-large = number `{ $literal }` is too large
 parse-number-too-large-int-label = does not fit in 64 bits
@@ -345,6 +467,24 @@ check-undefined = `{ $name }` is not defined
 check-undefined-label = not found in this scope
 check-undefined-why = A name must be declared before it is used, in this scope or an enclosing one: with `let`, `const`, `fn` or `struct`, or as a parameter.
 check-undefined-fix = declare it, or check its spelling
+check-js-global = { $kind ->
+    [none] a value that may be absent is an `Option<T>`: `None`, or `Some(value)`
+    [console] `log(text)` writes to the console, in a managed module (`.apeiron`)
+    [json] `T.fromJson(text)` reads a `T`, a structure of the program, and `x.toJson()` writes one
+    [random] the package `random-peras` draws numbers from a seed; JavaScript's own is called in an `extern` block of a managed module
+    [string] `x.toString()`, or a template, writes a value; `bytes.toText()` reads bytes
+    [number] `text.parseF64()` reads a number in a text; `x.toF64()` and the others convert one
+    [boolean] compare it: `x != 0`, `s.length > 0`
+    [parse] `text.parseI32()` and `text.parseF64()` give an `Option`: `text.parseI32().unwrapOr(0)`
+    [nan] write `x.isNaN()` or `x.isFinite()`
+    [object] a structure is copied by `copy()`, and its fields are known; a `Map` has `keys()`, `values()` and `entries()`
+    [date] the package `dates-peras` has dates and time zones; `Instant.now()` measures a time, in a managed module
+    [error] an error is a value: `return Err("…");`, in a function that gives a `Result<T, String>`
+    [self] a method names its value `self`, its first parameter
+    [storage] `storage` is the page's `localStorage`, in a managed module (`.apeiron`)
+    [clock] `Instant.now()`, or `now()`, in a managed module (`.apeiron`)
+   *[extern] declare what you need of it in an `extern` block of a managed module (`.apeiron`)
+}
 check-undefined-range = write the counted loop, `for (let i = 0; i < n; i++)`
 check-undefined-array = write `new Array(n).fill(value)`, or `Array.from({"{"} length: n {"}"}, (_, i) => value)`
 
@@ -452,6 +592,13 @@ check-mismatch-label = this is `{ $found }`
 check-mismatch-why = Peras never converts a value implicitly, not even between numbers: `i32 + f64` is an error, because a silent conversion can lose precision or overflow.
 check-mismatch-fix-convert = convert it explicitly with `.{ $method }()`
 check-mismatch-fix = use a value of type `{ $expected }`
+check-not-walked = `for…of` goes through an array, a map or a set, not a `{ $found }`
+check-not-walked-fix = { $kind ->
+    [text] `split("")` gives its characters, one at a time
+    [number] count up to it: `for (let i = 0; i < n; i++)`
+    [option] take its value out first: `match`, `unwrapOr` or `if (x.isSome())`
+   *[other] go through the elements it holds
+}
 check-whole = an integer has no `{ $method }`: it is whole already
 check-whole-label = an integer, whole already
 check-whole-fix = remove `.{ $method }()`
@@ -504,6 +651,47 @@ check-unknown-member = `{ $type }` has no field or method `{ $member }`
 check-unknown-member-label = not a member of `{ $type }`
 check-unknown-member-why = The fields of a structure come from its declaration; built-in types have a fixed set of members, such as `length` or `toF64()`.
 check-unknown-member-fix = check the name of the field or method
+check-unknown-member-list = it has `{ $members }`
+check-beyond = `{ $type }` has no `{ $member }`: it holds a `{ $part }`
+check-beyond-label = { $kind ->
+    [param] a `{ $part }` is another type at each call
+    [copy] a `{ $part }` cannot be copied
+   *[json] JSON cannot hold a `{ $part }`
+}
+check-beyond-why = { $kind ->
+    [param] JSON is written and read by the type of each value, known where the program names it. In a generic function it is not: `{ $part }` may be a number, a text or an enumeration, each written its own way.
+    [copy] A copy makes each part of a value again. A listener or a timer has one owner, who releases it, and what the browser or JavaScript gives is a place in its memory, which a copy would only name twice.
+   *[json] JSON holds numbers, booleans, texts, lists and objects. A function, a vector, a promise or an element of the page has no text there, and none could be read back.
+}
+check-beyond-fix = { $kind ->
+    [param] write the function for one type, or give it the text, already written
+    [copy] copy its other parts one by one, or pass the value itself
+   *[json] keep the `{ $part }` out of the type written as JSON, in a structure of its own
+}
+check-field-called = `{ $member }` is a field of `{ $type }`, not a method
+check-field-called-fix = read it without parentheses, `.{ $member }`
+check-js-member = { $kind ->
+    [part] `s.slice(start, end)` gives a part of a text, `s.split("")` its characters
+    [bytes] `s.toUtf8()` gives the bytes of a text, each a number
+    [plus] write `a + b`, or a template
+    [pad-end] write `s + " ".repeat(width - s.length)`
+    [trim] `s.trim()` removes the blanks at both ends
+    [order] `xs.sortBy((x) => x)` sorts texts by their characters; the order of a language goes through `Intl.Collator`, in an `extern` block
+    [regex] use `includes`, `indexOf`, `split` or `replaceAll`: Peras has no regular expression
+    [index] write `xs[i]`, and `xs[xs.length - 1]` for the last
+    [fill] `new Array(n).fill(value)` makes an array filled; write over one already made in a loop
+    [splice] `xs.shift()` and `xs.pop()` take an end away; keep the rest with `slice` and `concat`
+    [flat] push into one array in a loop, `for (const x of row) all.push(x);`
+    [copy] copy it, then change the copy: `let ys = xs.copy();`, `ys.sort();`
+    [join] `join` is of texts: `xs.map((x) => x.toString()).join(", ")`
+    [sort] `xs.sortBy((x) => x)` sorts texts; for anything else, give its key, `xs.sortBy((x) => x.name)`
+    [option] `o.unwrapOr(fallback)`, or `match (o) {"{"} Some(v) => …, None => … {"}"}`
+    [size] write `size`
+    [length] write `length`
+    [imul] write `a.wrappingMul(b)`
+    [fround] write `x.toF32()`
+   *[format] `x.toFixed(2)` writes its decimals; other formats go through `Intl.NumberFormat`, in an `extern` block
+}
 check-each = `forEach` is a loop, not a value
 check-each-label = written as a statement, its function takes the element, and its place or its key
 check-each-fix = write `xs.forEach((x) => {"{"} … {"}"});` alone on its line, or a `for…of`; to make an array, `map`
@@ -621,7 +809,8 @@ check-missing-constraint-fix = constrain the parameter: `{ $param }: { $bound }`
 check-cannot-infer = cannot tell which type `{ $param }` of `{ $name }` stands for
 check-cannot-infer-label = `{ $param }` is unknown here
 check-cannot-infer-declared = `{ $param }` declared here
-check-cannot-infer-why = The type arguments of a generic function come from its arguments, or from the type the call must have. Here neither says what it is.
+check-cannot-infer-why = What a generic function, an empty array or `None` stands for comes from its arguments, or from the type it must have. Here neither says what it is.
+check-cannot-infer-value-fix = write its type where it is declared, as in `const x: { $example } = …`
 check-cannot-infer-fix = give the result a type, as in `let xs: Array<i32> = …`, or pass a value of type `{ $param }`
 
 # E0230
@@ -814,9 +1003,9 @@ check-import-fix = { $reason ->
 
 # E0250
 check-import-cycle = these modules import each other: { $path }
-check-import-cycle-label = this import closes the cycle
-check-import-cycle-why = Each owned module is checked against what the modules it imports export, so those are checked first: a module cannot depend, even through others, on itself. A cycle of imports is refused rather than resolved, so that the order of checking is the order of the files and a reader always knows which file depends on which (decision 0022).
-check-import-cycle-fix = move what the modules of the cycle share into a new `.peras` file, which each of them imports
+check-import-cycle-label = this import is one of the cycle
+check-import-cycle-why = Each module is checked against what the modules it imports export, so those are checked first: a module cannot depend, even through others, on itself. A cycle of imports is refused rather than resolved, so that the order of checking is the order of the files and a reader always knows which file depends on which (decision 0022).
+check-import-cycle-fix = move what the modules of the cycle share into a new file, which each of them imports
 
 # E0251
 check-closure-capture = { $kind ->
@@ -869,8 +1058,18 @@ check-resource-fix = { $reason ->
 # E0246
 check-read-only = `{ $member }` of `{ $type }` can only be read
 check-read-only-label = assigned here
-check-read-only-why = The browser sets this property itself: an event's type and key, the status of a response, the body of a page. A page cannot change it.
-check-read-only-fix = read it into a variable of your own, and change that one
+check-read-only-why = { $kind ->
+    [browser] The browser sets this property itself: an event's type and key, the status of a response, the body of a page. A page cannot change it.
+    [constant] A constant of `Math` or `Number` is the same number everywhere.
+   *[other] It counts what the value holds: it changes with what is in it, never alone. In JavaScript, `xs.length = 0` empties an array; in Peras an array is emptied by giving it a new value.
+}
+check-read-only-fix = { $kind ->
+    [browser] read it into a variable of your own, and change that one
+    [constant] name a constant of your own
+    [array] `xs = [];` empties an array, `xs = xs.slice(0, n);` keeps its first `n` elements, `xs.pop()` takes the last away
+    [text] keep the part you want: `s = s.slice(0, n);`
+   *[map] `clear()` empties it, `delete(key)` takes one key away
+}
 
 # E0247
 check-extern = { $reason ->
@@ -902,6 +1101,12 @@ check-floating-promise-label = runs later, and nothing waits for it
 check-floating-promise-why = Calling an `async` function starts its work and gives a promise of its result. Without `await`, the statements after the call run before that work is done, and an error it throws is lost. Forgetting `await` is one of the commonest bugs of asynchronous code.
 check-floating-promise-fix = write `await` before the call, in an `async` function; to let it run on purpose, keep it: `const _saving = save();`
 
+# E0253
+check-lost-result = this result is never read
+check-lost-result-label = an error it holds would be lost
+check-lost-result-why = A `Result` is `Ok(value)` or `Err(error)`. Left there, the program goes on as if the call had succeeded, and nobody learns that it failed.
+check-lost-result-fix = test it, `if (r.isErr()) {"{"} … {"}"}`, take it apart with `match`, or give its error to the caller with `?`; to leave it on purpose, keep it: `const _left = save();`
+
 # E0249
 check-sort-key = an array cannot be sorted by a `{ $type }`
 check-sort-key-label = a `{ $type }`, not a number or a string
@@ -921,23 +1126,19 @@ gen-unsupported = code generation does not support { $feature ->
     [global-replace] a new array given to a module variable, which keeps its own: change its elements, `push` and `pop` them
     [global-init] this initial value of a module variable
     [global-inout] a module variable passed `inout`
-    [inout] `inout` parameters
-    [for-of] `for…of` loops
     [place] assignments to fields and elements
     [function-value] functions used as values
     [closure] arrow functions that capture a variable, used as values
     [borrow] the borrow operator `&`
-    [float-remainder] `%` on floats
     [string] strings
     [array] arrays
     [array-element] arrays of anything but numbers and booleans
-    [heap-option] options holding an array or a string
     [inout-string] `inout` strings in exported functions, which JavaScript cannot change
     [inout-export] `inout` numbers and options in exported functions: JavaScript passes them by value
-    [inout-replace] a whole new array, string, map or set given to a field of an `inout` parameter (its contents can change in place)
+    [inout-replace] a whole new array, string, map or set given to an `inout` parameter or to a field of one (its contents can change in place)
     [rc-write] writing through a shared value that an `inout` parameter holds
     [rc-export] a shared value, `Rc`, in an exported function
-    [deep-equality] `==` on arrays of maps, sets, or options that hold strings or arrays
+    [deep-equality] `==` on maps, sets and shared values, or on arrays of them, or of options and enumerations that hold strings or arrays
     [field] fields
     [index] indexing
     [try] the `?` operator
@@ -947,6 +1148,12 @@ gen-unsupported = code generation does not support { $feature ->
     [recursive-type] types that contain themselves
     [map-value] maps whose values have more than 24 scalars
     [nested-option] in a managed module, options of options, whose `Some(None)` JavaScript cannot tell from `None`
+    [json-u64] JSON of a `u64`, in an owned module
+    [json-enum-data] JSON of an enumeration whose variants hold values, in an owned module
+    [json-type] JSON of a map, a set, a result or a shared value, in an owned module
+    [vector] a vector anywhere but in a variable of a function, in a managed module
+    [enum] this enumeration
+    [rc] this shared value
    *[other] this construct
 } yet
 gen-unsupported-label = valid Peras, not compiled yet

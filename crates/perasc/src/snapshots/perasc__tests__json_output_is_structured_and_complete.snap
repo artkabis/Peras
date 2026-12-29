@@ -36,7 +36,7 @@ expression: out
                 }
               },
               "message": {
-                "text": "écris `==`",
+                "text": "écrivez `==`",
                 "id": "lex-strict-equality-label",
                 "args": {
                   "replacement": "=="
@@ -51,7 +51,7 @@ expression: out
           },
           "fix": {
             "message": {
-              "text": "remplace `===` par `==`",
+              "text": "remplacez `===` par `==`",
               "id": "lex-strict-equality-fix",
               "args": {
                 "operator": "===",
@@ -131,13 +131,13 @@ expression: out
             }
           ],
           "cause": {
-            "text": "Une chaîne doit se fermer sur la ligne où elle commence ; pour y mettre un retour à la ligne, écris `\\n`.",
+            "text": "Une chaîne doit se fermer sur la ligne où elle commence ; pour y mettre un retour à la ligne, écrivez `\\n`.",
             "id": "lex-unterminated-string-why",
             "args": {}
           },
           "fix": {
             "message": {
-              "text": "ferme la chaîne avec `\"`",
+              "text": "fermez la chaîne avec `\"`",
               "id": "lex-unterminated-string-fix",
               "args": {
                 "quote": "\""
@@ -203,7 +203,7 @@ expression: out
           },
           "fix": {
             "message": {
-              "text": "écris-le sous forme d’échappement `\\u{2067}`, qui reste visible",
+              "text": "écrivez-le sous forme d’échappement `\\u{2067}`, qui reste visible",
               "id": "lex-bidi-control-fix-escape",
               "args": {
                 "escape": "\\u{2067}"
@@ -272,7 +272,7 @@ expression: out
           },
           "fix": {
             "message": {
-              "text": "remplace − par `-`, le caractère ASCII auquel il ressemble",
+              "text": "remplacez − par `-`, le caractère ASCII auquel il ressemble",
               "id": "lex-invalid-character-fix-replace",
               "args": {
                 "character": "−",
@@ -340,7 +340,7 @@ expression: out
           },
           "fix": {
             "message": {
-              "text": "supprime `px` ; pour choisir un type, annote la variable, par exemple `let x: f32 = 5.0`",
+              "text": "supprimez `px` ; pour choisir un type, annotez la variable, par exemple `let x: f32 = 5.0`",
               "id": "lex-number-suffix-fix",
               "args": {
                 "suffix": "px"

@@ -10,7 +10,7 @@ perasc <command> [options]
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `perasc check <files…>`         | checks every file and reports every error, without building                                                                                                                                  |
 | `perasc build <file>`           | checks, then compiles one `.peras` file to WebAssembly, or one `.apeiron` file to JavaScript with the owned and managed modules it imports ([managed modules](../guide/managed.md#building)) |
-| `perasc fmt [--check] <files…>` | prints each file at a width of 100, in place; `--check` names those it would change ([formatting](../guide/formatting.md))                                                                   |
+| `perasc fmt [--check] <files…>` | formats each file in place, at a width of 100; `--check` changes none and names those it would ([formatting](../guide/formatting.md))                                                        |
 | `perasc serve`                  | answers the queries of an editor or a tool, JSON on its standard streams ([its protocol](serve.md))                                                                                          |
 | `perasc explain <code>`         | shows the page of an error code, such as `E0006`                                                                                                                                             |
 | `perasc --version`, `-V`        | shows the version                                                                                                                                                                            |
@@ -31,6 +31,7 @@ perasc <command> [options]
 | `--threads on\|off`           | `build`          | `parallel for` loops on every core of a cross-origin isolated page, on one thread elsewhere; `off` by default ([0007](../decisions/0007-threads-over-shared-memory.md))                                                                                                 |
 | `--link on\|off`              | `build`          | the runtime linked into the module's `.wasm`, so that its calls are inside one module, which the engine inlines; `on` by default, never with threads ([0016](../decisions/0016-faster-from-the-literature.md))                                                          |
 | `--imports built\|source`     | `build`          | a `.apeiron` module's imports of `.peras` and `.apeiron` files: `built`, the default, builds each next to it and imports its `.js`; `source` keeps them for a bundler, such as Vite's plugin                                                                            |
+| `--tests`                     | `build`          | a build of the file's `test` blocks, which [`vitest-peras`](../guide/tests.md) runs ([0040](../decisions/0040-tests.md))                                                                                                                                                |
 
 ## Exit codes
 

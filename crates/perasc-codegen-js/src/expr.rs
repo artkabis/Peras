@@ -386,7 +386,15 @@ impl Module<'_> {
                     format!("({a} {strict} {b})")
                 } else {
                     let eq = self.helper("$eq");
-                    format!("{negate}{eq}({a}, {b})")
+                    // A value that holds a float is not equal to itself where
+                    // that float is NaN (finding F447).
+                    let mut float = |t: &Ty| matches!(t, Ty::Float(_)).then_some(true);
+                    let nan = if self.analysis.holds(ty, &mut float) {
+                        ", true"
+                    } else {
+                        ""
+                    };
+                    format!("{negate}{eq}({a}, {b}{nan})")
                 };
             }
             BinaryOp::Lt => "<",
@@ -644,7 +652,10 @@ impl Module<'_> {
                     "undefined".to_owned()
                 }
             },
-            ExprKind::Field { base, name } => self.call_field(id, *base, name, args),
+            // A field that holds a function is a value, called as any other.
+            ExprKind::Field { base, name } if !matches!(self.ty(callee), Ty::Callback(..)) => {
+                self.call_field(id, *base, name, args)
+            }
             _ if matches!(self.ty(callee), Ty::Callback(..)) => {
                 let function = self.expr(callee);
                 let values = self.exprs(args);

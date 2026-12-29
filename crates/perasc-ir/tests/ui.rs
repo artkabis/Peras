@@ -44,6 +44,7 @@ fn check_managed(source: &str) -> Result<(), Vec<Diagnostic>> {
             types: perasc_check::module_exports(STATS)
                 .map(|(_, types)| types)
                 .unwrap_or_default(),
+            circle: None,
         }],
         path: String::new(),
     };

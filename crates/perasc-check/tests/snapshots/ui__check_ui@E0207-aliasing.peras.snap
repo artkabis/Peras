@@ -1,6 +1,5 @@
 ---
 source: crates/perasc-check/tests/ui.rs
-assertion_line: 43
 expression: out
 input_file: tests/ui/check/E0207-aliasing.peras
 ---
@@ -20,7 +19,8 @@ diagnostics:
     primary 27:16-27:19: check-alias-label
     secondary 27:11-27:14: check-alias-other-label
     cause: check-alias-why
-    fix: check-alias-fix
+    fix: check-fix-copy
+      27:19-27:19 -> ".copy()"
   error[E0207] check-alias-loop { name: "xs" }
     primary 32:5-32:7: check-alias-loop-label
     secondary 31:19-31:21: check-alias-loop-iterated-label

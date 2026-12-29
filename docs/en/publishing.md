@@ -19,12 +19,12 @@ All carry the version of the compiler ([decision 0063](decisions/0063-versions.m
 
 ## Once, before the first version
 
-1. **An account** on [npmjs.com](https://www.npmjs.com/signup). Its name is public, and so is its e-mail address, which npm gives with each package: take one made for this.
+1. **An account** on [npmjs.com](https://www.npmjs.com/signup). Its name is public, and so is its e-mail address, which npm gives with each package: take one made for this, and confirm it from the message npm sends, or it refuses to publish.
 2. **The second factor**, in the account's settings: a passkey or an application of codes. Keep the recovery codes; without them an account lost stays lost.
 3. **The organization `peras-lang`**, free for public packages: _Add Organization_, name `peras-lang`, plan _Unlimited public packages_. Nobody ever types this name: it only holds the five binaries, which `perasc` installs by itself. `peras` belongs to someone else on npm; `https://registry.npmjs.org/-/org/<name>/package` says `Scope not found` for a name still free. Another name is changed in one place, `npm/perasc/package.json`.
 4. **A token that can only put aside**: _Access Tokens_, _Generate New Token_, permission _Read and write (stage only)_ on _All packages_, for the packages do not exist yet and cannot be named; no access to organizations; an expiry of a week. Such a token can publish nothing, even stolen.
 5. **On GitHub**, in the settings of the repository:
-   - _Environments_, _New environment_, `npm`; tick _Required reviewers_ and add yourself; then, in the same page, add the secret `NPM_STAGE_TOKEN` with the token;
+   - _Environments_, _New environment_, `npm`; tick _Required reviewers_ and add yourself, and leave _Prevent self-review_ unticked, or you could not approve what you start; then, in the same page, add the secret `NPM_STAGE_TOKEN` with the token;
    - _Secrets and variables_, _Actions_, _Variables_: add `NPM_PUBLISH`, value `true`.
 
 ## A version

@@ -6,4 +6,4 @@ _Version anglaise, qui fait foi : [../en/try.md](../en/try.md)._
 
 <div id="peras-try"><p>Cette page a besoin de JavaScript et de WebAssembly pour faire tourner le compilateur.</p></div>
 
-Le compilateur donne ici le même module, octet pour octet, que `perasc build` en ligne de commande, pour chaque exemple du guide et du dépôt ([décision 0072](decisions/0072-playground.md)). Seuls les modules possédés sont compilés ici, le défaut de `perasc build` ; les modules gérés, `.apeiron`, sont une étape suivante. Pour installer Peras sur une machine, voir [les premiers pas](guide/getting-started.md).
+Le compilateur donne ici le même module, octet pour octet, que `perasc build` en ligne de commande, pour chaque exemple du guide et du dépôt ([décision 0072](decisions/0072-playground.md)). Seuls les modules owned sont compilés ici, le défaut de `perasc build` ; les modules managed, `.apeiron`, sont une étape suivante. Pour installer Peras sur une machine, voir [les premiers pas](guide/getting-started.md).

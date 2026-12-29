@@ -1,0 +1,7 @@
+// The same in a managed module, where JavaScript would do it: `xs[2]` was
+// then `undefined`, given back as an `i32` (F442).
+export fn emptied(xs: inout Array<i32>, seen: inout Set<String>): i32 {
+  xs.length = 100;
+  seen.size = 0;
+  return xs[2];
+}

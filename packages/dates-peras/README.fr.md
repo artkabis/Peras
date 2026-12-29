@@ -36,16 +36,16 @@ export fn due(text: String): String {
 
 **Un instant** est un nombre de millisecondes depuis 1970, le `Date.now()` de JavaScript : `instantToIso(ms)` l’écrit comme `toISOString()`, `parseInstant(text)` le lit, et donne `None` quand le texte ne dit pas son décalage, `Z` ou `+01:00`. `isLeapYear(year)` et `daysInMonth(year, month)` les complètent.
 
-## Dans un module géré
+## Dans un module managed
 
-Sa moitié gérée, `src/index.apeiron`, contient les mêmes dates et les fuseaux, dont les règles sont celles du moteur (`Intl`) :
+Sa moitié managed, `src/index.apeiron`, contient les mêmes dates et les fuseaux, dont les règles sont celles du moteur (`Intl`) :
 
 - `now()`, l’instant ; `hereZone()`, le fuseau de la machine, `"Europe/Paris"`.
 - `inZone(ms, zone)`, la date et l’heure que montrent les horloges d’un fuseau, `None` pour un fuseau que le moteur ne connaît pas.
 - `fromZone(at, zone)`, l’instant en retour. Au changement d’heure, une heure montrée deux fois est la première, et une heure sautée est décalée du changement, comme le fait `Temporal`.
 
-L’import est le même, `from "dates-peras"` : chaque mode prend sa moitié ([décision 0091](../../docs/fr/decisions/0091-packages-in-managed-modules.md)). Un module possédé ne lit ni l’horloge ni un fuseau : la page lui donne l’instant, ou la date.
+L’import est le même, `from "dates-peras"` : chaque mode prend sa moitié ([décision 0091](../../docs/fr/decisions/0091-packages-in-managed-modules.md)). Un module owned ne lit ni l’horloge ni un fuseau : la page lui donne l’instant, ou la date.
 
 ## À savoir
 
-Une année est entre -271 821 et 275 760, comme celles de JavaScript ; rien ne vérifie que `addDays` y reste. Dans un module possédé, les quatre programmes mesurés prennent 0,03 à 0,84 du temps qu’ils prennent avec `Date` ; dans un module géré, 0,08 à 1,13.
+Une année est entre -271 821 et 275 760, comme celles de JavaScript ; rien ne vérifie que `addDays` y reste. Dans un module owned, les quatre programmes mesurés prennent 0,03 à 0,84 du temps qu’ils prennent avec `Date` ; dans un module managed, 0,08 à 1,13.

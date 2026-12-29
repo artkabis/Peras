@@ -42,8 +42,8 @@ fn bits64(v: u128, k: usize) -> u64 {
     ((v >> (64 * k)) & 0xffff_ffff_ffff_ffff) as u64
 }
 
-/// `f32x4.min` and its kind: NaN if either is, and -0 below +0.
-fn fmin<T: Float>(a: T, b: T) -> T {
+/// `f64.min`, `f32x4.min` and their kind: NaN if either is, and -0 below +0.
+pub(crate) fn fmin<T: Float>(a: T, b: T) -> T {
     if a.nan() || b.nan() {
         T::quiet_nan()
     } else if a.zero() && b.zero() {
@@ -55,7 +55,7 @@ fn fmin<T: Float>(a: T, b: T) -> T {
     }
 }
 
-fn fmax<T: Float>(a: T, b: T) -> T {
+pub(crate) fn fmax<T: Float>(a: T, b: T) -> T {
     if a.nan() || b.nan() {
         T::quiet_nan()
     } else if a.zero() && b.zero() {
@@ -67,7 +67,7 @@ fn fmax<T: Float>(a: T, b: T) -> T {
     }
 }
 
-trait Float: Copy + PartialOrd {
+pub(crate) trait Float: Copy + PartialOrd {
     fn nan(self) -> bool;
     fn zero(self) -> bool;
     fn negative(self) -> bool;

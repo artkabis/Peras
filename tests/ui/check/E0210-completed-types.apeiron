@@ -1,0 +1,32 @@
+// What the arms of a `match`, the elements of an array and the two sides of
+// `==` leave unsaid, the others say. A comparison with `None` had no type, and
+// was returned as a `String`.
+export fn compared(a: Option<i32>): String {
+  return a == None;
+}
+
+export fn first(a: Option<i32>): String {
+  return None == a;
+}
+
+export fn arms(n: i32): String {
+  const r = match (n > 0) {
+    true => Err("no"),
+    false => Ok(n),
+  };
+  return r.unwrapOr("text");
+}
+
+export fn elements(n: i32): String {
+  const xs = [None, Some(n)];
+  return xs[0].unwrapOr("text");
+}
+
+export fn fine(n: i32): i32 {
+  const xs = [Err("no"), Ok(n)];
+  const o = match (n > 0) {
+    true => None,
+    false => Some(n),
+  };
+  return xs[1].unwrapOr(2) + o.unwrapOr(1);
+}

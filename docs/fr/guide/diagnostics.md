@@ -12,7 +12,7 @@ erreur[E0006] : `===` n’existe pas en Peras
    |                    ^^^ écris `==`
    |
    = pourquoi : Peras ne convertit jamais les types implicitement : `==` et `!=` comparent donc déjà strictement, comme `===` et `!==` en JavaScript.
-   = correction : remplace `===` par `==`
+   = correction : remplacez `===` par `==`
    |
  3 -     const zero = b === 0.0;
  3 +     const zero = b == 0.0;
@@ -31,7 +31,7 @@ erreur[E0006] : `===` n’existe pas en Peras
 
 ## Toutes les erreurs d’un coup
 
-Le compilateur signale toutes les erreurs d’un fichier en une passe, au plus 50 par fichier, et jamais la conséquence d’une autre erreur : une faute, un message.
+Le compilateur signale toutes les erreurs d’un fichier en une passe, au plus 50 par fichier. Une faute doit donner un message : là où une en donne deux, la seconde est un bug du compilateur, [à signaler](https://github.com/artkabis/Peras/issues).
 
 ## En anglais
 

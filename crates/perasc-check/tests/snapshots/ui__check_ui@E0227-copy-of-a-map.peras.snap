@@ -1,0 +1,16 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0227-copy-of-a-map.peras
+---
+diagnostics:
+  error[E0227] check-constraint { ty: "Map<i32, i32>", bound: "Copy" }
+    primary 14:15-14:21: check-constraint-label { ty: "Map<i32, i32>", param: "T" }
+    secondary 7:9-7:10: check-constraint-declared { param: "T", bound: "Copy" }
+    cause: check-constraint-why
+    fix: check-constraint-fix { param: "T", bound: "Copy" }
+  error[E0227] check-constraint { ty: "Table", bound: "Copy" }
+    primary 14:37-14:53: check-constraint-label { ty: "Table", param: "T" }
+    secondary 7:9-7:10: check-constraint-declared { param: "T", bound: "Copy" }
+    cause: check-constraint-why
+    fix: check-constraint-fix { param: "T", bound: "Copy" }

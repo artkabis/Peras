@@ -1,0 +1,143 @@
+// What JavaScript names, Peras names alike: each function here is one call of
+// a method or an operator, compared with JavaScript's in both modes
+// (`e2e/javascript.test.ts`).
+
+// Texts.
+export fn upper(s: String): String {
+  return s.toUpperCase();
+}
+export fn lower(s: String): String {
+  return s.toLowerCase();
+}
+export fn trimmed(s: String): String {
+  return s.trim();
+}
+export fn characters(s: String): Array<String> {
+  return s.split("");
+}
+export fn parts(s: String): Array<String> {
+  return s.split(",");
+}
+export fn replaced(s: String, from: String, to: String): String {
+  return s.replace(from, to);
+}
+export fn replacedAll(s: String, from: String, to: String): String {
+  return s.replaceAll(from, to);
+}
+export fn found(s: String, part: String): Array<bool> {
+  return [s.includes(part), s.startsWith(part), s.endsWith(part)];
+}
+export fn repeated(s: String, n: i32): String {
+  return s.repeat(n);
+}
+export fn encoded(s: String): String {
+  return encodeURIComponent(s);
+}
+export fn joined(xs: Array<String>): String {
+  return xs.join("-");
+}
+export fn sortedTexts(xs: Array<String>): Array<String> {
+  let ys = xs.copy();
+  ys.sortBy((s) => s);
+  return ys;
+}
+
+// Texts, by their places: JavaScript counts UTF-16 units, an owned module
+// bytes.
+export fn length(s: String): i32 {
+  return s.length;
+}
+export fn place(s: String, part: String): i32 {
+  return s.indexOf(part);
+}
+export fn sliced(s: String, start: i32, end: i32): String {
+  return s.slice(start, end);
+}
+export fn padded(s: String, width: i32, fill: String): String {
+  return s.padStart(width, fill);
+}
+
+// Floats.
+export fn rounded(x: f64): Array<f64> {
+  return [Math.round(x), Math.floor(x), Math.ceil(x), Math.abs(x), Math.sqrt(x)];
+}
+export fn functions(x: f64): Array<f64> {
+  return [Math.sin(x), Math.cos(x), Math.tan(x), Math.exp(x), Math.log(x)];
+}
+export fn pairs(x: f64, y: f64): Array<f64> {
+  return [Math.min(x, y), Math.max(x, y), Math.pow(x, y), Math.atan2(x, y), x % y, x / y];
+}
+export fn written(x: f64): Array<f64> {
+  return [Math.min(x, 0.0), Math.max(x, 0.0), Math.min(x, -0.0), Math.max(x, 1.0), x.clamp(0.0, 1.0)];
+}
+export fn texts(x: f64): Array<String> {
+  return [x.toString(), `${x}`, x.toFixed(2), x.toFixed(0)];
+}
+export fn compared(x: f64, y: f64): Array<bool> {
+  return [x == y, x != y, x < y, x <= y, Number.isNaN(x), Number.isFinite(x)];
+}
+export fn far(x: f64, y: f64): f64 {
+  return Math.hypot(x, y);
+}
+
+// Lists of floats.
+export fn sorted(xs: Array<f64>): Array<f64> {
+  let ys = xs.copy();
+  ys.sort();
+  return ys;
+}
+export fn holds(xs: Array<f64>, x: f64): bool {
+  return xs.includes(x);
+}
+export fn placeOf(xs: Array<f64>, x: f64): i32 {
+  return xs.indexOf(x);
+}
+export fn extremes(xs: Array<f64>): Array<f64> {
+  let low = Infinity;
+  for (const x of xs) {
+    low = Math.min(low, x);
+  }
+  return [low, xs.reduce((most, x) => Math.max(most, x), -Infinity)];
+}
+export fn capped(xs: Array<f64>, most: f64): Array<f64> {
+  let ys = xs.copy();
+  for (let i = 0; i < ys.length; i++) {
+    ys[i] = Math.min(ys[i], most);
+  }
+  return ys;
+}
+export fn alike(xs: Array<f64>): bool {
+  return xs == xs;
+}
+
+// Integers.
+export fn shifts(a: i32, n: i32): Array<i32> {
+  return [a << n, a >> n, ~a, a & n, a | n, a ^ n];
+}
+export fn unsignedShift(a: i32, n: i32): u32 {
+  return a >>> n;
+}
+export fn divided(a: i32, b: i32): Array<i32> {
+  return [a / b, a % b];
+}
+export fn multiplied(a: i32, b: i32): i32 {
+  return a.wrappingMul(b);
+}
+export fn narrowed(a: i32): Array<i32> {
+  return [a.toI8().toI32(), a.toU8().toI32(), a.toI16().toI32(), a.toU16().toI32()];
+}
+
+// Maps.
+export fn counted(words: Array<String>): Array<String> {
+  let counts: Map<String, i32> = Map.new();
+  for (const word of words) {
+    counts.set(word.copy(), counts.get(word).unwrapOr(0) + 1);
+  }
+  counts.delete("a");
+  counts.set("a", 0);
+  let out: Array<String> = [];
+  for (const [word, count] of counts) {
+    out.push(`${word}:${count}`);
+  }
+  return out;
+}

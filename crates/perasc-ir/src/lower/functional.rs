@@ -697,7 +697,12 @@ impl Lowering<'_> {
                     let needle = self.value_as(state, arg, Mode::Borrow).into_iter().next()?;
                     runtime(F::ArrIndexOfStr, vec![buffer, needle])
                 } else {
-                    self.search(state, &buffer, *columns.first()?, arg)
+                    self.search(
+                        state,
+                        &buffer,
+                        *columns.first()?,
+                        (arg, method == "includes"),
+                    )
                 };
                 let value = if method == "includes" {
                     super::binary(BinOp::Ge, index, int(0))
@@ -711,9 +716,18 @@ impl Lowering<'_> {
     }
 
     /// The index of the first element of a column of numbers equal to the
-    /// value of `arg`, or -1: a loop that stops when it finds it.
-    fn search(&mut self, state: &mut FnState, buffer: &Expr, elem: Elem, arg: ExprId) -> Expr {
+    /// value of `arg`, or -1: a loop that stops when it finds it. `includes`
+    /// finds NaN, as JavaScript's does, where `indexOf` finds none.
+    fn search(
+        &mut self,
+        state: &mut FnState,
+        buffer: &Expr,
+        elem: Elem,
+        (arg, includes): (ExprId, bool),
+    ) -> Expr {
         let value = self.expr(state, arg);
+        let float = matches!(value.ty, Ty::F32 | Ty::F64);
+        let nan = includes && float && written(&value).is_none();
         let wanted = state.temp(value.ty);
         state.pre.push(Stmt::Set(wanted, value));
         let index = state.temp(Ty::I32);
@@ -721,11 +735,14 @@ impl Lowering<'_> {
         let i = state.temp(Ty::I32);
         state.pre.push(Stmt::Set(i, int(0)));
         let i_expr = super::local_expr(state, i);
-        let found = super::binary(
-            BinOp::Eq,
-            element_at(buffer, &i_expr, elem, false),
-            super::local_expr(state, wanted),
-        );
+        let element = element_at(buffer, &i_expr, elem, false);
+        let wanted = super::local_expr(state, wanted);
+        let mut found = super::binary(BinOp::Eq, element.clone(), wanted.clone());
+        if nan {
+            let differs = |x: Expr| super::binary(BinOp::Ne, x.clone(), x);
+            let both = super::binary(BinOp::And, differs(wanted), differs(element));
+            found = super::binary(BinOp::Or, found, both);
+        }
         state.pre.push(Stmt::Loop {
             cond: Some(super::binary(BinOp::Lt, i_expr.clone(), length(buffer))),
             body: vec![Stmt::If {
@@ -826,7 +843,10 @@ impl Lowering<'_> {
     }
 
     /// `a.min(b)`, `a.max(b)`, `a.clamp(lo, hi)`: the value chosen by a
-    /// comparison, in a temporary.
+    /// comparison, in a temporary. Of two floats, as JavaScript's `Math.min`
+    /// and `Math.max` choose: NaN when either is, and -0 below 0 (finding
+    /// F443). A bound written in the code is no NaN: a comparison is then
+    /// enough, one that takes it for the other zero where it is one.
     pub(super) fn ordering(
         &mut self,
         state: &mut FnState,
@@ -834,41 +854,66 @@ impl Lowering<'_> {
         method: &str,
         (args, unsigned): (&[ExprId], bool),
     ) -> Option<Expr> {
-        // Unsigned integers compare as unsigned (decision 0024).
-        let (lt, gt) = if unsigned {
-            (BinOp::LtU, BinOp::GtU)
-        } else {
-            (BinOp::Lt, BinOp::Gt)
-        };
-        let ops: &[BinOp] = match method {
-            // Replaced when the other is smaller, or larger.
-            "min" => &[lt],
-            "max" => &[gt],
-            "clamp" => &[lt, gt],
+        // Whether each bound gives the smaller of the two.
+        let smaller: &[bool] = match method {
+            "min" => &[true],
+            "max" => &[false],
+            "clamp" => &[false, true],
             _ => return None,
         };
+        let clamp = smaller.len() == 2;
+        let float = matches!(receiver.ty, Ty::F32 | Ty::F64);
         let result = state.temp(receiver.ty);
         state.pre.push(Stmt::Set(result, receiver));
-        for (&op, &arg) in ops.iter().zip(args) {
+        for (&smaller, &arg) in smaller.iter().zip(args) {
             let bound = self.expr(state, arg);
+            let current = super::local_expr(state, result);
+            let number = written(&bound);
+            if float && number.is_none() {
+                let op = if smaller { BinOp::Min } else { BinOp::Max };
+                let chosen = super::binary(op, current, bound);
+                state.pre.push(Stmt::Set(result, chosen));
+                continue;
+            }
+            let zero = number.is_some_and(|n| n == 0.0 && n.is_sign_negative() == smaller);
             let bound_local = state.temp(bound.ty);
             state.pre.push(Stmt::Set(bound_local, bound));
-            let current = super::local_expr(state, result);
             let bound = super::local_expr(state, bound_local);
             // `min`: other < current; clamp: current < lo, then current > hi.
-            let cond = if method == "clamp" {
-                super::binary(op, current, bound.clone())
+            // Unsigned integers compare as unsigned (decision 0024).
+            let op = match (smaller != clamp, unsigned, zero) {
+                (true, true, _) => BinOp::LtU,
+                (true, _, true) => BinOp::Le,
+                (true, ..) => BinOp::Lt,
+                (_, true, _) => BinOp::GtU,
+                (.., true) => BinOp::Ge,
+                _ => BinOp::Gt,
+            };
+            let (a, b) = if clamp {
+                (current, bound.clone())
             } else {
-                super::binary(op, bound.clone(), current)
+                (bound.clone(), current)
             };
             state.pre.push(Stmt::If {
-                cond,
+                cond: super::binary(op, a, b),
                 then: vec![Stmt::Set(result, bound)],
                 otherwise: Vec::new(),
             });
         }
         Some(super::local_expr(state, result))
     }
+}
+
+/// The number a float written in the code is, `0.5` or `-1.0`; none for NaN.
+fn written(value: &Expr) -> Option<f64> {
+    let number = match &value.kind {
+        #[allow(clippy::cast_possible_truncation)]
+        ExprKind::Const(Const::Float(x)) if value.ty == Ty::F32 => f64::from(*x as f32),
+        ExprKind::Const(Const::Float(x)) => *x,
+        ExprKind::Unary(UnOp::Neg, x) => -written(x)?,
+        _ => return None,
+    };
+    (!number.is_nan()).then_some(number)
 }
 
 /// A buffer to be kept: the value itself when it is owned, a copy when it is

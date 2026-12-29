@@ -1,0 +1,28 @@
+// A length follows what a value holds: written alone, it was lost (F442).
+let pool: Array<f64> = [1.0];
+
+struct Bag {
+  items: Array<i32>;
+}
+
+fn bump(n: inout i32): void {
+  n += 1;
+}
+
+export fn emptied(xs: inout Array<i32>, bag: inout Bag, seen: inout Map<String, i32>): i32 {
+  xs.length = 0;
+  xs.length += 1;
+  xs.length++;
+  bump(&xs.length);
+  bag.items.length = 0;
+  pool.length = 0;
+  seen.size = 0;
+  let text = "abc";
+  text.length = 1;
+  return xs.length + text.length;
+}
+
+export fn circle(r: f64): f64 {
+  Math.PI = 3.0;
+  return Math.PI * r;
+}

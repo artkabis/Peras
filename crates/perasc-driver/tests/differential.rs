@@ -103,18 +103,29 @@ const BYTES: [&str; 6] = [
     "let line = [i, acc % 7, 3]; line.unshift(acc % 5); line.push(i * 2); const front = line.shift().unwrapOr(-1); acc += front * 3 + line.shift().unwrapOr(0) + line.length; let said = `${k},${s},b`.split(\",\"); said.unshift(`${i}`); const heard = said.shift().unwrapOr(\"\"); acc += heard.length * 5 + said.shift().unwrapOr(\"none\").length + said.length;",
 ];
 
+/// `==` on options, structures, results and enumerations, their texts and
+/// arrays among them, a value with an effect on either side (finding F455).
+const EQUAL: [&str; 4] = [
+    "const o1 = nums.get(i % 5); if (o1 == nums.get(i % 3)) { acc += 3; } if (o1 != Some(acc % 7)) { acc += 1; } if (nums.get(i % 9) == None) { acc += 2; } if (names.get(i % 4) == names.get(i % 3)) { acc += 7; } if (names.get(i % 5) == Some(k.copy())) { acc += 11; }",
+    "if (duo(bumped(i), acc % 5) == duo(i % 3, bumped(acc % 9))) { acc += 5; } if (Pair(\"m\", bumped(i) % 4) == made(i)) { acc += 13; } if (pairs.get(k) != Some(Pair(k.copy(), i % 3))) { acc += 1; }",
+    "const seen = kind(i % 7); if (seen == Kind.Zero || seen == kind(acc % 7)) { acc += 3; } if (seen != Kind.Two(`${i % 2}`, [i % 3, 1])) { acc += 1; } let turns = 0; while (kind(turns) != seen) { turns += 1; } acc += turns * 2; if (halved(i) == halved(acc % 6)) { acc += 17; }",
+    // An enumeration that holds a text or an array, moved, copied, assigned
+    // and kept (finding F457).
+    "const kd = kind(i); let bag: Array<Kind> = []; bag.push(kd.copy()); bag.push(kd); let at = Kind.Zero; if (i % 2 == 0) { at = kind(acc % 5); } bag.push(at); let last = bag.pop().unwrapOr(Kind.One(4)); if (acc % 4 == 1) { last = Kind.Two(k.copy(), [i % 3]); } acc += weight(last); for (const kk of bag) { acc += weight(kk) * 2; } let by: Map<i32, Kind> = Map.new(); by.set(i % 3, last); acc += weight(by.get(1).unwrapOr(kind(i + 1)));",
+];
+
 fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
     // Decision 0069: the three statements of `LENT`.
     let base = if depth == 0 { 66 } else { 67 };
     // Decision 0074: the three statements of `PADS`.
     // Decision 0045: the two statements that narrow an option through
     // `&&`, `||`, `!` and `else`.
-    let choices = base + 3 + PADS.len() + BYTES.len() + 2;
+    let choices = base + 3 + PADS.len() + BYTES.len() + EQUAL.len() + 2;
     let k = key(r);
     let v = value(r);
     let line = match r.below(choices) {
         c if c >= base && c < base + 3 => LENT[c - base].to_owned(),
-        c if (base + 3..choices - 2).contains(&c) => [&PADS[..], &BYTES].concat()[c - base - 3].to_owned(),
+        c if (base + 3..choices - 2).contains(&c) => [&PADS[..], &BYTES, &EQUAL].concat()[c - base - 3].to_owned(),
         c if c == choices - 1 => "const o = nums.get(i % 7); if (o.isSome() && o % 3 == 1) { acc += o; } if (o.isNone() || o > 40) { acc += 1; continue; } acc += o * 2;".to_owned(),
         c if c == choices - 2 => "const o = nums.get(i % 5); if (o.isNone()) { acc += 3; } else { acc += o % 9; } const q = names.get(i % 6); if (!q.isSome()) { acc += 2; continue; } acc += q.length; if (!(o.isNone() || o < 5)) { acc += o; }".to_owned(),
         0 => format!("if (!m.has({k})) {{ m.set({}, {v}); }}", owned_key(&k)),
@@ -230,7 +241,9 @@ fn statement(r: &mut XorShift, depth: u32, out: &mut String, indent: &str) {
         // Decision 0048: `min`, `max` and `clamp` on integers and floats,
         // NaN and a zero's sign among them, and an `if` that sets a local to
         // one of two values, one branch or two.
-        49 => "const lo = i % 9 - 4; const hi = acc % 11; acc += lo.min(hi) + lo.max(hi) + (acc % 50).clamp(lo, lo + 6); const fl = i.toF64() * 0.5 - 3.0; const g = fl.min(-0.0); const h = (0.0 * fl).max(-0.0); if (1.0 / h < 0.0) { acc += 2; } const nn = fl.max(0.0 / 0.0); if (nn != nn) { acc += 5; } acc += (fl.clamp(-1.5, 2.5) * 4.0).toI32() + (g * 2.0).toI32();".to_owned(),
+        // against another variable too: against a number written, they are an
+        // `if`, and a compiler whose `max` was `min` passed (method M120).
+        49 => "const lo = i % 9 - 4; const hi = acc % 11; acc += lo.min(hi) + lo.max(hi) + (acc % 50).clamp(lo, lo + 6); const fl = i.toF64() * 0.5 - 3.0; const g = fl.min(-0.0); const h = (0.0 * fl).max(-0.0); if (1.0 / h < 0.0) { acc += 2; } const nn = fl.max(0.0 / 0.0); if (nn != nn) { acc += 5; } acc += (fl.clamp(-1.5, 2.5) * 4.0).toI32() + (g * 2.0).toI32(); const other = lo.toF64() * 0.75; acc += (fl.max(other) * 4.0).toI32() * 3 + (fl.min(other) * 4.0).toI32(); const thin = fl.toF32(); acc += (thin.max(other.toF32()) * 4.0).toI32() * 5 + (thin.min(other.toF32()) * 4.0).toI32();".to_owned(),
         50 => "let pick = i; if (acc % 3 == 1) { pick = acc % 17; } let other = 0; if (i > 5) { other = i * 2; } else { other = acc % 13 - 4; } acc += pick + other; const ff = i.toF64(); let fv = ff * 0.5; if (ff > 3.0) { fv = -0.0; } if (1.0 / fv < 0.0) { acc += 1; } let tiny = fv; if (fv > ff) { tiny = ff; } acc += (tiny * 3.0).toI32();".to_owned(),
         // Decision 0049: counted loops that call small functions, one that
         // writes an element, and index by a mask times a constant and by an
@@ -312,6 +325,37 @@ fn twin(a: i32, b: i32): Duo {
 
 fn flip(p: Duo): Duo {
   return Duo(p.hi + 1, p.lo);
+}
+
+enum Kind {
+  Zero,
+  One(i32),
+  Two(String, Array<i32>),
+}
+
+fn kind(i: i32): Kind {
+  if (i % 3 == 0) {
+    return Kind.Zero;
+  }
+  if (i % 3 == 1) {
+    return Kind.One(i % 2);
+  }
+  return Kind.Two(`${i % 2}`, [i % 3, 1]);
+}
+
+fn weight(k: Kind): i32 {
+  return match (k) {
+    Kind.Zero => 1,
+    Kind.One(n) => n + 3,
+    Kind.Two(s, xs) => s.length * 5 + xs.length * 7 + xs[0],
+  };
+}
+
+fn halved(i: i32): Result<i32, String> {
+  if (i % 2 == 0) {
+    return Ok(i / 2);
+  }
+  return Err(`odd ${i % 5}`);
 }
 
 fn once(i: i32): i32 {

@@ -480,12 +480,15 @@ impl Lowering<'_> {
     }
 
     /// Whether a call goes through a function value: its callee is a
-    /// variable, a parameter, or any expression other than the name of a
-    /// function or a method.
+    /// variable, a parameter, a field that holds a function, or any
+    /// expression other than the name of a function or a method.
     pub(super) fn is_value_callee(&self, state: &FnState, callee: ExprId) -> bool {
         match &self.ast.expr(callee).kind {
             AstExpr::Name(symbol) => state.lookup(*symbol).is_some(),
-            AstExpr::Field { .. } => false,
+            // A method has no type of its own.
+            AstExpr::Field { .. } => {
+                matches!(self.check_type(callee), Some(CheckTy::Callback(..)))
+            }
             _ => true,
         }
     }

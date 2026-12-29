@@ -1,0 +1,40 @@
+// An enumeration that holds a text moves as a text does: a loop, a parameter
+// and a pattern only lend it, and it is not used after it moved. It was taken
+// for a number, and stopped the compiler later.
+enum Shape {
+  Empty,
+  Named(String),
+}
+
+export fn kept(n: i32): i32 {
+  const shapes = [Shape.Empty, Shape.Named(`n${n}`)];
+  let out: Array<Shape> = [];
+  for (const s of shapes) {
+    out.push(s);
+  }
+  return out.length;
+}
+
+fn given(s: Shape): Shape {
+  return s;
+}
+
+fn twice(n: i32): Array<Shape> {
+  const s = Shape.Named(`n${n}`);
+  return [s, s];
+}
+
+export fn pairs(n: i32): i32 {
+  return twice(n).length + match (given(Shape.Empty)) {
+    Shape.Empty => 0,
+    Shape.Named(name) => name.length,
+  };
+}
+
+export fn options(xs: Array<Option<String>>): i32 {
+  let out: Array<Option<String>> = [];
+  for (const x of xs) {
+    out.push(x);
+  }
+  return out.length;
+}

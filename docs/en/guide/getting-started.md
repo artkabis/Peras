@@ -108,4 +108,4 @@ error[E0203]: variable `unused` is never read
 
 Nothing is built until every error is fixed. `--lang fr` shows the same messages in French; `perasc explain E0203` shows the page about this error.
 
-Next: [values and variables](basics.md).
+Next: [coming from TypeScript](typescript.md), or straight to [values and variables](basics.md).

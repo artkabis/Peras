@@ -1,0 +1,31 @@
+// What an unknown value is used for reports nothing more: one mistake, one
+// error, a `match` on it, its variants and their names included.
+enum Shape {
+  Dot,
+  Line(i32, i32),
+}
+
+export fn typo(n: i32): i32 {
+  const v = missing(n);
+  return match (v) {
+    Some(got) => got + 1,
+    None => 0,
+  };
+}
+
+export fn method(n: i32): i32 {
+  const v = n.nothing();
+  return match (v) {
+    Shape.Dot => 0,
+    Shape.Line(a, b) => a + b,
+  };
+}
+
+export fn variant(n: i32): i32 {
+  const s = Shape.Line(n, 2);
+  return match (s) {
+    Shape.Dot => 0,
+    Shape.Lines(a, b) => a + b,
+    Shape.Line(a) => a,
+  };
+}

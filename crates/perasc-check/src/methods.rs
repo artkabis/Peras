@@ -864,11 +864,15 @@ impl<'a> Checker<'a> {
         let Some(key) = self.type_key(ty) else {
             return Vec::new();
         };
-        self.methods
+        let mut names: Vec<String> = self
+            .methods
             .keys()
             .filter(|(k, _)| *k == key)
             .map(|(_, n)| n.clone())
-            .collect()
+            .collect();
+        // Shown to the reader: the same at each run, whatever the table's.
+        names.sort();
+        names
     }
 
     /// `T.fromJson(text)`, `T` a structure or an enumeration of the program
@@ -899,11 +903,12 @@ impl<'a> Checker<'a> {
             binding.used = true;
         }
         self.resolved.insert(base, index);
-        let ty = self
+        let named = self
             .scopes
             .bindings
             .get(index)
             .map_or(Ty::Error, |b| b.ty.clone());
+        let ty = self.json_type(at, &named, name.span);
         self.check_args(at.args, &[Ty::String]);
         if at.args.len() != 1 {
             self.report(errors::argument_count(
@@ -937,9 +942,80 @@ impl<'a> Checker<'a> {
                 None,
             ));
         }
+        if let Some(part) = self.beyond_json(receiver) {
+            self.report(errors::beyond(name.span, receiver, "toJson", &part));
+            return Some(Ty::Error);
+        }
         self.json_calls
             .insert(at.call, crate::JsonCall::To(receiver.clone()));
         Some(Ty::String)
+    }
+
+    /// The type `T.fromJson(text)` reads: a generic one is the instance the
+    /// call is expected to give, `const r: Result<Page<i32>, String> = …`.
+    fn json_type(&mut self, at: &CallSite<'_>, named: &Ty, span: Span) -> Ty {
+        let (param, declared) = match named {
+            Ty::Struct(id, _) => match self.structs.get(id.0) {
+                Some(def) => (def.generics.first(), def.span),
+                None => return Ty::Error,
+            },
+            Ty::Enum(id, _) => match self.enums.get(id.0) {
+                Some(def) => (def.generics.first(), def.span),
+                None => return Ty::Error,
+            },
+            _ => return Ty::Error,
+        };
+        let ty = match (param, at.expected) {
+            (None, _) => named.clone(),
+            (Some(_), Some(Ty::Result(ok, _))) if self.is_instance(ok, named) => (**ok).clone(),
+            (Some(param), _) => {
+                let param = param.name.clone();
+                self.report(errors::cannot_infer(span, &param, "fromJson", declared));
+                return Ty::Error;
+            }
+        };
+        if let Some(part) = self.beyond_json(&ty) {
+            self.report(errors::beyond(span, &ty, "fromJson", &part));
+            return Ty::Error;
+        }
+        ty
+    }
+
+    /// Whether `ty` is an instance of the generic structure or enumeration
+    /// `of`, `Page<i32>` of `Page`.
+    fn is_instance(&self, ty: &Ty, of: &Ty) -> bool {
+        match (ty, of) {
+            (Ty::Struct(id, _), Ty::Struct(generic, _)) => self
+                .structs
+                .get(id.0)
+                .and_then(|def| def.origin.as_ref())
+                .is_some_and(|(origin, _)| origin == generic),
+            (Ty::Enum(id, _), Ty::Enum(generic, _)) => self
+                .enums
+                .get(id.0)
+                .and_then(|def| def.origin.as_ref())
+                .is_some_and(|(origin, _)| origin == generic),
+            _ => false,
+        }
+    }
+
+    /// What JSON has no way to write in a value of this type: a function, a
+    /// vector, what JavaScript gave, or a type parameter, another type at
+    /// each call.
+    fn beyond_json(&self, ty: &Ty) -> Option<Ty> {
+        self.held_part(ty, &mut Vec::new(), |part| {
+            matches!(
+                part,
+                Ty::Fn(..)
+                    | Ty::Callback(..)
+                    | Ty::Vector(_)
+                    | Ty::Host(_)
+                    | Ty::Opaque(..)
+                    | Ty::Promise(_)
+                    | Ty::Param(..)
+                    | Ty::Void
+            )
+        })
     }
 
     /// `T.fromJson(text)` (decision 0038, j1).

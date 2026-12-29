@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/guide/frame.md](../../en/guide/frame.md)._
 
-Une fonction appelée à chaque image, soixante fois par seconde, ne devrait créer ni tableau ni chaîne : dans un module possédé, chacun est un bloc de la mémoire WebAssembly, et un bloc pour lequel la mémoire n’a plus de place la fait grandir. Quand elle grandit, chaque vue que JavaScript en garde, les pixels du canvas compris, devient caduque. Marquée `@frame`, une fonction est prouvée par le compilateur ne rien créer ([décision 0081](../decisions/0081-the-frame-rule.md)).
+Une fonction appelée à chaque image, soixante fois par seconde, ne devrait créer ni tableau ni chaîne : dans un module owned, chacun est un bloc de la mémoire WebAssembly, et un bloc pour lequel la mémoire n’a plus de place la fait grandir. Quand elle grandit, chaque vue que JavaScript en garde, les pixels du canvas compris, devient caduque. Marquée `@frame`, une fonction est prouvée par le compilateur ne rien créer ([décision 0081](../decisions/0081-the-frame-rule.md)).
 
 ## La règle
 
@@ -46,7 +46,7 @@ export fn brightest(pixels: Array<i32>, least: i32): i32 {
 
 Un tableau donné à une fonction `@frame` est un `PerasArray`, créé une fois par `__perasHeap.array` et passé à chaque image sans copie. Un tableau JavaScript ordinaire est refusé par une `TypeError` qui nomme le paramètre, au lieu d’être copié dans la mémoire du module comme pour une fonction ordinaire : cette copie est l’allocation que la règle tient à l’écart.
 
-`@frame` appartient aux modules possédés (`.peras`) : la mémoire d’un module géré est celle du ramasse-miettes, et l’attribut y est refusé ([E0243](../errors/E0243.md)). Tout autre attribut, ou `@frame` devant ce qui n’est pas une fonction, est refusé ([E0104](../errors/E0104.md)).
+`@frame` appartient aux modules owned (`.peras`) : la mémoire d’un module managed est celle du ramasse-miettes, et l’attribut y est refusé ([E0243](../errors/E0243.md)). Tout autre attribut, ou `@frame` devant ce qui n’est pas une fonction, est refusé ([E0104](../errors/E0104.md)).
 
 ## Ce qu’elle donne, mesuré
 

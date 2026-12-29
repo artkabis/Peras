@@ -1,0 +1,11 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0229-generic-json.peras
+---
+diagnostics:
+  error[E0229] check-cannot-infer { param: "T", name: "fromJson" }
+    primary 15:15-15:23: check-cannot-infer-label { param: "T" }
+    secondary 2:8-2:12: check-cannot-infer-declared { param: "T" }
+    cause: check-cannot-infer-why
+    fix: check-cannot-infer-fix { param: "T" }

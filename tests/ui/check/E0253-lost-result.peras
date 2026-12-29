@@ -1,0 +1,20 @@
+// A call that can fail, its error read by nobody (F448).
+fn save(text: String): Result<i32, String> {
+  if (text.length == 0) {
+    return Err("nothing to save");
+  }
+  return Ok(text.length);
+}
+
+export fn submit(text: String, twice: bool): Result<i32, String> {
+  save(text);
+  match (twice) {
+    true => save(text),
+    false => Ok(0),
+  };
+  [1, 2].forEach((_x) => save(text));
+  // Read, kept on purpose, or passed on: accepted.
+  const _left = save(text);
+  save(text)?;
+  return save(text);
+}

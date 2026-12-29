@@ -1,0 +1,25 @@
+// What looks like TypeScript's forms and is Peras: `?` passes an error on, and
+// the words TypeScript reserves are names (F451); a keyword names a field.
+struct Event {
+  type: String;
+  class: i32;
+  match: bool;
+}
+
+fn read(o: Option<Option<i32>>): Option<i32> {
+  const a = o??;
+  const b = o? ;
+  const c = o?? - 1;
+  const d = [o??, a];
+  return Some(a + c + d[0]);
+}
+
+fn words(try: i32, switch: i32, do: i32, throw: i32, new: i32, as: i32, e: Event): i32 {
+  const typeof = try + switch;
+  let delete = e.class;
+  delete += do;
+  if (e.match) {
+    return throw * new;
+  }
+  return typeof - delete + as + e.type.length;
+}

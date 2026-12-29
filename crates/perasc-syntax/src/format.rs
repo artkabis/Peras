@@ -68,13 +68,17 @@ struct Item<'a> {
 fn items<'a>(source: &'a str, tokens: &[Token]) -> Vec<Item<'a>> {
     let mut out = Vec::with_capacity(tokens.len());
     let mut at = 0_usize;
-    for t in tokens {
+    for (i, t) in tokens.iter().enumerate() {
         let start = t.span.start as usize;
         let end = t.span.end as usize;
         let gap = source.get(at..start).unwrap_or("");
         let (comments, breaks) = gap_of(gap);
+        // A keyword that names a field, `event.type`, is written as a name.
+        let after = |kind| tokens.get(i + 1).is_some_and(|n| n.kind == kind);
+        let dotted = i > 0 && tokens.get(i - 1).is_some_and(|p| p.kind == TokenKind::Dot);
+        let names = t.kind.is_keyword() && (dotted || after(TokenKind::Colon));
         out.push(Item {
-            kind: t.kind,
+            kind: if names { TokenKind::Ident } else { t.kind },
             text: source.get(start..end).unwrap_or(""),
             comments,
             breaks,

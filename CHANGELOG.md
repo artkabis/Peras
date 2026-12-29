@@ -14,11 +14,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - **Three changes that were lost, or reached too far, are errors that say so**: in an owned module, a new value given to the name of a loop over texts, arrays or structures that own one (F430); in both, a part of a shared value changed by a name a `match` or a loop gives (F429); in a managed one, `&` on a constant, missing, or written where no `inout` parameter takes it (F426).
 - Fixed: JSON of a type that holds itself was not checked below six levels (F421); in an owned module, the length of a shared array read as 0 (F415), a loop's name could show what its element had become (F419), and five kinds of programs stopped the compiler (F416, F418, F420, F427, F431); in a managed one, a copy threw on a function, a promise or an element of the page (F428). Where `for (let [k, v] of m)` would move a text, the fix offered is one a program can write (F434).
 
+- **What TypeScript writes and Peras does not is said, with what Peras writes** (F451): `a ? b : c`, `a ?? b`, `{ x: 1 }`, `T[]`, `class`, `try`, `as`, `new C()` and some thirty others are [E0106](docs/en/errors/E0106.md), most with an edit that writes it; a new page, [coming from TypeScript](docs/en/guide/typescript.md).
+- **`==` compares structures, options, results and enumerations** by what they hold in an owned module, as in a managed one (F455). Enumerations, options and results have `copy()`, as does a structure that holds a function or a shared value; a field that holds a function is called, `rule.apply(1)` (F459); a field may be named by a keyword, `event.type` (F461).
+- **Refused now, where a program went wrong in silence**: a `Result` that nothing reads ([E0253](docs/en/errors/E0253.md), F448); a type that nothing determines, `const x = None;` ([E0229](docs/en/errors/E0229.md), F456); a length or a constant that is written, `xs.length = 0` ([E0246](docs/en/errors/E0246.md), F442); JSON of a function, or in a generic function (F465).
+- **Memory**: in an owned module, a function returned with a shared value, a function or a closure it had captured read memory already released (F458); an enumeration that holds a text or an array could stop the compiler (F457).
+- **As JavaScript does**, in both modes: `Math.min` and `Math.max` with `NaN` and `-0`, `Math.hypot`, `replace("", x)`, `NaN` looked for in an array, the variable of a loop captured by a function (F443 to F447, F449); a map read from JSON has keys of its own type (F465).
+- `perasc check` reports what `build` would refuse in a managed module too (F460), and names the circle of imports from each of its files (F454). Every limit of [E0900](docs/en/errors/E0900.md) says its name (F466). The French messages say "vous" throughout (F463).
+
 ### Packages
 
 - **The thirteen packages of npm are ready**, none published yet ([decision 0062](docs/en/decisions/0062-perasc-through-npm.md)): each with its README, its licences and its sources named, installed and used from an empty folder with npm and pnpm before every merge, on five systems before a release. [Publishing on npm](docs/en/publishing.md) is the owner's guide.
 - **`npm create peras`** writes the project: started by npm, it wrote nothing (F437). The project asks for the latest Vite, Vitest and TypeScript, installs with the npm of Node 22 (F440), and its `check` passes before anything else is run (F441).
 - **`vite-plugin-peras` and `vitest-peras`** take Vite 6.4 to 8 and Vitest 3.2.7 to 5; `vite build` stopped under Vite 6 (F439). `vitest-peras` leaves nothing in the temporary folder (F438).
+
+### Documentation
+
+- **Every page of the errors is compiled** (M117): its example gives its code and no other, its fix builds, in English and in French; 27 of the 81 pages were wrong. The pages on types, operators, methods, structures, collections, JSON and what works today say what the compiler does.
 
 ### Benchmarks
 

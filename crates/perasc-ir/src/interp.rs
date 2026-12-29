@@ -1,6 +1,11 @@
-//! A reference interpreter of the IR, for tests only: it runs a function on given
-//! arguments with the semantics both backends implement, so an optimization can be
-//! checked against the unoptimized program on many inputs without any engine.
+//! A reference interpreter of the IR: it runs a function on given arguments with
+//! the semantics both backends implement, so an optimization can be checked
+//! against the unoptimized program on many inputs without any engine.
+//!
+//! The tests use it whole. The compiler itself computes the initial value of a
+//! module variable with it, [`initial_value`], without the runtime's functions
+//! that a constant cannot call ([`Machine`]'s `WHOLE`): they weighed 80 KB in
+//! what ships (finding F452).
 
 // Truncating casts and exact float comparisons are the semantics being modelled.
 #![allow(clippy::cast_possible_truncation, clippy::float_cmp)]
@@ -78,26 +83,31 @@ pub fn run_with_heap(
     id: FnId,
     args: &[Value],
 ) -> Result<(Value, HeapReport), Trap> {
-    // WebAssembly has no thread to start (finding F332): the compiler built
-    // for a page runs on its own stack, where a module variable's initial
-    // value, the one run while compiling, is shallow.
-    if cfg!(target_family = "wasm") {
-        return execute(module, id, args);
-    }
     let module = module.clone();
     let args = args.to_vec();
     let worker = std::thread::Builder::new()
         .stack_size(512 << 20)
-        .spawn(move || execute(&module, id, &args));
+        .spawn(move || execute::<true>(&module, id, &args));
     worker
         .ok()
         .and_then(|handle| handle.join().ok())
         .unwrap_or(Err(Trap::Depth))
 }
 
+/// The value the first function of `module` gives, a constant's: on the current
+/// thread, since a page has no thread to start (finding F332), and a constant
+/// is shallow.
+pub fn initial_value(module: &Module) -> Result<Value, Trap> {
+    execute::<false>(module, FnId(0), &[]).map(|(value, _)| value)
+}
+
 /// Calls function `id` on the current thread.
-fn execute(module: &Module, id: FnId, args: &[Value]) -> Result<(Value, HeapReport), Trap> {
-    let mut machine = Machine {
+fn execute<const WHOLE: bool>(
+    module: &Module,
+    id: FnId,
+    args: &[Value],
+) -> Result<(Value, HeapReport), Trap> {
+    let mut machine = Machine::<WHOLE> {
         module,
         fuel: 50_000_000,
         depth: 0,
@@ -150,7 +160,9 @@ const STATIC: u32 = 0x8000_0000;
 
 mod json;
 
-struct Machine<'a> {
+/// `WHOLE` is false where the compiler runs a constant: of the runtime's
+/// functions, a constant compares two texts or two arrays, and no more.
+struct Machine<'a, const WHOLE: bool> {
     module: &'a Module,
     fuel: u64,
     depth: usize,
@@ -242,7 +254,7 @@ fn zero(ty: Ty) -> Value {
     }
 }
 
-impl Machine<'_> {
+impl<const WHOLE: bool> Machine<'_, WHOLE> {
     /// A call with one result, or none (`Void`).
     fn call(&mut self, id: FnId, args: &[Value]) -> Result<Value, Trap> {
         Ok(self
@@ -434,6 +446,9 @@ impl Machine<'_> {
     /// The function a value names, and its environment, which the function
     /// takes last (decision 0026).
     fn callee(&mut self, callee: &Expr, locals: &mut Vec<Value>) -> Result<(FnId, Value), Trap> {
+        if !WHOLE {
+            return Err(Trap::Unreachable);
+        }
         let env = self.expr(callee, locals)?;
         match self.elements(env)?.first() {
             Some(Value::I32(id)) => Ok((
@@ -446,6 +461,9 @@ impl Machine<'_> {
 
     /// An environment (decision 0026).
     fn env_op(&mut self, op: EnvOp, values: &[Value]) -> Result<Value, Trap> {
+        if !WHOLE {
+            return Err(Trap::Unreachable);
+        }
         let named = |id: FnId| Value::I32(i32::try_from(id.0).unwrap_or(-1));
         Ok(match (op, values) {
             (EnvOp::Static(id, _), []) => self.static_env(id.0, named(id)),
@@ -594,7 +612,7 @@ impl Machine<'_> {
     }
 }
 
-impl Machine<'_> {
+impl<const WHOLE: bool> Machine<'_, WHOLE> {
     /// The elements of a live buffer.
     fn elements(&mut self, value: Value) -> Result<&mut Vec<Value>, Trap> {
         match value {
@@ -605,6 +623,9 @@ impl Machine<'_> {
 
     /// A vector operation (decision 0078, prototype), as WebAssembly computes it.
     fn vector(&mut self, op: VecOp, values: &[Value]) -> Result<Value, Trap> {
+        if !WHOLE {
+            return Err(Trap::Unreachable);
+        }
         match (op, values) {
             (VecOp::Load(lanes), [buf, Value::I32(index)]) => {
                 let start = usize::try_from(*index).map_err(|_| Trap::Unchecked)?;
@@ -641,8 +662,12 @@ impl Machine<'_> {
                 }
                 Value::Handle(self.allocated)
             }
-            (BufOp::Clone, [buf]) => self.clone_buffer(*buf)?,
-            (BufOp::Runtime(f), operands) => self.runtime(f, operands)?,
+            (BufOp::Clone, [buf]) if WHOLE => self.clone_buffer(*buf)?,
+            // Their shape comes last, which the values here carry.
+            (BufOp::Runtime(crate::RuntimeFn::BufEqual), [a, b, ..]) => {
+                Value::Bool(self.buf_equal(*a, *b)?)
+            }
+            (BufOp::Runtime(f), operands) if WHOLE => self.runtime(f, operands)?,
             (BufOp::Take, [buf, Value::I32(index)]) => {
                 let index = usize::try_from(*index).map_err(|_| Trap::Unchecked)?;
                 *self.elements(*buf)?.get(index).ok_or(Trap::Unchecked)?
@@ -1168,12 +1193,6 @@ impl Machine<'_> {
         };
         if f.on_shared() {
             return self.shared_runtime(f, operands);
-        }
-        if f == crate::RuntimeFn::BufEqual {
-            let (Some(a), Some(b)) = (operands.first(), operands.get(1)) else {
-                return Err(Trap::Unreachable);
-            };
-            return Ok(Value::Bool(self.buf_equal(*a, *b)?));
         }
         // The JSON scanner's functions, then the arrays'.
         if let Some(value) = self.json_runtime(f, operands)? {
@@ -1804,7 +1823,7 @@ macro_rules! int_op {
             BinOp::GtU => return Ok(Value::Bool((a as $u) > (b as $u))),
             #[allow(clippy::cast_sign_loss)]
             BinOp::GeU => return Ok(Value::Bool((a as $u) >= (b as $u))),
-            BinOp::And | BinOp::Or | BinOp::Pow | BinOp::Atan2 => {
+            BinOp::And | BinOp::Or | BinOp::Pow | BinOp::Atan2 | BinOp::Min | BinOp::Max => {
                 return Err(Trap::Unreachable);
             }
         }))
@@ -1827,6 +1846,8 @@ macro_rules! float_op {
             BinOp::Ge => Value::Bool(a >= b),
             #[allow(clippy::cast_possible_truncation)]
             BinOp::Pow => $wrap((f64::from(a).powf(f64::from(b))) as _),
+            BinOp::Min => $wrap(vec::fmin(a, b)),
+            BinOp::Max => $wrap(vec::fmax(a, b)),
             #[allow(clippy::cast_possible_truncation)]
             BinOp::Atan2 => $wrap((f64::from(a).atan2(f64::from(b))) as _),
             _ => return Err(Trap::Unreachable),

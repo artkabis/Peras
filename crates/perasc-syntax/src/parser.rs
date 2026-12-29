@@ -9,6 +9,7 @@
 mod control;
 mod errors;
 mod expr;
+mod foreign;
 
 use perasc_diag::{Diagnostic, Span};
 
@@ -45,7 +46,11 @@ pub fn parse(source: &str) -> Parsed {
     // `test` blocks are read by a test build only (decision 0040).
     let stripped = crate::testing::strip(source);
     let source = &*stripped;
-    let lexed = lex(source);
+    let mut lexed = lex(source);
+    let invalid = perasc_diag::codes::INVALID_CHARACTER;
+    if lexed.diagnostics.iter().any(|d| d.code == invalid) {
+        lexed.tokens = whole_names(source, &lexed.tokens);
+    }
     let mut parser = Parser::new(source, &lexed.tokens);
     // Where unterminated strings end: what they swallowed (`;`, `)`) is not reported again.
     parser.unterminated = lexed
@@ -62,6 +67,45 @@ pub fn parse(source: &str) -> Parsed {
         ast: parser.ast,
         diagnostics,
     }
+}
+
+/// `café` as one name: the lexer reported its `é`, which cuts it, and what is
+/// left of it is no other mistake.
+fn whole_names(source: &str, tokens: &[Token]) -> Vec<Token> {
+    let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
+    // Whether the last token kept holds such a letter.
+    let mut cut = false;
+    for token in tokens {
+        let letter =
+            token.kind == TokenKind::Error && token.text(source).chars().all(char::is_alphabetic);
+        let word =
+            matches!(token.kind, TokenKind::Ident | TokenKind::Int) || token.kind.is_keyword();
+        if let Some(last) = out.last_mut()
+            && last.span.end == token.span.start
+            && if cut {
+                word || letter
+            } else {
+                letter && (last.kind == TokenKind::Ident || last.kind.is_keyword())
+            }
+        {
+            *last = Token {
+                kind: TokenKind::Ident,
+                span: last.span.to(token.span),
+            };
+            cut = true;
+            continue;
+        }
+        cut = letter;
+        out.push(if letter {
+            Token {
+                kind: TokenKind::Ident,
+                ..*token
+            }
+        } else {
+            *token
+        });
+    }
+    out
 }
 
 /// What a name names, for "expected a … name" messages.
@@ -403,6 +447,9 @@ impl<'src> Parser<'src> {
                 | TokenKind::Enum
                 | TokenKind::Export
                 | TokenKind::Async
+                | TokenKind::Import
+                | TokenKind::Interface
+                | TokenKind::Impl
                 | TokenKind::At
                 | TokenKind::Let
                 | TokenKind::Const
@@ -435,7 +482,7 @@ impl<'src> Parser<'src> {
 
     fn ident(&mut self, of: NameOf) -> Option<Ident> {
         let token = self.peek();
-        if token.kind == TokenKind::Ident {
+        if token.kind == TokenKind::Ident || of == NameOf::Field && self.keyword_field(token) {
             self.bump();
             let symbol = self.ast.interner.intern(self.text(token));
             return Some(Ident {
@@ -452,7 +499,25 @@ impl<'src> Parser<'src> {
         None
     }
 
-    fn ty(&mut self) -> Type {
+    /// Whether a keyword names a field here, as in JavaScript: `type: String;`
+    /// in a structure, `event.type` after a dot. Not on the line after the dot,
+    /// where the field is still being typed.
+    fn keyword_field(&self, token: Token) -> bool {
+        if !token.kind.is_keyword() {
+            return false;
+        }
+        let before = self.pos.checked_sub(1).and_then(|i| self.tokens.get(i));
+        match before {
+            Some(dot) if dot.kind == TokenKind::Dot => {
+                let between = Span::new(dot.span.end, token.span.start);
+                !self.slice(between).contains('\n')
+            }
+            _ => matches!(self.nth(1).kind, TokenKind::Colon | TokenKind::Question),
+        }
+    }
+
+    /// A type as Peras writes it; [`Self::ty`] reads TypeScript's too.
+    fn plain_ty(&mut self) -> Type {
         let start = self.peek().span.start;
         if !self.enter() {
             return Type {
@@ -465,13 +530,17 @@ impl<'src> Parser<'src> {
             // `(A, B)`: a tuple type; `(A, B) => R`: a function type.
             self.bump();
             let mut items = Vec::new();
+            let mut names = Vec::new();
             if !self.at(TokenKind::RParen) {
+                self.type_parameter_name(&mut names);
                 items.push(self.ty());
                 while self.eat(TokenKind::Comma).is_some() && !self.at(TokenKind::RParen) {
+                    self.type_parameter_name(&mut names);
                     items.push(self.ty());
                 }
             }
             self.expect_close(token, TokenKind::RParen, ")");
+            self.type_parameter_names(names);
             if self.eat(TokenKind::FatArrow).is_some() {
                 let ret = self.ty();
                 self.leave();
@@ -544,6 +613,9 @@ impl<'src> Parser<'src> {
         while !self.at_eof() {
             self.recovering = false;
             let before = self.pos;
+            if self.foreign_item() {
+                continue;
+            }
             match self.item() {
                 Some(item) => self.ast.items.push(item),
                 // A failed declaration: skip what is left of it.
@@ -621,10 +693,12 @@ impl<'src> Parser<'src> {
 
     fn import_decl(&mut self, start: u32) -> Option<Item> {
         self.bump();
+        self.foreign_import();
         let open = self.expect(TokenKind::LBrace, "{")?;
         let mut names = Vec::new();
         while !self.at(TokenKind::RBrace) && !self.at(TokenKind::Eof) {
             names.push(self.ident(NameOf::Function)?);
+            self.foreign_rename();
             if self.eat(TokenKind::Comma).is_none() {
                 break;
             }
@@ -688,7 +762,10 @@ impl<'src> Parser<'src> {
         match self.peek().kind {
             TokenKind::Fn => {}
             TokenKind::Ident if self.at_word("function") => {}
-            TokenKind::Struct => {
+            // An `interface` with fields is read as the structure it is.
+            kind if kind == TokenKind::Struct
+                || kind == TokenKind::Interface && self.foreign_interface() =>
+            {
                 let decl = self.struct_decl(exported)?;
                 return Some(Item {
                     kind: ItemKind::Struct(decl),
@@ -705,6 +782,9 @@ impl<'src> Parser<'src> {
             TokenKind::Let | TokenKind::Const => {
                 let local = self.local()?;
                 self.expect_semicolon();
+                if self.foreign_function(&local, start) {
+                    return None;
+                }
                 return Some(Item {
                     kind: ItemKind::Global(local),
                     span: self.since(start),
@@ -971,6 +1051,7 @@ impl<'src> Parser<'src> {
         };
         let ty = self.ty();
         self.check_optional(optional, &ty);
+        self.foreign_default();
         Some(Param {
             name,
             convention,
@@ -999,7 +1080,7 @@ impl<'src> Parser<'src> {
                 break;
             };
             let mut bounds = Vec::new();
-            if self.eat(TokenKind::Colon).is_some() {
+            if self.foreign_extends() || self.eat(TokenKind::Colon).is_some() {
                 while let Some(bound) = self.ident(NameOf::Constraint) {
                     bounds.push(bound);
                     if self.eat(TokenKind::Plus).is_none() {
@@ -1066,6 +1147,7 @@ impl<'src> Parser<'src> {
         let generics = self.generics();
         let open = self.expect(TokenKind::LBrace, "{")?;
         let mut variants = Vec::new();
+        let mut values = Vec::new();
         while !self.at(TokenKind::RBrace) && !self.at_eof() {
             self.recovering = false;
             let Some(variant_name) = self.ident(NameOf::Variant) else {
@@ -1086,6 +1168,7 @@ impl<'src> Parser<'src> {
                 name: variant_name,
                 fields,
             });
+            self.foreign_variant(&mut values);
             if self.eat(TokenKind::Comma).is_none()
                 && self.eat(TokenKind::Semicolon).is_none()
                 && !self.at(TokenKind::RBrace)
@@ -1098,6 +1181,7 @@ impl<'src> Parser<'src> {
             self.recovering = false;
         }
         self.expect_close(open, TokenKind::RBrace, "}");
+        self.foreign_variants(values);
         Some(EnumDecl {
             exported,
             name,
@@ -1175,6 +1259,7 @@ impl<'src> Parser<'src> {
             });
         }
         let kind = match self.peek().kind {
+            _ if self.foreign_stmt() => StmtKind::Error,
             TokenKind::Let | TokenKind::Const => self.local_stmt(),
             TokenKind::LBrace => self.block_stmt(),
             TokenKind::If => self.if_stmt(),
@@ -1263,7 +1348,6 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// `let` or `const`, after which the caller expects `;`.
     /// `@frame` and the attributes before an item; one the compiler does not
     /// know is refused (decision 0081, finding F366).
     fn attributes(&mut self) -> Vec<Ident> {
@@ -1280,9 +1364,13 @@ impl<'src> Parser<'src> {
         attributes
     }
 
+    /// `let` or `const`, after which the caller expects `;`.
     fn local(&mut self) -> Option<Local> {
         let keyword = self.bump();
         let mutable = keyword.kind != TokenKind::Const;
+        if self.foreign_names() {
+            return None;
+        }
         let name = self.ident(NameOf::Variable)?;
         let ty = self.eat(TokenKind::Colon).map(|_| self.ty());
         let init = self.eat(TokenKind::Eq).map(|_| self.expr());

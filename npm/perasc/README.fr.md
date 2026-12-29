@@ -48,13 +48,13 @@ import { square } from "./dist/hello.js";
 console.log(square(12)); // 144
 ```
 
-| Commande                | Ce qu’elle fait                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------ |
-| `perasc check <file>…`  | signale toutes les erreurs des fichiers, sans compiler                               |
-| `perasc build <file>`   | compile un fichier ; à la moindre erreur, rien n’est écrit                           |
-| `perasc fmt <file>…`    | affiche chaque fichier formaté ; avec `--check`, nomme ceux qu’il changerait         |
-| `perasc explain <code>` | explique un code d’erreur, par exemple `E0203`                                       |
-| `perasc serve`          | répond à un éditeur ou à un outil, une ligne de JSON à la fois sur l’entrée standard |
+| Commande                | Ce qu’elle fait                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `perasc check <file>…`  | signale toutes les erreurs des fichiers, sans compiler                                   |
+| `perasc build <file>`   | compile un fichier ; à la moindre erreur, rien n’est écrit                               |
+| `perasc fmt <file>…`    | formate chaque fichier sur place ; avec `--check`, nomme seulement ceux qu’il changerait |
+| `perasc explain <code>` | explique un code d’erreur, par exemple `E0203`                                           |
+| `perasc serve`          | répond à un éditeur ou à un outil, une ligne de JSON à la fois sur l’entrée standard     |
 
 Une erreur dit où elle est, pourquoi, et comment la corriger, en français ou en anglais (`--lang en`). Toutes les options sont dans [la référence](../../docs/fr/reference/cli.md).
 

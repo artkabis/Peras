@@ -15,6 +15,7 @@ mod expr;
 mod foreign;
 mod generics;
 mod host;
+mod javascript;
 mod matching;
 mod methods;
 mod owner;
@@ -31,7 +32,7 @@ use std::collections::{HashMap, HashSet};
 
 use perasc_diag::{Diagnostic, Span};
 use perasc_syntax::ast::{
-    Ast, Convention, EnumDecl, ExprId, ExprKind, FnDecl, ImportDecl, ItemKind, Local, Stmt,
+    Ast, Convention, EnumDecl, ExprId, ExprKind, FnDecl, Ident, ImportDecl, ItemKind, Local, Stmt,
     StmtKind, StructDecl, Symbol, Type, TypeKind,
 };
 
@@ -301,8 +302,10 @@ impl Analysis {
             })
     }
 
-    /// Whether a value of this type moves to who takes it, as the checker
-    /// has it: its first name is not read again. Any other is copied.
+    /// Whether a value of this type is shared by who takes it in a managed
+    /// module, as one that moves is in an owned one: its first name is not
+    /// read again. Any other is copied, an enumeration too, where a statement
+    /// could tell the copy.
     #[must_use]
     pub fn is_moved(&self, ty: &Ty) -> bool {
         match ty {
@@ -400,6 +403,10 @@ pub struct ImportedModule {
     pub functions: Option<Vec<ImportedFn>>,
     /// Its structures and enumerations, which its functions' types name.
     pub types: ExportedTypes,
+    /// The files of the circle, `a.peras → b.peras → a.peras`, when it could
+    /// not be checked because it imports, directly or through others, the
+    /// module that imports it.
+    pub circle: Option<String>,
 }
 
 /// A structure of an owned module: its name, its fields, whether it is
@@ -576,8 +583,8 @@ pub struct ImportedFn {
     pub frame: bool,
 }
 
-/// `E0250`, for the driver, which follows the imports: `span` the import
-/// that closes the cycle, `path` its files, `a.peras → b.peras → a.peras`
+/// `E0250`, for the driver, which follows the imports: `span` an import of
+/// the cycle, `path` its files, `a.peras → b.peras → a.peras`
 /// (decision 0022).
 #[must_use]
 pub fn import_cycle(span: Span, path: &str) -> Diagnostic {
@@ -888,17 +895,7 @@ pub fn analyze_with_requests(
 ) -> Analysis {
     let mut checker = Checker::new(ast, source, context);
     checker.requests = requests.to_vec();
-    checker.module();
-    checker.stray_marks();
-    // Resources need correct types too: each must have exactly one owner.
-    if checker.diagnostics.is_empty() && context.managed {
-        resources::Resources::new(&mut checker).module();
-    }
-    // Ownership needs correct types: one wrong type would give false moves.
-    // A managed module has none: its values are the garbage collector's.
-    if checker.diagnostics.is_empty() && !context.managed {
-        owner::Owner::new(&mut checker).module();
-    }
+    checker.rules(context.managed);
     let (instances, dyn_targets) = if checker.diagnostics.is_empty() {
         checker.monomorphize()
     } else {
@@ -1213,6 +1210,24 @@ struct EnumDef {
 }
 
 impl<'a> Checker<'a> {
+    /// Every rule, each pass after the ones it relies on.
+    fn rules(&mut self, managed: bool) {
+        self.module();
+        self.stray_marks();
+        // Resources need correct types too: each must have exactly one owner.
+        if self.diagnostics.is_empty() && managed {
+            resources::Resources::new(self).module();
+        }
+        if self.diagnostics.is_empty() {
+            self.untyped();
+        }
+        // Ownership needs correct types: one wrong type would give false moves.
+        // A managed module has none: its values are the garbage collector's.
+        if self.diagnostics.is_empty() && !managed {
+            owner::Owner::new(self).module();
+        }
+    }
+
     fn new(ast: &'a Ast, source: &'a str, context: &'a Context) -> Self {
         let mut types = HashMap::new();
         for int in IntTy::ALL {
@@ -1889,7 +1904,16 @@ impl<'a> Checker<'a> {
     /// enumeration named, taken in as the module's own, under its name
     /// (decision 0021). Functions are imported after.
     fn import_types(&mut self, decl: &ImportDecl) {
-        let Some(index) = self.imports.iter().position(|m| m.from == decl.from) else {
+        let found = self.imports.iter().position(|m| m.from == decl.from);
+        // A module that was not found or does not check, or a managed one in
+        // an owned module.
+        let read = found
+            .filter(|_| self.managed || !decl.from.ends_with(".apeiron"))
+            .and_then(|index| Some((index, self.imports.get(index)?.functions.clone()?)));
+        let Some((index, functions)) = read else {
+            for name in &decl.names {
+                self.import_unread(name);
+            }
             return;
         };
         for name in &decl.names {
@@ -1900,6 +1924,7 @@ impl<'a> Checker<'a> {
                 .get(index)
                 .is_some_and(|m| m.types.pending.contains(&text))
             {
+                self.import_unread(name);
                 continue;
             }
             // A generic structure or enumeration, made again here for each
@@ -1934,6 +1959,9 @@ impl<'a> Checker<'a> {
                 continue;
             }
             let Some((is_enum, at)) = self.exported_type(index, &text) else {
+                if functions.iter().all(|f| f.name != text) {
+                    self.import_unread(name);
+                }
                 continue;
             };
             if !self.imported_names.insert(text.clone()) {
@@ -1960,6 +1988,22 @@ impl<'a> Checker<'a> {
             self.types.insert(text, TypeDef::Plain(ty.clone()));
             self.declare(name.symbol, Some(name.span), kind, ty);
         }
+    }
+
+    /// A name whose import is refused, with the functions: known all the same,
+    /// of a type nothing more is said of, so that one mistake gives one error
+    /// and not one at each use (finding F450).
+    fn import_unread(&mut self, name: &Ident) {
+        let text = self.name(name.symbol).to_owned();
+        if self.own_types.contains(&text) || self.scopes.lookup(name.symbol).is_some() {
+            return;
+        }
+        self.types.insert(text, TypeDef::Plain(Ty::Error));
+        let kind = Kind::Global {
+            mutable: true,
+            keyword: name.span,
+        };
+        self.declare(name.symbol, Some(name.span), kind, Ty::Error);
     }
 
     /// A type of imported module `index`, as this module knows it: each
@@ -2387,6 +2431,10 @@ impl<'a> Checker<'a> {
         }
         let module = self.imports.iter().find(|m| m.from == decl.from);
         let Some(functions) = module.and_then(|m| m.functions.as_ref()) else {
+            if let Some(circle) = module.and_then(|m| m.circle.as_deref()) {
+                self.report(errors::import_cycle(decl.from_span, circle));
+                return;
+            }
             let reason = if decl.from.ends_with(".apeiron") {
                 "managed-module"
             } else {

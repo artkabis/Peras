@@ -326,8 +326,8 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
             names.extend(["size", "add", "has", "delete", "clear", "copy"]);
             names.extend(&WALKS[..3]);
         }
-        Ty::Option(_) => names.extend(["isSome", "isNone", "unwrapOr"]),
-        Ty::Result(..) => names.extend(["isOk", "isErr", "unwrapOr"]),
+        Ty::Option(_) => names.extend(["isSome", "isNone", "unwrapOr", "copy"]),
+        Ty::Result(..) => names.extend(["isOk", "isErr", "unwrapOr", "copy"]),
         Ty::Host(h) => {
             names.extend(crate::browser::members(*h).into_iter().map(|(n, _)| n));
             if h.has_events() {

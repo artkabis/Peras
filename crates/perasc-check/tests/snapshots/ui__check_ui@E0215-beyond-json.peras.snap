@@ -1,0 +1,18 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0215-beyond-json.peras
+---
+diagnostics:
+  error[E0215] check-beyond { type: "Page", member: "fromJson", part: "(i32) => i32", kind: "json" }
+    primary 14:15-14:23: check-beyond-label { type: "Page", member: "fromJson", part: "(i32) => i32", kind: "json" }
+    cause: check-beyond-why { type: "Page", member: "fromJson", part: "(i32) => i32", kind: "json" }
+    fix: check-beyond-fix { type: "Page", member: "fromJson", part: "(i32) => i32", kind: "json" }
+  error[E0215] check-beyond { type: "Handler", member: "toJson", part: "(i32) => i32", kind: "json" }
+    primary 18:37-18:43: check-beyond-label { type: "Handler", member: "toJson", part: "(i32) => i32", kind: "json" }
+    cause: check-beyond-why { type: "Handler", member: "toJson", part: "(i32) => i32", kind: "json" }
+    fix: check-beyond-fix { type: "Handler", member: "toJson", part: "(i32) => i32", kind: "json" }
+  error[E0215] check-beyond { type: "Array<T>", member: "toJson", part: "T", kind: "param" }
+    primary 22:13-22:19: check-beyond-label { type: "Array<T>", member: "toJson", part: "T", kind: "param" }
+    cause: check-beyond-why { type: "Array<T>", member: "toJson", part: "T", kind: "param" }
+    fix: check-beyond-fix { type: "Array<T>", member: "toJson", part: "T", kind: "param" }

@@ -1,0 +1,22 @@
+// `for…of` over a text, a number or an option: what to write instead.
+export fn letters(text: String): i32 {
+  let n = 0;
+  for (const c of text) {
+    n += c.length;
+  }
+  for (const c of text + "!") {
+    n += c.length;
+  }
+  return n;
+}
+
+export fn count(n: i32, o: Option<i32>): i32 {
+  let sum = 0;
+  for (const i of n) {
+    sum += i;
+  }
+  for (const x of o) {
+    sum += x;
+  }
+  return sum;
+}

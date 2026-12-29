@@ -1,0 +1,10 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0244-one-error.peras
+---
+diagnostics:
+  error[E0244] check-import { reason: "module", name: "./missing.peras" }
+    primary 2:29-2:46: check-import-label { reason: "module" }
+    cause: check-import-why
+    fix: check-import-fix { reason: "module" }

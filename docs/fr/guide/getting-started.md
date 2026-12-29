@@ -100,7 +100,7 @@ erreur[E0203] : la variable `unused` n’est jamais lue
    |       ^^^^^^ jamais lu
    |
    = pourquoi : Une valeur jamais lue est du code mort, et souvent un bug : une faute de frappe, ou un usage oublié. Un nom qui commence par `_` marque un paramètre comme volontairement inutilisé.
-   = correction : supprime-la, ou utilise sa valeur
+   = correction : supprimez-la, ou utilisez sa valeur
    = détails : perasc explain E0203
 
 1 erreur : la compilation est bloquée
@@ -108,4 +108,4 @@ erreur[E0203] : la variable `unused` n’est jamais lue
 
 Rien n’est compilé tant que chaque erreur n’est pas corrigée. `--lang en` affiche les mêmes messages en anglais ; `perasc explain E0203` affiche la page de cette erreur.
 
-Ensuite : [valeurs et variables](basics.md).
+Ensuite : [venir de TypeScript](typescript.md), ou directement [valeurs et variables](basics.md).

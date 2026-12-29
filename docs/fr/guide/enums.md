@@ -170,7 +170,7 @@ Les méthodes d’`Option`, `isSome()`, `isNone()` et `unwrapOr`, lisent toujour
 
 ## Les résultats : des erreurs qui sont des valeurs
 
-`Result<T, E>` est l’énumération de ce qui peut échouer : `Ok(valeur)` ou `Err(erreur)`. Une fonction qui peut échouer le dit dans son type, et son appelant ne peut pas oublier l’erreur : il doit la traiter avec `match`, ou la transmettre avec `?`.
+`Result<T, E>` est l’énumération de ce qui peut échouer : `Ok(valeur)` ou `Err(erreur)`. Une fonction qui peut échouer le dit dans son type, et son appelant ne peut pas oublier l’erreur : il doit la traiter avec `match`, ou la transmettre avec `?` ; un résultat que rien ne lit, `save(row);`, est refusé ([E0253](../errors/E0253.md)).
 
 ```peras build
 export enum ParseError {
@@ -216,7 +216,7 @@ En JavaScript, un résultat est `{ kind: "Ok", values: [valeur] }` ou `{ kind: "
 
 ## La mémoire
 
-Une variante peut contenir des chaînes et des tableaux. La valeur examinée n’est que prêtée aux bras : un nom dans un motif lit ses données, et ne peut pas les déplacer ([E0209](../errors/E0209.md)) ; écrivez `.copy()` pour les garder. À l’intérieur, une énumération contient les données de chaque variante, les inutilisées vides, si bien qu’elle possède toujours les mêmes buffers : le compilateur les libère comme les autres.
+Une variante peut contenir des chaînes et des tableaux. La valeur examinée n’est que prêtée aux bras : un nom dans un motif lit ses données, et ne peut pas les déplacer ([E0209](../errors/E0209.md)) ; écrivez `.copy()` pour les garder. Une énumération, une option et un résultat ont aussi `copy()`, et `==` en compare deux par leur variante et ce qu’elle contient. À l’intérieur, une énumération contient les données de chaque variante, les inutilisées vides, si bien qu’elle possède toujours les mêmes buffers : le compilateur les libère comme les autres.
 
 ## En JavaScript
 

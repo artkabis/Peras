@@ -98,6 +98,7 @@ const fn why(code: ErrorCode) -> &'static str {
         249 => "check-sort-key-why",
         250 => "check-import-cycle-why",
         251 => "check-closure-capture-why",
+        253 => "check-lost-result-why",
         _ => "check-operator-why",
     }
 }
@@ -124,11 +125,19 @@ pub fn undefined(span: Span, name: &str, suggestion: Option<&str>) -> Diagnostic
         "Array" | "new Array" | "{ length }" => "check-undefined-array",
         _ => "check-undefined-fix",
     };
+    // A name of JavaScript says what Peras writes, not a name close to it.
+    let fix = match crate::javascript::global(name) {
+        Some(kind) => Fix {
+            message: Message::new("check-js-global").text("kind", kind),
+            edits: Vec::new(),
+        },
+        None => suggestion_fix(span, suggestion, fix),
+    };
     diagnostic(
         codes::UNDEFINED_NAME,
         Message::new("check-undefined").text("name", name),
         vec![primary(span, Message::new("check-undefined-label"))],
-        suggestion_fix(span, suggestion, fix),
+        fix,
     )
 }
 
@@ -320,6 +329,37 @@ pub fn mismatch(
     )
 }
 
+/// `E0210`: a `for…of` over what holds no elements. A text's characters are
+/// asked for, `text.split("")`; `joined` when it needs parentheses for that.
+pub fn not_walked(span: Span, found: &Ty, joined: bool) -> Diagnostic {
+    let edits = match found {
+        Ty::String if joined => vec![
+            insert(span.start, "("),
+            insert(span.end, ").split(\"\")".to_owned()),
+        ],
+        Ty::String => vec![insert(span.end, ".split(\"\")".to_owned())],
+        _ => Vec::new(),
+    };
+    let kind = match found {
+        Ty::String => "text",
+        Ty::Int(_) | Ty::IntLit | Ty::Float(_) | Ty::FloatLit => "number",
+        Ty::Option(_) => "option",
+        _ => "other",
+    };
+    diagnostic(
+        codes::MISMATCHED_TYPES,
+        Message::new("check-not-walked").text("found", found.to_string()),
+        vec![primary(
+            span,
+            Message::new("check-mismatch-label").text("found", found.to_string()),
+        )],
+        Fix {
+            message: Message::new("check-not-walked-fix").text("kind", kind),
+            edits,
+        },
+    )
+}
+
 /// `E0210`, the integer met an integer division (decision 0034, option
 /// d1): the division shown, its operands converted.
 pub fn truncated(
@@ -507,8 +547,80 @@ pub fn no_pair(span: Span, ty: &Ty, count: usize) -> Diagnostic {
     )
 }
 
+/// `E0215`: a copy, or JSON, of a value that holds a `part` neither has a way
+/// to say; `member` is `copy`, `toJson` or `fromJson`.
+pub fn beyond(span: Span, ty: &Ty, member: &'static str, part: &Ty) -> Diagnostic {
+    let name = |key| {
+        Message::new(key)
+            .text("type", ty.to_string())
+            .text("member", member)
+            .text("part", part.to_string())
+            .text(
+                "kind",
+                match part {
+                    Ty::Param(..) => "param",
+                    _ if member == "copy" => "copy",
+                    _ => "json",
+                },
+            )
+    };
+    let mut found = diagnostic(
+        codes::UNKNOWN_MEMBER,
+        name("check-beyond"),
+        vec![primary(span, name("check-beyond-label"))],
+        Fix {
+            message: name("check-beyond-fix"),
+            edits: Vec::new(),
+        },
+    );
+    found.cause = name("check-beyond-why");
+    found
+}
+
+/// `E0215`: `p.x()`, a field called as a method; `held` is its type.
+pub fn field_called(span: Span, ty: &Ty, member: &str, held: &Ty) -> Diagnostic {
+    let name = |key| {
+        Message::new(key)
+            .text("type", ty.to_string())
+            .text("member", member)
+    };
+    diagnostic(
+        codes::UNKNOWN_MEMBER,
+        name("check-field-called"),
+        vec![primary(
+            span,
+            Message::new("check-mismatch-label").text("found", held.to_string()),
+        )],
+        Fix {
+            message: name("check-field-called-fix"),
+            edits: Vec::new(),
+        },
+    )
+}
+
 /// `E0215`
-pub fn unknown_member(span: Span, ty: &Ty, member: &str, suggestion: Option<&str>) -> Diagnostic {
+/// `members`: every name the type has.
+pub fn unknown_member(
+    span: Span,
+    ty: &Ty,
+    member: &str,
+    suggestion: Option<&str>,
+    members: &[String],
+) -> Diagnostic {
+    let fix = if let Some(kind) = crate::javascript::member(ty, member) {
+        Fix {
+            message: Message::new("check-js-member").text("kind", kind),
+            edits: Vec::new(),
+        }
+    } else if suggestion.is_none() && !members.is_empty() {
+        Fix {
+            message: Message::new("check-unknown-member-list")
+                .text("members", members.join("`, `")),
+            edits: Vec::new(),
+        }
+    } else {
+        suggestion_fix(span, suggestion, "check-unknown-member-fix")
+    };
     diagnostic(
         codes::UNKNOWN_MEMBER,
         Message::new("check-unknown-member")
@@ -518,7 +630,7 @@ pub fn unknown_member(span: Span, ty: &Ty, member: &str, suggestion: Option<&str
             span,
             Message::new("check-unknown-member-label").text("type", ty.to_string()),
         )],
-        suggestion_fix(span, suggestion, "check-unknown-member-fix"),
+        fix,
     )
 }
 
@@ -1053,6 +1165,30 @@ pub fn cannot_infer_new(span: Span, param: &str, name: &str) -> Diagnostic {
     )
 }
 
+/// `E0229`, for a value nothing gives a type, `const r = None;`: `ty` its
+/// type as far as it is known, `Option<?>`.
+pub fn untyped(span: Span, ty: &Ty) -> Diagnostic {
+    let (name, param, example) = match ty {
+        Ty::Option(_) => ("Option", "T", "Option<i32>"),
+        Ty::Array(_) => ("Array", "T", "Array<i32>"),
+        Ty::Result(ok, _) if ok.is_partial() => ("Result", "T", "Result<i32, String>"),
+        Ty::Result(..) => ("Result", "E", "Result<i32, String>"),
+        _ => ("Map", "K", "Map<String, i32>"),
+    };
+    let label = Message::new("check-cannot-infer-label").text("param", param);
+    diagnostic(
+        codes::CANNOT_INFER,
+        Message::new("check-cannot-infer")
+            .text("param", param)
+            .text("name", name),
+        vec![primary(span, label)],
+        Fix {
+            message: Message::new("check-cannot-infer-value-fix").text("example", example),
+            edits: Vec::new(),
+        },
+    )
+}
+
 /// `E0230`
 pub fn generic_export(span: Span, name: &str) -> Diagnostic {
     diagnostic(
@@ -1311,7 +1447,7 @@ pub fn import_package(span: Span, reason: &str, name: &str, package: &str) -> Di
     )
 }
 
-/// `E0250`: owned modules that import each other in a cycle, `path` the
+/// `E0250`: modules that import each other in a cycle, `path` the
 /// files of the cycle, `a.peras → b.peras → a.peras` (decision 0022).
 #[must_use]
 pub fn import_cycle(span: Span, path: &str) -> Diagnostic {
@@ -1351,17 +1487,21 @@ pub fn resource(span: Span, reason: &str, name: &str) -> Diagnostic {
     )
 }
 
-/// `E0246`: a property of the browser that can only be read, assigned.
-pub fn read_only(span: Span, ty: &str, member: &str) -> Diagnostic {
-    simple(
+/// `E0246`: a member that can only be read, assigned: a property of the
+/// `browser`, the length of an `array`, of a `text`, of a `map` or a set, or a
+/// `constant` of `Math`.
+pub fn read_only(span: Span, ty: &str, member: &str, kind: &str) -> Diagnostic {
+    let mut d = simple(
         codes::READ_ONLY,
         Message::new("check-read-only")
             .text("type", ty)
             .text("member", member),
         span,
         Message::new("check-read-only-label"),
-        Message::new("check-read-only-fix"),
-    )
+        Message::new("check-read-only-fix").text("kind", kind),
+    );
+    d.cause = d.cause.text("kind", kind);
+    d
 }
 
 /// `E0247`: a declaration of an `extern` block that cannot be kept.
@@ -1396,6 +1536,17 @@ pub fn floating_promise(span: Span) -> Diagnostic {
         span,
         Message::new("check-floating-promise-label"),
         Message::new("check-floating-promise-fix"),
+    )
+}
+
+/// `E0253`: a `Result` nobody reads, as a statement.
+pub fn lost_result(span: Span) -> Diagnostic {
+    simple(
+        codes::LOST_RESULT,
+        Message::new("check-lost-result"),
+        span,
+        Message::new("check-lost-result-label"),
+        Message::new("check-lost-result-fix"),
     )
 }
 

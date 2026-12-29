@@ -42,7 +42,7 @@ export fn scale(xs: inout Array<f64>, k: f64): void {
 
 **Les indices sont vérifiés.** Un indice hors de `0` à `xs.length - 1` arrête le programme avec une `RangeError`, avant de toucher la mémoire. `push` fait de la place au besoin, en la doublant, si bien qu’ajouter des éléments un par un coûte un temps constant chacun, en moyenne.
 
-Un tableau contient n’importe quel type : nombres, booléens, chaînes, tableaux, structures, options de nombres. Un tableau de structures garde un buffer par champ, ses colonnes : `points[i].x` lit un nombre dans la colonne `x`, et une boucle sur `x` seul ne touche rien d’autre. Un tableau de chaînes ou de tableaux les possède : le libérer les libère, et `copy()` les copie aussi. Deux limites restent : `pop()` sur un tableau de chaînes ou de tableaux, qui donnerait une option en contenant une, et `==` entre de tels tableaux.
+Un tableau contient n’importe quel type : nombres, booléens, chaînes, tableaux, structures, options de nombres. Un tableau de structures garde un buffer par champ, ses colonnes : `points[i].x` lit un nombre dans la colonne `x`, et une boucle sur `x` seul ne touche rien d’autre. Un tableau de chaînes ou de tableaux les possède : le libérer les libère, et `copy()` les copie aussi. `==` compare deux tableaux élément par élément, ceux de chaînes et de tableaux compris.
 
 ```peras build
 struct Point {
@@ -112,7 +112,7 @@ export fn reached(next: Array<Array<i32>>): i32 {
 }
 ```
 
-JavaScript déplace chaque élément à chaque `shift` d’un long tableau, ce que V8 fait des centaines de fois plus lentement au-delà de quelques dizaines de milliers d’éléments. Peras laisse la place vide et les déplace rarement : une file de 100 000 ne coûte pas plus qu’une file de 100. Dans un module géré, cela vaut pour une variable locale qui ne sert qu’à `push`, `shift` et `length` ; tout autre tableau a le `shift` du moteur.
+JavaScript déplace chaque élément à chaque `shift` d’un long tableau, ce que V8 fait des centaines de fois plus lentement au-delà de quelques dizaines de milliers d’éléments. Peras laisse la place vide et les déplace rarement : une file de 100 000 ne coûte pas plus qu’une file de 100. Dans un module managed, cela vaut pour une variable locale qui ne sert qu’à `push`, `shift` et `length` ; tout autre tableau a le `shift` du moteur.
 
 ### Un propriétaire par tableau
 
@@ -200,7 +200,7 @@ export fn repeat(s: String, n: i32): String {
 | `s.length`     | le nombre d’**octets** en UTF-8        |
 | `s.copy()`     | une nouvelle chaîne avec le même texte |
 
-**`length` compte des octets**, comme en Rust et comme la mémoire qu’occupe la chaîne : `"é".length` vaut 2, un emoji 4. La `length` de JavaScript compte plutôt des unités UTF-16 ; les méthodes sur les caractères arrivent avec la [bibliothèque standard](../reference/roadmap.md#phase-3--une-bibliothèque-standard).
+**`length` compte des octets**, comme en Rust et comme la mémoire qu’occupe la chaîne : `"é".length` vaut 2, un emoji 4. La `length` de JavaScript compte plutôt des unités UTF-16 ; `text.split("")` donne les caractères, `for (const c of text.split(""))` les parcourt.
 
 ### Un texte et ses octets
 
@@ -294,7 +294,7 @@ half(7); // undefined
 
 La déclaration TypeScript le dit : `half(n: number): number | undefined`.
 
-> Les chaînes et les tableaux ont leurs méthodes, `split`, `slice`, `map`, `filter`, `reduce`, `sortBy` et d’autres : voir les [méthodes](../reference/methods.md) ; ce qui manque encore à un développeur venu de TypeScript est listé par `node scripts/gaps.mjs`, et le reste est dans la [feuille de route](../reference/roadmap.md).
+> Les chaînes et les tableaux ont leurs méthodes, `split`, `slice`, `map`, `filter`, `reduce`, `sortBy` et d’autres : voir les [méthodes](../reference/methods.md) ; ce que devient chaque méthode de TypeScript, et ce qui manque encore, est dans [venir de TypeScript](typescript.md).
 
 Ensuite : [la mémoire](memory.md).
 

@@ -47,7 +47,7 @@ The result of a function that returns nothing. <span class="status compiled">com
 
 ## `Array<T>`
 
-A growable list of values of type `T`, written `[a, b]`, compiled when `T` is a number, `bool`, or a structure or option of them. See [collections](../guide/collections.md#arrayt). <span class="status compiled">compiled</span>
+A growable list of values of type `T`, any type, written `[a, b]`. See [collections](../guide/collections.md#arrayt). <span class="status compiled">compiled</span>
 
 ## `String`
 
@@ -97,10 +97,16 @@ export fn cells(g: Grid<i32>, width: Meters): f64 {
 
 Two aliases of `f64` mix freely, since they are the same type. A value that must not mix with its representation, such as a `UserId` that is not an `OrderId`, is a structure, `struct UserId { value: i64; }`: kept as its field, it costs nothing at run time.
 
-## Not in the language yet
+## Types with a page of their own
 
-Enumerations are on their own page: [enumerations and match](../guide/enums.md). Results are with them: `Result<T, E>`, `Ok(value)` or `Err(error)`. <span class="status compiled">compiled</span>
+- Enumerations, and `Result<T, E>`, `Ok(value)` or `Err(error)`: [enumerations and match](../guide/enums.md).
+- `Map<K, V>` and `Set<T>`: [collections](../guide/collections.md#mapk-v-and-sett).
+- Function types, `(i32) => i32`: [functions as values](../guide/functions.md#functions-as-values).
+- `Rc<T>`, a value shared by several holders: [sharing a value](../guide/memory.md#sharing-a-value).
+- Type parameters, on functions, structures and enumerations: [generics](../guide/generics.md); methods and interfaces: [methods and interfaces](../guide/methods.md).
+- `f32x4`, `i32x4` and `f64x2`: [vectors written by hand](../guide/vectors.md).
+- `Duration` and `Instant`: [time](../guide/managed.md#time).
 
-Generic functions, structures and enumerations have their page: [generics](../guide/generics.md); methods and interfaces too: [methods and interfaces](../guide/methods.md). <span class="status compiled">compiled</span>
+## Not in the language
 
-`Map<K, V>` and `Set<T>`: see [the guide](../guide/collections.md#mapk-v-and-sett). Unions and function types: see the [roadmap](roadmap.md).
+TypeScript's unions, `A | B`, are written as an [enumeration](../guide/enums.md), whose cases `match` checks; `null` and `undefined` as an `Option<T>`; `any`, `unknown` and `object` have no equivalent, a value that comes from outside being read with [`T.fromJson(text)`](../guide/managed.md#json). [Coming from TypeScript](../guide/typescript.md) gives what each form becomes.
