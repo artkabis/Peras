@@ -500,8 +500,19 @@ function noLeak(builds) {
  * @param {Contender[]} [others]
  * @returns {Case[]}
  */
-export function run(peras, { scale, runs, warm }, others = []) {
-  const builds = [{ name: "", peras }];
+export function run(peras, config, others = []) {
+  return several([{ name: "", peras }], config, others);
+}
+
+/**
+ * Runs every kernel with several builds of Peras, each named in its labels,
+ * JavaScript's variants alternating with theirs (scripts/bench-history.mjs).
+ * @param {Build[]} builds
+ * @param {Config} config
+ * @param {Contender[]} [others]
+ * @returns {Case[]}
+ */
+export function several(builds, { scale, runs, warm }, others = []) {
   const cases = kernels(builds, scale, others).map((k) => {
     const result = time(k.variants, runs, warm);
     k.check();

@@ -29,8 +29,8 @@ bench/stream/run-2/
 bench/stream/run-3/
 bench/stream/run-4/
 bench/stream/run-5/
-bench/history/results.json
-bench/history/rows.json
+bench/history/2026-11/results.json
+bench/history/2026-11/rows.json
 bench/garden/run-1/
 # Written by vite-plugin-peras when the playground (examples/garden) builds.
 bench/garden/garden.d.peras.ts

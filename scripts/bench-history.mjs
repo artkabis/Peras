@@ -1,23 +1,28 @@
-// The history of the compiler: the same programs, as written today, compiled
-// by milestones of perasc from the first that emitted WebAssembly to the
-// current one, and run in Chromium against TypeScript.
-//   1. Each milestone is taken from git, built (cached in target/history),
-//      and asked to compile the kernels of bench/backends as written on the
-//      first day, bench/garden/garden.peras and bench/data/dashboard.peras as
-//      written today; a refusal is kept with its first line, the reason.
-//   2. What compiles runs in Chromium: the kernels fib, primes and mandel; the
-//      garden's frame; the dashboard of decision 0014. Each result is checked
-//      against TypeScript's (the same numbers, the same pixels, the same
-//      summary), then timed, median of 7 runs after 2 of warm-up, in each of
-//      5 rounds, the versions in a new order each round; a measure is the
-//      median of the rounds, kept with their least and most.
-//   3. Bytes shipped, gzip.
-// Usage: node scripts/bench-history.mjs
-// Writes bench/history/results.json, and bench/history/rows.json: one row per
-// version, program and measure, as the visual report reads them.
+// The history of the compiler (idea I123): the same programs, as written
+// today, compiled by versions of perasc from the first that emitted
+// WebAssembly to today's, and timed in the same rounds of one page against
+// TypeScript. What a version gained is then the compiler's alone: the
+// browser, the machine and the program are the same for all (finding M110).
+//   1. Each version is taken from git and built (kept in target/history),
+//      then asked to compile each program for production; a refusal is kept
+//      with its first line, the reason.
+//   2. What compiles is loaded in Chromium with the TypeScript, a new page for
+//      each program and each run: the results equal TypeScript's, then 21
+//      rounds after 2, the versions in an order drawn at each round; 3 runs.
+//      Today's module is loaded twice, the A/A. The kernels alternate as
+//      bench/browser/runner.js does, a call of each version after another.
+//   3. The ratio of a version to TypeScript, and of today's to the version of
+//      12 November, whose figures the README gave until 29 December: medians
+//      of the rounds, with 95 % intervals by bootstrap (scripts/stats.mjs).
+//   4. Bytes of each module, gzip, and of each compiler.
+// Usage: node scripts/bench-history.mjs [--check]
+//        --check: today's compiler alone, one run of one small round: every
+//        program's result checked, nothing written.
+// Writes bench/history/RESULTS.md and results.json, unless --check.
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -26,190 +31,273 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
-import { cpus } from "node:os";
 import { extname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import ts from "typescript";
+import { circumstances, record } from "./run-record.mjs";
+import { bootstrapMedian, median, ratios } from "./stats.mjs";
 
+const check = process.argv.includes("--check");
+const RUNS = check ? 1 : 3;
+const ROUNDS = check ? 1 : 21;
+const WARM = check ? 0 : 2;
 const root = join(import.meta.dirname, "..");
 const work = join(root, "target", "history");
-mkdirSync(join(work, "bin"), { recursive: true });
+const dir = join(root, "bench", "history");
 
 /**
- * The milestones: the first compiler that emitted WebAssembly, the release, the merges.
+ * The versions: the first compiler that emitted WebAssembly, then merges into
+ * main, about one a week, and the one of the README's figures of November.
  * @type {[string, string][]}
  */
-const milestones = [
-  ["484c80c", "first WebAssembly"],
-  ["ef33ccb", "0.0.1"],
-  ["ac717cd", "PR #4"],
-  ["b2403fe", "PR #7"],
-  ["e2e0465", "PR #10"],
-  ["7129e0a", "PR #13"],
-  ["a93195e", "PR #17"],
-  ["caff747", "PR #19, main"],
-  ["HEAD", "today"],
-];
+const MILESTONES = check
+  ? [["HEAD", "today"]]
+  : [
+      ["484c80c", "first WebAssembly"],
+      ["e2e0465", "PR #10"],
+      ["7bfd693", "PR #27, the README's figures"],
+      ["7a2ab5e", "PR #33"],
+      ["4654f79", "PR #39"],
+      ["61ede79", "PR #45"],
+      ["334f148", "PR #53"],
+      ["60564be", "PR #63"],
+      ["9bb5040", "PR #68"],
+      ["b52b99e", "PR #72"],
+      ["73f0f01", "PR #84, 0.7.0"],
+      ["HEAD", "today"],
+    ];
+/** The version every gain is counted from. */
+const FROM = "7bfd693";
+
+/** The programs, as written today. @type {Record<string, string>} */
+const SOURCES = {
+  kernels: "bench/browser/kernels.peras",
+  garden: "bench/garden/garden.peras",
+  dashboard: "bench/data/dashboard.peras",
+  stream: "examples/stream/src/telemetry.peras",
+  animation: "bench/demo/particles.peras",
+  plasma: "bench/frame/plasma-f3.peras",
+  notes: "bench/next/notes.apeiron",
+  ledger: "bench/next/ledger.peras",
+  scene: "bench/next/particles.peras",
+  routes: "bench/next/routes.peras",
+};
 
 /** @param {string} command @param {string[]} args @param {object} [options] */
 function sh(command, args, options = {}) {
   return spawnSync(command, args, { encoding: "utf8", maxBuffer: 1 << 28, ...options });
 }
+/** @param {string[]} args */
+const git = (...args) => sh("git", args, { cwd: root }).stdout.trim();
 
 // 1. The compilers.
-const head = sh("git", ["rev-parse", "--short=7", "HEAD"], { cwd: root }).stdout.trim();
-/** @type {{ commit: string, label: string, date: string, perasc: string }[]} */
-const versions = [];
-for (const [ref, label] of milestones) {
-  const commit = ref === "HEAD" ? head : ref;
-  const date = sh("git", ["log", "-1", "--format=%ad", "--date=short", ref], {
-    cwd: root,
-  }).stdout.trim();
-  const binary = join(work, "bin", `perasc-${commit}`);
+mkdirSync(join(work, "bin"), { recursive: true });
+/** @typedef {{ commit: string, label: string, date: string, perasc: string, bytes: number }} Version */
+/** @type {Version[]} */
+const versions = MILESTONES.map(([ref, label]) => {
+  const commit = git("rev-parse", "--short=7", ref);
+  const date = git("log", "-1", "--format=%cs", ref);
+  const perasc = join(work, "bin", ref === "HEAD" ? "perasc-today" : `perasc-${commit}`);
   if (ref === "HEAD") {
-    copyFileSync(join(root, "target", "release", "perasc"), binary);
-  } else if (!existsSync(binary)) {
+    copyFileSync(join(root, "target", "release", "perasc"), perasc);
+  } else if (!existsSync(perasc)) {
     console.log(`building perasc at ${commit}…`);
     const src = join(work, "src", commit);
     rmSync(src, { recursive: true, force: true });
     mkdirSync(src, { recursive: true });
-    // \`-m\` dates the files now: with the commit's dates, older than what the
+    // `-m` dates the files now: with the commit's dates, older than what the
     // shared target holds, cargo would link the crates built for another
     // version (finding M009).
-    const archive = sh("sh", ["-c", `git archive ${commit} | tar -x -m -C "${src}"`], {
-      cwd: root,
-    });
+    const archive = sh("sh", ["-c", `git -C "${root}" archive ${commit} | tar -x -m -C "${src}"`]);
     if (archive.status !== 0) throw new Error(archive.stderr);
     const built = sh("cargo", ["build", "--release", "--locked", "-q", "-p", "perasc"], {
       cwd: src,
       env: { ...process.env, CARGO_TARGET_DIR: join(work, "build"), CARGO_INCREMENTAL: "0" },
     });
     if (built.status !== 0) throw new Error(`cargo build at ${commit}\n${built.stderr}`);
-    copyFileSync(join(work, "build", "release", "perasc"), binary);
+    copyFileSync(join(work, "build", "release", "perasc"), perasc);
     rmSync(src, { recursive: true, force: true });
   }
-  versions.push({ commit, label, date, perasc: binary });
-}
+  return { commit, label, date, perasc, bytes: readFileSync(perasc).length };
+});
+const today = versions.at(-1);
+if (today === undefined) throw new Error("no version");
 
+// 2. The programs, compiled by each.
+const out = join(work, "out");
+rmSync(out, { recursive: true, force: true });
 // The escape sequences of coloured diagnostics, removed from a reason.
 const colours = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-
-// 2. The programs, compiled by each: the kernels as they were written on the
-// first day, which every version should accept; the garden and the dashboard
-// as written today, which the early versions may refuse.
-const firstKernels = join(work, "kernels.peras");
-writeFileSync(
-  firstKernels,
-  sh("git", ["show", "484c80c:bench/backends/kernels.peras"], { cwd: root }).stdout,
-);
-const programs = {
-  kernels: firstKernels,
-  garden: join(root, "bench", "garden", "garden.peras"),
-  dashboard: join(root, "bench", "data", "dashboard.peras"),
-};
-/** @type {Record<string, Record<string, { ok: boolean, why?: string, flags?: string[], bytes?: number }>>} */
+/** @typedef {{ ok: boolean, why?: string, bytes?: number }} Built */
+/** @type {Record<string, Record<string, Built>>} */
 const builds = {};
 for (const v of versions) {
-  builds[v.commit] = {};
-  for (const [name, file] of Object.entries(programs)) {
-    const out = join(work, "out", v.commit, name);
-    rmSync(out, { recursive: true, force: true });
-    // A production build where the compiler has one; the oldest have no option.
-    let flags = ["--allocator", "tlsf"];
-    let result = sh(v.perasc, ["build", file, ...flags, "--out", out, "--lang", "en"]);
-    if (
-      result.status !== 0 &&
-      /allocator|unknown|unexpected/i.test(result.stderr) &&
-      !result.stderr.includes("error[E")
-    ) {
-      flags = [];
-      result = sh(v.perasc, ["build", file, "--out", out, "--lang", "en"]);
-    }
-    const entry = builds[v.commit];
-    if (entry === undefined) continue;
-    if (result.status !== 0) {
-      const lines = `${result.stderr}${result.stdout}`.split("\n").map((l) => l.trim());
-      const first =
-        lines.find((l) => l.startsWith("error")) ?? lines.find((l) => l !== "") ?? "refused";
-      entry[name] = { ok: false, why: first.replace(colours, "").slice(0, 160) };
+  /** @type {Record<string, Built>} */
+  const of = {};
+  builds[v.commit] = of;
+  for (const [name, source] of Object.entries(SOURCES)) {
+    const to = join(out, v.commit, name);
+    const build = (/** @type {string[]} */ flags) =>
+      sh(v.perasc, ["build", join(root, source), ...flags, "--out", to, "--lang", "en"]);
+    // A production build where the compiler has one; the oldest has no option.
+    let made = build(["--allocator", "tlsf"]);
+    if (made.status !== 0 && !made.stderr.includes("error[E")) made = build([]);
+    if (made.status !== 0) {
+      const lines = `${made.stderr}${made.stdout}`.split("\n").map((l) => l.trim());
+      const first = lines.find((l) => l.startsWith("error")) ?? lines.find((l) => l !== "");
+      of[name] = { ok: false, why: (first ?? "refused").replace(colours, "").slice(0, 160) };
       continue;
     }
-    const files = readdirSync(out);
-    const bytes = files
+    const bytes = readdirSync(to)
       .filter((f) => f.endsWith(".js") || f.endsWith(".wasm"))
-      .reduce((n, f) => n + gzipSync(readFileSync(join(out, f)), { level: 9 }).length, 0);
-    entry[name] = { ok: true, flags, bytes };
+      .reduce((n, f) => n + gzipSync(readFileSync(join(to, f)), { level: 9 }).length, 0);
+    of[name] = { ok: true, bytes };
   }
 }
+for (const [name, b] of Object.entries(builds[today.commit] ?? {}))
+  if (!b.ok) throw new Error(`${name}: refused by today's compiler: ${b.why ?? ""}`);
 
-// The TypeScript the programs are measured against, transpiled as written.
-mkdirSync(join(work, "ts"), { recursive: true });
-for (const [from, to] of [
-  ["bench/garden/garden.ts", "garden.js"],
-  ["bench/data/summary.ts", "summary.js"],
-  ["bench/data/dashboard-idiomatic.ts", "dashboard-idiomatic.js"],
-  ["bench/data/generate.ts", "generate.js"],
-]) {
+// Today's modules a second time, under another address: the A/A.
+cpSync(join(out, today.commit), join(out, "again", today.commit), { recursive: true });
+
+// The TypeScript each is measured against, as it is written.
+mkdirSync(join(out, "ts"), { recursive: true });
+for (const [from, to] of /** @type {[string, string][]} */ ([
+  ["bench/garden/garden.ts", "garden"],
+  ["bench/data/summary.ts", "summary"],
+  ["bench/data/dashboard-idiomatic.ts", "dashboard-idiomatic"],
+  ["bench/data/generate.ts", "generate"],
+  ["examples/stream/src/generate.ts", "stream/generate"],
+  ["examples/stream/src/digest.ts", "stream/digest"],
+  ["bench/demo/particles-typed.ts", "particles-typed"],
+  ["bench/frame/plasma.ts", "plasma"],
+  ["bench/next/notes.ts", "notes"],
+  ["bench/next/ledger.ts", "ledger"],
+  ["bench/next/particles.ts", "scene"],
+  ["bench/next/routes.ts", "routes"],
+])) {
   const js = ts.transpileModule(readFileSync(join(root, from), "utf8"), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   }).outputText;
-  writeFileSync(join(work, "ts", to), js.replaceAll(/\.ts(["'])/g, ".js$1"));
+  mkdirSync(join(out, "ts", "stream"), { recursive: true });
+  writeFileSync(join(out, "ts", `${to}.js`), js.replaceAll(/\.ts(["'])/g, ".js$1"));
 }
-writeFileSync(
-  join(work, "ts", "kernels.js"),
-  `// The JavaScript reference of bench/backends/kernels.peras, from scripts/bench-backends.mjs.
-export function fib(n) { return n < 2 ? n : (fib(n - 1) + fib(n - 2)) | 0; }
-export function primes(limit) {
-  let count = 0;
-  for (let n = 2; n < limit; n++) {
-    let prime = true;
-    for (let d = 2; Math.imul(d, d) <= n; d++) if (n % d === 0) { prime = false; break; }
-    if (prime) count++;
-  }
-  return count;
-}
-export function mandel(size) {
-  let inside = 0;
-  const scale = 3.0 / size;
-  for (let py = 0; py < size; py++)
-    for (let px = 0; px < size; px++) {
-      const cx = px * scale - 2.0, cy = py * scale - 1.5;
-      let x = 0.0, y = 0.0, step = 0;
-      while (step < 64 && x * x + y * y <= 4.0) { const next = x * x - y * y + cx; y = 2.0 * x * y + cy; x = next; step++; }
-      if (step === 64) inside++;
-    }
-  return inside;
-}
-`,
-);
+for (const file of ["reference.js", "runner.js"])
+  copyFileSync(join(root, "bench", "browser", file), join(out, "ts", file));
 
-// 3. Run in Chromium.
-const types = /** @type {Record<string, string>} */ ({
-  ".js": "text/javascript",
-  ".wasm": "application/wasm",
-  ".html": "text/html",
-});
+// 3. The page: each program prepared for each module, one call of it timed.
+const PAGE = `
+import { draws } from "/ts/stats.js";
+const file = { kernels: "kernels", garden: "garden", dashboard: "dashboard", stream: "telemetry", animation: "particles", plasma: "plasma-f3", notes: "notes", ledger: "ledger", scene: "particles", routes: "routes" };
+export async function load(where, name) {
+  const m = await import("/" + where + "/" + name + "/" + file[name] + ".js");
+  if (typeof m.default === "function") await m.default();
+  return m;
+}
+const mix = (view) => { let h = 2166136261; const words = new Uint32Array(view.buffer, view.byteOffset, view.byteLength >> 2); for (const w of words) h = Math.imul(h ^ w, 16777619); return String(h >>> 0); };
+const small = ${String(check)};
+/** What one version of a program does: \`run\`, one call timed, and \`result\`, what it gave. */
+const prepare = {
+  garden(m) {
+    const side = small ? 64 : 256, px = m.__perasHeap ? m.__perasHeap.array("i32", side * side) : new Uint32Array(side * side);
+    return { run: () => { m.render(px, side, side, 8, 0.37, 0.83); }, result: () => mix(px.view ? px.view() : px) };
+  },
+  async dashboard(m, ts) {
+    const { generate } = await import("/ts/generate.js"), { canonical } = await import("/ts/summary.js");
+    const bytes = generate(small ? 1000 : 100000);
+    let last;
+    return { run: () => { last = m.summarize(ts ? bytes : new TextDecoder().decode(bytes)); }, result: () => canonical(last) };
+  },
+  async stream(m) {
+    const { batch } = await import("/ts/stream/generate.js"), { canonical } = await import("/ts/stream/digest.js");
+    const text = batch(0, small ? 500 : 10000);
+    let last;
+    return { run: () => { last = m.digest(text); }, result: () => canonical(last) };
+  },
+  animation(m) {
+    const n = small ? 1000 : 300000, width = 480, height = 360, next = draws(11);
+    const start = [[], [], [], []];
+    for (let i = 0; i < n; i++) {
+      const a = next() * Math.PI * 2, r = 20 + next() * 150, v = 0.4 + next();
+      start[0].push(width / 2 + r * Math.cos(a)); start[1].push(height / 2 + r * Math.sin(a));
+      start[2].push(-Math.sin(a) * v); start[3].push(Math.cos(a) * v);
+    }
+    const heap = m.__perasHeap;
+    const floats = (xs) => { if (!heap) return Float32Array.from(xs); const a = heap.array("f32", n); a.view().set(xs); return a; };
+    const whole = () => heap ? heap.array("i32", width * height) : new Uint32Array(width * height);
+    const [xs, ys, vxs, vys] = start.map(floats), counts = heap ? whole() : new Int32Array(width * height), pixels = whole();
+    return { run: () => { m.frame(xs, ys, vxs, vys, counts, pixels, width, height); }, result: () => mix(pixels.view ? pixels.view() : pixels) };
+  },
+};
+const sized = { plasma: small ? 1 : 6, notes: small ? 100 : 2000, ledger: small ? 200 : 20000, scene: small ? 5 : 300, routes: small ? 5 : 60 };
+for (const [name, n] of Object.entries(sized)) prepare[name] = (m) => { let last; return { run: () => { last = m.run(n); }, result: () => String(last) }; };
+const reference = { garden: "garden", dashboard: "dashboard-idiomatic", stream: "stream/digest", animation: "particles-typed", plasma: "plasma", notes: "notes", ledger: "ledger", scene: "scene", routes: "routes" };
+
+/** One run of one program: each version's times, after its result is TypeScript's; and why a version cannot run. */
+export async function measure(name, versions, { rounds, warm, seed }) {
+  const broken = {};
+  if (name === "kernels") {
+    const { several } = await import("/ts/runner.js");
+    const builds = [];
+    for (const v of versions) {
+      try {
+        const build = { name: v.name, peras: await load(v.where, name) };
+        several([build], { scale: 0.01, runs: 1, warm: 0 });
+        builds.push(build);
+      } catch (e) { broken[v.name] = String(e).slice(0, 160); }
+    }
+    const cases = several(builds, { scale: small ? 0.01 : 1, runs: rounds, warm });
+    return { broken, cases: cases.map((c) => ({ name: c.name, times: Object.fromEntries(c.result.map((r) => [r.label, r.times])) })) };
+  }
+  const all = { TypeScript: await prepare[name](await import("/ts/" + reference[name] + ".js"), true) };
+  all.TypeScript.run();
+  const first = all.TypeScript.result();
+  for (const v of versions) {
+    try {
+      const one = await prepare[name](await load(v.where, name), false);
+      one.run();
+      if (one.result() !== first) throw new Error("not TypeScript's result");
+      all[v.name] = one;
+    } catch (e) { broken[v.name] = String(e).slice(0, 160); }
+  }
+  const names = Object.keys(all), times = Object.fromEntries(names.map((n) => [n, []])), draw = draws(seed);
+  for (let r = -1 - warm; r < rounds; r++) {
+    const order = names.map((n) => [draw(), n]).sort((a, b) => a[0] - b[0]);
+    for (const [, n] of order) { const t0 = performance.now(); all[n].run(); const t = performance.now() - t0; if (r >= 0) times[n].push(t); }
+    if (r === rounds - 1) {
+      const want = all.TypeScript.result();
+      for (const n of names) if (all[n].result() !== want) throw new Error(name + ", " + n + ": not TypeScript's result");
+    }
+  }
+  return { broken, cases: [{ name, times }] };
+}
+`;
+writeFileSync(join(out, "ts", "history.js"), PAGE);
+copyFileSync(join(root, "scripts", "stats.mjs"), join(out, "ts", "stats.js"));
+/** @type {Record<string, string>} */
+const types = { ".js": "text/javascript", ".wasm": "application/wasm" };
 const server = createServer((request, response) => {
-  const path = (request.url ?? "/").split("?")[0] ?? "/";
-  if (path === "/") {
-    response.writeHead(200, { "content-type": "text/html" });
-    response.end(
-      '<!doctype html><meta charset="utf-8"><title>history</title><link rel="icon" href="data:,">',
-    );
+  const path = new URL(request.url ?? "/", "http://x").pathname;
+  /** @type {string | Uint8Array} */
+  let body =
+    '<!doctype html><meta charset="utf-8"><title>history</title><link rel="icon" href="data:,">';
+  try {
+    if (path !== "/") body = readFileSync(join(out, path));
+  } catch {
+    response.writeHead(404).end();
     return;
   }
-  try {
-    const file = join(work, path);
-    response.writeHead(200, { "content-type": types[extname(file)] ?? "text/plain" });
-    response.end(readFileSync(file));
-  } catch {
-    response.writeHead(404);
-    response.end();
-  }
+  // Isolated, the page reads a clock of 5 µs in place of 100.
+  const headers = {
+    "content-type": path === "/" ? "text/html" : (types[extname(path)] ?? "text/plain"),
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-embedder-policy": "require-corp",
+  };
+  response.writeHead(200, headers).end(body);
 });
 await new Promise((resolve) => {
-  server.listen(0, () => {
+  server.listen(0, "127.0.0.1", () => {
     resolve(undefined);
   });
 });
@@ -217,200 +305,174 @@ const address = server.address();
 const port = typeof address === "object" && address !== null ? address.port : 0;
 const executablePath = process.env.PERAS_CHROMIUM;
 const browser = await chromium.launch(executablePath === undefined ? {} : { executablePath });
-const page = await browser.newPage();
-await page.goto(`http://localhost:${String(port)}/`);
+const made = circumstances("bench-history.mjs", {
+  rounds: ROUNDS,
+  browser: `Chromium ${browser.version()}`,
+  options: { runs: RUNS, warm: WARM },
+});
 
-/** Runs in the page: loads a build, by its loader where it has one, else its WebAssembly alone. */
-const harness = `
-const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
-const timed = (f, runs = 7) => { for (let i = 0; i < 2; i++) f(); const t = []; for (let i = 0; i < runs; i++) { const s = performance.now(); f(); t.push(performance.now() - s); } return median(t); };
-async function load(dir, name) {
-  try { const m = await import(dir + "/" + name + ".js"); if (typeof m.default === "function" && m.fib === undefined && m.render === undefined && m.summarize === undefined) await m.default(); return m; }
-  catch (e) {
-    const bytes = await (await fetch(dir + "/" + name + ".wasm")).arrayBuffer();
-    const { instance } = await WebAssembly.instantiate(bytes, {});
-    return instance.exports;
-  }
+/**
+ * The version a time belongs to. The runner of the kernels names JavaScript's
+ * variants, the first as usually written, and each build's, whose arrays stay
+ * in its memory where it has both.
+ * @param {string} label
+ */
+function versionOf(label) {
+  if (label === "JavaScript") return "TypeScript";
+  if (label.startsWith("JavaScript") || label.includes(", copied")) return undefined;
+  return label.split(": ")[0];
 }
-const hex = async (bytes) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
-`;
 
-/** Every round's results, by target: five rounds, the targets in a new order each time. */
-/** @type {Record<string, Record<string, Record<string, unknown>>[]>} */
-const rounds = {};
-const targets = [...versions.map((v) => v.commit), "typescript"];
-const ROUNDS = 5;
-for (let round = 0; round < ROUNDS; round++) {
-  // Rotated, so that no version always runs first or last.
-  const order = targets.map((_, i) => targets[(i + round * 2) % targets.length] ?? "typescript");
-  for (const target of order) {
-    console.log(`round ${String(round + 1)}, ${target}…`);
-    /** @type {unknown} */
-    const out = await page.evaluate(
-      `(async () => {
-      ${harness}
-      const target = ${JSON.stringify(target)};
-      const ts = target === "typescript";
-      const built = ${JSON.stringify(builds)}[target] ?? {};
-      const result = {};
-      // Kernels.
-      if (ts || built.kernels?.ok) {
-        try {
-          const k = ts ? await import("/ts/kernels.js") : await load("/out/" + target + "/kernels", "kernels");
-          const ref = await import("/ts/kernels.js");
-          const same = k.fib(25) === ref.fib(25) && k.primes(20000) === ref.primes(20000) && k.mandel(120) === ref.mandel(120);
-          result.kernels = { same, fib: timed(() => k.fib(30)), primes: timed(() => k.primes(300000)), mandel: timed(() => k.mandel(400)) };
-        } catch (e) { result.kernels = { error: String(e).slice(0, 160) }; }
+/** Every run's times, by program, by version. @type {Record<string, Record<string, number[][]>>} */
+const times = {};
+const AGAIN = "today again";
+for (const name of Object.keys(SOURCES)) {
+  const able = versions
+    .filter((v) => builds[v.commit]?.[name]?.ok === true)
+    .map((v) => ({ name: v === today ? "today" : v.commit, where: v.commit }));
+  able.push({ name: AGAIN, where: `again/${today.commit}` });
+  for (let run = 0; run < RUNS; run++) {
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${String(port)}/`);
+    const got =
+      /** @type {{ broken: Record<string, string>, cases: { name: string, times: Record<string, number[]> }[] }} */ (
+        await page.evaluate(
+          `import("/ts/history.js").then((m) => m.measure(${JSON.stringify(name)}, ${JSON.stringify(able)}, ${JSON.stringify({ rounds: ROUNDS, warm: WARM, seed: 1000 * run + 7 })}))`,
+        )
+      );
+    await page.close();
+    for (const [version, why] of Object.entries(got.broken)) {
+      const v = version === "today" || version === AGAIN ? today.commit : version;
+      if (v === today.commit) throw new Error(`${name}, today: ${why}`);
+      (builds[v] ??= {})[name] = { ok: false, why };
+    }
+    for (const { name: program, times: of } of got.cases) {
+      const all = (times[program] ??= {});
+      for (const [label, xs] of Object.entries(of)) {
+        const version = versionOf(label);
+        if (version !== undefined) (all[version] ??= []).push(xs);
       }
-      // The garden.
-      if (ts || built.garden?.ok) {
-        try {
-          const g = ts ? await import("/ts/garden.js") : await load("/out/" + target + "/garden", "garden");
-          const ref = await import("/ts/garden.js");
-          const frame = (side, zoom) => {
-            if (ts) { const px = new Uint32Array(side * side); g.render(px, side, side, zoom, 0.37, 0.83); return px; }
-            // Before arrays in the module's memory, an inout array was a plain one, copied back.
-            const a = g.__perasHeap?.array ? g.__perasHeap.array("i32", side * side) : new Array(side * side).fill(0);
-            g.render(a, side, side, zoom, 0.37, 0.83);
-            const view = a.view ? a.view().slice() : Int32Array.from(a);
-            a.release?.();
-            return new Uint32Array(view.buffer, view.byteOffset, side * side);
-          };
-          const expected = (side, zoom) => { const px = new Uint32Array(side * side); ref.render(px, side, side, zoom, 0.37, 0.83); return px; };
-          const same = (await hex(frame(128, 1))) === (await hex(expected(128, 1))) && (await hex(frame(128, 64))) === (await hex(expected(128, 64)));
-          result.garden = { same, frame: timed(() => frame(384, 8)) };
-        } catch (e) { result.garden = { error: String(e).slice(0, 160) }; }
-      }
-      // The dashboard.
-      if (ts || built.dashboard?.ok) {
-        try {
-          const { generate } = await import("/ts/generate.js");
-          const { canonical } = await import("/ts/summary.js");
-          const a = await import("/ts/dashboard-idiomatic.js");
-          const d = ts ? null : await load("/out/" + target + "/dashboard", "dashboard");
-          const run = ts ? (bytes) => a.summarize(bytes) : (bytes) => d.summarize(new TextDecoder().decode(bytes));
-          const small = generate(20000);
-          const same = canonical(run(small)) === canonical(a.summarize(small));
-          const big = generate(300000);
-          result.dashboard = { same, summary: timed(() => run(big), 5) };
-        } catch (e) { result.dashboard = { error: String(e).slice(0, 160) }; }
-      }
-      return result;
-    })()`,
-    );
-    (rounds[target] ??= []).push(/** @type {Record<string, Record<string, unknown>>} */ (out));
+    }
   }
+  console.log(`${name}: ${String(able.length - 1)} of ${String(versions.length)} versions`);
 }
 await browser.close();
-
-// Each measure: the median of the rounds, with their least and most; "same"
-// only if every round gave TypeScript's result.
-/** @param {number[]} xs */
-const middle = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
-/** @type {Record<string, Record<string, unknown>>} */
-const runs = {};
-for (const [target, list] of Object.entries(rounds)) {
-  /** @type {Record<string, Record<string, unknown>>} */
-  const merged = {};
-  for (const program of ["kernels", "garden", "dashboard"]) {
-    const parts = list.map((r) => r[program]).filter((p) => p !== undefined);
-    const first = parts[0];
-    if (first === undefined) continue;
-    /** @type {Record<string, unknown>} */
-    const out = {};
-    for (const key of Object.keys(first)) {
-      const values = parts.map((p) => p[key]);
-      if (values.every((x) => typeof x === "number")) {
-        const numbers = /** @type {number[]} */ (values);
-        out[key] = middle(numbers);
-        out[`${key}_min`] = Math.min(...numbers);
-        out[`${key}_max`] = Math.max(...numbers);
-      } else if (key === "same") {
-        out.same = values.every((x) => x === true);
-      } else {
-        out[key] = values[0];
-      }
-    }
-    merged[program] = out;
-  }
-  runs[target] = merged;
-}
 server.close();
+if (check) {
+  console.log(
+    `Today's compiler gives TypeScript's results on ${String(Object.keys(times).length)} programs.`,
+  );
+  process.exit(0);
+}
 
-const results = {
-  machine: cpus()[0]?.model ?? "unknown",
-  cores: cpus().length,
-  versions: versions.map(({ commit, label, date }) => ({ commit, label, date })),
-  builds,
-  runs,
-};
-mkdirSync(join(root, "bench", "history"), { recursive: true });
-writeFileSync(
-  join(root, "bench", "history", "results.json"),
-  `${JSON.stringify(results, null, 2)}\n`,
-);
-// One row per version, program and measure; a program a version refuses is
-// one row with its reason. The speed is TypeScript's time over Peras's.
-/** @typedef {Record<string, number | boolean | string | undefined>} Run */
-const measures = {
-  kernels: ["fib", "primes", "mandel"],
-  garden: ["frame"],
-  dashboard: ["summary"],
-};
-const tsRuns = /** @type {Record<string, Run | undefined>} */ (runs.typescript ?? {});
-/** @param {unknown} top @param {unknown} bottom */
-const ratio = (top, bottom) =>
-  typeof top === "number" && typeof bottom === "number" && bottom > 0
-    ? Math.round((top / bottom) * 100) / 100
-    : null;
-const rows = versions.flatMap((v, order) =>
-  Object.entries(measures).flatMap(([program, names]) => {
-    const built = builds[v.commit]?.[program];
-    const forVersion = /** @type {Record<string, Run | undefined> | undefined} */ (runs[v.commit]);
-    const run = forVersion?.[program];
-    const base = { order: order + 1, commit: v.commit, date: v.date, version: v.label, program };
-    if (built?.ok !== true) {
-      return [
-        {
-          ...base,
-          measure: "",
-          compiles: false,
-          why: built?.why ?? "",
-          bytes: null,
-          peras_ms: null,
-          typescript_ms: null,
-          speed: null,
-          speed_low: null,
-          speed_high: null,
-          same: null,
-        },
-      ];
-    }
-    return names.map((measure) => {
-      const peras = run?.[measure];
-      const reference = tsRuns[program]?.[measure];
-      const perasMs = typeof peras === "number" ? Math.round(peras * 10) / 10 : null;
-      const tsMs = typeof reference === "number" ? Math.round(reference * 10) / 10 : null;
-      return {
-        ...base,
-        measure,
-        compiles: true,
-        why: typeof run?.error === "string" ? run.error : "",
-        bytes: built.bytes ?? null,
-        peras_ms: perasMs,
-        typescript_ms: tsMs,
-        speed:
-          perasMs === null || tsMs === null || perasMs === 0
-            ? null
-            : Math.round((tsMs / perasMs) * 100) / 100,
-        // The widest the speed could be over the rounds: TypeScript's least
-        // over Peras's most, and its most over Peras's least.
-        speed_low: ratio(tsRuns[program]?.[`${measure}_min`], run?.[`${measure}_max`]),
-        speed_high: ratio(tsRuns[program]?.[`${measure}_max`], run?.[`${measure}_min`]),
-        same: typeof run?.same === "boolean" ? run.same : null,
-      };
-    });
+// 4. The page of results.
+/** @param {string} program @param {string} version */
+const roundsOf = (program, version) => (times[program]?.[version] ?? []).flat();
+/** @param {string} program @param {string} a @param {string} b */
+function against(program, a, b) {
+  const [x, y] = [roundsOf(program, a), roundsOf(program, b)];
+  return x.length === 0 || y.length === 0 ? undefined : bootstrapMedian(ratios(x, y));
+}
+/** @param {number} x */
+const number = (x) => (x < 0.095 ? x.toFixed(3) : x < 9.95 ? x.toFixed(2) : x.toFixed(1));
+/** @param {{ median: number, low: number, high: number } | undefined} r */
+const interval = (r) =>
+  r === undefined ? "–" : `${number(r.median)} (${number(r.low)} to ${number(r.high)})`;
+/** @param {Version} v */
+const key = (v) => (v === today ? "today" : v.commit);
+/** @param {Version} v */
+const head = (v) =>
+  v === today ? `today, \`${v.commit}\`` : `${v.date.slice(5)}, \`${v.commit}\``;
+/** @param {string[]} cells */
+const line = (cells) => `| ${cells.join(" | ")} |`;
+/** @param {number} n */
+const rule = (n) => `| --- | ${Array(n).fill("--:").join(" | ")} |`;
+/** The program a row of times comes from: the kernels are one module. @param {string} program */
+const moduleOf = (program) => (program in SOURCES ? program : "kernels");
+
+/** @type {Record<string, { from: string, gain: ReturnType<typeof against>, again: ReturnType<typeof against>, ratios: Record<string, ReturnType<typeof against>> }>} */
+const measured = {};
+for (const program of Object.keys(times)) {
+  const able = versions.filter((v) => builds[v.commit]?.[moduleOf(program)]?.ok === true);
+  const from = able.find((v) => v.commit === FROM) ?? able[0] ?? today;
+  measured[program] = {
+    from: from.commit,
+    gain: from === today ? undefined : against(program, "today", key(from)),
+    again: against(program, AGAIN, "today"),
+    ratios: Object.fromEntries(able.map((v) => [v.commit, against(program, key(v), "TypeScript")])),
+  };
+}
+const programs = Object.keys(measured);
+const report = [
+  "# The history of the compiler",
+  "",
+  `Generated by \`node scripts/bench-history.mjs\` at \`${made.commit.slice(0, 7)}\`: the same programs, as written today, compiled by ${String(versions.length)} versions of perasc and timed in the same rounds of one page, so that what changes is the compiler alone. ${made.machine}; ${made.browser ?? ""}; ${String(RUNS)} runs of ${String(ROUNDS)} rounds; production builds; each result checked against TypeScript's. Every round is in [results.json](results.json).`,
+  "",
+  "## What the compiler gained",
+  "",
+  "Today's time over the version of 12 November's, whose figures the README gave until 29 December, or over the first version that compiles the program; median of the rounds, 95 % interval. Under 1, faster. The A/A is today's module against itself.",
+  "",
+  line(["Program", "Since", "Today / then", "A/A"]),
+  "| --- | --- | --: | --: |",
+  ...programs.map((p) => {
+    const m = measured[p];
+    const v = versions.find((x) => x.commit === m?.from);
+    return line([p, v?.date ?? "", interval(m?.gain), interval(m?.again)]);
   }),
-);
-writeFileSync(join(root, "bench", "history", "rows.json"), `${JSON.stringify(rows, null, 1)}\n`);
-console.log(`${String(rows.length)} rows written to bench/history/rows.json`);
+  "",
+  "## Against TypeScript, version by version",
+  "",
+  "The version's time over TypeScript's, as it is usually written; for the kernels, the first JavaScript variant of [reference.js](../browser/reference.js), for `animation` the typed arrays. Under 1, Peras is faster; a dash, a program the version refuses.",
+  "",
+  line(["Program", ...versions.map(head)]),
+  rule(versions.length),
+  ...programs.map((p) =>
+    line([
+      p,
+      ...versions.map((v) => {
+        const r = measured[p]?.ratios[v.commit];
+        return r === undefined ? "–" : number(r.median);
+      }),
+    ]),
+  ),
+  "",
+  "## Bytes, minified by nothing, gzip",
+  "",
+  line(["Module", ...versions.map(head)]),
+  rule(versions.length),
+  ...Object.keys(SOURCES).map((p) =>
+    line([
+      p,
+      ...versions.map((v) => {
+        const b = builds[v.commit]?.[p]?.bytes;
+        return b === undefined ? "–" : b.toLocaleString("en");
+      }),
+    ]),
+  ),
+  line(["_the compiler itself_", ...versions.map((v) => v.bytes.toLocaleString("en"))]),
+  "",
+  "## What a version refused",
+  "",
+  ...versions.flatMap((v) =>
+    Object.entries(builds[v.commit] ?? {})
+      .filter(([, b]) => !b.ok)
+      .map(([p, b]) => `- \`${v.commit}\`, ${p}: ${b.why ?? ""}`),
+  ),
+  "",
+].join("\n");
+mkdirSync(dir, { recursive: true });
+writeFileSync(join(dir, "RESULTS.md"), report);
+record(join(dir, "results.json"), made, {
+  versions: versions.map(({ commit, label, date, bytes }) => ({ commit, label, date, bytes })),
+  from: FROM,
+  builds,
+  measured,
+  medianMs: Object.fromEntries(
+    programs.map((p) => [
+      p,
+      Object.fromEntries(Object.entries(times[p] ?? {}).map(([v, xs]) => [v, median(xs.flat())])),
+    ]),
+  ),
+  times,
+});
+console.log(report);
