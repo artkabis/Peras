@@ -469,7 +469,9 @@ const verdicts = {
 };
 
 const results = {
+  date: new Date().toISOString(),
   commit,
+  node: process.versions.node,
   machine: cpus()[0]?.model ?? "unknown",
   cores: cpus().length,
   files,

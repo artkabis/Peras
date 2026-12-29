@@ -176,5 +176,11 @@ It makes figures traceable and their limits explicit; it does not make one machi
 ## Record
 
 - **2026-11-30, the evidence**: the section "What each choice rests on" added, its A/A runs made by `scripts/aa-control.mjs` at `c326c41`; C2's rule made precise by them.
+- **2026-12-29, C3's first run, registered before it** (finding M110, idea I123, asked by the owner the same day).
+  - **What is measured again**: the ten results the READMEs, the page "Why Peras" and the observatory's map quote for what Peras gives today, by their own scripts, programs and numbers of rounds: `candle`, `bench-browser --contenders`, `bench-stream`, `demo`, `bench-data`, `bench-frame-par`, `bench-frame`, `bench-next`, `bench-garden`, `bench-web-bugs`. One after the other, in a clean copy of the commit that holds this text, with its perasc, nothing else on the processor. What a decision measured to choose between options (`bench/arena`, `bench/putback`) is its record, not a claim on Peras today, and keeps its date.
+  - **C1 for these ten**: each now writes beside its page a JSON with the commit, the machine, Node, the browser, the date and every round (`scripts/run-record.mjs`).
+  - **Before and after, two questions kept apart.** What the pages say: the results replaced are kept in `2026-11/` beside the new, and a figure is shown with the one it replaces and both dates. Between the two runs the compiler changed, and so did Chromium, Node and perhaps the processor: their difference is never said to be the compiler's. What the compiler gained: `scripts/bench-history.mjs`, the same programs as written today, compiled by versions of perasc from the first to today's, in the same rounds of one page; its versions, programs and rounds are registered with the script, before its run.
+  - **What will be said**: every figure, better or worse, in the place where the old one stood. A ratio that moved by less than 10 %, C3's threshold, is said not to have moved. A sentence of the READMEs that no longer holds is rewritten the same day.
+  - **Known before**: `bench-next`, run on 16 December; for the others nothing was looked at, only their `--check`.
 
 _To come: each choice as it lands, with its commit._

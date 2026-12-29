@@ -12,13 +12,14 @@
 // Usage: node scripts/bench-web-bugs.mjs [--check] [--perasc <path>]
 //        --check: fails if Peras lets more bugs through silently than
 //        decision 0011 recorded, and writes nothing.
-// Writes bench/web-bugs/RESULTS.md, unless --check.
+// Writes bench/web-bugs/RESULTS.md and results.json, unless --check.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { chromium } from "playwright";
 import ts from "typescript";
+import { circumstances, record } from "./run-record.mjs";
 
 const root = join(import.meta.dirname, "..");
 const dir = join(root, "bench", "web-bugs");
@@ -154,6 +155,10 @@ const address = server.address();
 const port = typeof address === "object" && address !== null ? address.port : 0;
 const executablePath = process.env.PERAS_CHROMIUM;
 const browser = await chromium.launch(executablePath === undefined ? {} : { executablePath });
+const made = circumstances("bench-web-bugs.mjs", {
+  rounds: 1,
+  browser: `Chromium ${browser.version()}`,
+});
 
 /**
  * What a case's `main()` gives in a fresh page, or what it throws.
@@ -267,5 +272,6 @@ if (check) {
   );
 } else {
   writeFileSync(join(dir, "RESULTS.md"), report);
+  record(join(dir, "results.json"), made, { verdicts: Object.fromEntries(verdicts) });
   console.log(report);
 }

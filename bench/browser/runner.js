@@ -31,7 +31,7 @@ import * as js from "./reference.js";
  * @property {(() => unknown) | undefined} [prepare] Runs before each call, outside the time.
  * @property {unknown} [result]
  */
-/** @typedef {{ label: string, cold: number, median: number, min: number }} Timing */
+/** @typedef {{ label: string, cold: number, median: number, min: number, times: number[] }} Timing */
 /** @typedef {{ name: string, what: string, result: Timing[] }} Case */
 /** @typedef {{ build: string, label: string, allocations: number }} Count */
 /** @typedef {{ scale: number, runs: number, warm: number }} Config */
@@ -77,6 +77,7 @@ function time(variants, runs, warm) {
     cold: o.cold,
     median: median(o.times),
     min: Math.min(...o.times),
+    times: o.times,
   }));
 }
 
