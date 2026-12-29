@@ -1,0 +1,13 @@
+{
+  // The package peras, plain JavaScript checked at TypeScript's strictest, as
+  // the package perasc beside it (decision 0062).
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    // Its one import is of a package it is not installed beside here.
+    "noUncheckedSideEffectImports": false,
+    "noEmit": true
+  },
+  "include": ["*.mjs"]
+}

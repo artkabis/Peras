@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
@@ -24,17 +25,39 @@ export interface PerasTestOptions {
   include?: RegExp;
 }
 
+let builds: string | undefined;
+/**
+ * The folder of this process's builds. A worker of Vitest reads a build after
+ * it is made, and again in watch mode: they go together, when the process ends
+ * (finding F438: each run of the tests left a folder a file).
+ */
+function buildsFolder(): string {
+  if (builds === undefined) {
+    const folder = mkdtempSync(join(tmpdir(), "peras-tests-"));
+    process.once("exit", () => {
+      rmSync(folder, { recursive: true, force: true });
+    });
+    builds = folder;
+  }
+  return builds;
+}
+
 /** Builds `path` for tests into a new folder; gives the folder. */
 function build(perasc: string, path: string): Promise<string> {
-  return mkdtemp(join(tmpdir(), "peras-tests-")).then(
+  return mkdtemp(join(buildsFolder(), "build-")).then(
     (out) =>
       new Promise((done, fail) => {
         execFile(
           perasc,
           ["build", path, "--tests", "--out", out, "--color", "never"],
           (error, _stdout, stderr) => {
-            if (error) fail(new Error(`perasc could not build ${path} for tests:\n${stderr}`));
-            else done(out);
+            if (error?.code === "ENOENT") {
+              const install = "Install the package `perasc` (npm install --save-dev perasc)";
+              const set = "or set the `perasc` option or the PERASC environment variable";
+              fail(new Error(`vitest-peras: \`${perasc}\` was not found. ${install}, ${set}.`));
+            } else if (error) {
+              fail(new Error(`perasc could not build ${path} for tests:\n${stderr}`));
+            } else done(out);
           },
         );
       }),

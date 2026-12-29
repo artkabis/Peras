@@ -2,7 +2,14 @@
   "name": "random-peras",
   "version": "0.7.0",
   "private": true,
-  "description": "Random numbers with a seed for Peras: the same seed gives the same numbers in every engine (decision 0085).",
+  "description": "Random numbers with a seed for Peras: the same seed gives the same numbers in every engine.",
+  "keywords": [
+    "peras",
+    "peras-library",
+    "random",
+    "prng",
+    "seed"
+  ],
   "license": "MIT OR Apache-2.0",
   "peras": "./src/index.peras",
   "files": [

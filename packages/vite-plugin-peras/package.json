@@ -2,7 +2,14 @@
   "name": "vite-plugin-peras",
   "version": "0.7.0",
   "private": true,
-  "description": "Vite plugin that compiles .peras modules to WebAssembly and .apeiron modules to JavaScript.",
+  "description": "Imports Peras modules in Vite: .peras files compiled to WebAssembly, .apeiron files to JavaScript.",
+  "keywords": [
+    "vite-plugin",
+    "vite",
+    "peras",
+    "webassembly",
+    "wasm"
+  ],
   "license": "MIT OR Apache-2.0",
   "type": "module",
   "exports": {
@@ -27,6 +34,6 @@
     "vite": "^8.4.4"
   },
   "peerDependencies": {
-    "vite": "^8.4.4"
+    "vite": "^6.4.0 || ^7.0.0 || ^8.0.0"
   }
 }

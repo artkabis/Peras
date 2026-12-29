@@ -31,6 +31,13 @@ export function modeOf(id: string): Mode | null {
   return null;
 }
 
+/**
+ * What Vite 7 builds for by default. A Peras module is awaited by those that
+ * import it, and Vite 6 builds by default for browsers that cannot wait at the
+ * top of a module: `vite build` stopped there (finding F439).
+ */
+const TARGET = ["chrome107", "edge107", "firefox104", "safari16"];
+
 /** A module id without Vite's query string. */
 function pathOf(id: string): string {
   return id.split("?", 1)[0] ?? id;
@@ -176,8 +183,9 @@ function run(program: string, args: string[]): Promise<Run> {
       } else if (error.code === "ENOENT") {
         reject(
           new PerasError(
-            `vite-plugin-peras: \`${program}\` was not found. Build it with \`cargo build --release -p perasc\`, ` +
-              "then set the `perasc` option or the PERASC environment variable to its path.",
+            `vite-plugin-peras: \`${program}\` was not found. Install the package \`perasc\` ` +
+              "(npm install --save-dev perasc), or set the `perasc` option or the PERASC " +
+              "environment variable to the path of the compiler.",
           ),
         );
       } else {
@@ -360,6 +368,12 @@ export default function peras(options: PerasOptions = {}): Plugin {
   return {
     name: "vite-plugin-peras",
     enforce: "pre",
+    config(config) {
+      // Vite says its version to its plugins from 7 on.
+      const { meta } = (this as { meta?: { viteVersion?: string } } | undefined) ?? {};
+      if (meta?.viteVersion !== undefined || config.build?.target !== undefined) return null;
+      return { build: { target: TARGET } };
+    },
     async configResolved(config) {
       building = config.command === "build";
       perasc ??= await findPerasc(config.root);

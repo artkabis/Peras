@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0062-perasc-through-npm.md](../../en/decisions/0062-perasc-through-npm.md)._
 
-_Statut : protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée et choisie par le propriétaire le jour même, sa portée au-delà de Linux x64 à mesurer par la CI qui construit ses binaires ; l’entrée attend les choix du propriétaire (noms, compte, version) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
+_Statut : protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée et choisie par le propriétaire le jour même, sa portée au-delà de Linux x64 à mesurer par la CI qui construit ses binaires ; l’entrée attend les choix du propriétaire (noms, compte, version) ; prête pour la première version le 2026-12-29 ([Publier sur npm](../publishing.md)) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
 
 ## Contexte
 
@@ -213,3 +213,16 @@ Ce que le verdict ne tranche pas, pour le propriétaire :
 Le binaire de Linux est construit contre la glibc 2.35 plutôt que musl, qui était plus lent (constat F341). Les plugins et `create-peras` restent `private` jusqu’au feu vert du propriétaire.
 
 Non démontré au sens de G9 et G10 de la décision 0054 : aucune affirmation publique ne repose sur ces chiffres.
+
+## Prêt pour la première version (2026-12-29)
+
+La voie de décembre avait un trou : npm ne fait confiance à un workflow que pour un paquet qui existe déjà, et la première version de chacun ne pouvait donc pas en venir. npm en a ouvert une autre depuis : une CI met une version de côté, celle d’un paquet nouveau comprise, et l’approbation du propriétaire la publie, avec le second facteur. [Publier sur npm](../publishing.md) donne les étapes.
+
+- **Le workflow ne publie jamais.** `.github/workflows/release.yml` construit les cinq binaires, empaquette les treize paquets une fois, installe et utilise ces archives mêmes sur les cinq systèmes, puis les met de côté. La première fois, il s’identifie avec un jeton qui ne peut que mettre de côté ; ensuite npm fait confiance au workflow et il n’y en a plus.
+- **Chaque paquet est complet** : `scripts/npm-stage.mjs` écrit son manifeste public, son README et les licences, celles des crates et de la bibliothèque standard contenues dans le binaire comprises (`scripts/third-party.mjs`). Les manifestes du dépôt restent `private`, pour que rien n’en soit publié par erreur.
+- **Les archives sont essayées comme un inconnu les rencontre**, `scripts/npm-trial.mjs` : un dossier vide hors du dépôt, npm puis pnpm, de `create peras` au serveur de développement et aux bibliothèques, et le code des README mêmes des paquets. Ses premières exécutions ont trouvé cinq défauts que les tests du dépôt ne rencontraient pas (F437 à F441), tous corrigés.
+- **Ce que les paquets acceptent est mesuré** : Vite 6.4 à 8, Vitest 3.2.7 à 5, Node 22 et plus. Le binaire de Windows contient son environnement C ; les paquets de Linux disent à npm qu’il leur faut la glibc.
+- **Le nom `peras` est gardé par un paquet utile**, car npm refuse un paquet vide : la page du langage, qui installe `perasc` et donne sa commande.
+- **Les trois bibliothèques**, `dates-peras`, `framebuffer-peras` et `random-peras`, sont empaquetées et essayées avec le reste ; le propriétaire approuve chaque paquet ou le laisse.
+
+La première version est celle de l’espace de travail, 0.7.0. Rien n’est encore sur npm : le compte, l’organisation et l’approbation reviennent au propriétaire.

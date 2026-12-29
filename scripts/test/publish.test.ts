@@ -1,14 +1,30 @@
-// Finding F337: the plugins exported `./src/index.ts`, which Node refuses
-// under `node_modules`, and packed their tests. Each is packed as npm would
-// publish it, unpacked into a project's `node_modules`, and imported by Node.
+// What npm would publish, staged as the release stages it (decision 0062,
+// scripts/npm-stage.mjs), packed by npm, unpacked into a project's
+// `node_modules` and imported by Node. Finding F337: the plugins exported
+// `./src/index.ts`, which Node refuses under `node_modules`, and packed their
+// tests. scripts/npm-trial.mjs goes further, with the compiler and the network.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { basename, join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { folders, pack, readmeForNpm, stagePackage } from "../npm-stage.mjs";
 
-const root = join(import.meta.dirname, "..", "..");
 const work = mkdtempSync(join(tmpdir(), "peras-publish-"));
+const app = join(work, "app");
+const archives: Record<string, string> = {};
+beforeAll(() => {
+  mkdirSync(app);
+  writeFileSync(join(app, "package.json"), '{ "type": "module" }\n');
+  for (const folder of folders) {
+    const name = basename(folder);
+    stagePackage(folder, join(work, name));
+    archives[name] = pack(join(work, name), join(work, "archives"));
+    const into = join(app, "node_modules", name);
+    mkdirSync(into, { recursive: true });
+    run(into, "tar", ["xzf", archives[name], "--strip-components=1"]);
+  }
+}, 60_000);
 afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
@@ -21,29 +37,80 @@ function run(cwd: string, program: string, args: string[]): string {
   return r.stdout;
 }
 
-describe.each(["vite-plugin-peras", "vitest-peras"])("%s, packed", (name) => {
-  it("holds its JavaScript and declarations alone, and Node imports it", () => {
-    const packs = join(work, `${name}-pack`);
-    mkdirSync(packs);
-    run(join(root, "packages", name), "pnpm", ["pack", "--pack-destination", packs]);
-    const [tgz] = readdirSync(packs);
-    if (tgz === undefined) throw new Error("nothing packed");
-    const listed = run(packs, "tar", ["tzf", tgz]).trim().split("\n").sort();
-    expect(listed).toEqual([
-      "package/dist/index.d.ts",
-      "package/dist/index.js",
-      "package/package.json",
-    ]);
-    const app = join(work, `${name}-app`);
-    const into = join(app, "node_modules", name);
-    mkdirSync(into, { recursive: true });
-    writeFileSync(join(app, "package.json"), '{ "type": "module" }\n');
-    run(into, "tar", ["xzf", join(packs, tgz), "--strip-components=1"]);
+/** The files of an archive, the four every package has left out. */
+function files(name: string): string[] {
+  const all = ["LICENSE-APACHE", "LICENSE-MIT", "README.md", "package.json"];
+  const listed = run(work, "tar", ["tzf", archives[name] ?? ""])
+    .trim()
+    .split("\n")
+    .map((file) => file.replace("package/", ""))
+    .sort();
+  expect(listed).toEqual(expect.arrayContaining(all));
+  return listed.filter((file) => !all.includes(file));
+}
+
+/** Runs code in the project, as `perasc`'s own `binary()` would be called on `system`. */
+function onSystem(system: string, setup = ""): { status: number | null; stderr: string } {
+  const [platform, arch] = system.split("-");
+  const code = `
+    Object.defineProperty(process, "platform", { value: ${JSON.stringify(platform)} });
+    Object.defineProperty(process, "arch", { value: ${JSON.stringify(arch)} });
+    ${setup}
+    await import("./node_modules/perasc/bin/perasc.mjs");`;
+  return spawnSync(process.execPath, ["--input-type=module", "-e", code], {
+    cwd: app,
+    encoding: "utf8",
+  });
+}
+
+describe("a package as npm would publish it", () => {
+  it.each(["vite-plugin-peras", "vitest-peras"])("%s is imported by Node", (name) => {
+    expect(files(name)).toEqual(["dist/index.d.ts", "dist/index.js"]);
     const said = run(app, process.execPath, [
       "--input-type=module",
       "-e",
       `const m = await import(${JSON.stringify(name)}); console.log(typeof m.default);`,
     ]);
     expect(said.trim()).toBe("function");
-  }, 60_000);
+  });
+
+  it("holds what it needs and nothing else", () => {
+    expect(files("perasc")).toEqual(["bin/perasc.mjs", "index.mjs"]);
+    expect(files("peras")).toEqual(["perasc.mjs"]);
+    expect(files("random-peras")).toEqual(["src/index.peras"]);
+    expect(files("framebuffer-peras")).toEqual(["src/index.peras"]);
+    expect(files("dates-peras")).toEqual(["src/index.apeiron", "src/index.peras", "src/zone.js"]);
+    // npm leaves a file named .gitignore out: it travels without its dot.
+    expect(files("create-peras")).toContain("template/gitignore");
+  });
+
+  it("has a README without a relative link, nor the lines of a package not published", () => {
+    const text = `a\n\n<!-- not published -->\n\n_Not published._\n\n<!-- /not published -->\n\n[b](../../docs/en/guide/basics.md#x)\n`;
+    expect(readmeForNpm(text, "packages/random-peras")).toBe(
+      "a\n\n[b](https://github.com/artkabis/Peras/blob/main/docs/en/guide/basics.md#x)\n",
+    );
+    expect(() => readmeForNpm("[b](nowhere.md)", "packages/random-peras")).toThrow("nowhere.md");
+  });
+});
+
+describe("the command perasc, its binary not there", () => {
+  it("says the systems that have one", () => {
+    const r = onSystem("freebsd-x64");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(
+      /^perasc: no binary is published for freebsd-x64 \(linux-x64, .*\.\n$/,
+    );
+  });
+
+  it("names musl on Alpine", () => {
+    const r = onSystem("linux-x64", "process.report.getReport = () => ({ header: {} });");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/^perasc: its binary for Linux needs glibc, .* Alpine .*\.\n$/);
+  });
+
+  it("says what an install left out", () => {
+    const r = onSystem("darwin-arm64");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/^perasc: the package @peras\/perasc-darwin-arm64 is not installed\./);
+  });
 });

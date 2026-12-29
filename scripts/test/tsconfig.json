@@ -1,4 +1,9 @@
 {
+  // The tests import the scripts they test, plain JavaScript typed by its comments.
   "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false
+  },
   "include": ["*.ts"]
 }

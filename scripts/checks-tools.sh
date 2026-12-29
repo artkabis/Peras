@@ -40,4 +40,8 @@ if echo "$changed" | grep -q '^packages/create-peras/'; then
   benchmarks=$(printf '%s\nscripts/bench-create.mjs' "$benchmarks" | grep . | sort -u)
 fi
 for script in $benchmarks; do node "$script" --check; done
+# What npm would give, installed and used as a stranger does (decision 0062).
+if echo "$changed" | grep -q -E '^(npm/|packages/|scripts/(npm-|third-party))'; then
+  node scripts/npm-trial.mjs --binary target/release/perasc --browser
+fi
 echo "all checks pass"

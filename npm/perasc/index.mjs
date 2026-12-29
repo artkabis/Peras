@@ -4,11 +4,42 @@
 // install; a tool calls the binary by its path, never through the command
 // `perasc` of `node_modules/.bin`, which starts Node in front of it.
 import { createRequire } from "node:module";
+import process from "node:process";
 
 const require = createRequire(import.meta.url);
 
 /** The systems a binary is published for, as `process.platform-process.arch`. */
 export const systems = ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"];
+
+/** Whether this Linux runs musl, as Alpine does, rather than glibc. */
+function musl() {
+  if (process.platform !== "linux") return false;
+  const report = /** @type {{ header?: { glibcVersionRuntime?: string } }} */ (
+    process.report.getReport()
+  );
+  return report.header?.glibcVersionRuntime === undefined;
+}
+
+/** Why no binary is here, and what to do. @param {string} system */
+function missing(system) {
+  const build =
+    "build it from https://github.com/artkabis/Peras with `cargo build --release -p perasc`, " +
+    "and set the environment variable PERASC to its path";
+  if (!systems.includes(system)) {
+    return `perasc: no binary is published for ${system} (${systems.join(", ")}): ${build}.`;
+  }
+  if (musl()) {
+    return (
+      "perasc: its binary for Linux needs glibc, and this system runs musl, as Alpine does: " +
+      `take an image with glibc, such as node:24-slim, or ${build}.`
+    );
+  }
+  return (
+    `perasc: the package @peras/perasc-${system} is not installed. Either optional dependencies ` +
+    "were left out (--omit=optional, --no-optional), or node_modules or the lockfile comes from " +
+    "another system: remove node_modules and install again here."
+  );
+}
 
 /**
  * The path of the native `perasc`.
@@ -20,13 +51,6 @@ export function binary() {
   try {
     return require.resolve(`@peras/perasc-${system}/${file}`);
   } catch {
-    throw new Error(
-      systems.includes(system)
-        ? `perasc: the package @peras/perasc-${system} is not installed; ` +
-            "were optional dependencies left out (--no-optional, optional=false)?"
-        : `perasc: no binary is published for ${system} yet ` +
-            `(${systems.join(", ")}); build it with \`cargo build --release -p perasc\` ` +
-            "and set PERASC to its path",
-    );
+    throw new Error(missing(system));
   }
 }

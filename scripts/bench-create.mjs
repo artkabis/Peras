@@ -131,7 +131,13 @@ for (const [name] of options) {
   const start = performance.now();
   const written = create(folder, { from: root });
   const t0 = performance.now();
-  run(folder, ["pnpm", "install", "--prefer-offline"]);
+  try {
+    run(folder, ["pnpm", "install", "--prefer-offline"]);
+  } catch (error) {
+    // This machine's cache may be older than the versions the project asks for.
+    if (!String(error).includes("ERR_PNPM_NO_MATCHING_VERSION")) throw error;
+    run(folder, ["pnpm", "install"]);
+  }
   const install = performance.now() - t0;
   run(folder, ["pnpm", "test"]);
   run(folder, ["pnpm", "build"]);
