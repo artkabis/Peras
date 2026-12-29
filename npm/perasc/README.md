@@ -20,7 +20,7 @@ npm install --save-dev perasc
 npx perasc --version
 ```
 
-The native binary comes from the package of your system: Linux on x64 and arm64 (glibc 2.35 or later), macOS on Apple silicon and Intel, Windows on x64. No install script runs, and no Rust toolchain is needed.
+The native binary comes from the package of your system: Linux on x64 and arm64 (glibc 2.34 or later), macOS on Apple silicon and Intel, Windows on x64. No install script runs, and no Rust toolchain is needed.
 
 With Vite, [`vite-plugin-peras`](../../packages/vite-plugin-peras/README.md) calls the compiler for you; `npm create peras my-app` starts a project with everything in place.
 

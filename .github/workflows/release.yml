@@ -49,7 +49,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # glibc 2.35: the oldest Ubuntu runner, for the widest reach of a
+          # The oldest Ubuntu runner, for the widest reach of a
           # glibc binary (musl's was 1.076 times as slow, finding F341).
           - system: linux-x64
             runner: ubuntu-22.04
@@ -98,7 +98,7 @@ jobs:
           "$perasc" --version
           "$perasc" build packages/create-peras/template/src/hello.peras --out reach --allocator tlsf
           node -e "const h=require('node:crypto').createHash('sha256').update(require('node:fs').readFileSync('reach/hello.wasm')).digest('hex'); console.log('hello.wasm', h)" | tee -a "$GITHUB_STEP_SUMMARY"
-      # The README of perasc says glibc 2.35.
+      # The README of perasc says glibc 2.34, which Red Hat 9 has.
       - name: What it asks of the system
         shell: bash
         run: |
@@ -106,7 +106,7 @@ jobs:
             linux-*)
               glibc=$(objdump -T "target/$TARGET/release/perasc" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)
               echo "::notice title=perasc for $SYSTEM::asks for $glibc"
-              [ "$(printf '%s\nGLIBC_2.35\n' "$glibc" | sort -V | tail -1)" = "GLIBC_2.35" ]
+              [ "$(printf '%s\nGLIBC_2.34\n' "$glibc" | sort -V | tail -1)" = "GLIBC_2.34" ]
               ;;
             win32-*)
               if grep -qa -i "vcruntime140" "target/$TARGET/release/perasc.exe"; then
