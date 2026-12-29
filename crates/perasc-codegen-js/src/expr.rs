@@ -118,11 +118,6 @@ impl Module<'_> {
             self.unsupported(span, "vector");
             return "undefined".to_owned();
         }
-        // A shared value read to be held once more (decision 0033).
-        if self.is_rc_place(id) {
-            let js = self.expr_as_written(id);
-            return self.held(&js);
-        }
         self.expr_as_written(id)
     }
 
@@ -136,7 +131,7 @@ impl Module<'_> {
         float_literal(value)
     }
 
-    pub(crate) fn expr_as_written(&mut self, id: ExprId) -> String {
+    fn expr_as_written(&mut self, id: ExprId) -> String {
         if let Some(constant) = self.analysis.constants.get(&id) {
             return self.named_constant(id, *constant);
         }
@@ -165,13 +160,7 @@ impl Module<'_> {
             ExprKind::Bool(value) => value.to_string(),
             ExprKind::Array(items) | ExprKind::Tuple(items) => {
                 // Decision 0077: each element is taken.
-                let values = self.exprs(items);
-                let values: Vec<String> = items
-                    .iter()
-                    .zip(values)
-                    .map(|(&i, v)| self.take_value(i, v))
-                    .collect();
-                format!("[{}]", values.join(", "))
+                format!("[{}]", self.all_taken(items).join(", "))
             }
             ExprKind::Lambda { params, body, .. } => self.lambda(params, body),
             ExprKind::Name(_) => self.name(id),
@@ -567,16 +556,13 @@ impl Module<'_> {
         if let Some((_, NameKind::Enum(_))) = self.bound(base) {
             return format!("{{ kind: {}, values: [] }}", string_literal(text));
         }
-        let ty = self.ty(base);
         // On the way to a write, the shared value is made its holder's own
         // first (decision 0033).
-        if matches!(ty, Ty::Rc(_)) && self.analysis.changed.contains(&id) {
+        if self.analysis.changed.contains(&id) {
             self.own(base);
         }
-        let value = self.lent(base);
-        if matches!(ty, Ty::Rc(_)) {
-            return format!("{}.{text}", Self::through(&value));
-        }
+        let ty = self.held(base);
+        let value = self.expr(base);
         match (&ty, text) {
             (Ty::Array(_) | Ty::String, "length") => format!("{value}.length"),
             (Ty::Map(..) | Ty::Set(_), "size") => format!("{value}.size"),
@@ -625,36 +611,25 @@ impl Module<'_> {
                 Some((_, NameKind::Fn(f))) => {
                     let name = self.callee_name(id, f.0);
                     let values = self.exprs(args);
-                    let values = self.seam_arguments(f, args, values);
+                    let values = self.seam_arguments(id, f, args, values);
                     let call = format!("{name}({})", values.join(", "));
                     self.seam_result(f, id, call)
                 }
                 Some((_, NameKind::Struct(_))) => {
-                    let ty = self.ty(id);
-                    let values = self.exprs(args);
                     // Decision 0077: each field's value is taken.
-                    let values: Vec<String> = args
-                        .iter()
-                        .zip(values)
-                        .map(|(&a, v)| self.take_value(a, v))
-                        .collect();
-                    self.construct(&ty, &values)
+                    let values = self.all_taken(args);
+                    self.construct(&self.ty(id), &values)
                 }
                 Some((_, NameKind::Some)) => {
-                    let values = self.exprs(args);
                     // Decision 0077: what `Some` holds is taken.
-                    let values: Vec<String> = args
-                        .iter()
-                        .zip(values)
-                        .map(|(&a, v)| self.take_value(a, v))
-                        .collect();
+                    let values = self.all_taken(args);
                     values
                         .into_iter()
                         .next()
                         .unwrap_or_else(|| "undefined".to_owned())
                 }
                 Some((_, kind @ (NameKind::Ok | NameKind::Err))) => {
-                    let values = self.exprs(args);
+                    let values = self.all_taken(args);
                     let variant = if kind == NameKind::Ok { "Ok" } else { "Err" };
                     format!("{{ kind: \"{variant}\", values: [{}] }}", values.join(", "))
                 }
@@ -743,9 +718,11 @@ impl Module<'_> {
         {
             return self.builtin(id, first, text, rest);
         }
-        // `Rc.new(value)` (decision 0033).
-        if text == "new" && matches!(self.ty(id), Ty::Rc(_)) && self.bound(base).is_none() {
-            return self.shared_new(args.first().copied());
+        // `Rc.new(value)`: the value itself (decision 0095).
+        if let (Ty::Rc(_), "new", [value]) = (self.ty(id), text, args)
+            && self.bound(base).is_none()
+        {
+            return self.taken(*value);
         }
         // A method of the browser.
         if let Ty::Host(h) = self.ty(base) {
@@ -757,7 +734,7 @@ impl Module<'_> {
         }
         // `Shape.Circle(r)`.
         if let Some((_, NameKind::Enum(_))) = self.bound(base) {
-            let values = self.exprs(args);
+            let values = self.all_taken(args);
             return format!(
                 "{{ kind: {}, values: [{}] }}",
                 string_literal(text),
@@ -794,7 +771,7 @@ impl Module<'_> {
             let Some(&MethodCall::Fn { id: f, .. }) = self.analysis.method_calls.get(&id) else {
                 return format!("{function}({})", values.join(", "));
             };
-            let values = self.seam_arguments(f, &all, values);
+            let values = self.seam_arguments(id, f, &all, values);
             return self.seam_result(f, id, format!("{function}({})", values.join(", ")));
         }
         self.builtin(id, base, text, args)
@@ -839,16 +816,16 @@ impl Module<'_> {
                 perasc_check::JsonCall::From(ty) => {
                     let text = self.exprs(args).into_iter().next().unwrap_or_default();
                     let helper = self.helper("$fromJson");
-                    let shape = self.shape(&ty, 0);
+                    let shape = self.shape(&ty);
                     format!(
                         "{helper}({text}, {}, () => {shape})",
                         string_literal(&shape)
                     )
                 }
                 perasc_check::JsonCall::To(ty) => {
-                    let value = self.lent(base);
+                    let value = self.expr(base);
                     let helper = self.helper("$toJson");
-                    let shape = self.shape(&ty, 0);
+                    let shape = self.shape(&ty);
                     format!(
                         "{helper}({value}, {}, () => {shape})",
                         string_literal(&shape)

@@ -208,6 +208,9 @@ pub enum Immutable {
     /// A name a `match` gives, for a part of the value matched (F407), or a
     /// parameter of the function given to `forEach`.
     Given(&'static str),
+    /// A name a loop gives for an element its array owns (F430), or that
+    /// stands for a part of what a shared value holds (F429).
+    Part(&'static str),
 }
 
 /// `E0205`
@@ -236,13 +239,18 @@ pub fn assign_to_immutable(span: Span, name: &str, declared: Span, why: &Immutab
                 edits: Vec::new(),
             },
         ),
-        Immutable::Given(kind) => (
-            *kind,
-            Fix {
-                message: Message::new("check-immutable-fix-given").text("name", name),
+        Immutable::Given(kind) | Immutable::Part(kind) => {
+            let fix = if matches!(why, Immutable::Part(_)) {
+                "check-immutable-fix-part"
+            } else {
+                "check-immutable-fix-given"
+            };
+            let fix = Fix {
+                message: Message::new(fix).text("name", name),
                 edits: Vec::new(),
-            },
-        ),
+            };
+            (*kind, fix)
+        }
     };
     diagnostic(
         codes::ASSIGN_TO_IMMUTABLE,

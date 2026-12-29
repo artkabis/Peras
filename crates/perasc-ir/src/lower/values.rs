@@ -376,7 +376,12 @@ impl Lowering<'_> {
             // A constant: its value, made here.
             self.value_as(state, init, mode)
         } else if self.ast.name(*symbol) == "None" {
-            self.none(id)
+            let none = self.none(id);
+            if mode == Mode::Consume {
+                return none;
+            }
+            // Its empty buffers are made here, then lent (finding F420).
+            Self::fresh(state, none, mode)
         } else if let Some(&target) = self.fns.get(symbol) {
             // A function of the module as a value (decision 0026).
             self.named_value(state, target, mode)

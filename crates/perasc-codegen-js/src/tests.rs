@@ -243,6 +243,45 @@ fn a_copy_is_written_for_its_type() {
     gives(source, "[1,2,1,2]");
 }
 
+/// What no statement can change is shared by a copy, an element of the page
+/// and a promise too, which the engine cannot clone; an enumeration, a map
+/// and a type that holds itself are made again (finding F428).
+#[test]
+fn a_copy_never_asks_the_engine_for_a_clone() {
+    let source = "struct Row {\n  el: Element;\n  p: Promise<i32>;\n  n: i32;\n}\n\
+         enum Tree {\n  Leaf(Array<i32>),\n  Many(Array<Tree>),\n  None_,\n}\n\
+         export fn rows(el: Element, p: Promise<i32>): i32 {\n  \
+           let a = Row(el, p, 1);\n  \
+           let b = a;\n  \
+           b.n = 5;\n  \
+           return a.n * 10 + b.n;\n\
+         }\n\
+         fn sum(t: Tree): i32 {\n  \
+           match (t) {\n    \
+             Leaf(xs) => {\n      return xs.length;\n    },\n    \
+             Many(ts) => {\n      return ts.map((u) => sum(u)).reduce((a, b) => a + b, 0);\n    },\n    \
+             None_ => {\n      return 0;\n    },\n  }\n\
+         }\n\
+         export fn trees(): Array<i32> {\n  \
+           let m: Map<String, Tree> = Map.new();\n  \
+           m.set(\"a\", Tree.Many([Tree.Leaf([1]), Tree.Many([Tree.Leaf([2, 3]), Tree.None_])]));\n  \
+           const k = m.copy();\n  \
+           match (k.get(\"a\").unwrapOr(Tree.None_)) {\n    \
+             Many(ts) => {\n      match (ts[0]) {\n        \
+               Leaf(xs) => {\n          xs.push(9);\n        },\n        \
+               Many(_ts) => {},\n        None_ => {},\n      }\n    },\n    \
+             Leaf(_xs) => {},\n    None_ => {},\n  }\n  \
+           return [sum(m.get(\"a\").unwrapOr(Tree.None_)), sum(k.get(\"a\").unwrapOr(Tree.None_))];\n\
+         }\n";
+    let js = js(source);
+    assert!(!js.contains("structuredClone"), "{js}");
+    assert!(js.contains("({ el: a.el, p: a.p, n: a.n })"), "{js}");
+    gives(
+        &format!("{source}export fn main(): Array<i32> {{\n  return trees();\n}}\n"),
+        "[3,4]",
+    );
+}
+
 #[test]
 fn integers_wrap_as_in_owned_modules() {
     gives(

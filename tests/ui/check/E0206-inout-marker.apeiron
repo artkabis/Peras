@@ -1,0 +1,29 @@
+// E0206: in a managed module too, `&` exactly on `inout` arguments (finding
+// F426): not in a declaration, a field, an element or a result.
+struct S { v: i32; }
+struct Box { s: S; }
+
+fn poke(s: inout S): void { s.v += 1; }
+fn read(s: S): i32 { return s.v; }
+
+impl S {
+  fn give(self, o: inout S): void { o.v = self.v; }
+}
+
+export fn missing(): i32 {
+  let s = S(1);
+  let t = S(2);
+  poke(s);
+  s.give(t);
+  return s.v + t.v;
+}
+
+export fn extra(): i32 {
+  let s = S(1);
+  const same = &s;
+  const box = Box(&s);
+  let all: Array<S> = [];
+  all.push(&s);
+  poke(&s);
+  return read(&s) + same.v + box.s.v + all[0].v;
+}

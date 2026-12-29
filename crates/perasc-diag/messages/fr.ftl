@@ -389,18 +389,23 @@ check-fix-copy = déplace plutôt une copie, avec `.copy()`
 check-immutable = impossible de modifier { $kind ->
     [parameter] le paramètre
     [given] ce que donne un `match`,
+    [looped] ce que donne une boucle,
+    [shared] une partie d’une valeur partagée,
    *[other] la constante
 } `{ $name }`
 check-immutable-label = modifié ici
 check-immutable-declared-label = { $kind ->
     [parameter] paramètre en lecture seule
     [given] donné par ce motif
+    [looped] donné par cette boucle
+    [shared] donné ici, tiré d’une valeur partagée
    *[other] déclaré avec `const`
 }
-check-immutable-why = Un `const` ne change jamais, et un paramètre est en lecture seule sauf s’il est passé `inout`, ce qui montre à l’appelant que la fonction le modifie. Un nom que donne un motif désigne une partie de la valeur examinée, qui resterait comme elle était.
+check-immutable-why = Un `const` ne change jamais, et un paramètre est en lecture seule sauf s’il est passé `inout`, ce qui montre à l’appelant que la fonction le modifie. Un nom que donne un motif désigne une partie de la valeur examinée, qui resterait comme elle était ; de même celui d’une boucle pour un élément qui possède quelque chose, et ce que contient une valeur partagée est vu par tous ceux qui la tiennent.
 check-immutable-fix-const = déclare `{ $name }` avec `let`
 check-immutable-fix-parameter = passe `{ $name }` en `inout`
 check-immutable-fix-given = change une copie, dans une variable à part : `let changed = { $name };`
+check-immutable-fix-part = écris dans la valeur elle-même, là où elle est tenue, ou change une copie : `let changed = { $name }.copy();`
 check-immutable-fix-copy = `{ $name }` est une copie de `{ $place }` : modifiée, elle laisserait `{ $place }` tel quel ; écris dans `{ $place }` lui-même, comme `{ $place }.x = …`
 
 # E0206
@@ -410,7 +415,7 @@ check-inout-marker = { $kind ->
 }
 check-inout-marker-label = { $kind ->
     [missing] passé à un paramètre `inout` sans `&`
-   *[other] ce paramètre n’est pas `inout`
+   *[other] pas donné à un paramètre `inout`
 }
 check-inout-marker-why = `&` à l’appel montre que la fonction peut modifier la variable. Il est exigé pour un paramètre `inout`, et refusé partout ailleurs, pour qu’il veuille toujours dire cela.
 check-inout-marker-fix-add = écris `&` devant l’argument
@@ -432,7 +437,7 @@ check-move-out = impossible de déplacer { $what ->
     [parameter] le paramètre `{ $name }`, qui ne fait qu’emprunter sa valeur
     [field] un champ hors de sa structure
     [element] un élément hors de son tableau
-    [binding] une valeur hors du `match` ou de la fonction fléchée qui ne fait que la prêter
+    [binding] une valeur hors du `match`, de la boucle ou de la fonction fléchée qui ne fait que la prêter
    *[other] une valeur du niveau du module
 }
 check-move-out-label = déplacé ici
@@ -929,6 +934,8 @@ gen-unsupported = la génération de code ne prend pas encore en charge { $featu
     [inout-string] les chaînes `inout` des fonctions exportées, que JavaScript ne peut pas modifier
     [inout-export] les nombres et options `inout` des fonctions exportées : JavaScript les passe par valeur
     [inout-replace] un nouveau tableau, une nouvelle chaîne, table ou ensemble entier donné à un champ d’un paramètre `inout` (son contenu peut changer sur place)
+    [rc-write] une écriture à travers une valeur partagée que tient un paramètre `inout`
+    [rc-export] une valeur partagée, `Rc`, dans une fonction exportée
     [deep-equality] `==` sur des tableaux de tables, d’ensembles, ou d’options qui contiennent des chaînes ou des tableaux
     [field] les champs
     [index] l’indexation

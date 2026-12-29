@@ -1,0 +1,21 @@
+// E0205: in a managed module too, a constant and a parameter are not lent to
+// change (finding F426).
+struct S { v: i32; xs: Array<i32>; }
+
+fn add(xs: inout Array<i32>): void { xs.push(1); }
+fn poke(s: inout S): void { s.v += 1; }
+
+fn given(s: S): i32 {
+  poke(&s);
+  return s.v;
+}
+
+export fn constant(): i32 {
+  const s = S(1, []);
+  const xs = [1];
+  let t = S(2, []);
+  add(&xs);
+  add(&s.xs);
+  add(&t.xs);
+  return given(s) + s.xs.length + xs.length + t.xs.length;
+}

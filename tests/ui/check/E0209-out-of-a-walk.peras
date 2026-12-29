@@ -1,0 +1,14 @@
+// E0209: what a loop names is lent, a pair's names too: before, the last two
+// stopped the compiler (finding F431).
+export fn kept(rows: Array<Array<i32>>, by: Map<String, Array<i32>>): i32 {
+  let out: Array<Array<i32>> = [];
+  for (const r of rows) { out.push(r); }
+  for (const [_i, r] of rows.entries()) { let own = r; own.push(1); out.push(own); }
+  for (const [_k, xs] of by) { out.push(xs); }
+  return out.length;
+}
+
+export fn first(by: Map<String, Array<i32>>): Array<i32> {
+  for (const [_k, xs] of by) { return xs; }
+  return [];
+}

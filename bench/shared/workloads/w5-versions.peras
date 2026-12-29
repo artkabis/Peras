@@ -1,0 +1,60 @@
+// W5 of decision 0095: a balanced tree of 4,095 nodes, 2,000 changes of one
+// node, each a new version that shares what it did not change; the version
+// before is kept, and both are summed at the end.
+
+struct Node {
+  key: i32;
+  value: i32;
+  left: Option<Rc<Node>>;
+  right: Option<Rc<Node>>;
+}
+
+fn build(lo: i32, hi: i32): Option<Rc<Node>> {
+  if (lo > hi) {
+    return None;
+  }
+  const mid = lo + (hi - lo) / 2;
+  return Some(Rc.new(Node(mid, mid, build(lo, mid - 1), build(mid + 1, hi))));
+}
+
+fn set(node: Option<Rc<Node>>, key: i32, value: i32): Option<Rc<Node>> {
+  match (node) {
+    Some(n) => {
+      let mine = n;
+      if (key == n.key) {
+        mine.value = value;
+      } else {
+        if (key < n.key) {
+          mine.left = set(n.left, key, value);
+        } else {
+          mine.right = set(n.right, key, value);
+        }
+      }
+      return Some(mine);
+    },
+    None => {
+      return None;
+    },
+  }
+}
+
+fn sum(node: Option<Rc<Node>>): i64 {
+  match (node) {
+    Some(n) => {
+      return n.value.toI64() + sum(n.left) + sum(n.right);
+    },
+    None => {
+      return 0;
+    },
+  }
+}
+
+export fn versions(changes: i32): i64 {
+  let now = build(1, 4095);
+  let before = now;
+  for (let i = 0; i < changes; i++) {
+    before = now;
+    now = set(now, 1 + i * 1237 % 4095, i);
+  }
+  return sum(now) * 2 - sum(before);
+}

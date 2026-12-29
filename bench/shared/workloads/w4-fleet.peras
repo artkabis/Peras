@@ -1,0 +1,39 @@
+// W4 of decision 0095: 1,000 lanterns hold one mesh of 3,000 numbers; 100 of
+// them write into theirs, which is then their own; all are summed.
+
+struct Mesh {
+  tris: Array<f64>;
+}
+
+struct Lantern {
+  mesh: Rc<Mesh>;
+  at: f64;
+}
+
+fn made(turn: i32): Array<Lantern> {
+  let tris: Array<f64> = [];
+  for (let i = 0; i < 3000; i++) {
+    tris.push((i + turn).toF64());
+  }
+  const mesh = Rc.new(Mesh(tris));
+  let lanterns: Array<Lantern> = [];
+  for (let i = 0; i < 1000; i++) {
+    lanterns.push(Lantern(mesh, i.toF64()));
+  }
+  for (let i = 0; i < 1000; i += 10) {
+    lanterns[i].mesh.tris[i] = 0.5;
+    lanterns[i].mesh.tris[i + 1] = 0.25;
+  }
+  return lanterns;
+}
+
+export fn fleet(turns: i32): f64 {
+  let total = 0.0;
+  for (let turn = 0; turn < turns; turn++) {
+    const lanterns = made(turn);
+    for (let i = 0; i < 1000; i++) {
+      total += lanterns[i].mesh.tris[i] + lanterns[i].at;
+    }
+  }
+  return total;
+}

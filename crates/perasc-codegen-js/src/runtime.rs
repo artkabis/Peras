@@ -65,18 +65,17 @@ const $jsonAsIs = (s) => (typeof s === "string" ? s !== "i64" && s !== "u64" : (
 const $jsonWriters = new Map();
 const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === undefined) { const s = make(); w = $jsonAsIs(s) ? (x) => JSON.stringify(x) : (x) => JSON.stringify($jsonOut(s, x)); $jsonWriters.set(key, w); } return w(v); };"#,
     ),
-    // A shared value's box (decision 0033): one more holds it; a write
-    // through a holder of a box others hold gives that holder its own.
+    // A shared value a module writes through (decision 0095): `$hold`, one
+    // more holds it, or none, an option's; `$own`, a write through a holder of
+    // a value others hold gives that holder a copy. The count is a private
+    // field, which only this module sees, put on the object itself, whatever
+    // made it; a value a page froze takes none, and is copied to be written.
     (
         "$hold",
         &[],
-        "const $hold = (b) => { if (b != null) b.n += 1; return b; };",
+        "const $held = class extends function (x) { return x; } { #n = 1; static hold(x) { if (x === undefined) return x; if (!(#n in x)) { if (!Object.isExtensible(x)) return x; new $held(x); } x.#n += 1; return x; } static own(x, copy) { if (#n in x) { if (x.#n === 1) return x; x.#n -= 1; } else if (Object.isExtensible(x)) return new $held(x); return new $held(copy(x)); } };\nconst $hold = $held.hold;\nconst $own = $held.own;",
     ),
-    (
-        "$own",
-        &[],
-        "const $own = (b) => { if (b.n <= 1) return b; b.n -= 1; return { v: structuredClone(b.v), n: 1 }; };",
-    ),
+    ("$own", &["$hold"], ""),
     (
         "$div",
         &["$trap"],
@@ -363,6 +362,32 @@ if (bad) throw new (typeof bad[1] === "bigint" || (typeof bad[1] === "number" &&
         "$parseI64",
         &[],
         "const $parseI64 = (s) => { if (!/^[+-]?[0-9]+$/.test(s)) return undefined; const n = BigInt(s); return n === BigInt.asIntN(64, n) ? n : undefined; };",
+    ),
+];
+
+/// What the helpers that read a shape do with a named one, `["as", shape]`,
+/// each after its start: a module that has none does not carry it. What is
+/// made from it once is kept beside it.
+pub const NAMED: [(&str, &str); 5] = [
+    (
+        "const $shape = (s) => {",
+        " if (s[0] === \"as\") return (v, bad) => (s[2] ??= $shape(s[1]))(v, bad);",
+    ),
+    (
+        "const $jsonFast = (s) => {",
+        " if (s[0] === \"as\") return (v) => (s[3] ??= $jsonFast(s[1]))(v);",
+    ),
+    (
+        "const $jsonIn = (s, v, path) => {",
+        " if (s[0] === \"as\") return $jsonIn(s[1], v, path);",
+    ),
+    (
+        "const $jsonOut = (s, v) => {",
+        " if (s[0] === \"as\") return $jsonOut(s[1], v);",
+    ),
+    (
+        "const $misfit = (s, v) => {",
+        " if (s[0] === \"as\") return $misfit(s[1], v);",
     ),
 ];
 

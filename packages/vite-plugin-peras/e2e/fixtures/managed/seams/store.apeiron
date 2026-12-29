@@ -45,3 +45,31 @@ export fn keepT(t: T): void {
 export fn firstW(): i32 {
   return held[0].w;
 }
+
+// What this module changes, the one that imports it may hold too (finding
+// F424): given in a value that moves, or changed by a method.
+export struct P {
+  v: i32;
+}
+
+impl P {
+  fn bump(inout self): void {
+    self.v += 1;
+  }
+}
+
+export struct Row {
+  p: P;
+  all: Array<i32>;
+}
+
+let rows: Array<Row> = [];
+
+export fn keepRow(r: Row): void {
+  rows.push(r);
+}
+
+export fn changeRow(): i32 {
+  rows[0].p.v = 50;
+  return rows[0].p.v;
+}

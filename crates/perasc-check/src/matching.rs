@@ -147,9 +147,12 @@ impl Checker<'_> {
         let mut result: Option<Ty> = expected.filter(|t| **t != Ty::Void).cloned();
         let mut values = true;
         let mut rows: Vec<Vec<Pat>> = Vec::new();
+        let shared = self.in_shared(scrutinee);
         for arm in arms {
             self.scopes.push();
+            self.giving_shared = shared;
             let pat = self.pattern(&arm.pattern, &ty);
+            self.giving_shared = false;
             if ty != Ty::Error
                 && !self.useful(&rows, std::slice::from_ref(&pat), std::slice::from_ref(&ty))
             {
@@ -306,6 +309,9 @@ impl Checker<'_> {
                     return Pat::Ctor(index, vec![Pat::Any; fields]);
                 }
                 self.declare(ident.symbol, Some(ident.span), Kind::Pattern, ty.clone());
+                if self.giving_shared && (self.managed || self.is_move_type(ty)) {
+                    self.stands_for_part(true);
+                }
                 Pat::Any
             }
             PatternKind::Literal(value) => {

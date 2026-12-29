@@ -164,6 +164,13 @@ pub struct Diagnostic {
     pub fix: Fix,
 }
 
+/// Puts diagnostics in the order of the source, those of one place in the
+/// order they were found: every step of the compiler sorts its own by this
+/// one function, each copy of a sort being six kilobytes (finding F422).
+pub fn in_order(diagnostics: &mut [Diagnostic]) {
+    diagnostics.sort_by_key(|d| d.primary_span().map(|s| s.start));
+}
+
 impl Diagnostic {
     /// Span of the primary label, where the error is reported.
     #[must_use]

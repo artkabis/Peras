@@ -6,7 +6,7 @@
 //! defaults to `i32` or `f64`. No conversion is ever implicit: mixing `i32` and
 //! `f64` is an error whose fix inserts the explicit `.toF64()`.
 
-use perasc_diag::Span;
+use perasc_diag::{Diagnostic, Span, codes};
 use perasc_syntax::ast::{BinaryOp, Block, Convention, ExprId, ExprKind, Symbol, Type, UnaryOp};
 
 use crate::constants;
@@ -555,12 +555,17 @@ impl Checker<'_> {
                 }
             }
             UnaryOp::Borrow => {
+                self.marked.insert(operand, span);
                 let ty = self.infer(operand, expected);
                 // What is lent changes in place: a collection, and in a
                 // managed module a structure too.
                 let inside = matches!(ty, Ty::Array(_) | Ty::Map(..) | Ty::Set(_));
                 if !(inside || self.managed && matches!(ty, Ty::Struct(..))) {
                     self.given_by_match(operand);
+                }
+                // In an owned module, with what its arguments own.
+                if self.managed {
+                    self.change(operand, self.root(operand));
                 }
                 ty
             }
@@ -790,10 +795,8 @@ impl Checker<'_> {
                     }
                     _ => false,
                 };
-                if changes && let Some(root) = self.root(*base) {
-                    let base_span = self.ast.expr(*base).span;
-                    self.check_mutable(root, base_span);
-                    self.mark_changed(*base);
+                if changes {
+                    self.change(*base, self.root(*base));
                 }
                 self.method_call(&receiver, name.symbol, name.span, args, span)
             }
@@ -921,15 +924,16 @@ impl Checker<'_> {
         args: &[ExprId],
         expected: Option<&Ty>,
     ) -> Ty {
-        let (params, ret, declared, generics) = match self.fns.get(id.0) {
-            Some(sig) => (
-                sig.params.clone(),
-                sig.ret.clone(),
-                Some(sig.name_span),
-                sig.generics.clone(),
-            ),
-            None => return Ty::Error,
+        let Some(sig) = self.fns.get(id.0) else {
+            return Ty::Error;
         };
+        let (params, conventions, ret, declared, generics) = (
+            sig.params.clone(),
+            sig.conventions.clone(),
+            sig.ret.clone(),
+            Some(sig.name_span),
+            sig.generics.clone(),
+        );
         self.arity(call.span, name, params.len(), args.len(), declared);
         if !self.type_argument_count(call, name, generics.len()) {
             self.check_args(args, &[]);
@@ -937,6 +941,7 @@ impl Checker<'_> {
         }
         if generics.is_empty() {
             self.check_args(args, &params);
+            self.check_marks(args, &conventions);
             return ret;
         }
         let use_ = GenericUse {
@@ -948,6 +953,7 @@ impl Checker<'_> {
             receiver: None,
         };
         let (types, ret) = self.infer_generic(&use_, call.types.as_deref(), args, expected);
+        self.check_marks(args, &conventions);
         self.calls.insert(call.id, (id, types));
         ret
     }
@@ -1027,6 +1033,41 @@ impl Checker<'_> {
             self.report(errors::argument_count(
                 span, name, expected, found, declared,
             ));
+        }
+    }
+
+    /// `E0206` on every `&` but those of `inout` arguments, once the module is
+    /// checked: a call with another error says nothing of its arguments'.
+    pub(crate) fn stray_marks(&mut self) {
+        let known = |d: &Diagnostic| d.code == codes::INOUT_MARKER;
+        if self.diagnostics.iter().all(known) {
+            for span in std::mem::take(&mut self.marked).into_values() {
+                self.report(errors::inout_marker(span, false));
+            }
+        }
+    }
+
+    /// `E0206` on an argument of an `inout` parameter written without `&`,
+    /// after the arguments, which record theirs.
+    pub(crate) fn check_marks(&mut self, args: &[ExprId], conventions: &[Convention]) {
+        for (&arg, convention) in args.iter().zip(conventions) {
+            if *convention != Convention::Inout {
+                continue;
+            }
+            let mut place = arg;
+            let marked = loop {
+                match self.ast.expr(place).kind {
+                    ExprKind::Paren(inner) => place = inner,
+                    ExprKind::Unary {
+                        op: UnaryOp::Borrow,
+                        operand,
+                    } => break self.marked.remove(&operand).is_some(),
+                    _ => break false,
+                }
+            };
+            if !marked {
+                self.report(errors::inout_marker(self.ast.expr(arg).span, true));
+            }
         }
     }
 

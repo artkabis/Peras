@@ -1,0 +1,431 @@
+// Decision 0095: a value keeps what it was given, whoever else holds it, in
+// both modes (findings F415 to F431). Each function gives the numbers of two
+// holders or more, once one of them was written through.
+struct S {
+  v: i32;
+}
+
+impl S {
+  // Each changes one structure, then reads the other: the same one, given
+  // twice.
+  fn take(inout self, o: S): i32 {
+    self.v += 9;
+    return self.v * 10 + o.v;
+  }
+
+  fn give(self, o: inout S): i32 {
+    o.v += 9;
+    return self.v * 10 + o.v;
+  }
+}
+
+struct Box {
+  s: S;
+  n: i32;
+}
+
+struct Mesh {
+  tris: Array<i32>;
+  n: i32;
+}
+
+struct Deep {
+  inner: Rc<Mesh>;
+  n: i32;
+}
+
+struct Fun {
+  f: (i32) => i32;
+  n: i32;
+}
+
+struct Node {
+  value: i32;
+  left: Option<Rc<Node>>;
+  right: Option<Rc<Node>>;
+}
+
+enum Kind {
+  One(S),
+  Empty,
+}
+
+struct Names {
+  list: Array<i32>;
+  more: Option<Array<i32>>;
+}
+
+enum Act {
+  Do((i32) => i32),
+  Wait(i32),
+}
+
+let store = [S(1), S(2)];
+
+fn mesh(): Rc<Mesh> {
+  return Rc.new(Mesh([1, 2, 3], 3));
+}
+
+fn size(o: Option<Rc<Mesh>>): i32 {
+  match (o) {
+    Some(m) => {
+      return m.tris.length;
+    },
+    None => {
+      return 0;
+    },
+  }
+}
+
+fn count(o: Option<Array<i32>>): i32 {
+  match (o) {
+    Some(xs) => {
+      return xs.length;
+    },
+    None => {
+      return 0;
+    },
+  }
+}
+
+fn other(d: Deep): i32 {
+  let e = d;
+  e.n = 5;
+  return e.n;
+}
+
+fn late(s: S): i32 {
+  store[0].v += 4;
+  return s.v * 10 + store[0].v;
+}
+
+fn both(a: inout S, b: S): i32 {
+  a.v += 4;
+  return a.v * 10 + b.v;
+}
+
+fn inner(a: inout Box, b: S): i32 {
+  a.s.v += 4;
+  return a.s.v * 10 + b.v;
+}
+
+fn put(t: Option<Rc<Node>>, value: i32): Option<Rc<Node>> {
+  match (t) {
+    Some(n) => {
+      let m = n;
+      if (value < n.value) {
+        m.left = put(n.left, value);
+      } else {
+        m.right = put(n.right, value);
+      }
+      return Some(m);
+    },
+    None => {
+      return Some(Rc.new(Node(value, None, None)));
+    },
+  }
+}
+
+fn sum(t: Option<Rc<Node>>): i32 {
+  match (t) {
+    Some(n) => {
+      return n.value + sum(n.left) + sum(n.right);
+    },
+    None => {
+      return 0;
+    },
+  }
+}
+
+// The length of what a shared value holds.
+export fn lengths(): i32 {
+  const a = Rc.new([1, 2, 3]);
+  const b = Rc.new("two");
+  const c = Rc.new([mesh(), mesh()]);
+  return a.length * 100 + b.length * 10 + c.length;
+}
+
+// A structure shared, then changed by the name it had.
+export fn shared(): i32 {
+  let p = S(1);
+  const r = Rc.new(p);
+  p.v = 5;
+  return r.v * 10 + p.v;
+}
+
+export fn sharedField(): i32 {
+  let b = Box(S(1), 2);
+  let xs = [S(2)];
+  const r = Rc.new(b.s);
+  const q = Rc.new(xs[0]);
+  b.s.v = 5;
+  xs[0].v = 6;
+  return r.v * 1000 + q.v * 100 + b.s.v * 10 + xs[0].v;
+}
+
+// A structure that owns an array moves into the shared value.
+export fn made(): i32 {
+  let m = Mesh([1], 2);
+  m.tris.push(4);
+  const r = Rc.new(m);
+  let q = r;
+  q.tris.push(16);
+  return r.tris.length * 10 + q.tris.length;
+}
+
+export fn tuple(): i32 {
+  let a = Rc.new((1, 2));
+  const b = a;
+  a.0 = 5;
+  return a.0 * 10 + b.0;
+}
+
+// An array read out of a shared value, then changed.
+export fn readOut(): i32 {
+  const r = mesh();
+  const q = r;
+  const p = r;
+  let t = r.tris;
+  t.push(1);
+  let xs = [q.tris];
+  xs[0].push(1);
+  return t.length * 100 + xs[0].length * 10 + p.tris.length;
+}
+
+// A shared value stored in an element, and written through it.
+export fn stored(): i32 {
+  let xs = [mesh(), mesh()];
+  const m = mesh();
+  xs[0] = m;
+  xs[0].tris.push(1);
+  xs[1] = xs[0];
+  xs[1].tris.push(1);
+  return xs[0].tris.length * 100 + xs[1].tris.length * 10 + m.tris.length;
+}
+
+export fn storedBelow(): i32 {
+  let xs = [Deep(mesh(), 1), Deep(mesh(), 2)];
+  const m = mesh();
+  xs[0].inner = m;
+  xs[1].inner = xs[0].inner;
+  xs[1].inner.tris.push(1);
+  return xs[0].inner.tris.length * 100 + xs[1].inner.tris.length * 10 + m.tris.length;
+}
+
+export fn swapped(): i32 {
+  let xs = [mesh(), Rc.new(Mesh([1], 1))];
+  const t = xs[0];
+  xs[0] = xs[1];
+  xs[1] = t;
+  xs[1].tris.push(1);
+  return xs[0].tris.length * 100 + xs[1].tris.length * 10 + t.tris.length;
+}
+
+// What an array gives back holds its elements too.
+export fn given(): i32 {
+  let xs = [mesh(), mesh()];
+  let ys = xs.filter((m) => m.n > 2);
+  let zs = xs.slice(0, 1);
+  let us = xs.concat(xs);
+  ys[0].tris.push(1);
+  zs[0].tris.pop();
+  us[0].n = 9;
+  return ys[0].tris.length * 1000 + zs[0].tris.length * 100 + xs[0].tris.length * 10 + us[2].n;
+}
+
+export fn rows(): i32 {
+  let xs = [[1], [2]];
+  let ys = xs.filter((x) => x.length > 0);
+  let zs = xs.concat(ys);
+  ys[0].push(3);
+  zs[0].push(4);
+  zs[0].push(5);
+  return xs[0].length * 100 + ys[0].length * 10 + zs[0].length;
+}
+
+// `copy()` makes all it holds again, whichever name changes it after.
+export fn madeAgain(): i32 {
+  const a = Names([1], Some([1]));
+  const b = a.copy();
+  const c = a.copy();
+  let t = a.list;
+  t.push(5);
+  match (c.more) {
+    Some(xs) => {
+      xs.push(4);
+    },
+    None => {},
+  }
+  return b.list.length * 1000 + t.length * 100 + count(b.more) * 10 + count(c.more);
+}
+
+// A function is not made again: it is the same for all.
+export fn actsCopied(): i32 {
+  const acts = [Act.Do((x) => x + 1), Act.Wait(3)].copy();
+  let m: Map<String, Fun> = Map.new();
+  m.set("a", Fun((x) => x + 1, 2));
+  const n = m.copy();
+  const g = n.get("a").unwrapOr(Fun((x) => x, 0)).f;
+  let total = g(4);
+  for (const act of acts) {
+    match (act) {
+      Do(f) => {
+        total = total * 10 + f(6);
+      },
+      Wait(k) => {
+        total = total * 10 + k;
+      },
+    }
+  }
+  return total;
+}
+
+// A structure that holds a shared value, or a function, is copied by `let`.
+export fn copied(): i32 {
+  let d = Deep(mesh(), 1);
+  let e = d;
+  e.n = 5;
+  e.inner.tris.push(1);
+  return d.n * 1000 + e.n * 100 + d.inner.tris.length * 10 + e.inner.tris.length;
+}
+
+export fn copiedFunction(): i32 {
+  let g = Fun((x) => x + 1, 1);
+  let h = g;
+  h.n = 5;
+  const f = h.f;
+  return g.n * 100 + h.n * 10 + f(1);
+}
+
+export fn copiedIn(): i32 {
+  let d = Deep(mesh(), 1);
+  let xs = [d];
+  xs.push(d);
+  xs[0].n = 5;
+  const r = Rc.new(d);
+  d.n = 7;
+  return other(d) * 10000 + xs[0].n * 1000 + xs[1].n * 100 + d.n * 10 + r.n;
+}
+
+// What an option, a map, a variant or a `match` gives, then changed.
+export fn unwrapped(): i32 {
+  const o = Some(S(1));
+  let s = o.unwrapOr(S(2));
+  s.v = 5;
+  return s.v * 10 + o.unwrapOr(S(3)).v;
+}
+
+export fn mapped(): i32 {
+  let m: Map<String, S> = Map.new();
+  let s = S(1);
+  m.set("a", s);
+  s.v = 5;
+  let t = m.get("a").unwrapOr(S(2));
+  t.v = 7;
+  return s.v * 100 + t.v * 10 + m.get("a").unwrapOr(S(3)).v;
+}
+
+export fn mappedShared(): i32 {
+  let m: Map<String, Rc<Mesh>> = Map.new();
+  m.set("a", mesh());
+  let w = m.get("a").unwrapOr(mesh());
+  w.tris.push(1);
+  return w.tris.length * 10 + m.get("a").unwrapOr(mesh()).tris.length;
+}
+
+export fn variant(): i32 {
+  let s = S(1);
+  const k = Kind.One(s);
+  const r: Result<S, i32> = Ok(s);
+  s.v = 5;
+  let total = s.v;
+  match (k) {
+    One(t) => {
+      total += t.v * 10;
+    },
+    Empty => {},
+  }
+  match (r) {
+    Ok(t) => {
+      let u = t;
+      u.v = 3;
+      total += t.v * 100 + u.v * 1000;
+    },
+    Err(e) => {
+      total = e;
+    },
+  }
+  return total;
+}
+
+export fn chosen(): i32 {
+  const k = 1;
+  let a = S(1);
+  let s = match (k) { 1 => a, _ => S(3) };
+  s.v = 5;
+  return s.v * 10 + a.v;
+}
+
+// A loop's name keeps the element it was given.
+export fn walked(): i32 {
+  let xs = [S(1), S(2)];
+  let total = 0;
+  for (let s of xs) {
+    s.v += 5;
+    total += s.v;
+  }
+  for (const s of xs) {
+    xs[0].v = 9;
+    xs[1].v = 9;
+    total = total * 10 + s.v;
+  }
+  return total;
+}
+
+export fn walkedShared(): i32 {
+  let rs = [mesh(), mesh()];
+  let total = 0;
+  for (const r of rs) {
+    let w = r;
+    rs[0].n += 1;
+    w.n += 4;
+    total = total * 100 + r.n * 10 + w.n;
+  }
+  return total * 10 + rs[0].n;
+}
+
+// A structure the module keeps, given to a function that changes it.
+export fn lent(): i32 {
+  store[0] = S(1);
+  return late(store[0]);
+}
+
+// One call given a place to change and its value: the value stays.
+export fn passed(): i32 {
+  let s = S(1);
+  let b = Box(S(1), 2);
+  let t = S(1);
+  let u = S(1);
+  return both(&s, s) * 100000 + inner(&b, b.s) * 1000 + t.take(t) + u.give(&u);
+}
+
+// `None` given where a value would be lent.
+export fn nothing(): i32 {
+  return size(None) * 10 + size(Some(mesh()));
+}
+
+// A new version of a tree: the one before keeps every value.
+export fn versions(): i32 {
+  const first = put(put(put(None, 5), 3), 8);
+  const second = put(first, 4);
+  let third = second;
+  match (first) {
+    Some(n) => {
+      let m = n;
+      m.value = 50;
+      third = Some(m);
+    },
+    None => {},
+  }
+  return sum(first) * 10000 + sum(second) * 100 + sum(third);
+}

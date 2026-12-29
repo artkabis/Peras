@@ -243,6 +243,10 @@ impl Lowering<'_> {
         if holder.is_none()
             && let Some([local]) = self.place(state, rc).as_deref()
         {
+            // The caller holds it, and is not told of another one (F416).
+            if state.is_borrowed(*local) {
+                return None;
+            }
             let unique = Expr {
                 kind: ExprKind::Buf(
                     BufOp::Runtime(RuntimeFn::SharedUnique),
@@ -358,9 +362,13 @@ impl Lowering<'_> {
         } else {
             self.value_as(state, base, Mode::Borrow).into_iter().next()
         };
-        let picked = self.field(&inner, self.ast.name(name));
-        let (Some(handle), Some((offset, len, _))) = (handle, picked) else {
+        let Some(handle) = handle else {
             return Vec::new();
+        };
+        // `rc.length`, `rc.size`: of the first buffer it holds (finding F415).
+        let Some((offset, len, _)) = self.field(&inner, self.ast.name(name)) else {
+            let first = self.shared_fields(&handle, &inner, 0, 1);
+            return first.iter().map(heap::len).collect();
         };
         let (offset, len) = self.narrowed_leaves(id, offset, len);
         let values = self.shared_fields(&handle, &inner, offset, len);

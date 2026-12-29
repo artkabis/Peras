@@ -267,7 +267,7 @@ pub fn lower_units(
         .enumerate()
         .filter(|(_, d)| !d.is_empty())
         .map(|(u, mut d)| {
-            d.sort_by_key(|d| d.primary_span().map(|s| s.start));
+            perasc_diag::in_order(&mut d);
             (u, d)
         })
         .collect();
@@ -1162,6 +1162,7 @@ impl Lowering<'_> {
             Convention::Sink => crate::Pass::Sink,
         };
         shapes.push((name.to_owned(), self.shape_passed(&ty, pass)));
+        self.seen_by_javascript(decl, &ty, param.ty.span);
         match self.leaves(&ty) {
             Ok(leaves) if values::is_aggregate(&ty) => {
                 // A parameter that is not `sink` only borrows its buffers;
@@ -1220,6 +1221,15 @@ impl Lowering<'_> {
         }
     }
 
+    /// A shared value is a block of the module's memory, which its loader
+    /// does not read: refused where JavaScript would see one (finding F401).
+    fn seen_by_javascript(&mut self, decl: &FnDecl, ty: &CheckTy, span: Span) {
+        let mut shared = |t: &CheckTy| matches!(t, CheckTy::Rc(_)).then_some(true);
+        if decl.exported && self.root && self.analysis.holds(ty, &mut shared) {
+            self.unsupported(span, "rc-export");
+        }
+    }
+
     fn function(&mut self, decl: &FnDecl) -> Function {
         self.current = self.function_name(decl);
         self.body_span = decl.body.span;
@@ -1240,6 +1250,9 @@ impl Lowering<'_> {
         }
         let param_count = u32::try_from(state.locals.len()).unwrap_or(u32::MAX);
         let ret_ty = decl.ret.as_ref().and_then(|t| self.typed(t));
+        if let (Some(ty), Some(written)) = (&ret_ty, &decl.ret) {
+            self.seen_by_javascript(decl, ty, written.span);
+        }
         has_struct |= ret_ty.as_ref().is_some_and(values::is_aggregate);
         let mut results: Vec<Ty> = match &ret_ty {
             Some(ty) if *ty != CheckTy::Void => match self.leaves(ty) {

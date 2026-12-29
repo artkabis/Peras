@@ -262,7 +262,7 @@ impl Lowering<'_> {
                 if let Some(index) = variants.iter().position(|(v, _)| v == text) {
                     return Some(tag_is(values, index));
                 }
-                bind(state, ident.symbol, values);
+                bind(state, ident.symbol, values, super::values::is_aggregate(ty));
                 None
             }
             PatternKind::Literal(literal) => {
@@ -312,9 +312,11 @@ fn tag_is(values: &[Expr], index: usize) -> Expr {
 }
 
 /// Gives a name to a part of the value matched: a number is a local, any
-/// other part is read where it is used, lent.
-fn bind(state: &mut FnState, symbol: perasc_syntax::ast::Symbol, values: &[Expr]) {
+/// other part is read where it is used, lent, a structure of one number too
+/// (finding F418).
+fn bind(state: &mut FnState, symbol: perasc_syntax::ast::Symbol, values: &[Expr], aggregate: bool) {
     let binding = match values {
+        _ if aggregate => Binding::Lent(values.to_vec()),
         [
             Expr {
                 kind: ExprKind::Local(local),

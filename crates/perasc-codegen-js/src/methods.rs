@@ -1,19 +1,18 @@
 //! The language's methods on its built-in types, as the owned backends
 //! compute them.
 
+use std::fmt::Write as _;
+
 use perasc_check::ty::{FloatTy, IntTy, Ty};
 use perasc_syntax::ast::{BinaryOp, ExprId};
 
-use crate::{Module, is_big, range, round, wrap};
+use crate::{Module, Named, is_big, range, round, wrap};
 
 /// Whether copying a collection of these needs a deep copy: its elements
 /// are objects, arrays or collections of their own.
 pub(crate) fn shallow(element: &Ty) -> bool {
     matches!(element, Ty::Int(_) | Ty::Float(_) | Ty::Bool | Ty::String)
 }
-
-/// How deep a copy is written out; deeper, a recursive type, it is cloned.
-const COPY_DEPTH: usize = 8;
 
 /// A name that can be read twice without evaluating anything again.
 fn plain(value: &str) -> bool {
@@ -24,17 +23,28 @@ fn plain(value: &str) -> bool {
 }
 
 impl Module<'_> {
-    /// A copy of `value`, written for its type (finding F124): each array made
-    /// again, each structure as a new object, the numbers, booleans and
-    /// strings shared as they cannot change. `structuredClone` serialized the
-    /// value; it stays for what this does not write, a map or set of
-    /// structures, an enumeration, a shared value, a type deeper than
-    /// `COPY_DEPTH`.
+    /// A copy of `value`, written for its type (finding F124): each array, map
+    /// and set made again, each structure and variant as a new object, a
+    /// shared value held once more (decision 0095). What no statement can tell
+    /// from its copy is shared, a number, a function, an element of the page,
+    /// a structure nothing changes (decision 0077), but the array, the map or
+    /// the set a copy is asked of.
     pub(crate) fn copy_of(&self, ty: &Ty, value: &str, depth: usize) -> String {
-        let clone = || format!("structuredClone({value})");
-        if depth > COPY_DEPTH {
-            return clone();
+        if self.unseen(ty) && (depth > 0 || !ty.is_collection()) {
+            return value.to_owned();
         }
+        self.made_again(ty, value, depth)
+    }
+
+    fn made_again(&self, ty: &Ty, value: &str, depth: usize) -> String {
+        if self.analysis.holds_itself(ty) {
+            let at = Self::named(&self.copies, ty, &|| self.written(ty, "x", 0));
+            return format!("$cp{at}({value})");
+        }
+        self.written(ty, value, depth)
+    }
+
+    fn written(&self, ty: &Ty, value: &str, depth: usize) -> String {
         let v = format!("$c{depth}");
         // `value` read once: bound to `v` unless it is a name already.
         let bind = |body: &dyn Fn(&str) -> String| {
@@ -44,49 +54,124 @@ impl Module<'_> {
                 format!("(({v}) => {})({value})", body(&v))
             }
         };
+        let inner = |t: &Ty, x: &str| self.copy_of(t, x, depth + 1);
         match ty {
-            _ if shallow(ty) => value.to_owned(),
-            // Decision 0077: a structure no statement changes is shared.
-            _ if self.shares(ty) => value.to_owned(),
-            Ty::Array(t) if shallow(t) || self.shares(t) => format!("{value}.slice()"),
-            Ty::Option(t) if self.shares(t) => value.to_owned(),
-            Ty::Array(t) => format!("{value}.map(({v}) => {})", self.copy_of(t, &v, depth + 1)),
-            Ty::Option(t) if shallow(t) => value.to_owned(),
-            Ty::Option(t) => bind(&|x| {
-                format!(
-                    "{x} === undefined ? {x} : {}",
-                    self.copy_of(t, x, depth + 1)
-                )
-            }),
-            Ty::Map(_, t) if shallow(t) => format!("new Map({value})"),
-            Ty::Set(t) if shallow(t) => format!("new Set({value})"),
-            Ty::Struct(id, _) => {
-                let Some((_, fields)) = self.analysis.structs.get(id.0) else {
-                    return clone();
-                };
-                let tuple = self.is_tuple(ty);
-                bind(&|x| {
-                    let items: Vec<String> = fields
-                        .iter()
-                        .map(|(n, t)| {
-                            let read = if tuple {
-                                format!("{x}[{n}]")
-                            } else {
-                                format!("{x}.{n}")
-                            };
-                            let copy = self.copy_of(t, &read, depth + 1);
-                            if tuple { copy } else { format!("{n}: {copy}") }
-                        })
-                        .collect();
-                    if tuple {
-                        format!("[{}]", items.join(", "))
-                    } else {
-                        format!("({{ {} }})", items.join(", "))
-                    }
-                })
+            // Decision 0095, option c, until it lands: each holder its copy.
+            Ty::Rc(t) if self.copied_shared => self.made_again(t, value, depth),
+            // `$hold` gives back an `undefined`.
+            Ty::Rc(_) => format!("$hold({value})"),
+            Ty::Option(t) if matches!(**t, Ty::Rc(_)) && !self.copied_shared => inner(t, value),
+            Ty::Option(t) => bind(&|x| format!("{x} === undefined ? {x} : {}", inner(t, x))),
+            Ty::Array(t) if self.unseen(t) => format!("{value}.slice()"),
+            Ty::Array(t) => format!("{value}.map(({v}) => {})", inner(t, &v)),
+            Ty::Set(_) => format!("new Set({value})"),
+            Ty::Map(_, t) if self.unseen(t) => format!("new Map({value})"),
+            Ty::Map(_, t) => format!(
+                "new Map(Array.from({value}, ([$k, {v}]) => [$k, {}]))",
+                inner(t, &v)
+            ),
+            Ty::Struct(..) => bind(&|x| self.copied(ty, x, depth)),
+            Ty::Enum(id, _) => {
+                let variants = self.analysis.enums.get(id.0).map_or(&[][..], |(_, v)| v);
+                let variants = variants.iter().map(|(n, t)| (n.as_str(), &t[..]));
+                bind(&|x| self.variants_copied(variants.clone(), x, depth))
             }
-            _ => clone(),
+            Ty::Result(ok, err) => {
+                let variants = [
+                    ("Ok", std::slice::from_ref(&**ok)),
+                    ("Err", std::slice::from_ref(&**err)),
+                ];
+                bind(&|x| self.variants_copied(variants.into_iter(), x, depth))
+            }
+            _ => value.to_owned(),
         }
+    }
+
+    /// The enumeration's value named `x`, made again where its variant holds
+    /// what a statement changes.
+    fn variants_copied<'t>(
+        &self,
+        variants: impl Iterator<Item = (&'t str, &'t [Ty])>,
+        x: &str,
+        depth: usize,
+    ) -> String {
+        let mut out = String::new();
+        for (name, types) in variants {
+            if types.iter().all(|t| self.unseen(t)) {
+                continue;
+            }
+            let copies = types
+                .iter()
+                .enumerate()
+                .map(|(i, t)| self.copy_of(t, &format!("{x}.values[{i}]"), depth + 1));
+            let copies = copies.collect::<Vec<_>>().join(", ");
+            let _ = write!(
+                out,
+                "{x}.kind === \"{name}\" ? {{ kind: \"{name}\", values: [{copies}] }} : "
+            );
+        }
+        out + x
+    }
+
+    /// The place in `table` of what `ty`, a type that holds itself, is
+    /// written as once: named before `make` writes it, which can name it.
+    pub(crate) fn named(table: &Named, ty: &Ty, make: &dyn Fn() -> String) -> usize {
+        let known = table.borrow().iter().position(|(t, _)| t == ty);
+        known.unwrap_or_else(|| {
+            let at = table.borrow().len();
+            table.borrow_mut().push((ty.clone(), String::new()));
+            let text = make();
+            table.borrow_mut()[at].1 = text;
+            at
+        })
+    }
+
+    /// The copies of the types that hold themselves.
+    pub(crate) fn named_copies(&self) -> String {
+        let mut out = String::new();
+        for (at, (_, copy)) in self.copies.borrow().iter().enumerate() {
+            let _ = writeln!(out, "const $cp{at} = (x) => {copy};");
+        }
+        out
+    }
+
+    /// A new object of a structure's type, or a new array of a tuple's, each
+    /// field of the one named `x` copied.
+    pub(crate) fn copied(&self, ty: &Ty, x: &str, depth: usize) -> String {
+        let tuple = self.is_tuple(ty);
+        let fields = self.fields_copied(ty, x, depth);
+        let fields = fields.into_iter().map(
+            |(n, copy)| {
+                if tuple { copy } else { format!("{n}: {copy}") }
+            },
+        );
+        let fields = fields.collect::<Vec<_>>().join(", ");
+        if tuple {
+            format!("[{fields}]")
+        } else {
+            format!("({{ {fields} }})")
+        }
+    }
+
+    /// Each field of the structure named `x`, copied, beside its name.
+    pub(crate) fn fields_copied(&self, ty: &Ty, x: &str, depth: usize) -> Vec<(String, String)> {
+        let fields = match ty {
+            Ty::Struct(id, _) => self.analysis.structs.get(id.0),
+            _ => None,
+        };
+        let fields = fields.map_or(&[][..], |(_, f)| f);
+        let tuple = self.is_tuple(ty);
+        fields
+            .iter()
+            .map(|(n, t)| {
+                let read = if tuple {
+                    format!("{x}[{n}]")
+                } else {
+                    format!("{x}.{n}")
+                };
+                (n.clone(), self.copy_of(t, &read, depth + 1))
+            })
+            .collect()
     }
 
     /// A built-in method or member: `xs.push(x)`, `s.trim()`, `n.toF64()`.
@@ -107,12 +192,7 @@ impl Module<'_> {
         all.extend_from_slice(args);
         let values = self.exprs(&all);
         let values = self.pushed(&receiver, name, &all, values);
-        // A shared value as a receiver is lent, not held (decision 0033).
-        let me = if self.is_rc_place(base) {
-            self.lent(base)
-        } else {
-            values[0].clone()
-        };
+        let me = values[0].clone();
         let rest = &values[1..];
         let arg = |i: usize| {
             rest.get(i)
@@ -141,15 +221,15 @@ impl Module<'_> {
             Ty::Array(element) => self.array_method(element, name, &me, rest),
             // A structure's copy: plain data, its arrays, maps and sets made
             // again (decision 0021, finding F102).
-            Ty::Struct(..) if name == "copy" => Some(self.copy_of(&receiver, &me, 0)),
+            Ty::Struct(..) | Ty::Map(..) | Ty::Set(_) if name == "copy" => {
+                Some(self.copy_of(&receiver, &me, 0))
+            }
             // Decision 0087: bytes only read are the encoder's own.
             Ty::String if self.views.contains(&id) => {
                 Some(format!("{}({me})", self.helper("$bytes")))
             }
             Ty::String => self.string_method(name, &me, rest),
-            Ty::Map(_, value) => match name {
-                "copy" if shallow(value) => Some(format!("new Map({me})")),
-                "copy" => Some(format!("structuredClone({me})")),
+            Ty::Map(..) => match name {
                 "set" => Some(format!("{me}.set({}, {})", arg(0), arg(1))),
                 "get" | "has" | "delete" => Some(format!("{me}.{name}({})", arg(0))),
                 // Left where a loop walks them (decision 0094).
@@ -157,9 +237,7 @@ impl Module<'_> {
                 "clear" => Some(format!("{me}.clear()")),
                 _ => None,
             },
-            Ty::Set(element) => match name {
-                "copy" if shallow(element) => Some(format!("new Set({me})")),
-                "copy" => Some(format!("structuredClone({me})")),
+            Ty::Set(_) => match name {
                 "add" | "has" | "delete" => Some(format!("{me}.{name}({})", arg(0))),
                 "clear" => Some(format!("{me}.clear()")),
                 _ => None,

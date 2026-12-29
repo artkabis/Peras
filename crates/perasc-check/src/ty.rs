@@ -260,6 +260,13 @@ impl VecTy {
 }
 
 impl Ty {
+    /// Whether a value of this type holds elements of its own: an array, a
+    /// map or a set.
+    #[must_use]
+    pub const fn is_collection(&self) -> bool {
+        matches!(self, Self::Array(_) | Self::Map(..) | Self::Set(_))
+    }
+
     /// Integers, floats and their literals.
     #[must_use]
     pub const fn is_numeric(&self) -> bool {

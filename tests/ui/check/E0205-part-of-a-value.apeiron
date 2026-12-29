@@ -1,0 +1,18 @@
+// E0205: in a managed module a loop's name changes as in JavaScript, but what
+// a shared value holds is seen by all its holders (finding F429), read by
+// `get`, `find` or `unwrapOr` too.
+struct S { v: i32; }
+struct Mesh { rows: Array<Array<i32>>; first: Option<S>; by: Map<String, Array<i32>>; }
+
+export fn shared(mesh: Rc<Mesh>): i32 {
+  let texts = ["a"];
+  for (let t of texts) { t = t + "b"; }
+  match (mesh.first) { Some(s) => { s.v = 5; }, None => {}, }
+  match (mesh.by.get("a")) { Some(xs) => { xs.push(4); }, None => {}, }
+  match (mesh.rows.find((r) => r.length > 1)) { Some(r) => { r[0] = 4; }, None => {}, }
+  for (let r of mesh.rows) { r.push(4); }
+  for (const [_k, xs] of mesh.by) { const n = xs.length; if (n > 3) { return n; } }
+  let own = mesh.by.get("a").unwrapOr([]);
+  own.push(4);
+  return own.length;
+}
