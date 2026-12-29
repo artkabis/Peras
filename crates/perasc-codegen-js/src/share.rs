@@ -156,6 +156,18 @@ impl Module<'_> {
         }
     }
 
+    /// `Rc.new(e)`, the value of `e`; under option c of decision 0095, until
+    /// it lands, its copy where something else reaches it.
+    pub(crate) fn shared_of(&mut self, rc: ExprId, e: ExprId) -> String {
+        let value = self.taken(e);
+        let changed = self.copied_shared && self.analysis.is_changed(&self.ty(rc));
+        if changed && !self.fresh(e) {
+            self.made_again(&self.ty(e), &value, 0)
+        } else {
+            value
+        }
+    }
+
     /// Each of `ids` given a new home, in order.
     pub(crate) fn all_taken(&mut self, ids: &[ExprId]) -> Vec<String> {
         let values = self.exprs(ids);

@@ -36,7 +36,7 @@ impl Module<'_> {
         self.made_again(ty, value, depth)
     }
 
-    fn made_again(&self, ty: &Ty, value: &str, depth: usize) -> String {
+    pub(crate) fn made_again(&self, ty: &Ty, value: &str, depth: usize) -> String {
         if self.analysis.holds_itself(ty) {
             let at = Self::named(&self.copies, ty, &|| self.written(ty, "x", 0));
             return format!("$cp{at}({value})");

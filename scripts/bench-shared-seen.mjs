@@ -146,15 +146,25 @@ const told = (f) => `${String(f())} ${String(f.seen?.() ?? "")}`;
 // 1. Right.
 /** @type {Record<string, string>} */
 const right = {};
-/** Every function a fixture exports that takes nothing. @param {Module} m */
+/** Every function a fixture exports that takes nothing, and what it gives or
+ * throws. @param {Module} m */
 const results = (m) =>
   Object.fromEntries(
     Object.keys(m)
       .filter((f) => !f.startsWith("$") && !f.startsWith("__") && m[f]?.length === 0)
-      .map((f) => [f, String(m[f]?.())]),
+      .map((f) => {
+        try {
+          return [f, String(m[f]?.())];
+        } catch (error) {
+          return [f, String(error)];
+        }
+      }),
   );
 /** @type {Record<string, { v: string[], c: string[], box: string[] }>} */
 const differs = {};
+// The box's compiler wrote a shared tuple as `a.v.0`, a file no engine reads:
+// that program is counted against it, and the others are read without it.
+const TUPLE = /\nexport fn tuple\(\)[^]*?\n\}\n/;
 for (const fixture of ["shared.peras", "holders.peras"]) {
   const text = readFileSync(join(fixtures, fixture), "utf8");
   const [on, off] = await Promise.all(
@@ -168,12 +178,12 @@ for (const fixture of ["shared.peras", "holders.peras"]) {
   );
   if (JSON.stringify(on) !== JSON.stringify(off)) throw new Error(`${fixture}: owned differs`);
   /** @type {{ v: string[], c: string[], box: string[] }} */
-  const found = { v: [], c: [], box: [] };
+  const found = { v: [], c: [], box: TUPLE.test(text) ? ["tuple"] : [] };
   for (const option of /** @type {const} */ (["v", "c", "box"]))
     for (const allocator of /** @type {const} */ (["debug", "tlsf"])) {
       const file = build(
         `right-${fixture}-${option}-${allocator}`,
-        text,
+        option === "box" ? text.replace(TUPLE, "\n") : text,
         ".apeiron",
         allocator,
         option,

@@ -173,6 +173,15 @@ export fn made(): i32 {
   return r.tris.length * 10 + q.tris.length;
 }
 
+// Two shared values made of one structure.
+export fn madeTwice(): i32 {
+  let s = S(1);
+  let r = Rc.new(s);
+  const q = Rc.new(s);
+  r.v = 5;
+  return r.v * 100 + q.v * 10 + s.v;
+}
+
 export fn tuple(): i32 {
   let a = Rc.new((1, 2));
   const b = a;

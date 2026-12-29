@@ -96,6 +96,7 @@ const kept: Record<string, number> = {
   lent: 15,
   made: 23,
   madeAgain: 1212,
+  madeTwice: 511,
   mapped: 571,
   mappedShared: 43,
   nothing: 3,

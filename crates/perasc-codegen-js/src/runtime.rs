@@ -65,15 +65,15 @@ const $jsonAsIs = (s) => (typeof s === "string" ? s !== "i64" && s !== "u64" : (
 const $jsonWriters = new Map();
 const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === undefined) { const s = make(); w = $jsonAsIs(s) ? (x) => JSON.stringify(x) : (x) => JSON.stringify($jsonOut(s, x)); $jsonWriters.set(key, w); } return w(v); };"#,
     ),
-    // A shared value a module writes through (decision 0095): `$hold`, one
-    // more holds it, or none, an option's; `$own`, a write through a holder of
-    // a value others hold gives that holder a copy. The count is a private
-    // field, which only this module sees, put on the object itself, whatever
-    // made it; a value a page froze takes none, and is copied to be written.
+    // A shared value a module writes through (decision 0095): `$own`, before a
+    // write, gives its holder the value itself where it is one of the copies
+    // made here and no one else holds it, a new copy otherwise; `$hold`, one
+    // more holds it, or an option's nothing. The count, of the other holders,
+    // is a private field of those copies, which only this module sees.
     (
         "$hold",
         &[],
-        "const $held = class extends function (x) { return x; } { #n = 1; static hold(x) { if (x === undefined) return x; if (!(#n in x)) { if (!Object.isExtensible(x)) return x; new $held(x); } x.#n += 1; return x; } static own(x, copy) { if (#n in x) { if (x.#n === 1) return x; x.#n -= 1; } else if (Object.isExtensible(x)) return new $held(x); return new $held(copy(x)); } };\nconst $hold = $held.hold;\nconst $own = $held.own;",
+        "const $held = class extends function (x) { return x; } { #n = 0; static hold(x) { if (x && #n in x) x.#n += 1; return x; } static own(x, copy) { if (#n in x) { if (!x.#n) return x; x.#n -= 1; } return new $held(copy(x, {})); } };\nconst $hold = $held.hold;\nconst $own = $held.own;",
     ),
     ("$own", &["$hold"], ""),
     (

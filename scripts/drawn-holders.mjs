@@ -539,6 +539,8 @@ export function drawn(seed) {
       `t1 = more(t1, ${k()});`,
       "t1 = t0;",
       "t0 = t1;",
+      // One structure, never changed but through the values made of it.
+      `const ${z} = Node(${k()}, t0, None);\n  let ${z}a = Rc.new(${z});\n  const ${z}b = Rc.new(${z});\n  ${z}a.value += ${k()};\n  ${z}a.right = t1;\n  ${say(`textT(Some(${z}a)) + textT(Some(${z}b)) + ${z}.value.toString()`)}`,
       `match (t0) {\n    Some(${z}) => {\n      let ${z}t = ${z};\n      ${z}t.left = ${z}.right;\n      ${z}t.value = ${k()};\n      t1 = Some(${z}t);\n      ${say(`textT(Some(${z}))`)}\n    },\n    None => {},\n  }`,
     ]);
   };

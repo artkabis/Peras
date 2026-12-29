@@ -722,7 +722,7 @@ impl Module<'_> {
         if let (Ty::Rc(_), "new", [value]) = (self.ty(id), text, args)
             && self.bound(base).is_none()
         {
-            return self.taken(*value);
+            return self.shared_of(id, *value);
         }
         // A method of the browser.
         if let Ty::Host(h) = self.ty(base) {
