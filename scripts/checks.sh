@@ -23,8 +23,12 @@ node scripts/gaps.mjs --check
 # The observatory's map, which the CI alone checked (M076): a results file
 # changed makes it say other figures.
 node scripts/observatory-map.mjs --check
+# The plugins and what they compile, end to end through Vite and Chromium, in
+# seconds: no lane ran them, and a message changed failed the CI alone (M115).
+pnpm exec vitest run --config vitest.e2e.config.ts packages
 # The pages that show a record are tested when a record changes: this lane runs
-# no other end-to-end test, and a figure typed in one failed the CI (M112).
+# no other end-to-end test of an example, and a figure typed in one failed the
+# CI (M112).
 if (git diff --name-only HEAD; git ls-files --others --exclude-standard) | grep -q '^bench/.*results\.json$'; then
   mapfile -t shown < <(grep -rl 'results\.json' examples/*/src | cut -d/ -f1-2 | sort -u)
   pnpm exec vitest run --config vitest.e2e.config.ts "${shown[@]}"
