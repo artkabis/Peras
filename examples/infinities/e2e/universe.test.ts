@@ -6,6 +6,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Vec3 } from "../src/space.ts";
+import { steps, undrawn } from "./steps.ts";
 
 // The infinities (idea I077): the physics against what is measured or known
 // in closed form, then the page itself.
@@ -54,12 +55,18 @@ function watched(): void {
   };
 }
 /** Gives the page `draws(n)`: n frames more, then none until it is asked
- * again, so that a picture of it is taken at leisure. */
+ * again, so that a picture of it is taken at leisure. None comes while the
+ * universe is computed: with no graphics card, it would take the cores from the
+ * worker that computes it, for a picture no one looks at (finding M125). */
 function counted(): void {
   const ask = requestAnimationFrame.bind(window);
   let left = Infinity;
   let next: FrameRequestCallback[] = [];
   let drawn: (() => void) | null = null;
+  const begin = (): void => {
+    if (document.querySelector("#measure:not([disabled])") === null) setTimeout(begin, 100);
+    else ask(step);
+  };
   const step = (time: number): void => {
     if (left <= 0) {
       drawn?.();
@@ -71,8 +78,8 @@ function counted(): void {
     for (const f of now) f(time);
   };
   window.requestAnimationFrame = (f) => {
-    next.push(f);
-    return next.length === 1 ? ask(step) : 0;
+    if (next.push(f) === 1) begin();
+    return 0;
   };
   const draws = (many: number): Promise<void> =>
     new Promise((done) => {
@@ -1057,44 +1064,54 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   });
 
   it("speaks the language its address asks for, else French where the browser's is", async () => {
-    const seen = async (locale: string, asked = ""): Promise<(string | null)[]> => {
+    const done = steps("the language of the page");
+    const seen = async (locale: string, asked = "", whole = false): Promise<(string | null)[]> => {
       const own = await opens({ locale, viewport: { width: 360, height: 640 } });
       heard(own);
       await own.route(/fonts\.g/, (route) => route.abort());
       await unshored(own);
-      await own.addInitScript(thinned, 64);
+      // Its words alone are read.
+      await own.addInitScript(undrawn);
       await own.goto(`${server.resolvedUrls?.local[0] ?? ""}${asked}#terre`);
-      await own.locator("#name", { hasText: /\S/ }).waitFor({ timeout: 90_000 });
-      const said = [await own.evaluate(() => document.documentElement.lang), await own.title()];
-      for (const id of ["measure", "standing", "name", "second-name"])
-        said.push((await own.textContent(`#${id}`)) ?? "");
-      said.push((await own.locator("#measured a").getAttribute("href")) ?? "");
+      const said = [
+        await own.evaluate(() => document.documentElement.lang),
+        await own.title(),
+        await own.textContent("#measure"),
+        await own.locator("#measured a").getAttribute("href"),
+      ];
+      // What the journey says comes with the universe, a while later.
+      if (whole) {
+        await own.locator("#name", { hasText: /\S/ }).waitFor({ timeout: 90_000 });
+        for (const id of ["standing", "name", "second-name"])
+          said.push(await own.textContent(`#${id}`));
+      }
       await own.close();
+      done(`${locale}${asked}`);
       return said;
     };
     const english = [
       "en",
       "The two infinities",
       "Measure Peras",
+      expect.stringContaining("/docs/en/"),
       "observed",
       "Earth",
       "Width of what is shown",
-      expect.stringContaining("/docs/en/"),
     ];
     const french = [
       "fr",
       "Les deux infinis",
       "Mesurer Peras",
+      expect.stringContaining("/docs/fr/"),
       "observé",
       "Terre",
       "Largeur de ce qui est montré",
-      expect.stringContaining("/docs/fr/"),
     ];
-    expect(await seen("en-US")).toEqual(english);
-    expect(await seen("de-DE")).toEqual(english);
-    expect(await seen("fr-CA")).toEqual(french);
-    expect(await seen("en-US", "?lang=fr")).toEqual(french);
-    expect(await seen("fr-FR", "?lang=en")).toEqual(english);
+    expect(await seen("en-US")).toEqual(english.slice(0, 4));
+    expect(await seen("de-DE")).toEqual(english.slice(0, 4));
+    expect(await seen("fr-CA")).toEqual(french.slice(0, 4));
+    expect(await seen("en-US", "?lang=fr", true)).toEqual(french);
+    expect(await seen("fr-FR", "?lang=en", true)).toEqual(english);
   });
 
   it("asks what if the universe were made otherwise, and gives ours back", async () => {
@@ -1143,7 +1160,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     });
     heard(own);
     await own.route(/fonts\.g/, (route) => route.abort());
-    await own.addInitScript(thinned, 64);
+    await own.addInitScript(undrawn);
     await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#lumiere`);
     await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
     // From the first light on, stop by stop: offered where matter gathers.
@@ -1177,7 +1194,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     });
     heard(own);
     await own.route(/fonts\.g/, (route) => route.abort());
-    await own.addInitScript(thinned, 64);
+    await own.addInitScript(undrawn);
     await own.addInitScript(shaped);
     await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#humain`);
     await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
@@ -1206,7 +1223,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   });
 
   it("shows her solid on her quay, then her hand, a print, and no more of her", async () => {
-    const { own, draws, colour } = await alone("humain", [390, 844], 64);
+    // A phone's screen, at half its size: a quarter of the pixels to draw.
+    const { own, draws, colour } = await alone("humain", [195, 422], 64);
     await own.waitForFunction(() => document.documentElement.dataset.shore === "ready", undefined, {
       polling: 100,
       timeout: 60_000,
@@ -1217,22 +1235,22 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     };
     await draws(3);
     // The blue of the sky over the terracotta of her shirt.
-    const [sky, shirt] = [await colour(70, 150, 12), await colour(200, 270, 8)];
+    const [sky, shirt] = [await colour(35, 75, 6), await colour(100, 135, 4)];
     expect(sky[2]).toBeGreaterThan(sky[0]);
     expect(shirt[0]).toBeGreaterThan(1.8 * shirt[2]);
     await next();
     // Her palm, then the ridges of her finger: skin, red over blue.
     for (const [x, y] of [
-      [170, 400],
-      [200, 330],
+      [85, 200],
+      [100, 165],
     ] as const) {
-      const skin = await colour(x, y, 16);
+      const skin = await colour(x, y, 8);
       expect(skin[0]).toBeGreaterThan(skin[1]);
       expect(skin[1]).toBeGreaterThan(skin[2]);
       await next();
     }
     // In the egg she is gone: the matter alone, on black.
-    const [r, g, b] = await colour(30, 200, 20);
+    const [r, g, b] = await colour(15, 100, 10);
     expect(Math.max(r, g, b)).toBeLessThan(0.02);
     await own.close();
     expect(errors).toEqual([]);
@@ -1326,6 +1344,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     reducedMotion: "reduce" | "no-preference" = "reduce",
     first?: () => void,
   ): Promise<Alone> => {
+    const done = steps(stop);
     const own = await opens({ reducedMotion, viewport: { width, height } });
     heard(own);
     await own.route(/fonts\.g/, (route) => route.abort());
@@ -1334,7 +1353,9 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     if (thin > 1) await own.addInitScript(thinned, thin);
     if (first !== undefined) await own.addInitScript(first);
     await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#${stop}`);
+    done("page");
     await own.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
+    done("universe");
     // The waiting screen fades for 0.7 s once the universe is ready: a picture
     // taken then would have it over it (finding M097).
     await own.addStyleTag({ content: "main, #names, #wait { display: none !important }" });
@@ -1345,9 +1366,11 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       whole,
       { polling: 100, timeout: 60_000 },
     );
+    done("shape");
     const colour = async (x: number, y: number, half: number): Promise<Vec3> => {
       const clip = { x: x - half, y: y - half, width: 2 * half, height: 2 * half };
       const shot = (await own.screenshot({ clip, ...PATIENT })).toString("base64");
+      done("pictures");
       return own.evaluate(
         async ([data, side]) => {
           const image = await createImageBitmap(await (await fetch(data)).blob());
@@ -1365,11 +1388,13 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     };
     return {
       own,
-      draws: (frames) =>
-        own.evaluate(
+      draws: async (frames) => {
+        await own.evaluate(
           (many) => (window as unknown as { draws(many: number): Promise<void> }).draws(many),
           frames,
-        ),
+        );
+        done("frames");
+      },
       light: async (x, y, half) => (await colour(x, y, half))[1],
       colour,
     };

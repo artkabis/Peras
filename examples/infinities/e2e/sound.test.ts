@@ -2,7 +2,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { steps, undrawn } from "./steps.ts";
 
 // What is heard in the infinities (idea I111): the music against the physics it
 // is drawn from, the voice against its words, then both in the page, as the
@@ -61,19 +62,6 @@ interface Overheard {
   heard(): { contexts: number; state: string; loud: number };
 }
 
-/**
- * Draws nothing: what is heard is tested here, no pixel is looked at, and these
- * machines have no graphics card. Drawn, one test took 103 seconds of its 120
- * in the CI, and more the day the runner was slower (finding M116).
- */
-function undrawn(): void {
-  const all = WebGL2RenderingContext.prototype;
-  all.drawArrays = () => undefined;
-  all.drawArraysInstanced = () => undefined;
-  all.drawElements = () => undefined;
-  all.drawElementsInstanced = () => undefined;
-}
-
 // Longer than all the waits of a test in turn: the one that runs out is named.
 describe("what is heard in the two infinities", { timeout: 240_000 }, () => {
   let server: ViteDevServer;
@@ -101,6 +89,10 @@ describe("what is heard in the two infinities", { timeout: 240_000 }, () => {
     };
     stops = journey.stops(true);
   });
+  // By a failure too: left open, a page would go on, and the next test would pay.
+  afterEach(async () => {
+    for (const context of browser.contexts()) await context.close();
+  }, 100_000);
   afterAll(async () => {
     await browser.close();
     await server.close();
@@ -193,6 +185,8 @@ describe("what is heard in the two infinities", { timeout: 240_000 }, () => {
 
   it("has every stop said in both languages, its words in step with its voice", async () => {
     const page = await browser.newPage();
+    // Its voice alone is read: the program would compute a universe beside it.
+    await page.route(/fonts\.g|\/src\/main\.ts/, (route) => route.abort());
     await page.goto(server.resolvedUrls?.local[0] ?? "");
     for (const language of ["en", "fr"] as const) {
       const files = readdirSync(`${app}/public/voice/${language}`).sort();
@@ -230,6 +224,7 @@ describe("what is heard in the two infinities", { timeout: 240_000 }, () => {
   });
 
   it("takes the wish for sound at the first touch, before the program is there", async () => {
+    const done = steps("the wish for sound");
     const page = await browser.newPage({
       locale: "fr-FR",
       viewport: { width: 390, height: 780 },
@@ -249,24 +244,29 @@ describe("what is heard in the two infinities", { timeout: 240_000 }, () => {
       await route.continue();
     });
     await page.goto(server.resolvedUrls?.local[0] ?? "", { waitUntil: "commit" });
+    done("page");
     const wish = page.locator("#hear");
     await wish.tap();
+    done("touch");
     // It answers at once, and is kept.
     expect(await wish.getAttribute("aria-pressed")).toBe("true");
     expect(await wish.textContent()).toBe("Le son viendra avec l’univers");
     come();
+    await page.locator("#name", { hasText: /\S/ }).waitFor({ timeout: 90_000 });
+    done("program");
     await page.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
+    done("universe");
     expect(await page.getAttribute("#sound", "aria-pressed")).toBe("true");
     // Nothing more is offered to one who has it, and what is awaited is said.
     expect(await page.locator("#listen").isVisible()).toBe(false);
     await expect
       .poll(() => told(page), { timeout: 20_000 })
       .toContain("Cordes: Nous partons du plus petit.");
+    done("words");
     await expect
       .poll(async () => (await sounds(page)).loud, { timeout: 20_000 })
       .toBeGreaterThan(0.005);
-    await page.goto("about:blank");
-    await page.close();
+    done("sound");
     expect(errors).toEqual([]);
   });
 
@@ -327,8 +327,6 @@ describe("what is heard in the two infinities", { timeout: 240_000 }, () => {
     await page.click("#sound");
     await expect.poll(async () => (await sounds(page)).state, { timeout: 5000 }).toBe("suspended");
     expect(await page.locator("#voice").isVisible()).toBe(false);
-    await page.goto("about:blank");
-    await page.close();
     expect(errors).toEqual([]);
   });
 });
