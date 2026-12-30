@@ -1,0 +1,202 @@
+// The living picture of the home page: grains with no limit, to which a limit
+// gives a form, the two words Peras and Apeiron are named after. Where each
+// grain goes and the picture itself are worked out here; the page only shows
+// this module's memory.
+
+// Above it, a grain is of the fire; below, of the form.
+const FIRE: f32 = 0.72;
+
+fn chance(i: i32, seed: i32): f32 {
+  let h = (i * 374761 + seed * 668265).toU32();
+  h = (h ^ (h >> 13)).wrappingMul(1274126177);
+  h = h ^ (h >> 16);
+  return ((h & 65535).toF64() / 65536.0).toF32();
+}
+
+/** Grains thrown anywhere on a picture of `width` by `height`. */
+@frame
+export fn scatter(
+  x: inout Array<f32>,
+  y: inout Array<f32>,
+  warm: inout Array<f32>,
+  width: f32,
+  height: f32,
+): void {
+  for (let i = 0; i < x.length; i++) {
+    x[i] = chance(i, 1) * width;
+    y[i] = chance(i, 2) * height;
+    warm[i] = chance(i, 3);
+  }
+}
+
+/** Where each grain goes: a point of what is drawn, by chance. The first `cool`
+ * points are the form's, the others the fire's; `loose` is the share of the
+ * grains that stays without a limit, anywhere, and all of those that have no
+ * point to go to. */
+@frame
+export fn shape(
+  toX: inout Array<f32>,
+  toY: inout Array<f32>,
+  warm: Array<f32>,
+  xs: Array<f32>,
+  ys: Array<f32>,
+  cool: i32,
+  loose: f32,
+  width: f32,
+  height: f32,
+  seed: i32,
+): void {
+  for (let i = 0; i < toX.length; i++) {
+    let first = 0;
+    let count = cool;
+    if (warm[i] > FIRE) {
+      first = cool;
+      count = xs.length - cool;
+    }
+    if (count < 1 || chance(i, seed) < loose) {
+      toX[i] = chance(i, seed + 1) * width;
+      toY[i] = chance(i, seed + 2) * height;
+    } else {
+      const k = first + (chance(i, seed + 3) * count.toF32()).toI32().min(count - 1);
+      toX[i] = xs[k] + chance(i, seed + 4) - 0.5;
+      toY[i] = ys[k] + chance(i, seed + 5) - 0.5;
+    }
+  }
+}
+
+/** Turns the fire's places around a centre, by the angle of this cosine and sine. */
+@frame
+export fn turn(
+  toX: inout Array<f32>,
+  toY: inout Array<f32>,
+  warm: Array<f32>,
+  centreX: f32,
+  centreY: f32,
+  cosine: f32,
+  sine: f32,
+): void {
+  for (let i = 0; i < toX.length; i++) {
+    if (warm[i] > FIRE) {
+      const dx = toX[i] - centreX;
+      const dy = toY[i] - centreY;
+      toX[i] = centreX + dx * cosine - dy * sine;
+      toY[i] = centreY + dx * sine + dy * cosine;
+    }
+  }
+}
+
+/** One step of time: each grain is drawn to its place, rocked by a slow swell,
+ * and pushed away by a finger. */
+@frame
+export fn step(
+  x: inout Array<f32>,
+  y: inout Array<f32>,
+  vx: inout Array<f32>,
+  vy: inout Array<f32>,
+  toX: Array<f32>,
+  toY: Array<f32>,
+  warm: Array<f32>,
+  time: f32,
+  pull: f32,
+  fingerX: f32,
+  fingerY: f32,
+  reach: f32,
+): void {
+  const wide = reach * reach;
+  for (let i = 0; i < x.length; i++) {
+    const w = warm[i];
+    const px = x[i];
+    const py = y[i];
+    // Some grains hold their place less, and drift.
+    const hold = pull * (0.35 + 0.65 * w);
+    let ax = (toX[i] - px) * hold + 0.03 * (py * 0.011 + time + w * 5.0).sin();
+    let ay = (toY[i] - py) * hold + 0.03 * (px * 0.009 - time * 0.8 + w * 7.0).sin();
+    const dx = px - fingerX;
+    const dy = py - fingerY;
+    const d = dx * dx + dy * dy;
+    if (d < wide) {
+      const push = 2.6 * (1.0 - d / wide) / (d + 1.0).sqrt();
+      ax += dx * push;
+      ay += dy * push;
+    }
+    vx[i] = (vx[i] + ax) * 0.88;
+    vy[i] = (vy[i] + ay) * 0.88;
+    x[i] = px + vx[i];
+    y[i] = py + vy[i];
+  }
+}
+
+/** The picture, as words of RGBA: the light the grains leave, what was there
+ * fading. Two colours, `0xBBGGRR`, the form's and the fire's; how much light is
+ * how opaque a point is, so that the page shows through. */
+@frame
+export fn draw(
+  pixels: inout Array<i32>,
+  cool: inout Array<f32>,
+  hot: inout Array<f32>,
+  x: Array<f32>,
+  y: Array<f32>,
+  warm: Array<f32>,
+  width: i32,
+  height: i32,
+  grain: f32,
+  fade: f32,
+  coolColour: i32,
+  hotColour: i32,
+): void {
+  const right = (width - 2).toF32();
+  const low = (height - 2).toF32();
+  for (let i = 0; i < x.length; i++) {
+    const px = x[i];
+    const py = y[i];
+    if (px < 1.0 || py < 1.0 || px >= right || py >= low) continue;
+    // A grain is shared by the four points it lies on.
+    const cx = px.toI32();
+    const cy = py.toI32();
+    const fx = px - cx.toF32();
+    const fy = py - cy.toF32();
+    const at = cy * width + cx;
+    const top = grain * (1.0 - fy);
+    const down = grain * fy;
+    if (warm[i] > FIRE) {
+      hot[at] += top * (1.0 - fx);
+      hot[at + 1] += top * fx;
+      hot[at + width] += down * (1.0 - fx);
+      hot[at + width + 1] += down * fx;
+    } else {
+      cool[at] += top * (1.0 - fx);
+      cool[at + 1] += top * fx;
+      cool[at + width] += down * (1.0 - fx);
+      cool[at + width + 1] += down * fx;
+    }
+  }
+  // Four points at once, their light read, shown and left to fade.
+  const red = f32x4.splat((coolColour & 255).toF32());
+  const green = f32x4.splat(((coolColour >> 8) & 255).toF32());
+  const blue = f32x4.splat(((coolColour >> 16) & 255).toF32());
+  const redder = f32x4.splat((hotColour & 255).toF32()) - red;
+  const greener = f32x4.splat(((hotColour >> 8) & 255).toF32()) - green;
+  const bluer = f32x4.splat(((hotColour >> 16) & 255).toF32()) - blue;
+  const one = f32x4.splat(1.0);
+  const full = f32x4.splat(255.0);
+  const faint = f32x4.splat(0.004);
+  const left = f32x4.splat(fade);
+  for (let i = 0; i + 4 <= pixels.length; i += 4) {
+    const h = hot.vec4(i);
+    const all = cool.vec4(i) + h;
+    if (all.sum() < 0.004) {
+      pixels.setVec4(i, i32x4.splat(0));
+      continue;
+    }
+    const m = h / all.max(faint);
+    const a = full * all / (one + all);
+    const word =
+      (red + redder * m).toI32x4() |
+      ((green + greener * m).toI32x4() << 8) |
+      ((blue + bluer * m).toI32x4() << 16) |
+      (a.toI32x4() << 24);
+    pixels.setVec4(i, word);
+    hot.setVec4(i, h * left);
+    cool.setVec4(i, (all - h) * left);
+  }
+}

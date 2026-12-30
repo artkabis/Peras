@@ -33,6 +33,7 @@ export default defineConfig(
       "bench/shift/**",
       // Written by vite-plugin-peras beside a managed module.
       "examples/infinities/src/*.d.apeiron.ts",
+      "website/home/src/*.d.apeiron.ts",
       // Decision 0078's W4, AssemblyScript read and counted, not TypeScript.
       "bench/vectors/ease/**",
       // Decision 0047's specification and versions, kept as written; the

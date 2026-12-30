@@ -1,9 +1,10 @@
 // Renders docs/en and docs/fr into HTML pages for Vite to build.
 //
 // Every Markdown page under docs/<lang>/ becomes /<lang>/<path>.html, inside
-// the site's layout: navigation, table of contents, language switch, search.
-// A link to a page that does not exist fails the build, as do code blocks
-// whose language is unknown.
+// the site's layout: navigation, table of contents, language switch, search;
+// the welcome page becomes docs.html, for the home page is the index
+// (website/home). A link to a page that does not exist fails the build, as do
+// code blocks whose language is unknown.
 
 import {
   cpSync,
@@ -20,15 +21,12 @@ import MarkdownIt from "markdown-it";
 import type { LanguageRegistration } from "shiki";
 import { createHighlighter } from "shiki";
 import { type Lang, sections, words } from "./nav.ts";
+import { address, repository, served } from "./site.ts";
 
 const website = dirname(fileURLToPath(import.meta.url));
 const root = resolve(website, "..");
 const docs = join(root, "docs");
 export const out = join(website, ".pages");
-const repository = "https://github.com/artkabis/Peras";
-/** What tells Google Search Console that the site is its owner's: read on the
- * site's root alone, and public by nature. */
-const googleVerification = "NX8MpC9fK4NT-uuHnZNswhW5D7sfrm5wWhwCSqfBaX0";
 const langs: Lang[] = ["en", "fr"];
 
 /** A page: its source path under docs/<lang>/ without `.md`. */
@@ -263,12 +261,10 @@ export async function render(): Promise<string[]> {
           const targetKey = inDocs.replace(/\.md$/, "");
           if (!sources.has(targetKey)) problems.push(`${key}.md: broken link to ${href}`);
           if (anchor !== undefined) anchors.push({ from: key, to: targetKey, anchor });
-          const fromDir = dirname(`${lang}/${path}`);
-          const relativeTarget = relative(fromDir, targetKey) || (targetKey.split("/").pop() ?? "");
-          token.attrSet(
-            "href",
-            `${relativeTarget}.html${anchor === undefined ? "" : `#${anchor}`}`,
-          );
+          const [targetLang = "", ...targetPath] = targetKey.split("/");
+          const file = `${targetLang}/${served(targetPath.join("/"))}`;
+          const relativeTarget = relative(dirname(`${lang}/${path}`), file);
+          token.attrSet("href", `${relativeTarget}${anchor === undefined ? "" : `#${anchor}`}`);
         } else if (target !== "" && !existsSync(absolute)) {
           problems.push(`${key}.md: broken link to ${href}`);
         }
@@ -324,6 +320,8 @@ export async function render(): Promise<string[]> {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(join(out, "public"), { recursive: true });
   cpSync(join(website, "src"), join(out, "_assets"), { recursive: true });
+  // The site's icon, the home page's.
+  cpSync(join(website, "home", "public", "mark.svg"), join(out, "public", "mark.svg"));
   for (const image of images) {
     mkdirSync(dirname(join(out, image)), { recursive: true });
     cpSync(join(docs, image), join(out, image));
@@ -331,7 +329,7 @@ export async function render(): Promise<string[]> {
   const inputs: string[] = [];
   const search: Record<Lang, SearchDoc[]> = { en: [], fr: [] };
   for (const page of pages.values()) {
-    const target = join(out, page.lang, `${page.path}.html`);
+    const target = join(out, page.lang, served(page.path));
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, layout(page, pages));
     inputs.push(target);
@@ -340,31 +338,12 @@ export async function render(): Promise<string[]> {
   for (const lang of langs) {
     writeFileSync(join(out, "public", `search-${lang}.json`), JSON.stringify(search[lang]));
   }
-  // The root sends each reader to their language.
-  const index = join(out, "index.html");
-  writeFileSync(
-    index,
-    `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Peras</title>
-<meta name="google-site-verification" content="${googleVerification}" />
-<link rel="icon" href="data:," />
-<script>location.replace(navigator.language.startsWith("fr") ? "fr/index.html" : "en/index.html");</script>
-</head>
-<body><p><a href="en/index.html">English</a> · <a href="fr/index.html">Français</a></p></body>
-</html>
-`,
-  );
-  inputs.push(index);
   return inputs;
 }
 
 /** A page's sections as search documents. */
 function searchDocs(page: Page): SearchDoc[] {
-  const url = `${page.lang}/${page.path}.html`;
+  const url = `${page.lang}/${served(page.path)}`;
   const parts = page.html.split(/<h2 id="([^"]+)">/);
   const text = (html: string): string =>
     html
@@ -398,38 +377,46 @@ function layout(page: Page, pages: Map<string, Page>): string {
   const w = words[lang];
   const other: Lang = lang === "en" ? "fr" : "en";
   const otherHref = pages.has(`${other}/${page.path}`)
-    ? `${up}${other}/${page.path}.html`
-    : `${up}${other}/index.html`;
-  const ordered = sections.flatMap((s) => s.pages);
+    ? `${up}${other}/${served(page.path)}`
+    : `${up}${other}/docs.html`;
+  const decisions = [...pages.values()]
+    .filter((one) => one.lang === lang && one.path.startsWith("decisions/"))
+    .map((one) => one.path)
+    .sort();
+  const ordered = [...sections.flatMap((s) => s.pages), ...decisions];
   const at = ordered.indexOf(page.path);
   const link = (path: string | undefined, label: string, cls: string): string => {
     if (path === undefined) return "";
     const target = pages.get(`${lang}/${path}`);
     return target === undefined
       ? ""
-      : `<a class="${cls}" href="${up}${lang}/${path}.html"><span>${label}</span>${escapeHtml(target.title)}</a>`;
+      : `<a class="${cls}" href="${up}${lang}/${served(path)}"><span>${label}</span>${escapeHtml(target.title)}</a>`;
   };
-  const sidebar = sections
-    .map((section) => {
-      const items = section.pages
-        .map((path) => {
-          const target = pages.get(`${lang}/${path}`);
-          if (target === undefined) return "";
-          const current =
-            path === page.path || (path === "errors/index" && page.path.startsWith("errors/"));
-          return `<li><a href="${up}${lang}/${path}.html"${current ? ' aria-current="page"' : ""}>${escapeHtml(target.title)}</a></li>`;
-        })
-        .join("");
-      return `<section><h2>${escapeHtml(section.title[lang])}</h2><ul>${items}</ul></section>`;
-    })
-    .join("");
+  const listed = (paths: readonly string[]): string =>
+    `<ul>${paths
+      .map((path) => {
+        const target = pages.get(`${lang}/${path}`);
+        if (target === undefined) return "";
+        const current =
+          path === page.path || (path === "errors/index" && page.path.startsWith("errors/"));
+        return `<li><a href="${up}${lang}/${served(path)}"${current ? ' aria-current="page"' : ""}>${escapeHtml(target.title)}</a></li>`;
+      })
+      .join("")}</ul>`;
+  const sidebar =
+    sections
+      .map(
+        (section) =>
+          `<section><h2>${escapeHtml(section.title[lang])}</h2>${listed(section.pages)}</section>`,
+      )
+      .join("") +
+    `<section><details${decisions.includes(page.path) ? " open" : ""}><summary>${w.decisions} (${String(decisions.length)})</summary>${listed(decisions)}</details></section>`;
   const toc = page.toc
     .map(
       (t) => `<li class="toc-${String(t.level)}"><a href="#${t.id}">${escapeHtml(t.text)}</a></li>`,
     )
     .join("");
   const top = (path: string, label: string): string =>
-    `<a href="${up}${lang}/${path}.html"${page.path.split("/")[0] === path.split("/")[0] ? ' aria-current="true"' : ""}>${label}</a>`;
+    `<a href="${up}${lang}/${served(path)}"${page.path.split("/")[0] === path.split("/")[0] ? ' aria-current="true"' : ""}>${label}</a>`;
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -437,10 +424,20 @@ function layout(page: Page, pages: Map<string, Page>): string {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(page.title)} · Peras</title>
 <meta name="description" content="${escapeHtml(page.description)}" />
+<link rel="canonical" href="${address}${lang}/${served(page.path)}" />
+${(["en", "fr"] as const)
+  .filter((one) => pages.has(`${one}/${page.path}`))
+  .map(
+    (one) =>
+      `<link rel="alternate" hreflang="${one}" href="${address}${one}/${served(page.path)}" />`,
+  )
+  .join("\n")}
+<meta property="og:site_name" content="Peras" />
 <meta property="og:title" content="${escapeHtml(page.title)} · Peras" />
 <meta property="og:description" content="${escapeHtml(page.description)}" />
+<meta property="og:image" content="${address}share.jpg" />
 <meta name="theme-color" content="#a34b26" />
-<link rel="icon" href="data:," />
+<link rel="icon" href="${up}mark.svg" type="image/svg+xml" />
 <script>try{const t=localStorage.getItem("peras-theme");if(t)document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="stylesheet" href="${up}_assets/style.css" />
 <script type="module" src="${up}_assets/main.ts"></script>
@@ -448,11 +445,12 @@ function layout(page: Page, pages: Map<string, Page>): string {
 <body data-lang="${lang}" data-root="${up}" data-words='${escapeHtml(JSON.stringify(w))}'>
 <header class="top">
   <button class="menu" type="button" aria-label="${w.menu}">☰</button>
-  <a class="brand" href="${up}${lang}/index.html"><span class="mark">π</span> Peras</a>
+  <a class="brand" href="${up}${lang}/index.html"><span class="mark">Π</span> Peras</a>
   <nav class="primary">
     ${top("guide/introduction", sections[0]?.title[lang] ?? "")}
     ${top("reference/status", sections[1]?.title[lang] ?? "")}
     ${top("errors/index", sections[2]?.title[lang] ?? "")}
+    <a href="${up}${lang}/index.html#lab">${w.lab}</a>
   </nav>
   <button class="search-open" type="button" aria-label="${w.search}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>${w.search}</span><kbd>/</kbd></button>
   <a class="lang" href="${otherHref}" hreflang="${other}">${w.other}</a>

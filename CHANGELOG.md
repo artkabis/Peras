@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ### Documentation
 
+- **The site has a home page** (idea I133), in English and in French, at <https://artkabis.github.io/Peras/>: what Peras is, four bugs refused with the compiler's own words, the figures and their limits read in the results files, the laboratory's pages and the whole documentation. Its picture is 26,000 grains worked out by a Peras module, and its tabs are listened to in Apeiron. The documentation's welcome page moves to `docs.html`, its menu lists every decision, each page names its translation and its picture for who shares it, and `sitemap.xml` lists every page.
 - **Every page of the errors is compiled** (M117): its example gives its code and no other, its fix builds, in English and in French; 27 of the 81 pages were wrong. The pages on types, operators, methods, structures, collections, JSON and what works today say what the compiler does.
 
 ### Examples

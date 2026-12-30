@@ -29,6 +29,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 ### Documentation
 
+- **Le site a une page d’accueil** (idée I133), en français et en anglais, à <https://artkabis.github.io/Peras/> : ce qu’est Peras, quatre bogues refusés avec les mots du compilateur, les chiffres et leurs limites lus dans les fichiers de résultats, les pages du laboratoire et toute la documentation. Son image est faite de 26 000 grains calculés par un module Peras, et ses onglets sont écoutés en Apeiron. La page d’entrée de la documentation passe à `docs.html`, son menu donne toutes les décisions, chaque page nomme sa traduction et son image pour qui la partage, et `sitemap.xml` donne toutes les pages.
 - **Chaque page d’erreur est compilée** (M117) : son exemple donne son code et aucun autre, sa correction se compile, en anglais et en français ; 27 des 81 pages étaient fausses. Les pages sur les types, les opérateurs, les méthodes, les structures, les collections, le JSON et ce qui fonctionne aujourd’hui disent ce que fait le compilateur.
 
 ### Exemples

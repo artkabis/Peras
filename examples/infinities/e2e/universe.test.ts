@@ -1056,14 +1056,14 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     for (const french of [true, false]) expect(told(0.9501, french)).toEqual(told(0.9499, french));
   });
 
-  it("speaks English, and French where the browser's main language is French", async () => {
-    const seen = async (locale: string): Promise<(string | null)[]> => {
+  it("speaks the language its address asks for, else French where the browser's is", async () => {
+    const seen = async (locale: string, asked = ""): Promise<(string | null)[]> => {
       const own = await opens({ locale, viewport: { width: 360, height: 640 } });
       heard(own);
       await own.route(/fonts\.g/, (route) => route.abort());
       await unshored(own);
       await own.addInitScript(thinned, 64);
-      await own.goto(`${server.resolvedUrls?.local[0] ?? ""}#terre`);
+      await own.goto(`${server.resolvedUrls?.local[0] ?? ""}${asked}#terre`);
       await own.locator("#name", { hasText: /\S/ }).waitFor({ timeout: 90_000 });
       const said = [await own.evaluate(() => document.documentElement.lang), await own.title()];
       for (const id of ["measure", "standing", "name", "second-name"])
@@ -1093,6 +1093,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(await seen("en-US")).toEqual(english);
     expect(await seen("de-DE")).toEqual(english);
     expect(await seen("fr-CA")).toEqual(french);
+    expect(await seen("en-US", "?lang=fr")).toEqual(french);
+    expect(await seen("fr-FR", "?lang=en")).toEqual(english);
   });
 
   it("asks what if the universe were made otherwise, and gives ours back", async () => {

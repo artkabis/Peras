@@ -139,6 +139,8 @@ jobs:
         run: node scripts/bench-mnemosyne.mjs --check
       - name: The spring of Mnemosyne's animation draws from its recorded rounds
         run: node scripts/mnemosyne-showcase.mjs --check
+      - name: The home page builds for production
+        run: pnpm --filter peras-home build
       - name: The garden's playground builds for production
         run: pnpm --filter peras-example-garden build
       - name: The stream app builds for production

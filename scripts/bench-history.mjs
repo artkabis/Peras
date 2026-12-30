@@ -432,7 +432,7 @@ const report = [
   "",
   "## What the compiler gained",
   "",
-  "Today's time over the version of 12 November's, whose figures the README gave until 29 December, or over the first version that compiles the program; median of the rounds, 95 % interval. Under 1, faster. The A/A is today's module against itself.",
+  "Today's time over the version of 12 November's, whose figures the README gave until 29 December, or over the first version that compiles the program; median of the rounds, 95 % interval. Under 1, faster. The A/A is today's module against itself. Where it leaves 1, the program runs at more than one speed, and its ratio says nothing under that gap (finding M123).",
   "",
   line(["Program", "Since", "Today / then", "A/A"]),
   "| --- | --- | --: | --: |",
@@ -503,9 +503,18 @@ if (before !== undefined) {
     const gain = measured[p]?.gain;
     return gain !== undefined && gain.median > 1.05 && gain.low > 1;
   });
+  // A module that is not at its own speed when it is timed twice runs at more
+  // than one: what it says of the compiler is not shown, either way.
+  const unsettled = programs.filter((p) => {
+    const again = measured[p]?.again;
+    return again !== undefined && Math.max(again.median, 1 / again.median) > 1.05;
+  });
   if (slower.length > 0) {
     console.error(`slower than ${FROM} by over 5 %: ${slower.join(", ")}`);
     process.exit(1);
   }
   console.log(`no program is slower than ${FROM} by over 5 %`);
+  if (unsettled.length > 0) {
+    console.log(`not shown, their own control leaving 1: ${unsettled.join(", ")}`);
+  }
 }

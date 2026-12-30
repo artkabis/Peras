@@ -150,7 +150,7 @@ Chaque diagnostic bloque le build et explique la cause, l'historique de la valeu
 
 ## Documentation
 
-Le site, avec recherche, en français et en anglais : **<https://artkabis.github.io/Peras/>**, construit depuis `docs/` à chaque push sur `main`. Pour une première décision : [Peras pour les décideurs](docs/fr/guide/overview.md).
+Le site, en français et en anglais : **<https://artkabis.github.io/Peras/>**, construit à chaque push sur `main`. Sa [page d’accueil](website/home) présente Peras et mène à tout ce qui existe, les pages du laboratoire et la documentation, construite depuis `docs/`, avec recherche. Pour une première décision : [Peras pour les décideurs](docs/fr/guide/overview.md).
 
 - [Guide](docs/fr/guide/introduction.md), du premier programme à l’échange avec JavaScript
 - [Venir de TypeScript](docs/fr/guide/typescript.md) : ce qui s’écrit autrement, et les noms qui donnent une autre réponse

@@ -150,7 +150,7 @@ Every diagnostic blocks the build and explains the cause, the value's history an
 
 ## Documentation
 
-The site, with search, in English and French: **<https://artkabis.github.io/Peras/>**, built from `docs/` on every push to `main`. For a first decision: [Peras for decision-makers](docs/en/guide/overview.md).
+The site, in English and French: **<https://artkabis.github.io/Peras/>**, built on every push to `main`. Its [home page](website/home) presents Peras and leads to everything there is, the laboratory's pages and the documentation, built from `docs/`, with search. For a first decision: [Peras for decision-makers](docs/en/guide/overview.md).
 
 - [Guide](docs/en/guide/introduction.md), from the first program to JavaScript interop
 - [Coming from TypeScript](docs/en/guide/typescript.md): what is written otherwise, and the names that give another answer

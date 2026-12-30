@@ -1,0 +1,18 @@
+{
+  "name": "peras-home",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The site's home page, in English and in French: what Peras is, and the way to everything the site holds.",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "shiki": "4.6.0",
+    "vite": "^8.4.4",
+    "vite-plugin-peras": "workspace:*"
+  }
+}
