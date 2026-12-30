@@ -2,6 +2,8 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0009-browser-and-resources.md](../../en/decisions/0009-browser-and-resources.md)._
 
+_Statut : décidée le 2026-11-10, et construite ([état](#état))._
+
 ## Contexte
 
 L’étape 1 du mode managed ([décision 0008](0008-managed-mode.md)) compile les modules `.apeiron` en JavaScript, mais ils ne pouvaient pas atteindre le navigateur : un module managed recevait des valeurs et en rendait, et TypeScript appelait le DOM. La [spécification](../spec.md#mode-managed) prévoit deux choses pour l’étape 2 : des API du navigateur typées, et la possession pour les **ressources** seulement, les écouteurs, minuteurs et requêtes dont les fuites sont les fuites habituelles d’une application web, une référence restée attachée plutôt qu’une libération manquante.

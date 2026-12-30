@@ -186,9 +186,10 @@ function mountPlayground(mount: HTMLElement): void {
       results.textContent = told.stopped ?? word("tryStopped");
     } else {
       const ms = told.ms.toLocaleString(lang, { maximumFractionDigits: 1 });
-      goes = still
-        ? ""
-        : ` · ${told.rate.toFixed(0)} ${word("tryRate")}, ${ms} ms ${word("tryEach")}`;
+      goes =
+        told.rate === null
+          ? ""
+          : ` · ${told.rate.toFixed(0)} ${word("tryRate")}, ${ms} ms ${word("tryEach")}`;
     }
     tell();
   });

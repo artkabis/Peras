@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0054-method-of-the-benchmarks.md](../../en/decisions/0054-method-of-the-benchmarks.md)._
 
-_Statut : choisie par le propriétaire le 2026-11-30, ses sept choix écrits avec leurs preuves, et un huitième, C8, la règle du propriétaire du 2026-11-30 selon laquelle seule compte une mesure qui remplit la grille, pour qu’ils puissent être étudiés et jugés plus tard ; à construire avant les mesures des décisions 0052 et 0053. Une décision sur la façon dont le projet mesure, non sur le compilateur : rien de ceci ne change un module._
+_Statut : **ouverte** : C1 à C3 sont construits, C4 à C8 ne le sont pas, la grille de C8 étant appliquée à la main. Choisie par le propriétaire le 2026-11-30, ses sept choix écrits avec leurs preuves, et un huitième, C8, la règle du propriétaire du 2026-11-30 selon laquelle seule compte une mesure qui remplit la grille, pour qu’ils puissent être étudiés et jugés plus tard ; à construire avant les mesures des décisions 0052 et 0053. Une décision sur la façon dont le projet mesure, non sur le compilateur : rien de ceci ne change un module._
 
 ## Pourquoi cette décision existe
 

@@ -2,7 +2,7 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0024-integer-types.md](../../en/decisions/0024-integer-types.md)._
 
-_État : proposée le 2026-11-16, avec ses critères enregistrés avant tout code ; acceptée par le propriétaire le même jour ; construite, ses critères tenus (voir le [Registre](#registre)) ; étape 4 de la [décision 0021](0021-phases-4-and-5.md), constat F302._
+_Statut : proposée le 2026-11-16, avec ses critères enregistrés avant tout code ; acceptée par le propriétaire le même jour ; construite, ses critères tenus (voir le [Registre](#registre)) ; étape 4 de la [décision 0021](0021-phases-4-and-5.md), constat F302._
 
 ## Contexte
 

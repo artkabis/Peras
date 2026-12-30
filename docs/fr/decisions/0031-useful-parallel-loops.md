@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0031-useful-parallel-loops.md](../../en/decisions/0031-useful-parallel-loops.md)._
 
-_État : protocole enregistré le 2026-11-17, avant tout prototype et toute mesure, comme le demande la règle du projet (commit `3a1ba4a`) ; options mesurées à `29b742f` ; option p2 acceptée par le propriétaire le 2026-11-17. Il répond au constat F301, que la [décision 0029](0029-pond-of-lanterns.md) a rencontré de nouveau : le bassin ne peut pas être dessiné par un `parallel for`, et sur cette image seuls les threads peuvent faire passer Peras devant JavaScript (son profil, constat F222)._
+_Statut : protocole enregistré le 2026-11-17, avant tout prototype et toute mesure, comme le demande la règle du projet (commit `3a1ba4a`) ; options mesurées à `29b742f` ; option p2 acceptée par le propriétaire le 2026-11-17. Il répond au constat F301, que la [décision 0029](0029-pond-of-lanterns.md) a rencontré de nouveau : le bassin ne peut pas être dessiné par un `parallel for`, et sur cette image seuls les threads peuvent faire passer Peras devant JavaScript (son profil, constat F222)._
 
 ## Contexte
 

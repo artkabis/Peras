@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0052-beside-javascript.md](../../fr/decisions/0052-beside-javascript.md)._
 
-_Status: protocol registered on 2026-11-30, before any measure, as the rule of the project asks; its definitions tested on a first version (finding M003); a third scene of latency, L3, the spring of Mnemosyne, added the same day before any measure. Asked by the owner on 2026-11-30, after decision 0051: where Peras is of real use on the web beside JavaScript. A study, not a change of the compiler: nothing lands, and the verdicts say where an advantage is shown, where it is not, and where it is undetermined._
+_Status: **open**: L3, the spring of Mnemosyne, is measured ([record](#record)); L1, L2 and T1 to T3 are not. Protocol registered on 2026-11-30, before any measure, as the rule of the project asks; its definitions tested on a first version (finding M003); a third scene of latency, L3, the spring of Mnemosyne, added the same day before any measure. Asked by the owner on 2026-11-30, after decision 0051: where Peras is of real use on the web beside JavaScript. A study, not a change of the compiler: nothing lands, and the verdicts say where an advantage is shown, where it is not, and where it is undetermined._
 
 ## Context
 

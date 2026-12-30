@@ -225,6 +225,8 @@ jobs:
         run: node scripts/candle.mjs --check
       - name: The A/B benchmark runs, with SIMD and without
         run: node scripts/bench-ab.mjs --a current --a-flags "--simd off" --b current --check
+      - name: Try Peras compiles in the page as perasc does, its own pictures too (decision 0072, M127)
+        run: node scripts/bench-playground.mjs --check
 
   webkit:
     # Safari's engine, JavaScriptCore, as Playwright builds it for Linux: close

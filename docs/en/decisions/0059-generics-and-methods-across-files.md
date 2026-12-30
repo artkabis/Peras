@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0059-generics-and-methods-across-files.md](../../fr/decisions/0059-generics-and-methods-across-files.md)._
 
-_Status: steps (a) and (b), b1 and b2, landed on 2026-12-02 (record below); (c) to come. Protocol registered on 2026-12-02, before any prototype and any measure, under decision 0054's grid; asked by the owner on 2026-12-02, the first of the large works the roadmap leaves open (phase 5, "generics next"). Under the owner's rule of 2026-11-17, each step must be an improvement, never a regression; one that is not lands nothing._
+_Status: **open** for step (c), a generic function imported by another file. Steps (a) and (b), b1 and b2, landed on 2026-12-02 (record below); (c) to come. Protocol registered on 2026-12-02, before any prototype and any measure, under decision 0054's grid; asked by the owner on 2026-12-02, the first of the large works the roadmap leaves open (phase 5, "generics next"). Under the owner's rule of 2026-11-17, each step must be an improvement, never a regression; one that is not lands nothing._
 
 ## Context
 

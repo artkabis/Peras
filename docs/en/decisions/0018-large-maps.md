@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0018-large-maps.md](../../fr/decisions/0018-large-maps.md)._
 
-_Status: proposed on 2026-11-12; the index keeping keys of 32 bits was built, measured below its registered criterion, and taken back the same day (see [Measured: taken back](#measured-taken-back)). Each change is decided by an A/B of two compilers in one process at 4,000,000 rows (finding M017), then measured by a new run of [decision 0014](0014-data-at-scale.md)'s protocol, unchanged._
+_Status: closed on 2026-11-12, nothing kept. Proposed the same day; the index keeping keys of 32 bits was built, measured below its registered criterion, and taken back the same day (see [Measured: taken back](#measured-taken-back)). Each change is decided by an A/B of two compilers in one process at 4,000,000 rows (finding M017), then measured by a new run of [decision 0014](0014-data-at-scale.md)'s protocol, unchanged._
 
 ## Context
 

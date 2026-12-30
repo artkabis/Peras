@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0062-perasc-through-npm.md](../../en/decisions/0062-perasc-through-npm.md)._
 
-_Statut : protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée et choisie par le propriétaire le jour même, sa portée au-delà de Linux x64 à mesurer par la CI qui construit ses binaires ; l’entrée attend les choix du propriétaire (noms, compte, version) ; prête pour la première version le 2026-12-29 ([Publier sur npm](../publishing.md)) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
+_Statut : **ouverte** : rien n’est publié, et la première version est au propriétaire de publier. Protocole enregistré le 2026-12-02 ; mesurée le 2026-12-14 ([`bench/npm`](../../../bench/npm), six passes de 21 tours) ; A retenue par la règle enregistrée et choisie par le propriétaire le jour même, sa portée au-delà de Linux x64 à mesurer par la CI qui construit ses binaires ; l’entrée attend les choix du propriétaire (noms, compte, version) ; prête pour la première version le 2026-12-29 ([Publier sur npm](../publishing.md)) ; rien de publié. Demandée par le propriétaire le 2026-12-02 : le passage de npm à Peras est une friction pour l’adoption du langage._
 
 ## Contexte
 

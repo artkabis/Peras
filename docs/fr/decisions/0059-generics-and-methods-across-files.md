@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0059-generics-and-methods-across-files.md](../../en/decisions/0059-generics-and-methods-across-files.md)._
 
-_Statut : étapes (a) et (b), b1 et b2, installées le 2026-12-02 (enregistrement ci-dessous) ; (c) à venir. Protocole enregistré le 2026-12-02, avant tout prototype et toute mesure, sous la grille de la décision 0054 ; demandée par le propriétaire le 2026-12-02, le premier des grands chantiers que la feuille de route laisse ouverts (phase 5, « generics next »). Selon la règle du propriétaire du 2026-11-17, chaque étape doit être une amélioration, jamais une régression ; une qui ne l’est pas n’installe rien._
+_Statut : **ouverte** pour l’étape (c), une fonction générique importée par un autre fichier. Étapes (a) et (b), b1 et b2, installées le 2026-12-02 (enregistrement ci-dessous) ; (c) à venir. Protocole enregistré le 2026-12-02, avant tout prototype et toute mesure, sous la grille de la décision 0054 ; demandée par le propriétaire le 2026-12-02, le premier des grands chantiers que la feuille de route laisse ouverts (phase 5, « generics next »). Selon la règle du propriétaire du 2026-11-17, chaque étape doit être une amélioration, jamais une régression ; une qui ne l’est pas n’installe rien._
 
 ## Contexte
 

@@ -2,6 +2,8 @@
 
 _French translation: [../../fr/decisions/0012-cost-on-the-machine.md](../../fr/decisions/0012-cost-on-the-machine.md)._
 
+_Status: decided on 2026-11-11, and applied to every benchmark since._
+
 ## Context
 
 Peras promises programs without leaks, typed strongly, close to TypeScript. A language that keeps those promises by shipping more code, holding more memory or keeping the processor busier would move their cost to the users' machines: their battery, their data plan, the energy they draw. The owner asked that this cost be watched from now on, before the audit tools come, and that energy be thought of at once.

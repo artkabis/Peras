@@ -2,7 +2,7 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0027-closures-over-the-heap.md](../../en/decisions/0027-closures-over-the-heap.md)._
 
-_État : acceptée par le propriétaire le 2026-11-16, option F, après que ses options ont été mesurées selon un protocole enregistré avant tout prototype ; la première décision choisie en mesurant ses options, comme le propriétaire l’a demandé le même jour. Elle suit la [décision 0026](0026-closures.md), dont elle lève le refus `closure-heap`._
+_Statut : acceptée par le propriétaire le 2026-11-16, option F, après que ses options ont été mesurées selon un protocole enregistré avant tout prototype ; la première décision choisie en mesurant ses options, comme le propriétaire l’a demandé le même jour. Elle suit la [décision 0026](0026-closures.md), dont elle lève le refus `closure-heap`._
 
 ## Contexte
 

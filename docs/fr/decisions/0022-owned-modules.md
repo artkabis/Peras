@@ -2,7 +2,7 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0022-owned-modules.md](../../en/decisions/0022-owned-modules.md)._
 
-_État : proposée le 2026-11-12, avec ses critères enregistrés avant tout code ; acceptée par le propriétaire le même jour ; construite, ses critères tenus (voir [Registre](#registre)) ; étape 3 de la [décision 0021](0021-phases-4-and-5.md). Les génériques, étape 3b, sont à venir._
+_Statut : proposée le 2026-11-12, avec ses critères enregistrés avant tout code ; acceptée par le propriétaire le même jour ; construite, ses critères tenus (voir [Registre](#registre)) ; étape 3 de la [décision 0021](0021-phases-4-and-5.md). Les génériques, étape 3b, sont venus le 2026-12-02 avec la [décision 0059](0059-generics-and-methods-across-files.md), fonctions génériques exceptées._
 
 ## Contexte
 

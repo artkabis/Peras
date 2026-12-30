@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Picture } from "../picture.ts";
+import type { Picture, Told } from "../picture.ts";
 import { pictures } from "../examples.ts";
 
 // The programs of the page Try Peras that draw (idea I137), each built by the
@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL("../../../..", import.meta.url));
 /** What the tests keep in the page. */
 interface Held {
   picture: Picture;
-  told: ({ ms: number; rate: number } | { stopped: string | null })[];
+  told: Told[];
 }
 
 describe("the pictures drawn by Peras", () => {
@@ -148,6 +148,17 @@ describe("the pictures drawn by Peras", () => {
     await page.waitForTimeout(300);
     expect(await seen()).toEqual(only);
     expect((await told()).length).toBe(1);
+  });
+
+  it("tells how many images a second twice a second, and none for one image", async () => {
+    await play(pictures[0]?.source ?? "");
+    const from = Date.now();
+    await expect.poll(async () => (await told()).length, { timeout: 20_000 }).toBeGreaterThan(3);
+    // The first image, then three times half a second.
+    expect(Date.now() - from).toBeGreaterThan(1400);
+    const [first, ...others] = await told();
+    expect(first).toMatchObject({ rate: null });
+    for (const one of others) expect("rate" in one && one.rate).toBeGreaterThan(0);
   });
 
   it("stops a program that reads too far, and one that never ends", async () => {

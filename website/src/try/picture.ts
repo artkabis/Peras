@@ -15,7 +15,7 @@ const PATIENCE = 5000;
 const STILL = 150;
 
 /** What is told of a picture: how it goes, twice a second, or what stopped it. */
-export type Told = { ms: number; rate: number } | { stopped: string | null };
+export type Told = { ms: number; rate: number | null } | { stopped: string | null };
 
 /** Whether a module draws. */
 export const draws = (built: Built): boolean =>
@@ -70,7 +70,7 @@ export class Picture {
   private time = 0;
   private last = 0;
   private turning = 0;
-  private count = { images: 0, ms: 0, from: 0 };
+  private count = { images: 0, ms: 0, from: 0, first: true };
 
   constructor(private readonly tell: (told: Told) => void) {
     [this.canvas.width, this.canvas.height] = [WIDE, HIGH];
@@ -114,7 +114,7 @@ export class Picture {
     this.last = performance.now();
     // Its module and `start` are awaited as an image is.
     this.since = this.last;
-    this.count = { images: 0, ms: 0, from: this.last };
+    this.count = { images: 0, ms: 0, from: this.last, first: true };
     worker.addEventListener("message", ({ data }: MessageEvent<Answer>) => {
       if (worker !== this.worker) return;
       this.since = 0;
@@ -166,13 +166,16 @@ export class Picture {
     this.tell({ stopped: why });
   }
 
+  /** Tells the first image, which alone has no rate, then each half second. */
   private counted(ms: number): void {
     const { count } = this;
     count.images++;
     count.ms += ms;
-    const gone = performance.now() - count.from;
-    if (gone < 500 && count.images > 1) return;
-    this.tell({ ms: count.ms / count.images, rate: (1000 * count.images) / gone });
-    this.count = { images: 0, ms: 0, from: performance.now() };
+    const now = performance.now();
+    const gone = now - count.from;
+    if (gone < 500 && !count.first) return;
+    const rate = count.first ? null : (1000 * count.images) / gone;
+    this.tell({ ms: count.ms / count.images, rate });
+    this.count = { images: 0, ms: 0, from: now, first: false };
   }
 }

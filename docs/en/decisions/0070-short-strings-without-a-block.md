@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0070-short-strings-without-a-block.md](../../fr/decisions/0070-short-strings-without-a-block.md)._
 
-_Status: protocol registered on 2026-12-11, before any time taken, prototype or measure, as the rule of the project asks; the floors written the same day, each giving its program's result. The floors measured on 2026-12-11 at `99ba2fe`: both pass, W2's at 0.223 of k0's time in Node 24 (0.237 in Chromium), W3's at 0.490 (0.491); an option may be designed, its protocol the owner's to order. It answers idea I030 and finding F220, started by the owner on 2026-12-11 ("On peut intercaler 2 ?"), between the steps of phase 7. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
+_Status: **open**: its floors pass, and the protocol of an option is the owner's to order. Protocol registered on 2026-12-11, before any time taken, prototype or measure, as the rule of the project asks; the floors written the same day, each giving its program's result. The floors measured on 2026-12-11 at `99ba2fe`: both pass, W2's at 0.223 of k0's time in Node 24 (0.237 in Chromium), W3's at 0.490 (0.491); an option may be designed, its protocol the owner's to order. It answers idea I030 and finding F220, started by the owner on 2026-12-11 ("On peut intercaler 2 ?"), between the steps of phase 7. Under the owner's rule of 2026-11-17, the option chosen must be an improvement, never a regression; if none is, the decision says so and nothing lands._
 
 ## Context
 

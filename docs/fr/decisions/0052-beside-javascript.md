@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0052-beside-javascript.md](../../en/decisions/0052-beside-javascript.md)._
 
-_Statut : protocole enregistré le 2026-11-30, avant toute mesure, comme le demande la règle du projet ; ses définitions testées sur une première version (constat M003) ; une troisième scène de latence, L3, la source de Mnémosyne, ajoutée le même jour avant toute mesure. Demandée par le propriétaire le 2026-11-30, après la décision 0051 : où Peras est d’une vraie utilité sur le web à côté de JavaScript. Une étude, non un changement du compilateur : rien n’est installé, et les verdicts disent où un avantage est montré, où il ne l’est pas, et où il est indéterminé._
+_Statut : **ouverte** : L3, la source de Mnémosyne, est mesurée ; L1, L2 et T1 à T3 ne le sont pas. Protocole enregistré le 2026-11-30, avant toute mesure, comme le demande la règle du projet ; ses définitions testées sur une première version (constat M003) ; une troisième scène de latence, L3, la source de Mnémosyne, ajoutée le même jour avant toute mesure. Demandée par le propriétaire le 2026-11-30, après la décision 0051 : où Peras est d’une vraie utilité sur le web à côté de JavaScript. Une étude, non un changement du compilateur : rien n’est installé, et les verdicts disent où un avantage est montré, où il ne l’est pas, et où il est indéterminé._
 
 ## Contexte
 

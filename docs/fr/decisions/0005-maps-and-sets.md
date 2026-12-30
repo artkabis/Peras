@@ -2,6 +2,8 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0005-maps-and-sets.md](../../en/decisions/0005-maps-and-sets.md)._
 
+_Statut : décidée le 2026-11-09, et construite ([statut](#statut))._
+
 ## Contexte
 
 La phase 3 de la [feuille de route](../reference/roadmap.md#phase-3--une-bibliothèque-standard) apporte `Map<K, V>` et `Set<T>`. Les programmes web comptent des mots, indexent des enregistrements par leur identifiant, et retiennent ce qu’ils ont déjà vu. En JavaScript, `Map` et `Set` rendent leurs entrées dans l’ordre où elles ont été insérées, et un développeur TypeScript s’y attend.

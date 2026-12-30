@@ -2,6 +2,8 @@
 
 _French translation: [../../fr/decisions/0004-strings-without-allocation.md](../../fr/decisions/0004-strings-without-allocation.md)._
 
+_Status: decided on 2026-11-09, and built ([status](#status)); the chains it left for later are one loop since [decision 0094](0094-chains-walks-and-pairs.md), of 2026-12-28._
+
 ## Context
 
 The `words` kernel of the [browser benchmark](../../../bench/README.md#browser-benchmark-benchbrowser) counts the words of a text of one million characters:

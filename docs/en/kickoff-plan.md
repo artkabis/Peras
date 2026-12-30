@@ -1,6 +1,6 @@
 # Peras — Compiler kickoff plan
 
-_Last updated: 2026-11-03. French translation: [../fr/kickoff-plan.md](../fr/kickoff-plan.md)._
+_Last updated: 2026-12-30, the decisions left open at its end; the rest as written on 2026-11-03. French translation: [../fr/kickoff-plan.md](../fr/kickoff-plan.md)._
 
 Phase 0 ends when a `.peras` function compiles to WASM, runs in the browser through Vite, and every syntax error prints an excerpt, a cause and a fix in English and French.
 
@@ -111,9 +111,9 @@ Exit criteria: `fib` runs in the browser, all gates are green, and each syntax e
 - **Versioning**: semver, `0.x` until the language is stable; any breaking change is listed in the changelog.
 - **Releases**: prebuilt `perasc` binaries per platform, published to npm as optional dependencies, the way esbuild and oxc ship.
 
-## Open decisions
+## The decisions left open, and their answers
 
-- [ ] Licence: MIT, Apache-2.0, or both as in the Rust ecosystem?
-- [ ] Minimum supported Rust version for contributors.
-- [ ] Hosting: GitHub organisation name, once npm, crates.io and the domain are reserved.
-- [ ] Should `salsa` be adopted earlier than the `--watch` milestone?
+- [x] Licence: both, `MIT OR Apache-2.0`, since 2026-12-02 ([decision 0060](decisions/0060-a-permissive-licence.md)).
+- [x] Minimum supported Rust version for contributors: none to choose. `rust-toolchain.toml` pins one version for everyone, and `rustup` installs it by itself.
+- [x] `salsa`: not adopted. `perasc serve` keeps what an editor asks by itself ([decision 0042](decisions/0042-queries.md)), and there is no `--watch`: Vite watches the files and rebuilds what imports them.
+- [ ] Hosting: the repository is `artkabis/Peras`; on npm, the organization `peras-lang` is made for the compiler's binaries, and nothing is published yet ([decision 0062](decisions/0062-perasc-through-npm.md)); the crates are not published. Still open: a domain name of its own ([idea I136](ideas.md)).

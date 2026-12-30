@@ -2,7 +2,7 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0028-options-and-moves.md](../../en/decisions/0028-options-and-moves.md)._
 
-_État : acceptée par le propriétaire le 2026-11-17, options 1b, 2e et 3b, après que ses options ont été mesurées selon un protocole enregistré avant qu’aucun prototype ne soit construit, comme la règle du projet le demande ([la décision 0027](0027-closures-over-the-heap.md) a été la première). Elle répond aux constats F101, F103, F104 et F105, et au bogue F012 trouvé en lisant le code pour elle._
+_Statut : acceptée par le propriétaire le 2026-11-17, options 1b, 2e et 3b, après que ses options ont été mesurées selon un protocole enregistré avant qu’aucun prototype ne soit construit, comme la règle du projet le demande ([la décision 0027](0027-closures-over-the-heap.md) a été la première). Elle répond aux constats F101, F103, F104 et F105, et au bogue F012 trouvé en lisant le code pour elle._
 
 ## Contexte
 

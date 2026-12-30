@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0029-pond-of-lanterns.md](../../en/decisions/0029-pond-of-lanterns.md)._
 
-_État : protocole enregistré le 2026-11-17 (commit `724bd40`), avant toute version autre que la référence et avant toute mesure ; étude terminée avec sa seconde exécution, au commit `43ad222`. Quatre hypothèses tiennent (H2, H5, H6, H7), deux sont réfutées (H1, la vitesse face à TypeScript, et H3, le module managed), une est indéterminée (H4, les threads). Résultats et registre ci-dessous. Le protocole a été choisi par le propriétaire, avant `Rc<T>` (constat F310), pour que ses options soient mesurées sur cette scène._
+_Statut : protocole enregistré le 2026-11-17 (commit `724bd40`), avant toute version autre que la référence et avant toute mesure ; étude terminée avec sa seconde exécution, au commit `43ad222`. Quatre hypothèses tiennent (H2, H5, H6, H7), deux sont réfutées (H1, la vitesse face à TypeScript, et H3, le module managed), une est indéterminée (H4, les threads). Résultats et registre ci-dessous. Le protocole a été choisi par le propriétaire, avant `Rc<T>` (constat F310), pour que ses options soient mesurées sur cette scène._
 
 ## Contexte
 

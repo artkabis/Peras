@@ -2,6 +2,8 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0010-calling-javascript.md](../../en/decisions/0010-calling-javascript.md)._
 
+_Statut : décidée le 2026-11-11, et construite ([état](#état))._
+
 ## Contexte
 
 Après la [décision 0009](0009-browser-and-resources.md), un module managed atteint un sous-ensemble du navigateur typé à la main, et rien d’autre : aucune autre API, aucun paquet npm. Une évaluation du projet y a vu le premier obstacle à son usage dans une vraie application, et la recherche sur l’adoption va dans le même sens : les bibliothèques et le code existant pèsent le plus dans le choix d’un langage ([la recherche derrière Peras](../research.md#ladoption-et-ses-risques)). Typer le navigateur membre par membre ne peut pas suivre.

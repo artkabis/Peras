@@ -1,6 +1,6 @@
 # Peras — Plan de démarrage du compilateur
 
-_Dernière mise à jour : 2026-11-03. Traduction de [la version anglaise](../en/kickoff-plan.md), qui fait foi._
+_Dernière mise à jour : 2026-12-30, les décisions laissées ouvertes à la fin ; le reste tel qu’écrit le 2026-11-03. Traduction de [la version anglaise](../en/kickoff-plan.md), qui fait foi._
 
 La phase 0 se termine quand une fonction `.peras` est compilée en WASM, s'exécute dans le navigateur via Vite, et que chaque erreur de syntaxe affiche un extrait, une cause et une correction en anglais et en français.
 
@@ -111,9 +111,9 @@ Critères de sortie : `fib` tourne dans le navigateur, tous les contrôles sont 
 - **Versionnage** : semver, `0.x` tant que le langage n'est pas stable ; tout changement cassant figure dans le changelog.
 - **Releases** : binaires `perasc` précompilés par plateforme, publiés sur npm en dépendances optionnelles, comme le font esbuild et oxc.
 
-## Décisions ouvertes
+## Les décisions laissées ouvertes, et leurs réponses
 
-- [ ] Licence : MIT, Apache-2.0, ou les deux comme dans l'écosystème Rust ?
-- [ ] Version minimale de Rust pour les contributeurs.
-- [ ] Hébergement : nom de l'organisation GitHub, une fois npm, crates.io et le domaine réservés.
-- [ ] Faut-il adopter `salsa` avant l'étape `--watch` ?
+- [x] Licence : les deux, `MIT OR Apache-2.0`, depuis le 2026-12-02 ([décision 0060](decisions/0060-a-permissive-licence.md)).
+- [x] Version minimale de Rust pour les contributeurs : aucune à choisir. `rust-toolchain.toml` fixe une seule version pour tout le monde, et `rustup` l’installe de lui-même.
+- [x] `salsa` : pas adopté. `perasc serve` garde lui-même ce qu’un éditeur demande ([décision 0042](decisions/0042-queries.md)), et il n’y a pas de `--watch` : Vite surveille les fichiers et reconstruit ce qui les importe.
+- [ ] Hébergement : le dépôt est `artkabis/Peras` ; sur npm, l’organisation `peras-lang` est créée pour les binaires du compilateur, et rien n’est encore publié ([décision 0062](decisions/0062-perasc-through-npm.md)) ; les crates ne sont pas publiées. Encore ouvert : un nom de domaine à lui ([idée I136](ideas.md)).

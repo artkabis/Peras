@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0022-owned-modules.md](../../fr/decisions/0022-owned-modules.md)._
 
-_Status: proposed on 2026-11-12, with its criteria registered before any code; accepted by the owner the same day; built, its criteria met (see [Record](#record)); step 3 of [decision 0021](0021-phases-4-and-5.md). Generics, step 3b, are to come._
+_Status: proposed on 2026-11-12, with its criteria registered before any code; accepted by the owner the same day; built, its criteria met (see [Record](#record)); step 3 of [decision 0021](0021-phases-4-and-5.md). Generics, step 3b, came on 2026-12-02 with [decision 0059](0059-generics-and-methods-across-files.md), generic functions excepted._
 
 ## Context
 

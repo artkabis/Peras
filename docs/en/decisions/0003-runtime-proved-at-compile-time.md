@@ -2,6 +2,8 @@
 
 _French translation: [../../fr/decisions/0003-runtime-proved-at-compile-time.md](../../fr/decisions/0003-runtime-proved-at-compile-time.md)._
 
+_Status: decided on 2026-11-09._
+
 ## Context
 
 The [technical architecture](../architecture.md) proposes running owned modules as a "virtual micro-OS" inside WebAssembly memory:

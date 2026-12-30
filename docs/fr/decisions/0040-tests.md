@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0040-tests.md](../../en/decisions/0040-tests.md)._
 
-_État : protocole enregistré le 2026-11-23, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées au commit `d47168a` ; v2 retenue par le propriétaire le 2026-11-23. Il ouvre la phase 7 de la [feuille de route](../reference/roadmap.md), l’outillage, dans l’ordre que le propriétaire a choisi le 2026-11-23 : les tests, puis un formateur, puis un serveur de langage, puis `create-peras`. La [spécification](../spec.md#outillage-tests-et-sécurité) prévoit un bloc `test "nom" { … }` lancé par Vitest à travers un adaptateur. Sous la règle du propriétaire du 2026-11-17, l’option retenue doit être une amélioration, jamais une régression._
+_Statut : protocole enregistré le 2026-11-23, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées au commit `d47168a` ; v2 retenue par le propriétaire le 2026-11-23. Il ouvre la phase 7 de la [feuille de route](../reference/roadmap.md), l’outillage, dans l’ordre que le propriétaire a choisi le 2026-11-23 : les tests, puis un formateur, puis un serveur de langage, puis `create-peras`. La [spécification](../spec.md#outillage-tests-et-sécurité) prévoit un bloc `test "nom" { … }` lancé par Vitest à travers un adaptateur. Sous la règle du propriétaire du 2026-11-17, l’option retenue doit être une amélioration, jamais une régression._
 
 ## Contexte
 

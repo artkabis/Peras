@@ -2,9 +2,9 @@
 # The lane for a commit of GitHub workflows alone (CLAUDE.md, the owner,
 # 2026-12-07): exits 3 when anything but .github/workflows/*.yml changed,
 # then checks what a workflow can break here. Prettier parses each file, so
-# broken YAML fails; every action is pinned to a full commit SHA. The CI of
-# the pull request runs the workflows themselves. Read its log as
-# scripts/checks.sh's.
+# broken YAML fails; every action is pinned to a full commit SHA; the jobs of
+# every pull request are those `main` asks for. The CI of the pull request runs
+# the workflows themselves. Read its log as scripts/checks.sh's.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PATH="$(ls -d /opt/node*/bin 2>/dev/null | tail -1):$PATH"
@@ -26,5 +26,6 @@ if [ -n "$unpinned" ]; then
   echo "$unpinned"
   exit 1
 fi
+node scripts/check-rulesets.mjs
 node scripts/check-size.mjs
 echo "all checks pass"

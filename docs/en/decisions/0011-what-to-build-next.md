@@ -2,6 +2,8 @@
 
 _French translation: [../../fr/decisions/0011-what-to-build-next.md](../../fr/decisions/0011-what-to-build-next.md)._
 
+_Status: decided on 2026-11-11, its steps done ([progress](#progress)); what to build next was measured again by [decision 0046](0046-what-to-build-next-again.md)._
+
 ## Context
 
 Managed mode now compiles to JavaScript ([0008](0008-managed-mode.md)), reaches the browser with resources released by their owner ([0009](0009-browser-and-resources.md)), and calls JavaScript and npm with every value checked ([0010](0010-calling-javascript.md)). An assessment of the project asked whether this brings real value over TypeScript, or is naive, and listed several directions without ranking them: arrow functions with statements, the rule against mutable module state, a comparison sort, structures across modules, and more of the browser.
@@ -28,7 +30,7 @@ TypeScript stops nothing about listeners and timers left running (three cases), 
 
 - **A forgotten `await`**: typescript-eslint refuses it, Peras did not. Fixed: [E0248](../errors/E0248.md).
 - **An index past the end**: TypeScript refuses it at compile time (`noUncheckedIndexedAccess`); Peras stops it at run time, with the index and the length.
-- **A total above 2³¹ in an `i32`**: it wraps silently in Peras, where JavaScript's `number` is exact up to 2⁵³. Still open: see point 5 below.
+- **A total above 2³¹ in an `i32`**: it wraps silently in Peras, where JavaScript's `number` is exact up to 2⁵³. Answered since by step 5 below: a development build stops there.
 
 Two messages were misleading, and are fixed: an element that may be missing was reported as a constant modified, and a resource kept in a module variable as released at once. Both TypeScript and Peras miss an alias that sorts the caller's array.
 

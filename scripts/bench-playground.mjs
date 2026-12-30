@@ -5,11 +5,12 @@
 // wasm32-unknown-unknown, was measured beside it and removed (in git at
 // `34296ed`, its figures in the decision). In Chromium:
 //   1. Correctness, before any time: for every `peras build` and `peras error`
-//      block of the guide, the reference and the home page, in both languages,
-//      that imports nothing, and every `.peras` of examples/*/src, the page's
-//      module equals `perasc build`'s bytes, its loader the same text, its
-//      report `perasc build --json`'s, its diagnostics `perasc check
-//      --json`'s, an error block refused with its code; every exported
+//      block of the guide, the reference and the first page, in both languages,
+//      and every `.peras` of examples/*/src and of the page's own examples,
+//      each but those that import, the page's module equals `perasc build`'s
+//      bytes, its loader the same text, its report `perasc build --json`'s, its
+//      diagnostics `perasc check --json`'s, an error block refused with its
+//      code; every exported
 //      function without parameters returns in the page what the native module
 //      returns in Node.
 //   2. The bound tried twice (finding M054): two series of the guide's first
@@ -22,7 +23,7 @@
 //   4. CPU: the worker's time on the compile, which runs on its one thread.
 //   5. Memory and bytes: the compiler's module raw and gzipped; its memory
 //      after 1 and after 100 compiles of the largest example. B3: no page but
-//      try.html holds the playground, and the home page, opened, fetches
+//      try.html holds the playground, and the first page, opened, fetches
 //      nothing of it.
 //   6. Ease: the lines of the page's code.
 // Usage: node scripts/bench-playground.mjs [--check] [--rounds N]
@@ -140,18 +141,20 @@ for (const lang of ["en", "fr"]) {
     }
   }
 }
-const exampleFiles = readdirSync(join(root, "examples"))
-  .flatMap((dir) => {
-    const src = join(root, "examples", dir, "src");
-    return existsSync(src)
-      ? readdirSync(src)
-          .filter((f) => f.endsWith(".peras"))
-          .map((f) => join("examples", dir, "src", f))
-      : [];
-  })
+const exampleFiles = [
+  ...readdirSync(join(root, "examples")).map((dir) => join("examples", dir, "src")),
+  join("website", "src", "try", "examples"),
+]
+  .filter((dir) => existsSync(join(root, dir)))
+  .flatMap((dir) => readdirSync(join(root, dir)).map((f) => join(dir, f)))
+  .filter((f) => f.endsWith(".peras"))
   .sort();
-for (const file of exampleFiles)
-  sources.push({ name: file, text: readFileSync(join(root, file), "utf8") });
+for (const file of exampleFiles) {
+  const text = readFileSync(join(root, file), "utf8");
+  // The page compiles one file: a source that imports another has no place there.
+  if (/^import\b/m.test(text)) skipped++;
+  else sources.push({ name: file, text });
+}
 
 /** @param {Uint8Array} data */
 const sha = (data) => createHash("sha256").update(data).digest("hex");
@@ -280,7 +283,7 @@ for (const [i, source] of sources.entries()) {
   functions += expected.results.length;
 }
 console.log(
-  `Correctness: ${String(sources.length)} sources (${String(compiled)} compiled, ${String(refused)} refused, ${String(skipped)} blocks that import left out), ${String(functions)} functions run; the page gives the native module, loader, report and results for each.`,
+  `Correctness: ${String(sources.length)} sources (${String(compiled)} compiled, ${String(refused)} refused, ${String(skipped)} that import left out), ${String(functions)} functions run; the page gives the native module, loader, report and results for each.`,
 );
 
 // The sources timed.
@@ -393,13 +396,14 @@ const holders = htmlPages(dist)
 if (JSON.stringify(holders) !== JSON.stringify(["en/try.html", "fr/try.html"])) {
   throw new Error(`B3: the playground is in ${holders.join(", ")}`);
 }
-const home = await browser.newPage();
+const firstPage = await browser.newPage();
 /** @type {string[]} */
 const fetched = [];
-home.on("request", (request) => fetched.push(request.url()));
-await home.goto(`${site}/en/index.html`, { waitUntil: "networkidle" });
+firstPage.on("request", (request) => fetched.push(request.url()));
+await firstPage.goto(`${site}/en/docs.html`, { waitUntil: "networkidle" });
 const leaked = fetched.filter((url) => /\/try\/|playground|worker/.test(url));
-if (leaked.length > 0) throw new Error(`B3: the home page fetches ${leaked.join(", ")}`);
+if (leaked.length > 0)
+  throw new Error(`B3: the documentation's first page fetches ${leaked.join(", ")}`);
 await browser.close();
 server.close();
 
@@ -465,7 +469,7 @@ const report = [
   "",
   "## Correctness",
   "",
-  `${String(sources.length)} sources: every \`peras build\` and \`peras error\` block of the guide, the reference and the home page, in both languages, that imports nothing (${String(skipped)} that import are left out, identical blocks counted once), and every \`.peras\` of \`examples/*/src\`; ${String(compiled)} compiled, ${String(refused)} refused with their code. For each, the page gave the module of \`perasc build\` byte for byte, its loader, its report and \`perasc check --json\`'s diagnostics; the ${String(functions)} exported functions without parameters returned in the page what the native module returns in Node.`,
+  `${String(sources.length)} sources: every \`peras build\` and \`peras error\` block of the guide, the reference and the first page, in both languages, identical blocks counted once, and every \`.peras\` of \`examples/*/src\` and of the page's own examples (${String(skipped)} that import are left out); ${String(compiled)} compiled, ${String(refused)} refused with their code. For each, the page gave the module of \`perasc build\` byte for byte, its loader, its report and \`perasc check --json\`'s diagnostics; the ${String(functions)} exported functions without parameters returned in the page what the native module returns in Node.`,
   "",
   "## The bound tried twice",
   "",
@@ -496,7 +500,7 @@ const report = [
   "",
   "An instance a compile, nothing kept between compiles; the memory shown is the last instance's.",
   "",
-  `B3: only \`en/try.html\` and \`fr/try.html\` hold the playground; the home page, opened, fetched nothing of it (${String(fetched.length)} requests).`,
+  `B3: only \`en/try.html\` and \`fr/try.html\` hold the playground; the first page, opened, fetched nothing of it (${String(fetched.length)} requests).`,
   "",
   "## Ease, the lines of the page's code",
   "",

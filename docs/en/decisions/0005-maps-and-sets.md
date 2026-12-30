@@ -2,6 +2,8 @@
 
 _French translation: [../../fr/decisions/0005-maps-and-sets.md](../../fr/decisions/0005-maps-and-sets.md)._
 
+_Status: decided on 2026-11-09, and built ([status](#status))._
+
 ## Context
 
 Phase 3 of the [roadmap](../reference/roadmap.md#phase-3-a-standard-library) brings `Map<K, V>` and `Set<T>`. Web programs count words, index records by their identifier, and remember what they have already seen. In JavaScript, `Map` and `Set` give back their entries in the order they were inserted, and a TypeScript developer expects that.

@@ -1,0 +1,10 @@
+{
+  "name": "versions: a tag is made once, never moved nor deleted",
+  "target": "tag",
+  "source_type": "Repository",
+  "source": "artkabis/Peras",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["refs/tags/v*"], "exclude": [] } },
+  "rules": [{ "type": "deletion" }, { "type": "non_fast_forward" }, { "type": "update" }],
+  "bypass_actors": []
+}

@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0041-formatter.md](../../en/decisions/0041-formatter.md)._
 
-_État : protocole enregistré le 2026-11-23, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées au commit `878186e` ; f2 retenue par le propriétaire le 2026-11-23. C’est le deuxième pas de la phase 7 de la [feuille de route](../reference/roadmap.md), l’outillage, dans l’ordre que le propriétaire a choisi le 2026-11-23, après les tests de la [décision 0040](0040-tests.md) : « un formateur, pour que chaque fichier Peras se ressemble ». Sous la règle du propriétaire du 2026-11-17, l’option retenue doit être une amélioration, jamais une régression._
+_Statut : protocole enregistré le 2026-11-23, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées au commit `878186e` ; f2 retenue par le propriétaire le 2026-11-23. C’est le deuxième pas de la phase 7 de la [feuille de route](../reference/roadmap.md), l’outillage, dans l’ordre que le propriétaire a choisi le 2026-11-23, après les tests de la [décision 0040](0040-tests.md) : « un formateur, pour que chaque fichier Peras se ressemble ». Sous la règle du propriétaire du 2026-11-17, l’option retenue doit être une amélioration, jamais une régression._
 
 ## Contexte
 

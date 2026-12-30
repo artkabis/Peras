@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0001-webassembly-backend.md](../../fr/decisions/0001-webassembly-backend.md)._
 
-**Status:** accepted, 2026-11-04, with the amendments on guarantees below. The kickoff plan and the spec follow it.
+_Status: accepted on 2026-11-04, with the amendments on guarantees below, and built. The kickoff plan and the spec follow it._
 
 ## Context
 
