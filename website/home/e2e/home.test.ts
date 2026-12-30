@@ -158,7 +158,7 @@ describe("the home page", () => {
   });
 
   it("leads to what exists, by the same ways in both languages", () => {
-    const pages = new Set(everyPage().map((one) => one.at));
+    const pages = new Set(everyPage());
     const ways = ["en", "fr"].map((lang) => {
       const html = read(`${lang}/index.html`);
       const links = [...html.matchAll(/ href="([^"]+)"/g)].map((m) => m[1] ?? "");
@@ -187,7 +187,17 @@ describe("the home page", () => {
     expect(read("index.html")).toContain(googleVerification);
     expect(read("en/index.html")).not.toContain(googleVerification);
     expect(read("fr/index.html")).not.toContain(googleVerification);
+    // The plan holds addresses and nothing else, one to a block: any other
+    // element, and the format's schema refuses it, and a browser shows it as a
+    // heap of words (finding M126).
     const plan = read("sitemap.xml");
+    const [open, ...blocks] = plan.split("  <url>\n");
+    expect(open).toBe(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`,
+    );
+    expect(blocks.pop()).toMatch(/^ {4}<loc>[^<>&"' ]+<\/loc>\n {2}<\/url>\n<\/urlset>\n$/);
+    for (const block of blocks)
+      expect(block).toMatch(/^ {4}<loc>[^<>&"' ]+<\/loc>\n {2}<\/url>\n$/);
     const said = [...plan.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? "");
     expect(new Set(said).size).toBe(said.length);
     expect(said).toContain(address);
@@ -195,5 +205,14 @@ describe("the home page", () => {
     expect(said).toContain(`${address}en/docs.html`);
     expect(said).toContain(`${address}infinities/`);
     expect(said.length).toBeGreaterThan(400);
+    // A page tells its translation in its own head.
+    for (const page of ["index.html", "fr/index.html"])
+      for (const [lang, at] of [
+        ["en", ""],
+        ["fr", "fr/"],
+      ] as const)
+        expect(read(page)).toContain(
+          `<link rel="alternate" hreflang="${lang}" href="${address}${at}" />`,
+        );
   });
 });
