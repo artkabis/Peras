@@ -7,7 +7,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bugs, tally, type Bug, type Stop } from "../../examples/observatory/src/recorded.ts";
-import { load, type Win } from "../../examples/observatory/src/wins.ts";
+import { races, type Race } from "../../examples/observatory/src/races.ts";
+import { load, type Spread } from "../../examples/observatory/src/wins.ts";
 import { sections, type Lang } from "../nav.ts";
 
 export const home = dirname(fileURLToPath(import.meta.url));
@@ -44,8 +45,12 @@ export interface Entry {
 }
 
 export interface Facts {
-  wins: Win[];
-  bugs: { all: number; typescript: number; peras: number };
+  races: Race[];
+  /** The dashboard's memory at its peak and its bytes, over TypeScript's. */
+  memory: Spread;
+  bytes: Spread;
+  /** How many bugs each stops where, of all. */
+  bugs: { all: number; typescript: Record<Stop, number>; peras: Record<Stop, number> };
   shown: Map<string, Shown>;
   version: string;
   phases: number;
@@ -154,12 +159,15 @@ export function facts(lang: Lang, shown: readonly string[]): Facts {
     const pages = next?.pages.length === 1 ? [...section.pages, ...next.pages] : section.pages;
     return [{ ...section, pages }];
   });
+  const { figures } = load(read);
   return {
-    wins: load(read).now,
+    races: races(figures),
+    memory: figures.dataMemory,
+    bytes: figures.dataBytes,
     bugs: {
       all: all.length,
-      typescript: tally(all, "typescript").silent,
-      peras: tally(all, "peras").silent,
+      typescript: tally(all, "typescript"),
+      peras: tally(all, "peras"),
     },
     shown: new Map(
       shown.map((name) => {

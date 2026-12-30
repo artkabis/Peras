@@ -1,6 +1,8 @@
 // What the home page says, in both languages. No figure is written here: they
 // come from the results files, the version from Cargo.toml, the refusals from
 // the compiler itself, each time the page is built.
+import type { Race } from "../../examples/observatory/src/races.ts";
+import type { Stop } from "../../examples/observatory/src/recorded.ts";
 import type { Lang } from "../nav.ts";
 
 /** A page of the laboratory: a program that runs in the reader's browser. */
@@ -73,6 +75,18 @@ export interface HomeWords {
   figures: {
     heading: string;
     text: string;
+    /** Who races. */
+    peras: string;
+    usual: string;
+    tuned: string;
+    /** Over the races, by who arrives first. */
+    first: Record<Race["first"], string>;
+    again: string;
+    /** `{share}` of the memory and `{bytes}` times the bytes are read in the results. */
+    memory: { heading: string; text: string };
+    /** `{all}` bugs, and how many each lets through. */
+    bugs: { heading: (peras: number, typescript: number) => string; text: string };
+    stops: Record<Stop, string>;
     results: string;
     but: string;
     more: string;
@@ -181,7 +195,30 @@ export const homeWords: Record<Lang, HomeWords> = {
     },
     figures: {
       heading: "Measured, limits included",
-      text: "Each figure is read in the repository’s results when this page is built. What it does not say is written under it.",
+      text: "All leave together, each at its measured speed, read in the repository’s results when this page is built. Where Peras comes second, it is seen too.",
+      peras: "Peras",
+      usual: "TypeScript as usually written",
+      tuned: "TypeScript optimized by hand",
+      first: {
+        peras: "Peras arrives first",
+        tuned: "TypeScript optimized by hand arrives first",
+      },
+      again: "Run the race again",
+      memory: {
+        heading: "{share} of the memory",
+        text: "A dashboard over 4,000,000 rows, at its peak, against TypeScript as usually written. In exchange, Peras ships {bytes} times the bytes.",
+      },
+      bugs: {
+        heading: (peras, typescript) =>
+          `${String(peras)} silent bug${peras === 1 ? "" : "s"}, against ${String(typescript)}`,
+        text: "Of {all} bugs of web applications, against TypeScript at its strictest, with typescript-eslint.",
+      },
+      stops: {
+        compile: "stopped at compile time",
+        run: "stopped as it runs",
+        silent: "silent",
+        none: "cannot happen",
+      },
       results: "results",
       but: "For an ordinary interface, TypeScript is faster for now.",
       more: "Where Peras is better, and where it is not",
@@ -371,7 +408,30 @@ export const homeWords: Record<Lang, HomeWords> = {
     },
     figures: {
       heading: "Mesuré, limites comprises",
-      text: "Chaque chiffre est lu dans les résultats du dépôt quand cette page est construite. Ce qu’il ne dit pas est écrit dessous.",
+      text: "Tous partent ensemble, chacun à sa vitesse mesurée, lue dans les résultats du dépôt quand cette page est construite. Là où Peras arrive second, on le voit aussi.",
+      peras: "Peras",
+      usual: "TypeScript tel qu’on l’écrit",
+      tuned: "TypeScript optimisé à la main",
+      first: {
+        peras: "Peras arrive premier",
+        tuned: "Le TypeScript optimisé à la main arrive premier",
+      },
+      again: "Relancer la course",
+      memory: {
+        heading: "{share} de la mémoire",
+        text: "Un tableau de bord sur 4 000 000 lignes, à son pic, face au TypeScript tel qu’on l’écrit. En échange, Peras livre {bytes} fois les octets.",
+      },
+      bugs: {
+        heading: (peras, typescript) =>
+          `${String(peras)} bogue${peras > 1 ? "s" : ""} silencieux, contre ${String(typescript)}`,
+        text: "Sur {all} bogues d’applications web, face à TypeScript à son plus strict, avec typescript-eslint.",
+      },
+      stops: {
+        compile: "arrêté à la compilation",
+        run: "arrêté à l’exécution",
+        silent: "silencieux",
+        none: "n’existe pas",
+      },
       results: "résultats",
       but: "Pour une interface ordinaire, TypeScript est plus rapide pour l’instant.",
       more: "Là où Peras est meilleur, et là où il ne l’est pas",

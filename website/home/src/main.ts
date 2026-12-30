@@ -33,6 +33,33 @@ function other(buttons: readonly HTMLButtonElement[]): Form {
   return pressed?.dataset.form === "peras" ? "apeiron" : "peras";
 }
 
+// Each race is run when it is first seen, and all again when asked. A reader who
+// wants less movement finds them run, as does one whose browser runs no script.
+const race = document.querySelector<HTMLElement>(".race");
+if (race !== null && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const heats = [...race.querySelectorAll(".heat")];
+  const eye = new IntersectionObserver(
+    (seen) => {
+      for (const { isIntersecting, target } of seen)
+        if (isIntersecting) {
+          target.classList.add("go");
+          eye.unobserve(target);
+        }
+    },
+    { threshold: 0.6 },
+  );
+  race.classList.add("held");
+  for (const heat of heats) eye.observe(heat);
+  const again = race.querySelector<HTMLButtonElement>(".again");
+  if (again !== null) again.hidden = false;
+  again?.addEventListener("click", () => {
+    for (const heat of heats) heat.classList.remove("go");
+    // Asked where it is, the page is laid out with them at rest: they start anew.
+    race.getBoundingClientRect();
+    for (const heat of heats) heat.classList.add("go");
+  });
+}
+
 // The bugs, one at a time: the tabs are listened to in Apeiron.
 const tabs = [...document.querySelectorAll<HTMLElement>("[role=tab]")];
 listen(tabs.map((tab) => tab.id.replace("tab-", "")));
