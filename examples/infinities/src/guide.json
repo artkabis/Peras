@@ -15,8 +15,8 @@
         "Ces boucles de lumière sont des cordes : chacune vibre à sa façon, et chaque façon de vibrer serait une particule.",
         "Personne, encore, ne les a vues."
       ],
-      "at": [0.0, 2.1, 9.44],
-      "long": 11.45
+      "at": [0, 2.23, 9.92],
+      "long": 11.97
     }
   },
   "inflation": {
@@ -33,8 +33,8 @@
         "Un frisson dans le vide.",
         "En une fraction de seconde, l’espace s’étire au-delà de toute mesure, et ce nuage de points en garde la trace."
       ],
-      "at": [0.0, 2.13],
-      "long": 8.87
+      "at": [0, 2.18],
+      "long": 7.91
     }
   },
   "plasma": {
@@ -53,8 +53,8 @@
         "L’univers vient de naître.",
         "La lumière y rebondit sans cesse : elle ne peut pas encore sortir."
       ],
-      "at": [0.0, 2.88, 4.97],
-      "long": 8.71
+      "at": [0, 3.5, 5.64],
+      "long": 9.53
     }
   },
   "lumiere": {
@@ -73,8 +73,8 @@
         "Voici la plus vieille image qui existe : la première lumière, telle que le satellite Planck l’a vue.",
         "En orange, un peu plus chaud ; en bleu, un peu plus froid."
       ],
-      "at": [0.0, 1.96, 8.08],
-      "long": 11.49
+      "at": [0, 2.23, 8.77],
+      "long": 12.65
     }
   },
   "sombres": {
@@ -93,8 +93,8 @@
         "Pas une étoile : seulement une brume bleue de matière froide.",
         "Dans ce noir, la gravité travaille déjà."
       ],
-      "at": [0.0, 1.62, 5.6],
-      "long": 8.22
+      "at": [0, 1.92, 6.17],
+      "long": 8.59
     }
   },
   "toile": {
@@ -113,8 +113,8 @@
         "Chaque point clair est une jeune galaxie, allumée là où deux fils se croisent.",
         "Tout autour, l’espace est presque vide."
       ],
-      "at": [0.0, 3.3, 8.12],
-      "long": 10.66
+      "at": [0, 3.2, 8.02],
+      "long": 10.01
     }
   },
   "quasar": {
@@ -133,8 +133,8 @@
         "À lui seul, ce point blanc brille plus que mille galaxies.",
         "Ses deux jets roses s’élancent sur plus d’un million d’années-lumière."
       ],
-      "at": [0.0, 3.13, 6.9],
-      "long": 10.11
+      "at": [0, 3.74, 8.19],
+      "long": 11.82
     }
   },
   "trounoir": {
@@ -155,8 +155,8 @@
         "Elle s’étire en un long fil, qui revient s’enrouler, et le disque s’embrase.",
         "Ce disque est plat : s’il semble se dresser au-dessus de l’ombre, c’est que la gravité courbe la lumière."
       ],
-      "at": [0.0, 4.31, 6.32, 11.23],
-      "long": 16.85
+      "at": [0, 4.45, 6.77, 11.6],
+      "long": 17.01
     }
   },
   "amas": {
@@ -175,8 +175,8 @@
         "Des centaines de galaxies se serrent autour de la plus grosse.",
         "La brume bleue qui les retient, personne ne l’a encore vue."
       ],
-      "at": [0.0, 2.57, 6.3],
-      "long": 9.49
+      "at": [0, 2.49, 6.47],
+      "long": 9.7
     }
   },
   "galaxie": {
@@ -195,8 +195,8 @@
         "Un disque mince de centaines de milliards d’étoiles.",
         "Nous sommes là, à mi-chemin du bord, sur un bras discret."
       ],
-      "at": [0.0, 3.15, 6.43],
-      "long": 9.64
+      "at": [0, 3.79, 7.12],
+      "long": 9.99
     }
   },
   "soleil": {
@@ -215,8 +215,8 @@
         "Saturne flotte au premier plan, avec ses anneaux.",
         "La troisième, un petit point bleu, c’est chez nous."
       ],
-      "at": [0.0, 4.88, 8.15],
-      "long": 10.82
+      "at": [0, 5.38, 8.94],
+      "long": 11.91
     }
   },
   "terre": {
@@ -235,8 +235,8 @@
         "Des océans minces comme une peau, un peu d’air, et autour, un champ magnétique qui détourne le vent du Soleil.",
         "Nous descendons : vers l’Europe, vers un lac, vers quelqu’un."
       ],
-      "at": [0.0, 1.66, 8.54],
-      "long": 11.78
+      "at": [0, 2.05, 9.08],
+      "long": 12.4
     }
   },
   "humain": {
@@ -255,8 +255,8 @@
         "Derrière, l’eau et les montagnes.",
         "Tout ce que vous voyez est fait d’atomes nés dans les premières minutes, et dans les étoiles."
       ],
-      "at": [0.0, 3.93, 6.61],
-      "long": 11.03
+      "at": [0, 4.03, 6.92],
+      "long": 10.72
     }
   },
   "main": {
@@ -273,8 +273,8 @@
         "Approchons de cette main.",
         "Cinq doigts, vingt-sept os, et les lignes de la paume, là où elle se plie."
       ],
-      "at": [0.0, 1.9],
-      "long": 5.81
+      "at": [0, 2.3],
+      "long": 6.57
     }
   },
   "peau": {
@@ -293,8 +293,8 @@
         "Ce dessin s’est formé avant la naissance.",
         "Personne d’autre n’a le même."
       ],
-      "at": [0.0, 4.91, 7.78],
-      "long": 9.3
+      "at": [0, 4.72, 7.76],
+      "long": 9.01
     }
   },
   "vous": {
@@ -313,8 +313,8 @@
         "Autour, les spermatozoïdes se pressent.",
         "Nous sommes exactement au milieu, entre les deux infinis."
       ],
-      "at": [0.0, 6.17, 9.28],
-      "long": 12.4
+      "at": [0, 6.92, 10.02],
+      "long": 13.32
     }
   },
   "adn": {
@@ -333,8 +333,8 @@
         "Quatre lettres y écrivent comment vous construire.",
         "Trois milliards de barreaux."
       ],
-      "at": [0.0, 4.53, 7.52],
-      "long": 8.76
+      "at": [0, 5.13, 8.64],
+      "long": 10.34
     }
   },
   "atome": {
@@ -353,8 +353,8 @@
         "L’électron n’est pas une bille qui tourne : c’est cette onde, deux lobes et un anneau.",
         "Au centre, un tout petit noyau : le reste est vide."
       ],
-      "at": [0.0, 2.57, 7.55],
-      "long": 10.64
+      "at": [0, 2.81, 8.33],
+      "long": 11.77
     }
   },
   "proton": {
@@ -373,8 +373,8 @@
         "À l’intérieur, trois quarks, retenus comme par des élastiques.",
         "Presque toute sa masse vient de cette agitation."
       ],
-      "at": [0.0, 2.85, 7.15],
-      "long": 9.66
+      "at": [0, 2.72, 7.18],
+      "long": 9.44
     }
   },
   "cern": {
@@ -393,8 +393,8 @@
         "Cet anneau de lumière, entre le lac et les montagnes, c’est son tracé.",
         "Vingt-sept kilomètres, cent mètres sous les champs."
       ],
-      "at": [0.0, 4.35, 9.06],
-      "long": 11.65
+      "at": [0, 4.19, 8.7],
+      "long": 11.16
     }
   },
   "tunnel": {
@@ -413,8 +413,8 @@
         "Des aimants bleus à perte de vue, plus froids que l’espace.",
         "À l’intérieur, les protons filent presque à la vitesse de la lumière."
       ],
-      "at": [0.0, 1.73, 5.64],
-      "long": 9.43
+      "at": [0, 2.04, 5.91],
+      "long": 9.4
     }
   },
   "detecteur": {
@@ -433,8 +433,8 @@
         "En son centre, un milliard de fois par seconde, des protons se percutent.",
         "Chaque trait de lumière est une particule qui vient de naître."
       ],
-      "at": [0.0, 4.06, 8.92],
-      "long": 12.19
+      "at": [0, 4.87, 9.71],
+      "long": 12.9
     }
   },
   "collision": {
@@ -453,8 +453,8 @@
         "Deux protons, aplatis par la vitesse.",
         "Leur énergie devient matière : une gerbe de particules qui n’existaient pas."
       ],
-      "at": [0.0, 3.34, 6.39],
-      "long": 10.75
+      "at": [0, 1.91, 4.87],
+      "long": 8.87
     }
   },
   "higgs": {
@@ -471,8 +471,8 @@
         "Ce chapeau, c’est la forme du champ de Higgs, présent partout, même ici.",
         "En tombant dans son creux, il a donné leur masse aux particules."
       ],
-      "at": [0.0, 4.74],
-      "long": 8.28
+      "at": [0, 5.0],
+      "long": 8.48
     }
   },
   "trame": {
@@ -493,8 +493,8 @@
         "Encore un pas, et le plus petit rejoint le premier instant.",
         "Nous voici revenus au début."
       ],
-      "at": [0.0, 2.84, 6.12, 9.99],
-      "long": 11.58
+      "at": [0, 3.03, 6.33, 10.34],
+      "long": 12.12
     }
   }
 }

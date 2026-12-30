@@ -31,6 +31,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 
 - **Chaque page d’erreur est compilée** (M117) : son exemple donne son code et aucun autre, sa correction se compile, en anglais et en français ; 27 des 81 pages étaient fausses. Les pages sur les types, les opérateurs, les méthodes, les structures, les collections, le JSON et ce qui fonctionne aujourd’hui disent ce que fait le compilateur.
 
+### Exemples
+
+- **Les deux infinis sont dits en français par une nouvelle voix** (idée I131) : une copie de la voix du propriétaire de Peras, faite et publiée avec son accord à partir de dix secondes de lecture, des passages entiers à la fois, en stéréo ; la musique s’incline un peu plus sous elle. L’enregistrement n’est pas dans le dépôt. La voix anglaise ne change pas.
+
 ### Bancs d’essai
 
 - **Les chiffres publics mesurés de nouveau** ([décision 0054](docs/fr/decisions/0054-method-of-the-benchmarks.md)) : le README, la page « Pourquoi Peras » et l’observatoire donnent la médiane de trois passages du 29 décembre, son étendue là où elle est large, et le chiffre de novembre à côté de chacun. Ce que le compilateur seul a changé est dit à part, par douze de ses versions dans une même page ([résultats](bench/history/RESULTS.md)), en temps rapporté à celui de novembre : une liste de notes 0,30, une scène de particules 0,78, un tableau de bord 0,95 ; les autres sont là où ils étaient. Un contrôle nomme chaque semaine tout chiffre public de plus de 30 jours.

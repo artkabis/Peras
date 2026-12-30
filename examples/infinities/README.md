@@ -12,7 +12,7 @@ _Version française : [README.fr.md](README.fr.md)._
 - **The words** come when they are asked for: a title passes, a label stays, a touch opens the explanation and the scene moves aside.
 - **Sound** comes when it is asked for too, and until then nothing of it is computed nor fetched. Each stop has its own music, which Peras computes as one comes near; all turn on the same chords and one clock, so that they flow into one another whichever way the ring is turned, behind a breath of air when it is turned fast. Where the eye rests, a voice says what is on the screen, and its words are written under it.
 
-`pnpm --filter peras-example-infinities dev`, or `build`, which writes one file, `dist/index.html`, some 310 KB compressed, the WebAssembly in it, and beside it its pictures, 6.1 MB, and its voice, 1.7 MB a language, each asked for when the ring comes near its scene. A browser refuses its worker when the file is opened from the disk: serve it.
+`pnpm --filter peras-example-infinities dev`, or `build`, which writes one file, `dist/index.html`, some 310 KB compressed, the WebAssembly in it, and beside it its pictures, 6.1 MB, and its voice, 3.5 MB in French and 1.8 in English, each asked for when the ring comes near its scene. A browser refuses its worker when the file is opened from the disk: serve it.
 
 ## What is computed
 
@@ -43,7 +43,7 @@ There is no sound in space: this is music, made for the scene (idea I111). Three
 
 `score.peras` is the whole orchestra, 49 KB of WebAssembly, 17 KB compressed, and no recording. An organ, strings, a choir and low brass are lines put in a spectrum, each as wide as many players make it, turned into sound by a Fourier transform, as gravity is; so a chord goes round with no seam. The hall is noise that dies in five seconds, and every sound is given its answer by one product. A worker plays a stop at a time (`band.ts`), the page lays them on one clock (`sound.ts`), and the shock of the two protons is heard with the picture, 8 milliseconds apart where it was measured, one computer at sixty pictures a second. Turned off, the musicians leave with all they played.
 
-**The voice** is synthetic, and no one's. It was recorded beforehand, for the browser's own is missing on some phones: by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (hexgrad, Apache 2.0), from the phonetics of each sentence. In French, the way of speaking is that of the SIWIS corpus (Honnet, Lazaridis, Garner and Yamagishi, University of Edinburgh, 2017, CC BY 4.0), with a man's timbre. What it says is in `guide.json`, with when each sentence begins.
+**The voice** was recorded beforehand, for the browser's own is missing on some phones. In French it is a copy of the voice of Peras's owner, made with their agreement from ten seconds they read, and told by [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (Supertone, OpenRAIL-M): whole passages, each chosen among some sixteen takes, the breath made anew, a light reverb in stereo. Their recording is not in this repository, and the files of `public/voice/fr` are not under the licences of the code: the voice is theirs. In English it is synthetic, and no one's, by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (hexgrad, Apache 2.0), from the phonetics of each sentence. What it says is in `guide.json`, with when each sentence begins.
 
 ## How right it is
 

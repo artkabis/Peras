@@ -31,6 +31,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 - **Every page of the errors is compiled** (M117): its example gives its code and no other, its fix builds, in English and in French; 27 of the 81 pages were wrong. The pages on types, operators, methods, structures, collections, JSON and what works today say what the compiler does.
 
+### Examples
+
+- **The two infinities are told in French by a new voice** (idea I131): a copy of the voice of Peras's owner, made and published with their agreement from ten seconds they read, whole passages at a time, in stereo; the music bows a little lower under it. The recording is not in the repository. The English voice is unchanged.
+
 ### Benchmarks
 
 - **The public figures measured again** ([decision 0054](docs/en/decisions/0054-method-of-the-benchmarks.md)): the README, the page "Why Peras" and the observatory give the median of three passes of 29 December, its range where it is wide, and the figure of November beside each. What the compiler alone changed is told apart, by twelve of its versions in the same page ([results](bench/history/RESULTS.md)), as a time over its time in November: a list of notes 0.30, a scene of particles 0.78, a dashboard 0.95; the others stand where they were. A check names every public figure over 30 days old, once a week.
