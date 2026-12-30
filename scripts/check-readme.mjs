@@ -1,8 +1,10 @@
 // Fails when a README falls behind the repository (finding M040): every
 // decision of docs/en/decisions must be linked from README.md, and its
 // French page from README.fr.md; every benchmark script, scripts/bench-*.mjs,
-// must be named in bench/README.md and bench/README.fr.md.
+// must be named in bench/README.md and bench/README.fr.md. Each README opens
+// with its banner, as scripts/banner.mjs draws it.
 // No dependencies: runs on a bare Node install.
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -37,6 +39,11 @@ for (const readme of ["bench/README.md", "bench/README.fr.md"]) {
     if (!new RegExp(`\\b${s}(\\.mjs)?\\b(?!-)`).test(text))
       problems.push(`${readme} does not name scripts/${s}.mjs`);
 }
+
+const banner = spawnSync(process.execPath, [join(root, "scripts/banner.mjs"), "--check"], {
+  encoding: "utf8",
+});
+if (banner.status !== 0) problems.push(banner.stderr.trim());
 
 if (problems.length > 0) {
   for (const p of problems) console.error(p);

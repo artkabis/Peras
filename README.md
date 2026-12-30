@@ -1,4 +1,6 @@
-<p align="center"><img src="packages/vscode-peras/media/logo.svg" width="200" height="200" alt="Peras's logo, animated: the letter Π at the centre, and at its edge Mercury, Venus, the Earth and Mars turning at the ratio of their true periods"></p>
+<p align="center"><a href="https://artkabis.github.io/Peras/"><img src="docs/assets/banner.en.svg" width="1000" alt="Peras: TypeScript’s syntax, Rust’s rigour. Open the site. Beside it the logo, animated: the letter Π at the centre, and at its edge Mercury, Venus, the Earth and Mars turning at the ratio of their true periods"></a></p>
+
+<p align="center"><a href="https://artkabis.github.io/Peras/"><b>Site</b></a> · <a href="https://artkabis.github.io/Peras/en/docs.html">Documentation</a> · <a href="https://artkabis.github.io/Peras/playground/">Try it in the browser</a> · <a href="https://artkabis.github.io/Peras/infinities/">The two infinities</a> · <a href="https://artkabis.github.io/Peras/observatory/">The observatory</a> · <a href="https://artkabis.github.io/Peras/game/">The game</a></p>
 
 # Peras
 
