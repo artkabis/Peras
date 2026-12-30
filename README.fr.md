@@ -170,28 +170,29 @@ Le site, en français et en anglais : **<https://artkabis.github.io/Peras/>**, c
 
 ## Organisation du dépôt
 
-| Chemin                                                      | Contenu                                                                    |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `crates/perasc-syntax`                                      | Lexer, parser, AST                                                         |
-| `crates/perasc-diag`                                        | Diagnostics, codes d'erreur, messages EN/FR                                |
-| `crates/perasc-check`                                       | Noms, types, ownership, ressources, budget de pile                         |
-| `crates/perasc-ir`                                          | IR typée partagée par les deux backends                                    |
-| `crates/perasc-codegen-rs`                                  | `.peras` → Rust → WASM                                                     |
-| `crates/perasc-codegen-wasm`                                | `.peras` → WASM, en direct, sans toolchain Rust                            |
-| `crates/perasc-codegen-js`                                  | `.apeiron` → JavaScript                                                    |
-| `crates/perasc-driver`                                      | Pipeline et orchestration du build                                         |
-| `crates/perasc-runtime`                                     | Runtime WebAssembly : allocateurs, chaînes, tableaux                       |
-| `crates/perasc`                                             | Interface en ligne de commande                                             |
-| `packages/vite-plugin-peras`                                | Plugin Vite                                                                |
-| `packages/vitest-peras`                                     | Adaptateur Vitest                                                          |
-| `packages/create-peras`                                     | Création de projet, `npm create peras`                                     |
-| `packages/dates-peras`, `random-peras`, `framebuffer-peras` | Paquets écrits en Peras : dates, nombres au hasard avec une graine, pixels |
-| `packages/vscode-peras`                                     | Extension VS Code                                                          |
-| `npm/`                                                      | Le compilateur en paquets npm, un par système                              |
-| `examples/`                                                 | `fib`, le plus petit, et les démonstrations en direct                      |
-| `bench/`, `scripts/`                                        | Bancs d’essai avec leurs résultats ; contrôles et mesures                  |
-| `tests/ui/`                                                 | Fichiers source et leurs diagnostics attendus                              |
-| `docs/en`, `docs/fr`                                        | Documentation, anglais d'abord                                             |
+| Chemin                                                      | Contenu                                                                     |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `crates/perasc-syntax`                                      | Lexer, parser, AST                                                          |
+| `crates/perasc-diag`                                        | Diagnostics, codes d'erreur, messages EN/FR                                 |
+| `crates/perasc-check`                                       | Noms, types, ownership, ressources, budget de pile                          |
+| `crates/perasc-ir`                                          | IR typée partagée par les deux backends                                     |
+| `crates/perasc-codegen-rs`                                  | `.peras` → Rust → WASM                                                      |
+| `crates/perasc-codegen-wasm`                                | `.peras` → WASM, en direct, sans toolchain Rust                             |
+| `crates/perasc-codegen-js`                                  | `.apeiron` → JavaScript                                                     |
+| `crates/perasc-driver`                                      | Pipeline et orchestration du build                                          |
+| `crates/perasc-runtime`                                     | Runtime WebAssembly : allocateurs, chaînes, tableaux                        |
+| `crates/perasc`                                             | Interface en ligne de commande                                              |
+| `packages/vite-plugin-peras`                                | Plugin Vite                                                                 |
+| `packages/vitest-peras`                                     | Adaptateur Vitest                                                           |
+| `packages/create-peras`                                     | Création de projet, `npm create peras`                                      |
+| `packages/dates-peras`, `random-peras`, `framebuffer-peras` | Paquets écrits en Peras : dates, nombres au hasard avec une graine, pixels  |
+| `packages/vscode-peras`                                     | Extension VS Code                                                           |
+| `npm/`                                                      | Le compilateur en paquets npm, un par système                               |
+| `examples/`                                                 | `fib`, le plus petit, et les démonstrations en direct                       |
+| `github-profile/`                                           | La page de profil GitHub du propriétaire, à copier dans `artkabis/artkabis` |
+| `bench/`, `scripts/`                                        | Bancs d’essai avec leurs résultats ; contrôles et mesures                   |
+| `tests/ui/`                                                 | Fichiers source et leurs diagnostics attendus                               |
+| `docs/en`, `docs/fr`                                        | Documentation, anglais d'abord                                              |
 
 ## Démarrer
 
