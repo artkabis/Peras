@@ -228,6 +228,14 @@ pub fn generate(
                 source = source.replace(start, &[start, more].concat());
             }
         }
+        if module.maps.get() {
+            source = source.replace(runtime::MAPPED.0, runtime::MAPPED.1);
+        }
+        if module.keyed.get() {
+            for (texts, any) in runtime::KEYED {
+                source = source.replace(texts, any);
+            }
+        }
         if !source.is_empty() {
             out.push_str(&source);
             out.push('\n');
@@ -290,6 +298,10 @@ struct Module<'a> {
     current: Function,
     /// The types that hold themselves, and what each looks like.
     shapes: Named,
+    /// Whether a shape written holds a map, and one whose keys are not texts
+    /// (finding F467).
+    maps: std::cell::Cell<bool>,
+    keyed: std::cell::Cell<bool>,
     /// The same, and how each is copied.
     copies: Named,
     /// The locals split into lanes (decision 0078), by binding.
@@ -342,6 +354,8 @@ impl<'a> Module<'a> {
             top: HashMap::new(),
             current: Function::default(),
             shapes: Named::default(),
+            maps: std::cell::Cell::new(false),
+            keyed: std::cell::Cell::new(false),
             copies: Named::default(),
             vector_locals: std::collections::HashSet::new(),
             views: std::collections::HashSet::new(),

@@ -60,6 +60,33 @@ fn a_module_imports_only_the_runtime_functions_it_calls() {
 }
 
 #[test]
+fn a_text_looked_for_that_is_written_brings_no_case_for_an_empty_one() {
+    // The case was in the function every replacement calls, 84 bytes in each
+    // module that has one (finding F467).
+    let of = |from: &str| {
+        let given = if from == "word" { ", word: String" } else { "" };
+        format!(
+            "export fn tidy(s: String{given}): String {{\n  return s.replaceAll({from}, \"-\").replace({from}, \"+\");\n}}\n"
+        )
+    };
+    let names = |from: &str| runtime_imports(&build(&of(from)).wasm);
+    let (written, given, empty) = (names("\"a\""), names("word"), names("\"\""));
+    let has = |all: &[String], name: &str| all.iter().any(|n| n == name);
+    assert!(has(&written, "str_replace_all") && has(&written, "str_replace"));
+    assert!(!has(&written, "str_replace_all_any") && !has(&written, "str_replace_any"));
+    for all in [&given, &empty] {
+        assert!(
+            has(all, "str_replace_all_any") && has(all, "str_replace_any"),
+            "{all:?}"
+        );
+        assert!(
+            !has(all, "str_replace_all") && !has(all, "str_replace"),
+            "{all:?}"
+        );
+    }
+}
+
+#[test]
 fn a_loader_carries_only_the_helpers_its_functions_use() {
     let words = build(SPLIT).js;
     let sum = build(SUM).js;

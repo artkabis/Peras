@@ -847,6 +847,38 @@ fn an_arrow_function_made_in_a_turn_keeps_that_turns_counter() {
 }
 
 #[test]
+fn a_module_carries_what_maps_ask_of_json_only_when_it_has_them() {
+    // Keys made numbers again and an object without a prototype were carried
+    // by every module that reads or writes JSON (finding F467).
+    let holding = |field: &str| {
+        format!(
+            "struct Row {{ id: i32; {field} }}
+             export fn main(): String {{
+               return match (Row.fromJson(\"{{\\\"id\\\":1,\\\"m\\\":{{\\\"7\\\":2}}}}\")) {{
+                 Ok(r) => r.toJson(),
+                 Err(e) => e,
+               }};
+             }}"
+        )
+    };
+    let (none, texts, numbers) = (
+        js(&holding("")),
+        js(&holding("m: Map<String, i32>;")),
+        js(&holding("m: Map<i32, i32>;")),
+    );
+    assert!(!none.contains("$jsonKey") && !none.contains("Object.create(null)"));
+    assert!(!texts.contains("$jsonKey") && texts.contains("Object.create(null)"));
+    assert!(numbers.contains("const $jsonKey") && numbers.contains("$jsonKey(s[1], k)"));
+    assert!(none.len() < texts.len() && texts.len() < numbers.len());
+    for field in ["m: Map<String, i32>;", "m: Map<i32, i32>;"] {
+        gives(
+            &holding(field),
+            "\"{\\\"id\\\":1,\\\"m\\\":{\\\"7\\\":2}}\"",
+        );
+    }
+}
+
+#[test]
 fn what_an_owned_module_gives_a_managed_one_gives_too() {
     // An empty text is found between characters, never inside one (finding
     // F444); `hypot` is the root of the sum of the squares, not JavaScript's

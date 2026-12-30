@@ -585,6 +585,12 @@ impl Lowering<'_> {
         views: bool,
     ) -> Option<Vec<Expr>> {
         use crate::RuntimeFn as F;
+        // A text to look for that the program writes is not empty: the
+        // runtime's case for an empty one stays out of it (finding F467).
+        let sought = matches!(
+            args.first().map(|&from| &self.ast.expr(from).kind),
+            Some(AstExpr::String(from)) if !from.is_empty()
+        );
         let f = match method {
             "split" if views => F::SplitViews,
             "indexOf" | "includes" => F::IndexOf,
@@ -597,8 +603,10 @@ impl Lowering<'_> {
             "encodeURIComponent" => F::EncodeUri,
             "repeat" => F::Repeat,
             "padStart" => F::PadStart,
-            "replace" => F::Replace,
-            "replaceAll" => F::ReplaceAll,
+            "replace" if sought => F::Replace,
+            "replace" => F::ReplaceAny,
+            "replaceAll" if sought => F::ReplaceAll,
+            "replaceAll" => F::ReplaceAllAny,
             "split" => F::Split,
             "join" => F::Join,
             _ => return None,

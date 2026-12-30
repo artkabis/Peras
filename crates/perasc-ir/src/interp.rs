@@ -1218,9 +1218,10 @@ impl<const WHOLE: bool> Machine<'_, WHOLE> {
                 let n = usize::try_from(int(1)?.max(0)).unwrap_or(0);
                 self.string(&s.repeat(n))
             }
-            F::Replace | F::ReplaceAll => {
+            F::Replace | F::ReplaceAll | F::ReplaceAny | F::ReplaceAllAny => {
                 let (from, to) = (text(self, 1)?, text(self, 2)?);
-                let out = crate::text::replace(&s, &from, &to, f == F::ReplaceAll);
+                let all = matches!(f, F::ReplaceAll | F::ReplaceAllAny);
+                let out = crate::text::replace(&s, &from, &to, all);
                 self.string(&out)
             }
             // Views are an encoding of the WebAssembly runtime: here, the same

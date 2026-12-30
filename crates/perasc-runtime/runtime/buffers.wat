@@ -496,30 +496,15 @@
     (local.get $out))
 
   ;; `h` with `from` replaced by `to`: the first one, or all when `all`. An
-  ;; empty `from` is found before each character and at the end, as in
-  ;; JavaScript (finding F444).
+  ;; empty `from` replaces nothing: `str_replace_each` below finds it.
   (func $str_replace_in (param $h i32) (param $from i32) (param $to i32) (param $all i32) (result i32)
     (local $out i32) (local $i i32) (local $at i32) (local $n i32) (local $data i32)
     (local.set $data (i32.load offset=8 (local.get $h)))
     (local.set $n (i32.load (local.get $from)))
     (local.set $out (call $buf_new (i32.load (local.get $h)) (i32.const 1) (i32.const 0)))
     (block $done
-      (if (i32.eqz (local.get $n))
-        (then
-          (loop $each
-            (call $str_add (local.get $out) (i32.load offset=8 (local.get $to)) (i32.load (local.get $to)))
-            (local.set $i (local.get $at))
-            (br_if $done (i32.or (i32.eqz (local.get $all))
-              (i32.ge_u (local.get $at) (i32.load (local.get $h)))))
-            (loop $more
-              (local.set $at (i32.add (local.get $at) (i32.const 1)))
-              (br_if $more (if (result i32) (i32.lt_u (local.get $at) (i32.load (local.get $h)))
-                (then (call $continues (local.get $h) (local.get $at)))
-                (else (i32.const 0)))))
-            (call $str_add (local.get $out) (i32.add (local.get $data) (local.get $i))
-              (i32.sub (local.get $at) (local.get $i)))
-            (br $each))))
       (loop $next
+        (br_if $done (i32.eqz (local.get $n)))
         (local.set $at (call $str_index_of (local.get $h) (local.get $from) (local.get $i)))
         (br_if $done (i32.lt_s (local.get $at) (i32.const 0)))
         (call $str_add (local.get $out) (i32.add (local.get $data) (local.get $i))
@@ -536,6 +521,39 @@
 
   (func (export "str_replace_all") (param $h i32) (param $from i32) (param $to i32) (result i32)
     (call $str_replace_in (local.get $h) (local.get $from) (local.get $to) (i32.const 1)))
+
+  ;; The same for a `from` that may be empty, which is then found before each
+  ;; character and at the end, as in JavaScript (finding F444). Apart, so that a
+  ;; program that writes what it looks for does not carry it (finding F467).
+  (func $str_replace_each (param $h i32) (param $from i32) (param $to i32) (param $all i32) (result i32)
+    (local $out i32) (local $i i32) (local $at i32) (local $data i32)
+    (if (i32.load (local.get $from))
+      (then (return (call $str_replace_in (local.get $h) (local.get $from) (local.get $to) (local.get $all)))))
+    (local.set $data (i32.load offset=8 (local.get $h)))
+    (local.set $out (call $buf_new (i32.load (local.get $h)) (i32.const 1) (i32.const 0)))
+    (block $done
+      (loop $each
+        (call $str_add (local.get $out) (i32.load offset=8 (local.get $to)) (i32.load (local.get $to)))
+        (local.set $i (local.get $at))
+        (br_if $done (i32.or (i32.eqz (local.get $all))
+          (i32.ge_u (local.get $at) (i32.load (local.get $h)))))
+        (loop $more
+          (local.set $at (i32.add (local.get $at) (i32.const 1)))
+          (br_if $more (if (result i32) (i32.lt_u (local.get $at) (i32.load (local.get $h)))
+            (then (call $continues (local.get $h) (local.get $at)))
+            (else (i32.const 0)))))
+        (call $str_add (local.get $out) (i32.add (local.get $data) (local.get $i))
+          (i32.sub (local.get $at) (local.get $i)))
+        (br $each)))
+    (call $str_add (local.get $out) (i32.add (local.get $data) (local.get $i))
+      (i32.sub (i32.load (local.get $h)) (local.get $i)))
+    (local.get $out))
+
+  (func (export "str_replace_any") (param $h i32) (param $from i32) (param $to i32) (result i32)
+    (call $str_replace_each (local.get $h) (local.get $from) (local.get $to) (i32.const 0)))
+
+  (func (export "str_replace_all_any") (param $h i32) (param $from i32) (param $to i32) (result i32)
+    (call $str_replace_each (local.get $h) (local.get $from) (local.get $to) (i32.const 1)))
 
   ;; Adds the string `s` at the end of the array of strings `parts`.
   (func $push_part (param $parts i32) (param $s i32)
