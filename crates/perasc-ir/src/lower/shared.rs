@@ -61,11 +61,11 @@ impl Lowering<'_> {
             .iter()
             .any(|(binding, span)| read.contains(binding) && within(*span, from, to));
         let moved = self.analysis.moves.iter().any(|id| {
-            within(self.ast.expr(*id).span, from, to)
+            within(self.ast.expr(id).span, from, to)
                 && self
                     .analysis
                     .names
-                    .get(id)
+                    .get(&id)
                     .is_some_and(|b| read.contains(b))
         });
         if changed || moved {

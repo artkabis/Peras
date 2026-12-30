@@ -47,3 +47,9 @@ export fn bounce(p: f64, v: f64, dt: f64): f64 {
   }
   return x * 100;
 }
+
+// An integer has no `-0`: a product by zero is `0` in a managed module too,
+// whose development build gave `-0` (finding F470).
+export fn overProduct(a: i32, b: i32): f64 {
+  return 1 / (a * b).toF64();
+}

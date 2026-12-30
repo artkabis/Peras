@@ -175,8 +175,8 @@ impl Reader<'_> {
         let mut changes = known.mutations.iter();
         changes.any(|(b, at)| within(*at, last) && read.contains(b))
             || known.moves.iter().any(|id| {
-                within(self.ast.expr(*id).span, last)
-                    && known.names.get(id).is_some_and(|b| read.contains(b))
+                within(self.ast.expr(id).span, last)
+                    && known.names.get(&id).is_some_and(|b| read.contains(b))
             })
     }
 

@@ -222,7 +222,7 @@ pub fn lower_units(
         jobs: Vec::new(),
         pure_pending: Vec::new(),
         job_base: 0,
-        applied: HashMap::new(),
+        applied: Vec::new(),
         arrows: Vec::new(),
         adapters: HashMap::new(),
         static_envs: HashMap::new(),
@@ -795,7 +795,7 @@ struct Lowering<'a> {
     /// A function given to `map` and the others by its value, not written
     /// as an arrow function (decision 0025): the scalars of this turn's
     /// element, its arguments, and the type of its result.
-    applied: HashMap<ExprId, (Vec<Expr>, CheckTy)>,
+    applied: Vec<(ExprId, (Vec<Expr>, CheckTy))>,
     /// Arrow functions used as values, to lower after the other functions:
     /// the function each becomes, its expression, its unit, the type
     /// arguments of the function around it, what it captures, its name.

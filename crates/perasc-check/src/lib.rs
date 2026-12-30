@@ -32,8 +32,8 @@ use std::collections::{HashMap, HashSet};
 
 use perasc_diag::{Diagnostic, Span};
 use perasc_syntax::ast::{
-    Ast, Convention, EnumDecl, ExprId, ExprKind, FnDecl, Ident, ImportDecl, ItemKind, Local, Stmt,
-    StmtKind, StructDecl, Symbol, Type, TypeKind,
+    Ast, Convention, EnumDecl, ExprId, ExprKind, FnDecl, Ident, ImportDecl, ItemKind, Local, Marks,
+    Stmt, StmtKind, StructDecl, Symbol, Table, Type, TypeKind,
 };
 
 use crate::generics::GenericParam;
@@ -59,13 +59,13 @@ pub struct Analysis {
     pub diagnostics: Vec<Diagnostic>,
     /// The final type of each expression: literals have the type the context gave
     /// them, or `i32` and `f64` when nothing did.
-    pub types: HashMap<ExprId, Ty>,
+    pub types: Table<Ty>,
     /// Every structure, indexed by its [`StructId`]: its name
     /// and its fields in order.
     pub structs: Vec<(String, Vec<(String, Ty)>)>,
     /// The variables read where their heap value moves out of them: an
     /// assignment, a `return`, a `sink` argument… Any other read borrows.
-    pub moves: HashSet<ExprId>,
+    pub moves: Marks,
     /// Every enumeration, indexed by its [`EnumId`]: its name, and its
     /// variants with the types of their data.
     pub enums: Vec<(String, Vec<Variant>)>,
@@ -77,7 +77,7 @@ pub struct Analysis {
     pub instances: Vec<(FnId, Vec<Ty>)>,
     /// The type arguments of each call to a generic function, in terms of
     /// the type parameters of the function that calls it.
-    pub calls: HashMap<ExprId, (FnId, Vec<Ty>)>,
+    pub calls: Table<(FnId, Vec<Ty>)>,
     /// The type of each type written in source, by its span.
     pub written: HashMap<(u32, u32), Ty>,
     /// For each structure made from a generic one: that one, and the type
@@ -91,7 +91,7 @@ pub struct Analysis {
     /// The enumeration made from a generic one for these type arguments.
     pub enum_instances: HashMap<(EnumId, Vec<Ty>), EnumId>,
     /// The function each method call reaches, by the call.
-    pub method_calls: HashMap<ExprId, MethodCall>,
+    pub method_calls: Table<MethodCall>,
     /// For a call of an interface's method in a generic function: the
     /// method each instance of that function calls, by the call and the
     /// instance's type arguments, with the method's own type arguments.
@@ -125,22 +125,22 @@ pub struct Analysis {
     pub bindings: Vec<Bound>,
     /// The declaration each name read refers to, an index in
     /// [`Analysis::bindings`]: variables, callees and enumerations.
-    pub names: HashMap<ExprId, usize>,
+    pub names: Table<usize>,
     /// The variables and parameters around each arrow function that it
     /// reads, each once, in the order first read, with its index in
     /// [`Analysis::bindings`] (decision 0026).
-    pub captures: HashMap<ExprId, Vec<(Symbol, usize)>>,
+    pub captures: Table<Vec<(Symbol, usize)>>,
     /// The arrow functions used as values that escape, or whose capture
     /// moves while they live: they cannot lend what they capture (decision
     /// 0027, prototype `auto`).
-    pub escaping: HashSet<ExprId>,
+    pub escaping: Marks,
     /// The names of options read after a test that leaves when they are
     /// `None`: their value (decision 0028, option 2e).
-    pub narrowed: HashSet<ExprId>,
+    pub narrowed: Marks,
     /// The fields and elements on the way to a place the program changes:
     /// `b.items` in `b.items.push(4)`. A shared value read on such a way is
     /// made the holder's own first (decision 0032, prototype r1).
-    pub changed: HashSet<ExprId>,
+    pub changed: Marks,
     /// Every place the program changes or may change: the binding it starts
     /// from, an index in [`Analysis::bindings`], and where. A shared value
     /// read from a place none changes while it is used is lent
@@ -153,17 +153,17 @@ pub struct Analysis {
     pub parts: HashMap<usize, bool>,
     /// `Math.f(x, …)` calls, each the method `f` of `x` (decision 0035,
     /// option a2).
-    pub math_calls: HashSet<ExprId>,
+    pub math_calls: Marks,
     /// What each `for … of` walks (decision 0087).
-    pub walked: HashSet<ExprId>,
+    pub walked: Marks,
     /// The constants the program names, `Math.PI` or `Infinity`, by
     /// expression (decision 0085).
-    pub constants: HashMap<ExprId, f64>,
+    pub constants: Table<f64>,
     /// `T.fromJson(text)` and `x.toJson()` calls, by call, with the type
     /// read or written (decision 0038, option j1).
-    pub json_calls: HashMap<ExprId, JsonCall>,
+    pub json_calls: Table<JsonCall>,
     /// The calls of decision 0039's `Duration` and `Instant`, by call.
-    pub time_calls: HashMap<ExprId, TimeCall>,
+    pub time_calls: Table<TimeCall>,
 }
 
 /// A call of decision 0039: each is arithmetic on a number of milliseconds.
@@ -335,7 +335,7 @@ fn in_shared(
     ast: &Ast,
     mut e: ExprId,
     managed: bool,
-    types: &HashMap<ExprId, Ty>,
+    types: &Table<Ty>,
     part: &dyn Fn(ExprId) -> bool,
 ) -> bool {
     loop {
@@ -931,11 +931,7 @@ pub fn analyze_with_requests(
     Analysis {
         exported_types,
         diagnostics,
-        types: checker
-            .expr_types
-            .into_iter()
-            .map(|(id, ty)| (id, ty.defaulted()))
-            .collect(),
+        types: checker.expr_types.map(|_, ty| ty.defaulted()),
         structs: checker
             .structs
             .into_iter()
@@ -953,11 +949,7 @@ pub fn analyze_with_requests(
         struct_instances: checker.struct_instances,
         enum_origins,
         enum_instances: checker.enum_instances,
-        method_calls: checker
-            .method_calls
-            .into_iter()
-            .map(|(id, call)| (id, call.public()))
-            .collect(),
+        method_calls: checker.method_calls.map(|_, call| call.public()),
         dyn_targets,
         exports,
         imported_methods: checker.imported_methods,
@@ -1115,30 +1107,30 @@ struct Checker<'a> {
     /// Types of the values returned so far, to infer a missing return type.
     returned: Vec<Ty>,
     /// Type of each expression checked so far.
-    expr_types: HashMap<ExprId, Ty>,
+    expr_types: Table<Ty>,
     /// The binding each name expression resolves to.
-    resolved: HashMap<ExprId, usize>,
+    resolved: Table<usize>,
     /// The arrow functions being checked, innermost last: each one's
     /// expression, how many bindings existed when it began, so that a name
     /// it reads among those is one it captures, and whether it is a value
     /// (decision 0026).
     arrows: Vec<(ExprId, usize, bool)>,
     /// The arrow functions checked as values, not given in place.
-    value_arrows: HashSet<ExprId>,
+    value_arrows: Marks,
     /// See [`Analysis::captures`].
-    captures: HashMap<ExprId, Vec<(Symbol, usize)>>,
+    captures: Table<Vec<(Symbol, usize)>>,
     /// See [`Analysis::escaping`].
-    escaping: HashSet<ExprId>,
+    escaping: Marks,
     /// The options narrowed to their value now, with the type of the option,
     /// and every name read so (decision 0028, option 2e).
     narrowed_now: HashMap<usize, Ty>,
-    narrowed: HashSet<ExprId>,
+    narrowed: Marks,
     /// The fields narrowed now, `child.parent` in the block of
     /// `if (child.parent.isSome())`: a binding, the fields' names from it,
     /// and the type of the option's value (finding F115).
     narrowed_fields: Vec<(usize, Vec<Symbol>, Ty)>,
     /// See [`Analysis::changed`].
-    changed: HashSet<ExprId>,
+    changed: Marks,
     /// See [`Analysis::mutations`].
     mutations: Vec<(usize, Span)>,
     /// See [`Analysis::parts`].
@@ -1148,17 +1140,17 @@ struct Checker<'a> {
     /// See [`ExportedTypes::changed`].
     changed_types: HashSet<usize>,
     /// The places written with `&`, and where, but the `inout` arguments.
-    marked: HashMap<ExprId, Span>,
+    marked: Vec<(ExprId, Span)>,
     /// See [`Analysis::constants`].
-    constants: HashMap<ExprId, f64>,
+    constants: Table<f64>,
     /// See [`Analysis::walked`].
-    walked: HashSet<ExprId>,
+    walked: Marks,
     /// See [`Analysis::math_calls`].
-    math_calls: HashSet<ExprId>,
+    math_calls: Marks,
     /// See [`Analysis::json_calls`].
-    json_calls: HashMap<ExprId, JsonCall>,
+    json_calls: Table<JsonCall>,
     /// See [`Analysis::time_calls`].
-    time_calls: HashMap<ExprId, TimeCall>,
+    time_calls: Table<TimeCall>,
     /// The `const`s an integer division initialised, by binding: that
     /// division (decision 0034, option d1, prototype).
     int_divisions: HashMap<usize, ExprId>,
@@ -1169,14 +1161,14 @@ struct Checker<'a> {
     /// The binding each variable or parameter declares, by the start of its name.
     declared: HashMap<u32, usize>,
     /// See [`Analysis::moves`].
-    moves: HashSet<ExprId>,
+    moves: Marks,
     enums: Vec<EnumDef>,
     /// The type parameters of the declaration being checked.
     generics: Vec<GenericParam>,
     struct_instances: generics::Instances<StructId>,
     enum_instances: generics::Instances<EnumId>,
     /// See [`Analysis::calls`].
-    calls: HashMap<ExprId, (FnId, Vec<Ty>)>,
+    calls: Table<(FnId, Vec<Ty>)>,
     /// See [`Analysis::written`].
     written: HashMap<(u32, u32), Ty>,
     /// Whether every generic structure and enumeration has its fields.
@@ -1192,7 +1184,7 @@ struct Checker<'a> {
     /// The interfaces each type implements.
     implements: HashSet<(methods::TypeKey, usize)>,
     /// See [`Analysis::method_calls`]; the receiver of an interface's method.
-    method_calls: HashMap<ExprId, methods::Target>,
+    method_calls: Table<methods::Target>,
     /// The type `Self` names here: the type of the `impl`, or the type that
     /// meets the interface whose methods are being declared.
     self_ty: Option<Ty>,
@@ -1289,35 +1281,35 @@ impl<'a> Checker<'a> {
             fns: Vec::new(),
             ret: None,
             returned: Vec::new(),
-            expr_types: HashMap::new(),
-            resolved: HashMap::new(),
+            expr_types: Table::default(),
+            resolved: Table::default(),
             arrows: Vec::new(),
-            value_arrows: HashSet::new(),
-            captures: HashMap::new(),
-            escaping: HashSet::new(),
+            value_arrows: Marks::default(),
+            captures: Table::default(),
+            escaping: Marks::default(),
             narrowed_now: HashMap::new(),
-            narrowed: HashSet::new(),
+            narrowed: Marks::default(),
             narrowed_fields: Vec::new(),
-            changed: HashSet::new(),
+            changed: Marks::default(),
             mutations: Vec::new(),
             parts: HashMap::new(),
             giving_shared: false,
             changed_types: HashSet::new(),
-            marked: HashMap::new(),
-            math_calls: HashSet::new(),
-            walked: HashSet::new(),
-            constants: HashMap::new(),
-            json_calls: HashMap::new(),
-            time_calls: HashMap::new(),
+            marked: Vec::new(),
+            math_calls: Marks::default(),
+            walked: Marks::default(),
+            constants: Table::default(),
+            json_calls: Table::default(),
+            time_calls: Table::default(),
             int_divisions: HashMap::new(),
             element_copies: HashMap::new(),
             declared: HashMap::new(),
-            moves: HashSet::new(),
+            moves: Marks::default(),
             enums: Vec::new(),
             generics: Vec::new(),
             struct_instances: HashMap::new(),
             enum_instances: HashMap::new(),
-            calls: HashMap::new(),
+            calls: Table::default(),
             written: HashMap::new(),
             templates_ready: false,
             endless_reported: HashSet::new(),
@@ -1325,7 +1317,7 @@ impl<'a> Checker<'a> {
             interfaces: Vec::new(),
             methods: HashMap::new(),
             implements: HashSet::new(),
-            method_calls: HashMap::new(),
+            method_calls: Table::default(),
             self_ty: None,
             tuple_templates: HashMap::new(),
         }
@@ -1401,7 +1393,7 @@ impl<'a> Checker<'a> {
             if index >= start {
                 continue;
             }
-            let captured = self.captures.entry(arrow).or_default();
+            let captured = self.captures.or_default(arrow);
             if !captured.contains(&(symbol, index)) {
                 captured.push((symbol, index));
                 refused |= value && !self.managed && changing.is_some();

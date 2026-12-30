@@ -1,0 +1,74 @@
+// A text or an array a `match` gives and that is only read: what one arm makes
+// and what another only lends, freed once each (finding F469).
+struct Person {
+  name: String,
+  tags: Array<String>,
+}
+
+enum Shape {
+  Named(String),
+  Sized(i32),
+}
+
+fn size(s: String): i32 {
+  return s.length;
+}
+
+fn total(xs: Array<i32>): i32 {
+  let sum = xs.length * 100;
+  for (const x of xs) {
+    sum += x;
+  }
+  return sum;
+}
+
+export fn added(b: bool, s: String): String {
+  return "a" + match (b) { true => s, false => "none" };
+}
+
+export fn shown(b: bool, s: String, t: String): String {
+  return `<${match (b) { true => s, false => `${t}!` }}>`;
+}
+
+export fn given(b: bool, s: String): i32 {
+  return size(match (b) { true => s, false => s + "xyz" });
+}
+
+export fn asked(b: bool, s: String): bool {
+  return match (b) { true => s, false => "none" } == "none";
+}
+
+export fn held(n: i32): String {
+  let out = "";
+  for (let i = 0; i < n; i += 1) {
+    const word = `${i}`;
+    out += match (i % 3) { 0 => word, 1 => `, ${word}`, _ => ";" };
+  }
+  return out;
+}
+
+export fn arrays(b: bool, xs: Array<i32>, ys: Array<i32>): i32 {
+  return total(match (b) { true => xs, false => ys }) +
+    total(match (b) { true => [1, 2], false => xs });
+}
+
+export fn walked(b: bool, xs: Array<i32>, ys: Array<i32>): i32 {
+  let sum = 0;
+  for (const x of match (b) { true => xs, false => ys }) {
+    sum = sum * 10 + x;
+  }
+  return sum;
+}
+
+export fn part(b: bool, n: i32): String {
+  const one = Person("Zoe", ["x", `y${n}`]);
+  const two = Person(`Ada${n}`, []);
+  return match (b) { true => one, false => two }.name +
+    match (b) { true => two, false => one }.tags.join("+");
+}
+
+export fn inside(n: i32, s: String): String {
+  const shape = match (n > 0) { true => Shape.Named(s.copy()), false => Shape.Sized(n) };
+  return "shape " +
+    match (shape) { Named(name) => name, Sized(k) => match (k) { 0 => "point", _ => s } };
+}

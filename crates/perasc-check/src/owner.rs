@@ -71,7 +71,7 @@ struct Uses {
     /// depend on the order of evaluation.
     inouts: Vec<(usize, Vec<String>, Span, String)>,
     /// Expressions inside a place already recorded whole.
-    inside: HashSet<ExprId>,
+    inside: perasc_syntax::ast::Marks,
 }
 
 /// Whether two places can be the same memory: one contains the other.

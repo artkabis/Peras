@@ -741,7 +741,7 @@ impl Chains<'_> {
     /// reads the pair, which must then be made.
     fn apart(&mut self, pair: usize, place: Var, element: Var) -> bool {
         let names = &self.analysis.names;
-        let mut left = names.values().filter(|b| **b == pair).count();
+        let mut left = names.iter().filter(|(_, b)| **b == pair).count();
         for id in self.ast.ids() {
             if let ExprKind::Field { base, name } = self.ast.expr(id).kind
                 && self.analysis.names.get(&base) == Some(&pair)

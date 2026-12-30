@@ -168,11 +168,11 @@ impl<'a> Verifier<'a> {
             self.problem(&format!("{what} on {given:?}, expected {types:?}"));
         }
         for arg in args {
-            // A buffer stored into an element is handed over to the array.
-            if arg.ty == Ty::Owned {
-                self.handed_over(arg);
-            } else {
-                self.expr(arg);
+            match arg.ty {
+                // A buffer stored into an element is handed over to the array.
+                Ty::Owned => self.handed_over(arg),
+                Ty::Borrowed => self.buffer(Some(arg)),
+                _ => self.expr(arg),
             }
         }
     }
@@ -237,23 +237,7 @@ impl<'a> Verifier<'a> {
                     (ty, _) => self.problem(&format!("{} on a {ty:?} expected", f.name())),
                 }
                 // The other buffers are lent too, but for a map's key, given.
-                let given: Vec<Ty> = rest.iter().map(|a| a.ty).collect();
-                if given != f.operands() {
-                    self.problem(&format!(
-                        "{} on {given:?}, expected {:?}",
-                        f.name(),
-                        f.operands()
-                    ));
-                }
-                for arg in rest {
-                    if arg.ty == Ty::Borrowed {
-                        self.buffer(Some(arg));
-                    } else if arg.ty == Ty::Owned {
-                        self.handed_over(arg);
-                    } else {
-                        self.expr(arg);
-                    }
-                }
+                self.operands(f.name(), rest, f.operands());
                 f.result()
             }
         };

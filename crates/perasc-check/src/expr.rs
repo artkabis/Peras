@@ -444,7 +444,7 @@ impl Checker<'_> {
                     Ty::Array(element) => *element,
                     Ty::Error => Ty::Error,
                     other => {
-                        self.report(errors::invalid_operator(span, "[]", &other));
+                        self.refuse(span, "[]", &other);
                         Ty::Error
                     }
                 }
@@ -460,7 +460,7 @@ impl Checker<'_> {
                 }
                 Ty::Error => Ty::Error,
                 other => {
-                    self.report(errors::invalid_operator(span, "?", &other));
+                    self.refuse(span, "?", &other);
                     Ty::Error
                 }
             },
@@ -619,7 +619,7 @@ impl Checker<'_> {
             UnaryOp::Not => {
                 let ty = self.infer(operand, Some(&Ty::Bool));
                 if !matches!(ty, Ty::Bool | Ty::Error) {
-                    self.report(errors::invalid_operator(span, "!", &ty));
+                    self.refuse(span, "!", &ty);
                 }
                 Ty::Bool
             }
@@ -633,7 +633,7 @@ impl Checker<'_> {
                 }
             }
             UnaryOp::Borrow => {
-                self.marked.insert(operand, span);
+                self.marked.push((operand, span));
                 let ty = self.infer(operand, expected);
                 if self.computed_written(operand) {
                     return Ty::Error;
@@ -689,7 +689,7 @@ impl Checker<'_> {
                 let ty = self.infer(side, Some(&Ty::Bool));
                 if !matches!(ty, Ty::Bool | Ty::Error) {
                     let side_span = self.ast.expr(side).span;
-                    self.report(errors::invalid_operator(side_span, op.symbol(), &ty));
+                    self.refuse(side_span, op.symbol(), &ty);
                 }
                 // Decision 0045: the right operand with what the left one
                 // proves, true for `&&`, false for `||`.
@@ -905,7 +905,7 @@ impl Checker<'_> {
                 }
                 self.check_args(args, &[]);
                 if ty != Ty::Error {
-                    self.report(errors::invalid_operator(callee_expr.span, "()", &ty));
+                    self.refuse(callee_expr.span, "()", &ty);
                 }
                 Ty::Error
             }
@@ -998,7 +998,7 @@ impl Checker<'_> {
                 }
                 self.check_args(args, &[]);
                 if ty != Ty::Error {
-                    self.report(errors::invalid_operator(name_span, "()", &ty));
+                    self.refuse(name_span, "()", &ty);
                 }
                 Ty::Error
             }
@@ -1131,7 +1131,7 @@ impl Checker<'_> {
     pub(crate) fn stray_marks(&mut self) {
         let known = |d: &Diagnostic| d.code == codes::INOUT_MARKER;
         if self.diagnostics.iter().all(known) {
-            for span in std::mem::take(&mut self.marked).into_values() {
+            for (_, span) in std::mem::take(&mut self.marked) {
                 self.report(errors::inout_marker(span, false));
             }
         }
@@ -1151,7 +1151,11 @@ impl Checker<'_> {
                     ExprKind::Unary {
                         op: UnaryOp::Borrow,
                         operand,
-                    } => break self.marked.remove(&operand).is_some(),
+                    } => {
+                        let held = self.marked.len();
+                        self.marked.retain(|(marked, _)| *marked != operand);
+                        break self.marked.len() < held;
+                    }
                     _ => break false,
                 }
             };
@@ -1493,6 +1497,12 @@ impl Checker<'_> {
         }
     }
 
+    /// `E0221`: an operator its operand does not take.
+    #[inline(never)]
+    pub(crate) fn refuse(&mut self, span: Span, op: &str, ty: &Ty) {
+        self.report(errors::invalid_operator(span, op, ty));
+    }
+
     /// `E0221`, or `E0228` with the constraint to add when the operand is a
     /// type parameter.
     pub(crate) fn invalid_operator(&mut self, span: Span, op: &str, ty: &Ty, bound: Bound) {
@@ -1510,7 +1520,7 @@ impl Checker<'_> {
             self.report(d);
             return;
         }
-        self.report(errors::invalid_operator(span, op, ty));
+        self.refuse(span, op, ty);
     }
 }
 

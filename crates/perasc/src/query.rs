@@ -306,7 +306,7 @@ impl Opened {
         }
         // A name read: the declaration the checker resolved it to.
         let mut best: Option<(Span, usize)> = None;
-        for (id, b) in &self.analysis.names {
+        for (id, b) in self.analysis.names.iter() {
             let s = self.ast.expr(*id).span;
             if inside(s) && best.is_none_or(|(o, _)| s.end - s.start < o.end - o.start) {
                 best = Some((s, *b));
@@ -420,7 +420,7 @@ impl Opened {
         let d = &self.decls[i];
         let mut spans = vec![d.span];
         if let Some(b) = d.binding {
-            for (id, n) in &self.analysis.names {
+            for (id, n) in self.analysis.names.iter() {
                 if *n == b {
                     spans.push(self.ast.expr(*id).span);
                 }
@@ -464,7 +464,7 @@ impl Opened {
         let ends = self.source.get(..dot as usize)?.trim_end().len();
         let ends = u32::try_from(ends).ok()?;
         let mut best: Option<(u32, Ty)> = None;
-        for (id, ty) in &self.analysis.types {
+        for (id, ty) in self.analysis.types.iter() {
             let s = self.ast.expr(*id).span;
             if s.end == ends
                 && best.as_ref().is_none_or(|(start, _)| s.start < *start)

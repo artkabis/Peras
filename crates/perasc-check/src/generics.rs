@@ -576,7 +576,7 @@ impl Checker<'_> {
             spans.get(i).filter(|s| span.end <= s.end).map(|_| i)
         };
         let mut exprs: Vec<Vec<Ty>> = vec![Vec::new(); spans.len()];
-        for (id, ty) in &self.expr_types {
+        for (id, ty) in self.expr_types.iter() {
             if let Some(list) = owner(ast.expr(*id).span).and_then(|f| exprs.get_mut(f)) {
                 list.push(ty.clone());
             }
@@ -587,12 +587,12 @@ impl Checker<'_> {
             }
         }
         let mut calls: Vec<Vec<(ExprId, Callee)>> = vec![Vec::new(); spans.len()];
-        for (id, (callee, args)) in &self.calls {
+        for (id, (callee, args)) in self.calls.iter() {
             if let Some(list) = owner(ast.expr(*id).span).and_then(|f| calls.get_mut(f)) {
                 list.push((*id, Callee::Fn(*callee, args.clone())));
             }
         }
-        for (id, target) in &self.method_calls {
+        for (id, target) in self.method_calls.iter() {
             if let crate::methods::Target::Interface {
                 method, receiver, ..
             } = target

@@ -106,7 +106,7 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
     (
         "$ov",
         &["$overflow"],
-        "const $ov = (r, lo, hi) => (r >= lo && r <= hi ? r : $overflow());",
+        "const $ov = (r, lo, hi) => (r >= lo && r <= hi ? r + 0 : $overflow());",
     ),
     (
         "$ov64",

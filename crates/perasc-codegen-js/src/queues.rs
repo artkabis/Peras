@@ -15,7 +15,7 @@ impl Module<'_> {
             return false;
         };
         // How many uses are left to know.
-        let named = self.analysis.names.values().filter(|&b| b == binding);
+        let named = self.analysis.names.iter().filter(|(_, b)| *b == binding);
         let (mut left, mut shifts) = (named.count(), false);
         for e in &self.ast.exprs {
             if let ExprKind::Field { base, name } = &e.kind

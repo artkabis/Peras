@@ -61,6 +61,136 @@ pub struct Ident {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ExprId(u32);
 
+/// What is known of some expressions, found by their number: a small number for
+/// each expression of the module, where its value is. A hash table per kind of
+/// value cost `perasc` 1.4 KB of code each, and a hash at every look (F471).
+#[derive(Debug, Clone)]
+pub struct Table<T> {
+    /// Where the value of each expression is in `values`, from one.
+    at: Vec<u32>,
+    values: Vec<(ExprId, T)>,
+}
+
+impl<T> Default for Table<T> {
+    fn default() -> Self {
+        Self {
+            at: Vec::new(),
+            values: Vec::new(),
+        }
+    }
+}
+
+/// The place of `id` in `at`, made if there is none.
+#[inline(never)]
+fn place(at: &mut Vec<u32>, id: ExprId) -> &mut u32 {
+    let index = usize::try_from(id.0).unwrap_or(0);
+    if at.len() <= index {
+        at.resize(index + 1, 0);
+    }
+    &mut at[index]
+}
+
+impl<T> Table<T> {
+    fn index(&self, id: ExprId) -> Option<usize> {
+        let at = *self.at.get(usize::try_from(id.0).ok()?)?;
+        usize::try_from(at).ok()?.checked_sub(1)
+    }
+
+    /// The value of an expression.
+    #[must_use]
+    pub fn get(&self, id: &ExprId) -> Option<&T> {
+        self.values.get(self.index(*id)?).map(|(_, value)| value)
+    }
+
+    /// Whether an expression has a value.
+    #[must_use]
+    pub fn contains_key(&self, id: &ExprId) -> bool {
+        self.index(*id).is_some()
+    }
+
+    /// Gives an expression its value, in place of the one it had.
+    pub fn insert(&mut self, id: ExprId, value: T) {
+        if let Some(known) = self.index(id).and_then(|at| self.values.get_mut(at)) {
+            known.1 = value;
+            return;
+        }
+        self.values.push((id, value));
+        *place(&mut self.at, id) = u32::try_from(self.values.len()).unwrap_or(0);
+    }
+
+    /// The value of an expression, made by default if it has none.
+    pub fn or_default(&mut self, id: ExprId) -> &mut T
+    where
+        T: Default,
+    {
+        let at = self.index(id).unwrap_or_else(|| {
+            self.insert(id, T::default());
+            self.values.len() - 1
+        });
+        &mut self.values[at].1
+    }
+
+    /// The same expressions, each value given by `f`.
+    pub fn map<U>(self, mut f: impl FnMut(ExprId, T) -> U) -> Table<U> {
+        let values = self.values.into_iter();
+        Table {
+            at: self.at,
+            values: values.map(|(id, value)| (id, f(id, value))).collect(),
+        }
+    }
+
+    /// Every value, with its expression, in the order they were given.
+    pub fn iter(&self) -> impl Iterator<Item = (&ExprId, &T)> {
+        self.values.iter().map(|(id, value)| (id, value))
+    }
+
+    /// Whether no expression has a value.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.values.is_empty()
+    }
+}
+
+/// Some expressions, found by their number.
+#[derive(Debug, Default, Clone)]
+pub struct Marks(Vec<u32>);
+
+impl Marks {
+    /// Marks an expression; whether it was not marked yet.
+    pub fn insert(&mut self, id: ExprId) -> bool {
+        let mark = place(&mut self.0, id);
+        std::mem::replace(mark, 1) == 0
+    }
+
+    /// Forgets an expression.
+    pub fn remove(&mut self, id: &ExprId) {
+        *place(&mut self.0, *id) = 0;
+    }
+
+    /// Whether an expression is marked.
+    #[must_use]
+    pub fn contains(&self, id: &ExprId) -> bool {
+        let index = usize::try_from(id.0).unwrap_or(usize::MAX);
+        self.0.get(index).is_some_and(|mark| *mark != 0)
+    }
+
+    /// Every expression marked, in their order.
+    pub fn iter(&self) -> impl Iterator<Item = ExprId> {
+        (0_u32..)
+            .zip(&self.0)
+            .filter(|(_, mark)| **mark != 0)
+            .map(|(n, _)| ExprId(n))
+    }
+}
+
+impl Extend<ExprId> for Marks {
+    fn extend<I: IntoIterator<Item = ExprId>>(&mut self, ids: I) {
+        for id in ids {
+            self.insert(id);
+        }
+    }
+}
+
 /// A parsed module.
 #[derive(Debug, Default, Clone)]
 pub struct Ast {
