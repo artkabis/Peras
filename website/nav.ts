@@ -1,5 +1,6 @@
 // The site's navigation: sections and their pages, in reading order. A page is
 // a path under docs/<lang>/, without `.md`; English and French share the list.
+// The decisions follow by themselves, every one, in the order of their numbers.
 
 export type Lang = "en" | "fr";
 
@@ -65,36 +66,12 @@ export const sections: Section[] = [
       "research",
       "garden",
       "stream",
+      "observatory",
+      "mnemosyne",
       "findings",
+      "ideas",
+      "publishing",
       "kickoff-plan",
-      "decisions/0001-webassembly-backend",
-      "decisions/0002-tlsf-allocator",
-      "decisions/0003-runtime-proved-at-compile-time",
-      "decisions/0004-strings-without-allocation",
-      "decisions/0005-maps-and-sets",
-      "decisions/0006-licensing",
-      "decisions/0007-threads-over-shared-memory",
-      "decisions/0008-managed-mode",
-      "decisions/0009-browser-and-resources",
-      "decisions/0010-calling-javascript",
-      "decisions/0011-what-to-build-next",
-      "decisions/0012-cost-on-the-machine",
-      "decisions/0013-garden-of-apeiron",
-      "decisions/0014-data-at-scale",
-      "decisions/0015-stream-measured",
-      "decisions/0016-faster-from-the-literature",
-      "decisions/0017-aggregating-without-copies",
-      "decisions/0018-large-maps",
-      "decisions/0019-reading-fields",
-      "decisions/0020-text-as-bytes",
-      "decisions/0021-phases-4-and-5",
-      "decisions/0022-owned-modules",
-      "decisions/0023-module-variables",
-      "decisions/0024-integer-types",
-      "decisions/0025-moved-fields-and-function-values",
-      "decisions/0026-closures",
-      "decisions/0027-closures-over-the-heap",
-      "decisions/0028-options-and-moves",
     ],
   },
 ];
@@ -110,6 +87,10 @@ export interface Words {
   edit: string;
   theme: string;
   menu: string;
+  /** The title of the decisions' list. */
+  decisions: string;
+  /** The home page's part that holds the pages to try. */
+  lab: string;
   other: string;
   copy: string;
   copied: string;
@@ -148,6 +129,8 @@ export const words: Record<Lang, Words> = {
     edit: "Edit this page on GitHub",
     theme: "Switch between light and dark",
     menu: "Menu",
+    decisions: "Decisions",
+    lab: "Laboratory",
     other: "Français",
     copy: "Copy",
     copied: "Copied",
@@ -179,6 +162,8 @@ export const words: Record<Lang, Words> = {
     edit: "Modifier cette page sur GitHub",
     theme: "Passer du clair au sombre",
     menu: "Menu",
+    decisions: "Décisions",
+    lab: "Laboratoire",
     other: "English",
     copy: "Copier",
     copied: "Copié",

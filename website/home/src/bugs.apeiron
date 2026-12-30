@@ -1,0 +1,35 @@
+// The bugs of the home page: a tab shows its own and puts the others away.
+// Each listener has an owner, the group given back, and stops with it.
+
+fn show(names: Array<String>, chosen: String): void {
+  for (const name of names) {
+    const current = name == chosen;
+    match (document.getElementById(`tab-${name}`)) {
+      Some(tab) => tab.setAttribute("aria-selected", `${current}`),
+      None => log(`no tab for ${name}`),
+    }
+    match (document.getElementById(`bug-${name}`)) {
+      Some(bug) => {
+        if (current) {
+          bug.removeClass("away");
+        } else {
+          bug.addClass("away");
+        }
+      }
+      None => log(`no bug for ${name}`),
+    }
+  }
+}
+
+/** Listens to the tab of each bug of `names`, and shows the first. */
+export fn listen(names: Array<String>): Group {
+  const tabs = Group.new();
+  for (const name of names) {
+    match (document.getElementById(`tab-${name}`)) {
+      Some(tab) => tabs.add(tab.on("click", (e) => show(names, name))),
+      None => log(`no tab for ${name}`),
+    }
+  }
+  show(names, names[0]);
+  return tabs;
+}

@@ -1,0 +1,177 @@
+// The home page as a reader meets it, built as it is online: its picture, its
+// tabs, both languages, and every way it opens.
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { build, preview, type PreviewServer } from "vite";
+import { address, googleVerification } from "../../site.ts";
+import { root } from "../data.ts";
+import { everyPage } from "../sitemap.ts";
+
+const out = mkdtempSync(join(tmpdir(), "peras-home-"));
+const configFile = join(import.meta.dirname, "..", "vite.config.ts");
+let server: PreviewServer;
+let browser: Browser;
+let at: string;
+const read = (file: string): string => readFileSync(join(out, file), "utf8");
+
+/** A page opened, and every error it said. */
+async function open(path: string, options: Parameters<Browser["newContext"]>[0] = {}) {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, ...options });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await page.goto(at + path);
+  return { page, errors };
+}
+
+/** Where the picture has light, as the middle of it, and how many points do. */
+const light = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>("#sky");
+    const data = canvas?.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+    let [lit, sum] = [0, 0];
+    for (let i = 3; i < (data?.length ?? 0); i += 4) {
+      if ((data?.[i] ?? 0) > 40) lit += 1;
+      sum += data?.[i] ?? 0;
+    }
+    return { lit, sum };
+  });
+
+beforeAll(async () => {
+  await build({ configFile, logLevel: "warn", build: { outDir: out, emptyOutDir: true } });
+  server = await preview({ configFile, build: { outDir: out }, preview: { port: 0 } });
+  at = server.resolvedUrls?.local[0] ?? "";
+  browser = await chromium.launch({
+    ...(process.env.PERAS_CHROMIUM ? { executablePath: process.env.PERAS_CHROMIUM } : {}),
+  });
+}, 120_000);
+
+afterAll(async () => {
+  await browser.close();
+  await server.close();
+  rmSync(out, { recursive: true, force: true });
+});
+
+describe("the home page", () => {
+  it("draws its picture, says what it costs, and changes its form", async () => {
+    const { page, errors } = await open("en/index.html");
+    await page.waitForFunction(
+      () => /\d grains.*\d\sms/.test(document.querySelector("#live")?.textContent ?? ""),
+      undefined,
+      { timeout: 30_000 },
+    );
+    expect((await light(page)).lit).toBeGreaterThan(1000);
+    await page.click('[data-form="apeiron"]');
+    expect(await page.getAttribute('[data-form="apeiron"]', "aria-pressed")).toBe("true");
+    expect(await page.getAttribute('[data-form="peras"]', "aria-pressed")).toBe("false");
+    expect(errors).toEqual([]);
+  });
+
+  it("draws one still picture for who asks for less movement", async () => {
+    const { page, errors } = await open("fr/index.html", { reducedMotion: "reduce" });
+    await page.waitForFunction(() => document.querySelector("#live")?.textContent !== "");
+    const first = await light(page);
+    await page.waitForTimeout(400);
+    expect(await light(page)).toEqual(first);
+    expect(first.lit).toBeGreaterThan(1000);
+    expect(errors).toEqual([]);
+  });
+
+  it("shows one bug at a time, as the compiler says it, in both languages", async () => {
+    for (const [lang, word] of [
+      ["en", "released as soon as"],
+      ["fr", "libérée dès"],
+    ] as const) {
+      const { page } = await open(`${lang}/index.html`, { reducedMotion: "reduce" });
+      const tabs = page.locator("[role=tab]");
+      expect(await tabs.count()).toBe(4);
+      expect(await page.locator(".bug:visible").count()).toBe(1);
+      expect(await page.locator(".bug:visible .bug-title").textContent()).toContain(word);
+      for (let i = 1; i < 4; i++) {
+        await tabs.nth(i).click();
+        expect(await page.locator(".bug:visible").count()).toBe(1);
+        expect(await tabs.nth(i).getAttribute("aria-selected")).toBe("true");
+      }
+      await tabs.nth(3).press("ArrowRight");
+      expect(await tabs.nth(0).getAttribute("aria-selected")).toBe("true");
+    }
+  });
+
+  it("keeps its tabs and its words where the module does not load", async () => {
+    const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const page = await context.newPage();
+    await page.route(/\.wasm$/, (route) => route.abort());
+    await page.goto(`${at}en/index.html`);
+    await page.locator(".forms").waitFor({ state: "detached" });
+    await page.locator("[role=tab]").nth(2).click();
+    expect(await page.locator(".bug:visible").getAttribute("id")).toContain("w07");
+    await context.close();
+  });
+
+  it("fits a phone, with nothing past its edge", async () => {
+    const { page } = await open("fr/index.html", {
+      viewport: { width: 360, height: 740 },
+      reducedMotion: "reduce",
+    });
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(wide).toBeLessThanOrEqual(360);
+  });
+
+  it("opens in the reader's language, until they choose another", async () => {
+    const french = await open("", { locale: "fr-FR", reducedMotion: "reduce" });
+    await french.page.waitForURL(/\/fr\/index\.html$/);
+    await french.page.click("a.lang");
+    await french.page.waitForURL(/\/en\/index\.html$/);
+    await french.page.goto(at);
+    expect(await french.page.getAttribute("html", "lang")).toBe("en");
+    const english = await open("", { locale: "de-DE", reducedMotion: "reduce" });
+    expect(await english.page.getAttribute("html", "lang")).toBe("en");
+    expect(new URL(english.page.url()).pathname).toBe("/");
+  });
+
+  it("leads to what exists, by the same ways in both languages", () => {
+    const pages = new Set(everyPage().map((one) => one.at));
+    const ways = ["en", "fr"].map((lang) => {
+      const html = read(`${lang}/index.html`);
+      const links = [...html.matchAll(/ href="([^"]+)"/g)].map((m) => m[1] ?? "");
+      for (const link of links) {
+        if (link.startsWith("#")) {
+          expect(html, link).toContain(`id="${link.slice(1)}"`);
+        } else if (link.startsWith("https://github.com/artkabis/Peras/blob/main/")) {
+          expect(existsSync(join(root, link.split("/blob/main/")[1] ?? "")), link).toBe(true);
+        } else if (!link.startsWith("https:")) {
+          const { pathname } = new URL(link, `https://site/${lang}/index.html`);
+          const path = pathname.slice(1);
+          const known =
+            pages.has(path) ||
+            pages.has(path.replace(/index\.html$/, "")) ||
+            path === "en/index.html" ||
+            existsSync(join(out, path));
+          expect(known, `${lang}: ${link}`).toBe(true);
+        }
+      }
+      return links.length;
+    });
+    expect(ways[0]).toBe(ways[1]);
+  });
+
+  it("tells search engines who owns the site, on its root alone, and every page it has", () => {
+    expect(read("index.html")).toContain(googleVerification);
+    expect(read("en/index.html")).not.toContain(googleVerification);
+    expect(read("fr/index.html")).not.toContain(googleVerification);
+    const plan = read("sitemap.xml");
+    const said = [...plan.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? "");
+    expect(new Set(said).size).toBe(said.length);
+    expect(said).toContain(address);
+    expect(said).toContain(`${address}fr/`);
+    expect(said).toContain(`${address}en/docs.html`);
+    expect(said).toContain(`${address}infinities/`);
+    expect(said.length).toBeGreaterThan(400);
+  });
+});

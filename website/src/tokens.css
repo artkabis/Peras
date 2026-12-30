@@ -1,0 +1,56 @@
+/* The site's colours and faces, in light and in dark: the documentation's and
+   the home page's. */
+:root {
+  --bg: #fbfaf8;
+  --bg-soft: #f2f0ec;
+  --fg: #1c1b19;
+  --muted: #66625b;
+  --line: #e2ded6;
+  /* Every text colour reads at 4.8:1 or more on every background below
+     (WCAG AA asks 4.5:1), in both themes. */
+  --accent: #a34b26;
+  --accent-soft: #f6e6dc;
+  --code-bg: #f4f2ee;
+  --compiled: #1d7248;
+  --checked: #7a611b;
+  --planned: #6758af;
+  --error: #b42a3a;
+  --radius: 8px;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141412;
+    --bg-soft: #1c1b19;
+    --fg: #ebe8e2;
+    --muted: #a39e94;
+    --line: #2e2c28;
+    --accent: #f08a5d;
+    --accent-soft: #3a2519;
+    --code-bg: #1d1c1a;
+    --compiled: #5ccf95;
+    --checked: #e3c26b;
+    --planned: #a99bf0;
+    --error: #f27a88;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #141412;
+  --bg-soft: #1c1b19;
+  --fg: #ebe8e2;
+  --muted: #a39e94;
+  --line: #2e2c28;
+  --accent: #f08a5d;
+  --accent-soft: #3a2519;
+  --code-bg: #1d1c1a;
+  --compiled: #5ccf95;
+  --checked: #e3c26b;
+  --planned: #a99bf0;
+  --error: #f27a88;
+  color-scheme: dark;
+}

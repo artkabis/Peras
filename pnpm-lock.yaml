@@ -312,6 +312,18 @@ importers:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@26.6.6)
 
+  website/home:
+    devDependencies:
+      shiki:
+        specifier: 4.6.0
+        version: 4.6.0
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@26.6.6)
+      vite-plugin-peras:
+        specifier: workspace:*
+        version: link:../../packages/vite-plugin-peras
+
 packages:
 
   '@antfu/install-pkg@2.1.0':

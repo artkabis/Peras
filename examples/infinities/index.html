@@ -852,10 +852,13 @@
       <button id="hear" type="button" aria-pressed="false">Travel with sound</button>
     </div>
     <script>
-      // Before anything else: what fails is said, never a black page; in French
-      // where the browser's main language is French (I099).
+      // Before anything else: what fails is said, never a black page; in the
+      // language the address asks for, `?lang=fr`, or else in French where the
+      // browser's main language is French (I099).
       {
-        const french = /^fr(-|$)/i.test(navigator.language);
+        const asked = new URLSearchParams(location.search).get("lang");
+        const french = asked === null ? /^fr(-|$)/i.test(navigator.language) : asked === "fr";
+        if (french) document.documentElement.lang = "fr";
         const doing = document.getElementById("doing");
         if (french) doing.textContent = doing.dataset.fr;
         const say = (why) => {
@@ -1124,10 +1127,9 @@
       </dialog>
     </main>
     <script>
-      // The page is written in English; in French where the browser's main
-      // language is French (I099). Before the program runs.
-      if (/^fr(-|$)/i.test(navigator.language)) {
-        document.documentElement.lang = "fr";
+      // The page is written in English; in French where the first script found
+      // that it is to be. Before the program runs.
+      if (document.documentElement.lang === "fr") {
         document.title = "Les deux infinis";
         for (const e of document.querySelectorAll("[data-fr]")) e.textContent = e.dataset.fr;
         for (const e of document.querySelectorAll("[data-fr-text]"))
