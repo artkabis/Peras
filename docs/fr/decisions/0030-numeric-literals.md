@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0030-numeric-literals.md](../../en/decisions/0030-numeric-literals.md)._
 
-_État : protocole enregistré le 2026-11-17 (commit `f73b8f6`), avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées à `bb91877` ; option b acceptée par le propriétaire le 2026-11-17. Il répond au constat F112, la première des corrections que le propriétaire a ordonnées après la [décision 0029](0029-pond-of-lanterns.md)._
+_Statut : protocole enregistré le 2026-11-17 (commit `f73b8f6`), avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées à `bb91877` ; option b acceptée par le propriétaire le 2026-11-17. Il répond au constat F112, la première des corrections que le propriétaire a ordonnées après la [décision 0029](0029-pond-of-lanterns.md)._
 
 ## Contexte
 

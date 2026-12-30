@@ -2,6 +2,8 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0004-strings-without-allocation.md](../../en/decisions/0004-strings-without-allocation.md)._
 
+_Statut : décidée le 2026-11-09, et construite ([état](#état)) ; les chaînes qu’elle laissait pour plus tard font une seule boucle depuis la [décision 0094](0094-chains-walks-and-pairs.md), du 2026-12-28._
+
 ## Contexte
 
 Le noyau `words` du [banc d’essai dans le navigateur](../../../bench/README.fr.md#banc-dessai-dans-le-navigateur-benchbrowser) compte les mots d’un texte d’un million de caractères :

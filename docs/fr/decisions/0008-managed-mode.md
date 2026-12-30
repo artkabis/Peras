@@ -2,6 +2,8 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0008-managed-mode.md](../../en/decisions/0008-managed-mode.md)._
 
+_Statut : décidée le 2026-11-10, et construite : son étape 1 ([état](#état)), puis le navigateur avec la [décision 0009](0009-browser-and-resources.md)._
+
 ## Contexte
 
 La [spécification](../spec.md#mode-managed) donne à Peras deux modes, fixés par l’extension du fichier : les modules owned (`.peras`), compilés en WebAssembly, et les modules managed (`.apeiron`), compilés en JavaScript pour ce qui parle au navigateur. Les modules owned sont construits. `perasc-codegen-js` est une crate vide, et le plugin Vite refuse les fichiers `.apeiron`. Une application écrit encore son interface en TypeScript, et appelle ses modules owned à travers un chargeur qui convertit chaque valeur à la frontière.

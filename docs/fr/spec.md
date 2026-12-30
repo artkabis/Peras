@@ -325,6 +325,6 @@ Six étapes, chacune fermée par un critère vérifiable. Durée estimée en sol
 6. **Intégration** (3 semaines) : plugin Vite, overlay d'erreurs, adaptateur Vitest, source maps, `--watch`, audits en CI.
    - Critère : `pnpm create peras` produit un projet qui build, teste et passe les audits.
 
-Questions ouvertes :
+La question laissée ouverte, et sa réponse :
 
-- [ ] Faut-il autoriser `Rc<T>` dès le MVP ?
+- [x] `Rc<T>` : autorisé, en lecture seule et copié à l’écriture, dans les modules owned depuis le 2026-11-17 ([décision 0032](decisions/0032-shared-values.md)) et dans les managed ([décision 0033](decisions/0033-shared-values-in-managed-modules.md)).

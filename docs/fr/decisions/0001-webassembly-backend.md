@@ -2,7 +2,7 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0001-webassembly-backend.md](../../en/decisions/0001-webassembly-backend.md)._
 
-**Statut :** acceptée, 4 novembre 2026, avec les amendements sur les garanties ci-dessous. Le plan de démarrage et la spec la suivent.
+_Statut : acceptée le 2026-11-04, avec les amendements sur les garanties ci-dessous, et construite. Le plan de démarrage et la spec la suivent._
 
 ## Contexte
 

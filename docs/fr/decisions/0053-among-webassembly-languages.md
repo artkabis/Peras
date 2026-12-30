@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0053-among-webassembly-languages.md](../../en/decisions/0053-among-webassembly-languages.md)._
 
-_Statut : protocole enregistré le 2026-11-30, avant toute mesure et avant qu’aucune source soit lue ; écarts consignés le même jour, avant toute mesure : AssemblyScript trouvé dans le dépôt (constat M049), sa dépendance laissée au propriétaire, et les ponts calibrés par Rust. Demandée par le propriétaire le 2026-11-30 : où se situe Peras face à Rust avec wasm-bindgen, AssemblyScript, C++ avec Emscripten et MoonBit, les choix qu’une équipe pèse avant d’écrire un module pour le web. Le propriétaire a choisi d’abord la règle telle qu’elle est, puis les autres voies si elle ne décide pas : l’étape 1 ci-dessous, puis l’étape 2. Une étude, non un changement du compilateur._
+_Statut : **ouverte** : le protocole seul, rien de lu ni de mesuré encore. Protocole enregistré le 2026-11-30, avant toute mesure et avant qu’aucune source soit lue ; écarts consignés le même jour, avant toute mesure : AssemblyScript trouvé dans le dépôt (constat M049), sa dépendance laissée au propriétaire, et les ponts calibrés par Rust. Demandée par le propriétaire le 2026-11-30 : où se situe Peras face à Rust avec wasm-bindgen, AssemblyScript, C++ avec Emscripten et MoonBit, les choix qu’une équipe pèse avant d’écrire un module pour le web. Le propriétaire a choisi d’abord la règle telle qu’elle est, puis les autres voies si elle ne décide pas : l’étape 1 ci-dessous, puis l’étape 2. Une étude, non un changement du compilateur._
 
 ## Contexte
 

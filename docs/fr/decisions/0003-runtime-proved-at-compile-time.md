@@ -2,6 +2,8 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0003-runtime-proved-at-compile-time.md](../../en/decisions/0003-runtime-proved-at-compile-time.md)._
 
+_Statut : décidée le 2026-11-09._
+
 ## Contexte
 
 L'[architecture technique](../architecture.md) propose d'exécuter les modules possédés comme un « micro-OS virtuel » dans la mémoire WebAssembly :

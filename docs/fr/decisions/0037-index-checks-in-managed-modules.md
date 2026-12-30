@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0037-index-checks-in-managed-modules.md](../../en/decisions/0037-index-checks-in-managed-modules.md)._
 
-_État : protocole enregistré le 2026-11-17, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées au commit `338eceb` ; o1 retenue par le propriétaire le 2026-11-17. Il répond au constat F221, que le profil de la [décision 0029](0029-pond-of-lanterns.md) a expliqué : le module managed du bassin, construit pour la production, prend 2,62 fois le temps du TypeScript dans Node, et 1,09 une fois ses vérifications d’indice écrites comme des accès directs. Sous la règle du propriétaire du 2026-11-17, l’option retenue doit être une amélioration, jamais une régression._
+_Statut : protocole enregistré le 2026-11-17, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées au commit `338eceb` ; o1 retenue par le propriétaire le 2026-11-17. Il répond au constat F221, que le profil de la [décision 0029](0029-pond-of-lanterns.md) a expliqué : le module managed du bassin, construit pour la production, prend 2,62 fois le temps du TypeScript dans Node, et 1,09 une fois ses vérifications d’indice écrites comme des accès directs. Sous la règle du propriétaire du 2026-11-17, l’option retenue doit être une amélioration, jamais une régression._
 
 ## Contexte
 

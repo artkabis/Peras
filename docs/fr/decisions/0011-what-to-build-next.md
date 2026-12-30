@@ -2,6 +2,8 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0011-what-to-build-next.md](../../en/decisions/0011-what-to-build-next.md)._
 
+_Statut : décidée le 2026-11-11, ses étapes faites ([avancement](#avancement)) ; la suite à construire a été mesurée de nouveau par la [décision 0046](0046-what-to-build-next-again.md)._
+
 ## Contexte
 
 Le mode managed se compile désormais en JavaScript ([0008](0008-managed-mode.md)), atteint le navigateur avec des ressources libérées par leur propriétaire ([0009](0009-browser-and-resources.md)), et appelle JavaScript et npm avec chaque valeur vérifiée ([0010](0010-calling-javascript.md)). Une évaluation du projet a demandé s’il apporte une vraie valeur face à TypeScript, ou s’il est naïf, et a listé plusieurs directions sans les classer : les fonctions fléchées à instructions, la règle contre l’état mutable de module, un tri avec comparaison, les structures entre modules, et davantage du navigateur.
@@ -28,7 +30,7 @@ TypeScript n’arrête rien des écouteurs et minuteurs laissés en marche (troi
 
 - **Un `await` oublié** : typescript-eslint le refuse, Peras non. Corrigé : [E0248](../errors/E0248.md).
 - **Un indice au-delà de la fin** : TypeScript le refuse à la compilation (`noUncheckedIndexedAccess`) ; Peras l’arrête à l’exécution, avec l’indice et la longueur.
-- **Un total au-delà de 2³¹ dans un `i32`** : il se replie en silence en Peras, là où le `number` de JavaScript est exact jusqu’à 2⁵³. Encore ouvert : voir le point 5 plus bas.
+- **Un total au-delà de 2³¹ dans un `i32`** : il se replie en silence en Peras, là où le `number` de JavaScript est exact jusqu’à 2⁵³. Répondu depuis par l’étape 5 plus bas : un build de développement s’y arrête.
 
 Deux messages étaient trompeurs, et sont corrigés : un élément qui peut manquer était signalé comme une constante modifiée, et une ressource gardée dans une variable de module comme libérée aussitôt. TypeScript et Peras manquent tous deux un alias qui trie le tableau de l’appelant.
 

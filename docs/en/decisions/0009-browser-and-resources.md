@@ -2,6 +2,8 @@
 
 _French translation: [../../fr/decisions/0009-browser-and-resources.md](../../fr/decisions/0009-browser-and-resources.md)._
 
+_Status: decided on 2026-11-10, and built ([status](#status))._
+
 ## Context
 
 Step 1 of managed mode ([decision 0008](0008-managed-mode.md)) compiles `.apeiron` modules to JavaScript, but they could not reach the browser: a managed module received values and returned them, and TypeScript called the DOM. The [spec](../spec.md#managed-mode-apeiron) plans two things for step 2: typed browser APIs, and ownership for **resources** only, the listeners, timers and requests whose leaks are the usual ones in a web application, a reference that stays attached rather than a missing free.

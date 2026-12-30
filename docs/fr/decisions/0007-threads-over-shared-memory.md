@@ -2,6 +2,8 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0007-threads-over-shared-memory.md](../../en/decisions/0007-threads-over-shared-memory.md)._
 
+_Statut : décidée le 2026-11-10, et construite ([statut](#statut))._
+
 ## Contexte
 
 Une page web dispose de plusieurs cœurs, et un module Peras en utilise un. Le [benchmark des Web Workers](../../../bench/README.fr.md#web-workers) exécute aujourd’hui un noyau dans N workers, chacun avec sa propre instance du module et sa propre mémoire. Les données entrent et sortent par copie, et les copies décident du résultat :

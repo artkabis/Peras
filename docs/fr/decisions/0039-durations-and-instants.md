@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0039-durations-and-instants.md](../../en/decisions/0039-durations-and-instants.md)._
 
-_État : protocole enregistré le 2026-11-18, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées au commit `370b4ce` ; t1 retenue par le propriétaire le 2026-11-23. Il répond à la ligne « temps » de la phase 3 de la [feuille de route](../reference/roadmap.md), durées et instants ; les dates du calendrier et les fuseaux horaires sont laissés à une décision suivante. Sous la règle du propriétaire du 2026-11-17, l’option retenue doit être une amélioration, jamais une régression._
+_Statut : protocole enregistré le 2026-11-18, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées au commit `370b4ce` ; t1 retenue par le propriétaire le 2026-11-23. Il répond à la ligne « temps » de la phase 3 de la [feuille de route](../reference/roadmap.md), durées et instants ; les dates du calendrier et les fuseaux horaires sont laissés à une décision suivante. Sous la règle du propriétaire du 2026-11-17, l’option retenue doit être une amélioration, jamais une régression._
 
 ## Contexte
 

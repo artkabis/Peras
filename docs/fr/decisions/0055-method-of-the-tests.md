@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0055-method-of-the-tests.md](../../en/decisions/0055-method-of-the-tests.md)._
 
-_Statut : protocole de la référence enregistré le 2026-11-30, avant toute mesure ; ses définitions essayées sur une première version (constat M003). Demandée par le propriétaire le 2026-11-30 : les tests et leur rigueur peuvent-ils atteindre un niveau mesuré de stabilité et de sûreté. Comme la décision 0054 pour les bancs : d’abord ce que valent les tests, mesuré ; puis des cibles, enregistrées avant tout changement ; puis chaque changement, mesuré face à la référence._
+_Statut : **ouverte** : la première partie de sa référence est mesurée (`bench/tests-method`), le reste et les cibles sont à venir. Protocole de la référence enregistré le 2026-11-30, avant toute mesure ; ses définitions essayées sur une première version (constat M003). Demandée par le propriétaire le 2026-11-30 : les tests et leur rigueur peuvent-ils atteindre un niveau mesuré de stabilité et de sûreté. Comme la décision 0054 pour les bancs : d’abord ce que valent les tests, mesuré ; puis des cibles, enregistrées avant tout changement ; puis chaque changement, mesuré face à la référence._
 
 ## Contexte
 

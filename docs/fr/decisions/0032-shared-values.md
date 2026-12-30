@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/decisions/0032-shared-values.md](../../en/decisions/0032-shared-values.md)._
 
-_État : protocole enregistré le 2026-11-17, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées à `b30819e` ; option r1 acceptée par le propriétaire le 2026-11-17, et défaut du build depuis. Il répond au constat F310, et au maillage partagé que la [décision 0029](0029-pond-of-lanterns.md) a trouvé refusé. Il vient après les décisions [0030](0030-numeric-literals.md), sur les littéraux numériques, et 0031, sur les threads, dans l’ordre fixé par le propriétaire._
+_Statut : protocole enregistré le 2026-11-17, avant tout prototype et toute mesure, comme le demande la règle du projet ; options mesurées à `b30819e` ; option r1 acceptée par le propriétaire le 2026-11-17, et défaut du build depuis. Il répond au constat F310, et au maillage partagé que la [décision 0029](0029-pond-of-lanterns.md) a trouvé refusé. Il vient après les décisions [0030](0030-numeric-literals.md), sur les littéraux numériques, et 0031, sur les threads, dans l’ordre fixé par le propriétaire._
 
 ## Contexte
 

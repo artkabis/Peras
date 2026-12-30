@@ -2,6 +2,8 @@
 
 _French translation: [../../fr/decisions/0007-threads-over-shared-memory.md](../../fr/decisions/0007-threads-over-shared-memory.md)._
 
+_Status: decided on 2026-11-10, and built ([status](#status))._
+
 ## Context
 
 A web page has several cores, and a Peras module uses one. The [Web Workers benchmark](../../../bench/README.md#web-workers) runs a kernel in N workers today, each with its own instance of the module and its own memory. The data goes in and out by copy, and the copies decide the outcome:

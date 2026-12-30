@@ -36,7 +36,7 @@ Read at the start of every session. It holds the rules of the project and the tr
 
 Ask before reading; each answers in a few lines what a page would take thousands of tokens to give:
 
-- `node scripts/decisions.mjs <words>`: each decision's title and status, its verdict; `--body` searches their text.
+- `node scripts/decisions.mjs <words>`: each decision's title and status, its verdict; `--body` searches their text, `--open` lists those that leave something to do.
 - `node scripts/findings.mjs <words>`: the open findings (`--all` for every one), the traps and bugs already met.
 - `node scripts/ideas.mjs <words>`: the owner's ideas still alive, open, waiting for the owner or planned (`--all` for every one).
 - `node scripts/gaps.mjs <words>`: what a developer coming from TypeScript still misses (syntax, globals, methods), each asked of the compiler itself, with the decision or idea that holds it.

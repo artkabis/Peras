@@ -2,7 +2,7 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0026-closures.md](../../en/decisions/0026-closures.md)._
 
-_État : acceptée par le propriétaire le 2026-11-16, avec ses critères enregistrés avant tout code ; elle suit la [décision 0025](0025-moved-fields-and-function-values.md), dont elle lève le refus `closure`. Une première version, proposée le même jour, faisait de l’environnement une valeur possédée qui se déplace ; le propriétaire a demandé si ses régressions n’étaient pas trop élevées, et cette version les retire._
+_Statut : acceptée par le propriétaire le 2026-11-16, avec ses critères enregistrés avant tout code ; elle suit la [décision 0025](0025-moved-fields-and-function-values.md), dont elle lève le refus `closure`. Une première version, proposée le même jour, faisait de l’environnement une valeur possédée qui se déplace ; le propriétaire a demandé si ses régressions n’étaient pas trop élevées, et cette version les retire._
 
 ## Contexte
 

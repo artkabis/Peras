@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0053-among-webassembly-languages.md](../../fr/decisions/0053-among-webassembly-languages.md)._
 
-_Status: protocol registered on 2026-11-30, before any measure and before any source is read; departures recorded the same day, before any measure: AssemblyScript found in the repository (finding M049), its dependency left to the owner, and the bridges calibrated by Rust. Asked by the owner on 2026-11-30: where Peras stands against Rust with wasm-bindgen, AssemblyScript, C++ with Emscripten and MoonBit, the choices a team weighs before writing a module for the web. The owner chose the rule as it is first, and the other ways if it does not decide: step 1 below, then step 2. A study, not a change of the compiler._
+_Status: **open**: the protocol alone, nothing read nor measured yet. Protocol registered on 2026-11-30, before any measure and before any source is read; departures recorded the same day, before any measure: AssemblyScript found in the repository (finding M049), its dependency left to the owner, and the bridges calibrated by Rust. Asked by the owner on 2026-11-30: where Peras stands against Rust with wasm-bindgen, AssemblyScript, C++ with Emscripten and MoonBit, the choices a team weighs before writing a module for the web. The owner chose the rule as it is first, and the other ways if it does not decide: step 1 below, then step 2. A study, not a change of the compiler._
 
 ## Context
 

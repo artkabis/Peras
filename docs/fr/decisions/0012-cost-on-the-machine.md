@@ -2,6 +2,8 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0012-cost-on-the-machine.md](../../en/decisions/0012-cost-on-the-machine.md)._
 
+_Statut : décidée le 2026-11-11, et appliquée depuis à chaque benchmark._
+
 ## Contexte
 
 Peras promet des programmes sans fuites, fortement typés, proches de TypeScript. Un langage qui tiendrait ces promesses en livrant plus de code, en tenant plus de mémoire ou en occupant davantage le processeur en reporterait le coût sur les machines des utilisateurs : leur batterie, leur forfait de données, l’énergie qu’ils consomment. Le propriétaire a demandé que ce coût soit surveillé dès maintenant, avant l’arrivée des outils d’audit, et que l’énergie soit pensée tout de suite.

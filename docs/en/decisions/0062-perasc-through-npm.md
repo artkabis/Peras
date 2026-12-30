@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0062-perasc-through-npm.md](../../fr/decisions/0062-perasc-through-npm.md)._
 
-_Status: protocol registered on 2026-12-02; measured on 2026-12-14 ([`bench/npm`](../../../bench/npm), six runs of 21 rounds); A retained by the registered rule and chosen by the owner the same day, with its reach beyond Linux x64 to be measured by the CI that builds its binaries; the landing waits for the owner's choices (names, account, version); ready for the first version on 2026-12-29 ([Publishing on npm](../publishing.md)); nothing published. Asked by the owner on 2026-12-02: the step from npm to Peras is a friction for adopting the language._
+_Status: **open**: nothing is published, and the first version is the owner's to publish. Protocol registered on 2026-12-02; measured on 2026-12-14 ([`bench/npm`](../../../bench/npm), six runs of 21 rounds); A retained by the registered rule and chosen by the owner the same day, with its reach beyond Linux x64 to be measured by the CI that builds its binaries; the landing waits for the owner's choices (names, account, version); ready for the first version on 2026-12-29 ([Publishing on npm](../publishing.md)); nothing published. Asked by the owner on 2026-12-02: the step from npm to Peras is a friction for adopting the language._
 
 ## Context
 

@@ -2,6 +2,8 @@
 
 _French translation: [../../fr/decisions/0002-tlsf-allocator.md](../../fr/decisions/0002-tlsf-allocator.md)._
 
+_Status: decided on 2026-11-09, and built: the allocator of a production build._
+
 ## Context
 
 [Decision 0001](0001-webassembly-backend.md) gave Peras its own allocator, linked only into modules that use the heap. Until now, only the debug allocator existed. It is slow on purpose:

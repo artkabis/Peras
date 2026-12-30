@@ -2,7 +2,7 @@
 
 _English version: [../../en/decisions/0018-large-maps.md](../../en/decisions/0018-large-maps.md)._
 
-_Statut : proposée le 2026-11-12 ; l’index gardant les clés de 32 bits a été construit, mesuré sous son critère enregistré, et retiré le même jour (voir [Mesuré : retiré](#mesuré--retiré)). Chaque changement est décidé par un A/B de deux compilateurs dans un même processus à 4 000 000 de lignes (constat M017), puis mesuré par une nouvelle exécution du protocole de la [décision 0014](0014-data-at-scale.md), inchangé._
+_Statut : close le 2026-11-12, rien n’est gardé. Proposée le même jour ; l’index gardant les clés de 32 bits a été construit, mesuré sous son critère enregistré, et retiré le même jour (voir [Mesuré : retiré](#mesuré--retiré)). Chaque changement est décidé par un A/B de deux compilateurs dans un même processus à 4 000 000 de lignes (constat M017), puis mesuré par une nouvelle exécution du protocole de la [décision 0014](0014-data-at-scale.md), inchangé._
 
 ## Contexte
 

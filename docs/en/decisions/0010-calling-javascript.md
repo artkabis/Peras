@@ -2,6 +2,8 @@
 
 _French translation: [../../fr/decisions/0010-calling-javascript.md](../../fr/decisions/0010-calling-javascript.md)._
 
+_Status: decided on 2026-11-11, and built ([status](#status))._
+
 ## Context
 
 After [decision 0009](0009-browser-and-resources.md), a managed module reaches a subset of the browser typed by hand, and nothing else: no other API, no npm package. An assessment of the project found this the first obstacle to using it in a real application, and the research on adoption agrees: libraries and existing code weigh most in the choice of a language ([the research behind Peras](../research.md#adoption-and-its-risks)). Typing the browser member by member cannot keep up.

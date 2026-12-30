@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0055-method-of-the-tests.md](../../fr/decisions/0055-method-of-the-tests.md)._
 
-_Status: protocol of the baseline registered on 2026-11-30, before any measure; its definitions tried on a first version (finding M003). Asked by the owner on 2026-11-30: can the tests and their rigour reach a measured level of stability and safety. As decision 0054 for the benchmarks: first what the tests are worth, measured; then targets, registered before any change; then each change, measured against the baseline._
+_Status: **open**: the first part of its baseline is measured (`bench/tests-method`), the rest and the targets are to come. Protocol of the baseline registered on 2026-11-30, before any measure; its definitions tried on a first version (finding M003). Asked by the owner on 2026-11-30: can the tests and their rigour reach a measured level of stability and safety. As decision 0054 for the benchmarks: first what the tests are worth, measured; then targets, registered before any change; then each change, measured against the baseline._
 
 ## Context
 

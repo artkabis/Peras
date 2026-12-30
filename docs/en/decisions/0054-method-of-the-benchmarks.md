@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0054-method-of-the-benchmarks.md](../../fr/decisions/0054-method-of-the-benchmarks.md)._
 
-_Status: chosen by the owner on 2026-11-30, its seven choices written with their evidence, and an eighth, C8, the owner's rule of 2026-11-30 that only a measure meeting the grid counts, so that they can be studied and judged later; to be built before the measures of decisions 0052 and 0053. A decision on how the project measures, not on the compiler: none of it changes a module._
+_Status: **open**: C1 to C3 are built, C4 to C8 are not, the grid of C8 being applied by hand. Chosen by the owner on 2026-11-30, its seven choices written with their evidence, and an eighth, C8, the owner's rule of 2026-11-30 that only a measure meeting the grid counts, so that they can be studied and judged later; to be built before the measures of decisions 0052 and 0053. A decision on how the project measures, not on the compiler: none of it changes a module._
 
 ## Why this decision exists
 

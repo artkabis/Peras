@@ -2,6 +2,8 @@
 
 _Version anglaise, qui fait foi : [../../en/decisions/0002-tlsf-allocator.md](../../en/decisions/0002-tlsf-allocator.md)._
 
+_Statut : décidée le 2026-11-09, et construite : l’allocateur d’un build de production._
+
 ## Contexte
 
 La [décision 0001](0001-webassembly-backend.md) a donné à Peras son propre allocateur, lié seulement aux modules qui utilisent le tas. Jusqu'ici, seul l'allocateur de débogage existait. Il est lent à dessein :
