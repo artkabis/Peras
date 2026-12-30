@@ -1,0 +1,112 @@
+// The game of life: a cell is born of three neighbours, and lives on with two
+// or three. The young shine, the old turn blue, the dead leave a trace.
+// Your finger sows new ones.
+
+const SIDE: i32 = 4;
+
+let now: Array<i32> = [];
+let next: Array<i32> = [];
+let wide = 0;
+let high = 0;
+let beat = 0;
+let seed: u32 = 1970;
+
+fn chance(under: u32): i32 {
+  seed = seed.wrappingMul(1664525).wrappingAdd(1013904223);
+  return ((seed >> 16) % under).toI32();
+}
+
+export fn start(width: i32, height: i32): void {
+  wide = width / SIDE;
+  high = height / SIDE;
+  for (let i = 0; i < wide * high; i++) {
+    now.push(0);
+    next.push(0);
+    if (chance(5) == 0) {
+      now[i] = 1;
+    }
+  }
+}
+
+// Above 0, how long a cell has lived; at 0 or below, how long it has been dead.
+@frame
+fn alive(x: i32, y: i32): i32 {
+  const at = ((y + high) % high) * wide + (x + wide) % wide;
+  if (now[at] > 0) {
+    return 1;
+  }
+  return 0;
+}
+
+@frame
+fn grow(): void {
+  for (let y = 0; y < high; y++) {
+    for (let x = 0; x < wide; x++) {
+      const around = alive(x - 1, y - 1) +
+        alive(x, y - 1) +
+        alive(x + 1, y - 1) +
+        alive(x - 1, y) +
+        alive(x + 1, y) +
+        alive(x - 1, y + 1) +
+        alive(x, y + 1) +
+        alive(x + 1, y + 1);
+      const at = y * wide + x;
+      const age = now[at];
+      if (age > 0) {
+        next[at] = 0;
+        if (around == 2 || around == 3) {
+          next[at] = (age + 1).min(200);
+        }
+      } else {
+        next[at] = (age - 1).max(-60);
+        if (around == 3) {
+          next[at] = 1;
+        }
+      }
+    }
+  }
+  for (let i = 0; i < now.length; i++) {
+    now[i] = next[i];
+  }
+}
+
+fn shade(age: i32): i32 {
+  if (age > 0) {
+    const old = (age * 12).min(230);
+    return (255 << 24) | (255 << 16) | ((250 - old * 2 / 5) << 8) | (255 - old);
+  }
+  const trace = (150 + age * 5).max(0);
+  return (255 << 24) | ((trace * 4 / 5 + 18) << 16) | ((trace / 7 + 11) << 8) | (trace + 11);
+}
+
+@frame
+export fn frame(
+  pixels: inout Array<i32>,
+  width: i32,
+  height: i32,
+  _time: f32,
+  x: f32,
+  y: f32,
+): void {
+  if (x >= 0.0) {
+    for (let i = 0; i < 14; i++) {
+      const cx = (x.toI32() / SIDE + chance(9) - 4 + wide) % wide;
+      const cy = (y.toI32() / SIDE + chance(9) - 4 + high) % high;
+      now[cy * wide + cx] = 1;
+    }
+  }
+  beat++;
+  if (beat % 5 == 0) {
+    grow();
+  }
+  for (let py = 0; py < height; py++) {
+    for (let px = 0; px < width; px++) {
+      // A thin line between two cells.
+      let color = 255 << 24;
+      if (px % SIDE > 0 && py % SIDE > 0) {
+        color = shade(now[(py / SIDE).min(high - 1) * wide + (px / SIDE).min(wide - 1)]);
+      }
+      pixels[py * width + px] = color;
+    }
+  }
+}

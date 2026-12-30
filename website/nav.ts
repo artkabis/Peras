@@ -106,6 +106,11 @@ export interface Words {
   error: string;
   /** The playground's words (decision 0072). */
   tryExample: string;
+  tryPictures: string;
+  tryValues: string;
+  /** How a picture goes: `60 images a second, 0.9 ms each`. */
+  tryRate: string;
+  tryEach: string;
   trySource: string;
   tryRun: string;
   tryLoading: string;
@@ -142,6 +147,10 @@ export const words: Record<Lang, Words> = {
     planned: "planned: not in the language yet",
     error: "refused with",
     tryExample: "Example",
+    tryPictures: "Pictures",
+    tryValues: "Values",
+    tryRate: "images a second",
+    tryEach: "each",
     trySource: "Peras source",
     tryRun: "Run",
     tryLoading: "Loading the compiler…",
@@ -175,6 +184,10 @@ export const words: Record<Lang, Words> = {
     planned: "prévu : pas encore dans le langage",
     error: "refusé avec",
     tryExample: "Exemple",
+    tryPictures: "Images",
+    tryValues: "Valeurs",
+    tryRate: "images par seconde",
+    tryEach: "chacune",
     trySource: "Source Peras",
     tryRun: "Exécuter",
     tryLoading: "Chargement du compilateur…",

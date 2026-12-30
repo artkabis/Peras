@@ -120,14 +120,17 @@ const SHOTS = {
     },
   },
   try: {
-    path: "en/try.html",
-    // As on a narrow screen: the editor alone, without the site's menu.
-    scale: 1.25,
+    path: "en/try.html#silk",
     take: async (page) => {
-      await page.waitForSelector("#peras-try button:not([disabled])", { timeout: 60_000 });
-      await page.click("#peras-try button");
-      await page.waitForTimeout(2500);
-      return from(page, "#peras-try", 16);
+      await page.waitForSelector("#peras-try .try-picture:not([hidden])", { timeout: 60_000 });
+      // The threads come out little by little.
+      await page.waitForTimeout(6000);
+      const data = String(
+        await page.evaluate(
+          "document.querySelector('#peras-try .try-picture').toDataURL('image/png')",
+        ),
+      );
+      return Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
     },
   },
   share: {
