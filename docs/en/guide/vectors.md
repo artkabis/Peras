@@ -64,4 +64,4 @@ Decision 0078: the dot product (W2) at 0.345 of the same loop written lane by la
 
 ## Not yet
 
-`u8x16`; a lane chosen at run time; comparisons and conversions of `f64x2`.
+`u8x16`; a lane chosen at run time; comparisons and conversions of `f64x2`; a vector as a parameter or a result of a function, refused with [E0900](../errors/E0900.md): write the operation where it is used.

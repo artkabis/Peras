@@ -83,6 +83,28 @@ describe("the home page", () => {
     expect(errors).toEqual([]);
   });
 
+  it("draws fewer points where the machine is slow", async () => {
+    // A phone, its processor held to a tenth: the picture finds what it can do.
+    const { page, errors } = await open("en/index.html", {
+      viewport: { width: 393, height: 760 },
+      deviceScaleFactor: 2,
+    });
+    const points = () =>
+      page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>("#sky");
+        return (canvas?.width ?? 0) * (canvas?.height ?? 0);
+      });
+    // Sized by the page, no longer the 300 by 150 a canvas begins with.
+    await expect.poll(points).not.toBe(300 * 150);
+    const slow = await page.context().newCDPSession(page);
+    await slow.send("Emulation.setCPUThrottlingRate", { rate: 10 });
+    // Of the 420,000 a phone begins with.
+    await expect.poll(points, { timeout: 40_000 }).toBeLessThan(200_000);
+    await slow.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    expect((await light(page)).lit).toBeGreaterThan(300);
+    expect(errors).toEqual([]);
+  });
+
   it("shows one bug at a time, as the compiler says it, in both languages", async () => {
     for (const [lang, word] of [
       ["en", "released as soon as"],

@@ -86,7 +86,8 @@ export fn turn(
 }
 
 /** One step of time: each grain is drawn to its place, rocked by a slow swell,
- * and pushed away by a finger. */
+ * and pushed away by a finger. Four grains at once: there are a whole number of
+ * fours. */
 @frame
 export fn step(
   x: inout Array<f32>,
@@ -102,27 +103,47 @@ export fn step(
   fingerY: f32,
   reach: f32,
 ): void {
-  const wide = reach * reach;
-  for (let i = 0; i < x.length; i++) {
-    const w = warm[i];
-    const px = x[i];
-    const py = y[i];
-    // Some grains hold their place less, and drift.
-    const hold = pull * (0.35 + 0.65 * w);
-    let ax = (toX[i] - px) * hold + 0.03 * (py * 0.011 + time + w * 5.0).sin();
-    let ay = (toY[i] - py) * hold + 0.03 * (px * 0.009 - time * 0.8 + w * 7.0).sin();
-    const dx = px - fingerX;
-    const dy = py - fingerY;
+  const none = f32x4.splat(0.0);
+  const half = f32x4.splat(0.5);
+  const one = f32x4.splat(1.0);
+  const two = f32x4.splat(2.0);
+  const wide = f32x4.splat(reach * reach);
+  const overX = f32x4.splat(fingerX);
+  const overY = f32x4.splat(fingerY);
+  // Some grains hold their place less, and drift.
+  const least = f32x4.splat(0.35 * pull);
+  const more = f32x4.splat(0.65 * pull);
+  // The swell: a sine near enough, of two parabolas, `8 u (1 - 2 |u|)`, where u
+  // is the part of a turn, from -1/2 to 1/2; the turns are counted above zero.
+  const rock = f32x4.splat(0.24);
+  const slows = f32x4.splat(0.88);
+  const across = f32x4.splat(8.0 + 0.16 * time);
+  const down = f32x4.splat(8.5 + 0.13 * time);
+  for (let i = 0; i + 4 <= x.length; i += 4) {
+    const w = warm.vec4(i);
+    const px = x.vec4(i);
+    const py = y.vec4(i);
+    const hold = least + more * w;
+    const dx = px - overX;
+    const dy = py - overY;
     const d = dx * dx + dy * dy;
-    if (d < wide) {
-      const push = 2.6 * (1.0 - d / wide) / (d + 1.0).sqrt();
-      ax += dx * push;
-      ay += dy * push;
-    }
-    vx[i] = (vx[i] + ax) * 0.88;
-    vy[i] = (vy[i] + ay) * 0.88;
-    x[i] = px + vx[i];
-    y[i] = py + vy[i];
+    const push = f32x4.select(
+      d.lt(wide),
+      f32x4.splat(2.6) * (one - d / wide) / (d + one).sqrt(),
+      none,
+    );
+    const tx = across + py * f32x4.splat(0.0018) + w * f32x4.splat(0.8);
+    const ty = down + px * f32x4.splat(0.0014) + w * f32x4.splat(1.1);
+    const ux = tx - tx.toI32x4().toF32x4() - half;
+    const uy = ty - ty.toI32x4().toF32x4() - half;
+    const ax = (toX.vec4(i) - px) * hold + rock * ux * (one - two * ux.abs()) + dx * push;
+    const ay = (toY.vec4(i) - py) * hold + rock * uy * (one - two * uy.abs()) + dy * push;
+    const goX = (vx.vec4(i) + ax) * slows;
+    const goY = (vy.vec4(i) + ay) * slows;
+    vx.setVec4(i, goX);
+    vy.setVec4(i, goY);
+    x.setVec4(i, px + goX);
+    y.setVec4(i, py + goY);
   }
 }
 
@@ -190,11 +211,9 @@ export fn draw(
     }
     const m = h / all.max(faint);
     const a = full * all / (one + all);
-    const word =
-      (red + redder * m).toI32x4() |
-      ((green + greener * m).toI32x4() << 8) |
-      ((blue + bluer * m).toI32x4() << 16) |
-      (a.toI32x4() << 24);
+    const word = (red + redder * m).toI32x4() | ((green + greener * m).toI32x4() << 8) | (
+      (blue + bluer * m).toI32x4() << 16
+    ) | (a.toI32x4() << 24);
     pixels.setVec4(i, word);
     hot.setVec4(i, h * left);
     cool.setVec4(i, (all - h) * left);
