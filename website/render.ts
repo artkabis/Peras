@@ -26,6 +26,9 @@ const root = resolve(website, "..");
 const docs = join(root, "docs");
 export const out = join(website, ".pages");
 const repository = "https://github.com/artkabis/Peras";
+/** What tells Google Search Console that the site is its owner's: read on the
+ * site's root alone, and public by nature. */
+const googleVerification = "NX8MpC9fK4NT-uuHnZNswhW5D7sfrm5wWhwCSqfBaX0";
 const langs: Lang[] = ["en", "fr"];
 
 /** A page: its source path under docs/<lang>/ without `.md`. */
@@ -347,6 +350,7 @@ export async function render(): Promise<string[]> {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Peras</title>
+<meta name="google-site-verification" content="${googleVerification}" />
 <link rel="icon" href="data:," />
 <script>location.replace(navigator.language.startsWith("fr") ? "fr/index.html" : "en/index.html");</script>
 </head>
