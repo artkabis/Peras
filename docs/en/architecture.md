@@ -69,7 +69,7 @@ Decision [0003](decisions/0003-runtime-proved-at-compile-time.md) settles how th
 **Status.**
 
 - Columns <span class="status compiled">done</span>: `Array<Point>` keeps one buffer per field, so `points[i].x` and a loop over one field touch one buffer.
-- SIMD <span class="status compiled">done</span> for loops: a loop whose turns are independent gets a vector copy that runs several turns at once (`crates/perasc-codegen-wasm/src/simd.rs`). SIMD types written by the user <span class="status planned">planned</span>, phase 6.
+- SIMD <span class="status compiled">done</span> for loops: a loop whose turns are independent gets a vector copy that runs several turns at once (`crates/perasc-codegen-wasm/src/simd.rs`). SIMD types written by the user <span class="status compiled">done</span>: `f32x4`, `i32x4` and `f64x2` ([decision 0078](decisions/0078-vectors-written-by-hand.md), [guide](guide/vectors.md)).
 
 **Engineering note.** WebAssembly SIMD registers are 128 bits wide: 4 `f32`, 2 `f64` or 16 `u8` per instruction. A 4x to 8x speedup is reachable for kernels on `f32` or narrow integers, not in general. WebAssembly has no 256-bit vectors.
 
@@ -240,16 +240,16 @@ For heavy computation, Web Workers give real parallelism without fibers.
 
 ## Summary
 
-| Choice                   | Key mechanism                                | Hardware impact                  | Economic value            | Status                                              |
-| ------------------------ | -------------------------------------------- | -------------------------------- | ------------------------- | --------------------------------------------------- |
-| Checked ownership        | Affine types, releases inserted and verified | No garbage collector             | No pauses, no leaks       | <span class="status compiled">done</span>           |
-| Arrays as columns        | One buffer per field                         | Caches full of useful data       | Faster computation        | <span class="status compiled">done</span>           |
-| SIMD                     | `v128` instructions                          | 2 to 16 values per instruction   | Faster computation        | <span class="status compiled">done</span> for loops |
-| Deterministic allocator  | TLSF, `i32.clz`                              | Bounded time and fragmentation   | Stable heavy applications | <span class="status compiled">done</span>           |
-| Compaction               | Elements moved behind their header           | Memory recovered while running   | No saturation over time   | **to decide**                                       |
-| Transfer between threads | `sink`: a move without a copy                | O(1) instead of O(n)             | Background processing     | **to decide**                                       |
-| WebGPU                   | Arrays packed in the types WGSL reads        | One copy, no conversion          | Local 3D and AI           | <span class="status compiled">done</span>           |
-| `@frame`                 | Proof of no allocation                       | No memory growth while rendering | Steady frames             | <span class="status compiled">done</span>           |
-| Energy profiling         | RAPL on a native bench                       | Reproducible measurement         | GreenTech reports         | **to decide**                                       |
+| Choice                   | Key mechanism                                | Hardware impact                  | Economic value            | Status                                                                   |
+| ------------------------ | -------------------------------------------- | -------------------------------- | ------------------------- | ------------------------------------------------------------------------ |
+| Checked ownership        | Affine types, releases inserted and verified | No garbage collector             | No pauses, no leaks       | <span class="status compiled">done</span>                                |
+| Arrays as columns        | One buffer per field                         | Caches full of useful data       | Faster computation        | <span class="status compiled">done</span>                                |
+| SIMD                     | `v128` instructions                          | 2 to 16 values per instruction   | Faster computation        | <span class="status compiled">done</span> for loops, and written by hand |
+| Deterministic allocator  | TLSF, `i32.clz`                              | Bounded time and fragmentation   | Stable heavy applications | <span class="status compiled">done</span>                                |
+| Compaction               | Elements moved behind their header           | Memory recovered while running   | No saturation over time   | **to decide**                                                            |
+| Transfer between threads | `sink`: a move without a copy                | O(1) instead of O(n)             | Background processing     | **to decide**                                                            |
+| WebGPU                   | Arrays packed in the types WGSL reads        | One copy, no conversion          | Local 3D and AI           | <span class="status compiled">done</span>                                |
+| `@frame`                 | Proof of no allocation                       | No memory growth while rendering | Steady frames             | <span class="status compiled">done</span>                                |
+| Energy profiling         | RAPL on a native bench                       | Reproducible measurement         | GreenTech reports         | **to decide**                                                            |
 
 What these choices cost, and in which order they come: the [roadmap](reference/roadmap.md). Every choice still **to decide** will go through a written decision, with measurements, like [0001](decisions/0001-webassembly-backend.md).

@@ -932,6 +932,11 @@ pub enum RuntimeFn {
     Replace,
     /// `(s, from, to) -> owned`: every `from` replaced by `to`.
     ReplaceAll,
+    /// `Replace` for a `from` the program does not write, which may be empty
+    /// (findings F444 and F467).
+    ReplaceAny,
+    /// `ReplaceAll` for such a `from`.
+    ReplaceAllAny,
     /// `(s, separator) -> owned`: an array of the parts, which it owns; an
     /// empty separator splits into characters.
     Split,
@@ -1169,7 +1174,7 @@ pub enum RuntimeFn {
 
 impl RuntimeFn {
     /// Every function, in the order a module imports them.
-    pub const ALL: [Self; 90] = [
+    pub const ALL: [Self; 92] = [
         Self::IndexOf,
         Self::StartsWith,
         Self::EndsWith,
@@ -1181,6 +1186,8 @@ impl RuntimeFn {
         Self::Repeat,
         Self::Replace,
         Self::ReplaceAll,
+        Self::ReplaceAny,
+        Self::ReplaceAllAny,
         Self::Split,
         Self::Join,
         Self::ArrSlice,
@@ -1277,6 +1284,8 @@ impl RuntimeFn {
             Self::Repeat => "str_repeat",
             Self::Replace => "str_replace",
             Self::ReplaceAll => "str_replace_all",
+            Self::ReplaceAny => "str_replace_any",
+            Self::ReplaceAllAny => "str_replace_all_any",
             Self::Split => "str_split",
             Self::Join => "arr_join",
             Self::ArrSlice => "arr_slice",
@@ -1446,7 +1455,9 @@ impl RuntimeFn {
             | Self::MapKeyS
             | Self::JsonEat
             | Self::JsonPathIndex => &[Ty::I32],
-            Self::Replace | Self::ReplaceAll => &[Ty::Borrowed, Ty::Borrowed],
+            Self::Replace | Self::ReplaceAll | Self::ReplaceAny | Self::ReplaceAllAny => {
+                &[Ty::Borrowed, Ty::Borrowed]
+            }
             Self::PadAppend => &[Ty::Borrowed, Ty::I32, Ty::Borrowed],
             Self::FmtIntPadAppend => &[Ty::I32, Ty::Borrowed, Ty::I64],
             Self::MapFindI
@@ -1684,6 +1695,11 @@ pub enum BinOp {
     Pow,
     /// The angle of the point `(b, a)`, `a.atan2(b)`, on floats.
     Atan2,
+    /// The smaller of two floats as JavaScript's `Math.min` gives it, and
+    /// WebAssembly's `f64.min`: NaN when either is, -0 below 0 (finding F443).
+    Min,
+    /// The larger of two floats, as `Math.max` gives it.
+    Max,
 }
 
 impl BinOp {
@@ -1718,6 +1734,8 @@ impl BinOp {
             Self::Or => "||",
             Self::Pow => "pow",
             Self::Atan2 => "atan2",
+            Self::Min => "min",
+            Self::Max => "max",
         }
     }
 

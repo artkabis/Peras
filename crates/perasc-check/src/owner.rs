@@ -503,6 +503,8 @@ impl<'c, 'a> Owner<'c, 'a> {
                 }
                 *path = joined;
             }
+            // `Mode.Off`: a variant made here, no field is read.
+            ExprKind::Field { base, .. } if self.names_enum(*base) => {}
             ExprKind::Field { .. } if self.field_chain(id).is_some() => {
                 if let Some((root, place)) = self.field_chain(id) {
                     self.field(id, (root, &place), span, mode, path);
@@ -756,8 +758,20 @@ impl<'c, 'a> Owner<'c, 'a> {
     /// A lending arrow function that escapes, or whose capture moves: the
     /// option found by measuring (`auto`, decision 0027) copies what it
     /// captures instead.
+    ///
+    /// So does an arrow function it captures, kept in a variable, which would
+    /// otherwise go with it and still only lend its own captures (finding
+    /// F458).
     fn escapes(&mut self, lambda: ExprId) {
-        self.checker.escaping.insert(lambda);
+        if !self.checker.escaping.insert(lambda) {
+            return;
+        }
+        let captured = self.checker.captures.get(&lambda).cloned();
+        for (_, binding) in captured.unwrap_or_default() {
+            if let Some(&inner) = self.lending.get(&binding) {
+                self.escapes(inner);
+            }
+        }
     }
 
     /// Decision 0028's option 1b: an argument that moves a variable a later
@@ -817,7 +831,9 @@ impl<'c, 'a> Owner<'c, 'a> {
     }
 
     /// An arrow function used as a value that lends what it captures on the
-    /// heap (decision 0027, `auto`).
+    /// heap (decision 0027, `auto`): what moves, and what is held once more, a
+    /// shared value or a function. Without these, one that outlived them read
+    /// them once released (finding F458).
     fn is_lending(&self, id: ExprId) -> bool {
         self.checker.value_arrows.contains(&id)
             && self.checker.captures.get(&id).is_some_and(|c| {
@@ -826,7 +842,7 @@ impl<'c, 'a> Owner<'c, 'a> {
                         .scopes
                         .bindings
                         .get(*b)
-                        .is_some_and(|b| self.checker.is_move_type(&b.ty))
+                        .is_some_and(|b| self.checker.is_on_heap(&b.ty))
                 })
             })
     }
@@ -962,9 +978,10 @@ impl<'c, 'a> Owner<'c, 'a> {
                 }
             }
             // `Enum.Variant(args)` and `Rc.new(value)` take their data, as a
-            // constructor does.
+            // constructor does; `Enum.fromJson(text)` reads its text, as a
+            // structure's does (finding F446).
             ExprKind::Field { base, name }
-                if self.names_enum(*base)
+                if self.names_enum(*base) && !self.checker.json_calls.contains_key(&id)
                     || self.checker.name(name.symbol) == "new"
                         && matches!(self.checker.expr_types.get(&id), Some(Ty::Rc(_))) =>
             {
@@ -1220,10 +1237,8 @@ impl<'c, 'a> Owner<'c, 'a> {
     }
 
     fn cannot_move(&mut self, id: ExprId, span: Span, what: &'static str) {
-        let copyable = matches!(
-            self.checker.expr_types.get(&id),
-            Some(Ty::Array(_) | Ty::String)
-        );
+        let ty = self.checker.expr_types.get(&id);
+        let copyable = ty.is_some_and(|ty| self.checker.uncopied(ty).is_none());
         // The parser writes a pair's name where both it and what it is read
         // from stand; a field a program writes comes after its structure.
         let ast = self.checker.ast;
@@ -1248,7 +1263,7 @@ impl<'c, 'a> Owner<'c, 'a> {
             .scopes
             .bindings
             .get(binding)
-            .is_some_and(|b| matches!(b.ty, Ty::Array(_) | Ty::String))
+            .is_some_and(|b| self.checker.uncopied(&b.ty).is_none())
     }
 }
 
@@ -1265,21 +1280,53 @@ fn merge(path: &mut Path, other: &Path) {
 }
 
 impl Checker<'_> {
-    /// Whether values of a type live on the heap, so that they move.
+    /// Whether a value of this type owns memory, so that it moves: a text, an
+    /// array, a map or a set, itself or in what it holds. A shared value and a
+    /// function are held once more instead. The one rule for the ownership of
+    /// a value and for the constraint `Copy`, which had one each: an
+    /// enumeration was missing from the first, maps from the other (finding
+    /// F457).
     pub(crate) fn is_move_type(&self, ty: &Ty) -> bool {
-        match ty {
-            Ty::Array(_) | Ty::String | Ty::Map(..) | Ty::Set(_) => true,
-            // Any type, unless its constraints say it is copied.
-            Ty::Param(i, _) => self
-                .param_of(*i)
-                .is_none_or(|p| !p.meets(crate::ty::Bound::Copy)),
-            Ty::Option(inner) => self.is_move_type(inner),
-            Ty::Result(ok, err) => self.is_move_type(ok) || self.is_move_type(err),
-            Ty::Struct(id, _) => self
-                .structs
-                .get(id.0)
-                .is_some_and(|s| s.fields.iter().any(|(_, f)| self.is_move_type(f))),
-            _ => false,
+        self.holds_memory(ty, false)
+    }
+
+    /// Whether a value of this type holds memory at all: what moves, a shared
+    /// value or a function.
+    pub(crate) fn is_on_heap(&self, ty: &Ty) -> bool {
+        self.holds_memory(ty, true)
+    }
+
+    fn holds_memory(&self, ty: &Ty, counted: bool) -> bool {
+        let mut left = vec![ty];
+        // A type that holds itself is met once.
+        let mut seen: Vec<&Ty> = Vec::new();
+        while let Some(ty) = left.pop() {
+            match ty {
+                Ty::Array(_) | Ty::String | Ty::Map(..) | Ty::Set(_) => return true,
+                Ty::Rc(_) | Ty::Callback(..) if counted => return true,
+                // Any type, unless its constraints say it is copied.
+                Ty::Param(i, _) => {
+                    let param = self.param_of(*i);
+                    if param.is_none_or(|p| !p.meets(crate::ty::Bound::Copy)) {
+                        return true;
+                    }
+                }
+                Ty::Option(inner) => left.push(inner),
+                Ty::Result(ok, err) => left.extend([&**ok, &**err]),
+                Ty::Struct(..) | Ty::Enum(..) if seen.contains(&ty) => {}
+                Ty::Struct(id, _) => {
+                    seen.push(ty);
+                    let fields = self.structs.get(id.0).map_or(&[][..], |s| &s.fields);
+                    left.extend(fields.iter().map(|(_, t)| t));
+                }
+                Ty::Enum(id, _) => {
+                    seen.push(ty);
+                    let variants = self.enums.get(id.0).map_or(&[][..], |e| &e.variants);
+                    left.extend(variants.iter().flat_map(|(_, types)| types));
+                }
+                _ => {}
+            }
         }
+        false
     }
 }

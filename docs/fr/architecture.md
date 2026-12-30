@@ -33,7 +33,7 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 **Statut.** `.peras` <span class="status compiled">fait</span>. `.apeiron` <span class="status compiled">fait</span>, phase 4 ([décision 0008](decisions/0008-managed-mode.md), [le mode managed](guide/managed.md)).
 
-**Note d’ingénierie.** La [spec](spec.md#mode-managed) fait du mode géré la cible du DOM, d’`async` et des API du navigateur, en JavaScript ordinaire. Un JavaScript « manipulé exclusivement par indexation sur des tableaux typés » est un autre mode : **à décider**. Les deux peuvent coexister, le second comme repli de `.peras` là où WebAssembly n’est pas disponible.
+**Note d’ingénierie.** La [spec](spec.md#mode-managed) fait du mode managed la cible du DOM, d’`async` et des API du navigateur, en JavaScript ordinaire. Un JavaScript « manipulé exclusivement par indexation sur des tableaux typés » est un autre mode : **à décider**. Les deux peuvent coexister, le second comme repli de `.peras` là où WebAssembly n’est pas disponible.
 
 ### 3. Types affines et vérification de la possession (`perasc-check`)
 
@@ -61,7 +61,7 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 **Valeur ajoutée.** Des lignes de cache pleines de données utiles, et 2 à 16 valeurs traitées par instruction selon leur taille.
 
-**Statut.** Colonnes <span class="status compiled">fait</span> : `Array<Point>` garde un tampon par champ, et `points[i].x` ou une boucle sur un champ ne touche qu’un tampon. SIMD <span class="status compiled">fait</span> pour les boucles : une boucle dont les tours sont indépendants reçoit une copie vectorielle qui exécute plusieurs tours à la fois (`crates/perasc-codegen-wasm/src/simd.rs`). Les types SIMD écrits par l’utilisateur <span class="status planned">prévus</span>, phase 6.
+**Statut.** Colonnes <span class="status compiled">fait</span> : `Array<Point>` garde un tampon par champ, et `points[i].x` ou une boucle sur un champ ne touche qu’un tampon. SIMD <span class="status compiled">fait</span> pour les boucles : une boucle dont les tours sont indépendants reçoit une copie vectorielle qui exécute plusieurs tours à la fois (`crates/perasc-codegen-wasm/src/simd.rs`). Les types SIMD écrits par l’utilisateur <span class="status compiled">faits</span> : `f32x4`, `i32x4` et `f64x2` ([décision 0078](decisions/0078-vectors-written-by-hand.md), [guide](guide/vectors.md)).
 
 **Note d’ingénierie.** WebAssembly SIMD a des registres de 128 bits : 4 `f32`, 2 `f64` ou 16 `u8` par instruction. Le facteur de 4 à 8 est atteignable sur des noyaux de calcul en `f32` ou sur des entiers étroits, pas en général. Le trait « 256 bits » de la RFC n’existe pas en WebAssembly.
 
@@ -168,7 +168,7 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 ### 14. Pont vers WebGPU
 
-**Détail technique.** Un tableau de nombres d’un module possédé est rangé sans trou dans la mémoire du module, dans les types que lit WGSL (`f32`, `i32`, `u32`) ; sa vue va telle quelle à `writeBuffer` ([guide](guide/webgpu.md)).
+**Détail technique.** Un tableau de nombres d’un module owned est rangé sans trou dans la mémoire du module, dans les types que lit WGSL (`f32`, `i32`, `u32`) ; sa vue va telle quelle à `writeBuffer` ([guide](guide/webgpu.md)).
 
 **Valeur ajoutée.** Des données prêtes pour le GPU, sans réorganisation.
 
@@ -204,16 +204,16 @@ La décision [0003](decisions/0003-runtime-proved-at-compile-time.md) tranche l�
 
 ## Tableau récapitulatif
 
-| Choix technique         | Mécanisme clé                                     | Impact matériel                    | Valeur économique              | Statut                                                     |
-| ----------------------- | ------------------------------------------------- | ---------------------------------- | ------------------------------ | ---------------------------------------------------------- |
-| Possession vérifiée     | Types affines, libérations insérées et vérifiées  | Pas de ramasse-miettes             | Pas de pause, pas de fuite     | <span class="status compiled">fait</span>                  |
-| Tableaux en colonnes    | Un tampon par champ                               | Caches pleins de données utiles    | Calculs plus rapides           | <span class="status compiled">fait</span>                  |
-| SIMD                    | Instructions `v128`                               | 2 à 16 valeurs par instruction     | Calculs plus rapides           | <span class="status compiled">fait</span> pour les boucles |
-| Allocateur déterministe | TLSF, `i32.clz`                                   | Temps borné, fragmentation bornée  | Applications lourdes stables   | <span class="status compiled">fait</span>                  |
-| Compactage              | Déplacement des éléments derrière leur en-tête    | Mémoire reprise à chaud            | Pas de saturation sur la durée | **à décider**                                              |
-| Transfert entre fils    | `sink` : déplacement sans copie                   | O(1) au lieu de O(n)               | Traitement en arrière-plan     | **à décider**                                              |
-| WebGPU                  | Tableaux rangés sans trou, dans les types de WGSL | Une copie, sans conversion         | 3D et IA locales               | <span class="status compiled">fait</span>                  |
-| `@frame`                | Preuve d’absence d’allocation                     | Pas de croissance mémoire au rendu | Images régulières              | <span class="status compiled">fait</span>                  |
-| Profilage énergétique   | RAPL sur banc natif                               | Mesure reproductible               | Rapports GreenTech             | **à décider**                                              |
+| Choix technique         | Mécanisme clé                                     | Impact matériel                    | Valeur économique              | Statut                                                                         |
+| ----------------------- | ------------------------------------------------- | ---------------------------------- | ------------------------------ | ------------------------------------------------------------------------------ |
+| Possession vérifiée     | Types affines, libérations insérées et vérifiées  | Pas de ramasse-miettes             | Pas de pause, pas de fuite     | <span class="status compiled">fait</span>                                      |
+| Tableaux en colonnes    | Un tampon par champ                               | Caches pleins de données utiles    | Calculs plus rapides           | <span class="status compiled">fait</span>                                      |
+| SIMD                    | Instructions `v128`                               | 2 à 16 valeurs par instruction     | Calculs plus rapides           | <span class="status compiled">fait</span> pour les boucles, et écrit à la main |
+| Allocateur déterministe | TLSF, `i32.clz`                                   | Temps borné, fragmentation bornée  | Applications lourdes stables   | <span class="status compiled">fait</span>                                      |
+| Compactage              | Déplacement des éléments derrière leur en-tête    | Mémoire reprise à chaud            | Pas de saturation sur la durée | **à décider**                                                                  |
+| Transfert entre fils    | `sink` : déplacement sans copie                   | O(1) au lieu de O(n)               | Traitement en arrière-plan     | **à décider**                                                                  |
+| WebGPU                  | Tableaux rangés sans trou, dans les types de WGSL | Une copie, sans conversion         | 3D et IA locales               | <span class="status compiled">fait</span>                                      |
+| `@frame`                | Preuve d’absence d’allocation                     | Pas de croissance mémoire au rendu | Images régulières              | <span class="status compiled">fait</span>                                      |
+| Profilage énergétique   | RAPL sur banc natif                               | Mesure reproductible               | Rapports GreenTech             | **à décider**                                                                  |
 
 Ce que coûtent ces choix, et dans quel ordre ils arrivent : la [feuille de route](reference/roadmap.md). Chaque choix **à décider** passera par une décision écrite, avec mesures, comme [0001](decisions/0001-webassembly-backend.md).

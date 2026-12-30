@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/guide/webgpu.md](../../en/guide/webgpu.md)._
 
-WebGPU ne lit ni la mémoire de JavaScript ni celle de WebAssembly : ce que le GPU dessine lui est copié, au moins une fois. Un tableau de nombres d’un module possédé est déjà rangé en mémoire comme le GPU l’attend, un `f32` après l’autre ; une ligne suffit donc à l’envoyer, en une copie et sans conversion. Peras n’ajoute rien pour cela, parce que tout ce qui a été essayé ajoutait du poids sans vitesse ([décision 0084](../decisions/0084-a-bridge-to-webgpu.md)).
+WebGPU ne lit ni la mémoire de JavaScript ni celle de WebAssembly : ce que le GPU dessine lui est copié, au moins une fois. Un tableau de nombres d’un module owned est déjà rangé en mémoire comme le GPU l’attend, un `f32` après l’autre ; une ligne suffit donc à l’envoyer, en une copie et sans conversion. Peras n’ajoute rien pour cela, parce que tout ce qui a été essayé ajoutait du poids sans vitesse ([décision 0084](../decisions/0084-a-bridge-to-webgpu.md)).
 
 ## Une ligne par image
 

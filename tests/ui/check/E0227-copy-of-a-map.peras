@@ -1,0 +1,15 @@
+// A map is not `Copy`, nor is a structure that holds one: twice the same map
+// would be released twice.
+struct Table {
+  counts: Map<i32, i32>;
+}
+
+fn both<T: Copy>(x: T): Array<T> {
+  return [x, x];
+}
+
+export fn pairs(n: i32): i32 {
+  let counts: Map<i32, i32> = Map.new();
+  counts.set(n, 1);
+  return both(counts).length + both(Table(Map.new())).length + both((n, 1.5)).length;
+}

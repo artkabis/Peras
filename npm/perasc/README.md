@@ -52,7 +52,7 @@ console.log(square(12)); // 144
 | ----------------------- | ----------------------------------------------------------------------------- |
 | `perasc check <file>…`  | reports every error of the files, without building                            |
 | `perasc build <file>`   | compiles a file; one error, and nothing is written                            |
-| `perasc fmt <file>…`    | prints each file formatted; with `--check`, names those it would change       |
+| `perasc fmt <file>…`    | formats each file in place; with `--check`, only names those it would change  |
 | `perasc explain <code>` | explains an error code, such as `E0203`                                       |
 | `perasc serve`          | answers an editor or a tool, one line of JSON at a time on its standard input |
 

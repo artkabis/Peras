@@ -11,9 +11,9 @@ Un module Peras est dans l’un de deux modes, fixé par l’extension de son fi
 | **Possédé** (owned) | `.peras`   | WebAssembly | exacte : chaque valeur a un seul propriétaire, libérée à la fin de sa portée, sans ramasse-miettes                  |
 | **Géré** (managed)  | `.apeiron` | JavaScript  | le ramasse-miettes du navigateur, avec la possession appliquée aux ressources comme les écouteurs et les minuteries |
 
-Le mode possédé sert au code où chaque milliseconde et chaque octet comptent. Le mode géré sert au reste de l’application : le DOM, les événements, les appels réseau. Les deux partagent la syntaxe, les types et les diagnostics.
+Le mode owned sert au code où chaque milliseconde et chaque octet comptent. Le mode managed sert au reste de l’application : le DOM, les événements, les appels réseau. Les deux partagent la syntaxe, les types et les diagnostics.
 
-> Aujourd’hui, le mode possédé compile en WebAssembly nombres, structures, énumérations, options, tableaux, chaînes, tables, ensembles et fermetures ; le mode géré compile en JavaScript, avec une partie typée du navigateur. La [page d’état](../reference/status.md) liste chaque fonctionnalité.
+> Aujourd’hui, le mode owned compile en WebAssembly nombres, structures, énumérations, options, tableaux, chaînes, tables, ensembles et fermetures ; le mode managed compile en JavaScript, avec une partie typée du navigateur. La [page d’état](../reference/status.md) liste chaque fonctionnalité.
 
 ## Ce qui distingue Peras
 
@@ -23,7 +23,7 @@ Le mode possédé sert au code où chaque milliseconde et chaque octet comptent.
 
 **Des erreurs qui expliquent.** Chaque diagnostic dit pourquoi la règle existe, en français ou en anglais. `perasc explain E0006` affiche la page complète.
 
-**Rapide là où ça compte.** Les modules possédés sont compilés en WebAssembly par l’optimiseur propre à Peras, mesuré face à Rust sur les mêmes programmes. Le [banc d’essai](https://github.com/artkabis/Peras/blob/main/bench/backends/RESULTS.md) est dans le dépôt.
+**Rapide là où ça compte.** Les modules owned sont compilés en WebAssembly par l’optimiseur propre à Peras, mesuré face à Rust sur les mêmes programmes. Le [banc d’essai](https://github.com/artkabis/Peras/blob/main/bench/backends/RESULTS.md) est dans le dépôt.
 
 **Aucune chaîne d’outils à installer.** `perasc` est un seul programme. Il écrit le module `.wasm`, un chargeur JavaScript et les déclarations TypeScript ; un plugin Vite importe les fichiers `.peras` comme n’importe quel module.
 

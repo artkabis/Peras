@@ -2,7 +2,7 @@
 //! in a managed module; in an owned one, each is refused (`E0242`).
 
 use perasc_diag::Span;
-use perasc_syntax::ast::{ExprId, ExprKind, Ident};
+use perasc_syntax::ast::{ExprId, ExprKind, Ident, LambdaBody};
 
 use crate::browser::{self, Global, Host, Member};
 use crate::ty::Ty;
@@ -47,7 +47,7 @@ impl Checker<'_> {
                     self.expect(delay, &Ty::Float(crate::ty::FloatTy::Duration));
                 }
                 if let Some(&f) = args.get(1) {
-                    self.arrow(f, &[], None);
+                    self.browser_calls(f, &[]);
                 }
                 for &extra in args.get(2..).unwrap_or_default() {
                     self.infer(extra, None);
@@ -55,6 +55,21 @@ impl Checker<'_> {
                 Ty::Host(Host::Timer)
             }
         })
+    }
+
+    /// A function the browser calls: nobody reads what it gives, so that a
+    /// result it gives is lost (`E0253`).
+    fn browser_calls(&mut self, f: ExprId, params: &[Ty]) {
+        if let Ty::Result(..) = self.arrow(f, params, None) {
+            let at = match self.ast.expr(f).kind {
+                ExprKind::Lambda {
+                    body: LambdaBody::Expr(body),
+                    ..
+                } => body,
+                _ => f,
+            };
+            self.report(errors::lost_result(self.ast.expr(at).span));
+        }
     }
 
     /// `Group.new()`, when `Group` names nothing of the module.
@@ -99,7 +114,7 @@ impl Checker<'_> {
                 self.expect(event, &Ty::String);
             }
             if let Some(&f) = args.get(1) {
-                self.arrow(f, &[Ty::Host(Host::Event)], None);
+                self.browser_calls(f, &[Ty::Host(Host::Event)]);
             }
             for &extra in args.get(2..).unwrap_or_default() {
                 self.infer(extra, None);
@@ -151,7 +166,7 @@ impl Checker<'_> {
     /// read (`E0246`).
     pub(crate) fn host_field_written(&mut self, of: Host, name: &str, span: Span) {
         if let Some(Member::Field(_, false)) = browser::member(of, name) {
-            self.report(errors::read_only(span, of.name(), name));
+            self.report(errors::read_only(span, of.name(), name, "browser"));
         }
     }
 }

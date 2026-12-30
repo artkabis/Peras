@@ -79,6 +79,7 @@ fn imported_managed(from: &str, source: &str) -> perasc_check::ImportedModule {
         from: from.to_owned(),
         functions: analysis.diagnostics.is_empty().then_some(analysis.exports),
         types: analysis.exported_types,
+        circle: None,
     }
 }
 
@@ -89,6 +90,7 @@ fn imported(from: &str, source: &str) -> perasc_check::ImportedModule {
         types: perasc_check::module_exports(source)
             .map(|(_, types)| types)
             .unwrap_or_default(),
+        circle: None,
     }
 }
 
@@ -246,6 +248,7 @@ fn compile_main(source: &str, files: &std::collections::HashMap<String, String>)
                 from: from.clone(),
                 functions: Some(analysis.exports.clone()),
                 types: analysis.exported_types.clone(),
+                circle: None,
             })
             .collect(),
         path: String::new(),

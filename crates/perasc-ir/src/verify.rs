@@ -891,7 +891,7 @@ impl<'a> Verifier<'a> {
                 | BinOp::LeU
                 | BinOp::GtU
                 | BinOp::GeU => operand.is_int(),
-                BinOp::Pow | BinOp::Atan2 => operand.is_float(),
+                BinOp::Pow | BinOp::Atan2 | BinOp::Min | BinOp::Max => operand.is_float(),
             };
         let expected = if op.is_comparison() || matches!(op, BinOp::And | BinOp::Or) {
             Ty::Bool

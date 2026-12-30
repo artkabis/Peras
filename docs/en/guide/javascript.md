@@ -14,16 +14,19 @@ For `geometry.peras`:
 
 ## Types across the boundary
 
-| Peras                 | JavaScript                                                                                                                        |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `i32`, `f32`, `f64`   | `number`                                                                                                                          |
-| `i64`                 | `bigint`                                                                                                                          |
-| `bool`                | `boolean`                                                                                                                         |
-| a structure           | a plain object, declared as an `interface`                                                                                        |
-| `Option<T>`           | the value, or `undefined`                                                                                                         |
-| `Array<T>`            | an array, of objects for structures, copied in and out                                                                            |
-| `String`              | a string, copied as UTF-8; as a parameter, also a `Uint8Array` of UTF-8 bytes, copied as they are ([below](#text-given-as-bytes)) |
-| `Map<K, V>`, `Set<K>` | a `Map` or a `Set`, copied in insertion order, in and out; an `inout` one gets the function's entries back                        |
+| Peras                                      | JavaScript                                                                                                                        |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `i8` to `i32`, `u8` to `u32`, `f32`, `f64` | `number`                                                                                                                          |
+| `i64`, `u64`                               | `bigint`                                                                                                                          |
+| `bool`                                     | `boolean`                                                                                                                         |
+| a structure                                | a plain object, declared as an `interface`                                                                                        |
+| an enumeration                             | an object, `{ kind: "Circle", values: [2.5] }`, declared as a union ([enumerations](enums.md#in-javascript))                      |
+| `Result<T, E>`                             | `{ kind: "Ok", values: [value] }` or `{ kind: "Err", values: [error] }`                                                           |
+| a tuple, `(i32, String)`                   | an array, `[number, string]`                                                                                                      |
+| `Option<T>`                                | the value, or `undefined`                                                                                                         |
+| `Array<T>`                                 | an array, of objects for structures, copied in and out                                                                            |
+| `String`                                   | a string, copied as UTF-8; as a parameter, also a `Uint8Array` of UTF-8 bytes, copied as they are ([below](#text-given-as-bytes)) |
+| `Map<K, V>`, `Set<K>`                      | a `Map` or a `Set`, copied in insertion order, in and out; an `inout` one gets the function's entries back                        |
 
 ```peras build
 export struct Rect {
@@ -89,7 +92,7 @@ const total = sum(xs); // lent: nothing copied in
 xs.release(); // gives its memory back
 ```
 
-- `__perasHeap.array(kind, init)` makes one: `kind` is `"i32"`, `"i64"`, `"f32"`, `"f64"`, `"bool"` or `"u8"`, and `init` a length (zeros) or an array of values.
+- `__perasHeap.array(kind, init)` makes one: `kind` is a number's type, `"i32"`, `"f64"`, `"u8"` and the others, or `"bool"`, and `init` a length (zeros) or an array of values.
 - Every exported function that takes an array of numbers accepts one: lent to a plain parameter, changed in place by an `inout` one, given to a `sink` one, after which it can no longer be used.
 - `view()` is a typed array over its elements, with no copy. It is valid until the next call into the module, which may grow its memory or move the elements: take a new view after each call.
 - `toArray()` copies it into a JavaScript array; `length` and `kind` describe it.
@@ -136,18 +139,18 @@ import { defineConfig } from "vite";
 import peras from "vite-plugin-peras";
 
 export default defineConfig({
-  plugins: [peras({ perasc: "path/to/perasc", lang: "en" })],
+  plugins: [peras({ lang: "en" })],
 });
 ```
 
-| Option      | Default                                             | Meaning                                                                                            |
-| ----------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `perasc`    | `PERASC`, then `perasc` on the `PATH`               | the compiler to run                                                                                |
-| `lang`      | the system's                                        | `"en"` or `"fr"` for diagnostics                                                                   |
-| `dts`       | `true`                                              | write `name.d.peras.ts` next to each `name.peras`, `name.d.apeiron.ts` next to each `name.apeiron` |
-| `allocator` | `debug` for the dev server, `tlsf` for `vite build` | the allocator of modules that use the heap                                                         |
-| `simd`      | `true`                                              | WebAssembly SIMD in loops and the runtime; `false` for engines without it                          |
-| `threads`   | `false`                                             | `parallel for` loops on every core; the dev server isolates the page                               |
+| Option      | Default                                                                                                | Meaning                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `perasc`    | the variable `PERASC`, then the package `perasc` installed in the project, then `perasc` on the `PATH` | the compiler to run                                                                                |
+| `lang`      | the system's                                                                                           | `"en"` or `"fr"` for diagnostics                                                                   |
+| `dts`       | `true`                                                                                                 | write `name.d.peras.ts` next to each `name.peras`, `name.d.apeiron.ts` next to each `name.apeiron` |
+| `allocator` | `debug` for the dev server, `tlsf` for `vite build`                                                    | the allocator of modules that use the heap                                                         |
+| `simd`      | `true`                                                                                                 | WebAssembly SIMD in loops and the runtime; `false` for engines without it                          |
+| `threads`   | `false`                                                                                                | `parallel for` loops on every core; the dev server isolates the page                               |
 
 In development the WebAssembly is inlined in the module; `vite build` emits it as a separate file, compiled while it downloads. An error in a `.peras` file shows in Vite's overlay with its excerpt, cause and fix, and fails `vite build`. The plugin compiles `.apeiron` files too, to JavaScript ([managed modules](managed.md)).
 

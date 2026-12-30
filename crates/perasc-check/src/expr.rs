@@ -7,7 +7,9 @@
 //! `f64` is an error whose fix inserts the explicit `.toF64()`.
 
 use perasc_diag::{Diagnostic, Span, codes};
-use perasc_syntax::ast::{BinaryOp, Block, Convention, ExprId, ExprKind, Symbol, Type, UnaryOp};
+use perasc_syntax::ast::{
+    ArmBody, BinaryOp, Block, Convention, ExprId, ExprKind, Ident, Symbol, Type, UnaryOp,
+};
 
 use crate::constants;
 use crate::errors::{self, Conversion};
@@ -50,6 +52,20 @@ impl Checker<'_> {
         }
         let actual = self.infer(id, Some(expected));
         self.coerce(id, &actual, expected);
+    }
+
+    /// The type of a value given where one like `hint` is expected, reporting
+    /// why it cannot be: `hint`, with what the value says when it does not say
+    /// all, `Result<i32, String>` for `Ok(1)` after `Err("no")`.
+    pub(crate) fn fit(&mut self, id: ExprId, hint: &Ty) -> Ty {
+        self.expect(id, hint);
+        if !hint.is_partial() {
+            return hint.clone();
+        }
+        let given = self.expr_types.get(&id);
+        given
+            .and_then(|given| given.completed(hint))
+            .unwrap_or_else(|| hint.clone())
     }
 
     /// Whether `actual` can be used where `expected` is, reporting why not.
@@ -98,23 +114,16 @@ impl Checker<'_> {
                 }
                 fits
             }
-            // `None` and `[]` take the type the context expects: code generation
-            // needs to know what they hold.
-            (Ty::Option(inner), Ty::Option(_)) | (Ty::Array(inner), Ty::Array(_))
-                if **inner == Ty::Error =>
-            {
-                self.fill_in(id, expected);
-                true
-            }
-            // `Ok(x)` and `Err(e)` know only one side: the context gives the other.
-            (Ty::Result(ok, err), Ty::Result(want_ok, want_err))
-                if (**ok == Ty::Error || ok == want_ok)
-                    && (**err == Ty::Error || err == want_err) =>
-            {
-                self.fill_in(id, expected);
-                true
-            }
             _ => {
+                // `None` and `[]` take the type the context expects, `Ok(x)`
+                // and `Err(e)` the side they do not say: code generation needs
+                // to know what they hold.
+                if (actual.is_partial() || expected.is_partial())
+                    && let Some(whole) = actual.completed(expected)
+                {
+                    self.fill_in(id, &whole);
+                    return true;
+                }
                 // Decision 0034, option d1: an integer division where a
                 // float is expected is shown, and fixed there.
                 if matches!(actual, Ty::Int(_))
@@ -244,11 +253,75 @@ impl Checker<'_> {
         ty
     }
 
-    /// Records the type the context expects for `None` or `[]`, through parentheses.
-    fn fill_in(&mut self, id: ExprId, ty: &Ty) {
+    /// Records the whole type of a value that did not say all of its own, down to
+    /// the values it is made of.
+    pub(crate) fn fill_in(&mut self, id: ExprId, ty: &Ty) {
+        if self.expr_types.get(&id).is_none_or(|t| !t.is_partial()) {
+            return;
+        }
         self.expr_types.insert(id, ty.clone());
-        if let ExprKind::Paren(inner) | ExprKind::Made(_, inner) = self.ast.expr(id).kind {
-            self.fill_in(inner, ty);
+        let ast = self.ast;
+        match (&ast.expr(id).kind, ty) {
+            (ExprKind::Paren(inner) | ExprKind::Lent(inner) | ExprKind::Made(_, inner), _) => {
+                self.fill_in(*inner, ty);
+            }
+            (ExprKind::Array(items), Ty::Array(of)) => {
+                for &item in items {
+                    self.fill_in(item, of);
+                }
+            }
+            (ExprKind::Match { arms, .. }, _) => {
+                for arm in arms {
+                    if let ArmBody::Expr(value) = arm.body {
+                        self.fill_in(value, ty);
+                    }
+                }
+            }
+            // `Some(x)`, `Ok(x)`, `Err(e)`.
+            (ExprKind::Call { callee, args, .. }, Ty::Option(_) | Ty::Result(..)) => {
+                let ExprKind::Name(made) = ast.expr(*callee).kind else {
+                    return;
+                };
+                let of = match (ast.name(made), ty) {
+                    ("Some", Ty::Option(of)) => of,
+                    ("Ok", Ty::Result(ok, _)) => ok,
+                    ("Err", Ty::Result(_, err)) => err,
+                    _ => return,
+                };
+                for &arg in args {
+                    self.fill_in(arg, of);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// `E0229` at each value whose type nothing says, `const r = None;`: it
+    /// passed for any type at each use (finding F456).
+    pub(crate) fn untyped(&mut self) {
+        let mut found: Vec<(Span, Ty)> = Vec::new();
+        let mut left = None;
+        for (id, ty) in self.expr_types.iter().filter(|(_, ty)| ty.is_partial()) {
+            let expr = self.ast.expr(*id);
+            // Where the type is made, `None`, `[]` or `Ok(x)`, not each value
+            // it goes to.
+            let made = match &expr.kind {
+                ExprKind::Name(symbol) => self.ast.name(*symbol) == "None",
+                ExprKind::Array(items) => items.is_empty(),
+                ExprKind::Call { .. } => matches!(ty, Ty::Result(..)),
+                _ => false,
+            };
+            if made {
+                found.push((expr.span, ty.clone()));
+            } else {
+                left = Some((expr.span, ty.clone()));
+            }
+        }
+        if found.is_empty() {
+            found.extend(left);
+        }
+        for (span, ty) in found {
+            self.report(errors::untyped(span, &ty));
         }
     }
 
@@ -501,7 +574,12 @@ impl Checker<'_> {
                 None => element = Some(self.infer(item, None)),
             }
         }
-        Ty::Array(Box::new(element.map_or(Ty::Error, Ty::defaulted)))
+        let element = element.map_or(Ty::Error, Ty::defaulted);
+        // `[None, Some(1)]`: what comes after says what came before.
+        for &item in items {
+            self.fill_in(item, &element);
+        }
+        Ty::Array(Box::new(element))
     }
 
     /// The common type of an element and the array so far.
@@ -514,7 +592,7 @@ impl Checker<'_> {
             }
             _ => {
                 self.coerce(item, actual, so_far);
-                so_far.clone()
+                actual.completed(so_far).unwrap_or_else(|| so_far.clone())
             }
         }
     }
@@ -557,6 +635,9 @@ impl Checker<'_> {
             UnaryOp::Borrow => {
                 self.marked.insert(operand, span);
                 let ty = self.infer(operand, expected);
+                if self.computed_written(operand) {
+                    return Ty::Error;
+                }
                 // What is lent changes in place: a collection, and in a
                 // managed module a structure too.
                 let inside = matches!(ty, Ty::Array(_) | Ty::Map(..) | Ty::Set(_));
@@ -707,9 +788,15 @@ impl Checker<'_> {
                 None
             }
             // A float on the left, or anything else: convert the right operand.
+            // `x == None` and `None == x` convert, and are a `bool`: they had
+            // no type, and passed for a `String` (finding F456).
             _ => {
-                self.coerce(rhs, rt, lt);
-                None
+                let whole = lt.completed(rt);
+                if let Some(whole) = &whole {
+                    self.fill_in(lhs, whole);
+                }
+                self.coerce(rhs, rt, whole.as_ref().unwrap_or(lt));
+                whole
             }
         }
     }
@@ -754,6 +841,12 @@ impl Checker<'_> {
                     .map(|b| b.ty.clone());
                 if let Some(ty) = held {
                     self.expr_types.insert(callee, ty);
+                    // Taken out of its option by a test: only its value is
+                    // called (finding F459).
+                    let index = self.scopes.lookup(*symbol);
+                    if index.is_some_and(|i| self.narrowed_now.contains_key(&i)) {
+                        self.narrowed.insert(callee);
+                    }
                 }
                 self.call_name(*symbol, &call, args, expected)
             }
@@ -795,6 +888,9 @@ impl Checker<'_> {
                     }
                     _ => false,
                 };
+                if let Some(ty) = self.held_function(callee, &receiver, name, args, span) {
+                    return ty;
+                }
                 if changes {
                     self.change(*base, self.root(*base));
                 }
@@ -852,14 +948,11 @@ impl Checker<'_> {
             Kind::Some => {
                 self.arity(span, name, 1, args.len(), None);
                 let inner = match expected {
-                    Some(Ty::Option(inner)) => Some((**inner).clone()),
+                    Some(Ty::Option(inner)) if **inner != Ty::Error => Some((**inner).clone()),
                     _ => None,
                 };
                 let ty = match (args.first(), inner) {
-                    (Some(&arg), Some(inner)) => {
-                        self.expect(arg, &inner);
-                        inner
-                    }
+                    (Some(&arg), Some(inner)) => self.fit(arg, &inner),
                     (Some(&arg), None) => self.infer(arg, None).defaulted(),
                     (None, _) => Ty::Error,
                 };
@@ -878,11 +971,8 @@ impl Checker<'_> {
                 } else {
                     want_err.clone()
                 };
-                let given = match (args.first(), side) {
-                    (Some(&arg), Some(side)) => {
-                        self.expect(arg, &side);
-                        side
-                    }
+                let given = match (args.first(), side.filter(|t| *t != Ty::Error)) {
+                    (Some(&arg), Some(side)) => self.fit(arg, &side),
                     (Some(&arg), None) => self.infer(arg, None).defaulted(),
                     (None, _) => Ty::Error,
                 };
@@ -1122,6 +1212,42 @@ impl Checker<'_> {
         ty
     }
 
+    /// `button.onPress(1)`: a field that holds a function, called as in
+    /// TypeScript, `(button.onPress)(1)` (finding F459). Any other field is
+    /// no method, said so.
+    fn held_function(
+        &mut self,
+        callee: ExprId,
+        receiver: &Ty,
+        name: &Ident,
+        args: &[ExprId],
+        span: Span,
+    ) -> Option<Ty> {
+        let holder = match receiver {
+            Ty::Rc(inner) => &**inner,
+            other => other,
+        };
+        let Ty::Struct(id, _) = holder else {
+            return None;
+        };
+        let text = self.name(name.symbol);
+        let fields = &self.structs.get(id.0)?.fields;
+        let held = fields.iter().find(|(field, _)| field == text)?.1.clone();
+        let Ty::Callback(params, ret) = &held else {
+            if text != "copy" {
+                self.report(errors::field_called(name.span, holder, text, &held));
+                self.check_args(args, &[]);
+                return Some(Ty::Error);
+            }
+            return None;
+        };
+        self.arity(span, text, params.len(), args.len(), None);
+        self.check_args(args, params);
+        let ret = (**ret).clone();
+        self.expr_types.insert(callee, held);
+        Some(ret)
+    }
+
     fn method_call(
         &mut self,
         receiver: &Ty,
@@ -1139,11 +1265,19 @@ impl Checker<'_> {
             return self.host_method(*h, &text, name_span, args, span);
         }
         let text = self.name(name);
-        // A structure's copy: its own strings, arrays, maps and sets, made
-        // again (decision 0021, finding F102).
-        if matches!(receiver, Ty::Struct(..)) && text == "copy" && self.copyable(receiver, 0) {
-            self.arity(span, "copy", 0, args.len(), None);
+        // The copy of a value that holds others: its own strings, arrays, maps
+        // and sets, made again (decision 0021, finding F102).
+        let held = matches!(
+            receiver,
+            Ty::Struct(..) | Ty::Enum(..) | Ty::Option(_) | Ty::Result(..)
+        );
+        if held && text == "copy" {
             self.check_args(args, &[]);
+            if let Some(part) = self.uncopied(receiver) {
+                self.report(errors::beyond(name_span, receiver, "copy", &part));
+                return Ty::Error;
+            }
+            self.arity(span, "copy", 0, args.len(), None);
             return receiver.clone();
         }
         if let Ty::Array(element) = receiver
@@ -1197,29 +1331,59 @@ impl Checker<'_> {
         method.ret
     }
 
-    /// Whether a value of `ty` can be copied: data only, no resource of the
-    /// browser, value of JavaScript or function.
-    fn copyable(&self, ty: &Ty, depth: usize) -> bool {
-        if depth > 64 {
-            return false;
+    /// What keeps a value of this type from being copied with what it holds:
+    /// a resource, which has one owner, what JavaScript gave, or a type
+    /// parameter; none when `copy()` makes a second value of its own.
+    pub(crate) fn uncopied(&self, ty: &Ty) -> Option<Ty> {
+        self.held_part(ty, &mut Vec::new(), |part| {
+            matches!(
+                part,
+                Ty::Host(_)
+                    | Ty::Opaque(..)
+                    | Ty::Promise(_)
+                    | Ty::Param(..)
+                    | Ty::Void
+                    | Ty::Error
+            )
+        })
+    }
+
+    /// The first part of a value of this type that is `refused`, the value
+    /// itself included.
+    pub(crate) fn held_part(
+        &self,
+        ty: &Ty,
+        seen: &mut Vec<Ty>,
+        refused: fn(&Ty) -> bool,
+    ) -> Option<Ty> {
+        if refused(ty) {
+            return Some(ty.clone());
         }
-        let deeper = depth + 1;
         match ty {
-            Ty::Int(_) | Ty::Float(_) | Ty::IntLit | Ty::FloatLit | Ty::Bool | Ty::String => true,
-            Ty::Array(t) | Ty::Set(t) | Ty::Option(t) => self.copyable(t, deeper),
-            Ty::Map(k, v) | Ty::Result(k, v) => {
-                self.copyable(k, deeper) && self.copyable(v, deeper)
+            Ty::Array(t) | Ty::Set(t) | Ty::Option(t) | Ty::Rc(t) => {
+                self.held_part(t, seen, refused)
             }
-            Ty::Struct(id, _) => self
-                .structs
-                .get(id.0)
-                .is_some_and(|s| s.fields.iter().all(|(_, t)| self.copyable(t, deeper))),
-            Ty::Enum(id, _) => self.enums.get(id.0).is_some_and(|e| {
-                e.variants
+            Ty::Map(k, v) | Ty::Result(k, v) => self
+                .held_part(k, seen, refused)
+                .or_else(|| self.held_part(v, seen, refused)),
+            // A type may hold itself, through an `Rc`.
+            Ty::Struct(..) | Ty::Enum(..) if seen.contains(ty) => None,
+            Ty::Struct(id, _) => {
+                seen.push(ty.clone());
+                let fields = &self.structs.get(id.0)?.fields;
+                fields
                     .iter()
-                    .all(|(_, ts)| ts.iter().all(|t| self.copyable(t, deeper)))
-            }),
-            _ => false,
+                    .find_map(|(_, t)| self.held_part(t, seen, refused))
+            }
+            Ty::Enum(id, _) => {
+                seen.push(ty.clone());
+                let variants = &self.enums.get(id.0)?.variants;
+                variants
+                    .iter()
+                    .flat_map(|(_, ts)| ts)
+                    .find_map(|t| self.held_part(t, seen, refused))
+            }
+            _ => None,
         }
     }
 
@@ -1288,6 +1452,7 @@ impl Checker<'_> {
             ty,
             member,
             suggestion.as_deref(),
+            &names,
         ));
     }
 }
@@ -1422,7 +1587,14 @@ impl Checker<'_> {
         if !self.is_math(base) && !self.is_number_test(base, name) {
             return None;
         }
-        let (&first, rest) = at.args.split_first()?;
+        let Some((&first, rest)) = at.args.split_first() else {
+            // `Math.random()`, or a function given nothing: `Math` is known,
+            // what is asked of it is not.
+            let owner = self.slice(self.ast.expr(base).span);
+            let whole = format!("{owner}.{}", self.name(name.symbol));
+            self.report(errors::undefined(name.span, &whole, None));
+            return Some(Ty::Error);
+        };
         let receiver = self.infer(first, None);
         self.math_calls.insert(at.call);
         if let Some(ty) = self.whole_call(at.call, first, &receiver, name, rest) {

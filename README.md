@@ -81,7 +81,7 @@ The figures of November and of today come from two runs, a month and a browser a
 
 ### Speed against JavaScript, Rust and AssemblyScript
 
-Measured on 29 December 2026 in Chromium, the median of three passes, on eight small kernels, against JavaScript written for speed ([benchmark](bench/README.md#browser-benchmark-benchbrowser)): 5.5 times faster on 64-bit integers, 1.5 to 1.6 times on numbers in arrays, sorting and text, the same speed on structures and floating-point arithmetic alone, and slower on very short calls across the boundary, 1.39 times the time. Against JavaScript as usually written, the gaps are larger; both are published. On the same kernels, against Rust and AssemblyScript as usually written, Peras is level with Rust or ahead of it (Rust takes 0.97 to 1.53 times Peras's time) and level with AssemblyScript or ahead of it (1.00 to 7.60); their experts' versions are not measured. On whole programs, Peras runs at 0.84 (the garden, 2026-12-29), 0.79 (P2, a full frame, 2026-11-30) and 0.89 (the pond, 2026-11-17) times Rust's speed.
+Measured on 29 December 2026 in Chromium, the median of three passes, on eight small kernels, against JavaScript written for speed ([benchmark](bench/README.md#browser-benchmark-benchbrowser)): 5.5 times faster on 64-bit integers, 1.5 to 1.6 times on numbers in arrays, sorting and text, the same speed on structures and floating-point arithmetic alone, and slower on very short calls across the boundary, 1.39 times the time. Against JavaScript as usually written, the gaps are larger; both are published. On the same kernels, against Rust and AssemblyScript as usually written, Peras is level with Rust or ahead of it (Rust takes 0.97 to 1.66 times Peras's time) and level with AssemblyScript or ahead of it (1.00 to 7.60); their experts' versions are not measured. On whole programs, Peras runs at 0.84 (the garden, 2026-12-29), 0.79 (P2, a full frame, 2026-11-30) and 0.89 (the pond, 2026-11-17) times Rust's speed.
 
 ### Computation, in pictures
 
@@ -153,6 +153,7 @@ Every diagnostic blocks the build and explains the cause, the value's history an
 The site, with search, in English and French: **<https://artkabis.github.io/Peras/>**, built from `docs/` on every push to `main`. For a first decision: [Peras for decision-makers](docs/en/guide/overview.md).
 
 - [Guide](docs/en/guide/introduction.md), from the first program to JavaScript interop
+- [Coming from TypeScript](docs/en/guide/typescript.md): what is written otherwise, and the names that give another answer
 - [Reference](docs/en/reference/status.md): status, types, operators, methods, keywords, CLI, [roadmap](docs/en/reference/roadmap.md)
 - [Error codes](docs/en/errors/index.md), each with its cause and fix
 - Decisions, each with its protocol, its measures and what was not kept:
@@ -169,25 +170,28 @@ The site, with search, in English and French: **<https://artkabis.github.io/Pera
 
 ## Repository layout
 
-| Path                         | Contents                                            |
-| ---------------------------- | --------------------------------------------------- |
-| `crates/perasc-syntax`       | Lexer, parser, AST                                  |
-| `crates/perasc-diag`         | Diagnostics, error codes, EN/FR messages            |
-| `crates/perasc-check`        | Names, types, ownership, resources, stack budget    |
-| `crates/perasc-ir`           | Typed IR shared by both backends                    |
-| `crates/perasc-codegen-rs`   | `.peras` → Rust → WASM                              |
-| `crates/perasc-codegen-wasm` | `.peras` → WASM, directly, without a Rust toolchain |
-| `crates/perasc-codegen-js`   | `.apeiron` → JavaScript                             |
-| `crates/perasc-driver`       | Pipeline and build orchestration                    |
-| `crates/perasc-runtime`      | WebAssembly runtime: allocators, strings, arrays    |
-| `crates/perasc`              | Command-line interface                              |
-| `packages/vite-plugin-peras` | Vite plugin                                         |
-| `packages/vitest-peras`      | Vitest adapter                                      |
-| `packages/create-peras`      | Project scaffolding                                 |
-| `examples/fib`               | `fib` in Peras, run in the browser through Vite     |
-| `std/`                       | Standard library, written in Peras                  |
-| `tests/ui/`                  | Source files and their expected diagnostics         |
-| `docs/en`, `docs/fr`         | Documentation, English first                        |
+| Path                                                        | Contents                                                             |
+| ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| `crates/perasc-syntax`                                      | Lexer, parser, AST                                                   |
+| `crates/perasc-diag`                                        | Diagnostics, error codes, EN/FR messages                             |
+| `crates/perasc-check`                                       | Names, types, ownership, resources, stack budget                     |
+| `crates/perasc-ir`                                          | Typed IR shared by both backends                                     |
+| `crates/perasc-codegen-rs`                                  | `.peras` → Rust → WASM                                               |
+| `crates/perasc-codegen-wasm`                                | `.peras` → WASM, directly, without a Rust toolchain                  |
+| `crates/perasc-codegen-js`                                  | `.apeiron` → JavaScript                                              |
+| `crates/perasc-driver`                                      | Pipeline and build orchestration                                     |
+| `crates/perasc-runtime`                                     | WebAssembly runtime: allocators, strings, arrays                     |
+| `crates/perasc`                                             | Command-line interface                                               |
+| `packages/vite-plugin-peras`                                | Vite plugin                                                          |
+| `packages/vitest-peras`                                     | Vitest adapter                                                       |
+| `packages/create-peras`                                     | Project scaffolding, `npm create peras`                              |
+| `packages/dates-peras`, `random-peras`, `framebuffer-peras` | Packages written in Peras: dates, random numbers with a seed, pixels |
+| `packages/vscode-peras`                                     | VS Code extension                                                    |
+| `npm/`                                                      | The compiler as npm packages, one a system                           |
+| `examples/`                                                 | `fib`, the smallest, and the live demonstrations                     |
+| `bench/`, `scripts/`                                        | Benchmarks with their results; checks and measures                   |
+| `tests/ui/`                                                 | Source files and their expected diagnostics                          |
+| `docs/en`, `docs/fr`                                        | Documentation, English first                                         |
 
 ## Getting started
 

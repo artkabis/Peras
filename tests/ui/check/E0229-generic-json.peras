@@ -1,0 +1,16 @@
+// A generic type is read as the instance the call is expected to give.
+struct Page<T> {
+  items: Array<T>;
+}
+
+export fn known(text: String): i32 {
+  const page: Result<Page<i32>, String> = Page.fromJson(text);
+  return match (page) {
+    Ok(p) => p.items.length,
+    Err(why) => 0 - why.length,
+  };
+}
+
+export fn unknown(text: String): bool {
+  return Page.fromJson(text).isOk();
+}

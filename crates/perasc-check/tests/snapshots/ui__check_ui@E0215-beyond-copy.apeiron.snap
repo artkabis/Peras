@@ -1,0 +1,10 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0215-beyond-copy.apeiron
+---
+diagnostics:
+  error[E0215] check-beyond { type: "Card", member: "copy", part: "Element", kind: "copy" }
+    primary 14:22-14:26: check-beyond-label { type: "Card", member: "copy", part: "Element", kind: "copy" }
+    cause: check-beyond-why { type: "Card", member: "copy", part: "Element", kind: "copy" }
+    fix: check-beyond-fix { type: "Card", member: "copy", part: "Element", kind: "copy" }

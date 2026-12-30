@@ -1,0 +1,43 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0215-names-of-javascript.peras
+---
+diagnostics:
+  error[E0215] check-unknown-member { type: "String", member: "charAt" }
+    primary 9:23-9:29: check-unknown-member-label { type: "String" }
+    cause: check-unknown-member-why
+    fix: check-js-member { kind: "part" }
+  error[E0215] check-unknown-member { type: "String", member: "charCodeAt" }
+    primary 10:22-10:32: check-unknown-member-label { type: "String" }
+    cause: check-unknown-member-why
+    fix: check-js-member { kind: "bytes" }
+  error[E0215] check-unknown-member { type: "Array<i32>", member: "join" }
+    primary 11:20-11:24: check-unknown-member-label { type: "Array<i32>" }
+    cause: check-unknown-member-why
+    fix: check-js-member { kind: "join" }
+  error[E0215] check-unknown-member { type: "Array<i32>", member: "at" }
+    primary 12:20-12:22: check-unknown-member-label { type: "Array<i32>" }
+    cause: check-unknown-member-why
+    fix: check-js-member { kind: "index" }
+  error[E0215] check-unknown-member { type: "Array<i32>", member: "toSorted" }
+    primary 13:22-13:30: check-unknown-member-label { type: "Array<i32>" }
+    cause: check-unknown-member-why
+    fix: check-js-member { kind: "copy" }
+  error[E0215] check-unknown-member { type: "Option<i32>", member: "unwrap" }
+    primary 14:19-14:25: check-unknown-member-label { type: "Option<i32>" }
+    cause: check-unknown-member-why
+    fix: check-js-member { kind: "option" }
+  error[E0215] check-unknown-member { type: "i32", member: "imul" }
+    primary 15:22-15:26: check-unknown-member-label { type: "i32" }
+    cause: check-unknown-member-why
+    fix: check-js-member { kind: "imul" }
+  error[E0215] check-unknown-member { type: "Point", member: "colour" }
+    primary 16:21-16:27: check-unknown-member-label { type: "Point" }
+    cause: check-unknown-member-why
+    fix: check-unknown-member-list { members: "x`, `y" }
+  error[E0215] check-unknown-member { type: "Array<i32>", member: "lenght" }
+    primary 17:20-17:26: check-unknown-member-label { type: "Array<i32>" }
+    cause: check-unknown-member-why
+    fix: check-did-you-mean { name: "length" }
+      17:20-17:26 -> "length"

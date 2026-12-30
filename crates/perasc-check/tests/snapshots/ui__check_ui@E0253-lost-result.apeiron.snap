@@ -1,0 +1,14 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0253-lost-result.apeiron
+---
+diagnostics:
+  error[E0253] check-lost-result
+    primary 8:40-8:49: check-lost-result-label
+    cause: check-lost-result-why
+    fix: check-lost-result-fix
+  error[E0253] check-lost-result
+    primary 9:46-9:55: check-lost-result-label
+    cause: check-lost-result-why
+    fix: check-lost-result-fix

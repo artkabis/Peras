@@ -992,6 +992,62 @@ fn a_managed_module_imports_another() {
     assert!(perasc_driver::build_managed(&root, a, true, false, &english).is_err());
 }
 
+/// `perasc check`, and an editor with it, names the cycle in each of its
+/// files, where the import is, in both modes. It said that the file imported
+/// did not check, and of that one that the first did not (finding F454).
+#[test]
+fn a_check_names_the_cycle_from_each_of_its_files() {
+    let program = |other: &str, own: &str, ext: &str| {
+        format!(
+            "import {{ {other} }} from \"./{other}.{ext}\";\n\n\
+             export fn {own}(n: i32): i32 {{\n  return {other}(n);\n}}\n"
+        )
+    };
+    for ext in ["peras", "apeiron"] {
+        // a → b → c → a, and d, which only imports the cycle.
+        let texts: Vec<(String, String)> = [("a", "b"), ("b", "c"), ("c", "a"), ("d", "a")]
+            .iter()
+            .map(|(own, other)| (format!("{own}.{ext}"), program(other, own, ext)))
+            .collect();
+        let files: Vec<(&str, &str)> = texts
+            .iter()
+            .map(|(name, text)| (name.as_str(), text.as_str()))
+            .collect();
+        let root = write(&format!("check-cycle-{ext}"), &files);
+        let said = |name: &str, text: &str| -> Vec<String> {
+            let path = root.with_file_name(format!("{name}.{ext}"));
+            perasc_driver::check_file(&path, text)
+                .diagnostics
+                .iter()
+                .map(|d| format!("{} {:?}", d.code, d.message))
+                .collect()
+        };
+        for (i, way) in ["a → b → c → a", "b → c → a → b", "c → a → b → c"]
+            .iter()
+            .enumerate()
+        {
+            let (name, text) = &texts[i];
+            let found = said(&name[..1], text);
+            let way = way
+                .split(" → ")
+                .map(|file| format!("{file}.{ext}"))
+                .collect::<Vec<_>>()
+                .join(" → ");
+            assert_eq!(found.len(), 1, "{name}: {found:?}");
+            assert!(
+                found[0].starts_with("E0250") && found[0].contains(&way),
+                "{name}: {found:?}"
+            );
+        }
+        // Out of the cycle: the file it imports has errors, and is named.
+        let found = said("d", &texts[3].1);
+        assert!(
+            found.len() == 1 && found[0].starts_with("E0244"),
+            "{found:?}"
+        );
+    }
+}
+
 /// Node, from `PATH` or the folders it is installed in here.
 fn node() -> Option<PathBuf> {
     std::env::var_os("PATH")

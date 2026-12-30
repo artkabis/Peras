@@ -2,7 +2,7 @@
 
 _Original anglais : [../en/why.md](../en/why.md)._
 
-Peras, c’est la syntaxe de TypeScript compilée avec une rigueur que TypeScript n’a pas : des modules qui tournent en WebAssembly avec une mémoire exacte, ou en JavaScript vérifié plus strictement. Cette page dit où c’est meilleur, chaque chiffre mesuré du 10 au 30 novembre 2026, et à mesurer de nouveau ([constat M110](findings.md)), sous un protocole enregistré avant la mesure, lu dans son fichier de résultats, et montré avec le rival face auquel il a été mesuré et sa limite. Là où Peras n’est pas encore meilleur est traité de même, dans l’[observatoire](observatory.md) et les [constats](findings.md).
+Peras, c’est la syntaxe de TypeScript compilée avec une rigueur que TypeScript n’a pas : des modules qui tournent en WebAssembly avec une mémoire exacte, ou en JavaScript vérifié plus strictement. Cette page dit où c’est meilleur, chaque chiffre mesuré le 29 décembre 2026, sa valeur de novembre à côté, sous un protocole enregistré avant la mesure, lu dans son fichier de résultats, et montré avec le rival face auquel il a été mesuré et sa limite. Là où Peras n’est pas encore meilleur est traité de même, dans l’[observatoire](observatory.md) et les [constats](findings.md).
 
 ## Là où il gagne, mesuré
 

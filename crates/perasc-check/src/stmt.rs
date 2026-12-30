@@ -294,9 +294,14 @@ impl Checker<'_> {
             StmtKind::Expr(e) => {
                 // A promise nobody awaits: the work it stands for runs later, and
                 // whatever follows does not wait for it.
-                if let Ty::Promise(_) = self.infer(*e, None) {
-                    let span = self.ast.expr(*e).span;
+                let ty = self.infer(*e, None);
+                let span = self.ast.expr(*e).span;
+                if let Ty::Promise(_) = ty {
                     self.report(errors::floating_promise(span));
+                }
+                // An error nobody reads: the call failed, and nothing says so.
+                if let Ty::Result(..) = ty {
+                    self.report(errors::lost_result(span));
                 }
             }
             StmtKind::Assign { target, op, value } => self.assign(*target, *op, *value),
@@ -413,13 +418,9 @@ impl Checker<'_> {
             Ty::Map(key, value) => self.tuple_type(vec![*key, *value]),
             Ty::Error => Ty::Error,
             other => {
-                let span = self.ast.expr(iterable).span;
-                self.report(errors::mismatch(
-                    span,
-                    &Ty::Array(Box::new(Ty::Error)),
-                    &other,
-                    None,
-                ));
+                let expr = self.ast.expr(iterable);
+                let joined = matches!(expr.kind, ExprKind::Binary { .. });
+                self.report(errors::not_walked(expr.span, &other, joined));
                 Ty::Error
             }
         }
@@ -546,6 +547,9 @@ impl Checker<'_> {
             }
             ExprKind::Field { base, .. } | ExprKind::Index { base, .. } => {
                 let ty = self.infer(target, None);
+                if self.computed_written(target) {
+                    return Ty::Error;
+                }
                 // A property of the browser belongs to the page, not to the
                 // variable: `const button = …; button.textContent = …` is fine.
                 let host = matches!(self.expr_types.get(base), Some(Ty::Host(_)));
@@ -565,6 +569,41 @@ impl Checker<'_> {
             ExprKind::Paren(inner) => self.place(*inner),
             _ => self.infer(target, None),
         }
+    }
+
+    /// `E0246` on a member the language computes, written: the length of a
+    /// collection, which follows what it holds, or a constant of `Math`. The
+    /// write was lost in an owned module, and done by JavaScript in a managed
+    /// one (finding F442).
+    pub(crate) fn computed_written(&mut self, target: ExprId) -> bool {
+        let (base, name) = match &self.ast.expr(target).kind {
+            ExprKind::Paren(inner) => return self.computed_written(*inner),
+            ExprKind::Field { base, name } => (*base, *name),
+            _ => return false,
+        };
+        let member = self.name(name.symbol).to_owned();
+        let (of, kind) = if self.constants.contains_key(&target) {
+            let ExprKind::Name(owner) = self.ast.expr(base).kind else {
+                return false;
+            };
+            (self.name(owner).to_owned(), "constant")
+        } else {
+            let mut ty = self.expr_types.get(&base);
+            while let Some(Ty::Rc(held)) = ty {
+                ty = Some(&**held);
+            }
+            let Some(ty) = ty.filter(|t| builtins::field(t, &member).is_some()) else {
+                return false;
+            };
+            let kind = match ty {
+                Ty::Array(_) => "array",
+                Ty::String => "text",
+                _ => "map",
+            };
+            (ty.to_string(), kind)
+        };
+        self.report(errors::read_only(name.span, &of, &member, kind));
+        true
     }
 
     /// The last name declared stands for a part of another value, of what a

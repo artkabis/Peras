@@ -1,0 +1,21 @@
+---
+source: crates/perasc-syntax/tests/ui.rs
+expression: render_parsed(&source)
+input_file: tests/ui/parser/E0106-text-case.peras
+---
+ast:
+  (fn step export (params (kind String) (n i32)) -> i32
+    (return (match kind (_ => (+ n 1)) (_ => (- n 1)) (_ => n)))
+  )
+  (fn after export (params (n i32)) -> i32
+    (return n)
+  )
+diagnostics:
+  error[E0106] parse-foreign { form: "text-pattern" }
+    primary 6:5-6:10: parse-foreign-label
+    cause: parse-foreign-why { form: "text-pattern" }
+    fix: parse-foreign-fix { form: "text-pattern" }
+  error[E0106] parse-foreign { form: "text-pattern" }
+    primary 7:5-7:10: parse-foreign-label
+    cause: parse-foreign-why { form: "text-pattern" }
+    fix: parse-foreign-fix { form: "text-pattern" }

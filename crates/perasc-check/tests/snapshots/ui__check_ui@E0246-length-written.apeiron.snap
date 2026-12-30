@@ -1,0 +1,14 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0246-length-written.apeiron
+---
+diagnostics:
+  error[E0246] check-read-only { type: "Array<i32>", member: "length" }
+    primary 4:6-4:12: check-read-only-label
+    cause: check-read-only-why { kind: "array" }
+    fix: check-read-only-fix { kind: "array" }
+  error[E0246] check-read-only { type: "Set<String>", member: "size" }
+    primary 5:8-5:12: check-read-only-label
+    cause: check-read-only-why { kind: "map" }
+    fix: check-read-only-fix { kind: "map" }

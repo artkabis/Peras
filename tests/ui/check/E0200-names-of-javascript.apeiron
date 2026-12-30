@@ -1,0 +1,12 @@
+// A global of JavaScript says what Peras writes instead (F451).
+export fn globals(text: String): f64 {
+  console.log(text);
+  const _none = undefined;
+  const _drawn = Math.random();
+  const _read = parseInt(text);
+  const _keys = Object.keys(text);
+  const _now = Date.now();
+  const _stored = localStorage.getItem("a");
+  window.alert(text);
+  return Number(text);
+}

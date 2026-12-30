@@ -21,7 +21,7 @@ const BELL = 3;
 export const BREATH = 1.28;
 export const GROAN = 3.4;
 /** How far the music goes down under the voice. */
-const UNDER = 0.34;
+const UNDER = 0.26;
 
 export interface Scene {
   /** The stops the eye is between, and how far from one to the other. */

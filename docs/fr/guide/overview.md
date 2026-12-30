@@ -27,10 +27,10 @@ average([1, 2, 3, 4]); // 2,5, calculé en WebAssembly
 
 ## Ce qu’il apporte, mesuré
 
-- **Le code écrit de la façon habituelle va à la vitesse du code écrit par un expert.** Face au JavaScript tel qu’on l’écrit d’habitude, dans Chromium : entiers 64 bits 20 fois plus rapides, tri 17 fois plus rapide que `array.sort((a, b) => a - b)`, texte 3,2 à 3,3 fois plus rapide que `split` et `filter`, structures 1,5 fois plus rapides qu’un objet par élément ([banc d’essai dans le navigateur](../../../bench/README.fr.md)).
-- **Face au JavaScript le plus rapide qu’écrit un expert**, il est plus rapide sur les nombres en tableaux (1,6 à 2,4 fois), le tri, le texte et les entiers 64 bits, et aussi rapide sur l’arithmétique flottante seule. Il est plus lent sur les appels très courts, qui coûtent 1,4 à 1,7 fois un appel JavaScript : le travail doit traverser la frontière par gros morceaux.
-- **Tous les cœurs** : une boucle `parallel for` tourne sur les cœurs de la machine avec les mêmes résultats, bit pour bit, 2,7 à 2,8 fois plus vite sur 4 cœurs pour une simulation ([threads](../decisions/0007-threads-over-shared-memory.md)).
-- **Face à Rust et AssemblyScript**, les deux autres façons d’écrire du WebAssembly pour le web, écrits comme on les écrit d’habitude : à 6 % de Rust au plus, ou plus rapide (0,94 à 1,52 fois sa vitesse), 2,4 à 7,3 fois plus rapide qu’AssemblyScript là où il alloue ou parcourt des tableaux.
+- **Le code écrit de la façon habituelle va à la vitesse du code écrit par un expert.** Face au JavaScript tel qu’on l’écrit d’habitude, mesuré le 29 décembre 2026 dans Chromium, la médiane de trois passes : entiers 64 bits 19 fois plus rapides, tri 15 fois plus rapide que `array.sort((a, b) => a - b)`, texte 3,4 fois plus rapide que `split` et `filter`, structures 1,5 fois plus rapides qu’un objet par élément ([banc d’essai dans le navigateur](../../../bench/README.fr.md)).
+- **Face au JavaScript le plus rapide qu’écrit un expert**, il est plus rapide sur les entiers 64 bits (5,5 fois), sur les nombres en tableaux, le tri et le texte (1,5 à 1,6 fois), et aussi rapide sur les structures et sur l’arithmétique flottante seule. Il est plus lent sur les appels très courts, qui coûtent 1,4 fois un appel JavaScript : le travail doit traverser la frontière par gros morceaux.
+- **Tous les cœurs** : une boucle `parallel for` tourne sur les cœurs de la machine avec les mêmes résultats, bit pour bit, 2,7 à 2,8 fois plus vite sur 4 cœurs pour une simulation, mesuré en novembre 2026 ([threads](../decisions/0007-threads-over-shared-memory.md)).
+- **Face à Rust et AssemblyScript**, les deux autres façons d’écrire du WebAssembly pour le web, écrits comme on les écrit d’habitude : à égalité avec Rust ou devant lui (Rust prend 0,97 à 1,66 fois le temps de Peras), 2,3 à 7,6 fois plus rapide qu’AssemblyScript là où il alloue ou parcourt des tableaux ; leurs versions d’expert ne sont pas mesurées ([comparaison](../../../bench/README.fr.md#face-à-rust-et-assemblyscript)).
 - **Le JavaScript qu’il écrit** (`.apeiron`) va à la vitesse du même JavaScript écrit à la main : 0,93 à 1,31 fois ([banc des modules managed](../../../bench/README.fr.md#modules-managed-benchmanaged)).
 
 ## Ce qu’il empêche
@@ -41,17 +41,17 @@ average([1, 2, 3, 4]); // 2,5, calculé en WebAssembly
 
 ## Où il convient, et où pas encore
 
-| Convient                                                                     | Ne convient pas encore                                                                                                                     |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| une fonction ou un module de calcul appelé depuis TypeScript                 | une application entière : seul un [sous-ensemble du navigateur](../reference/browser.md) est typé pour l’instant                           |
-| des données volumineuses, numériques, ou traitées de nombreuses fois         | du code qui repose sur beaucoup de bibliothèques npm : chacune se déclare à la main dans un [bloc `extern`](managed.md#appeler-javascript) |
-| une équipe avec une ou deux personnes prêtes à apprendre des règles strictes | une équipe qui a besoin dès aujourd’hui de l’outillage de TypeScript : pas encore d’extension d’éditeur                                    |
+| Convient                                                                     | Ne convient pas encore                                                                                                                                                                       |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| une fonction ou un module de calcul appelé depuis TypeScript                 | une application entière : seul un [sous-ensemble du navigateur](../reference/browser.md) est typé pour l’instant                                                                             |
+| des données volumineuses, numériques, ou traitées de nombreuses fois         | du code qui repose sur beaucoup de bibliothèques npm : chacune se déclare à la main dans un [bloc `extern`](managed.md#appeler-javascript)                                                   |
+| une équipe avec une ou deux personnes prêtes à apprendre des règles strictes | une équipe qui a besoin dès aujourd’hui de tout l’outillage de TypeScript : l’[extension VS Code](editors.md) s’installe à la main, et le débogueur ne montre pas encore les lignes de Peras |
 
 ## La maturité, dite simplement
 
-- **Version 0.3.0**, trois phases de la feuille de route faites ([décision 0063](../decisions/0063-versions.md)). Jusqu’à la 1.0, un nouveau chiffre du milieu peut casser le langage ; le dernier ne fait que corriger. Ce qui est compilé, seulement vérifié, ou prévu est listé fonctionnalité par fonctionnalité dans [ce qui fonctionne aujourd’hui](../reference/status.md).
+- **Version 0.7.0**, les sept phases de la feuille de route faites ([décision 0063](../decisions/0063-versions.md)). Jusqu’à la 1.0, un nouveau chiffre du milieu peut casser le langage ; le dernier ne fait que corriger. Ce qui est compilé, seulement vérifié, ou prévu est listé fonctionnalité par fonctionnalité dans [ce qui fonctionne aujourd’hui](../reference/status.md).
 - **Un seul mainteneur**, avec un assistant IA ; pas encore de communauté. Le code est open source sous `MIT OR Apache-2.0`, comme Rust ; les programmes compilés avec Peras appartiennent à leurs auteurs ([licence](../decisions/0060-a-permissive-licence.md)).
-- **Testé à chaque changement** : chaque exemple de cette documentation est compilé par les tests ; les résultats de Peras sont comparés à ceux de JavaScript, de Rust et de l’interpréteur du compilateur ; les tests de bout en bout vérifient que les modules ne fuient pas. Les risques relevés par une revue extérieure sont listés dans [avant d’utiliser Peras en production](../reference/roadmap.md#avant-dutiliser-peras-en-production).
+- **Testé à chaque changement** : chaque exemple de cette documentation est compilé par les tests, ceux des pages d’erreurs refusés avec leur code ; les résultats de Peras sont comparés à ceux de JavaScript, de Rust et de l’interpréteur du compilateur ; les tests de bout en bout vérifient que les modules ne fuient pas. Les risques relevés par une revue extérieure sont listés dans [avant d’utiliser Peras en production](../reference/roadmap.md#avant-dutiliser-peras-en-production).
 
 ## Comment l’essayer sans risque
 
@@ -62,6 +62,6 @@ average([1, 2, 3, 4]); // 2,5, calculé en WebAssembly
 
 ## Pour aller plus loin
 
-- **Ingénieurs** : [premiers pas](getting-started.md), puis [valeurs et variables](basics.md).
+- **Ingénieurs** : [premiers pas](getting-started.md), puis [venir de TypeScript](typescript.md).
 - **Architectes** : [Peras et JavaScript](javascript.md), [modules managed](managed.md), [architecture](../architecture.md).
 - **Responsables et auditeurs** : [ce qui fonctionne aujourd’hui](../reference/status.md), [feuille de route](../reference/roadmap.md), [la recherche derrière Peras](../research.md).

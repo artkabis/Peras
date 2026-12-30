@@ -1,0 +1,42 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0246-length-written.peras
+---
+diagnostics:
+  error[E0246] check-read-only { type: "Array<i32>", member: "length" }
+    primary 13:6-13:12: check-read-only-label
+    cause: check-read-only-why { kind: "array" }
+    fix: check-read-only-fix { kind: "array" }
+  error[E0246] check-read-only { type: "Array<i32>", member: "length" }
+    primary 14:6-14:12: check-read-only-label
+    cause: check-read-only-why { kind: "array" }
+    fix: check-read-only-fix { kind: "array" }
+  error[E0246] check-read-only { type: "Array<i32>", member: "length" }
+    primary 15:6-15:12: check-read-only-label
+    cause: check-read-only-why { kind: "array" }
+    fix: check-read-only-fix { kind: "array" }
+  error[E0246] check-read-only { type: "Array<i32>", member: "length" }
+    primary 16:12-16:18: check-read-only-label
+    cause: check-read-only-why { kind: "array" }
+    fix: check-read-only-fix { kind: "array" }
+  error[E0246] check-read-only { type: "Array<i32>", member: "length" }
+    primary 17:13-17:19: check-read-only-label
+    cause: check-read-only-why { kind: "array" }
+    fix: check-read-only-fix { kind: "array" }
+  error[E0246] check-read-only { type: "Array<f64>", member: "length" }
+    primary 18:8-18:14: check-read-only-label
+    cause: check-read-only-why { kind: "array" }
+    fix: check-read-only-fix { kind: "array" }
+  error[E0246] check-read-only { type: "Map<String, i32>", member: "size" }
+    primary 19:8-19:12: check-read-only-label
+    cause: check-read-only-why { kind: "map" }
+    fix: check-read-only-fix { kind: "map" }
+  error[E0246] check-read-only { type: "String", member: "length" }
+    primary 21:8-21:14: check-read-only-label
+    cause: check-read-only-why { kind: "text" }
+    fix: check-read-only-fix { kind: "text" }
+  error[E0246] check-read-only { type: "Math", member: "PI" }
+    primary 26:8-26:10: check-read-only-label
+    cause: check-read-only-why { kind: "constant" }
+    fix: check-read-only-fix { kind: "constant" }

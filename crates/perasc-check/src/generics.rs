@@ -168,7 +168,7 @@ impl Checker<'_> {
                 Bound::Ord | Bound::Numeric => ty.is_numeric(),
                 Bound::Integer => ty.is_integer(),
                 Bound::Float => ty.is_float(),
-                Bound::Copy => !self.holds_heap(ty) && !matches!(ty, Ty::Void | Ty::Fn(..)),
+                Bound::Copy => !self.is_move_type(ty) && !matches!(ty, Ty::Void | Ty::Fn(..)),
             },
         }
     }
@@ -176,28 +176,6 @@ impl Checker<'_> {
     /// Whether `ty` is a type parameter that meets `bound`.
     pub(crate) fn satisfies_param(&self, ty: &Ty, bound: Bound) -> bool {
         matches!(ty, Ty::Param(..)) && self.satisfies(ty, bound)
-    }
-
-    /// Whether a value of this type holds a buffer on the heap, which a copy
-    /// would share: a string or an array, at any depth, or a type parameter
-    /// that is not `Copy`.
-    fn holds_heap(&self, ty: &Ty) -> bool {
-        match ty {
-            Ty::String | Ty::Array(_) => true,
-            Ty::Param(..) => !self.satisfies(ty, Bound::Copy),
-            Ty::Option(t) => self.holds_heap(t),
-            Ty::Result(a, b) => self.holds_heap(a) || self.holds_heap(b),
-            Ty::Struct(id, _) => self
-                .structs
-                .get(id.0)
-                .is_some_and(|s| s.fields.iter().any(|(_, f)| self.holds_heap(f))),
-            Ty::Enum(id, _) => self.enums.get(id.0).is_some_and(|e| {
-                e.variants
-                    .iter()
-                    .any(|(_, fields)| fields.iter().any(|f| self.holds_heap(f)))
-            }),
-            _ => false,
-        }
     }
 
     /// Whether a type mentions a type parameter, at any depth.

@@ -1,0 +1,62 @@
+// JSON of a managed module (decision 0038): what `json.test.ts` reads back.
+
+struct Counts {
+  whole: Map<i32, String>;
+  small: Map<u8, i32>;
+  wide: Map<i64, i32>;
+  either: Map<bool, i32>;
+  named: Map<String, i32>;
+}
+
+export fn counts(text: String): String {
+  return match (Counts.fromJson(text)) {
+    Ok(
+      c,
+    ) => `${c.whole.get(-3).unwrapOr("none")} ${c.small.get(255).unwrapOr(0)} ${c.wide.get(7).unwrapOr(0)} ${c.either.get(true).unwrapOr(0)} ${c.named.get("__proto__").unwrapOr(0)}`,
+    Err(why) => why,
+  };
+}
+
+export fn again(text: String): String {
+  return match (Counts.fromJson(text)) { Ok(c) => c.toJson(), Err(why) => why };
+}
+
+enum Shape {
+  Dot,
+  Circle(f64),
+  Box(f64, f64),
+}
+
+struct Page<T> {
+  items: Array<T>;
+  next: Option<i32>;
+}
+
+struct Seen {
+  shapes: Array<Shape>;
+  pair: (i32, String);
+  tried: Result<i32, String>;
+  tags: Set<String>;
+}
+
+export fn seen(text: String): String {
+  return match (Seen.fromJson(text)) { Ok(s) => s.toJson(), Err(why) => why };
+}
+
+/** A generic type is the instance the call is expected to give. */
+export fn page(text: String): i32 {
+  const read: Result<Page<Shape>, String> = Page.fromJson(text);
+  return match (read) {
+    Ok(p) => p.items.length + p.next.unwrapOr(100),
+    Err(why) => 0 - why.length,
+  };
+}
+
+struct Numbers {
+  x: f64;
+  n: i64;
+}
+
+export fn numbers(x: f64, n: i64): String {
+  return Numbers(x, n).toJson();
+}

@@ -1,0 +1,23 @@
+// A copy makes each part again, which no element of the page can be.
+struct Card {
+  title: String;
+  node: Element;
+}
+
+struct Rule {
+  name: String;
+  act: (i32) => i32;
+}
+
+export fn twice(node: Element): String {
+  const card = Card("a", node);
+  const other = card.copy();
+  return other.title;
+}
+
+// A function is shared: its structure is copied.
+export fn applied(n: i32): i32 {
+  const rule = Rule("add", (x) => x + n);
+  const other = rule.copy();
+  return other.act(1);
+}

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { chromium, type Browser, type Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Vec3 } from "../src/space.ts";
 
 // The infinities (idea I077): the physics against what is measured or known
@@ -131,6 +131,11 @@ function ashore(): void {
 const SHORE = /\/shore\//;
 const unshored = (page: Page): Promise<unknown> => page.route(SHORE, (route) => route.abort());
 
+/** With no graphics card, on a machine that is slow that day, a picture or the
+ * way out of a page may take more than the thirty seconds they are given: they
+ * have the test's own time (finding M122). */
+const PATIENT = { timeout: 90_000 };
+
 describe("the two infinities", { timeout: 120_000 }, () => {
   let server: ViteDevServer;
   let browser: Browser;
@@ -164,6 +169,18 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await page.route(/fonts\.g/, (route) => route.abort());
     await page.addInitScript(thinned, 64);
   });
+  /** The pages of one test, each closed when it ends, by a failure too: left
+   * open, it would go on drawing, and the next test would pay for it. */
+  const opened = new Set<Page>();
+  const opens = async (options: Parameters<Browser["newPage"]>[0]): Promise<Page> => {
+    const own = await browser.newPage(options);
+    opened.add(own);
+    own.once("close", () => opened.delete(own));
+    return own;
+  };
+  afterEach(async () => {
+    for (const own of opened) await own.close();
+  }, 100_000);
   afterAll(async () => {
     await browser.close();
     await server.close();
@@ -1041,7 +1058,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
 
   it("speaks English, and French where the browser's main language is French", async () => {
     const seen = async (locale: string): Promise<(string | null)[]> => {
-      const own = await browser.newPage({ locale, viewport: { width: 360, height: 640 } });
+      const own = await opens({ locale, viewport: { width: 360, height: 640 } });
       heard(own);
       await own.route(/fonts\.g/, (route) => route.abort());
       await unshored(own);
@@ -1052,7 +1069,6 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       for (const id of ["measure", "standing", "name", "second-name"])
         said.push((await own.textContent(`#${id}`)) ?? "");
       said.push((await own.locator("#measured a").getAttribute("href")) ?? "");
-      await own.goto("about:blank");
       await own.close();
       return said;
     };
@@ -1080,7 +1096,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   });
 
   it("asks what if the universe were made otherwise, and gives ours back", async () => {
-    const own = await browser.newPage({ locale: "fr-FR", viewport: { width: 390, height: 844 } });
+    const own = await opens({ locale: "fr-FR", viewport: { width: 390, height: 844 } });
     heard(own);
     await own.route(/fonts\.g/, (route) => route.abort());
     await own.addInitScript(thinned, 64);
@@ -1113,13 +1129,12 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     });
     await own.locator("#whatif").waitFor({ state: "hidden" });
     await own.locator("#if").waitFor({ state: "hidden" });
-    await own.goto("about:blank");
     await own.close();
     expect(errors).toEqual([]);
   });
 
   it("offers another universe where matter gathers, and takes one to the web", async () => {
-    const own = await browser.newPage({
+    const own = await opens({
       locale: "fr-FR",
       viewport: { width: 390, height: 844 },
       reducedMotion: "reduce",
@@ -1148,13 +1163,12 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await expect.poll(() => own.textContent("#name"), { timeout: 30_000 }).toBe("Toile cosmique");
     await own.waitForTimeout(500);
     expect(await own.locator("#whatif").isVisible()).toBe(true);
-    await own.goto("about:blank");
     await own.close();
     expect(errors).toEqual([]);
   });
 
   it("goes from the Earth to a person, a hand, its skin and the first cell", async () => {
-    const own = await browser.newPage({
+    const own = await opens({
       locale: "fr-FR",
       viewport: { width: 390, height: 844 },
       reducedMotion: "reduce",
@@ -1185,7 +1199,6 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       await expect.poll(() => own.textContent("#second"), { timeout: 10_000 }).toBe(width);
       if (name !== "Vous, au milieu") await own.keyboard.press("ArrowRight");
     }
-    await own.goto("about:blank");
     await own.close();
     expect(errors).toEqual([]);
   });
@@ -1272,7 +1285,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
         return [t.first, t.second, t.firstName, t.secondName];
       }),
     );
-    const small = await browser.newPage({ viewport: { width: 360, height: 740 } });
+    const small = await opens({ viewport: { width: 360, height: 740 } });
     await small.route(/fonts\.g|main\.ts/, (route) => route.abort());
     await small.goto(server.resolvedUrls?.local[0] ?? "");
     const cut = await small.evaluate((all) => {
@@ -1311,7 +1324,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     reducedMotion: "reduce" | "no-preference" = "reduce",
     first?: () => void,
   ): Promise<Alone> => {
-    const own = await browser.newPage({ reducedMotion, viewport: { width, height } });
+    const own = await opens({ reducedMotion, viewport: { width, height } });
     heard(own);
     await own.route(/fonts\.g/, (route) => route.abort());
     await own.addInitScript(counted);
@@ -1332,7 +1345,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     );
     const colour = async (x: number, y: number, half: number): Promise<Vec3> => {
       const clip = { x: x - half, y: y - half, width: 2 * half, height: 2 * half };
-      const shot = (await own.screenshot({ clip })).toString("base64");
+      const shot = (await own.screenshot({ clip, ...PATIENT })).toString("base64");
       return own.evaluate(
         async ([data, side]) => {
           const image = await createImageBitmap(await (await fetch(data)).blob());
@@ -1516,7 +1529,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     expect(shot.length).toBeGreaterThan(1500);
     expect(errors).toEqual([]);
     // Left there it would go on drawing the Earth beside the tests that follow.
-    await page.goto("about:blank");
+    await page.goto("about:blank", PATIENT);
   });
 
   it("draws no star that is behind the eye", async () => {

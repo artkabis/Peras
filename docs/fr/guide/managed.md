@@ -51,7 +51,7 @@ export fn bump(n: inout i32): void {
 }
 ```
 
-La possession reviendra dans les modules managed pour les **ressources** seulement : écouteurs, minuteurs, sockets, libérés avec leur propriétaire.
+La possession revient dans les modules managed pour les **ressources** seulement : un écouteur ou un minuteur a un propriétaire, et il est libéré avec lui ([plus bas](#les-ressources)).
 
 ## Les nombres gardent leur sens
 
@@ -151,7 +151,7 @@ Les deux modes donnent une structure à JavaScript comme un simple objet, et une
 
 Un module owned ne peut pas importer un module managed : le calcul n’appelle pas l’interface.
 
-## Importer des modules gérés
+## Importer des modules managed
 
 Un module managed importe de la même façon les fonctions, structures et énumérations exportées d’un autre module managed, par son chemin relatif ([décision 0080](../decisions/0080-managed-modules-that-import-each-other.md)). Les deux sont du JavaScript : toute valeur d’un module managed passe, `Promise`, `Rc`, les fonctions et les types du navigateur compris, et les méthodes d’une structure ou d’une énumération déclarée `export` viennent avec elle.
 
@@ -261,9 +261,9 @@ export fn counter(button: Element, label: Element): Group {
 }
 ```
 
-Chaque appel de `counter` garde son propre `count` : deux boutons, deux compteurs, comme un composant d’un framework. Dans un module managed, une fonction fléchée est aussi une valeur : gardée dans une variable, passée à une fonction dont le paramètre a un type de fonction, `(Event) => void`, rendue, et appelée. Une fonction du module s’y passe par son nom : `button.on("click", clicked)`.
+Chaque appel de `counter` garde son propre `count` : deux boutons, deux compteurs, comme un composant d’un framework. Chaque tour d’une boucle aussi : les fonctions créées dans un `for` gardent le nombre de leur tour, comme en JavaScript. Dans un module managed, une fonction fléchée est aussi une valeur : gardée dans une variable, passée à une fonction dont le paramètre a un type de fonction, `(Event) => void`, rendue, et appelée. Une fonction du module s’y passe par son nom : `button.on("click", clicked)`.
 
-Là où rien ne donne les types de ses paramètres, ils sont écrits : `const show = (n: i32) => …`. Un type de fonction s’écrit pour une variable, un paramètre ou un résultat, pas à l’intérieur d’un autre type, et une fonction exportée n’en prend ni n’en rend ([E0238](../errors/E0238.md)). Une ressource de la fonction autour ne peut pas être capturée, puisque la fonction fléchée peut tourner après sa libération ; une ressource créée dans la fonction fléchée est la sienne, libérée quand elle rend la main ([E0245](../errors/E0245.md)). Un module owned garde les fonctions fléchées aux méthodes des tableaux, écrites sur place.
+Là où rien ne donne les types de ses paramètres, ils sont écrits : `const show = (n: i32) => …`. Un type de fonction s’écrit partout où un type s’écrit, un champ ou les éléments d’un tableau compris, `rule.apply(1)` appelant celle qu’un champ contient ; une fonction exportée n’en prend ni n’en rend ([E0238](../errors/E0238.md)). Une ressource de la fonction autour ne peut pas être capturée, puisque la fonction fléchée peut tourner après sa libération ; une ressource créée dans la fonction fléchée est la sienne, libérée quand elle rend la main ([E0245](../errors/E0245.md)). Dans un module owned, une fonction fléchée copie ce qu’elle capture quand elle est créée ([fonctions](functions.md#les-fonctions-comme-valeurs)).
 
 ## Appeler JavaScript
 
@@ -352,9 +352,11 @@ export fn save(s: Settings): String {
 }
 ```
 
-`T.fromJson(text)` donne un `Result<T, String>`. Un texte qui n’est pas du JSON, ou dont la valeur n’est pas un `T`, est un `Err` que le programme teste, qui dit où et quoi : `servers[0].port: expected an integer from -2147483648 to 2147483647, found "80"`. Un champ manquant est une erreur, sauf s’il est une option ; un nombre qui ne tient pas dans son type entier est refusé, jamais arrondi. Une énumération s’écrit comme JSON en écrit une : une variante sans données par son nom, `"Dark"` ; une avec données par un objet d’une clé, `{ "Circle": [2.5] }`. Une table prend ses clés comme celles d’un objet ; un entier de 64 bits n’est lu que si un nombre JSON le tient exactement.
+`T.fromJson(text)` donne un `Result<T, String>`. Un texte qui n’est pas du JSON, ou dont la valeur n’est pas un `T`, est un `Err` que le programme teste, qui dit où et quoi : `servers[0].port: expected an integer from -2147483648 to 2147483647, found "80"`. Un champ manquant est une erreur, sauf s’il est une option ; un nombre qui ne tient pas dans son type entier est refusé, jamais arrondi. Une énumération s’écrit comme JSON en écrit une : une variante sans données par son nom, `"Dark"` ; une avec données par un objet d’une clé, `{ "Circle": [2.5] }`. Une table est un objet, ses clés lues selon leur type, `{ "12": "y" }` dans une `Map<i32, String>`, et les clés qui sont des entiers positifs viennent d’abord, par ordre croissant, comme JavaScript range celles d’un objet. Un ensemble est une liste. Un entier de 64 bits n’est lu que si un nombre JSON le tient exactement, jusqu’à 2⁵³ − 1 ; au-delà, écrivez-le en texte. `NaN` et les infinis s’écrivent `null`, comme en JavaScript.
 
-Le lecteur de chaque type est fait une fois, la première fois qu’il sert : lire 100 000 enregistrements prend le temps de `JSON.parse` suivi des champs vérifiés à la main, `extern` ou non. Un module owned lit et écrit aussi du JSON, avec les mêmes `T.fromJson(text)` et `x.toJson()` ([décision 0067](../decisions/0067-json-in-owned-modules.md), j1w) : un lecteur et un écrivain faits pour chaque type en WebAssembly, les mêmes chemins et messages ; `u64` et les énumérations à données n’y sont pas encore lus ([E0900](../errors/E0900.md)). Il est plus rapide que `JSON.parse` et l’objet passé sur les grands textes ; sur beaucoup de petits textes lus un à un dans Chromium, un module géré reste plus rapide (constat F364).
+Le JSON n’a pas de texte pour une fonction, un élément de la page ou un vecteur : un type qui en contient n’a ni `toJson` ni `fromJson` ([E0215](../errors/E0215.md)). Un type générique est lu comme celui que l’appel doit donner, `const page: Result<Page<i32>, String> = Page.fromJson(texte);`.
+
+Le lecteur de chaque type est fait une fois, la première fois qu’il sert : lire 100 000 enregistrements prend le temps de `JSON.parse` suivi des champs vérifiés à la main, `extern` ou non. Un module owned lit et écrit aussi du JSON, avec les mêmes `T.fromJson(text)` et `x.toJson()` ([décision 0067](../decisions/0067-json-in-owned-modules.md), j1w) : un lecteur et un écrivain faits pour chaque type en WebAssembly, les mêmes chemins et messages ; `u64` et les énumérations à données n’y sont pas encore lus ([E0900](../errors/E0900.md)). Il est plus rapide que `JSON.parse` et l’objet passé sur les grands textes ; sur beaucoup de petits textes lus un à un dans Chromium, un module managed reste plus rapide (constat F364).
 
 ## Pas encore
 

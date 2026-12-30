@@ -1,0 +1,25 @@
+// `None`, `[]` and `Ok(x)` take the rest of their type from what they are
+// given to; with nothing to say it, they passed for any type.
+export fn found(xs: Array<i32>): bool {
+  let last = None;
+  for (const x of xs) {
+    last = Some(x);
+  }
+  return last == Some(3);
+}
+
+export fn kept(n: i32): i32 {
+  let ys = [];
+  ys.push(n);
+  return ys.length;
+}
+
+fn half(n: i32): bool {
+  const r = Ok(n);
+  return r.isOk();
+}
+
+export fn pair(n: i32): bool {
+  const p = (n, None);
+  return half(p.0);
+}

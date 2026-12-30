@@ -15,7 +15,7 @@ export fn area(width: f64, height: f64): f64 {
 
 Peras est strict sur les noms, pour garder le code lisible :
 
-- un nom n’est déclaré qu’une fois par fonction : pas de masquage ([E0202](../errors/E0202.md)) ;
+- un nom n’est déclaré qu’une fois : ni deux fois dans un même bloc ([E0202](../errors/E0202.md)), ni dans un bloc intérieur, où il cacherait le premier ([E0201](../errors/E0201.md)) ;
 - chaque variable est lue au moins une fois ([E0203](../errors/E0203.md)) ; préfixez son nom par `_` pour la garder volontairement ;
 - une `const` n’est jamais réaffectée ([E0205](../errors/E0205.md)).
 
@@ -62,7 +62,7 @@ export fn next(): i32 {
 }
 ```
 
-- Elle tient des nombres et des booléens, ou des structures, énumérations et options de ceux-ci ; ou un tableau de nombres ou de structures de nombres ([décision 0082](../decisions/0082-arrays-a-module-keeps.md)), créé une fois quand le module est instancié, avant tout appel. Les fonctions du module le lisent, l’écrivent, l’agrandissent et le prêtent `inout`, et une fonction `@frame` s’en sert sans allouer ([images](frame.md)), si bien qu’un module géré ne passe au module possédé que des nombres :
+- Elle tient des nombres et des booléens, ou des structures, énumérations et options de ceux-ci ; ou un tableau de nombres ou de structures de nombres ([décision 0082](../decisions/0082-arrays-a-module-keeps.md)), créé une fois quand le module est instancié, avant tout appel. Les fonctions du module le lisent, l’écrivent, l’agrandissent et le prêtent `inout`, et une fonction `@frame` s’en sert sans allouer ([images](frame.md)), si bien qu’un module managed ne passe au module owned que des nombres :
 
 ```peras build
 let slots: Array<f32> = [];
@@ -84,7 +84,7 @@ export fn paint(slot: i32, v: f32): f32 {
 }
 ```
 
-- Le tableau d’une variable de module n’est jamais déplacé hors d’elle ([E0209](../errors/E0209.md)) ni remplacé par un autre (`pool = [1.0]`, [E0900](../errors/E0900.md)) : changez ses éléments, ajoutez-les par `push`, retirez-les par `pop`. Une variable qui tient une chaîne, une table ou un ensemble, ou un tableau de ceux-ci, est vérifiée mais pas encore compilée ([E0900](../errors/E0900.md)), ni un nombre passé en `inout`.
+- Le tableau d’une variable de module n’est jamais déplacé hors d’elle ([E0209](../errors/E0209.md)) ni remplacé par un autre (`pool = [1.0]`, [E0900](../errors/E0900.md)) : changez ses éléments, ajoutez-les par `push`, retirez-les par `pop`. Une variable qui tient une chaîne ou un tableau de chaînes est vérifiée mais pas encore compilée ([E0900](../errors/E0900.md)), pas plus qu’un nombre passé en `inout` ; une table ou un ensemble ne peut pas en être une, `Map.new()` n’étant pas une constante ([E0233](../errors/E0233.md)).
 - Une `parallel for` ne peut ni en lire ni en écrire une : chaque thread en a sa propre copie ([E0241](../errors/E0241.md)).
 - Deux pages, ou deux workers, chargent chacun leur propre instance du module, donc chacun a ses propres valeurs. Le `let` d’un module managed est un `let` JavaScript.
 - Un module importé dans un worker de type module, même par un `import` statique, reçoit chaque message que la page envoie au worker pendant son chargement, dans l’ordre : son chargeur les garde et les donne aux écouteurs du worker une fois ajoutés ([décision 0058](../decisions/0058-a-module-in-a-worker.md)).

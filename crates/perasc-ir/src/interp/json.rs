@@ -452,7 +452,7 @@ impl Cursor {
     }
 }
 
-impl Machine<'_> {
+impl<const WHOLE: bool> Machine<'_, WHOLE> {
     /// A `json_*` function of the runtime, or else one of the arrays'.
     pub(super) fn json_runtime(&mut self, f: F, operands: &[Value]) -> Result<Option<Value>, Trap> {
         let operand = |i: usize| operands.get(i).copied().ok_or(Trap::Unreachable);

@@ -1,0 +1,69 @@
+// What a developer coming from TypeScript writes and Peras does not have, each
+// named once, with what to write instead (F451).
+import type { Point } from "./shapes.peras";
+import { half as h } from "./shapes.peras";
+import * as shapes from "./shapes.peras";
+
+export interface Pixel {
+  x: number;
+  y?: number;
+}
+
+enum Color {
+  Red = 1,
+  Green = 2,
+}
+
+type Mode = "light" | "dark";
+
+const twice = (x: i32): i32 => x * 2;
+
+export default fn values(a: Option<i32>, b: bool, xs: i32[]): i32 {
+  const chosen = b ? 1 : 2;
+  const shown = `${b ? "x" : "y"}`;
+  const kept = a ?? 0;
+  const sure = a!;
+  const size = chosen + 1 as f64;
+  const square = 2.0 * size ** 2.0;
+  const point: Point = { x: 1.0, y: 2.0 };
+  const longer = [...xs, 1];
+  const most = Math.max(...xs);
+  const seen = new Map<String, i32>();
+  const kind = typeof most;
+  const next = xs.map(function (x) { return x + 1; });
+  const [first, second] = pair(xs);
+  const { x, y } = point;
+  return kept;
+}
+
+class Counter {
+  count: number = 0;
+  next() { return ++this.count; }
+}
+
+fn statements(n: i32 = 1, f: (x: i32) => i32, id: i32 | String, late: i32 | undefined): i32 {
+  try {
+    risky();
+  } catch (e) {
+    log(e);
+  } finally {
+    done();
+  }
+  switch (n) {
+    case 1:
+      return 1;
+    default:
+      return 2;
+  }
+  do {
+    ++n;
+  } while (n < 10);
+  delete id.x;
+  throw new Error("no");
+}
+
+fn largest<T extends Ord>(a: T, p: { x: f64 }, q: readonly i32[]): T {
+  return /a+/.test(a);
+}
+
+export { largest };

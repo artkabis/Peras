@@ -298,6 +298,36 @@ impl Ty {
         }
     }
 
+    /// Whether something of it is not known: the type of `None`, `[]` or
+    /// `Ok(x)`, until what they are given to says the rest.
+    #[must_use]
+    pub fn is_partial(&self) -> bool {
+        match self {
+            Self::Error => true,
+            Self::Array(t) | Self::Option(t) | Self::Set(t) | Self::Rc(t) => t.is_partial(),
+            Self::Map(a, b) | Self::Result(a, b) => a.is_partial() || b.is_partial(),
+            _ => false,
+        }
+    }
+
+    /// The type of two values that share one, each saying what the other
+    /// leaves unsaid: `Result<i32, String>` for `Ok(1)` and `Err("no")`.
+    /// `None` when they share none.
+    #[must_use]
+    pub fn completed(&self, other: &Self) -> Option<Self> {
+        let both = |a: &Self, b: &Self| a.completed(b).map(Box::new);
+        Some(match (self, other) {
+            (Self::Error, whole) | (whole, Self::Error) => whole.clone(),
+            (Self::Array(a), Self::Array(b)) => Self::Array(both(a, b)?),
+            (Self::Option(a), Self::Option(b)) => Self::Option(both(a, b)?),
+            (Self::Set(a), Self::Set(b)) => Self::Set(both(a, b)?),
+            (Self::Rc(a), Self::Rc(b)) => Self::Rc(both(a, b)?),
+            (Self::Map(a, x), Self::Map(b, y)) => Self::Map(both(a, b)?, both(x, y)?),
+            (Self::Result(a, x), Self::Result(b, y)) => Self::Result(both(a, b)?, both(x, y)?),
+            _ => (self == other).then(|| self.clone())?,
+        })
+    }
+
     /// The method converting a number to this type, if it is numeric.
     #[must_use]
     pub fn conversion(&self) -> Option<&'static str> {

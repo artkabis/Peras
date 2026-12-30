@@ -1,0 +1,11 @@
+// What the browser calls gives its result to nobody (F448).
+fn save(text: String): Result<i32, String> {
+  return Ok(text.length);
+}
+
+export fn listen(button: Element): Group {
+  let group = Group.new();
+  group.add(button.on("click", (_e) => save("a")));
+  group.add(setTimeout(Duration.ms(5), () => save("b")));
+  return group;
+}

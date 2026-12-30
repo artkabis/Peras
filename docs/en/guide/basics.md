@@ -15,7 +15,7 @@ export fn area(width: f64, height: f64): f64 {
 
 Peras is strict about names, to keep code readable:
 
-- a name is declared once per function: no shadowing ([E0202](../errors/E0202.md));
+- a name is declared once: not twice in one block ([E0202](../errors/E0202.md)), nor in a block within, where it would hide the first ([E0201](../errors/E0201.md));
 - every variable is read at least once ([E0203](../errors/E0203.md)); prefix it with `_` to keep it on purpose;
 - a `const` is never assigned ([E0205](../errors/E0205.md)).
 
@@ -84,7 +84,7 @@ export fn paint(slot: i32, v: f32): f32 {
 }
 ```
 
-- An array a module variable holds is never moved out ([E0209](../errors/E0209.md)) nor replaced by another (`pool = [1.0]`, [E0900](../errors/E0900.md)): change its elements, `push` and `pop` them. One holding a string, a map or a set, or an array of them, is checked but not compiled yet ([E0900](../errors/E0900.md)), nor a number passed `inout`.
+- An array a module variable holds is never moved out ([E0209](../errors/E0209.md)) nor replaced by another (`pool = [1.0]`, [E0900](../errors/E0900.md)): change its elements, `push` and `pop` them. One holding a string or an array of strings is checked but not compiled yet ([E0900](../errors/E0900.md)), nor is a number passed `inout`; a map or a set cannot be one, `Map.new()` being no constant ([E0233](../errors/E0233.md)).
 - A `parallel for` cannot read or write one: each thread has its own copy ([E0241](../errors/E0241.md)).
 - Two pages, or two workers, each load their own instance of the module, so each has its own values. A managed module's `let` is a JavaScript `let`.
 - A module imported in a module worker, even with a static `import`, gets every message the page posts to the worker while it loads, in order: its loader holds them and gives them to the worker's listeners once they are added ([decision 0058](../decisions/0058-a-module-in-a-worker.md)).

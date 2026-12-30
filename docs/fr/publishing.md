@@ -19,12 +19,12 @@ Tous portent la version du compilateur ([décision 0063](decisions/0063-versions
 
 ## Une seule fois, avant la première version
 
-1. **Un compte** sur [npmjs.com](https://www.npmjs.com/signup). Son nom est public, et son adresse e-mail aussi, que npm donne avec chaque paquet : prenez-en une créée pour cela.
+1. **Un compte** sur [npmjs.com](https://www.npmjs.com/signup). Son nom est public, et son adresse e-mail aussi, que npm donne avec chaque paquet : prenez-en une créée pour cela, et confirmez-la depuis le message que npm envoie, sans quoi il refuse de publier.
 2. **Le second facteur**, dans les réglages du compte : une clé d’accès (_passkey_) ou une application de codes. Gardez les codes de secours ; sans eux, un compte perdu le reste.
 3. **L’organisation `peras-lang`**, gratuite pour des paquets publics : _Add Organization_, nom `peras-lang`, offre _Unlimited public packages_. Personne ne tape jamais ce nom : il ne contient que les cinq binaires, que `perasc` installe tout seul. `peras` appartient à quelqu’un d’autre sur npm ; `https://registry.npmjs.org/-/org/<nom>/package` répond `Scope not found` pour un nom encore libre. Un autre nom se change à un seul endroit, `npm/perasc/package.json`.
 4. **Un jeton qui ne peut que mettre de côté** : _Access Tokens_, _Generate New Token_, permission _Read and write (stage only)_ sur _All packages_, car les paquets n’existent pas encore et ne peuvent pas être nommés ; aucun accès aux organisations ; une expiration d’une semaine. Un tel jeton ne peut rien publier, même volé.
 5. **Sur GitHub**, dans les réglages du dépôt :
-   - _Environments_, _New environment_, `npm` ; cochez _Required reviewers_ et ajoutez-vous ; puis, sur la même page, ajoutez le secret `NPM_STAGE_TOKEN` avec le jeton ;
+   - _Environments_, _New environment_, `npm` ; cochez _Required reviewers_ et ajoutez-vous, et laissez _Prevent self-review_ décoché, sans quoi vous ne pourriez pas approuver ce que vous lancez ; puis, sur la même page, ajoutez le secret `NPM_STAGE_TOKEN` avec le jeton ;
    - _Secrets and variables_, _Actions_, _Variables_ : ajoutez `NPM_PUBLISH`, valeur `true`.
 
 ## Une version

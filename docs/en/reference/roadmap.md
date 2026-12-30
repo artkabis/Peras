@@ -1,8 +1,8 @@
 # Toward a complete language
 
-Peras today covers the core of a language: numbers, structures, functions, control flow, and diagnostics. Building large web applications needs much more. This page lists what is planned, grouped in phases, in the order they are meant to land. Each phase ends with something usable, and every feature arrives the same way as the rest: checked, explained in English and French, tested, and documented here.
+The seven phases this page planned are done: data on the heap, a complete type system, a standard library, managed mode, modules and packages, graphics, tooling. It keeps what each brought, with the decision that measured it, and what each left for later, said "next". What comes after them is chosen from the [ideas](../ideas.md), what a TypeScript developer still misses first; every feature arrives the same way as the rest: checked, explained in English and French, tested, and documented here.
 
-The examples on this page show the intended syntax; the compiler refuses them today, and the documentation's tests check that it does, so this page is updated as each feature lands.
+Two examples on this page, under phases 2 and 4, show a syntax the compiler still refuses, which the documentation's tests check; the others build.
 
 ## Phase 1: data on the heap
 
@@ -18,11 +18,11 @@ The first types that need memory, on the foundations already built: the release 
 What lets a program say precisely what its data can be.
 
 - ~~**Enumerations with data, and `match`**, checked for exhaustiveness~~: done, see [enumerations and match](../guide/enums.md).
-- ~~**`Result<T, E>` and `?`**, for errors that are values~~: done, see [results](../guide/enums.md#results-errors-as-values); parsing functions such as `parse` come with the standard library.
+- ~~**`Result<T, E>` and `?`**, for errors that are values~~: done, see [results](../guide/enums.md#results-errors-as-values); a text read as a number, `text.parseI32()`, gives an option.
 - ~~**Generics**, on functions and structures, with constraints~~: done, on enumerations too, see [generics](../guide/generics.md); with built-in constraints, and interfaces for your own.
 - ~~**Methods on structures** (`impl`) and **interfaces** for shared behaviour, resolved at compile time~~: done, see [methods and interfaces](../guide/methods.md).
 - ~~Tuples, type aliases, module-level constants compiled~~: done, see [types](types.md#tuples) and [module constants](../guide/basics.md#module-constants).
-- ~~Module variables compiled~~: done for numbers, booleans, and structures, enumerations and options of them ([decision 0023](../decisions/0023-module-variables.md)); strings and arrays next.
+- ~~Module variables compiled~~: done for numbers, booleans, and structures, enumerations and options of them ([decision 0023](../decisions/0023-module-variables.md)), and for arrays of numbers or of structures of numbers ([decision 0082](../decisions/0082-arrays-a-module-keeps.md)); strings, maps and sets next.
 - ~~Every integer type compiled, `i8` to `u64`~~: done, arrays stored at each element's width ([decision 0024](../decisions/0024-integer-types.md), [types](types.md)).
 - ~~A field moved out of a structure, and functions as values in owned modules~~: done ([decision 0025](../decisions/0025-moved-fields-and-function-values.md), [functions](../guide/functions.md#functions-as-values)); ~~closures over numbers and booleans~~: done ([decision 0026](../decisions/0026-closures.md)); ~~closures over strings, arrays and function values~~: done ([decision 0027](../decisions/0027-closures-over-the-heap.md)).
 - ~~Options and moves as JavaScript writes them~~: done, a move at the call, an option narrowed by a test that leaves, a fallback evaluated only when needed ([decision 0028](../decisions/0028-options-and-moves.md)). ~~Sharing by a count~~: done, `Rc<T>` read only and copied on write ([decision 0032](../decisions/0032-shared-values.md)).
@@ -59,7 +59,7 @@ export fn words(text: String): i32 {
 
 ## Phase 4: managed mode, for the rest of the application
 
-`.apeiron` modules compiled to JavaScript, for everything that talks to the browser ([spec](../spec.md#managed-mode-apeiron), [decision 0008](../decisions/0008-managed-mode.md)). In progress: the core of the language compiles to JavaScript, with the meaning numbers have in owned modules ([managed modules](../guide/managed.md)).
+`.apeiron` modules compiled to JavaScript, for everything that talks to the browser ([spec](../spec.md#managed-mode-apeiron), [decision 0008](../decisions/0008-managed-mode.md)). Done: the language compiles to JavaScript, with the meaning numbers have in owned modules ([managed modules](../guide/managed.md)).
 
 - ~~`.apeiron` modules compiled to JavaScript, through the CLI and the Vite plugin~~: done, with `number` for `f64`.
 - ~~`async` and `await`~~: done.
@@ -120,7 +120,7 @@ An outside review of the project, in November 2026, advised against using it in 
 - **No libraries of its own**: the plan is to use those of npm, not to rewrite them; a managed module calls them through `extern` blocks, each declared by hand ([decision 0010](../decisions/0010-calling-javascript.md)).
 - **No code on the GPU yet**: a module runs in Web Workers as it is, one instance each, measured 2.6 to 2.9 times faster on 4 cores where the work outweighs copying the data and slower where it does not ([Web Workers](../../../bench/README.md#web-workers)); a `parallel for` runs on every core over shared memory, with `--threads on` ([decision 0007](../decisions/0007-threads-over-shared-memory.md), [decision 0031](../decisions/0031-useful-parallel-loops.md)); the page sends a module's arrays to WebGPU itself ([guide](../guide/webgpu.md)), and Peras compiles no shader.
 - **Ownership is learned**: diagnostics explain every refusal, with the value's history and the fix, but there is no community knowledge to lean on yet.
-- **Compared with Rust and AssemblyScript as usually written, not yet with their experts**: Peras runs at the speed of idiomatic Rust, ahead where its compiler does more (SIMD loops with branches, radix sort, text crossing), and 2.4 to 7.3 times faster than AssemblyScript where it allocates or loops ([against Rust and AssemblyScript](../../../bench/README.md#against-rust-and-assemblyscript)).
+- **Compared with Rust and AssemblyScript as usually written, not yet with their experts**: Peras runs at the speed of idiomatic Rust, ahead where its compiler does more (SIMD loops with branches, radix sort, text crossing), and 2.3 to 7.6 times faster than AssemblyScript where it allocates or loops ([against Rust and AssemblyScript](../../../bench/README.md#against-rust-and-assemblyscript)).
 - **A licence was missing**: settled by [decision 0006](../decisions/0006-licensing.md).
 
 Today, Peras fits where its risk stays small: a few functions of computation, compiled to WebAssembly and called from a TypeScript application through the Vite plugin.

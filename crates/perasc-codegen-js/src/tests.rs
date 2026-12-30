@@ -811,6 +811,102 @@ fn arrow_functions_with_statements_capture_what_they_use() {
 }
 
 #[test]
+fn an_arrow_function_made_in_a_turn_keeps_that_turns_counter() {
+    // As in JavaScript: each turn of `for (let i = …)` has its own `i`, which
+    // the step counts on from. One `i` for the whole loop gave every listener
+    // made in it the last (finding F449).
+    gives(
+        "fn all(fs: Array<() => i32>): String {
+           return fs.map((f) => `${f()}`).join(\" \");
+         }
+         export fn main(): Array<String> {
+           let kept: Array<() => i32> = [];
+           for (let i = 0; i < 3; i++) {
+             kept.push(() => i);
+           }
+           let stepped: Array<() => i32> = [];
+           for (let i = 0; i < 6; i += 2) {
+             i += 1;
+             stepped.push(() => i);
+           }
+           let changed: Array<() => i32> = [];
+           for (let i = 0; i < 3; i++) {
+             changed.push(() => {
+               i += 10;
+               return i;
+             });
+           }
+           let tested: Array<() => i32> = [];
+           for (let i = 0; match (i) { 3 => false, _ => true }; i++) {
+             tested.push(() => i);
+           }
+           return [all(kept), all(stepped), all(changed), all(changed), all(tested)];
+         }",
+        "[\"0 1 2\",\"1 4\",\"10 11 12\",\"20 21 22\",\"0 1 2\"]",
+    );
+}
+
+#[test]
+fn a_module_carries_what_maps_ask_of_json_only_when_it_has_them() {
+    // Keys made numbers again and an object without a prototype were carried
+    // by every module that reads or writes JSON (finding F467).
+    let holding = |field: &str| {
+        format!(
+            "struct Row {{ id: i32; {field} }}
+             export fn main(): String {{
+               return match (Row.fromJson(\"{{\\\"id\\\":1,\\\"m\\\":{{\\\"7\\\":2}}}}\")) {{
+                 Ok(r) => r.toJson(),
+                 Err(e) => e,
+               }};
+             }}"
+        )
+    };
+    let (none, texts, numbers) = (
+        js(&holding("")),
+        js(&holding("m: Map<String, i32>;")),
+        js(&holding("m: Map<i32, i32>;")),
+    );
+    assert!(!none.contains("$jsonKey") && !none.contains("Object.create(null)"));
+    assert!(!texts.contains("$jsonKey") && texts.contains("Object.create(null)"));
+    assert!(numbers.contains("const $jsonKey") && numbers.contains("$jsonKey(s[1], k)"));
+    assert!(none.len() < texts.len() && texts.len() < numbers.len());
+    for field in ["m: Map<String, i32>;", "m: Map<i32, i32>;"] {
+        gives(
+            &holding(field),
+            "\"{\\\"id\\\":1,\\\"m\\\":{\\\"7\\\":2}}\"",
+        );
+    }
+}
+
+#[test]
+fn what_an_owned_module_gives_a_managed_one_gives_too() {
+    // An empty text is found between characters, never inside one (finding
+    // F444); `hypot` is the root of the sum of the squares, not JavaScript's
+    // own (F445); a list that holds NaN is not equal to itself (F447). The
+    // owned module's own are in `perasc-driver/tests/text.rs`.
+    gives(
+        "fn between(s: String, from: String): String {
+           return s.replaceAll(from, \"-\") + s.replace(from, \"+\");
+         }
+         export fn main(): Array<String> {
+           const holed = [1.0, NaN];
+           const whole = [1.0, 2.0];
+           const names = [\"a\"];
+           return [
+             between(\"a👍b\", \"\"),
+             between(\"\", \"\"),
+             between(\"a-b-a\", \"a\"),
+             \"abc\".replaceAll(\"\", \".\"),
+             \"a.a\".replaceAll(\"a\", \"$&$&\"),
+             `${Math.hypot(0.5, 3.0)} ${(0.1).toF32().hypot((0.2).toF32())} ${Math.hypot(1e200, 1e200)}`,
+             `${holed == holed} ${whole == whole} ${holed != holed} ${names == names}`,
+           ];
+         }",
+        "[\"-a-👍-b-+a👍b\",\"-+\",\"--b--+-b-a\",\".a.b.c.\",\"$&$&.$&$&\",\"3.0413812651491097 0.22360681 Infinity\",\"false true true true\"]",
+    );
+}
+
+#[test]
 fn arrow_functions_return_break_and_try_on_their_own() {
     gives(
         "fn first(xs: Array<i32>, keep: (i32) => bool): Option<i32> {

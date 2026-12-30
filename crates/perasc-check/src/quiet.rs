@@ -373,7 +373,7 @@ impl Reader<'_> {
                 matches!(name, "has" | "get" | "copy" | "keys" | "values" | "entries")
             }
             Ty::Bool | Ty::Option(_) | Ty::Result(..) => true,
-            Ty::Struct(..) => name == "copy",
+            Ty::Struct(..) | Ty::Enum(..) => name == "copy",
             _ => false,
         }
     }

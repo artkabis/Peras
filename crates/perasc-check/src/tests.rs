@@ -466,3 +466,58 @@ fn a_package_is_placed_in_the_output_folder() {
         assert_eq!(crate::placed(from), wanted, "{from}");
     }
 }
+
+/// `Shape.fromJson(text)` reads its text, an enumeration's as a structure's: it
+/// was refused as if the text moved (finding F446); and a structure of JSON
+/// holds a `type` (finding F461).
+#[test]
+fn json_is_read_from_a_text_that_stays() {
+    let source = "\
+enum Shape { Dot, Line(i32) }
+struct Event { type: String; at: f64; }
+export fn shape(text: String): bool {
+  return Shape.fromJson(text).isOk() && text.length > 0;
+}
+export fn event(text: String): i32 {
+  return match (Event.fromJson(text)) { Ok(e) => e.type.length, Err(why) => why.length } + text.length;
+}
+";
+    assert_eq!(codes_of(source), []);
+}
+
+/// The French messages say "vous", as the documentation does (finding F463):
+/// no "tu", and no correction that opens with the imperative of one person.
+#[test]
+fn french_messages_say_vous() {
+    /// The imperatives the corrections use, as said to one person.
+    const FAMILIAR: &str = "ajoute annote appelle applique calcule change choisis compare \
+        construis contrains convertis copie déclare découpe défais déplace divise donne double \
+        écris enlève enveloppe exporte fais ferme garde importe installe limite lis marque mets \
+        nomme passe place relie remplace renomme renvoie retire supprime termine traite utilise \
+        vérifie";
+    let french = include_str!("../../perasc-diag/messages/fr.ftl");
+    let mut familiar = Vec::new();
+    let mut correction = false;
+    for line in french.lines().filter(|line| !line.starts_with('#')) {
+        if let Some((key, _)) = line.split_once(" = ") {
+            correction = key.contains("-fix");
+        }
+        // What is between backquotes is code.
+        let text = line.split('`').step_by(2).collect::<Vec<_>>().join(" ");
+        let text = text.to_lowercase();
+        let one_person = text
+            .split(|c: char| !c.is_alphabetic())
+            .any(|word| matches!(word, "tu" | "te" | "ton" | "ta" | "tes" | "toi"));
+        // A correction's first word, after its key or its variant.
+        let first = text
+            .split_once(" = ")
+            .map_or(text.as_str(), |(_, rest)| rest);
+        let first = first.split_once("] ").map_or(first, |(_, rest)| rest);
+        let first = first.split(|c: char| !c.is_alphabetic()).next();
+        let ordered = first.is_some_and(|word| FAMILIAR.split_whitespace().any(|one| one == word));
+        if one_person || correction && ordered {
+            familiar.push(line);
+        }
+    }
+    assert_eq!(familiar, Vec::<&str>::new());
+}

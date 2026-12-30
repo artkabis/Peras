@@ -1,0 +1,25 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0210-not-walked.peras
+---
+diagnostics:
+  error[E0210] check-not-walked { found: "String" }
+    primary 4:19-4:23: check-mismatch-label { found: "String" }
+    cause: check-mismatch-why
+    fix: check-not-walked-fix { kind: "text" }
+      4:23-4:23 -> ".split(\"\")"
+  error[E0210] check-not-walked { found: "String" }
+    primary 7:19-7:29: check-mismatch-label { found: "String" }
+    cause: check-mismatch-why
+    fix: check-not-walked-fix { kind: "text" }
+      7:19-7:19 -> "("
+      7:29-7:29 -> ").split(\"\")"
+  error[E0210] check-not-walked { found: "i32" }
+    primary 15:19-15:20: check-mismatch-label { found: "i32" }
+    cause: check-mismatch-why
+    fix: check-not-walked-fix { kind: "number" }
+  error[E0210] check-not-walked { found: "Option<i32>" }
+    primary 18:19-18:20: check-mismatch-label { found: "Option<i32>" }
+    cause: check-mismatch-why
+    fix: check-not-walked-fix { kind: "option" }

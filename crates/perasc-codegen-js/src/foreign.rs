@@ -157,7 +157,13 @@ impl Module<'_> {
             Ty::Array(t) => format!("[\"array\", {}]", inner(t)),
             Ty::Option(t) => format!("[\"option\", {}]", inner(t)),
             Ty::Set(t) => format!("[\"set\", {}]", inner(t)),
-            Ty::Map(k, v) => format!("[\"map\", {}, {}]", inner(k), inner(v)),
+            Ty::Map(k, v) => {
+                self.maps.set(true);
+                if **k != Ty::String {
+                    self.keyed.set(true);
+                }
+                format!("[\"map\", {}, {}]", inner(k), inner(v))
+            }
             Ty::Result(ok, err) => format!(
                 "[\"enum\", {{ Ok: [{}], Err: [{}] }}]",
                 inner(ok),

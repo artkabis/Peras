@@ -1,0 +1,23 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0200-one-error.peras
+---
+diagnostics:
+  error[E0200] check-undefined { name: "missing" }
+    primary 9:13-9:20: check-undefined-label
+    cause: check-undefined-why
+    fix: check-undefined-fix
+  error[E0215] check-unknown-member { type: "i32", member: "nothing" }
+    primary 17:15-17:22: check-unknown-member-label { type: "i32" }
+    cause: check-unknown-member-why
+    fix: check-unknown-member-list { members: "toI8`, `toI16`, `toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64`, `abs`, `min`, `max`, `clamp`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `checkedAdd`, `checkedSub`, `checkedMul`, `toString`, `toFixed" }
+  error[E0223] check-unknown-variant { ty: "Shape", name: "Lines" }
+    primary 28:11-28:16: check-unknown-variant-label
+    cause: check-unknown-variant-why
+    fix: check-did-you-mean { name: "Line" }
+      28:11-28:16 -> "Line"
+  error[E0214] check-argument-count { name: "Line", expected: 2, found: 1 }
+    primary 29:5-29:18: check-argument-count-label { found: 1 }
+    cause: check-argument-count-why
+    fix: check-argument-count-fix { expected: 2 }

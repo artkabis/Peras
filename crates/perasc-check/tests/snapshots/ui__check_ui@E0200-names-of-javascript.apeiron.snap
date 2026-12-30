@@ -1,0 +1,42 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0200-names-of-javascript.apeiron
+---
+diagnostics:
+  error[E0200] check-undefined { name: "console" }
+    primary 3:3-3:10: check-undefined-label
+    cause: check-undefined-why
+    fix: check-js-global { kind: "console" }
+  error[E0200] check-undefined { name: "undefined" }
+    primary 4:17-4:26: check-undefined-label
+    cause: check-undefined-why
+    fix: check-js-global { kind: "none" }
+  error[E0200] check-undefined { name: "Math.random" }
+    primary 5:23-5:29: check-undefined-label
+    cause: check-undefined-why
+    fix: check-js-global { kind: "random" }
+  error[E0200] check-undefined { name: "parseInt" }
+    primary 6:17-6:25: check-undefined-label
+    cause: check-undefined-why
+    fix: check-js-global { kind: "parse" }
+  error[E0200] check-undefined { name: "Object" }
+    primary 7:17-7:23: check-undefined-label
+    cause: check-undefined-why
+    fix: check-js-global { kind: "object" }
+  error[E0200] check-undefined { name: "Date" }
+    primary 8:16-8:20: check-undefined-label
+    cause: check-undefined-why
+    fix: check-js-global { kind: "date" }
+  error[E0200] check-undefined { name: "localStorage" }
+    primary 9:19-9:31: check-undefined-label
+    cause: check-undefined-why
+    fix: check-js-global { kind: "storage" }
+  error[E0200] check-undefined { name: "window" }
+    primary 10:3-10:9: check-undefined-label
+    cause: check-undefined-why
+    fix: check-js-global { kind: "extern" }
+  error[E0200] check-undefined { name: "Number" }
+    primary 11:10-11:16: check-undefined-label
+    cause: check-undefined-why
+    fix: check-js-global { kind: "number" }

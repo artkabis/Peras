@@ -1,0 +1,22 @@
+---
+source: crates/perasc-check/tests/ui.rs
+expression: out
+input_file: tests/ui/check/E0229-nothing-says.peras
+---
+diagnostics:
+  error[E0229] check-cannot-infer { param: "T", name: "Option" }
+    primary 4:14-4:18: check-cannot-infer-label { param: "T" }
+    cause: check-cannot-infer-why
+    fix: check-cannot-infer-value-fix { example: "Option<i32>" }
+  error[E0229] check-cannot-infer { param: "T", name: "Array" }
+    primary 12:12-12:14: check-cannot-infer-label { param: "T" }
+    cause: check-cannot-infer-why
+    fix: check-cannot-infer-value-fix { example: "Array<i32>" }
+  error[E0229] check-cannot-infer { param: "E", name: "Result" }
+    primary 18:13-18:18: check-cannot-infer-label { param: "E" }
+    cause: check-cannot-infer-why
+    fix: check-cannot-infer-value-fix { example: "Result<i32, String>" }
+  error[E0229] check-cannot-infer { param: "T", name: "Option" }
+    primary 23:17-23:21: check-cannot-infer-label { param: "T" }
+    cause: check-cannot-infer-why
+    fix: check-cannot-infer-value-fix { example: "Option<i32>" }

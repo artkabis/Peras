@@ -213,9 +213,16 @@ impl Module<'_> {
                 Some(format!("{helper}({me}, {}, {desc})", arg(0)))
             }
             Ty::Array(element) => self.array_method(element, name, &me, rest),
-            // A structure's copy: plain data, its arrays, maps and sets made
-            // again (decision 0021, finding F102).
-            Ty::Struct(..) | Ty::Map(..) | Ty::Set(_) if name == "copy" => {
+            // The copy of a value that holds others: plain data, its arrays,
+            // maps and sets made again (decision 0021, finding F102).
+            Ty::Struct(..)
+            | Ty::Enum(..)
+            | Ty::Option(_)
+            | Ty::Result(..)
+            | Ty::Map(..)
+            | Ty::Set(_)
+                if name == "copy" =>
+            {
                 Some(self.copy_of(&receiver, &me, 0))
             }
             // Decision 0087: bytes only read are the encoder's own.
@@ -352,8 +359,17 @@ impl Module<'_> {
             "abs" | "sqrt" | "floor" | "ceil" | "round" | "sin" | "cos" | "tan" | "exp" | "log" => {
                 round(&ty, format!("Math.{name}({me})"))
             }
-            "pow" | "atan2" | "hypot" | "min" | "max" => {
-                round(&ty, format!("Math.{name}({me}, {})", arg(0)))
+            "pow" | "atan2" | "min" | "max" => round(&ty, format!("Math.{name}({me}, {})", arg(0))),
+            // The root of the sum of the squares, as an owned module computes
+            // it: JavaScript's own scales its operands first, for another last
+            // digit and ten times the time (finding F445).
+            "hypot" => {
+                let helper = self.helper(if float == FloatTy::F32 {
+                    "$hypot32"
+                } else {
+                    "$hypot"
+                });
+                format!("{helper}({me}, {})", arg(0))
             }
             "clamp" => format!("Math.min(Math.max({me}, {}), {})", arg(0), arg(1)),
             "isNaN" | "isFinite" => format!("Number.{name}({me})"),
@@ -437,7 +453,7 @@ impl Module<'_> {
                 let helper = self.helper("$sort");
                 format!("{helper}({me}, {typed})")
             }
-            "includes" => format!("({me}.indexOf({}) >= 0)", arg(0)),
+            "includes" => format!("{me}.includes({})", arg(0)),
             "indexOf" => format!("{me}.indexOf({})", arg(0)),
             "filter" => self.taken_elements(element, format!("{me}.filter({})", arg(0))),
             "find" if self.copies(element) => {
@@ -485,8 +501,16 @@ impl Module<'_> {
             "replace" | "replaceAll" => {
                 // A function gives the text as it is: `$&` and the others
                 // mean nothing in it. Each value is computed once, in order.
+                let written = arg(0);
+                let literal = written.len() > 2 && written.ends_with('"');
+                if name == "replaceAll" && !(literal && written.starts_with('"')) {
+                    // It may be empty: found between characters then, where
+                    // JavaScript finds it inside one (finding F444).
+                    let helper = self.helper("$replaceAll");
+                    return Some(format!("{helper}({me}, {written}, {})", arg(1)));
+                }
                 let me = self.spill(me.to_owned());
-                let from = self.spill(arg(0));
+                let from = self.spill(written);
                 let to = self.spill(arg(1));
                 format!("{me}.{name}({from}, () => {to})")
             }

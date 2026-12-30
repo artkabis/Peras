@@ -91,25 +91,25 @@ What Peras brings, then, is less a speed JavaScript cannot reach than the expert
 
 `node scripts/bench-browser.mjs --contenders` also builds the kernels in Rust ([`browser/rust`](browser/rust/src/lib.rs), wasm-bindgen 0.2.130) and in AssemblyScript ([`browser/assemblyscript`](browser/assemblyscript/kernels.ts), 0.28.20), the two other ways to write WebAssembly for the web, and runs them in the same page. Each is written as that language is usually written: a structure or a class per body, `split` and `filter`, the standard library's sort. Each is built for speed: Rust in release with LTO and SIMD, AssemblyScript at `-O3` with SIMD allowed. Their arrays stay in their module's memory, as a `PerasArray` does. Every variant gives exactly the same result, checked in the page; CI checks it on every pull request.
 
-Three runs, Chromium 153; the contender's time divided by Peras's, above 1 when Peras is faster:
+Three passes on 29 December 2026, Chromium 158 ([the first](browser/2026-12/run-1/RESULTS.md), [the second](browser/2026-12/run-2/RESULTS.md), [the third](browser/RESULTS.md)); the contender's time divided by Peras's, above 1 when Peras is faster, the lowest and the highest, then the median:
 
-| Kernel    | Rust / Peras | AssemblyScript / Peras |
-| --------- | -----------: | ---------------------: |
-| particles |  1.49 – 1.52 |              4.8 – 4.9 |
-| grayscale |  1.28 – 1.33 |              2.4 – 2.5 |
-| sort      |  1.30 – 1.43 |              5.1 – 5.5 |
-| words     |  1.44 – 1.48 |                    7.3 |
-| nbody     |         0.98 |                    3.3 |
-| hash64    |         1.00 |             1.0 – 1.04 |
-| mandel    |  0.94 – 0.98 |            0.98 – 1.01 |
-| calls     |  1.02 – 1.05 |             1.0 – 1.02 |
+| Kernel    | Rust / Peras | median | AssemblyScript / Peras | median |
+| --------- | -----------: | -----: | ---------------------: | -----: |
+| particles |  1.32 – 2.10 |   1.40 |            2.59 – 4.29 |   2.66 |
+| grayscale |  1.20 – 1.49 |   1.42 |            2.13 – 2.76 |   2.34 |
+| sort      |  0.99 – 1.20 |   1.16 |            3.65 – 4.58 |   4.36 |
+| words     |  1.44 – 1.54 |   1.53 |            7.03 – 8.21 |   7.60 |
+| nbody     |  0.78 – 0.98 |   0.97 |            3.21 – 4.15 |   3.32 |
+| hash64    |  0.97 – 1.00 |   1.00 |                   1.00 |   1.00 |
+| mandel    |  0.99 – 1.00 |   0.99 |            0.99 – 1.01 |   1.00 |
+| calls     |  1.64 – 1.66 |   1.66 |            1.56 – 1.57 |   1.56 |
 
-Download, gzip: Peras 8.8 KiB (13.1 before its runtime was pruned to what a module calls), Rust 16.1 KiB, AssemblyScript 6.1 KiB.
+Download, gzip: Peras 10.1 KiB, Rust 16.1 KiB, AssemblyScript 6.1 KiB. In November, on Chromium 153, Rust took 0.94 to 1.52 times Peras's time and AssemblyScript 1.0 to 7.3 ([November's results](browser/2026-11/RESULTS.md)).
 
 What it says:
 
-- **Where the code is the same, so is the speed.** n-body, hashing, Mandelbrot and the calls give Rust and Peras the same machine code, within 6 %: Peras's WebAssembly is as good as LLVM's on them.
-- **Where Peras is ahead of Rust, its compiler does more for the usual code**, not better code generation: the particles' loop with a branch runs four lanes under a mask, the sort is a radix sort where Rust's standard library compares, and Rust's time for `words` includes wasm-bindgen's crossing of the text, which copies ASCII characters one at a time before `encodeInto`. Why grayscale is 1.3 times faster in Peras, both being vectorized, is not analysed yet.
+- **Where the code is the same, so is the speed.** n-body, hashing and Mandelbrot give Rust and Peras the same machine code, within 3 % at the median: Peras's WebAssembly is as good as LLVM's on them. The very short calls were level in November, and Rust takes 1.66 times Peras's time in December; whether the browser or Peras changed is not analysed yet.
+- **Where Peras is ahead of Rust, its compiler does more for the usual code**, not better code generation: the particles' loop with a branch runs four lanes under a mask, the sort is a radix sort where Rust's standard library compares, and Rust's time for `words` includes wasm-bindgen's crossing of the text, which copies ASCII characters one at a time before `encodeInto`. Why grayscale is 1.4 times faster in Peras, both being vectorized, is not analysed yet.
 - **This is idiomatic Rust, not an expert's.** An expert would use `std::arch` intrinsics, a radix sort crate such as `radsort`, and pass the text as bytes: that Rust has not been measured, and would likely close the gaps above. The fair reading is "as fast as Rust, from code written as TypeScript is", not "faster than Rust".
 - **AssemblyScript** is 2.4 to 7.3 times slower where it allocates or loops over arrays: its optimizer does not vectorize, its typed arrays check every index, its objects and strings go through its garbage collector. It is the smallest download. An expert would write `unchecked()` and `StaticArray`; not measured either.
 

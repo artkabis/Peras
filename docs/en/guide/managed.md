@@ -51,7 +51,7 @@ export fn bump(n: inout i32): void {
 }
 ```
 
-Ownership will come back to managed modules for **resources** only: listeners, timers, sockets, released with their owner.
+Ownership comes back to managed modules for **resources** only: a listener or a timer has one owner, and is released with it ([below](#resources)).
 
 ## Numbers keep their meaning
 
@@ -261,9 +261,9 @@ export fn counter(button: Element, label: Element): Group {
 }
 ```
 
-Each call of `counter` keeps its own `count`: two buttons, two counters, as a component of a framework. In a managed module an arrow function is also a value: kept in a variable, passed to a function whose parameter has a function type, `(Event) => void`, returned, and called. A function of the module goes there by its name: `button.on("click", clicked)`.
+Each call of `counter` keeps its own `count`: two buttons, two counters, as a component of a framework. So does each turn of a loop: the functions made in a `for` keep the number of their turn, as in JavaScript. In a managed module an arrow function is also a value: kept in a variable, passed to a function whose parameter has a function type, `(Event) => void`, returned, and called. A function of the module goes there by its name: `button.on("click", clicked)`.
 
-Where nothing gives the types of its parameters, they are written: `const show = (n: i32) => …`. A function type is written for a variable, a parameter or a result, not inside another type, and an exported function does not take or give one ([E0238](../errors/E0238.md)). A resource of the function around it cannot be captured, since the arrow function may run after it was released; one made inside the arrow function is its own, released when it returns ([E0245](../errors/E0245.md)). An owned module keeps arrow functions to the methods of arrays, written in place.
+Where nothing gives the types of its parameters, they are written: `const show = (n: i32) => …`. A function type is written wherever a type is, a field or an array's elements included, `rule.apply(1)` calling the one a field holds; an exported function does not take or give one ([E0238](../errors/E0238.md)). A resource of the function around it cannot be captured, since the arrow function may run after it was released; one made inside the arrow function is its own, released when it returns ([E0245](../errors/E0245.md)). In an owned module, an arrow function copies what it captures when it is made ([functions](functions.md#functions-as-values)).
 
 ## Calling JavaScript
 
@@ -352,7 +352,9 @@ export fn save(s: Settings): String {
 }
 ```
 
-`T.fromJson(text)` gives a `Result<T, String>`. A text that is not JSON, or whose value is not a `T`, is an `Err` the program tests, which names where and what: `servers[0].port: expected an integer from -2147483648 to 2147483647, found "80"`. A missing field is an error unless it is an option; a number that does not fit its integer type is refused, never rounded. An enumeration is written as JSON writes one: a variant without data as its name, `"Dark"`; one with data as an object of one key, `{ "Circle": [2.5] }`. A map takes its keys as an object's; a 64-bit integer is read only when a JSON number holds it exactly.
+`T.fromJson(text)` gives a `Result<T, String>`. A text that is not JSON, or whose value is not a `T`, is an `Err` the program tests, which names where and what: `servers[0].port: expected an integer from -2147483648 to 2147483647, found "80"`. A missing field is an error unless it is an option; a number that does not fit its integer type is refused, never rounded. An enumeration is written as JSON writes one: a variant without data as its name, `"Dark"`; one with data as an object of one key, `{ "Circle": [2.5] }`. A map is an object, its keys read as their type, `{ "12": "y" }` into a `Map<i32, String>`, and the keys that are positive integers come first, in increasing order, as JavaScript orders an object's. A set is a list. A 64-bit integer is read only when a JSON number holds it exactly, up to 2⁵³ − 1; past it, write it as text. `NaN` and the infinities are written `null`, as JavaScript does.
+
+JSON has no text for a function, an element of the page or a vector: a type that holds one has no `toJson` nor `fromJson` ([E0215](../errors/E0215.md)). A generic type is read as the one the call must give, `const page: Result<Page<i32>, String> = Page.fromJson(text);`.
 
 The reader of each type is made once, the first time it is used: reading 100,000 records takes the time of `JSON.parse` followed by the fields checked by hand, `extern` or not. An owned module reads and writes JSON too, with the same `T.fromJson(text)` and `x.toJson()` ([decision 0067](../decisions/0067-json-in-owned-modules.md), j1w): a reader and a writer made for each type in WebAssembly, the same paths and messages; `u64` and enumerations with data are not read there yet ([E0900](../errors/E0900.md)). It is faster than `JSON.parse` and the object passed on large texts; on many small texts read one by one in Chromium, a managed module is faster still (finding F364).
 

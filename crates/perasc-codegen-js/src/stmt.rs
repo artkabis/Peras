@@ -27,25 +27,8 @@ impl Module<'_> {
                 if self.also(local) {
                     return;
                 }
-                self.view_local(local);
-                let mut value = local.init.map(|init| {
-                    if local.mutable {
-                        self.taken(init)
-                    } else {
-                        self.read_only(init)
-                    }
-                });
-                if let Some(array) = &mut value
-                    && self.is_queue(local)
-                {
-                    *array = format!("new {}({array})", self.helper("$Queue"));
-                }
-                let name = self.declare(local.name.span, self.ast.name(local.name.symbol));
-                let keyword = if local.mutable { "let" } else { "const" };
-                match value {
-                    Some(value) => self.line(format!("{keyword} {name} = {value};")),
-                    None => self.line(format!("let {name};")),
-                }
+                let text = self.local(local);
+                self.line(format!("{text};"));
             }
             StmtKind::Return(value) => match value {
                 Some(value) => {
@@ -101,6 +84,29 @@ impl Module<'_> {
             StmtKind::Break => self.line("break;"),
             StmtKind::Continue => self.line("continue;"),
             StmtKind::Error => self.unsupported(stmt.span, "other"),
+        }
+    }
+
+    /// A declaration, `let x = value`, without its `;`.
+    fn local(&mut self, local: &Local) -> String {
+        self.view_local(local);
+        let mut value = local.init.map(|init| {
+            if local.mutable {
+                self.taken(init)
+            } else {
+                self.read_only(init)
+            }
+        });
+        if let Some(array) = &mut value
+            && self.is_queue(local)
+        {
+            *array = format!("new {}({array})", self.helper("$Queue"));
+        }
+        let name = self.declare(local.name.span, self.ast.name(local.name.symbol));
+        let keyword = if local.mutable { "let" } else { "const" };
+        match value {
+            Some(value) => format!("{keyword} {name} = {value}"),
+            None => format!("let {name}"),
         }
     }
 
@@ -246,12 +252,20 @@ impl Module<'_> {
         body: &Stmt,
     ) {
         let proof = self.loop_proof(init, cond, update, body);
-        // The loop has a scope of its own, for its counter.
-        self.line("{");
-        self.current.depth += 1;
-        if let Some(init) = init {
-            self.stmt(init);
-        }
+        // Declared by the loop itself, `for (let i = 0; …)`, so that JavaScript
+        // gives each turn its own counter, and an arrow function made in a turn
+        // keeps that turn's (finding F449).
+        let start = match init {
+            Some(Stmt {
+                kind: StmtKind::Local(local),
+                ..
+            }) => self.local(local),
+            Some(init) => {
+                self.stmt(init);
+                String::new()
+            }
+            None => String::new(),
+        };
         let (step, step_lines) = match update {
             Some(update) => self.apart(|m| match &update.kind {
                 StmtKind::Step { target, op } => Some(m.step(*target, *op)),
@@ -272,9 +286,9 @@ impl Module<'_> {
             None => (String::new(), Vec::new()),
         };
         if lines.is_empty() {
-            self.line(format!("for (; {test}; {step}) {{"));
+            self.line(format!("for ({start}; {test}; {step}) {{"));
         } else {
-            self.line(format!("for (; ; {step}) {{"));
+            self.line(format!("for ({start}; ; {step}) {{"));
             self.current.lines.extend(lines);
             self.inner(&format!("if (!{test}) break;"));
         }
@@ -283,8 +297,6 @@ impl Module<'_> {
         if proof.is_some() {
             self.current.proofs.pop();
         }
-        self.line("}");
-        self.current.depth -= 1;
         self.line("}");
     }
 

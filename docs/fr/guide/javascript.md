@@ -14,16 +14,19 @@ Pour `geometry.peras` :
 
 ## Les types à la frontière
 
-| Peras                 | JavaScript                                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `i32`, `f32`, `f64`   | `number`                                                                                                                                    |
-| `i64`                 | `bigint`                                                                                                                                    |
-| `bool`                | `boolean`                                                                                                                                   |
-| une structure         | un simple objet, déclaré comme `interface`                                                                                                  |
-| `Option<T>`           | la valeur, ou `undefined`                                                                                                                   |
-| `Array<T>`            | un tableau, d’objets pour des structures, copié à l’entrée et à la sortie                                                                   |
-| `String`              | une chaîne, copiée en UTF-8 ; en paramètre, aussi un `Uint8Array` d’octets UTF-8, copiés tels quels ([plus bas](#le-texte-donné-en-octets)) |
-| `Map<K, V>`, `Set<K>` | une `Map` ou un `Set`, copiés dans l’ordre d’insertion, à l’entrée et à la sortie ; un `inout` reçoit en retour les entrées de la fonction  |
+| Peras                                    | JavaScript                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `i8` à `i32`, `u8` à `u32`, `f32`, `f64` | `number`                                                                                                                                    |
+| `i64`, `u64`                             | `bigint`                                                                                                                                    |
+| `bool`                                   | `boolean`                                                                                                                                   |
+| une structure                            | un simple objet, déclaré comme `interface`                                                                                                  |
+| une énumération                          | un objet, `{ kind: "Circle", values: [2.5] }`, déclaré comme une union ([énumérations](enums.md#en-javascript))                             |
+| `Result<T, E>`                           | `{ kind: "Ok", values: [valeur] }` ou `{ kind: "Err", values: [erreur] }`                                                                   |
+| un tuple, `(i32, String)`                | un tableau, `[number, string]`                                                                                                              |
+| `Option<T>`                              | la valeur, ou `undefined`                                                                                                                   |
+| `Array<T>`                               | un tableau, d’objets pour des structures, copié à l’entrée et à la sortie                                                                   |
+| `String`                                 | une chaîne, copiée en UTF-8 ; en paramètre, aussi un `Uint8Array` d’octets UTF-8, copiés tels quels ([plus bas](#le-texte-donné-en-octets)) |
+| `Map<K, V>`, `Set<K>`                    | une `Map` ou un `Set`, copiés dans l’ordre d’insertion, à l’entrée et à la sortie ; un `inout` reçoit en retour les entrées de la fonction  |
 
 ```peras build
 export struct Rect {
@@ -89,7 +92,7 @@ const total = sum(xs); // prêté : rien n'est copié
 xs.release(); // rend sa mémoire
 ```
 
-- `__perasHeap.array(kind, init)` en crée un : `kind` vaut `"i32"`, `"i64"`, `"f32"`, `"f64"`, `"bool"` ou `"u8"`, et `init` est une longueur (des zéros) ou un tableau de valeurs.
+- `__perasHeap.array(kind, init)` en crée un : `kind` est le type d’un nombre, `"i32"`, `"f64"`, `"u8"` et les autres, ou `"bool"`, et `init` est une longueur (des zéros) ou un tableau de valeurs.
 - Toute fonction exportée qui prend un tableau de nombres l'accepte : prêté à un paramètre simple, modifié sur place par un `inout`, donné à un `sink`, après quoi on ne peut plus s'en servir.
 - `view()` est un tableau typé sur ses éléments, sans copie. Il reste valable jusqu'au prochain appel au module, qui peut agrandir sa mémoire ou déplacer les éléments : prenez une nouvelle vue après chaque appel.
 - `toArray()` le copie dans un tableau JavaScript ; `length` et `kind` le décrivent.
@@ -136,18 +139,18 @@ import { defineConfig } from "vite";
 import peras from "vite-plugin-peras";
 
 export default defineConfig({
-  plugins: [peras({ perasc: "chemin/vers/perasc", lang: "fr" })],
+  plugins: [peras({ lang: "fr" })],
 });
 ```
 
-| Option      | Par défaut                                                         | Sens                                                                                                    |
-| ----------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `perasc`    | `PERASC`, puis `perasc` dans le `PATH`                             | le compilateur à lancer                                                                                 |
-| `lang`      | celle du système                                                   | `"en"` ou `"fr"` pour les diagnostics                                                                   |
-| `dts`       | `true`                                                             | écrire `nom.d.peras.ts` à côté de chaque `nom.peras`, `nom.d.apeiron.ts` à côté de chaque `nom.apeiron` |
-| `allocator` | `debug` pour le serveur de développement, `tlsf` pour `vite build` | l’allocateur des modules qui utilisent le tas                                                           |
-| `simd`      | `true`                                                             | le SIMD de WebAssembly dans les boucles et le runtime ; `false` pour les moteurs qui n’en ont pas       |
-| `threads`   | `false`                                                            | les boucles `parallel for` sur tous les cœurs ; le serveur de développement isole la page               |
+| Option      | Par défaut                                                                                          | Sens                                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `perasc`    | la variable `PERASC`, puis le paquet `perasc` installé dans le projet, puis `perasc` dans le `PATH` | le compilateur à lancer                                                                                 |
+| `lang`      | celle du système                                                                                    | `"en"` ou `"fr"` pour les diagnostics                                                                   |
+| `dts`       | `true`                                                                                              | écrire `nom.d.peras.ts` à côté de chaque `nom.peras`, `nom.d.apeiron.ts` à côté de chaque `nom.apeiron` |
+| `allocator` | `debug` pour le serveur de développement, `tlsf` pour `vite build`                                  | l’allocateur des modules qui utilisent le tas                                                           |
+| `simd`      | `true`                                                                                              | le SIMD de WebAssembly dans les boucles et le runtime ; `false` pour les moteurs qui n’en ont pas       |
+| `threads`   | `false`                                                                                             | les boucles `parallel for` sur tous les cœurs ; le serveur de développement isole la page               |
 
 En développement, le WebAssembly est intégré au module ; `vite build` l’émet comme un fichier séparé, compilé pendant son téléchargement. Une erreur dans un fichier `.peras` s’affiche dans l’overlay de Vite avec son extrait, sa cause et sa correction, et fait échouer `vite build`. Le plugin compile aussi les fichiers `.apeiron`, en JavaScript ([modules managed](managed.md)).
 

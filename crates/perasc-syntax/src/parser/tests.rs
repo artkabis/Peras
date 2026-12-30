@@ -194,6 +194,52 @@ fn lexer_errors_are_not_reported_twice() {
     );
 }
 
+/// A keyword names a field, as in JavaScript, and is laid out as a name
+/// (finding F461).
+#[test]
+fn a_field_named_by_a_keyword_is_read_and_formatted() {
+    let source = "\
+struct Event {
+  type: String;
+  match: bool;
+  for: Array<i32>;
+}
+
+fn f(e: Event): i32 {
+  if (e.match) {
+    return e.type.length;
+  }
+  return e.for.length;
+}
+";
+    assert_eq!(codes_of(source), []);
+    assert_eq!(crate::format::format(source).as_deref(), Ok(source));
+}
+
+/// A letter outside ASCII is one mistake, at that letter: the rest of its name
+/// and what follows it are none (finding F453).
+#[test]
+fn a_name_with_an_accent_is_one_error() {
+    for code in [
+        "const café = 2;",
+        "const prénom: String = \"Ada\";",
+        "let forêt2 = 1;",
+        "let total = prix × réduction;",
+        "réduire(a, b);",
+        "for (let élan = 0; élan < 3; élan++) {}",
+    ] {
+        let found = codes_of(&in_fn(code));
+        assert!(
+            !found.is_empty() && found.iter().all(|c| *c == codes::INVALID_CHARACTER),
+            "{code}: {found:?}"
+        );
+    }
+    assert_eq!(
+        codes_of("struct Élève { âge: i32; }\nfn été(à: i32): i32 { return à; }"),
+        [codes::INVALID_CHARACTER; 7]
+    );
+}
+
 #[test]
 fn a_bad_declaration_does_not_swallow_the_next_one() {
     let source = "fn (): void {}\nfn ok(): i32 { return 1; }\n";
@@ -441,6 +487,56 @@ fn statement_nesting_is_bounded_too() {
         result,
         Some(vec![codes::NESTING_TOO_DEEP, codes::NESTING_TOO_DEEP])
     );
+}
+
+/// The forms of TypeScript the parser names are read as deep as the others,
+/// and no further ahead: neither the stack nor the time follows a text made to
+/// be slow.
+#[test]
+fn foreign_forms_are_bounded_too() {
+    let n = 20_000;
+    let times = |text: &str| text.repeat(n);
+    let bodies = [
+        format!("let x = {}b{};", times("a ? "), times(" : c")),
+        format!("let x = {}b;", times("a ?? ")),
+        format!("let x = {}b;", times("a ? b : ")),
+        format!("let x = {}C();", times("new ")),
+        format!("let x = a{};", times(" as i32")),
+        format!("let x = a{};", times(" ** 2")),
+        format!("let x = a{};", times("!")),
+        format!("let x = {}a;", times("...")),
+        format!("let x = {}a;", times("...[")),
+        format!("let x = {}a;", times("typeof ")),
+        format!("let x = {}a;", times("++")),
+        format!("let x: i32{} = a;", times("[]")),
+        format!("let x: {}i32 = a;", times("readonly ")),
+        format!("let x: i32{} = a;", times(" | i32")),
+        times("function("),
+        times("function(;"),
+        times("switch(;"),
+        times("let x = function(;"),
+        times("async("),
+        times("throw new "),
+    ];
+    for body in &bodies {
+        let code = in_fn(body);
+        let read = std::thread::Builder::new()
+            .stack_size(1 << 20)
+            .spawn(move || codes_of(&code).len());
+        let errors = read.ok().and_then(|h| h.join().ok());
+        assert!(
+            errors.is_some_and(|e| e > 0),
+            "{}…: {errors:?}",
+            &body[..30]
+        );
+    }
+    for items in [
+        times("interface A "),
+        times("export default "),
+        times("import * "),
+    ] {
+        assert!(!codes_of(&items).is_empty(), "{}…", &items[..20]);
+    }
 }
 
 #[test]

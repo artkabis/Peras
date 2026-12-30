@@ -6,6 +6,7 @@
 //! `inout` and the other constructs listed in `E0900`) is reported, every
 //! occurrence at once, instead of being miscompiled.
 
+mod equality;
 mod fnvalues;
 mod format;
 mod functional;
@@ -556,7 +557,7 @@ impl<'a> Lowering<'a> {
                 globals: self.module_globals.clone(),
                 data: self.data.clone(),
             };
-            let init = match crate::interp::run(&module, FnId(0), &[]) {
+            let init = match crate::interp::initial_value(&module) {
                 Ok(crate::interp::Value::I32(v)) => Const::Int(i64::from(v)),
                 Ok(crate::interp::Value::I64(v)) => Const::Int(v),
                 Ok(crate::interp::Value::F32(v)) => Const::Float(f64::from(v)),
@@ -1989,6 +1990,24 @@ impl Lowering<'_> {
         })
     }
 
+    /// An operator on two scalars.
+    fn scalars(&mut self, state: &mut FnState, op: BinaryOp, lhs: ExprId, rhs: ExprId) -> Expr {
+        let kind = self.int_kind(lhs);
+        let lhs = self.expr(state, lhs);
+        if matches!(op, BinaryOp::And | BinaryOp::Or) {
+            return self.short_circuit(state, op, lhs, rhs);
+        }
+        let mark = state.pre.len();
+        let rhs = self.expr(state, rhs);
+        let mut operands = [lhs];
+        state.keep_before(mark, &mut operands);
+        let [lhs] = operands;
+        if op == BinaryOp::Rem && lhs.ty.is_float() {
+            return float_rem(lhs, rhs);
+        }
+        self.arith(state, bin_op(op), lhs, rhs, kind)
+    }
+
     fn expr_as_written(&mut self, state: &mut FnState, id: ExprId) -> Expr {
         if let Some(e) = self.applied_or_vector(state, id) {
             return e;
@@ -2023,22 +2042,12 @@ impl Lowering<'_> {
             {
                 return self.buffer_eq(state, *lhs, *rhs, *op == BinaryOp::Eq, span);
             }
-            AstExpr::Binary { op, lhs, rhs } => {
-                let kind = self.int_kind(*lhs);
-                let lhs = self.expr(state, *lhs);
-                if matches!(op, BinaryOp::And | BinaryOp::Or) {
-                    return self.short_circuit(state, *op, lhs, *rhs);
-                }
-                let mark = state.pre.len();
-                let rhs = self.expr(state, *rhs);
-                let mut operands = [lhs];
-                state.keep_before(mark, &mut operands);
-                let [lhs] = operands;
-                if *op == BinaryOp::Rem && lhs.ty.is_float() {
-                    return float_rem(lhs, rhs);
-                }
-                return self.arith(state, bin_op(*op), lhs, rhs, kind);
+            AstExpr::Binary { op, lhs, rhs }
+                if matches!(op, BinaryOp::Eq | BinaryOp::Ne) && self.is_aggregate(*lhs) =>
+            {
+                return self.aggregate_eq(state, (*lhs, *rhs), *op == BinaryOp::Eq, span);
             }
+            AstExpr::Binary { op, lhs, rhs } => return self.scalars(state, *op, *lhs, *rhs),
             AstExpr::Call { callee, args, .. } => {
                 return self.call(state, id, *callee, args, ty, span);
             }

@@ -6,10 +6,10 @@ erreur[E0006] : `===` n’existe pas en Peras
   --> tests/fixtures/demo.peras:3:17
    |
  3 |     const zero = b === 0.0;
-   |                    ^^^ écris `==`
+   |                    ^^^ écrivez `==`
    |
    = pourquoi : Peras ne convertit jamais les types implicitement : `==` et `!=` comparent donc déjà strictement, comme `===` et `!==` en JavaScript.
-   = correction : remplace `===` par `==`
+   = correction : remplacez `===` par `==`
    |
  3 -     const zero = b === 0.0;
  3 +     const zero = b == 0.0;
@@ -23,8 +23,8 @@ erreur[E0002] : chaîne non terminée
    |               ^ cette chaîne n’est jamais fermée
    |                              - la ligne s’arrête ici, avant le `"` fermant
    |
-   = pourquoi : Une chaîne doit se fermer sur la ligne où elle commence ; pour y mettre un retour à la ligne, écris `\n`.
-   = correction : ferme la chaîne avec `"`
+   = pourquoi : Une chaîne doit se fermer sur la ligne où elle commence ; pour y mettre un retour à la ligne, écrivez `\n`.
+   = correction : fermez la chaîne avec `"`
    |
  4 -   let label = "ratio<U+2067>;
  4 +   let label = "ratio<U+2067>";
@@ -38,7 +38,7 @@ erreur[E0007] : caractère invisible de contrôle bidirectionnel U+2067 (RIGHT-T
    |                     ^^^^^^^^ ce caractère invisible change l’ordre dans lequel le code s’affiche
    |
    = pourquoi : Un caractère de contrôle bidirectionnel peut faire paraître le code différent de ce qu’il compile (l’attaque Trojan Source, CVE-2021-42574) : il est donc refusé partout, chaînes et commentaires compris.
-   = correction : écris-le sous forme d’échappement `\u{2067}`, qui reste visible
+   = correction : écrivez-le sous forme d’échappement `\u{2067}`, qui reste visible
    |
  4 -   let label = "ratio<U+2067>;
  4 +   let label = "ratio\u{2067};
@@ -52,7 +52,7 @@ erreur[E0001] : caractère invalide − (U+2212)
    |            ^ ce caractère n’est pas autorisé dans du code Peras
    |
    = pourquoi : Hors des chaînes et des commentaires, le code Peras n’utilise que des lettres ASCII, des chiffres, `_`, des espaces et les opérateurs du langage.
-   = correction : remplace − par `-`, le caractère ASCII auquel il ressemble
+   = correction : remplacez − par `-`, le caractère ASCII auquel il ressemble
    |
  5 -   return a − b * 10px;
  5 +   return a - b * 10px;
@@ -66,7 +66,7 @@ erreur[E0005] : nombre mal formé `10px`
    |                    ^^ `px` inattendu après le nombre
    |
    = pourquoi : Les nombres littéraux n’ont pas de suffixe d’unité ou de type : le type vient du contexte ou d’une annotation.
-   = correction : supprime `px` ; pour choisir un type, annote la variable, par exemple `let x: f32 = 5.0`
+   = correction : supprimez `px` ; pour choisir un type, annotez la variable, par exemple `let x: f32 = 5.0`
    |
  5 -   return a − b * 10px;
  5 +   return a − b * 10;

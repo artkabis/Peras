@@ -123,7 +123,7 @@ mod tests {
         let two = Message::new("lex-invalid-character-fix-remove").number("count", 2);
         assert_eq!(en.message(&one), "remove this character");
         assert_eq!(en.message(&two), "remove these characters");
-        assert_eq!(fr.message(&two), "supprime ces caractères");
+        assert_eq!(fr.message(&two), "supprimez ces caractères");
         let op = Message::new("lex-strict-equality").text("operator", "===");
         assert_eq!(en.message(&op), "`===` does not exist in Peras");
         assert_eq!(fr.message(&op), "`===` n’existe pas en Peras");

@@ -63,14 +63,16 @@ pub fn source(module: &Module) -> String {
             constant(global.init, global.ty)
         );
     }
-    if module.uses_vectors() {
+    let mut functions = String::new();
+    for function in &module.functions {
+        functions.push('\n');
+        Emitter::function(&mut functions, module, function);
+    }
+    // The vectors', and the smaller and the larger of two floats.
+    if functions.contains("pv::") {
         out.push_str(VECTORS);
     }
-    for function in &module.functions {
-        out.push('\n');
-        Emitter::function(&mut out, module, function);
-    }
-    out
+    out + &functions
 }
 
 const fn rust_type(ty: Ty) -> &'static str {
@@ -539,6 +541,13 @@ fn binary(op: BinOp, ty: Ty, a: &str, b: &str) -> String {
         BinOp::Shr => format!("{a}.wrapping_shr({b} as u32)"),
         BinOp::Pow => format!("((({a}) as f64).powf(({b}) as f64) as {})", rust_type(ty)),
         BinOp::Atan2 => format!("((({a}) as f64).atan2(({b}) as f64) as {})", rust_type(ty)),
+        BinOp::Min | BinOp::Max => {
+            let (f, t) = (
+                if op == BinOp::Min { "fmin" } else { "fmax" },
+                rust_type(ty),
+            );
+            format!("pv::{f}({a}, {b}, {t}::NAN, {t}::is_nan, |z| z == 0.0, {t}::is_sign_negative)")
+        }
         // Unsigned: the same bits through Rust's unsigned type (decision 0024).
         BinOp::DivU | BinOp::RemU | BinOp::ShrU => {
             let u = if ty == Ty::I64 { "u64" } else { "u32" };
@@ -601,10 +610,10 @@ mod pv {
     fn pi4(a: [i32; 4]) -> u128 { a.iter().enumerate().fold(0, |v, (k, x)| v | (u128::from(*x as u32) << (32 * k))) }
     fn d2(v: u128) -> [f64; 2] { core::array::from_fn(|k| f64::from_bits((v >> (64 * k)) as u64)) }
     fn pd2(a: [f64; 2]) -> u128 { a.iter().enumerate().fold(0, |v, (k, x)| v | (u128::from(x.to_bits()) << (64 * k))) }
-    fn fmin<T: Copy + PartialOrd>(a: T, b: T, nan: T, is_nan: fn(T) -> bool, zero: fn(T) -> bool, neg: fn(T) -> bool) -> T {
+    pub fn fmin<T: Copy + PartialOrd>(a: T, b: T, nan: T, is_nan: fn(T) -> bool, zero: fn(T) -> bool, neg: fn(T) -> bool) -> T {
         if is_nan(a) || is_nan(b) { nan } else if zero(a) && zero(b) { if neg(a) { a } else { b } } else if a < b { a } else { b }
     }
-    fn fmax<T: Copy + PartialOrd>(a: T, b: T, nan: T, is_nan: fn(T) -> bool, zero: fn(T) -> bool, neg: fn(T) -> bool) -> T {
+    pub fn fmax<T: Copy + PartialOrd>(a: T, b: T, nan: T, is_nan: fn(T) -> bool, zero: fn(T) -> bool, neg: fn(T) -> bool) -> T {
         if is_nan(a) || is_nan(b) { nan } else if zero(a) && zero(b) { if neg(a) { b } else { a } } else if a > b { a } else { b }
     }
     pub fn splat_f32x4(x: f32) -> u128 { pf4([x; 4]) }

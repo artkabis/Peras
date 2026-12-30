@@ -170,7 +170,7 @@ The methods of `Option`, `isSome()`, `isNone()` and `unwrapOr`, still read the o
 
 ## Results: errors as values
 
-`Result<T, E>` is the enumeration of what can fail: `Ok(value)` or `Err(error)`. A function that can fail says so in its type, and its caller cannot forget the error: it must `match` it, or pass it on with `?`.
+`Result<T, E>` is the enumeration of what can fail: `Ok(value)` or `Err(error)`. A function that can fail says so in its type, and its caller cannot forget the error: it must `match` it, or pass it on with `?`; a result that nothing reads, `save(row);`, is refused ([E0253](../errors/E0253.md)).
 
 ```peras build
 export enum ParseError {
@@ -216,7 +216,7 @@ In JavaScript, a result is `{ kind: "Ok", values: [value] }` or `{ kind: "Err", 
 
 ## Memory
 
-A variant can hold strings and arrays. The value matched is only lent to the arms: a name in a pattern reads its data, and cannot move it ([E0209](../errors/E0209.md)); write `.copy()` to keep it. Inside, an enumeration holds the data of every variant, the unused ones empty, so that it always owns the same buffers: the compiler releases them like any other.
+A variant can hold strings and arrays. The value matched is only lent to the arms: a name in a pattern reads its data, and cannot move it ([E0209](../errors/E0209.md)); write `.copy()` to keep it. An enumeration, an option and a result have `copy()` too, and `==` compares two of them by their variant and what it holds. Inside, an enumeration holds the data of every variant, the unused ones empty, so that it always owns the same buffers: the compiler releases them like any other.
 
 ## In JavaScript
 

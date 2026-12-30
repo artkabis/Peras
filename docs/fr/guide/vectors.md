@@ -2,7 +2,7 @@
 
 _Version anglaise : [../../en/guide/vectors.md](../../en/guide/vectors.md)._
 
-Peras vectorise lui-même beaucoup de boucles : une boucle dont les tours sont indépendants fait quatre `f32` ou `i32`, ou deux `f64`, par instruction, sans rien écrire ([le SIMD du compilateur](../reference/status.md)). Certaines, il ne le peut pas : une réduction de flottants, dont il ne peut pas réordonner les additions, et une boucle qui lit ses voisins. Pour celles-là, un module possédé écrit les voies lui-même ([décision 0078](../decisions/0078-vectors-written-by-hand.md)).
+Peras vectorise lui-même beaucoup de boucles : une boucle dont les tours sont indépendants fait quatre `f32` ou `i32`, ou deux `f64`, par instruction, sans rien écrire ([le SIMD du compilateur](../reference/status.md)). Certaines, il ne le peut pas : une réduction de flottants, dont il ne peut pas réordonner les additions, et une boucle qui lit ses voisins. Pour celles-là, un module owned écrit les voies lui-même ([décision 0078](../decisions/0078-vectors-written-by-hand.md)).
 
 ## Les types
 
@@ -55,7 +55,7 @@ export fn clamped(xs: inout Array<f32>, low: f32, high: f32): void {
 ## Où ils tournent
 
 - **WebAssembly** : une instruction SIMD chacune, le module construit avec le SIMD (par défaut) ; `--simd off`, pour un moteur qui ne l’a pas, refuse un module qui utilise des vecteurs.
-- **Modules gérés** : chaque vecteur est découpé en ses voies, autant de variables, chaque opération écrite voie par voie avec les mêmes résultats : un `f32` arrondi par `Math.fround`, un `i32` bouclé.
+- **Modules managed** : chaque vecteur est découpé en ses voies, autant de variables, chaque opération écrite voie par voie avec les mêmes résultats : un `f32` arrondi par `Math.fround`, un `i32` bouclé.
 - **Le backend Rust** : les mêmes opérations, dans un petit module à lui.
 
 ## Ce que cela donne, mesuré

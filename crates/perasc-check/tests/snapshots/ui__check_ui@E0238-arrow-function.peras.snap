@@ -8,10 +8,6 @@ diagnostics:
     primary 5:18-5:19: check-arrow-param-label
     cause: check-arrow-why
     fix: check-arrow-param-fix { name: "x" }
-  error[E0210] check-mismatch { expected: "(i32) => ?", found: "(?) => ?" }
-    primary 6:20-6:25: check-mismatch-label { found: "(?) => ?" }
-    cause: check-mismatch-why
-    fix: check-mismatch-fix { expected: "(i32) => ?" }
   error[E0210] check-mismatch { expected: "(i32) => ?", found: "{integer}" }
     primary 7:20-7:21: check-mismatch-label { found: "{integer}" }
     cause: check-mismatch-why

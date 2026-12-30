@@ -1639,7 +1639,7 @@ const fn int32(op: BinOp) -> I<'static> {
         BinOp::LeU => I::I32LeU,
         BinOp::GtU => I::I32GtU,
         BinOp::GeU => I::I32GeU,
-        BinOp::Pow | BinOp::Atan2 => I::Unreachable,
+        BinOp::Pow | BinOp::Atan2 | BinOp::Min | BinOp::Max => I::Unreachable,
     }
 }
 
@@ -1668,7 +1668,7 @@ const fn int64(op: BinOp) -> I<'static> {
         BinOp::LeU => I::I64LeU,
         BinOp::GtU => I::I64GtU,
         BinOp::GeU => I::I64GeU,
-        BinOp::Pow | BinOp::Atan2 => I::Unreachable,
+        BinOp::Pow | BinOp::Atan2 | BinOp::Min | BinOp::Max => I::Unreachable,
     }
 }
 
@@ -1683,6 +1683,8 @@ const fn float32(op: BinOp) -> I<'static> {
         BinOp::Le => I::F32Le,
         BinOp::Gt => I::F32Gt,
         BinOp::Ge => I::F32Ge,
+        BinOp::Min => I::F32Min,
+        BinOp::Max => I::F32Max,
         // `+`; other operators never reach floats (the checker refuses them).
         _ => I::F32Add,
     }
@@ -1699,6 +1701,8 @@ const fn float64(op: BinOp) -> I<'static> {
         BinOp::Le => I::F64Le,
         BinOp::Gt => I::F64Gt,
         BinOp::Ge => I::F64Ge,
+        BinOp::Min => I::F64Min,
+        BinOp::Max => I::F64Max,
         _ => I::F64Add,
     }
 }

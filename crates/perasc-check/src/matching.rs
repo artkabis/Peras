@@ -160,10 +160,12 @@ impl Checker<'_> {
             }
             rows.push(vec![pat]);
             match &arm.body {
-                ArmBody::Expr(value) => match &result {
-                    Some(t) => self.expect(*value, t),
-                    None => result = Some(self.infer(*value, None).defaulted()),
-                },
+                ArmBody::Expr(value) => {
+                    result = Some(match result {
+                        Some(t) => self.fit(*value, &t),
+                        None => self.infer(*value, None).defaulted(),
+                    });
+                }
                 ArmBody::Block(block) => {
                     values = false;
                     self.block(&block.stmts);
@@ -178,11 +180,16 @@ impl Checker<'_> {
                 self.report(errors::non_exhaustive(span, &ty, &missing, close));
             }
         }
-        if values {
-            result.unwrap_or(Ty::Void)
-        } else {
-            Ty::Void
+        let Some(result) = result.filter(|_| values) else {
+            return Ty::Void;
+        };
+        // `None` first, `Some(1)` after: what comes after says what came before.
+        for arm in arms {
+            if let ArmBody::Expr(value) = arm.body {
+                self.fill_in(value, &result);
+            }
         }
+        result
     }
 
     /// The constructors of a type that has finitely many: its variants with
@@ -293,6 +300,10 @@ impl Checker<'_> {
     /// Checks a pattern against the type it matches, declaring the names it
     /// gives; the pattern, for the exhaustiveness check.
     fn pattern(&mut self, pattern: &Pattern, ty: &Ty) -> Pat {
+        if *ty == Ty::Error {
+            self.names_given(pattern);
+            return Pat::Any;
+        }
         let variants = self.variants_of(ty);
         match &pattern.kind {
             PatternKind::Wildcard => Pat::Any,
@@ -315,7 +326,7 @@ impl Checker<'_> {
                 Pat::Any
             }
             PatternKind::Literal(value) => {
-                if !(ty.is_integer() || *ty == Ty::Bool || *ty == Ty::Error) {
+                if !(ty.is_integer() || *ty == Ty::Bool) {
                     let span = self.ast.expr(*value).span;
                     self.report(errors::invalid_operator(span, "match", ty));
                     return Pat::Any;
@@ -335,10 +346,9 @@ impl Checker<'_> {
                 fields,
             } => {
                 let Some(variants) = variants else {
-                    if *ty != Ty::Error {
-                        let text = self.name(name.symbol).to_owned();
-                        self.report(errors::unknown_variant(name.span, ty, &text, None));
-                    }
+                    let text = self.name(name.symbol).to_owned();
+                    self.report(errors::unknown_variant(name.span, ty, &text, None));
+                    self.names_given(pattern);
                     return Pat::Any;
                 };
                 if let Some(qualifier) = qualifier {
@@ -355,6 +365,7 @@ impl Checker<'_> {
                 let text = self.name(name.symbol).to_owned();
                 let Some(index) = variants.iter().position(|(n, _)| *n == text) else {
                     self.unknown_variant(ty, &text, name.span);
+                    self.names_given(pattern);
                     // Matches nothing: the arms after it stay reachable.
                     return Pat::Ctor(usize::MAX, Vec::new());
                 };
@@ -370,6 +381,7 @@ impl Checker<'_> {
                         fields.len(),
                         None,
                     ));
+                    self.names_given(pattern);
                     return Pat::Any;
                 }
                 let args = fields
@@ -379,6 +391,27 @@ impl Checker<'_> {
                     .collect();
                 Pat::Ctor(index, args)
             }
+        }
+    }
+
+    /// The names of a pattern that matches what an error was reported for:
+    /// known, of a type nothing more is said of, so that the arm that reads
+    /// them reports nothing (finding F450).
+    fn names_given(&mut self, pattern: &Pattern) {
+        match &pattern.kind {
+            PatternKind::Name(ident) => {
+                // `None`, or another variant without data.
+                let variant = self.name(ident.symbol).starts_with(char::is_uppercase);
+                if !variant {
+                    self.declare(ident.symbol, Some(ident.span), Kind::Pattern, Ty::Error);
+                }
+            }
+            PatternKind::Variant { fields, .. } => {
+                for field in fields {
+                    self.names_given(field);
+                }
+            }
+            PatternKind::Wildcard | PatternKind::Literal(_) => {}
         }
     }
 

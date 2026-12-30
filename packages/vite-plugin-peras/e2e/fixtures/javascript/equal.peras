@@ -1,0 +1,130 @@
+// `==` on structures, options, results, enumerations and tuples: by what they
+// hold, the same in both modes (finding F455).
+
+export enum Mode {
+  Off,
+  Fast,
+  Custom(i32, String),
+  Many(Array<i32>),
+}
+
+export struct Point {
+  x: f64;
+  y: f64;
+}
+
+export struct Item {
+  name: String;
+  at: Point;
+  mode: Mode;
+  next: Option<Point>;
+  tags: Array<String>;
+}
+
+fn mode(k: i32): Mode {
+  if (k == 0) {
+    return Mode.Off;
+  }
+  if (k == 1) {
+    return Mode.Fast;
+  }
+  if (k < 5) {
+    return Mode.Custom(k % 3, `c${k % 2}`);
+  }
+  return Mode.Many([k % 2, 3]);
+}
+
+fn item(k: i32): Item {
+  const next: Option<Point> = match (k % 3 == 0) {
+    true => None,
+    false => Some(Point((k % 2).toF64(), 1.0)),
+  };
+  return Item(`n${k % 2}`, Point((k % 2).toF64(), 0.5), mode(k % 8), next, ["a", `t${k % 2}`]);
+}
+
+let calls = 0;
+
+fn counted(k: i32): i32 {
+  calls += 1;
+  return k;
+}
+
+export fn modes(a: i32, b: i32): bool {
+  return mode(a) == mode(b);
+}
+
+export fn differs(a: i32, b: i32): bool {
+  return mode(a) != mode(b);
+}
+
+export fn items(a: i32, b: i32): bool {
+  const x = item(a);
+  return x == item(b);
+}
+
+export fn given(a: Point, b: Point): bool {
+  return a == b;
+}
+
+export fn options(a: Option<i32>, b: Option<i32>): bool {
+  return a == b;
+}
+
+export fn texts(a: Option<String>, b: Option<String>): bool {
+  return a == b;
+}
+
+export fn none(a: Option<String>): bool {
+  return a == None;
+}
+
+fn read(k: i32): Result<i32, String> {
+  if (k % 2 == 0) {
+    return Ok(k % 4);
+  }
+  return Err(`e${k % 3}`);
+}
+
+export fn results(a: i32, b: i32): bool {
+  return read(a) == read(b);
+}
+
+export fn once(a: i32, b: i32): i32 {
+  calls = 0;
+  const alike = Some(counted(a)) == Some(counted(b));
+  const other = Point(counted(a).toF64(), 1.0) == Point(2.0, counted(b).toF64());
+  return calls * 100 +
+    (match (alike) { true => 1, false => 0 }) +
+    (match (other) { true => 10, false => 0 });
+}
+
+fn same<T: Eq>(a: T, b: T): bool {
+  return a == b;
+}
+
+export fn generic(a: i32, b: i32): bool {
+  return same(mode(a), mode(b)) && same(Point(1.0, 2.0), Point(1.0, 2.0)) && !same(a, a + 1);
+}
+
+export fn popped(): bool {
+  let xs: Array<i32> = [7];
+  const first = xs.pop();
+  const second = xs.pop();
+  return first == Some(7) && second == None && first != second;
+}
+
+export fn guard(k: i32): String {
+  const m = mode(k);
+  if (m == Mode.Off || m == Mode.Fast) {
+    return "plain";
+  }
+  let n = 0;
+  while (mode(n) != m) {
+    n += 1;
+  }
+  return `first ${n}`;
+}
+
+export fn tuples(a: i32, b: i32): bool {
+  return (a, `t${b % 2}`) == (b, `t${a % 2}`);
+}

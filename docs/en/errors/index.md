@@ -20,7 +20,7 @@ Codes `E0001` to `E0099` are reserved for the lexer, `E0100` to `E0199` for the 
 | [E0103](E0103.md) | Unclosed delimiter                                                 | parser          |
 | [E0104](E0104.md) | Unexpected token                                                   | parser          |
 | [E0105](E0105.md) | Expected type                                                      | parser          |
-| [E0106](E0106.md) | Removed keyword                                                    | parser          |
+| [E0106](E0106.md) | A form of TypeScript that Peras does not have                      | parser          |
 | [E0107](E0107.md) | Number too large                                                   | parser          |
 | [E0108](E0108.md) | Chained comparison                                                 | parser          |
 | [E0109](E0109.md) | Bitwise operator mixed with a comparison                           | parser          |
@@ -62,7 +62,7 @@ Codes `E0001` to `E0099` are reserved for the lexer, `E0100` to `E0199` for the 
 | [E0226](E0226.md) | Unknown constraint                                                 | names and types |
 | [E0227](E0227.md) | Type argument that does not meet a constraint                      | names and types |
 | [E0228](E0228.md) | Operation a type parameter may not support                         | names and types |
-| [E0229](E0229.md) | Type argument that nothing determines                              | names and types |
+| [E0229](E0229.md) | Type that nothing determines                                       | names and types |
 | [E0230](E0230.md) | Exported generic function                                          | names and types |
 | [E0231](E0231.md) | Generic code that needs endless copies                             | names and types |
 | [E0232](E0232.md) | Type alias that contains itself                                    | names and types |
@@ -72,17 +72,19 @@ Codes `E0001` to `E0099` are reserved for the lexer, `E0100` to `E0199` for the 
 | [E0236](E0236.md) | Method that does not match its interface                           | names and types |
 | [E0237](E0237.md) | Interface used as a type                                           | names and types |
 | [E0238](E0238.md) | Arrow function where none can go                                   | names and types |
+| [E0239](E0239.md) | A value a template literal cannot write yet                        | names and types |
+| [E0240](E0240.md) | A map's key or a set's element of a type that cannot be one yet    | names and types |
+| [E0241](E0241.md) | A loop that cannot run in parallel                                 | names and types |
+| [E0242](E0242.md) | Something only a managed module has                                | names and types |
+| [E0243](E0243.md) | Something only an owned module has                                 | names and types |
+| [E0244](E0244.md) | An import that cannot be made                                      | names and types |
+| [E0245](E0245.md) | A resource without an owner                                        | names and types |
+| [E0246](E0246.md) | A property that can only be read                                   | names and types |
+| [E0247](E0247.md) | An extern declaration that cannot be kept                          | names and types |
 | [E0248](E0248.md) | A promise never awaited                                            | names and types |
 | [E0249](E0249.md) | A sort key that is neither a number nor a string                   | names and types |
 | [E0250](E0250.md) | Modules that import each other                                     | names and types |
 | [E0251](E0251.md) | A closure that captures what can change                            | names and types |
-| [E0247](E0247.md) | An extern declaration that cannot be kept                          | names and types |
-| [E0246](E0246.md) | A property that can only be read                                   | names and types |
-| [E0245](E0245.md) | A resource without an owner                                        | names and types |
-| [E0244](E0244.md) | An import that cannot be made                                      | names and types |
-| [E0243](E0243.md) | Something only an owned module has                                 | names and types |
-| [E0242](E0242.md) | Something only a managed module has                                | names and types |
-| [E0241](E0241.md) | A loop that cannot run in parallel                                 | names and types |
-| [E0240](E0240.md) | A map's key or a set's element of a type that cannot be one yet    | names and types |
-| [E0239](E0239.md) | A value a template literal cannot write yet                        | names and types |
+| [E0252](E0252.md) | A frame that allocates                                             | names and types |
+| [E0253](E0253.md) | A result nobody reads                                              | names and types |
 | [E0900](E0900.md) | Not supported by code generation yet                               | code generation |

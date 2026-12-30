@@ -171,7 +171,22 @@ const $toJson = (v, key, make) => { let w = $jsonWriters.get(key); if (w === und
     (
         "$eq",
         &[],
-        "const $eq = (a, b) => { if (a === b) return true; if (typeof a !== \"object\" || typeof b !== \"object\" || a === null || b === null) return false; if (a instanceof Map || a instanceof Set) { if (!(b instanceof a.constructor) || a.size !== b.size) return false; for (const [k, v] of a.entries()) if (!b.has(k) || !$eq(v, a instanceof Map ? b.get(k) : k)) return false; return true; } const ka = Object.keys(a); if (ka.length !== Object.keys(b).length) return false; for (const k of ka) if (!$eq(a[k], b[k])) return false; return true; };",
+        "const $eq = (a, b, n) => { if (a === b && !(n && typeof a === \"object\")) return true; if (typeof a !== \"object\" || typeof b !== \"object\" || a === null || b === null) return false; if (a instanceof Map || a instanceof Set) { if (!(b instanceof a.constructor) || a.size !== b.size) return false; for (const [k, v] of a.entries()) if (!b.has(k) || !$eq(v, a instanceof Map ? b.get(k) : k, n)) return false; return true; } const ka = Object.keys(a); if (ka.length !== Object.keys(b).length) return false; for (const k of ka) if (!$eq(a[k], b[k], n)) return false; return true; };",
+    ),
+    (
+        "$hypot",
+        &[],
+        "const $hypot = (a, b) => Math.sqrt(a * a + b * b);",
+    ),
+    (
+        "$hypot32",
+        &[],
+        "const $hypot32 = (a, b) => Math.fround(Math.sqrt(Math.fround(Math.fround(a * a) + Math.fround(b * b))));",
+    ),
+    (
+        "$replaceAll",
+        &[],
+        "const $replaceAll = (s, from, to) => from === \"\" ? to + [...s].map((c) => c + to).join(\"\") : s.replaceAll(from, () => to);",
     ),
     (
         "$blank",
@@ -390,6 +405,36 @@ pub const NAMED: [(&str, &str); 5] = [
         " if (s[0] === \"as\") return $misfit(s[1], v);",
     ),
 ];
+
+/// What the readers of JSON do with a map whose keys are not texts, in place of
+/// what they do with one of texts: JSON writes every key as a text (finding
+/// F465), and a module that has no such map does not carry it (finding F467).
+pub const KEYED: [(&str, &str); 4] = [
+    (
+        "const $jsonIn = (s, v, path) => {",
+        r#"const $jsonKey = (s, k) => (s === "string" ? k : s === "bool" ? (k === "true" ? true : k === "false" ? false : k) : /^(0|-?[1-9]\d*)$/.test(k) ? Number(k) : k);
+const $jsonIn = (s, v, path) => {"#,
+    ),
+    (
+        "out.set(k, $jsonIn(s[2], v[k]",
+        "out.set($jsonIn(s[1], $jsonKey(s[1], k), `${path} key`), $jsonIn(s[2], v[k]",
+    ),
+    (
+        r#"case "map": { const e = $jsonFast(s[2]);"#,
+        r#"case "map": { const text = s[1] === "string"; const key = $jsonFast(s[1]); const e = $jsonFast(s[2]);"#,
+    ),
+    (
+        "out.set(k, e(v[k]))",
+        "out.set(text ? k : key($jsonKey(s[1], k)), e(v[k]))",
+    ),
+];
+
+/// A map written to JSON is an object without a prototype, so that a key named
+/// `__proto__` is a key as another; a module that has no map keeps `{}`.
+pub const MAPPED: (&str, &str) = (
+    r#"case "map": { const o = {};"#,
+    r#"case "map": { const o = Object.create(null);"#,
+);
 
 /// The helpers `used` needs, with the ones they call, in a fixed order.
 pub fn closure(used: &BTreeSet<&'static str>) -> Vec<&'static str> {

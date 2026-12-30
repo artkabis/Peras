@@ -14,11 +14,26 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les ve
 - **Trois changements perdus, ou qui portaient trop loin, sont des erreurs qui le disent** : dans un module owned, une nouvelle valeur donnée au nom d’une boucle sur des textes, des tableaux ou des structures qui en possèdent (F430) ; dans les deux, une partie d’une valeur partagée changée par un nom que donne un `match` ou une boucle (F429) ; dans un module managed, `&` sur une constante, absent, ou écrit là où aucun paramètre `inout` ne le prend (F426).
 - Corrigé : le JSON d’un type qui se contient lui-même n’était pas vérifié au-delà de six niveaux (F421) ; dans un module owned, la longueur d’un tableau partagé se lisait 0 (F415), le nom d’une boucle pouvait montrer ce que son élément était devenu (F419), et cinq sortes de programmes arrêtaient le compilateur (F416, F418, F420, F427, F431) ; dans un module managed, une copie levait une erreur sur une fonction, une promesse ou un élément de la page (F428). Là où `for (let [k, v] of m)` déplacerait un texte, la correction proposée est de celles qu’un programme peut écrire (F434).
 
+- **Ce que TypeScript écrit et que Peras n’a pas est dit, avec ce que Peras écrit** (F451) : `a ? b : c`, `a ?? b`, `{ x: 1 }`, `T[]`, `class`, `try`, `as`, `new C()` et une trentaine d’autres sont [E0106](docs/fr/errors/E0106.md), le plus souvent avec une modification qui l’écrit ; une nouvelle page, [venir de TypeScript](docs/fr/guide/typescript.md).
+- **`==` compare les structures, options, résultats et énumérations** selon ce qu’ils contiennent dans un module owned, comme dans un module managed (F455). Les énumérations, options et résultats ont `copy()`, comme une structure qui contient une fonction ou une valeur partagée ; un champ qui contient une fonction s’appelle, `rule.apply(1)` (F459) ; un champ peut porter le nom d’un mot-clé, `event.type` (F461).
+- **Refusés désormais, là où un programme se trompait en silence** : un `Result` que rien ne lit ([E0253](docs/fr/errors/E0253.md), F448) ; un type que rien ne détermine, `const x = None;` ([E0229](docs/fr/errors/E0229.md), F456) ; une longueur ou une constante que l’on écrit, `xs.length = 0` ([E0246](docs/fr/errors/E0246.md), F442) ; le JSON d’une fonction, ou dans une fonction générique (F465).
+- **Mémoire** : dans un module owned, une fonction rendue avec une valeur partagée, une fonction ou une fermeture qu’elle avait capturée lisait de la mémoire déjà libérée (F458) ; une énumération qui contient un texte ou un tableau pouvait arrêter le compilateur (F457).
+- **Comme JavaScript**, dans les deux modes : `Math.min` et `Math.max` avec `NaN` et `-0`, `Math.hypot`, `replace("", x)`, `NaN` cherché dans un tableau, la variable d’une boucle capturée par une fonction (F443 à F447, F449) ; une table lue depuis du JSON a des clés de son propre type (F465).
+- `perasc check` signale aussi ce que `build` refuserait dans un module managed (F460), et nomme le cercle d’imports depuis chacun de ses fichiers (F454). Chaque limite d’[E0900](docs/fr/errors/E0900.md) dit son nom (F466). Les messages en français disent « vous » partout (F463).
+
 ### Paquets
 
 - **Les treize paquets de npm sont prêts**, aucun n’est encore publié ([décision 0062](docs/fr/decisions/0062-perasc-through-npm.md)) : chacun avec son README, ses licences et ses sources nommées, installé et utilisé depuis un dossier vide avec npm et pnpm avant chaque fusion, sur cinq systèmes avant une publication. [Publier sur npm](docs/fr/publishing.md) est le guide du propriétaire.
 - **`npm create peras`** écrit le projet : lancé par npm, il n’écrivait rien (F437). Le projet demande les dernières versions de Vite, de Vitest et de TypeScript, s’installe avec le npm de Node 22 (F440), et son `check` passe avant toute autre commande (F441).
 - **`vite-plugin-peras` et `vitest-peras`** acceptent Vite 6.4 à 8 et Vitest 3.2.7 à 5 ; `vite build` s’arrêtait sous Vite 6 (F439). `vitest-peras` ne laisse rien dans le dossier temporaire (F438).
+
+### Documentation
+
+- **Chaque page d’erreur est compilée** (M117) : son exemple donne son code et aucun autre, sa correction se compile, en anglais et en français ; 27 des 81 pages étaient fausses. Les pages sur les types, les opérateurs, les méthodes, les structures, les collections, le JSON et ce qui fonctionne aujourd’hui disent ce que fait le compilateur.
+
+### Exemples
+
+- **Les deux infinis sont dits en français par une nouvelle voix** (idée I131) : une copie de la voix du propriétaire de Peras, faite et publiée avec son accord à partir de dix secondes de lecture, des passages entiers à la fois, en stéréo ; la musique s’incline un peu plus sous elle. L’enregistrement n’est pas dans le dépôt. La voix anglaise ne change pas.
 
 ### Bancs d’essai
 
