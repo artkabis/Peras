@@ -2,7 +2,7 @@
 
 _French translation: [../../fr/decisions/0063-versions.md](../../fr/decisions/0063-versions.md)._
 
-_Status: decided by the owner on 2026-12-02. Peras is 0.3.0._
+_Status: decided by the owner on 2026-12-02. Peras was then 0.3.0. Amended on 2026-12-30 by [decision 0096](0096-what-a-version-may-change.md): the policy comes with the first publication, not with 1.0, and a change that breaks a program is an item of a phase._
 
 ## Context
 

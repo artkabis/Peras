@@ -2,7 +2,7 @@
 
 _Original anglais : [../../en/decisions/0063-versions.md](../../en/decisions/0063-versions.md)._
 
-_Statut : décidée par le propriétaire le 2026-12-02. Peras est en 0.3.0._
+_Statut : décidée par le propriétaire le 2026-12-02. Peras était alors en 0.3.0. Amendée le 2026-12-30 par la [décision 0096](0096-what-a-version-may-change.md) : la politique vient avec la première publication, pas avec la 1.0, et un changement qui casse un programme est un élément d’une phase._
 
 ## Contexte
 
