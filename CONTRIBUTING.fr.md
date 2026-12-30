@@ -66,9 +66,9 @@ Ajoutez une ligne `Signed-off-by:` à vos commits (`git commit -s`) pour en gard
 
 Les titres de pull request suivent [Conventional Commits](https://www.conventionalcommits.org) : `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`. Le changelog est rédigé à partir d’eux. Les versions suivent semver et restent en `0.x` tant que le langage n'est pas stable.
 
-`main` ne reçoit une modification que par une pull request, toutes les vérifications vertes et la branche à jour avec `main`, par un commit de fusion. Ni poussée forcée ni suppression, pas même par le propriétaire. La modification de toute autre personne attend en plus l’accord du propriétaire (`.github/CODEOWNERS`), redemandé après chaque poussée.
+`main` ne reçoit une modification que par une pull request, toutes les vérifications vertes et la branche à jour avec `main`, par un commit de fusion. Ni poussée forcée ni suppression, pas même par le propriétaire ; il en va de même de l’étiquette d’une version, `v…`, une fois créée. La modification de toute autre personne attend en plus l’accord du propriétaire (`.github/CODEOWNERS`), redemandé après chaque poussée.
 
-Les deux règles sont des fichiers, dans `.github/rulesets/`, que le propriétaire importe dans les réglages du dépôt. Un job ajouté à la CI ou renommé change `main.json` dans la même pull request, sans quoi `node scripts/check-rulesets.mjs` échoue ; le propriétaire remplace alors la règle sur GitHub avant la fusion, qui attendrait sinon une vérification qui n’existe plus. `node scripts/check-rulesets.mjs --online` dit si GitHub applique ce que disent les fichiers.
+Ces règles sont des fichiers, dans `.github/rulesets/`, que le propriétaire importe dans les réglages du dépôt. Un job ajouté à la CI ou renommé change `main.json` dans la même pull request, sans quoi `node scripts/check-rulesets.mjs` échoue ; le propriétaire remplace alors la règle sur GitHub avant la fusion, qui attendrait sinon une vérification qui n’existe plus. `node scripts/check-rulesets.mjs --online` dit si GitHub applique ce que disent les fichiers.
 
 ## Dépendances
 

@@ -58,32 +58,47 @@ const problems = [
 ];
 
 if (args.includes("--online")) {
-  const answer = spawnSync("gh", ["api", "repos/artkabis/Peras/rules/branches/main"], {
-    encoding: "utf8",
-  });
-  if (answer.status !== 0) throw new Error(`GitHub did not answer: ${answer.stderr}`);
-  const applied = /** @type {Rule[]} */ (parse(answer.stdout));
-  for (const { name, rules } of rulesets)
-    for (const { type, parameters = {} } of rules) {
-      const same = applied.some(
-        (rule) =>
-          rule.type === type &&
-          Object.entries(parameters).every(
-            ([key, value]) => sorted(rule.parameters?.[key]) === sorted(value),
-          ),
-      );
-      if (!same) problems.push(`GitHub does not apply \`${type}\` as written in "${name}"`);
+  const url = "repos/artkabis/Peras/rulesets";
+  const applied = /** @type {{ id: number, name: string }[]} */ (ask(url));
+  for (const ruleset of rulesets) {
+    const id = applied.find((r) => r.name === ruleset.name)?.id;
+    if (id === undefined) {
+      problems.push(`GitHub has no rule named "${ruleset.name}"`);
+      continue;
     }
+    const there = /** @type {Record<string, unknown>} */ (ask(`${url}/${String(id)}`));
+    for (const [key, value] of Object.entries(ruleset))
+      if (!holds(there[key], value))
+        problems.push(`"${ruleset.name}": GitHub's \`${key}\` is not the file's`);
+  }
 }
 
-/** A value as text, whatever order GitHub lists it in. @param {unknown} value */
-function sorted(value) {
-  return Array.isArray(value)
-    ? value
-        .map((v) => JSON.stringify(v))
-        .sort()
-        .join()
-    : JSON.stringify(value);
+/** What GitHub answers to a path of its API. @param {string} path */
+function ask(path) {
+  const answer = spawnSync("gh", ["api", path], { encoding: "utf8" });
+  if (answer.status !== 0) throw new Error(`GitHub did not answer: ${answer.stderr}`);
+  return parse(answer.stdout);
+}
+
+/**
+ * Whether `there` says all that `here` says: a list has the same members in
+ * any order, so that no one is exempt but whom the file names; an object may
+ * hold more, the fields GitHub adds.
+ * @param {unknown} there
+ * @param {unknown} here
+ * @returns {boolean}
+ */
+function holds(there, here) {
+  if (Array.isArray(here))
+    return (
+      Array.isArray(there) &&
+      there.length === here.length &&
+      here.every((h) => there.some((t) => holds(t, h)))
+    );
+  if (typeof here !== "object" || here === null) return there === here;
+  if (typeof there !== "object" || there === null) return false;
+  const fields = /** @type {Record<string, unknown>} */ (there);
+  return Object.entries(here).every(([key, value]) => holds(fields[key], value));
 }
 
 if (problems.length > 0) {

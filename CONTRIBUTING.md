@@ -66,9 +66,9 @@ Add a `Signed-off-by:` line to your commits (`git commit -s`) to record it.
 
 Pull request titles follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`. The changelog is written from them. Versions follow semver and stay `0.x` until the language is stable.
 
-`main` takes a change only by a pull request, with every check green and the branch up to date with `main`, as a merge commit. It cannot be force-pushed nor deleted, not even by the owner. A change by anyone else also waits for the owner's approval (`.github/CODEOWNERS`), asked again after each push.
+`main` takes a change only by a pull request, with every check green and the branch up to date with `main`, as a merge commit. It cannot be force-pushed nor deleted, not even by the owner; nor can the tag of a version, `v…`, once it is made. A change by anyone else also waits for the owner's approval (`.github/CODEOWNERS`), asked again after each push.
 
-Both rules are files, in `.github/rulesets/`, that the owner imports in the repository's settings. A job added to the CI or renamed changes `main.json` in the same pull request, or `node scripts/check-rulesets.mjs` fails; the owner then replaces the rule on GitHub before the merge, which would otherwise wait for a check that no longer exists. `node scripts/check-rulesets.mjs --online` says whether GitHub applies what the files say.
+These rules are files, in `.github/rulesets/`, that the owner imports in the repository's settings. A job added to the CI or renamed changes `main.json` in the same pull request, or `node scripts/check-rulesets.mjs` fails; the owner then replaces the rule on GitHub before the merge, which would otherwise wait for a check that no longer exists. `node scripts/check-rulesets.mjs --online` says whether GitHub applies what the files say.
 
 ## Dependencies
 
