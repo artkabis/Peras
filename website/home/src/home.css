@@ -109,8 +109,7 @@ code {
   gap: 1.35rem;
   height: 3.75rem;
   padding: 0 var(--edge);
-  background: rgb(11 12 16 / 92%);
-  backdrop-filter: blur(14px);
+  background: rgb(11 12 16 / 94%);
   color: var(--haze);
   font-size: 0.95rem;
 }
@@ -182,14 +181,15 @@ code {
   isolation: isolate;
 }
 
+/* The picture is beside the words and fades before them: what is drawn behind a
+   text costs as much as what is seen, and makes it harder to read. */
 #sky {
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 auto;
   z-index: -1;
-  width: 100%;
+  width: 66%;
   height: 100%;
-  /* Behind the words the grains are faint: they are read first. */
-  mask-image: linear-gradient(90deg, rgb(0 0 0 / 30%) 36%, #000 56%);
+  mask-image: linear-gradient(90deg, transparent, #000 26%);
 }
 
 .hero-words {
@@ -904,11 +904,12 @@ code {
     justify-content: center;
   }
 
+  /* Over the words, and faded before them too. */
   #sky {
-    mask-image: linear-gradient(
-      #000 calc(3rem + min(84vw, 50svh)),
-      rgb(0 0 0 / 30%) calc(7rem + min(84vw, 50svh))
-    );
+    inset: 0 0 auto;
+    width: 100%;
+    height: calc(3.75rem + min(84vw, 50svh) + 7rem);
+    mask-image: linear-gradient(#000 calc(100% - 6.5rem), transparent);
   }
 
   .hero-words {

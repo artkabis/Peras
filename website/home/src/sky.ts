@@ -32,8 +32,16 @@ const FIRE = 0x4f86ff;
 /** How much light a grain leaves. */
 const GRAIN = 1.5;
 
-/** A frame at the most: past it, the picture is drawn at fewer points. */
-const POINTS = 1_100_000;
+/** Points of the picture at the most, beside the words and over them, on a phone. */
+const POINTS = { beside: 1_000_000, over: 420_000 };
+
+/** What the module may take of an image, in milliseconds: on a machine where it
+ * takes more, the picture is drawn at fewer points, down to the least. */
+const BUDGET = 5;
+const LEAST = 90_000;
+
+/** How long the picture goes on at its full pace once nothing stirs it. */
+const REST = 5000;
 
 interface Room {
   width: number;
@@ -118,29 +126,33 @@ export function sky(canvas: HTMLCanvasElement, tell: (told: Told) => void): (for
   if (context === null) return () => undefined;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const finger = { x: 0, y: 0, reach: 0 };
-  const spent = new Float64Array(60);
+  const spent = new Float64Array(40);
   let [frames, time, last, seed, wanted] = [0, 0, 0, 11, 0];
   let form: Form = "peras";
   let [room, image]: [Room | undefined, ImageData | undefined] = [undefined, undefined];
   let [shown, asked] = [true, false];
+  // What this machine has shown it can draw in time, and when the picture was
+  // last stirred, by a finger or a change of form.
+  let [able, stirred] = [Infinity, 0];
 
   const measure = (): Room => {
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
-    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(POINTS / Math.max(1, wide * high)));
+    const beside = innerWidth >= 900;
+    const points = Math.min(able, beside ? POINTS.beside : POINTS.over);
+    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(points / Math.max(1, wide * high)));
     // Four points at once: a row is a whole number of fours.
     const [width, height] = [4 * Math.ceil((wide * scale) / 4), Math.round(high * scale)];
-    const beside = wide >= 900;
-    const grains = beside ? 26_000 : 16_000;
+    const grains = beside ? 26_000 : 12_000;
     // Beside the words, or in the room the page leaves over them, under its bar.
     const tops = [...(canvas.parentElement?.querySelectorAll<HTMLElement>(".forms, h1") ?? [])];
     const room = Math.min(high, ...tops.map((one) => one.offsetTop)) - BAR;
-    const side = beside ? Math.min(wide * 0.44, high * 0.86) : Math.min(wide * 0.84, room);
+    const side = beside ? Math.min(wide * 0.67, high * 0.86) : Math.min(wide * 0.84, room);
     const numbers = (length: number) => heap.array("f32", length);
     return {
       width,
       height,
       scale,
-      centreX: width * (beside ? 0.74 : 0.5),
+      centreX: width * (beside ? 0.6 : 0.5),
       centreY: beside ? height * 0.48 : (BAR + room / 2) * scale,
       unit: (side * scale) / 200,
       grains,
@@ -209,7 +221,7 @@ export function sky(canvas: HTMLCanvasElement, tell: (told: Told) => void): (for
       r.warm,
       r.width,
       r.height,
-      GRAIN * r.scale * r.scale * (1 - fade),
+      GRAIN * r.scale * Math.max(1, r.scale) * (1 - fade),
       fade,
       MOON,
       FIRE,
@@ -244,19 +256,26 @@ export function sky(canvas: HTMLCanvasElement, tell: (told: Told) => void): (for
     if (!shown || room === undefined || still.matches) return;
     asked = true;
     requestAnimationFrame(frame);
-    // The same pace on a screen of 60 images a second and on one of 120.
-    wanted = Math.min(3, wanted + (last === 0 ? 1 : (now - last) * 0.06));
+    // The same pace on a screen of 60 images a second and on one of 120; and at
+    // rest half the images, for the swell is slow, and a battery is not endless.
+    wanted = Math.min(2, wanted + (last === 0 ? 1 : (now - last) * 0.06));
     last = now;
-    if (wanted < 0.9) return;
+    if (finger.reach > 0) stirred = now;
+    if (wanted < (now - stirred > REST ? 1.9 : 0.9)) return;
     const start = performance.now();
     for (; wanted >= 0.9; wanted -= 1) advance(room);
     paint(room, 0.72);
     spent[frames % spent.length] = performance.now() - start;
     put(room);
     frames += 1;
-    if (frames % 60 === 0) {
-      const sorted = Float64Array.from(spent).sort();
-      tell({ grains: room.grains, ms: sorted[30] ?? 0 });
+    if (frames % spent.length !== 0) return;
+    const ms = Float64Array.from(spent).sort()[spent.length / 2] ?? 0;
+    const points = room.width * room.height;
+    if (ms > 1.25 * BUDGET && points > LEAST) {
+      able = Math.max(LEAST, points * Math.max(0.35, BUDGET / ms));
+      settle();
+    } else {
+      tell({ grains: room.grains, ms });
     }
   };
   const wake = (): void => {
@@ -265,15 +284,26 @@ export function sky(canvas: HTMLCanvasElement, tell: (told: Told) => void): (for
     requestAnimationFrame(frame);
   };
 
+  /** Makes the picture's room anew, for a size of the page or for what the
+   * machine can draw; the grains stay where they were, where they are as many. */
   const settle = (): void => {
     if (canvas.clientWidth === 0) return;
-    if (room !== undefined) give(room);
-    image = undefined;
-    room = measure();
-    [canvas.width, canvas.height] = [room.width, room.height];
-    scatter(room.x, room.y, room.warm, room.width, room.height);
-    gather(room, form === "peras" ? 0.12 : 0.3);
-    if (still.matches) drawStill(room);
+    const old = room;
+    const next = measure();
+    const k = old === undefined ? 1 : next.scale / old.scale;
+    const same = old?.grains === next.grains && canvas.width > 0;
+    scatter(next.x, next.y, next.warm, next.width, next.height);
+    if (old !== undefined && same) {
+      for (const name of ["x", "y"] as const) {
+        const were = Float32Array.from(old[name].view(), (at) => at * k);
+        next[name].view().set(were);
+      }
+    }
+    if (old !== undefined) give(old);
+    [room, image, stirred] = [next, undefined, performance.now()];
+    [canvas.width, canvas.height] = [next.width, next.height];
+    gather(next, form === "peras" ? 0.12 : 0.3);
+    if (still.matches) drawStill(next);
     else wake();
   };
 
@@ -305,7 +335,7 @@ export function sky(canvas: HTMLCanvasElement, tell: (told: Told) => void): (for
   }
 
   return (next) => {
-    form = next;
+    [form, stirred] = [next, performance.now()];
     if (room === undefined) return;
     gather(room, form === "peras" ? 0.12 : 0.3);
     if (still.matches) drawStill(room);

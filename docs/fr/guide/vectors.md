@@ -64,4 +64,4 @@ Décision 0078 : le produit scalaire (W2) à 0,345 de la même boucle écrite vo
 
 ## Pas encore
 
-`u8x16` ; une voie choisie à l’exécution ; les comparaisons et conversions de `f64x2`.
+`u8x16` ; une voie choisie à l’exécution ; les comparaisons et conversions de `f64x2` ; un vecteur comme paramètre ou résultat d’une fonction, refusé avec [E0900](../errors/E0900.md) : écrivez l’opération là où elle sert.
