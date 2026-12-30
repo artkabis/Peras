@@ -195,6 +195,8 @@ parse-expected-name-label = un nom est attendu ici
 parse-expected-name-why = Un nom commence par une lettre ou `_`, suivie de lettres, de chiffres ou de `_`. Les mots-clés comme `fn`, `let` ou `match` sont réservés.
 parse-expected-name-fix = écrivez un nom ici
 parse-expected-name-fix-keyword = `{ $keyword }` est un mot-clé : choisissez un autre nom, par exemple `{ $keyword }_`
+parse-reserved-name-why = JavaScript réserve `{ $word }`, aucun programme TypeScript ne nomme donc rien ainsi. Peras le garde libre aussi : une version suivante pourra donner un sens à ce mot sans casser un programme. Un champ et une méthode peuvent le porter, `store.{ $word }`.
+parse-reserved-name-fix = choisissez un autre nom, par exemple `{ $word }_`
 
 # E0103
 parse-unclosed = `{ $open }` non fermé
@@ -687,6 +689,9 @@ check-js-member = { $kind ->
     [option] `o.unwrapOr(repli)`, ou `match (o) {"{"} Some(v) => …, None => … {"}"}`
     [size] écrivez `size`
     [length] écrivez `length`
+    [sign] écrivez `n.clamp(-1, 1)`, le signe d’un entier
+    [float] cette fonction prend un flottant : écrivez `n.toF64()` pour l’entier `n`
+    [clz32] rien en Peras ne compte les zéros par lesquels un nombre commence
     [imul] écrivez `a.wrappingMul(b)`
     [fround] écrivez `x.toF32()`
    *[format] `x.toFixed(2)` écrit ses décimales ; les autres formats passent par `Intl.NumberFormat`, dans un bloc `extern`

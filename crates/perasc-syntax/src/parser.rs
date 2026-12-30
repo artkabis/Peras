@@ -112,6 +112,8 @@ fn whole_names(source: &str, tokens: &[Token]) -> Vec<Token> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NameOf {
     Function,
+    /// A function named after a dot, `store.delete(id)`: any word will do.
+    Method,
     Variable,
     Parameter,
     Field,
@@ -128,7 +130,7 @@ enum NameOf {
 impl NameOf {
     const fn key(self) -> &'static str {
         match self {
-            Self::Function => "function",
+            Self::Function | Self::Method => "function",
             Self::Variable => "variable",
             Self::Parameter => "parameter",
             Self::Field => "field",
@@ -141,6 +143,15 @@ impl NameOf {
             Self::Type => "type",
             Self::Interface => "interface",
         }
+    }
+
+    /// Whether the name stands alone in a program, where a word given a
+    /// meaning later would take its place (decision 0096).
+    const fn stands_alone(self) -> bool {
+        !matches!(
+            self,
+            Self::Method | Self::Field | Self::Attribute | Self::Variant | Self::Constraint
+        )
     }
 }
 
@@ -484,6 +495,9 @@ impl<'src> Parser<'src> {
         let token = self.peek();
         if token.kind == TokenKind::Ident || of == NameOf::Field && self.keyword_field(token) {
             self.bump();
+            if of.stands_alone() {
+                self.kept_free(of, token);
+            }
             let symbol = self.ast.interner.intern(self.text(token));
             return Some(Ident {
                 symbol,
@@ -497,6 +511,16 @@ impl<'src> Parser<'src> {
             self.error(d);
         }
         None
+    }
+
+    /// Refuses a name that JavaScript reserves: a later version may give the
+    /// word a meaning without breaking a program (decision 0096).
+    fn kept_free(&mut self, of: NameOf, token: Token) {
+        let name = self.text(token);
+        if crate::javascript::reserved(name) {
+            let d = errors::reserved_name(of.key(), token, name);
+            self.soft_error(d);
+        }
     }
 
     /// Whether a keyword names a field here, as in JavaScript: `type: String;`
@@ -837,7 +861,11 @@ impl<'src> Parser<'src> {
     /// is its type and its parameters, and the first parameter may be `self`.
     fn fn_decl(&mut self, head: FnHead, owner: Option<(&Type, &[TypeParam])>) -> Option<FnDecl> {
         self.bump(); // `fn`, or `function` already reported.
-        let name = self.ident(NameOf::Function)?;
+        let name = self.ident(if owner.is_some() {
+            NameOf::Method
+        } else {
+            NameOf::Function
+        })?;
         let mut generics: Vec<TypeParam> = owner.map(|(_, g)| g.to_vec()).unwrap_or_default();
         generics.extend(self.generics());
         let params_start = self.peek().span.start;
@@ -905,7 +933,7 @@ impl<'src> Parser<'src> {
                 self.recover_field();
                 continue;
             }
-            let Some(method) = self.ident(NameOf::Function) else {
+            let Some(method) = self.ident(NameOf::Method) else {
                 self.recover_field();
                 continue;
             };

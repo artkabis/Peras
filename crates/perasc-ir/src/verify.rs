@@ -847,11 +847,8 @@ impl<'a> Verifier<'a> {
                     MathOp::Sqrt
                     | MathOp::Floor
                     | MathOp::Ceil
-                    | MathOp::Exp
-                    | MathOp::Log
-                    | MathOp::Sin
-                    | MathOp::Cos
-                    | MathOp::Tan
+                    | MathOp::Trunc
+                    | MathOp::Host(_)
                     | MathOp::Round
                     | MathOp::RoundEven => operand.ty.is_float(),
                 };

@@ -27,17 +27,12 @@ const CONVERSIONS: [(&str, Ty); 10] = [
     ("toF64", Ty::Float(FloatTy::F64)),
 ];
 
-const FLOAT_METHODS: [&str; 10] = [
-    "sqrt",
-    "sin",
-    "cos",
-    "tan",
-    "floor",
-    "ceil",
-    "round",
-    "roundEven",
-    "exp",
-    "log",
+/// The methods of a float that are functions of JavaScript's `Math` of one
+/// number, under the same name.
+pub const MATH: [&str; 25] = [
+    "sqrt", "floor", "ceil", "round", "trunc", "sign", "cbrt", "sin", "cos", "tan", "asin", "acos",
+    "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "exp", "expm1", "log", "log1p",
+    "log2", "log10",
 ];
 /// The methods of floats with a second operand of the same type.
 /// The tests of a float (decision 0085).
@@ -90,7 +85,7 @@ pub fn method(receiver: &Ty, name: &str) -> Option<Method> {
             if let Some((_, target)) = CONVERSIONS.iter().find(|(n, _)| *n == name) {
                 return simple(target.clone());
             }
-            if name == "abs" || (me.is_float() && FLOAT_METHODS.contains(&name)) {
+            if name == "abs" || me.is_float() && (name == "roundEven" || MATH.contains(&name)) {
                 return simple(me);
             }
             if me.is_float() && FLOAT_BINARY.contains(&name) {
@@ -280,7 +275,8 @@ pub fn members(receiver: &Ty) -> Vec<&'static str> {
             names.extend(CONVERSIONS.iter().map(|(n, _)| *n));
             names.extend(["abs", "min", "max", "clamp"]);
             if me.is_float() {
-                names.extend(FLOAT_METHODS);
+                names.extend(MATH);
+                names.push("roundEven");
                 names.extend(FLOAT_BINARY);
                 names.extend(FLOAT_TESTS);
             } else {

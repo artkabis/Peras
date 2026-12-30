@@ -11,8 +11,8 @@
 #![allow(clippy::cast_possible_truncation, clippy::float_cmp)]
 
 use crate::{
-    BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, MathOp, Module, Stmt, Ty,
-    UnOp, VecOp,
+    BinOp, BufOp, BufStmt, Const, Elem, EnvOp, Expr, ExprKind, FnId, HostMath, MathOp, Module,
+    Stmt, Ty, UnOp, VecOp,
 };
 
 #[path = "interp_vec.rs"]
@@ -607,7 +607,10 @@ impl<const WHOLE: bool> Machine<'_, WHOLE> {
                 self.call(callee, &values)?
             }
             ExprKind::Convert(x) => convert(self.expr(x, locals)?, e.ty),
-            ExprKind::Math(op, x) => math(*op, self.expr(x, locals)?),
+            // No constant calls a function (`E0233`): Rust's own would give it
+            // another last digit than the engine's, and weigh 3 KB in what ships.
+            ExprKind::Math(op, x) if WHOLE => math(*op, self.expr(x, locals)?),
+            ExprKind::Math(..) => return Err(Trap::Unreachable),
         })
     }
 }
@@ -1920,6 +1923,37 @@ fn convert_u(v: Value, to: Ty) -> Value {
     }
 }
 
+/// A function of `Math` on one number, by Rust's own: its last digit can
+/// differ from an engine's.
+fn host(function: HostMath, x: f64) -> f64 {
+    match function {
+        HostMath::Exp => x.exp(),
+        HostMath::Expm1 => x.exp_m1(),
+        HostMath::Log => x.ln(),
+        HostMath::Log1p => x.ln_1p(),
+        HostMath::Log2 => x.log2(),
+        HostMath::Log10 => x.log10(),
+        HostMath::Sin => x.sin(),
+        HostMath::Cos => x.cos(),
+        HostMath::Tan => x.tan(),
+        HostMath::Asin => x.asin(),
+        HostMath::Acos => x.acos(),
+        HostMath::Atan => x.atan(),
+        HostMath::Sinh => x.sinh(),
+        HostMath::Cosh => x.cosh(),
+        HostMath::Tanh => x.tanh(),
+        HostMath::Asinh => x.asinh(),
+        HostMath::Acosh => x.acosh(),
+        HostMath::Atanh => x.atanh(),
+        HostMath::Cbrt => x.cbrt(),
+        // A zero and a NaN stay what they are.
+        HostMath::Sign if x == 0.0 || x.is_nan() => x,
+        HostMath::Sign => x.signum(),
+        // Of two numbers, never given here.
+        HostMath::Pow | HostMath::Atan2 => x,
+    }
+}
+
 fn math(op: MathOp, v: Value) -> Value {
     match (op, v) {
         (MathOp::Abs, Value::I32(x)) => Value::I32(x.wrapping_abs()),
@@ -1940,11 +1974,8 @@ fn math(op: MathOp, v: Value) -> Value {
             Value::F64(y) => Value::F32(y as f32),
             other => other,
         },
-        (MathOp::Exp, Value::F64(x)) => Value::F64(x.exp()),
-        (MathOp::Log, Value::F64(x)) => Value::F64(x.ln()),
-        (MathOp::Sin, Value::F64(x)) => Value::F64(x.sin()),
-        (MathOp::Cos, Value::F64(x)) => Value::F64(x.cos()),
-        (MathOp::Tan, Value::F64(x)) => Value::F64(x.tan()),
+        (MathOp::Trunc, Value::F64(x)) => Value::F64(x.trunc()),
+        (MathOp::Host(function), Value::F64(x)) => Value::F64(host(function, x)),
         (MathOp::Round, Value::F64(x)) => Value::F64(js_round(x)),
         (_, other) => other,
     }

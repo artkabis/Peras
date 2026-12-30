@@ -115,10 +115,10 @@ Out of this list, by the owner's choice on 2026-12-11, since nothing of it is bu
 What a first publication would freeze, settled before it ([decision 0096](../decisions/0096-what-a-version-may-change.md)):
 
 - What a version may change, and how it says so: done, [decision 0096](../decisions/0096-what-a-version-may-change.md).
-- The words JavaScript reserves, kept from naming a variable, a function or a type.
+- The words JavaScript reserves, kept from naming a variable, a function or a type: done, twenty-nine of them, `yield`, `switch`, `new` ([keywords](keywords.md#reserved-with-javascript)).
 - `toUpperCase`, `toLowerCase` and `trim` on every character, not on ASCII alone.
 - A result without effect that nobody reads, `xs.concat(ys);`, refused.
-- The functions of `Math` that are missing, and no advice that gives another number.
+- The functions of `Math` that were missing: done, sixteen of them, `log2`, `cbrt`, `trunc`, the inverse functions, with JavaScript's results in both modes ([methods](methods.md#floats)); no advice gives another number (F393 to F395).
 - `a ? b : c` and `a ?? b`.
 - What differs from TypeScript, on one page: a text's length, what a value read from another shares.
 

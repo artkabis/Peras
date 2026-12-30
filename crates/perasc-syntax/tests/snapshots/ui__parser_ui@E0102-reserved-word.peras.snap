@@ -1,0 +1,60 @@
+---
+source: crates/perasc-syntax/tests/ui.rs
+expression: render_parsed(&source)
+input_file: tests/ui/parser/E0102-reserved-word.peras
+---
+ast:
+  (struct Queue (default i32))
+  (impl Queue
+  (fn delete (params (self) (new i32)) -> i32
+    (return (+ (. self default) new))
+  )
+  )
+  (struct with (first null))
+  (fn yield (params (switch i32)) -> i32
+    (let case switch)
+    (for-of (const static) [1]
+      (block
+        (+= case static)
+      )
+    )
+    (const f (=> (void) void))
+    (return (match (call f case) (this => this)))
+  )
+diagnostics:
+  error[E0102] parse-expected-name { what: "parameter", found: "new", eof: 0 }
+    primary 8:19-8:22: parse-expected-name-label
+    cause: parse-reserved-name-why { word: "new" }
+    fix: parse-reserved-name-fix { word: "new" }
+  error[E0102] parse-expected-name { what: "struct", found: "with", eof: 0 }
+    primary 13:8-13:12: parse-expected-name-label
+    cause: parse-reserved-name-why { word: "with" }
+    fix: parse-reserved-name-fix { word: "with" }
+  error[E0102] parse-expected-name { what: "type-parameter", found: "null", eof: 0 }
+    primary 13:13-13:17: parse-expected-name-label
+    cause: parse-reserved-name-why { word: "null" }
+    fix: parse-reserved-name-fix { word: "null" }
+  error[E0102] parse-expected-name { what: "function", found: "yield", eof: 0 }
+    primary 17:4-17:9: parse-expected-name-label
+    cause: parse-reserved-name-why { word: "yield" }
+    fix: parse-reserved-name-fix { word: "yield" }
+  error[E0102] parse-expected-name { what: "parameter", found: "switch", eof: 0 }
+    primary 17:10-17:16: parse-expected-name-label
+    cause: parse-reserved-name-why { word: "switch" }
+    fix: parse-reserved-name-fix { word: "switch" }
+  error[E0102] parse-expected-name { what: "variable", found: "case", eof: 0 }
+    primary 18:7-18:11: parse-expected-name-label
+    cause: parse-reserved-name-why { word: "case" }
+    fix: parse-reserved-name-fix { word: "case" }
+  error[E0102] parse-expected-name { what: "variable", found: "static", eof: 0 }
+    primary 19:14-19:20: parse-expected-name-label
+    cause: parse-reserved-name-why { word: "static" }
+    fix: parse-reserved-name-fix { word: "static" }
+  error[E0102] parse-expected-name { what: "parameter", found: "void", eof: 0 }
+    primary 22:14-22:18: parse-expected-name-label
+    cause: parse-reserved-name-why { word: "void" }
+    fix: parse-reserved-name-fix { word: "void" }
+  error[E0102] parse-expected-name { what: "variable", found: "this", eof: 0 }
+    primary 24:5-24:9: parse-expected-name-label
+    cause: parse-reserved-name-why { word: "this" }
+    fix: parse-reserved-name-fix { word: "this" }

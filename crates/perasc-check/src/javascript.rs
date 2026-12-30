@@ -2,6 +2,7 @@
 //! the key of the fix that says what to write instead, in `check-js-global` and
 //! `check-js-member` of the messages (finding F451).
 
+use crate::builtins::MATH;
 use crate::ty::Ty;
 
 /// A global of JavaScript.
@@ -66,6 +67,9 @@ pub fn member(ty: &Ty, name: &str) -> Option<&'static str> {
         (Ty::Option(_), "map" | "unwrap" | "expect" | "value" | "get") => "option",
         (Ty::Map(..) | Ty::Set(_), "length") => "size",
         (Ty::Array(_) | Ty::String, "size") => "length",
+        (Ty::Int(_), "sign") => "sign",
+        (Ty::Int(_), _) if MATH.contains(&name) => "float",
+        (_, "clz32") if ty.is_numeric() => "clz32",
         (_, "imul") if ty.is_numeric() => "imul",
         (_, "fround") if ty.is_numeric() => "fround",
         (_, "toPrecision" | "toLocaleString") if ty.is_numeric() => "format",

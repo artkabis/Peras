@@ -150,6 +150,18 @@ pub(super) fn expected_name(what: &str, token: Token, text: &str) -> Diagnostic 
     }
 }
 
+/// `E0102`, for a word JavaScript reserves, which Peras keeps free.
+pub(super) fn reserved_name(what: &str, token: Token, text: &str) -> Diagnostic {
+    Diagnostic {
+        cause: Message::new("parse-reserved-name-why").text("word", text),
+        fix: fix(
+            Message::new("parse-reserved-name-fix").text("word", text),
+            Vec::new(),
+        ),
+        ..expected_name(what, token, text)
+    }
+}
+
 /// `E0103`
 /// `open`: the opening token and its text. `close`: the closing text, where it is
 /// missing, and the text the fix inserts there.

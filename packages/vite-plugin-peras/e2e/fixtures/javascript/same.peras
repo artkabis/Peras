@@ -59,16 +59,50 @@ export fn padded(s: String, width: i32, fill: String): String {
 
 // Floats.
 export fn rounded(x: f64): Array<f64> {
-  return [Math.round(x), Math.floor(x), Math.ceil(x), Math.abs(x), Math.sqrt(x)];
+  return [
+    Math.round(x),
+    Math.floor(x),
+    Math.ceil(x),
+    Math.trunc(x),
+    Math.sign(x),
+    Math.abs(x),
+    Math.sqrt(x),
+    Math.cbrt(x),
+  ];
 }
 export fn functions(x: f64): Array<f64> {
-  return [Math.sin(x), Math.cos(x), Math.tan(x), Math.exp(x), Math.log(x)];
+  return [
+    Math.sin(x),
+    Math.cos(x),
+    Math.tan(x),
+    Math.asin(x),
+    Math.acos(x),
+    Math.atan(x),
+    Math.sinh(x),
+    Math.cosh(x),
+    Math.tanh(x),
+    Math.asinh(x),
+    Math.acosh(x),
+    Math.atanh(x),
+    Math.exp(x),
+    Math.expm1(x),
+    Math.log(x),
+    Math.log1p(x),
+    Math.log2(x),
+    Math.log10(x),
+  ];
 }
 export fn pairs(x: f64, y: f64): Array<f64> {
   return [Math.min(x, y), Math.max(x, y), Math.pow(x, y), Math.atan2(x, y), x % y, x / y];
 }
 export fn written(x: f64): Array<f64> {
-  return [Math.min(x, 0.0), Math.max(x, 0.0), Math.min(x, -0.0), Math.max(x, 1.0), x.clamp(0.0, 1.0)];
+  return [
+    Math.min(x, 0.0),
+    Math.max(x, 0.0),
+    Math.min(x, -0.0),
+    Math.max(x, 1.0),
+    x.clamp(0.0, 1.0),
+  ];
 }
 export fn texts(x: f64): Array<String> {
   return [x.toString(), `${x}`, x.toFixed(2), x.toFixed(0)];

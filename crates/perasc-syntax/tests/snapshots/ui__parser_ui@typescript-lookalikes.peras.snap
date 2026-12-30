@@ -4,7 +4,12 @@ expression: render_parsed(&source)
 input_file: tests/ui/parser/typescript-lookalikes.peras
 ---
 ast:
-  (struct Event (type String) (class i32) (match bool))
+  (struct Event (type String) (class i32) (match bool) (switch i32))
+  (impl Event
+  (fn delete (params (self) (as i32)) -> i32
+    (return (- (. self switch) as))
+  )
+  )
   (fn read (params (o Option<Option<i32>>)) -> Option<i32>
     (const a (? (? o)))
     (const b (? o))
@@ -12,16 +17,16 @@ ast:
     (const d [(? (? o)) a])
     (return (call Some (+ (+ a c) (index d 0))))
   )
-  (fn words (params (try i32) (switch i32) (do i32) (throw i32) (new i32) (as i32) (e Event)) -> i32
-    (const typeof (+ try switch))
-    (let delete (. e class))
-    (+= delete do)
+  (fn words (params (of i32) (get i32) (as i32) (e Event)) -> i32
+    (const undefined (+ of get))
+    (let set (. e class))
+    (+= set (call (. e delete) as))
     (if (. e match)
       (block
-        (return (* throw new))
+        (return (* (. e switch) of))
       )
     )
-    (return (+ (+ (- typeof delete) as) (. (. e type) length)))
+    (return (+ (+ (- undefined set) as) (. (. e type) length)))
   )
 diagnostics:
   none

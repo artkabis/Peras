@@ -539,10 +539,10 @@ fn match_as_an_argument_keeps_the_order() {
 }
 
 #[test]
-fn reserved_words_and_names_in_sibling_blocks() {
+fn kept_names_and_names_in_sibling_blocks() {
     let source = "export fn main(): i32 {
-           const new = 1;
-           let x = new;
+           const arguments = 1;
+           let x = arguments;
            {
              let y = 5;
              x += y;
@@ -554,7 +554,7 @@ fn reserved_words_and_names_in_sibling_blocks() {
            return x;
          }";
     let out = js(source);
-    assert!(out.contains("const new$ = 1;"), "{out}");
+    assert!(out.contains("const arguments$ = 1;"), "{out}");
     assert!(out.contains("let y$2 = 7;"), "{out}");
     gives(source, "13");
 }

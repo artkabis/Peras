@@ -33,8 +33,8 @@ use perasc_syntax::ast::{
 };
 
 use crate::{
-    BinOp, Const, Expr, ExprKind, FnId, Function, GlobalId, JsShape, Local, LocalId, MathOp,
-    Module, Stmt, Ty, UnOp,
+    BinOp, Const, Expr, ExprKind, FnId, Function, GlobalId, HostMath, JsShape, Local, LocalId,
+    MathOp, Module, Stmt, Ty, UnOp,
 };
 
 /// Lowers a checked module to the IR, or reports what code generation does not support yet.
@@ -2320,14 +2320,10 @@ impl Lowering<'_> {
             "sqrt" => Some(MathOp::Sqrt),
             "floor" => Some(MathOp::Floor),
             "ceil" => Some(MathOp::Ceil),
-            "exp" => Some(MathOp::Exp),
-            "log" => Some(MathOp::Log),
-            "sin" => Some(MathOp::Sin),
-            "cos" => Some(MathOp::Cos),
-            "tan" => Some(MathOp::Tan),
+            "trunc" => Some(MathOp::Trunc),
             "round" => Some(MathOp::Round),
             "roundEven" => Some(MathOp::RoundEven),
-            _ => None,
+            _ => HostMath::of_one(method).map(MathOp::Host),
         };
         if let (Some(op), Some(&arg)) = (
             match method {

@@ -115,10 +115,10 @@ Hors de cette liste, par le choix du propriétaire le 2026-12-11, puisque rien n
 Ce qu’une première publication figerait, réglé avant elle ([décision 0096](../decisions/0096-what-a-version-may-change.md)) :
 
 - Ce qu’une version peut changer, et comment elle le dit : fait, [décision 0096](../decisions/0096-what-a-version-may-change.md).
-- Les mots que JavaScript réserve, qui ne nomment plus ni variable, ni fonction, ni type.
+- Les mots que JavaScript réserve, qui ne nomment plus ni variable, ni fonction, ni type : fait, vingt-neuf, `yield`, `switch`, `new` ([mots-clés](keywords.md#réservés-avec-javascript)).
 - `toUpperCase`, `toLowerCase` et `trim` sur chaque caractère, et pas sur le seul ASCII.
 - Un résultat sans effet que personne ne lit, `xs.concat(ys);`, refusé.
-- Les fonctions de `Math` qui manquent, et aucun conseil qui donne un autre nombre.
+- Les fonctions de `Math` qui manquaient : fait, seize, `log2`, `cbrt`, `trunc`, les fonctions inverses, avec les résultats de JavaScript dans les deux modes ([méthodes](methods.md#flottants)) ; aucun conseil ne donne un autre nombre (F393 à F395).
 - `a ? b : c` et `a ?? b`.
 - Ce qui diffère de TypeScript, sur une page : la longueur d’un texte, ce que partage une valeur lue dans une autre.
 

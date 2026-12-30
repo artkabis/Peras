@@ -1,9 +1,17 @@
-// What looks like TypeScript's forms and is Peras: `?` passes an error on, and
-// the words TypeScript reserves are names (F451); a keyword names a field.
+// What looks like TypeScript's forms and is Peras: `?` passes an error on, a
+// field and a method have any word for a name, and `type`, `as` or `of`, which
+// JavaScript does not reserve, name a variable (F451, decision 0096).
 struct Event {
   type: String;
   class: i32;
   match: bool;
+  switch: i32;
+}
+
+impl Event {
+  fn delete(self, as: i32): i32 {
+    return self.switch - as;
+  }
 }
 
 fn read(o: Option<Option<i32>>): Option<i32> {
@@ -14,12 +22,12 @@ fn read(o: Option<Option<i32>>): Option<i32> {
   return Some(a + c + d[0]);
 }
 
-fn words(try: i32, switch: i32, do: i32, throw: i32, new: i32, as: i32, e: Event): i32 {
-  const typeof = try + switch;
-  let delete = e.class;
-  delete += do;
+fn words(of: i32, get: i32, as: i32, e: Event): i32 {
+  const undefined = of + get;
+  let set = e.class;
+  set += e.delete(as);
   if (e.match) {
-    return throw * new;
+    return e.switch * of;
   }
-  return typeof - delete + as + e.type.length;
+  return undefined - set + as + e.type.length;
 }

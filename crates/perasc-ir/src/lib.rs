@@ -1769,16 +1769,10 @@ pub enum MathOp {
     Floor,
     /// Rounds up.
     Ceil,
-    /// `e` to the power of the operand.
-    Exp,
-    /// The natural logarithm.
-    Log,
-    /// Sine, in radians.
-    Sin,
-    /// Cosine, in radians.
-    Cos,
-    /// Tangent, in radians.
-    Tan,
+    /// Rounds toward zero.
+    Trunc,
+    /// A function of JavaScript's `Math` of one operand.
+    Host(HostMath),
     /// Rounds to the nearest; halves up, as JavaScript's `Math.round`.
     Round,
     /// Rounds to the nearest; halves to the even, as a `Uint8ClampedArray`
@@ -1795,11 +1789,8 @@ impl MathOp {
             Self::Sqrt => "sqrt",
             Self::Floor => "floor",
             Self::Ceil => "ceil",
-            Self::Exp => "exp",
-            Self::Log => "log",
-            Self::Sin => "sin",
-            Self::Cos => "cos",
-            Self::Tan => "tan",
+            Self::Trunc => "trunc",
+            Self::Host(function) => function.name(),
             Self::Round => "round",
             Self::RoundEven => "roundEven",
         }
@@ -1809,14 +1800,10 @@ impl MathOp {
     /// WebAssembly has no instruction for.
     #[must_use]
     pub const fn host(self) -> Option<HostMath> {
-        Some(match self {
-            Self::Exp => HostMath::Exp,
-            Self::Log => HostMath::Log,
-            Self::Sin => HostMath::Sin,
-            Self::Cos => HostMath::Cos,
-            Self::Tan => HostMath::Tan,
-            _ => return None,
-        })
+        match self {
+            Self::Host(function) => Some(function),
+            _ => None,
+        }
     }
 }
 
@@ -1838,6 +1825,36 @@ pub enum HostMath {
     Pow,
     /// `Math.atan2`, with two operands.
     Atan2,
+    /// `Math.acos`
+    Acos,
+    /// `Math.acosh`
+    Acosh,
+    /// `Math.asin`
+    Asin,
+    /// `Math.asinh`
+    Asinh,
+    /// `Math.atan`
+    Atan,
+    /// `Math.atanh`
+    Atanh,
+    /// `Math.cbrt`
+    Cbrt,
+    /// `Math.cosh`
+    Cosh,
+    /// `Math.expm1`
+    Expm1,
+    /// `Math.log10`
+    Log10,
+    /// `Math.log1p`
+    Log1p,
+    /// `Math.log2`
+    Log2,
+    /// `Math.sign`
+    Sign,
+    /// `Math.sinh`
+    Sinh,
+    /// `Math.tanh`
+    Tanh,
 }
 
 impl HostMath {
@@ -1852,7 +1869,50 @@ impl HostMath {
             Self::Tan => "tan",
             Self::Pow => "pow",
             Self::Atan2 => "atan2",
+            Self::Acos => "acos",
+            Self::Acosh => "acosh",
+            Self::Asin => "asin",
+            Self::Asinh => "asinh",
+            Self::Atan => "atan",
+            Self::Atanh => "atanh",
+            Self::Cbrt => "cbrt",
+            Self::Cosh => "cosh",
+            Self::Expm1 => "expm1",
+            Self::Log10 => "log10",
+            Self::Log1p => "log1p",
+            Self::Log2 => "log2",
+            Self::Sign => "sign",
+            Self::Sinh => "sinh",
+            Self::Tanh => "tanh",
         }
+    }
+
+    /// The function of one operand of this name.
+    #[must_use]
+    pub fn of_one(name: &str) -> Option<Self> {
+        const ALL: [HostMath; 20] = [
+            HostMath::Exp,
+            HostMath::Log,
+            HostMath::Sin,
+            HostMath::Cos,
+            HostMath::Tan,
+            HostMath::Acos,
+            HostMath::Acosh,
+            HostMath::Asin,
+            HostMath::Asinh,
+            HostMath::Atan,
+            HostMath::Atanh,
+            HostMath::Cbrt,
+            HostMath::Cosh,
+            HostMath::Expm1,
+            HostMath::Log10,
+            HostMath::Log1p,
+            HostMath::Log2,
+            HostMath::Sign,
+            HostMath::Sinh,
+            HostMath::Tanh,
+        ];
+        ALL.into_iter().find(|function| function.name() == name)
     }
 
     /// Whether it takes two operands.

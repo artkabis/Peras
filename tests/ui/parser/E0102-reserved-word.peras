@@ -1,0 +1,26 @@
+// E0102: a word JavaScript reserves names no variable, no function and no
+// type; a field and a method may have it.
+struct Queue {
+  default: i32;
+}
+
+impl Queue {
+  fn delete(self, new: i32): i32 {
+    return self.default + new;
+  }
+}
+
+struct with<null> {
+  first: null;
+}
+
+fn yield(switch: i32): i32 {
+  let case = switch;
+  for (const static of [1]) {
+    case += static;
+  }
+  const f = (void) => void;
+  return match (f(case)) {
+    this => this,
+  };
+}
