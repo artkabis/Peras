@@ -54,15 +54,33 @@ function watched(): void {
     tell.call(this, place, value);
   };
 }
-/** Gives the page `draws(n)`: n frames more, then none until it is asked
- * again, so that a picture of it is taken at leisure. None comes while the
- * universe is computed: with no graphics card, it would take the cores from the
- * worker that computes it, for a picture no one looks at (finding M125). */
+/** Gives the page `draws(n, seen)`: n frames more, then none until it is asked
+ * again, so that a picture of it is taken at leisure; of those, the last `seen`
+ * alone are drawn, all of them unless told. None comes while the universe is
+ * computed. With no graphics card, a frame costs up to a second and a half in
+ * the CI: none is drawn that no one looks at (finding M125). */
 function counted(): void {
   const ask = requestAnimationFrame.bind(window);
-  let left = Infinity;
+  let [left, seen] = [Infinity, Infinity];
   let next: FrameRequestCallback[] = [];
   let drawn: (() => void) | null = null;
+  const all = WebGL2RenderingContext.prototype;
+  for (const name of [
+    "drawArrays",
+    "drawArraysInstanced",
+    "drawElements",
+    "drawElementsInstanced",
+  ] as const) {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own context below
+    const draw = all[name] as (...given: unknown[]) => void;
+    Object.assign(all, {
+      [name](this: WebGL2RenderingContext, ...given: unknown[]) {
+        // Within a frame, `left` counts those that come after it. Unless told,
+        // all are drawn: the graphics card moves matter from one to the next.
+        if (seen === Infinity || left < seen) draw.apply(this, given);
+      },
+    });
+  }
   const begin = (): void => {
     if (document.querySelector("#measure:not([disabled])") === null) setTimeout(begin, 100);
     else ask(step);
@@ -81,10 +99,10 @@ function counted(): void {
     if (next.push(f) === 1) begin();
     return 0;
   };
-  const draws = (many: number): Promise<void> =>
+  const draws = (many: number, last = Infinity): Promise<void> =>
     new Promise((done) => {
       const stopped = left <= 0;
-      [left, drawn] = [many, done];
+      [left, seen, drawn] = [many, last, done];
       if (stopped) ask(step);
     });
   Object.assign(window, { draws });
@@ -1231,7 +1249,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     });
     const next = async (): Promise<void> => {
       await own.keyboard.press("ArrowRight");
-      await draws(8);
+      await draws(8, 2);
     };
     await draws(3);
     // The blue of the sky over the terracotta of her shirt.
@@ -1332,7 +1350,7 @@ describe("the two infinities", { timeout: 120_000 }, () => {
    * 1, before the screen's curve. */
   interface Alone {
     own: Page;
-    draws: (frames: number) => Promise<void>;
+    draws: (frames: number, seen?: number) => Promise<void>;
     light: (x: number, y: number, half: number) => Promise<number>;
     /** The same, red, green and blue apart. */
     colour: (x: number, y: number, half: number) => Promise<Vec3>;
@@ -1388,10 +1406,14 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     };
     return {
       own,
-      draws: async (frames) => {
+      draws: async (frames, seen) => {
         await own.evaluate(
-          (many) => (window as unknown as { draws(many: number): Promise<void> }).draws(many),
-          frames,
+          ([many, last]) =>
+            (window as unknown as { draws(many: number, last?: number): Promise<void> }).draws(
+              many,
+              last,
+            ),
+          [frames, seen] as const,
         );
         done("frames");
       },
@@ -1607,10 +1629,15 @@ describe("the two infinities", { timeout: 120_000 }, () => {
   });
 
   it("goes round the ring, tells on demand, and computes the same step in both languages", async () => {
+    const done = steps("the tour of the ring");
     await unshored(page);
     await page.goto(server.resolvedUrls?.local[0] ?? "");
     await page.locator("#measure:not([disabled])").waitFor({ timeout: 90_000 });
+    done("universe");
     expect(await page.locator("#sheet").isVisible()).toBe(false);
+    // Every stop is drawn here, in a small window: a quarter of the pixels.
+    const wide = page.viewportSize() ?? { width: 480, height: 640 };
+    await page.setViewportSize({ width: wide.width / 2, height: wide.height / 2 });
     const go = (at: string): Promise<void> =>
       page.locator("#time").evaluate((bar, value) => {
         (bar as HTMLInputElement).value = value;
@@ -1636,6 +1663,8 @@ describe("the two infinities", { timeout: 120_000 }, () => {
       await page.locator("#name", { hasText: name }).waitFor();
       expect(await page.textContent("#standing")).toBe(standing);
     }
+    await page.setViewportSize(wide);
+    done("tour");
     await page.click("#label");
     await page.locator("#sheet").waitFor();
     expect(await page.textContent("#text")).toContain("boson de Higgs");
@@ -1649,12 +1678,14 @@ describe("the two infinities", { timeout: 120_000 }, () => {
     await page.mouse.up();
     await page.locator("#sheet").waitFor({ state: "hidden" });
     expect(Number(await page.inputValue("#time"))).toBeLessThan(0.838);
+    done("push");
     await page.click("#measure");
     // Two empty bars of one length read as two equal speeds (M096).
     expect(await page.locator("#peras-run").isVisible()).toBe(false);
     expect(await page.locator("#plain-run").isVisible()).toBe(false);
     await page.click("#run");
     await page.locator("#verdict", { hasText: "Sur cet appareil" }).waitFor({ timeout: 60_000 });
+    done("race");
     expect(await page.locator("#peras-run").isVisible()).toBe(true);
     expect(await page.locator("#plain-run").isVisible()).toBe(true);
     // What was measured on two computers is told beside, from their files, to
