@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use perasc_check::builtins::MATH;
 use perasc_check::ty::{FloatTy, IntTy, Ty};
 use perasc_syntax::ast::{BinaryOp, ExprId};
 
@@ -356,9 +357,8 @@ impl Module<'_> {
             "toString" => self.text_of(base, me),
             // JavaScript's own: no helper, and the same text as in an owned module.
             "toFixed" => format!("({me}).toFixed({})", arg(0)),
-            "abs" | "sqrt" | "floor" | "ceil" | "round" | "sin" | "cos" | "tan" | "exp" | "log" => {
-                round(&ty, format!("Math.{name}({me})"))
-            }
+            "abs" => round(&ty, format!("Math.abs({me})")),
+            _ if MATH.contains(&name) => round(&ty, format!("Math.{name}({me})")),
             "pow" | "atan2" | "min" | "max" => round(&ty, format!("Math.{name}({me}, {})", arg(0))),
             // The root of the sum of the squares, as an owned module computes
             // it: JavaScript's own scales its operands first, for another last

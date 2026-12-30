@@ -174,7 +174,8 @@ impl Lowering<'_> {
                 state.open();
                 if let Some(ret) = &applied {
                     let given = applied_args(state, goal, array, &i_expr);
-                    this.applied.insert(body, (given, ret.clone()));
+                    this.forget_applied(body);
+                    this.applied.push((body, (given, ret.clone())));
                 }
                 if let (Goal::Reduce(acc), Some((name, _))) = (goal, params.first()) {
                     bind_locals(state, name, acc);
@@ -194,7 +195,7 @@ impl Lowering<'_> {
         state.pre = outer_pre;
         state.drops = outer_drops;
         state.pre.extend(lowered);
-        self.applied.remove(&body);
+        self.forget_applied(body);
     }
 
     /// `new Array(n).fill(value)`, `Array.from({ length: n }, …)` (decision 0088):

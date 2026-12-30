@@ -32,7 +32,7 @@ impl Checker<'_> {
         Some(match global {
             Global::Value(ty) => {
                 self.check_args(args, &[]);
-                self.report(errors::invalid_operator(span, "()", &ty));
+                self.refuse(span, "()", &ty);
                 Ty::Error
             }
             Global::Function(params, ret) => {
@@ -141,7 +141,7 @@ impl Checker<'_> {
             }
             Some(Member::Field(ty, _)) => {
                 self.check_args(args, &[]);
-                self.report(errors::invalid_operator(name_span, "()", &ty));
+                self.refuse(name_span, "()", &ty);
                 Ty::Error
             }
             None => {

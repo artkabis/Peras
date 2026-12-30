@@ -110,11 +110,23 @@ What the spec calls rasterization ([spec](../spec.md#rasterization)).
 
 Out of this list, by the owner's choice on 2026-12-11, since nothing of it is built in this repository: the tools that study an application stay proprietary ([decision 0060](../decisions/0060-a-permissive-licence.md)): a memory leak analyzer, built on what Peras publishes. The leak checks of the debug allocator stay in the language.
 
+## Phase 8: stability
+
+What a first publication would freeze, settled before it ([decision 0096](../decisions/0096-what-a-version-may-change.md)):
+
+- What a version may change, and how it says so: done, [decision 0096](../decisions/0096-what-a-version-may-change.md).
+- The words JavaScript reserves, kept from naming a variable, a function or a type: done, twenty-nine of them, `yield`, `switch`, `new` ([keywords](keywords.md#reserved-with-javascript)).
+- `toUpperCase`, `toLowerCase` and `trim` on every character, not on ASCII alone.
+- A result without effect that nobody reads, `xs.concat(ys);`, refused.
+- The functions of `Math` that were missing: done, sixteen of them, `log2`, `cbrt`, `trunc`, the inverse functions, with JavaScript's results in both modes ([methods](methods.md#floats)); no advice gives another number (F393 to F395).
+- `a ? b : c` and `a ?? b`.
+- What differs from TypeScript, on one page: a text's length, what a value read from another shares.
+
 ## Before using Peras in production
 
 An outside review of the project, in November 2026, advised against using it in production yet. Its facts that hold, checked in this repository, are kept here; each is work for the phases above, not a verdict on where the language is going. The published research on adopting a new language, which bears on several of them, is in [the research behind Peras](../research.md#adoption-and-its-risks).
 
-- **Version 0.7.0, no stability promise yet**: its middle number is the count of this page's phases that are done ([decision 0063](../decisions/0063-versions.md)), and only that number may break a program; a change that breaks one is announced in the changelog. A policy saying what may change between two such versions comes before any outside user.
+- **Version 0.7.0, no stability promise yet**: its middle number is the count of this page's phases that are done ([decision 0063](../decisions/0063-versions.md)), and only that number may break a program; a change that breaks one is announced in the changelog. What may change between two such versions is [decision 0096](../decisions/0096-what-a-version-may-change.md), in force from 0.8.0.
 - **Half of the design was missing**: `.apeiron` modules compile to JavaScript and call owned modules ([managed modules](../guide/managed.md)), with a typed part of the browser ([browser reference](browser.md), [decision 0009](../decisions/0009-browser-and-resources.md)); the standard library is built into the compiler, and `std/` holds only its README.
 - **One maintainer**: the project depends on one person, helped by an AI assistant; it has no community yet.
 - **No libraries of its own**: the plan is to use those of npm, not to rewrite them; a managed module calls them through `extern` blocks, each declared by hand ([decision 0010](../decisions/0010-calling-javascript.md)).

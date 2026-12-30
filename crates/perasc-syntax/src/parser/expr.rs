@@ -400,6 +400,7 @@ impl Parser<'_> {
                         fields: Vec::new(),
                     }
                 } else {
+                    self.kept_free(NameOf::Variable, token);
                     PatternKind::Name(name)
                 }
             }
@@ -554,6 +555,7 @@ impl Parser<'_> {
                 whole
             } else {
                 self.bump();
+                self.kept_free(NameOf::Parameter, token);
                 Ident {
                     symbol: self.ast.interner.intern(self.text(token)),
                     span: token.span,

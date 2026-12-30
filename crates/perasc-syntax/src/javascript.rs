@@ -20,6 +20,19 @@ const KEPT: &str = " AbortController addEventListener arguments Array ArrayBuffe
     Uint8Array undefined URL var void WebAssembly while with Worker \
     WorkerGlobalScope yield ";
 
+/// The words JavaScript reserves, in a module as in every one of its files,
+/// that Peras does not use: none names a variable, a function or a type, so
+/// that a later version may give one a meaning (decision 0096).
+const RESERVED: &str = "case catch debugger default delete do extends finally function \
+    implements in instanceof new null package private protected public static super switch \
+    this throw try typeof var void with yield";
+
+/// Whether JavaScript reserves `name`, and Peras does not use it.
+#[must_use]
+pub fn reserved(name: &str) -> bool {
+    RESERVED.split(' ').any(|word| word == name)
+}
+
 /// The JavaScript name of what Peras names `name`: `name$` where JavaScript
 /// keeps it, which is no name in Peras.
 #[must_use]

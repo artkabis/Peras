@@ -11,11 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // generated code reads as a global, gave a file no browser could load.
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const perasc = process.env.PERASC ?? join(root, "target", "release", "perasc");
-/** Words JavaScript reserves in a module, that Peras does not. */
-const words =
-  "arguments case catch debugger default delete do eval extends finally function implements in instanceof new null package private protected public static super switch this throw try typeof var void with yield".split(
-    " ",
-  );
+/** Names JavaScript keeps in a module without reserving them. */
+const words = ["arguments", "eval"];
 /** Globals the code generated for a module may read. */
 const globals =
   "fetch Map Math Object Promise RangeError Set setTimeout Symbol TextEncoder TypeError Uint8Array undefined URL WebAssembly".split(
@@ -72,7 +69,35 @@ function wrong(dts: string): string[] {
 it("is named as Peras writes it by an error of a debug build", async () => {
   for (const mode of ["peras", "apeiron"]) {
     const { m } = await load("parameters", mode, "debug");
-    expect(() => m.with_delete?.(0.5)).toThrow("`delete` is 0.5, which `i32` cannot hold");
+    expect(() => m.with_eval?.(0.5)).toThrow("`eval` is 0.5, which `i32` cannot hold");
+  }
+});
+
+// Decision 0096: the words are TypeScript's own list, so that none is forgotten.
+it("refuses for a name every word TypeScript reserves, but for a field or a method", async () => {
+  const { FirstReservedWord, LastReservedWord, FirstFutureReservedWord, LastFutureReservedWord } =
+    ts.SyntaxKind;
+  const reserved = Object.values(ts.SyntaxKind)
+    .filter((kind) => typeof kind === "number")
+    .filter(
+      (kind) =>
+        (kind >= FirstReservedWord && kind <= LastReservedWord) ||
+        (kind >= FirstFutureReservedWord && kind <= LastFutureReservedWord),
+    )
+    .flatMap((kind) => ts.tokenToString(kind) ?? []);
+  expect(new Set(reserved)).toContain("yield");
+  const said = async (name: string, source: string): Promise<string> => {
+    const file = join(folder, `${name}.peras`);
+    await writeFile(file, source);
+    return promisify(execFile)(perasc, ["check", file, "--lang", "en"]).then(
+      () => "",
+      (error: unknown) => (error as { stderr: string }).stderr,
+    );
+  };
+  for (const word of new Set(reserved)) {
+    expect(await said("named", `fn ${word}(): void {}\n`), word).toContain("error[E0102]");
+    const field = `struct S {\n  ${word}: i32;\n}\n\nimpl S {\n  fn ${word}_(self): i32 {\n    return self.${word};\n  }\n}\n`;
+    expect(await said("field", field), word).toBe("");
   }
 });
 

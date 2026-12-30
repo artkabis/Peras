@@ -521,9 +521,10 @@ impl Lowering<'_> {
     /// for, with this turn's element: a direct call when it names a function
     /// of the module, as `(x) => twice(x)` would be.
     pub(super) fn apply(&mut self, state: &mut FnState, id: ExprId) -> Vec<Expr> {
-        let Some((args, ret)) = self.applied.remove(&id) else {
+        let Some(at) = self.applied_at(id) else {
             return Vec::new();
         };
+        let (_, (args, ret)) = self.applied.swap_remove(at);
         let direct = match &self.ast.expr(id).kind {
             AstExpr::Name(symbol) if state.lookup(*symbol).is_none() => {
                 self.fns.get(symbol).copied()
@@ -536,14 +537,24 @@ impl Lowering<'_> {
             let value = self.callee_env(state, id);
             self.indirect_results(state, value, args.clone(), &ret)
         };
-        self.applied.insert(id, (args, ret));
+        self.applied.push((id, (args, ret)));
         values
+    }
+
+    /// Where a function given by its value is among those applied now.
+    pub(super) fn applied_at(&self, id: ExprId) -> Option<usize> {
+        self.applied.iter().position(|(of, _)| *of == id)
+    }
+
+    /// Forgets a function given by its value, applied to all it had to be.
+    pub(super) fn forget_applied(&mut self, id: ExprId) {
+        self.applied.retain(|(of, _)| *of != id);
     }
 
     /// [`Self::apply`], as one scalar.
     pub(super) fn applied_expr(&mut self, state: &mut FnState, id: ExprId) -> Expr {
-        let ty = match self.applied.get(&id) {
-            Some((_, ret)) => Self::ir_type(ret).unwrap_or(Ty::Void),
+        let ty = match self.applied_at(id).and_then(|at| self.applied.get(at)) {
+            Some((_, (_, ret))) => Self::ir_type(ret).unwrap_or(Ty::Void),
             None => Ty::Void,
         };
         self.apply(state, id)

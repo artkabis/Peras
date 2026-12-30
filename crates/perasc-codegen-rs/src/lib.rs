@@ -10,7 +10,7 @@
 use std::fmt::Write as _;
 
 use perasc_ir::{
-    BinOp, BufOp, BufStmt, Const, EnvOp, Expr, ExprKind, Function, Lanes, MathOp, Module,
+    BinOp, BufOp, BufStmt, Const, EnvOp, Expr, ExprKind, Function, HostMath, Lanes, MathOp, Module,
     RuntimeFn, Stmt, Ty, UnOp, VecOp,
 };
 
@@ -519,15 +519,30 @@ impl<'a> Emitter<'a> {
                         "{{ let v = ({x}) as f64; let d = v.floor(); (if v - d >= 0.5 {{ d + 1.0 }} else {{ d }}).copysign(v) as {wide} }}"
                     ),
                     (MathOp::RoundEven, _) => format!("({x}).round_ties_even()"),
-                    (MathOp::Log, _) => format!("((({x}) as f64).ln() as {wide})"),
-                    (MathOp::Exp | MathOp::Sin | MathOp::Cos | MathOp::Tan, _) => {
-                        format!("((({x}) as f64).{}() as {wide})", op.name())
-                    }
+                    (MathOp::Host(function), _) => host(*function, &x, wide),
                     (op, _) => format!("({x}).{}()", op.name()),
                 }
             }
         }
     }
+}
+
+/// A function of `Math` on `x`, of Rust's type `ty`: Rust's own, for the
+/// project's tests alone, whose last digit can differ from JavaScript's.
+fn host(function: HostMath, x: &str, ty: &str) -> String {
+    let name = match function {
+        HostMath::Log => "ln",
+        HostMath::Log1p => "ln_1p",
+        HostMath::Expm1 => "exp_m1",
+        // A zero and a NaN stay what they are.
+        HostMath::Sign => {
+            return format!(
+                "{{ let v = {x}; if v == 0.0 || v.is_nan() {{ v }} else {{ v.signum() }} }}"
+            );
+        }
+        _ => function.name(),
+    };
+    format!("((({x}) as f64).{name}() as {ty})")
 }
 
 fn binary(op: BinOp, ty: Ty, a: &str, b: &str) -> String {

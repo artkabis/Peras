@@ -44,7 +44,7 @@ impl Lowering<'_> {
     /// An expression a function value gives, or one of the vectors' own;
     /// `None` otherwise.
     pub(super) fn applied_or_vector(&mut self, state: &mut FnState, id: ExprId) -> Option<Expr> {
-        if self.applied.contains_key(&id) {
+        if self.applied_at(id).is_some() {
             return Some(self.applied_expr(state, id));
         }
         self.vector_expr(state, id)

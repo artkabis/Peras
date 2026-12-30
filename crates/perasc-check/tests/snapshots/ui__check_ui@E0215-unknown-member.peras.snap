@@ -11,7 +11,7 @@ diagnostics:
   error[E0215] check-unknown-member { type: "i32", member: "sqrt" }
     primary 5:14-5:18: check-unknown-member-label { type: "i32" }
     cause: check-unknown-member-why
-    fix: check-unknown-member-list { members: "toI8`, `toI16`, `toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64`, `abs`, `min`, `max`, `clamp`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `checkedAdd`, `checkedSub`, `checkedMul`, `toString`, `toFixed" }
+    fix: check-js-member { kind: "float" }
   error[E0215] check-unknown-member { type: "Point", member: "z" }
     primary 6:12-6:13: check-unknown-member-label { type: "Point" }
     cause: check-unknown-member-why

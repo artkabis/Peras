@@ -439,7 +439,7 @@ impl Lowering<'_> {
 
     /// [`Self::value_as`], before a function value is held once more.
     fn value_parts(&mut self, state: &mut FnState, id: ExprId, mode: Mode) -> Vec<Expr> {
-        if self.applied.contains_key(&id) {
+        if self.applied_at(id).is_some() {
             let values = self.apply(state, id);
             return Self::fresh(state, values, mode);
         }

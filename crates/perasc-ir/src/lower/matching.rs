@@ -167,7 +167,9 @@ impl Lowering<'_> {
             let mut stmts = std::mem::take(&mut state.pre);
             match &arm.body {
                 ArmBody::Expr(value) => {
-                    let values = self.value(state, *value);
+                    // Only read, a name is lent, and the result, which another
+                    // arm may have made, holds a copy of it (finding F469).
+                    let values = Self::retained(self.value(state, *value));
                     state.flush(&mut stmts);
                     if results.is_empty() {
                         for value in values {

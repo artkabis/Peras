@@ -307,7 +307,7 @@ struct Module<'a> {
     /// The locals split into lanes (decision 0078), by binding.
     vector_locals: std::collections::HashSet<usize>,
     /// The calls of `toUtf8` whose bytes are only read (decision 0087).
-    views: std::collections::HashSet<perasc_syntax::ast::ExprId>,
+    views: perasc_syntax::ast::Marks,
 }
 
 /// What generating one function needs.
@@ -358,7 +358,7 @@ impl<'a> Module<'a> {
             keyed: std::cell::Cell::new(false),
             copies: Named::default(),
             vector_locals: std::collections::HashSet::new(),
-            views: std::collections::HashSet::new(),
+            views: perasc_syntax::ast::Marks::default(),
         }
     }
 

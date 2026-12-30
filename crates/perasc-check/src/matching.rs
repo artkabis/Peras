@@ -328,7 +328,7 @@ impl Checker<'_> {
             PatternKind::Literal(value) => {
                 if !(ty.is_integer() || *ty == Ty::Bool) {
                     let span = self.ast.expr(*value).span;
-                    self.report(errors::invalid_operator(span, "match", ty));
+                    self.refuse(span, "match", ty);
                     return Pat::Any;
                 }
                 self.expect(*value, ty);

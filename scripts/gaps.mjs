@@ -201,8 +201,8 @@ const probes = [
   },
   {
     what: "`Math.trunc`, `sign`, `log2`, `log10`, `cbrt` and the inverse functions",
-    source: "idea I129",
-    today: "E0215",
+    source: "idea I129; phase 8, landed, closed",
+    today: "builds",
     program: "export fn f(x: f64): f64 {\n  return Math.trunc(x);\n}\n",
   },
   {

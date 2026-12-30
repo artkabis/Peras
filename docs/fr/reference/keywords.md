@@ -39,3 +39,7 @@ Ils nomment une variable comme n’importe quel mot, et n’ont un sens que là 
 | ------- | --------------------------------------------------------------------- |
 | `trait` | gardé libre : Peras les appelle des interfaces                        |
 | `class` | refusé volontairement : Peras utilise des structures et des fonctions |
+
+## Réservés avec JavaScript
+
+`case`, `catch`, `debugger`, `default`, `delete`, `do`, `extends`, `finally`, `function`, `implements`, `in`, `instanceof`, `new`, `null`, `package`, `private`, `protected`, `public`, `static`, `super`, `switch`, `this`, `throw`, `try`, `typeof`, `var`, `void`, `with` et `yield` ne nomment ni variable, ni fonction, ni type ([E0102](../errors/E0102.md)). JavaScript les réserve, aucun programme TypeScript ne le fait donc non plus ; gardés libres ici, un mot pourra recevoir un sens plus tard sans casser un programme ([décision 0096](../decisions/0096-what-a-version-may-change.md)). Un champ et une méthode peuvent porter n’importe lequel, comme en JavaScript : `event.default`, `store.delete(id)`.

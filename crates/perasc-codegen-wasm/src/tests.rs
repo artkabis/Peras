@@ -281,19 +281,19 @@ fn what_javascript_gives_is_looked_at_first() {
 /// Finding F400: a name JavaScript keeps is declared under another.
 #[test]
 fn a_name_javascript_keeps_is_exported_by_another() {
-    let source = "export fn delete(new: i32): i32 { return new; }\n\
-                  export fn total(var: Array<i32>): i32 { return var.length; }\n";
+    let source = "export fn eval(fetch: i32): i32 { return fetch; }\n\
+                  export fn total(arguments: Array<i32>): i32 { return arguments.length; }\n";
     let js = loader(source);
     for renamed in [
-        "\nconst delete$ = $wasm.delete;\nexport { delete$ as delete };\n",
-        "export const total = (var$) => { const $a0 = var$ instanceof PerasArray",
+        "\nconst eval$ = $wasm.eval;\nexport { eval$ as eval };\n",
+        "export const total = (arguments$) => { const $a0 = arguments$ instanceof PerasArray",
     ] {
         assert!(js.contains(renamed), "{renamed}\n{js}");
     }
     let dts = dts(&module(source));
     for renamed in [
-        "\ndeclare function delete$(new$: number): number;\nexport { delete$ as delete };\n",
-        "export declare function total(var$: ",
+        "\ndeclare function eval$(fetch$: number): number;\nexport { eval$ as eval };\n",
+        "export declare function total(arguments$: ",
     ] {
         assert!(dts.contains(renamed), "{renamed}\n{dts}");
     }

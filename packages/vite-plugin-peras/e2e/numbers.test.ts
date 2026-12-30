@@ -37,6 +37,7 @@ const calls: [string, ...unknown[]][] = [
   ["third", 10],
   ["bounce", 0.9, 0.5, 0.5],
   ["bounce", 0.1, -0.4, 0.5],
+  ["overProduct", -2, 0],
 ];
 
 function results(m: Module): unknown[] {

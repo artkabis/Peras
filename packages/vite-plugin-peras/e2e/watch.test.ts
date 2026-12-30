@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,13 +55,24 @@ describe.each([
     const until = async (n: number): Promise<void> => {
       for (let t = 0; t < 200 && ends < n; t++) await sleep(50);
     };
+    /** What is built, whatever the names; nothing while it is written again. */
+    const built = async (): Promise<string> => {
+      const assets = join(app, "dist", "assets");
+      const files = await readdir(assets).catch(() => []);
+      const texts = files.map((one) => readFile(join(assets, one), "base64").catch(() => ""));
+      return (await Promise.all(texts)).sort().join("\n");
+    };
     try {
       await until(1);
       expect(ends).toBe(1);
-      // `n * 2` in place of `n * n`: the build that follows says so.
+      const before = await built();
+      expect(before).not.toBe("");
+      // `n * 2` in place of `n * n`. The file is emptied, then written: a
+      // machine at work sees both, and builds twice; the last one counts.
       await writeFile(file, source.replace("N", "2"));
       await until(2);
-      expect(ends).toBe(2);
+      expect(ends).toBeGreaterThanOrEqual(2);
+      await expect.poll(built, { timeout: 10_000 }).not.toBe(before);
     } finally {
       await watcher.close();
     }

@@ -39,3 +39,7 @@ These name a variable like any other word, and mean something only where nothing
 | ------- | ------------------------------------------------------- |
 | `trait` | kept free: Peras calls them interfaces                  |
 | `class` | refused on purpose: Peras uses structures and functions |
+
+## Reserved with JavaScript
+
+`case`, `catch`, `debugger`, `default`, `delete`, `do`, `extends`, `finally`, `function`, `implements`, `in`, `instanceof`, `new`, `null`, `package`, `private`, `protected`, `public`, `static`, `super`, `switch`, `this`, `throw`, `try`, `typeof`, `var`, `void`, `with` and `yield` name no variable, no function and no type ([E0102](../errors/E0102.md)). JavaScript reserves them, so no TypeScript program does it either; kept free here, a word can be given a meaning later without breaking a program ([decision 0096](../decisions/0096-what-a-version-may-change.md)). A field and a method may have any of them, as in JavaScript: `event.default`, `store.delete(id)`.

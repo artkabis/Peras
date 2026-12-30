@@ -33,8 +33,8 @@ use perasc_syntax::ast::{
 };
 
 use crate::{
-    BinOp, Const, Expr, ExprKind, FnId, Function, GlobalId, JsShape, Local, LocalId, MathOp,
-    Module, Stmt, Ty, UnOp,
+    BinOp, Const, Expr, ExprKind, FnId, Function, GlobalId, HostMath, JsShape, Local, LocalId,
+    MathOp, Module, Stmt, Ty, UnOp,
 };
 
 /// Lowers a checked module to the IR, or reports what code generation does not support yet.
@@ -222,7 +222,7 @@ pub fn lower_units(
         jobs: Vec::new(),
         pure_pending: Vec::new(),
         job_base: 0,
-        applied: HashMap::new(),
+        applied: Vec::new(),
         arrows: Vec::new(),
         adapters: HashMap::new(),
         static_envs: HashMap::new(),
@@ -795,7 +795,7 @@ struct Lowering<'a> {
     /// A function given to `map` and the others by its value, not written
     /// as an arrow function (decision 0025): the scalars of this turn's
     /// element, its arguments, and the type of its result.
-    applied: HashMap<ExprId, (Vec<Expr>, CheckTy)>,
+    applied: Vec<(ExprId, (Vec<Expr>, CheckTy))>,
     /// Arrow functions used as values, to lower after the other functions:
     /// the function each becomes, its expression, its unit, the type
     /// arguments of the function around it, what it captures, its name.
@@ -2320,14 +2320,10 @@ impl Lowering<'_> {
             "sqrt" => Some(MathOp::Sqrt),
             "floor" => Some(MathOp::Floor),
             "ceil" => Some(MathOp::Ceil),
-            "exp" => Some(MathOp::Exp),
-            "log" => Some(MathOp::Log),
-            "sin" => Some(MathOp::Sin),
-            "cos" => Some(MathOp::Cos),
-            "tan" => Some(MathOp::Tan),
+            "trunc" => Some(MathOp::Trunc),
             "round" => Some(MathOp::Round),
             "roundEven" => Some(MathOp::RoundEven),
-            _ => None,
+            _ => HostMath::of_one(method).map(MathOp::Host),
         };
         if let (Some(op), Some(&arg)) = (
             match method {
