@@ -189,6 +189,7 @@ The site, in English and French: **<https://artkabis.github.io/Peras/>**, built 
 | `packages/vscode-peras`                                     | VS Code extension                                                    |
 | `npm/`                                                      | The compiler as npm packages, one a system                           |
 | `examples/`                                                 | `fib`, the smallest, and the live demonstrations                     |
+| `github-profile/`                                           | The owner's GitHub profile page, to copy into `artkabis/artkabis`    |
 | `bench/`, `scripts/`                                        | Benchmarks with their results; checks and measures                   |
 | `tests/ui/`                                                 | Source files and their expected diagnostics                          |
 | `docs/en`, `docs/fr`                                        | Documentation, English first                                         |
