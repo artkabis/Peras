@@ -615,7 +615,7 @@ dialog.search input {
 #peras-try textarea {
   box-sizing: border-box;
   width: 100%;
-  min-height: 16rem;
+  min-height: 24rem;
   padding: 1rem 1.1rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -624,6 +624,25 @@ dialog.search input {
   font: 0.88rem/1.6 var(--mono);
   tab-size: 2;
   resize: vertical;
+}
+
+#peras-try .try-about {
+  margin: 0.6rem 0 0.9rem;
+}
+
+/* What a program draws; a finger goes along it, and the page still scrolls. */
+#peras-try .try-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  background: #000;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+#peras-try .try-picture[hidden] {
+  display: none;
 }
 
 #peras-try .try-status {

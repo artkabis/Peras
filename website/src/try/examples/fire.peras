@@ -1,0 +1,63 @@
+// A fire, as games drew it in 1995: each spot takes the heat of the one below,
+// a little less of it, a little aside. Your finger feeds it.
+
+let heat: Array<i32> = [];
+let seed: u32 = 1995;
+
+fn chance(under: u32): i32 {
+  seed = seed.wrappingMul(1664525).wrappingAdd(1013904223);
+  return ((seed >> 16) % under).toI32();
+}
+
+export fn start(width: i32, height: i32): void {
+  for (let i = 0; i < width * height; i++) {
+    heat.push((210 - (height - i / width)).max(0));
+  }
+}
+
+// From black to red, orange, yellow and white, as embers go.
+fn ember(h: i32): i32 {
+  const red = (h * 3).min(255);
+  const green = ((h - 55) * 5 / 4).max(0).min(255);
+  const blue = ((h - 175) * 3).max(0).min(255);
+  return (255 << 24) | (blue << 16) | (green << 8) | red;
+}
+
+@frame
+export fn frame(
+  pixels: inout Array<i32>,
+  width: i32,
+  height: i32,
+  time: f32,
+  x: f32,
+  y: f32,
+): void {
+  // The coals, brighter here and there as the time goes.
+  const last = (height - 1) * width;
+  for (let i = 0; i < width; i++) {
+    const glow = (i.toF32() * 0.021 + time * 0.9).sin() + (i.toF32() * 0.047 - time * 1.7).sin();
+    heat[last + i] = (205.0 + 25.0 * glow).toI32();
+  }
+
+  if (x >= 0.0) {
+    for (let dy = -9; dy <= 9; dy++) {
+      for (let dx = -9; dx <= 9; dx++) {
+        const px = x.toI32() + dx;
+        const py = y.toI32() + dy;
+        if (dx * dx + dy * dy < 81 && px >= 0 && px < width && py >= 0 && py < height) {
+          heat[py * width + px] = 255;
+        }
+      }
+    }
+  }
+
+  for (let at = 0; at < last; at++) {
+    const aside = chance(3) - 1;
+    const below = heat[(at + width + aside).min(heat.length - 1)];
+    heat[at] = (below - chance(3)).max(0);
+    pixels[at] = ember(heat[at]);
+  }
+  for (let at = last; at < pixels.length; at++) {
+    pixels[at] = ember(heat[at]);
+  }
+}

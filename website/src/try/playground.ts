@@ -1,55 +1,18 @@
 // The page "Try Peras" (decision 0072): a source, its diagnostics as
 // `perasc` gives them, and the functions it exports run, with nothing
-// installed. The compiler runs in a worker; the module built runs in a
-// worker of its own, stopped after five seconds.
+// installed. A program that exports `frame` draws, and is drawn again as it is
+// written (idea I137). The compiler runs in a worker; the module built runs in
+// a worker of its own, stopped after five seconds.
 
 import type { Built } from "./compilers.ts";
+import { pictures, sourceOf, values, type Example } from "./examples.ts";
+import { moduleOf } from "./module.ts";
+import { draws, Picture, type Told } from "./picture.ts";
 
 const words = JSON.parse(document.body.dataset.words ?? "{}") as Record<string, string>;
 const word = (key: string): string => words[key] ?? key;
 const root = document.body.dataset.root ?? "";
-
-/** The examples offered, each a whole module. */
-const examples: Record<string, string> = {
-  fib: `export fn fib(n: i32): i32 {
-  if (n < 2) {
-    return n;
-  }
-  return fib(n - 1) + fib(n - 2);
-}
-
-export fn first(): i32 {
-  return fib(20);
-}
-`,
-  structures: `struct Point {
-  x: f64;
-  y: f64;
-}
-
-fn length(p: Point): f64 {
-  return (p.x * p.x + p.y * p.y).sqrt();
-}
-
-export fn diagonal(): f64 {
-  return length(Point(3.0, 4.0));
-}
-`,
-  strings: `export fn shout(): String {
-  const words = "the limit on the unlimited".split(" ");
-  let out = "";
-  for (let i = 0; i < words.length; i++) {
-    out += words[i].toUpperCase();
-    out += "!";
-  }
-  return out;
-}
-`,
-  error: `export fn half(n: i32): i32 {
-  return n / 2.0;
-}
-`,
-};
+const lang = document.body.dataset.lang === "fr" ? "fr" : "en";
 
 /** A diagnostic of `perasc --json`, the fields shown. */
 interface Diagnostic {
@@ -98,8 +61,9 @@ class Compiler {
     return answer.ms;
   }
 
-  async compile(source: string): Promise<{ built: Built; ms: number }> {
-    const answer = await this.ask({ source });
+  /** Builds `source`; what the compiler says of it is in `lang`. */
+  async compile(source: string, lang = "en"): Promise<{ built: Built; ms: number }> {
+    const answer = await this.ask({ source, lang });
     if (answer.error !== undefined || answer.built === undefined) {
       throw new Error(answer.error ?? "no answer");
     }
@@ -119,14 +83,7 @@ const compilerUrl = `${root}try/perasc.wasm`;
 
 /** Runs every exported function without parameters of a module built. */
 function runExports(built: Built): Promise<[string, string][]> {
-  const wasm = URL.createObjectURL(
-    new Blob([new Uint8Array(built.wasm)], { type: "application/wasm" }),
-  );
-  const js = built.js.replace(
-    'new URL("./main.wasm", import.meta.url)',
-    `new URL(${JSON.stringify(wasm)})`,
-  );
-  const loader = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
+  const { loader, release } = moduleOf(built);
   const runner = `
 const show = (v) => typeof v === "string" ? JSON.stringify(v)
   : v !== null && typeof v === "object" && Symbol.iterator in v ? "[" + [...v].map(show).join(", ") + "]"
@@ -155,7 +112,8 @@ postMessage(out);`;
     });
   }).finally(() => {
     worker.terminate();
-    for (const url of [wasm, loader, script]) URL.revokeObjectURL(url);
+    URL.revokeObjectURL(script);
+    release();
   });
 }
 
@@ -180,14 +138,29 @@ function diagnostics(report: string): string {
 function mountPlayground(mount: HTMLElement): void {
   const compiler = new Compiler();
   const loaded = compiler.load(compilerUrl);
+  // One who wants less movement sees one image, and asks for the others.
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const choose = document.createElement("select");
   choose.setAttribute("aria-label", word("tryExample"));
-  for (const name of Object.keys(examples)) choose.append(new Option(name, name));
+  const offered = new Map<string, Example>();
+  for (const [label, list] of [
+    ["tryPictures", pictures],
+    ["tryValues", values],
+  ] as const) {
+    const group = document.createElement("optgroup");
+    group.label = word(label);
+    for (const example of list) {
+      offered.set(example.id, example);
+      group.append(new Option(example.name[lang], example.id));
+    }
+    choose.append(group);
+  }
+  const about = document.createElement("p");
+  about.className = "try-about";
   const editor = document.createElement("textarea");
   editor.spellcheck = false;
   editor.setAttribute("aria-label", word("trySource"));
-  editor.value = examples.fib ?? "";
   const run = document.createElement("button");
   run.type = "button";
   run.textContent = word("tryRun");
@@ -201,7 +174,28 @@ function mountPlayground(mount: HTMLElement): void {
   const bar = document.createElement("div");
   bar.className = "try-bar";
   bar.append(choose, run);
-  mount.replaceChildren(bar, editor, status, report, results);
+
+  /** What the compiler said, and how the picture goes. */
+  let [said, goes] = ["", ""];
+  const tell = (): void => {
+    status.textContent = said + goes;
+  };
+  const picture = new Picture((told: Told) => {
+    if ("stopped" in told) {
+      goes = "";
+      results.textContent = told.stopped ?? word("tryStopped");
+    } else {
+      const ms = told.ms.toLocaleString(lang, { maximumFractionDigits: 1 });
+      goes = still
+        ? ""
+        : ` · ${told.rate.toFixed(0)} ${word("tryRate")}, ${ms} ms ${word("tryEach")}`;
+    }
+    tell();
+  });
+  picture.canvas.className = "try-picture";
+  picture.canvas.hidden = true;
+  picture.canvas.setAttribute("role", "img");
+  mount.replaceChildren(bar, about, picture.canvas, status, report, results, editor);
 
   let last: Built | undefined;
   let pending = 0;
@@ -209,7 +203,7 @@ function mountPlayground(mount: HTMLElement): void {
     const ticket = ++pending;
     try {
       await loaded;
-      const { built, ms } = await compiler.compile(editor.value);
+      const { built, ms } = await compiler.compile(editor.value, lang);
       if (ticket !== pending) return;
       last = built;
       // The first result, which the benchmark of decision 0072 times.
@@ -217,28 +211,52 @@ function mountPlayground(mount: HTMLElement): void {
         performance.mark("peras-try-first");
       }
       report.textContent = diagnostics(built.report);
-      status.textContent =
-        built.wasm.length > 0
-          ? `${word("tryBuilt")}: ${String(built.wasm.length)} ${word("tryBytes")}, ${ms.toFixed(0)} ms`
-          : word("tryErrors");
-      run.disabled = built.wasm.length === 0;
+      const right = built.wasm.length > 0;
+      said = right
+        ? `${word("tryBuilt")}${lang === "fr" ? "\u00a0" : ""}: ${String(built.wasm.length)} ${word("tryBytes")}, ${ms.toFixed(0)} ms`
+        : word("tryErrors");
+      run.disabled = !right;
+      // While a program is being written and is not right yet, the picture of
+      // the last one that was goes on.
+      if (right) {
+        [goes, results.textContent] = ["", ""];
+        picture.canvas.hidden = !draws(built);
+        if (draws(built)) picture.play(built, still);
+        else picture.stop();
+      }
     } catch (error) {
-      status.textContent = `${word("tryNoCompiler")} (${String(error)})`;
+      said = `${word("tryNoCompiler")} (${String(error)})`;
       run.disabled = true;
     }
+    tell();
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   editor.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(() => void compile(), 150);
   });
-  choose.addEventListener("change", () => {
-    editor.value = examples[choose.value] ?? "";
-    results.textContent = "";
+  const open = (id: string): void => {
+    const example = offered.get(id);
+    if (example === undefined) return;
+    choose.value = id;
+    editor.value = sourceOf(example, lang);
+    editor.scrollTop = 0;
+    about.textContent = example.about[lang];
+    picture.canvas.setAttribute("aria-label", example.name[lang]);
     void compile();
+  };
+  choose.addEventListener("change", () => {
+    open(choose.value);
+    // The address leads to the example, to be kept or sent.
+    history.replaceState(null, "", `#${choose.value}`);
   });
   run.addEventListener("click", () => {
     if (last === undefined) return;
+    results.textContent = "";
+    if (draws(last)) {
+      picture.play(last);
+      return;
+    }
     void runExports(last).then((out) => {
       results.textContent =
         out.length === 0
@@ -246,7 +264,8 @@ function mountPlayground(mount: HTMLElement): void {
           : out.map(([name, value]) => (name ? `${name}() = ${value}` : value)).join("\n");
     });
   });
-  void compile();
+  const asked = location.hash.slice(1);
+  open(offered.has(asked) ? asked : (pictures[0]?.id ?? "fib"));
 
   // What the benchmark of decision 0072 drives: the same worker, the same
   // functions, under a key each.

@@ -8,6 +8,7 @@ export default defineConfig({
       "packages/*/e2e/**/*.test.ts",
       "examples/*/e2e/**/*.test.ts",
       "website/home/e2e/**/*.test.ts",
+      "website/src/try/e2e/**/*.test.ts",
     ],
     testTimeout: 60_000,
     hookTimeout: 60_000,

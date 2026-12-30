@@ -1,0 +1,115 @@
+// Fireworks: each burst throws hundreds of sparks, which fall, slow down and
+// go out. The next ones come where your finger is.
+
+struct Spark {
+  x: f32;
+  y: f32;
+  dx: f32;
+  dy: f32;
+  hue: f32;
+  life: f32;
+}
+
+const SPARKS: i32 = 9000;
+const BURST: i32 = 700;
+const GRAVITY: f32 = 0.034;
+
+let sparks: Array<Spark> = [];
+let oldest = 0;
+let wait: f32 = 0.0;
+let seed: u32 = 2026;
+
+// A number from 0 to 1, drawn from the last one.
+fn chance(): f32 {
+  seed = seed.wrappingMul(1664525).wrappingAdd(1013904223);
+  return (seed >> 8).toF32() / 16777216.0;
+}
+
+export fn start(): void {
+  for (let i = 0; i < SPARKS; i++) {
+    sparks.push(Spark(0.0, 0.0, 0.0, 0.0, 0.0, 0.0));
+  }
+}
+
+@frame
+fn burst(x: f32, y: f32): void {
+  const hue = chance();
+  const force = 1.8 + 2.8 * chance();
+  for (let i = 0; i < BURST; i++) {
+    const turn = 6.2832 * chance();
+    const speed = force * chance().sqrt();
+    sparks[oldest] = Spark(
+      x,
+      y,
+      speed * turn.cos(),
+      speed * turn.sin(),
+      hue + 0.12 * chance(),
+      0.6 + 0.4 * chance(),
+    );
+    oldest = (oldest + 1) % SPARKS;
+  }
+}
+
+// One of the three colours of a hue, brighter as `life` is long.
+fn shade(hue: f32, part: f32, life: f32): i32 {
+  const wave = 0.5 + 0.5 * (6.2832 * (hue + part)).cos();
+  return (255.0 * life * (0.25 + 0.75 * wave)).toI32();
+}
+
+// Light added to a pixel, 255 at most in each colour.
+fn lit(pixel: i32, r: i32, g: i32, b: i32): i32 {
+  const red = ((pixel & 255) + r).min(255);
+  const green = (((pixel >> 8) & 255) + g).min(255);
+  const blue = (((pixel >> 16) & 255) + b).min(255);
+  return (255 << 24) | (blue << 16) | (green << 8) | red;
+}
+
+@frame
+export fn frame(
+  pixels: inout Array<i32>,
+  width: i32,
+  height: i32,
+  _time: f32,
+  x: f32,
+  y: f32,
+): void {
+  // The night comes back: red and blue, then green, keep fifteen sixteenths.
+  for (let i = 0; i < pixels.length; i++) {
+    const p = pixels[i];
+    const warm = (((p & 0xff00ff) * 15) >> 4) & 0xff00ff;
+    const green = (((p & 0xff00) * 15) >> 4) & 0xff00;
+    pixels[i] = (255 << 24) | warm | green;
+  }
+
+  wait -= 1.0;
+  if (wait < 0.0) {
+    if (x >= 0.0) {
+      burst(x, y);
+    } else {
+      burst(width.toF32() * (0.15 + 0.7 * chance()), height.toF32() * (0.12 + 0.45 * chance()));
+    }
+    wait = 14.0 + 30.0 * chance();
+  }
+
+  for (let i = 0; i < sparks.length; i++) {
+    const s = sparks[i];
+    if (s.life > 0.0) {
+      const px = s.x.toI32();
+      const py = s.y.toI32();
+      if (px >= 0 && py >= 0 && px < width && py < height) {
+        const at = py * width + px;
+        pixels[at] = lit(
+          pixels[at],
+          shade(s.hue, 0.0, s.life),
+          shade(s.hue, 0.67, s.life),
+          shade(s.hue, 0.33, s.life),
+        );
+      }
+      sparks[i].x = s.x + s.dx;
+      sparks[i].y = s.y + s.dy;
+      sparks[i].dx = s.dx * 0.985;
+      sparks[i].dy = s.dy * 0.985 + GRAVITY;
+      sparks[i].life = s.life - 0.009;
+    }
+  }
+}

@@ -1,0 +1,104 @@
+// The letter Π, first of "peras", the limit: grains wander with no form until
+// a limit gives them one. Push them with your finger: they come back.
+
+struct Grain {
+  x: f32;
+  y: f32;
+  dx: f32;
+  dy: f32;
+  toX: f32;
+  toY: f32;
+}
+
+const GRAINS: i32 = 12000;
+
+let grains: Array<Grain> = [];
+let seed: u32 = 314;
+
+fn chance(): f32 {
+  seed = seed.wrappingMul(1664525).wrappingAdd(1013904223);
+  return (seed >> 8).toF32() / 16777216.0;
+}
+
+// A place in the letter, from -1 to 1: its bar, or one of its two legs.
+fn place(): Grain {
+  const part = chance();
+  let x: f32 = 0.0;
+  let y: f32 = 0.0;
+  if (part < 0.42) {
+    x = 1.8 * chance() - 0.9;
+    y = 0.22 * chance() - 0.8;
+  } else {
+    x = 0.24 * chance() - 0.56;
+    y = 1.4 * chance() - 0.6;
+    if (part > 0.71) {
+      x += 0.88;
+    }
+  }
+  return Grain(chance(), chance(), 0.0, 0.0, x, y);
+}
+
+export fn start(width: i32, height: i32): void {
+  for (let i = 0; i < GRAINS; i++) {
+    let g = place();
+    g.x *= width.toF32();
+    g.y *= height.toF32();
+    g.toX = width.toF32() * 0.5 + g.toX * height.toF32() * 0.42;
+    g.toY = height.toF32() * 0.5 + g.toY * height.toF32() * 0.42;
+    grains.push(g);
+  }
+}
+
+@frame
+export fn frame(
+  pixels: inout Array<i32>,
+  width: i32,
+  height: i32,
+  time: f32,
+  x: f32,
+  y: f32,
+): void {
+  for (let i = 0; i < pixels.length; i++) {
+    const p = pixels[i];
+    const warm = (((p & 0xff00ff) * 13) >> 4) & 0xff00ff;
+    const green = (((p & 0xff00) * 13) >> 4) & 0xff00;
+    pixels[i] = (255 << 24) | warm | green;
+  }
+
+  // The limit holds, then lets go, and holds again.
+  let pull: f32 = 0.0;
+  if ((time * 0.7).sin() > -0.6) {
+    pull = 0.012;
+  }
+  for (let i = 0; i < grains.length; i++) {
+    const g = grains[i];
+    // Each has a way of its own, which it takes when nothing holds it.
+    const way = i.toF32() * 2.4 + time * 0.8;
+    let dx = g.dx * 0.94 + (g.toX - g.x) * pull + way.cos() * 0.09;
+    let dy = g.dy * 0.94 + (g.toY - g.y) * pull + way.sin() * 0.09;
+    const awayX = g.x - x;
+    const awayY = g.y - y;
+    const near = awayX * awayX + awayY * awayY;
+    if (x >= 0.0 && near < 4200.0) {
+      const push = 5.0 / (near.sqrt() + 4.0);
+      dx += awayX * push * 0.2;
+      dy += awayY * push * 0.2;
+    }
+    grains[i].dx = dx;
+    grains[i].dy = dy;
+    grains[i].x = g.x + dx;
+    grains[i].y = g.y + dy;
+
+    const px = g.x.toI32();
+    const py = g.y.toI32();
+    if (px >= 0 && py >= 0 && px < width && py < height) {
+      // Moonlight at rest, and fire when it runs.
+      const heat = ((dx * dx + dy * dy) * 40.0).min(255.0).toI32();
+      const cool = 255 - heat;
+      const blue = (230 * cool + 90 * heat) / 255;
+      const green = (214 * cool + 140 * heat) / 255;
+      const red = (196 * cool + 255 * heat) / 255;
+      pixels[py * width + px] = (255 << 24) | (blue << 16) | (green << 8) | red;
+    }
+  }
+}

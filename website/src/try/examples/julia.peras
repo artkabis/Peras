@@ -1,0 +1,71 @@
+// A fractal of Julia: at each pixel, z becomes z × z + c until it runs away.
+// The time moves c, or your finger, and the whole picture with it.
+
+const DEPTH: i32 = 80;
+const COLORS: i32 = 1024;
+
+// The colours, from the first to run away to the last, and black for the rest.
+let colors: Array<i32> = [];
+let turn = 0;
+
+fn wave(part: f32): i32 {
+  return (127.5 + 127.5 * (6.2832 * part).cos()).toI32();
+}
+
+export fn start(): void {
+  for (let i = 0; i < COLORS; i++) {
+    const t = 0.55 + (i.toF32() / COLORS.toF32()).sqrt() * 1.1;
+    colors.push((255 << 24) | (wave(t) << 16) | (wave(t + 0.12) << 8) | wave(t + 0.28));
+  }
+}
+
+// The colour of a point, by how many steps it takes to be 4 away.
+@frame
+fn color(startX: f32, startY: f32, cx: f32, cy: f32): i32 {
+  let x = startX;
+  let y = startY;
+  for (let i = 0; i < DEPTH; i++) {
+    const xx = x * x;
+    const yy = y * y;
+    if (xx + yy > 16.0) {
+      // Between two steps, how far past: the bands melt into one another.
+      const past = (((xx + yy).sqrt() - 4.0) / 12.0).min(1.0);
+      const soon = (i.toF32() + 1.0 - past) / DEPTH.toF32();
+      return colors[(soon * COLORS.toF32()).toI32().min(COLORS - 1)];
+    }
+    y = 2.0 * x * y + cy;
+    x = xx - yy + cx;
+  }
+  return 255 << 24;
+}
+
+@frame
+export fn frame(
+  pixels: inout Array<i32>,
+  width: i32,
+  height: i32,
+  time: f32,
+  x: f32,
+  y: f32,
+): void {
+  const wide = width.toF32();
+  const high = height.toF32();
+  // Along the edge of Mandelbrot's heart, where the pictures are richest.
+  const at = 0.21 * time + 2.2;
+  let cx = 0.51 * at.cos() - 0.2575 * (2.0 * at).cos();
+  let cy = 0.51 * at.sin() - 0.2575 * (2.0 * at).sin();
+  if (x >= 0.0) {
+    cx = 2.4 * x / wide - 1.6;
+    cy = 2.0 * y / high - 1.0;
+  }
+
+  // One line of two, then the others: the eye does not see it, half the work.
+  turn = 1 - turn;
+  for (let py = turn; py < height; py += 2) {
+    const zy = 2.3 * (py.toF32() - high * 0.5) / high;
+    for (let px = 0; px < width; px++) {
+      const zx = 2.3 * (px.toF32() - wide * 0.5) / high;
+      pixels[py * width + px] = color(zx, zy, cx, cy);
+    }
+  }
+}

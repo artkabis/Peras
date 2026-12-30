@@ -16,9 +16,10 @@ export interface Built {
   memory: number;
 }
 
-/** The compiler, from its module: one instance a compile, nothing kept. */
-export function compiler(module: WebAssembly.Module): (source: string) => Built {
-  return (source) => {
+/** The compiler, from its module: one instance a compile, nothing kept. Its
+ * messages are in `lang`. */
+export function compiler(module: WebAssembly.Module): (source: string, lang: string) => Built {
+  return (source, lang) => {
     const files = new Files();
     files.write("/src/main.peras", source);
     const args = [
@@ -30,6 +31,8 @@ export function compiler(module: WebAssembly.Module): (source: string) => Built 
       "--json",
       "--color",
       "never",
+      "--lang",
+      lang,
     ];
     const done = run(module, args, files);
     return {

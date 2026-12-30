@@ -6,6 +6,7 @@ export default defineConfig({
       "packages/*/test/**/*.test.ts",
       "examples/*/test/**/*.test.ts",
       "scripts/test/**/*.test.ts",
+      "website/test/**/*.test.ts",
     ],
   },
 });
