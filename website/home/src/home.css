@@ -587,41 +587,352 @@ code {
   font-size: 0.82rem;
 }
 
-/* The figures, each with what it does not say. */
-.figures {
+/* The measures, drawn at their size: the races, the memory, the bugs. Peras is
+   fire and TypeScript the sea, a ring where it is optimized by hand. */
+.measures {
+  --peras: #e8743f;
+  --typescript: #3f8fca;
+  --line: rgb(238 243 247 / 10%);
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2.75rem 2.5rem;
-  margin: 2.75rem 0 0;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+
+.race,
+.tile {
+  padding: 1.6rem;
+  border-radius: 18px;
+  overflow: hidden;
+  background:
+    radial-gradient(40rem 26rem at 85% 0, rgb(56 189 248 / 8%), transparent 70%), var(--night);
+  color: var(--moon);
+}
+
+.race {
+  position: relative;
+  grid-row: span 2;
+}
+
+.measures a {
+  color: inherit;
+  text-decoration-color: rgb(238 243 247 / 32%);
+}
+
+.measures a:hover {
+  text-decoration-color: currentcolor;
+}
+
+.measures .peras {
+  --c: var(--peras);
+}
+
+.measures :is(.usual, .tuned) {
+  --c: var(--typescript);
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.3rem;
+  min-height: 2.75rem;
+  align-items: center;
+  margin: 0;
+  padding: 0 11rem 0 0;
+  color: var(--haze);
+  font-size: 0.86rem;
+  list-style: none;
+}
+
+.who li::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.who .tuned::before {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--c);
+}
+
+.again {
+  position: absolute;
+  top: 1.6rem;
+  right: 1.6rem;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid rgb(238 243 247 / 28%);
+  border-radius: 99px;
+  background: none;
+  color: var(--moon);
+  font: 500 0.9rem/1 var(--sans);
+  cursor: pointer;
+}
+
+.again:hover {
+  border-color: var(--fire);
+}
+
+.race h3 {
+  margin: 1.5rem 0 0.2rem;
+  font: 400 1.35rem/1.3 var(--serif);
+}
+
+.heats {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.figures li {
-  padding-top: 1.1rem;
+.heat {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr) 5.2rem;
+  gap: 0.2rem 1.4rem;
+  align-items: center;
+  padding: 0.7rem 0;
+}
+
+.heat + .heat {
   border-top: 1px solid var(--line);
 }
 
-.figures h3 {
-  font-size: 1rem;
+.heat p {
+  margin: 0;
 }
 
-.figure {
-  margin: 0.7rem 0 0;
+.heat-name {
+  font-size: 0.97rem;
+  line-height: 1.4;
 }
 
-.figure strong {
+.heat-name a {
+  font-weight: 600;
+}
+
+.heat-name span {
   display: block;
-  color: var(--accent);
-  font: 500 2.1rem/1.15 var(--serif);
-  letter-spacing: -0.01em;
+  margin-top: 0.15rem;
+  color: var(--haze);
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
-.limit {
-  margin: 0.8rem 0 0;
-  color: var(--muted);
+.heat-figure {
+  grid-row: 1;
+  grid-column: 3;
+  color: var(--fire);
+  font: 400 1.45rem/1 var(--serif);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.heat-figure span {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--haze);
+  font: 400 0.8rem/1.2 var(--sans);
+}
+
+.tuned-first .heat-figure {
+  color: #8cc0e6;
+}
+
+/* A lane: its trail, and the light at its head, both moved without a new
+   layout; the line they run to is the panel's own. */
+.lanes {
+  display: grid;
+  gap: 7px;
+  padding: 5px 0;
+  border-right: 1px solid rgb(238 243 247 / 22%);
+}
+
+.lanes i {
+  position: relative;
+  height: 6px;
+}
+
+.lanes i::before {
+  content: "";
+  position: absolute;
+  inset: 2px 0;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--c));
+  transform: scaleX(var(--go));
+  transform-origin: left;
+}
+
+.lanes .peras::before {
+  inset: 1px 0;
+}
+
+/* Its dashes are uncovered, not drawn out. */
+.lanes .tuned::before {
+  background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 7px);
+  opacity: 0.75;
+  transform: none;
+  clip-path: inset(0 calc((1 - var(--go)) * 100%) 0 0);
+}
+
+.lanes i::after {
+  content: "";
+  position: absolute;
+  inset: -11px -14px;
+  background: radial-gradient(circle at 14px 50%, var(--c) 4px, transparent 5px);
+  transform: translateX(calc(var(--go) * (100% - 28px)));
+}
+
+.lanes .peras::after {
+  background:
+    radial-gradient(circle at 14px 50%, var(--c) 4.4px, transparent 5.4px),
+    radial-gradient(circle at 14px 50%, rgb(232 116 63 / 50%), transparent 13px);
+}
+
+.lanes .tuned::after {
+  background: radial-gradient(
+    circle at 14px 50%,
+    var(--night) 2.4px,
+    var(--c) 3.2px 4.4px,
+    transparent 5.2px
+  );
+}
+
+/* What is drawn at the top, what is said at the bottom. */
+.tile {
+  display: flex;
+  flex-direction: column;
+}
+
+.tile h3 {
+  margin: auto 0 0;
+  padding-top: 1.4rem;
+  font: 400 1.55rem/1.2 var(--serif);
+}
+
+.tile p {
+  margin: 0.5rem 0 0;
+  color: var(--haze);
   font-size: 0.88rem;
-  line-height: 1.55;
+  line-height: 1.5;
+}
+
+/* A hundred grains for TypeScript's memory, those Peras holds alight. */
+.grains {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 8px;
+}
+
+.grains > * {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(63 143 202 / 34%);
+}
+
+.grains b {
+  background: var(--peras);
+  box-shadow: 0 0 9px 1px rgb(232 116 63 / 45%);
+}
+
+/* The bugs, one dot each: full where it was stopped at once, a ring where it was
+   stopped as it ran, and a red square on its point where it was not. */
+.toll {
+  display: grid;
+  grid-template-columns: repeat(17, 1fr);
+  gap: 4px;
+  margin: 0.35rem 0 1rem;
+}
+
+.tile :is(.compile, .run, .silent, .none) {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c, var(--haze));
+}
+
+.tile .run {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--c, var(--haze));
+}
+
+.tile .silent {
+  border-radius: 3px;
+  background: #ff5c6c;
+  transform: rotate(45deg) scale(0.74);
+}
+
+.tile .none {
+  background: rgb(238 243 247 / 16%);
+}
+
+.stops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  color: var(--haze);
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+.stops i {
+  display: inline-block;
+  width: 9px;
+  margin-right: 0.4rem;
+}
+
+/* They leave when they are first seen. */
+@media (prefers-reduced-motion: no-preference) {
+  .held .heat:not(.go) .lanes i::before,
+  .held .heat:not(.go) .lanes i::after,
+  .held .heat:not(.go) .heat-figure {
+    opacity: 0;
+  }
+
+  .go .lanes i::before {
+    animation: trail 2.6s linear;
+  }
+
+  .go .lanes .tuned::before {
+    animation-name: dashes;
+  }
+
+  .go .lanes i::after {
+    animation: head 2.6s linear;
+  }
+
+  .go .heat-figure {
+    animation: arrive 0.5s 2.6s ease-out backwards;
+  }
+}
+
+@keyframes trail {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes dashes {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes head {
+  from {
+    transform: none;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
 }
 
 .but {
@@ -844,7 +1155,6 @@ code {
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     .part > *,
-    .figures li,
     .lab li {
       animation: rise linear both;
       animation-timeline: view();
@@ -871,8 +1181,18 @@ code {
 }
 
 @media (max-width: 62rem) {
-  .figures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .measures {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .race {
+    grid-row: auto;
+  }
+
+  .grains {
+    grid-template-columns: repeat(20, 1fr);
+    gap: 5px;
   }
 
   .lab {
@@ -945,9 +1265,37 @@ code {
     font-size: 1rem;
   }
 
-  .figures,
   .lab {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .race,
+  .tile {
+    padding: 1.25rem 1.1rem;
+  }
+
+  .who {
+    padding: 0;
+  }
+
+  .again {
+    position: static;
+    margin-top: 0.8rem;
+  }
+
+  /* The figure beside the name, the lanes under both. */
+  .heat {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 0.85rem 0;
+  }
+
+  .heat-figure {
+    grid-column: 2;
+  }
+
+  .lanes {
+    grid-column: 1 / -1;
+    margin-top: 0.35rem;
   }
 
   .lab-infinities {

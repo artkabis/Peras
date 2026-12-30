@@ -3,7 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, preview, type PreviewServer } from "vite";
 import { address, googleVerification } from "../../site.ts";
@@ -123,6 +123,66 @@ describe("the home page", () => {
       await tabs.nth(3).press("ArrowRight");
       expect(await tabs.nth(0).getAttribute("aria-selected")).toBe("true");
     }
+  });
+
+  it("runs its races when they are seen, each at its measured speed", async () => {
+    /** How far the head of each lane of a race has gone, over the lane's length. */
+    const far = (heat: Locator): Promise<number[]> =>
+      heat.locator(".lanes i").evaluateAll((lanes) =>
+        lanes.map((lane) => {
+          const { transform } = getComputedStyle(lane, "::after");
+          return new DOMMatrix(transform).m41 / lane.getBoundingClientRect().width;
+        }),
+      );
+    const speeds = (heat: Locator): Promise<number[]> =>
+      heat
+        .locator(".lanes i")
+        .evaluateAll((lanes) =>
+          lanes.map((lane) => Number((lane as HTMLElement).style.getPropertyValue("--go"))),
+        );
+    const near = (got: number[], wanted: number[]): void => {
+      expect(got.length).toBe(wanted.length);
+      for (const [i, at] of got.entries()) expect(at).toBeCloseTo(wanted[i] ?? NaN, 2);
+    };
+    const { page, errors } = await open("fr/index.html", {
+      viewport: { width: 390, height: 844 },
+    });
+    const heats = page.locator(".heat");
+    expect(await heats.count()).toBe(8);
+    expect(await page.locator(".heat.go").count()).toBe(0);
+    await heats.first().scrollIntoViewIfNeeded();
+    await page.locator(".heat.go").first().waitFor();
+    // Held at half the time of the race, each is at half its way.
+    const seek = (ms: number): Promise<void> =>
+      heats.first().evaluate((heat, at) => {
+        for (const moved of heat.getAnimations({ subtree: true })) {
+          moved.pause();
+          moved.currentTime = at;
+        }
+      }, ms);
+    const wanted = await speeds(heats.first());
+    expect(Math.max(...wanted)).toBe(1);
+    await seek(1300);
+    near(
+      await far(heats.first()),
+      wanted.map((speed) => speed / 2),
+    );
+    await seek(5000);
+    near(await far(heats.first()), wanted);
+    // The last ones have not left: nobody has seen them.
+    expect(await heats.last().getAttribute("class")).not.toContain("go");
+    await page.locator(".again").click();
+    expect(await page.locator(".heat.go").count()).toBe(8);
+    expect((await far(heats.first()))[0]).toBeLessThan(0.9);
+    // One who wants less movement finds them run.
+    const still = await open("en/index.html", { reducedMotion: "reduce" });
+    expect(await still.page.locator(".held").count()).toBe(0);
+    expect(await still.page.locator(".again").isVisible()).toBe(false);
+    near(
+      await far(still.page.locator(".heat").last()),
+      await speeds(still.page.locator(".heat").last()),
+    );
+    expect([...errors, ...still.errors]).toEqual([]);
   });
 
   it("keeps its tabs and its words where the module does not load", async () => {

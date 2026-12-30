@@ -3,10 +3,14 @@
 import { createHighlighter, type Highlighter, type LanguageRegistration } from "shiki";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Race } from "../../examples/observatory/src/races.ts";
 import type { Lang } from "../nav.ts";
 import { address, googleVerification, repository, served } from "../site.ts";
 import { facts, home, type Entry, type Facts, type Shown } from "./data.ts";
 import { homeWords, type HomeWords, type Lab } from "./words.ts";
+
+/** A file of the repository, on GitHub. */
+const source = (path: string): string => `${repository}/blob/main/${path}`;
 
 const escape = (text: string): string =>
   text
@@ -116,6 +120,62 @@ const listOf = (pages: readonly Entry[], up: string, lang: Lang): string =>
     .join("")}</ul>`;
 
 /** The whole page, in `lang`; `up` leads from it back to the site's root. */
+/** What each does, drawn at its size: the races, the memory, the bugs. */
+function measures(f: Facts, w: HomeWords, lang: Lang): string {
+  const { figures: said } = w;
+  const heat = (race: Race): string => {
+    const lane = (who: "peras" | "usual" | "tuned"): string =>
+      race[who] === undefined ? "" : `<i class="${who}" style="--go: ${race[who].toFixed(3)}"></i>`;
+    return `<li class="heat">
+        <p class="heat-name"><a href="${source(race.source)}">${prose(race.name[lang], lang)}</a><span>${prose(race.said[lang], lang)}</span></p>
+        <p class="heat-figure">${prose(race.figure[lang], lang)}<span>${prose(race.how[lang], lang)}</span></p>
+        <div class="lanes" aria-hidden="true">${lane("peras")}${lane("usual")}${lane("tuned")}</div>
+      </li>`;
+  };
+  const group = (first: Race["first"]): string => {
+    const all = f.races.filter((race) => race.first === first);
+    return all.length === 0
+      ? ""
+      : `<h3>${prose(said.first[first], lang)}</h3>
+      <ul class="heats ${first}-first">${all.map(heat).join("")}</ul>`;
+  };
+  const number = (x: number, digits: number): string =>
+    x.toLocaleString(lang === "fr" ? "fr-FR" : "en-US", {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+  const lit = Math.round(100 * f.memory.mid);
+  const grains = Array.from({ length: 100 }, (_, i) => (i < lit ? "<b></b>" : "<i></i>")).join("");
+  const stops = Object.keys(said.stops) as (keyof typeof said.stops)[];
+  const toll = (who: "typescript" | "peras"): string => {
+    const told = stops.map((stop) => `${String(f.bugs[who][stop])} ${said.stops[stop]}`).join(", ");
+    return `<p>${who === "peras" ? "Peras" : "TypeScript"}</p>
+      <div class="toll ${who === "peras" ? "peras" : "usual"}" role="img" aria-label="${escape(spaced(told, lang))}">${stops
+        .map((stop) => `<i class="${stop}"></i>`.repeat(f.bugs[who][stop]))
+        .join("")}</div>`;
+  };
+  return `<div class="measures">
+    <div class="race">
+      <ul class="who"><li class="peras">${said.peras}</li><li class="usual">${prose(said.usual, lang)}</li><li class="tuned">${prose(said.tuned, lang)}</li></ul>
+      <button type="button" class="again" hidden>${prose(said.again, lang)}</button>
+      ${group("peras")}
+      ${group("tuned")}
+    </div>
+    <div class="tile">
+      <div class="grains" aria-hidden="true">${grains}</div>
+      <h3>${prose(fill(said.memory.heading, { share: number(f.memory.mid, 2) }), lang)}</h3>
+      <p>${prose(fill(said.memory.text, { bytes: number(f.bytes.mid, 1) }), lang)} <a href="${source("bench/data/RESULTS.md")}">${said.results}</a></p>
+    </div>
+    <div class="tile">
+      ${toll("typescript")}
+      ${toll("peras")}
+      <h3>${prose(said.bugs.heading(f.bugs.peras.silent, f.bugs.typescript.silent), lang)}</h3>
+      <p>${prose(fill(said.bugs.text, { all: f.bugs.all }), lang)} <a href="${source("bench/web-bugs/RESULTS.md")}">${said.results}</a></p>
+      <ul class="stops">${stops.map((stop) => `<li><i class="${stop}"></i>${prose(said.stops[stop], lang)}</li>`).join("")}</ul>
+    </div>
+  </div>`;
+}
+
 export async function page(lang: Lang, up: string, atRoot: boolean): Promise<string> {
   const w = homeWords[lang];
   const other: Lang = lang === "en" ? "fr" : "en";
@@ -129,7 +189,6 @@ export async function page(lang: Lang, up: string, atRoot: boolean): Promise<str
     if (title === undefined) throw new Error(`the home page names docs/${lang}/${path}.md`);
     return `<a href="${doc(path)}">${prose(title, lang)}</a>`;
   };
-  const source = (path: string): string => `${repository}/blob/main/${path}`;
   const own = lang === "en" ? address : `${address}fr/`;
   const bugsShown = await Promise.all(
     w.bugs.list.map((one) => {
@@ -230,7 +289,7 @@ ${atRoot ? `<meta name="google-site-verification" content="${googleVerification}
 
 <section class="part" id="bugs">
   <h2>${prose(w.bugs.heading, lang)}</h2>
-  <p class="part-text">${prose(fill(w.bugs.text, { all: f.bugs.all, typescript: f.bugs.typescript, peras: f.bugs.peras }), lang)}</p>
+  <p class="part-text">${prose(fill(w.bugs.text, { all: f.bugs.all, typescript: f.bugs.typescript.silent, peras: f.bugs.peras.silent }), lang)}</p>
   <div class="tabs" role="tablist" aria-label="${escape(w.bugs.tabs)}">${w.bugs.list
     .map(
       (one, i) =>
@@ -254,20 +313,7 @@ ${atRoot ? `<meta name="google-site-verification" content="${googleVerification}
 <section class="part" id="figures">
   <h2>${prose(w.figures.heading, lang)}</h2>
   <p class="part-text">${prose(w.figures.text, lang)}</p>
-  <ul class="figures">${f.wins
-    .map((win) => {
-      const results = win.sources
-        .map((path) => `<a href="${source(path)}">${w.figures.results}</a>`)
-        .join(", ");
-      return `<li><h3>${prose(win.what[lang], lang)}</h3>${win.figure[lang]
-        // Two figures in one win: each has its own line.
-        .split(/(?<=\*\*), /)
-        .map((one) => `<p class="figure">${prose(one, lang)}</p>`)
-        .join(
-          "",
-        )}<p class="limit">${prose(win.limit[lang].charAt(0).toUpperCase() + win.limit[lang].slice(1), lang)} (${results}).</p></li>`;
-    })
-    .join("")}</ul>
+  ${measures(f, w, lang)}
   <p class="but">${prose(w.figures.but, lang)}</p>
   <p class="more"><a href="${doc("why")}">${prose(w.figures.more, lang)}</a> <a href="${up}observatory/index.html?lang=${lang}">${prose(w.figures.live, lang)}</a></p>
 </section>

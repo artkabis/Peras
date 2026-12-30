@@ -105,8 +105,12 @@ export function middle(passes: readonly Numbers[]): Figures {
   ) as Figures;
 }
 
-/** A time over a rival's as a speed over it. */
-const speed = (x: Spread): Spread => ({ mid: 1 / x.mid, low: 1 / x.high, high: 1 / x.low });
+/** A time over a rival's as a speed over it, and back. */
+export const inverse = (x: Spread): Spread => ({
+  mid: 1 / x.mid,
+  low: 1 / x.high,
+  high: 1 / x.low,
+});
 const exact = (x: number): Spread => ({ mid: x, low: x, high: x });
 
 export interface Win {
@@ -123,7 +127,7 @@ export interface Win {
   sources: string[];
 }
 
-const num = (x: number, lang: Lang, digits = 1) => {
+export const num = (x: number, lang: Lang, digits = 1): string => {
   const s = x.toFixed(digits);
   return lang === "fr" ? s.replace(".", ",") : s;
 };
@@ -148,7 +152,10 @@ const share = (x: Spread, lang: Lang) => {
       : "";
   return `${num(x.mid, lang, 2)} ${words}${range}`;
 };
-const both = (f: (lang: Lang) => string): Record<Lang, string> => ({ en: f("en"), fr: f("fr") });
+export const both = (f: (lang: Lang) => string): Record<Lang, string> => ({
+  en: f("en"),
+  fr: f("fr"),
+});
 
 /** The wins, in the order they are shown; the bugs' page is the same at every pass. */
 export function wins(f: Figures, webBugs: string): Win[] {
@@ -171,7 +178,7 @@ export function wins(f: Figures, webBugs: string): Win[] {
           ? `against TypeScript as usually written; against TypeScript tuned by hand, ${share(f.zoomTuned, l)}`
           : `face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, ${share(f.zoomTuned, l)}`,
       ),
-      numbers: [speed(f.zoomUsual)],
+      numbers: [inverse(f.zoomUsual)],
       digits: 1,
       sources: ["bench/candle/RESULTS.md"],
     },
@@ -190,7 +197,7 @@ export function wins(f: Figures, webBugs: string): Win[] {
           ? `in Chromium, against the fastest JavaScript measured; on short calls, ${share(f.calls, l)}`
           : `sous Chromium, face au JavaScript le plus rapide mesuré ; sur des appels brefs, ${share(f.calls, l)}`,
       ),
-      numbers: [speed(f.hash), speed(f.gray)],
+      numbers: [inverse(f.hash), inverse(f.gray)],
       digits: 1,
       sources: ["bench/browser/RESULTS.md"],
     },
@@ -203,10 +210,10 @@ export function wins(f: Figures, webBugs: string): Win[] {
       ),
       limit: both((l) =>
         l === "en"
-          ? `against TypeScript as usually written; against TypeScript tuned by hand, ${ranged(speed(f.streamTuned), l)} and ${ranged(speed(f.demoTuned), l)} times`
-          : `face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, ${ranged(speed(f.streamTuned), l)} et ${ranged(speed(f.demoTuned), l)} fois`,
+          ? `against TypeScript as usually written; against TypeScript tuned by hand, ${ranged(inverse(f.streamTuned), l)} and ${ranged(inverse(f.demoTuned), l)} times`
+          : `face au TypeScript tel qu’on l’écrit ; face au TypeScript optimisé à la main, ${ranged(inverse(f.streamTuned), l)} et ${ranged(inverse(f.demoTuned), l)} fois`,
       ),
-      numbers: [speed(f.stream), speed(f.demo)],
+      numbers: [inverse(f.stream), inverse(f.demo)],
       digits: 1,
       sources: ["bench/stream/RESULTS.md", "bench/demo/RESULTS.md"],
     },
@@ -238,7 +245,7 @@ export function wins(f: Figures, webBugs: string): Win[] {
           ? `against TypeScript on one thread; against TypeScript split between Web Workers by hand, about 25 lines, ${share(f.workers, l)}`
           : `face à TypeScript sur un fil ; face à TypeScript réparti à la main entre des Web Workers, environ 25 lignes, ${share(f.workers, l)}`,
       ),
-      numbers: [speed(f.cores)],
+      numbers: [inverse(f.cores)],
       digits: 1,
       sources: ["bench/frame/PARALLEL.md"],
     },
@@ -332,14 +339,21 @@ export function table(
 const json = (page: string) =>
   page.replace("RESULTS.md", "results.json").replace("PARALLEL.md", "parallel.json");
 
-/** The wins now and before, by a reader of the repository's files. */
-export function load(read: (path: string) => string): { now: Win[]; then: Win[] } {
+/** The wins now and before, and the numbers they are written from, by a reader
+ * of the repository's files. */
+export function load(read: (path: string) => string): {
+  now: Win[];
+  then: Win[];
+  figures: Figures;
+} {
   const files = (folder: string) =>
     Object.fromEntries(SOURCES.map((s) => [s, read(beside(s, folder))])) as Files;
   const bugsOf = (folder: string) => files(folder)["bench/web-bugs/RESULTS.md"];
+  const today = middle(PASSES.map((folder) => figures(files(folder))));
   return {
-    now: wins(middle(PASSES.map((folder) => figures(files(folder)))), bugsOf("")),
+    now: wins(today, bugsOf("")),
     then: wins(middle([figures(files(BEFORE))]), bugsOf(BEFORE)),
+    figures: today,
   };
 }
 
